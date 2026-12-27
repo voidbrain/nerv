@@ -17,6 +17,7 @@ import {
   type SharedConfigJob,
   undecidedConfig,
 } from './shared-git-config.ts';
+import { runRemoteGitAsync, runRemoteGitSync } from './remote-git.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -28,6 +29,7 @@ import {
   openSync,
   mkdirSync,
   mkdtempSync,
+  opendirSync,
   readdirSync,
   readFileSync,
   readSync,
@@ -37,6 +39,7 @@ import {
   statSync,
   utimesSync,
   writeFileSync,
+  type Dirent,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -770,15 +773,45 @@ const onDisk = (size: number) => Math.max(1, Math.ceil(size / 4096)) * 4096;
 const hardLinkError = (path: string) =>
   new Error(`${path} has more than one link; NERV takes no hard link from the job's Git folder.`);
 
+/** B-493-T13: how long NERV works on a lent Git folder before its other work has a turn. */
+const PIECE_MS = 10;
+
+/** Called between two small pieces of a long work: lets the event loop go round once `PIECE_MS` have passed. */
+function pauses(): () => Promise<void> {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < PIECE_MS) return;
+    await new Promise((done) => setImmediate(done));
+    since = performance.now();
+  };
+}
+
+/** What a folder holds, read in pieces: the job may have put any number of files there. */
+async function listed(folder: string, pause: () => Promise<void>): Promise<Dirent[]> {
+  const entries: Dirent[] = [];
+  const open = opendirSync(folder);
+  try {
+    for (let entry; (entry = open.readSync()); await pause()) entries.push(entry);
+  } finally {
+    open.closeSync();
+  }
+  return entries;
+}
+
 /**
  * B-493-T14: git writes an object as `tmp_obj_*` (beside it, or in `objects/` for a large one), links it to its name and
  * deletes the first name; a git stopped in between leaves both. Those second names of `object` are deleted from the lent
  * folder, which goes after the run anyway, so the check for one link stays as strict on the open file (`copyJobFile`):
  * counting them instead would leave a moment in which a job's process could swap a name.
  */
-function dropGitLeftovers(folders: string[], object: { dev: number; ino: number }): void {
+async function dropGitLeftovers(
+  folders: string[],
+  object: { dev: number; ino: number },
+  pause: () => Promise<void>,
+): Promise<void> {
   for (const folder of folders)
-    for (const name of readdirSync(folder)) {
+    for (const { name } of await listed(folder, pause)) {
+      await pause();
       if (!/^tmp_obj_[A-Za-z0-9]{6}$/.test(name)) continue;
       const { dev, ino } = lstatSync(join(folder, name));
       if (dev === object.dev && ino === object.ino) rmSync(join(folder, name));
@@ -823,7 +856,7 @@ export function openNoLinks(path: string): number {
  * Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. It stops
  * at the size checked on the open file, so a file that keeps growing cannot hold NERV.
  */
-function copyJobFile(from: string, to: string, copied = 0): number {
+async function copyJobFile(from: string, to: string, copied: number, pause: () => Promise<void>): Promise<number> {
   const source = openNoLinks(from);
   try {
     const stat = fstatSync(source);
@@ -836,8 +869,10 @@ function copyJobFile(from: string, to: string, copied = 0): number {
     try {
       const piece = Buffer.alloc(1024 * 1024);
       let left = stat.size;
-      for (let n; (n = readSync(source, piece, 0, Math.min(piece.length, left), null)) > 0; left -= n)
+      for (let n; (n = readSync(source, piece, 0, Math.min(piece.length, left), null)) > 0; left -= n) {
         writeFileSync(target, piece.subarray(0, n));
+        await pause();
+      }
     } finally {
       closeSync(target);
     }
@@ -948,11 +983,12 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * loose objects as files, puts them in the job's run folder (`openJobRun`) for `adoptJobCommits` (B-392), with its index,
  * then deletes the folder and points the worktree's `.git` file at the run folder again. `giveBack(false)` takes nothing
  * and only does the last two (B-493-T06). B-493-T05: a process the job left running can still write the folder, so each
- * file is opened with no link followed anywhere in its path (`openNoLinks`).
+ * file is opened with no link followed anywhere in its path (`openNoLinks`). B-493-T13: the job decides how much there is
+ * to check, copy and delete, so `giveBack` works in pieces and NERV's other work goes on meanwhile.
  */
 export async function lendJobGitFolder(
   worktreePath: string,
-): Promise<{ gitDir: string; giveBack: (take?: boolean) => void }> {
+): Promise<{ gitDir: string; giveBack: (take?: boolean) => Promise<void> }> {
   if (process.platform === 'win32')
     throw new Error('No Git folder is lent on Windows: a link in it could be followed.');
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
@@ -999,10 +1035,8 @@ export async function lendJobGitFolder(
     }),
   );
   pointGitFile(worktree, gitDir);
-  let given = false;
-  const giveBack = (take = true) => {
-    if (given) return;
-    given = true;
+  const endLoan = async (take: boolean) => {
+    const pause = pauses();
     const id = (p: string) =>
       // Only what git cuts off, too: a no-break space at the end is part of a branch name (review of #2603).
       lstatSync(p, { throwIfNoEntry: false })
@@ -1010,20 +1044,20 @@ export async function lendJobGitFolder(
             .data.toString('utf8')
             .replace(/[ \t\r\n]+$/, '')
         : '';
-    const takeWork = () => {
+    const takeWork = async () => {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
-      const plain = (dir: string): void => {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const folders = [gitDir];
+      for (const dir of folders)
+        for (const entry of await listed(dir, pause)) {
+          await pause();
           const path = join(dir, entry.name);
-          if (entry.isDirectory()) plain(path);
+          if (entry.isDirectory()) folders.push(path);
           else if (!entry.isFile())
             throw new Error(
               `${path} is ${entry.isSymbolicLink() ? 'a link' : 'not a plain file'}; NERV takes nothing from the job's Git folder.`,
             );
         }
-      };
-      plain(gitDir);
       let head = id(join(gitDir, 'HEAD'));
       const named = head.startsWith('ref: ') ? head.slice('ref: '.length) : undefined;
       const ref = named && isBranchRef(named) ? named : undefined;
@@ -1046,7 +1080,7 @@ export async function lendJobGitFolder(
       if (packs && !packs.isDirectory())
         throw new Error(`${packDir} is not a folder; NERV takes nothing from the job's Git folder.`);
       // Not mtime: git updates an existing pack's time whenever a job writes an object the pack already holds.
-      const newPack = (packs ? readdirSync(packDir) : []).find((name) => {
+      const newPack = (packs ? await listed(packDir, pause) : []).find(({ name }) => {
         // Git's own names only: what an interrupted repack left (tmp_pack_*) or an index of packs holds no commit.
         if (!/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) return false;
         const was = startPacks.get(name);
@@ -1057,20 +1091,23 @@ export async function lendJobGitFolder(
       // object it needs came with it, so one that needs the pack is refused there.
       if (newPack && head !== start && !existsSync(join(objects, head.slice(0, 2), head.slice(2))))
         throw new Error(
-          `The job's commits were not taken because they are in a pack (${join(packDir, newPack)}); the files stay in the worktree.`,
+          `The job's commits were not taken because they are in a pack (${join(packDir, newPack.name)}); the files stay in the worktree.`,
         );
       const toCopy: { dir: string; from: string; to: string }[] = [];
       let plannedBytes = 0;
-      for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
+      const there = lstatSync(objects, { throwIfNoEntry: false })?.isDirectory();
+      for (const { name: dir } of there ? await listed(objects, pause) : []) {
+        await pause();
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
-        for (const name of readdirSync(join(objects, dir))) {
+        for (const { name } of await listed(join(objects, dir), pause)) {
+          await pause();
           if (!/^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name)) continue;
           const from = join(objects, dir, name);
           const to = join(run, 'objects', dir, name);
           let stat = lstatSync(from);
           if (!stat.isFile() || existsSync(to)) continue;
           if (stat.nlink > 1) {
-            dropGitLeftovers([join(objects, dir), objects], stat);
+            await dropGitLeftovers([join(objects, dir), objects], stat, pause);
             stat = lstatSync(from);
           }
           if (stat.nlink > 1) throw hardLinkError(from);
@@ -1087,22 +1124,27 @@ export async function lendJobGitFolder(
       let copiedBytes = 0;
       for (const { dir, from, to } of toCopy) {
         mkdirSync(join(run, 'objects', dir), { recursive: true });
-        copiedBytes = copyJobFile(from, to, copiedBytes);
+        copiedBytes = await copyJobFile(from, to, copiedBytes, pause);
+        await pause();
       }
       if (index) writeIndex(run, index);
       if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
     };
     let failed: unknown;
     try {
-      if (take) takeWork();
+      if (take) await takeWork();
     } catch (e) {
       failed = e;
     }
     // Each cleanup step runs whatever failed before it, and its error is added to the first one, never put in its place.
     const cleanup: string[] = [];
-    for (const step of [() => pointGitFile(worktree, run), () => rmSync(gitDir, { recursive: true, force: true })])
+    for (const step of [
+      () => pointGitFile(worktree, run),
+      // By a process of its own; not Node's promised `rm`, which would follow a folder swapped for a link meanwhile.
+      () => execFileAsync('/bin/rm', ['-rf', gitDir]),
+    ])
       try {
-        step();
+        await step();
       } catch (e) {
         cleanup.push(e instanceof Error ? e.message : String(e));
       }
@@ -1112,7 +1154,8 @@ export async function lendJobGitFolder(
     }
     if (failed) throw failed;
   };
-  return { gitDir, giveBack };
+  let given: Promise<void> | undefined;
+  return { gitDir, giveBack: (take = true) => (given ??= endLoan(take)) };
 }
 
 const execFileAsync = promisify(execFile);
@@ -1402,12 +1445,10 @@ export function pushBranchAndOpenPr(
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
   try {
-    execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+    runRemoteGitSync(['push', remote, `${head}:refs/heads/${branch}`], {
       cwd: repoPath,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
       env: refWriteGitEnv(repoPath),
-      timeout: pushTimeoutMs,
+      timeoutMs: pushTimeoutMs,
     });
   } catch (e) {
     throw timedOut('git push', pushTimeoutMs, e);
@@ -1425,13 +1466,7 @@ export function pushBranchAndOpenPr(
       const prepared = preparePrNaming(naming);
       if (prepared) {
         try {
-          execFileSync('git', prepared.push, {
-            cwd: repoPath,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            encoding: 'utf8',
-            env: refWriteGitEnv(repoPath),
-            timeout: pushTimeoutMs,
-          });
+          runRemoteGitSync(prepared.push, { cwd: repoPath, env: refWriteGitEnv(repoPath), timeoutMs: pushTimeoutMs });
         } catch (e) {
           throw timedOut('git push', pushTimeoutMs, e);
         }
@@ -1447,12 +1482,10 @@ export function pushBranchAndOpenPr(
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
     // the repository's own checkout, like the push.
     try {
-      execFileSync('git', ['push', remote, '--delete', branch], {
+      runRemoteGitSync(['push', remote, '--delete', branch], {
         cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
         env: refWriteGitEnv(repoPath),
-        timeout: pushTimeoutMs,
+        timeoutMs: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -1482,13 +1515,13 @@ export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_T
   const prepared = preparePrNaming(naming);
   if (!prepared) return null;
   const repoPath = resolve(naming.repoPath);
-  try {
-    await execFileAsync('git', prepared.push, { cwd: repoPath, env: refWriteGitEnv(repoPath), timeout: pushTimeoutMs });
-  } catch (e) {
-    throw (e as { killed?: boolean }).killed
-      ? new Error(`git push did not finish within ${pushTimeoutMs / 1000} s; NERV stopped it.`)
-      : e;
-  }
+  const r = await runRemoteGitAsync(prepared.push, {
+    cwd: repoPath,
+    env: refWriteGitEnv(repoPath),
+    timeoutMs: pushTimeoutMs,
+  });
+  if (r.timedOut) throw new Error(`git push did not finish within ${pushTimeoutMs / 1000} s; NERV stopped it.`);
+  if (r.status !== 0) throw new Error(`git push failed: ${r.spawnError ?? r.err.trim()}`);
   return prepared.finish();
 }
 
@@ -1641,34 +1674,6 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
   );
 }
 
-// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
-// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
-// holds the caller's pipes: the caller waits for the runner alone, not for git's children (waiting on their inherited pipe
-// held the check to 2245 ms past a 500 ms limit on Windows CI). On Windows the runner waits for taskkill, since a
-// detached one ran after the runner left and git's children were already out of its reach.
-const TREE_RUNNER = `
-const { spawn, spawnSync } = require('node:child_process');
-const [limit, ...args] = JSON.parse(process.argv[1]);
-const win = process.platform === 'win32';
-const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
-child.stdout.pipe(process.stdout);
-child.stderr.pipe(process.stderr);
-let timedOut = false;
-const timer = setTimeout(() => {
-  timedOut = true;
-  if (win) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
-  }
-  process.exit(124);
-}, limit);
-child.on('error', () => process.exit(127));
-child.on('close', (code) => {
-  clearTimeout(timer);
-  if (!timedOut) process.exitCode = code ?? 1;
-});
-`;
-
 /**
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
@@ -1694,13 +1699,7 @@ export function standingPushRefusal(
     // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
     // only git leaves its transport (ssh, upload-pack) running.
     const remoteGit = (...args: string[]) =>
-      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
-        cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-        env,
-        timeout: timeoutMs + 10_000,
-      });
+      runRemoteGitSync(args, { cwd: repoPath, env, timeoutMs, encoding: 'utf8' });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
     const tip = remoteGit('ls-remote', '--', remote, ref)
@@ -1987,10 +1986,16 @@ export async function freshDefaultRef(
 ): Promise<string> {
   const bound = timeoutMs ? { timeout: timeoutMs } : {};
   return withOwnGitFolder(repoPath, { dataDir }, async (env) => {
-    const git = (...args: string[]) =>
-      execFileAsync('git', args, { cwd: resolve(repoPath), encoding: 'utf8', env, ...bound });
-    if (!(await git('remote')).stdout.split('\n').includes('origin')) return defaultBranch;
-    await git('fetch', '--quiet', 'origin', defaultBranch);
+    const cwd = resolve(repoPath);
+    const remotes = (await execFileAsync('git', ['remote'], { cwd, encoding: 'utf8', env, ...bound })).stdout;
+    if (!remotes.split('\n').includes('origin')) return defaultBranch;
+    const args = ['fetch', '--quiet', 'origin', defaultBranch];
+    if (timeoutMs === undefined) await execFileAsync('git', args, { cwd, env });
+    else {
+      const r = await runRemoteGitAsync(args, { cwd, env, timeoutMs });
+      if (r.timedOut) throw new Error(`git fetch did not finish within ${timeoutMs / 1000} s; NERV stopped it.`);
+      if (r.status !== 0) throw new Error(`git fetch failed: ${r.spawnError ?? r.err.trim()}`);
+    }
     return `origin/${defaultBranch}`;
   });
 }

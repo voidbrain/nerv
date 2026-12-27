@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -29,4 +30,14 @@ test('F-268-T03: a whole-page save is never a queue save', async () => {
     await new Promise<void>((done) => api.close(() => done()));
     store.close();
   }
+});
+
+test('F-203-T03: a queue supervisor that cannot start fails its tick only: the Save was answered before', async () => {
+  const broken = {
+    queueSupervisor: () => {
+      throw new Error('config.json cannot be read');
+    },
+  };
+  const tick = Reflect.apply(Runtime.prototype.queuesSaved, broken, [true]) as Promise<void>;
+  await assert.rejects(tick, /cannot be read/);
 });

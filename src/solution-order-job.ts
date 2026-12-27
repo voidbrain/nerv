@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { besideJobsGitEnv, branchHead, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { runRemoteGitSync } from './remote-git.ts';
 import {
   isStaleOrderMessage,
   readOrderProposeAnswer,
@@ -113,10 +114,10 @@ function orderFileOf(manifestText: string): string {
  * served before a newer merge is refused as stale, and the card reloads (the existing conflict re-apply).
  */
 export function proposeFromOrigin(
-  options: { checkout: string; run?: ReorderJobRun; baseBranch?: string } & ReorderRequest,
+  options: { checkout: string; run?: ReorderJobRun; baseBranch?: string; fetchTimeoutMs?: number } & ReorderRequest,
 ): OrderProposal {
   const baseBranch = options.baseBranch ?? 'main';
-  git(['-C', options.checkout, 'fetch', '-q', 'origin', baseBranch]);
+  fetchOrigin(options.checkout, baseBranch, options.fetchTimeoutMs);
   const dir = mkdtempSync(join(tmpdir(), 'nerv-order-origin-'));
   try {
     const manifestText = git(['-C', options.checkout, 'show', `origin/${baseBranch}:.solution.json`]);
@@ -137,13 +138,22 @@ export interface ReorderPrResult {
   base: string;
 }
 
+const FETCH_TIMEOUT_MS = 60_000;
+
 /** `args` begin with `-C` and the folder. */
 const git = (args: ['-C', string, ...string[]]) =>
   execFileSync('git', args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 60_000,
+    timeout: FETCH_TIMEOUT_MS,
     env: besideJobsGitEnv(args[1]),
+  });
+
+const fetchOrigin = (checkout: string, branch: string, timeoutMs = FETCH_TIMEOUT_MS) =>
+  runRemoteGitSync(['-C', checkout, 'fetch', '-q', 'origin', branch], {
+    encoding: 'utf8',
+    timeoutMs,
+    env: besideJobsGitEnv(checkout),
   });
 
 /**
@@ -162,7 +172,7 @@ export function openReorderPr(
   try {
     // F-164-T15: branch from origin as it is now and propose against that copy, so a base the live index served
     // before a newer merge is refused as stale here, before any commit.
-    git(['-C', checkout, 'fetch', '-q', 'origin', baseBranch]);
+    fetchOrigin(checkout, baseBranch);
     git(['-C', checkout, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
     const proposal = proposeSolutionOrder({ ...options, orderDir: worktreePath });
     if (!proposal.ok) throw new Error(proposal.message);
@@ -208,7 +218,7 @@ const AREAS_FILE = 'docs/solution-areas.json';
 
 /** Writes the manifest, area order and positions file (when origin has one) of `origin/<branch>` to `dir`. */
 function copyPositionsFromOrigin(checkout: string, baseBranch: string, dir: string): void {
-  git(['-C', checkout, 'fetch', '-q', 'origin', baseBranch]);
+  fetchOrigin(checkout, baseBranch);
   mkdirSync(join(dir, 'docs'), { recursive: true });
   for (const file of ['.solution.json', AREAS_FILE, POSITIONS_FILE]) {
     let text: string;
@@ -323,7 +333,7 @@ export function openPositionsPr(
   const worktreePath = join(tmp, 'wt');
   const branch = `positions/${Date.now()}`;
   try {
-    git(['-C', checkout, 'fetch', '-q', 'origin', baseBranch]);
+    fetchOrigin(checkout, baseBranch);
     git(['-C', checkout, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
     const r = proposePositionsIn(worktreePath, options, options.run ?? jobRun(checkout));
     if (!r.ok) throw new Error(r.message);
@@ -373,7 +383,7 @@ function repoCheckout(
 
 /** Extracts `paths` of `origin/<branch>` of the repository at `src` into `dir`; a path origin lacks is skipped. */
 function extractFromOrigin(src: string, branch: string, paths: string[], dir: string): void {
-  git(['-C', src, 'fetch', '-q', 'origin', branch]);
+  fetchOrigin(src, branch);
   mkdirSync(dir, { recursive: true });
   for (const path of paths) {
     let tar: Buffer;
@@ -444,7 +454,7 @@ export function openAreaEditPrs(
     const tmp = mkdtempSync(join(tmpdir(), 'nerv-area-edit-pr-'));
     const worktreePath = join(tmp, 'wt');
     try {
-      git(['-C', local, 'fetch', '-q', 'origin', baseBranch]);
+      fetchOrigin(local, baseBranch);
       git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
       const files = answer.changes.filter((c) => c.repo === repo);
       for (const f of files) {
@@ -489,7 +499,7 @@ export function openAreaEditPrs(
 
 /** F-169-T04: the solution manifest as origin has it, for the repositories' checkouts. */
 function solutionAtOrigin(checkout: string, baseBranch: string) {
-  git(['-C', checkout, 'fetch', '-q', 'origin', baseBranch]);
+  fetchOrigin(checkout, baseBranch);
   return JSON.parse(git(['-C', checkout, 'show', `origin/${baseBranch}:.solution.json`])) as {
     id?: string;
     repositories?: { id: string; path?: string }[];
@@ -507,7 +517,7 @@ function stepsByRepo<T extends { ref: string }>(checkout: string, baseBranch: st
     let entry = repos.get(repo);
     if (!entry) {
       const local = repoCheckout(resolve(checkout), solution, repo);
-      if (local !== resolve(checkout)) git(['-C', local, 'fetch', '-q', 'origin', baseBranch]);
+      if (local !== resolve(checkout)) fetchOrigin(local, baseBranch);
       entry = { local, items: [] };
       repos.set(repo, entry);
     }
@@ -668,7 +678,7 @@ export function openRunnerPrs(
  */
 function recordSourcesAt(checkout: string, baseBranch: string, repo: string) {
   const local = repoCheckout(resolve(checkout), solutionAtOrigin(checkout, baseBranch), repo);
-  if (local !== resolve(checkout)) git(['-C', local, 'fetch', '-q', 'origin', baseBranch]);
+  if (local !== resolve(checkout)) fetchOrigin(local, baseBranch);
   let items: { enabled?: boolean; records?: string; tasks?: string } | undefined;
   try {
     items = (
