@@ -165,6 +165,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${editor}.textContent.replace(/\u00a0/g, ' ') === ${JSON.stringify(sql)}`, 10000);
         };
         const open = async (/** @type {string} */ name) => {
+          // The database before stays on the page until this one is read.
+          await evaluate(`${at('db-views')}?.setAttribute('data-before', '')`);
           await evaluate(`${field}.focus()`);
           await page('Input.insertText', { text: name });
           await until(
@@ -172,6 +174,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             15000,
           );
           await key('Enter', 13);
+          await until(`${at('db-views')}?.hasAttribute('data-before') === false`, 15000);
         };
         const flip = () => evaluate(`${at('db-allow')}.querySelector('[role="switch"], input, button').click()`);
         const button = (/** @type {0 | 1} */ n) =>
