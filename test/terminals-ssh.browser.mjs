@@ -81,7 +81,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const says = (/** @type {string} */ name, /** @type {string[]} */ badges) =>
           until(`${header(name)} === ${JSON.stringify(badges.join('|'))}`, 20000);
         const key = `document.querySelector('[data-testid="tm-key"]')`;
+        /** A screen that is being drawn replaces its rows, and axe cannot decide the contrast of one that is gone. */
+        const settled = `new Promise((done, fail) => {
+          const end = setTimeout(() => fail(new Error('the screens never kept still')), 15000);
+          let quiet;
+          const seen = new MutationObserver(() => wait());
+          const wait = () => { clearTimeout(quiet); quiet = setTimeout(() => { seen.disconnect(); clearTimeout(end); done(true); }, 500); };
+          for (const rows of document.querySelectorAll('.xterm-rows')) seen.observe(rows, { childList: true, subtree: true });
+          wait();
+        })`;
         const axe = async (/** @type {string} */ what) => {
+          await evaluate(settled);
           assert.deepEqual(
             await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, .key, .bar)')),
             [],
@@ -93,7 +103,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 '.bx-wl-title': 'measured with textContrast above',
                 '.bx-wl-state': 'measured with textContrast above',
                 'bx-badge': 'measured with textContrast above',
+                '.key': 'under the active window’s frame; measured with textContrast above',
+                '.bar': 'under the active window’s frame; measured with textContrast above',
                 '.xterm-rows': 'measured in test/terminals.browser.mjs',
+                '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
               }),
             ),
             { violations: [], undecided: [] },
@@ -127,10 +140,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           deviceScaleFactor: 1,
           mobile: true,
         });
-        await evaluate(
-          `[...document.querySelectorAll('[role="tab"]')].find((x) => x.textContent.includes('New box'))?.click()`,
-        );
-        await until(`!!${key}?.checkVisibility()`, 5000);
+        const tab = `[...document.querySelectorAll('[role="tab"]')].find((x) => x.textContent.includes('New box'))`;
+        await until(`!!${tab}`, 5000);
+        await evaluate(`${tab}.click()`);
+        await until(`!!${key}?.checkVisibility()`, 10000);
         assert.equal(
           await evaluate('document.documentElement.scrollWidth <= 390'),
           true,
