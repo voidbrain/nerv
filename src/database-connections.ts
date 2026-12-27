@@ -1,0 +1,132 @@
+/**
+ * F-174-T79 (docs/decisions/coding-database-panel.md, section 2): the saved connections of the Database window, in this
+ * base's SQLite, and their passwords in the Keychain (src/database-keychain.ts). The table is not one a new main copies
+ * (`REPLICATED_COORDINATOR_TABLES`): the Keychain entries stay on this Mac.
+ */
+import type { IncomingMessage } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
+import { isLabel, LABEL_MAX, splitAddress, type SavedConnection } from './database-address.ts';
+import { PASSWORD_MAX_BYTES, type Keychain } from './database-keychain.ts';
+import { sshAlias } from './ssh-config.ts';
+
+const REFUSALS = {
+  label: `A name has 1 to ${LABEL_MAX} characters, without quotes or backslashes.`,
+  'label-used': 'Another saved connection has that name.',
+  address: 'This is no address NERV can split safely. Leave the password out of it and give it on its own.',
+  password: `A password has at most ${PASSWORD_MAX_BYTES} bytes, and a file has none.`,
+  host: 'That is no name of an SSH host.',
+  keychain: 'The macOS Keychain did not do this, so nothing was changed.',
+  gone: 'No saved connection has that name.',
+  off: 'Databases open only from the dashboard or a paired phone, while terminals are on.',
+} as const;
+
+/** The message never repeats what was sent: it may hold a password. */
+export class ConnectionRefused extends Error {
+  readonly code: keyof typeof REFUSALS;
+  constructor(code: keyof typeof REFUSALS) {
+    super(REFUSALS[code]);
+    this.code = code;
+  }
+}
+
+export class DatabaseConnections {
+  private readonly db: DatabaseSync;
+  private readonly keychain: Keychain;
+  /** One change at a time: the row and the Keychain entry of a name go together. */
+  private last: Promise<unknown> = Promise.resolve();
+  constructor(db: DatabaseSync, keychain: Keychain) {
+    this.db = db;
+    this.keychain = keychain;
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS database_connections(label TEXT PRIMARY KEY, kind TEXT NOT NULL, host TEXT, ' +
+        'port INTEGER, database TEXT, user TEXT, path TEXT, host_alias TEXT)',
+    );
+  }
+
+  list(): SavedConnection[] {
+    return this.db
+      .prepare(
+        'SELECT label, kind, host, port, database, user, path, host_alias AS hostAlias FROM database_connections ORDER BY rowid',
+      )
+      .all()
+      .map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)) as unknown as SavedConnection);
+  }
+
+  /** `address` may hold the password; one given as `password` goes before it. */
+  save(input: Record<string, unknown>): Promise<SavedConnection[]> {
+    return this.inTurn(async () => {
+      const label = typeof input.label === 'string' ? input.label.trim().normalize('NFC') : '';
+      if (!isLabel(label)) throw new ConnectionRefused('label');
+      if (this.list().some((c) => c.label.toLowerCase() === label.toLowerCase()))
+        throw new ConnectionRefused('label-used');
+      const split = typeof input.address === 'string' ? splitAddress(input.address) : undefined;
+      if (!split) throw new ConnectionRefused('address');
+      const { hostAlias = null } = input;
+      const { kind, host = null, port = null, database = null, user = null, path = null } = split.saved;
+      if (hostAlias !== null && (typeof hostAlias !== 'string' || kind === 'sqlite' || !sshAlias(hostAlias)))
+        throw new ConnectionRefused('host');
+      const { password: given = '' } = input;
+      if (typeof given !== 'string' || (given && kind === 'sqlite')) throw new ConnectionRefused('password');
+      const password = given || split.password;
+      if (password) {
+        if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) throw new ConnectionRefused('password');
+        try {
+          await this.keychain.save(label, password);
+        } catch {
+          // Whatever it kept is not the password of anything.
+          await this.keychain.remove(label).catch(() => {});
+          throw new ConnectionRefused('keychain');
+        }
+      }
+      this.db
+        .prepare(
+          'INSERT INTO database_connections(label, kind, host, port, database, user, path, host_alias) ' +
+            'VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(label, kind, host, port, database, user, path, hostAlias);
+      return this.list();
+    });
+  }
+
+  remove({ label }: Record<string, unknown>): Promise<SavedConnection[]> {
+    return this.inTurn(async () => {
+      const saved = this.list().find((c) => c.label === label);
+      if (!saved) throw new ConnectionRefused('gone');
+      // A file never had a password, so a base without a Keychain can remove it.
+      if (saved.kind !== 'sqlite') {
+        await this.keychain.remove(saved.label).catch(() => {
+          throw new ConnectionRefused('keychain');
+        });
+      }
+      this.db.prepare('DELETE FROM database_connections WHERE label = ?').run(saved.label);
+      return this.list();
+    });
+  }
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const done = this.last.then(work);
+    this.last = done.catch(() => {});
+    return done;
+  }
+}
+
+/** `/api/databases/connections`: GET the saved ones, POST one with its address, DELETE one by its label. */
+export async function handleConnectionRoute(
+  connections: DatabaseConnections,
+  req: IncomingMessage,
+  may: () => boolean,
+  readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
+  reply: (status: number, value: unknown) => void,
+): Promise<void> {
+  try {
+    if (!may()) throw new ConnectionRefused('off');
+    if (req.method === 'GET') return reply(200, { connections: connections.list() });
+    if (req.method !== 'POST' && req.method !== 'DELETE') return reply(404, { error: 'Unknown operation.' });
+    const input = await readBody(req);
+    if (!may()) throw new ConnectionRefused('off');
+    reply(200, { connections: await (req.method === 'POST' ? connections.save(input) : connections.remove(input)) });
+  } catch (e) {
+    if (!(e instanceof ConnectionRefused)) throw e;
+    reply(e.code === 'off' ? 403 : 400, { error: e.message, code: e.code });
+  }
+}

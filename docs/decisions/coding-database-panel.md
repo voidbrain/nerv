@@ -38,8 +38,8 @@ runs) is shown as it is.
 
 A question runs in a process of its own, which is ended at the limit or when the window closes. The other rows are shown as
 they are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
-`db.connect` and `db.query`, one sortie for each database and device. Not built: saved
-connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81)
+`db.connect` and `db.query`, one sortie for each database and device. Not built:
+PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81)
 and the diagram (F-174-T19).
 
 **Writes** (F-174-T82: `src/database-write.ts`, `web/src/database-write-card.ts`), for any database but NERV's own and
@@ -63,6 +63,20 @@ real path. Only the dashboard on this Mac writes; a paired phone reads. The wind
 - a write has 30 seconds and goes on when the window closes. One that is ended is undone at once. The ledger has
   `db.write` with the database, the device, the time and the number of rows, once before the write and once after it; what
   the ledger does not take before is not written. A statement has at most 20,000 characters.
+
+**Saved connections** (F-174-T79): a name and an address, pasted whole or with the password on its own. NERV's table
+`database_connections` keeps the parts without the password; a new main does not copy it. A SQLite file opens from the
+list by its path; servers are saved and open with F-174-T80. The password goes to the Keychain through the input of
+`security -i`, never as an argument. Tried 2026-12-27 on macOS 27.2, without a Keychain:
+
+- the program reads `add-generic-password … -w "…"` from its input, and the list of processes shows `-i` alone. It cuts a
+  line at 4 KB and repeats the rest in its error, so a password has at most 1,024 bytes and its errors are dropped;
+- its end code is cut to a byte, so what was saved is read back and compared. It is kept as Base64, since the program
+  prints a password that is not plain ASCII as hexadecimal digits without saying so;
+- an entry made by `security` opens to any program of the same user that starts `security`: the Keychain keeps the
+  password out of files, copies and logs, not from a program already running as the owner.
+
+An address where `@`, `/`, `#`, `?` or `%` in the password may have moved a piece of it into another part is refused.
 
 ## 1. What the panel does
 
