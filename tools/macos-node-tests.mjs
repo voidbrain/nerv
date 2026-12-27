@@ -21,6 +21,7 @@ export const MACOS_NODE_TESTS = [
   'test/eva-pool.test.ts',
   'test/eva-runner.test.ts',
   'test/f232-agy-job-join.test.ts',
+  'test/remote-files.test.ts',
   'test/ssh-terminal.test.ts',
   'test/terminal-cli.test.ts',
   'test/terminal-drop-macos.test.ts',

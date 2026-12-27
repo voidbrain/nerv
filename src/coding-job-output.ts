@@ -488,9 +488,25 @@ function cutSpan(text: string): [from: number, to: number][] {
  */
 export class SplitSecrets {
   private before = '';
+  private lastIn = '';
+  private lastOut = '';
+
+  /**
+   * F-216-T22: a run's end result repeats its last message: `text` as `next` showed it, when it is that message, so that
+   * the half of a secret begun in the message before stays hidden in the summary too.
+   */
+  final(text: string): string {
+    return this.lastIn && text === this.lastIn ? this.lastOut : text;
+  }
 
   /** `text`, the next message, without what is part of a split secret; the caller hides the whole ones as ever. */
   next(text: string): string {
+    this.lastOut = this.hide(text);
+    this.lastIn = text;
+    return this.lastOut;
+  }
+
+  private hide(text: string): string {
     const before = this.before;
     const at = before.length;
     const joined = before + text;

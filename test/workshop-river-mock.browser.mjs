@@ -402,11 +402,13 @@ for (const language of /** @type {const} */ (['en', 'it']))
           assert.ok(width < 240, `the drawing's narrow band: ${width}`);
           assert.ok(text.includes(WORDS[language].waitingFold.split(' · ')[0]) && !text.includes('0/10'), text);
         }
-        // In English the hours fit beside the steps too; in Italian a band whose name is a little wider leaves them out whole.
-        const beside =
-          await b.evaluate(`${bands}.map((band) => { const [steps, hours] = [...band.querySelectorAll('.bx-bb-head [data-short]')]
-          .map((e) => Math.round(e.getBoundingClientRect().top)); return steps === hours; })`);
-        if (language === 'en') assert.deepEqual(beside, [true, true, true, true], '10 steps · 10 h');
+        // The hours stand beside the steps, or are left out whole where the system font is wider: never cut in part.
+        const hours = await b.evaluate(`${bands}.map((band) => {
+          const [steps, hours] = [...band.querySelectorAll('.bx-bb-head [data-short]')].map((e) => e.getBoundingClientRect());
+          const line = band.querySelector('.bx-bb-meta').getBoundingClientRect();
+          if (Math.abs(steps.top - hours.top) < 1) return hours.right <= line.right + 1 ? 'beside' : 'cut at the side';
+          return hours.top >= line.bottom - 1 ? 'left out' : 'cut below'; })`);
+        for (const said of hours) assert.ok(said === 'beside' || said === 'left out', JSON.stringify(hours));
       });
     } finally {
       fixture.close();

@@ -49,7 +49,7 @@ import {
 import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
+import { SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -577,12 +577,29 @@ export class QueueSupervisor {
   private lateDigest?: number;
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
   private readonly started: string;
+  private readonly weeks: WeekNotices;
 
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
+    this.weeks = new WeekNotices(deps.db);
+  }
+
+  /** F-272-T05: a subscription's week at 80%: one ordinary notice, held in quiet hours, said again if the inbox refused it. */
+  private sayWeeks(now: Date): void {
+    const { notify, allowances } = this.deps;
+    if (!notify || !allowances || this.deps.quiet?.(now)) return;
+    const timeZone = this.deps.timeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    for (const { key, message } of this.weeks.due(allowances(), now.getTime(), this.deps.language(), timeZone)) {
+      const refused = () => this.weeks.unsay(key);
+      try {
+        Promise.resolve(notify(message, 'important')).catch(refused);
+      } catch {
+        refused();
+      }
+    }
   }
 
   /** Each queue's state after the last pass. */
@@ -691,6 +708,7 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     this.takeBackUnsaid();
+    this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
     this.busyRead = undefined;

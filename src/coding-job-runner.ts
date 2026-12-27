@@ -545,6 +545,20 @@ export class CodingJobs {
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
+  /** The first run of a job that can be asked for changes now; throws why it cannot. */
+  changeable(jobId: string): CodingJobSummary {
+    // F-216-T11: also a job from before this start, from its row in the history.
+    const first =
+      [...this.recent.values()].find((r) => r.summary.worktreeJob === jobId)?.summary ?? this.history.firstOf(jobId);
+    if (!first) throw new Error(`Coding job ${jobId} is not known; start a new job.`);
+    if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
+    // Without its folder the runner would make a new one from the default branch, without the work done so far.
+    if (!this.hasFolder(first)) throw new Error(`Coding job ${jobId} has no folder any more; start a new job.`);
+    if (this.history.merged(jobId))
+      throw new Error(`The pull request of coding job ${jobId} is merged; start a new job.`);
+    return first;
+  }
+
   /**
    * F-090-T12: ask for changes: the owner's prompt runs again in the job's own worktree and branch (a new run with its
    * own receipt, the same repository lock), with the job's agent and model.
@@ -553,16 +567,7 @@ export class CodingJobs {
     input: { jobId: string; prompt: string },
     sortieId: string,
   ): { jobId: string; runId: string; state: 'running' } {
-    // F-216-T11: also a job from before this start, from its row in the history.
-    const first =
-      [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary ??
-      this.history.firstOf(input.jobId);
-    if (!first) throw new Error(`Coding job ${input.jobId} is not known; start a new job.`);
-    if (this.runningOn(input.jobId)) throw new Error(`Coding job ${input.jobId} is still running; stop it or wait.`);
-    // Without its folder the runner would make a new one from the default branch, without the work done so far.
-    if (!this.hasFolder(first)) throw new Error(`Coding job ${input.jobId} has no folder any more; start a new job.`);
-    if (this.history.merged(input.jobId))
-      throw new Error(`The pull request of coding job ${input.jobId} is merged; start a new job.`);
+    const first = this.changeable(input.jobId);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
     const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;

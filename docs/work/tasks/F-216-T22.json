@@ -4,10 +4,11 @@
   "parent": "F-216",
   "title": "The second half of a split secret does not show in a job's last message",
   "goal": "The inbox notice and the job's summary hide the end of a secret that began in the message before",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-26 while building F-216-T07, by reading, not reproduced: a claude job's end result repeats its last text message, which is hidden by itself (src/coding-agents.ts, src/claude-sdk-runner.ts), so when a secret is cut in two before that message its second half can stand in the notice and the summary",
-    "A failing test first with invented values, for the CLI and the Agent SDK runner; the B-550 and F-216-T07 tests pass unchanged"
+    "A failing test first with invented values, for the CLI and the Agent SDK runner; the B-550 and F-216-T07 tests pass unchanged",
+    "2026-12-27, implemented on branch coding/job-f-216-t22-d4e3915a (PR #2788 held only this record and F-216-T07, not the fix): SplitSecrets.final (src/coding-job-output.ts) gives the end result as the last message showed it, when the two are the same text; both runners use it for the summary, and the SDK runner reads each message whether or not a listener is set. Tests committed failing first in test/job-actions-stream.test.ts (CLI) and test/claude-sdk-runner.test.ts (SDK); the F-216-T07 tests pass unchanged. Not run here: tests that need git init (sandbox refuses it); CI runs them"
   ],
   "dependsOn": [
     "F-216-T07"
@@ -36,16 +37,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-26",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-27. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2788,
       "note": "recorded"
+    },
+    {
+      "pr": 2858,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

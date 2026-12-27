@@ -2,6 +2,7 @@ import { oneLine } from './outside-text.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
 import { isQueueRefusal, refusalLog } from './refusal-log.ts';
+import { RpcFault } from './rpc.ts';
 import type { StoreApi } from './runtime.ts';
 import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -357,6 +358,9 @@ export function bundle(cards: Approval[]): { text: string; buttons: Button[][] }
 }
 /** Fact cards wait this long after they first appear, so the rest of the same night joins them in one message. */
 export const BUNDLE_WAIT_MS = 3000;
+/** B-436-T08: how long a tap the full process queue refused is tried again, and the pause between tries. */
+const TAP_RETRY_MS = 5000;
+const TAP_RETRY_EVERY_MS = 250;
 /** What the owner reads after a decision, the same for a tap here and one relayed from the main base. */
 export function decisionText(result: {
   decision: string;
@@ -756,7 +760,10 @@ export class TelegramChannel {
     pushFallbackMs?: number;
     /** How long the morning message waits for the daily digest (tests). */
     morningWaitMs?: number;
+    /** B-436-T08: how long a tap the full process queue refused is tried again (tests). */
+    tapRetryMs?: number;
   }) {
+    this.tapRetryMs = options.tapRetryMs ?? TAP_RETRY_MS;
     this.morningWaitMs = options.morningWaitMs ?? MORNING_WAIT_MS;
     this.pushFallbackMs = options.pushFallbackMs ?? PUSH_FALLBACK_MS;
     this.one = options.oneChannel;
@@ -788,6 +795,7 @@ export class TelegramChannel {
   private readonly handoverGraceMs: number;
   private readonly pushFallbackMs: number;
   private readonly morningWaitMs: number;
+  private readonly tapRetryMs: number;
   private authorized(): boolean {
     try {
       return !this.authority || this.authority();
@@ -1028,9 +1036,21 @@ export class TelegramChannel {
         .then(() => this.store.pendingApprovalIds([match[2]!]))
         .then((ids) => ids.includes(match[2]!))
         .catch(() => true);
-      const decided = await Promise.resolve()
-        .then(() => this.store.decide(match[2]!, decision, 'telegram'))
-        .catch((e: unknown) => ({ decision: 'error', error: e instanceof Error ? e.message : 'Decision failed.' }));
+      // B-436-T08: a tap the full queue refused (-32004: nothing was sent) is tried again for a few seconds; a
+      // timeout (-32001) may have been applied, so it and any other error are never tried again.
+      const giveUp = Date.now() + this.tapRetryMs;
+      const decideOnce = (): Promise<Awaited<ReturnType<StoreApi['decide']>>> =>
+        Promise.resolve()
+          .then(() => this.store.decide(match[2]!, decision, 'telegram'))
+          .catch(async (e: unknown) => {
+            if (!(e instanceof RpcFault && e.code === -32004) || Date.now() + TAP_RETRY_EVERY_MS > giveUp) throw e;
+            await new Promise((done) => setTimeout(done, TAP_RETRY_EVERY_MS));
+            return decideOnce();
+          });
+      const decided = await decideOnce().catch((e: unknown) => ({
+        decision: 'error',
+        error: e instanceof Error ? e.message : 'Decision failed.',
+      }));
       const result = {
         ...decided,
         already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',

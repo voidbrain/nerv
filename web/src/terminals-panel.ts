@@ -31,6 +31,7 @@ import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import {
   DATABASE_ID,
+  GIT_ID,
   FILES_IDS,
   MAX_FILES,
   NO_FOLDER,
@@ -45,8 +46,9 @@ import {
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
+import { GitWindow, NO_PROJECT } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
-import { FilesWindow, type FileAt } from './files-window.ts';
+import { FilesWindow, hostOf, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -75,6 +77,8 @@ import {
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
+/** The places of the Files window that are folders of the home folder; their names are the Mac's own. */
+const HOME_PLACES: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -100,6 +104,7 @@ const OLDER_EVERY_MS = 10_000;
     DatabaseWindow,
     FileWindow,
     FilesWindow,
+    GitWindow,
     HeldTerminals,
     NgTemplateOutlet,
     TerminalWindow,
@@ -111,7 +116,7 @@ const OLDER_EVERY_MS = 10_000;
         @if (list() || note()) {
           <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
         }
-        <div class="row">
+        <div class="row opens">
           @if (on() !== null) {
             <bx-select
               data-testid="tm-folder"
@@ -153,6 +158,7 @@ const OLDER_EVERY_MS = 10_000;
               }
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
               <bx-button size="sm" data-testid="tm-database" (click)="database()">{{ t().dbTitle }}</bx-button>
+              <bx-button size="sm" data-testid="tm-git" (click)="git()">{{ t().gitTitle }}</bx-button>
             </div>
           }
           <nerv-compare-button />
@@ -251,12 +257,12 @@ const OLDER_EVERY_MS = 10_000;
                 </ng-template>
                 <ng-template #state>
                   <ng-container [ngTemplateOutlet]="badge" />
-                  @if (w.host) {
+                  @if (isThere(w)) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
                       ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
                     >
                   }
-                  @if (!w.host) {
+                  @if (!isThere(w)) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-here">{{ t().tmHere }}</bx-badge>
                   }
                   @if (!w.show && readOnly(w.folder)) {
@@ -284,12 +290,16 @@ const OLDER_EVERY_MS = 10_000;
                       [shown]="shownFile(w.id)"
                       [folder]="folderOf(w)"
                       (folderChange)="opensFolder(w.id, $event)"
+                      [shut]="shut()"
                       (open)="file($event, w.id)"
+                      (terminal)="openAt($event)"
                     />
                   } @else if (w.show === 'file') {
                     <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
+                  } @else if (w.show === 'git') {
+                    <nerv-git-window [place]="w.folder" [(message)]="commitMessage" (open)="picksProject($event)" (made)="refresh()" />
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
@@ -301,7 +311,7 @@ const OLDER_EVERY_MS = 10_000;
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w, w.host)"
+                      (reopen)="open(w.folder, w.agent, w, w.host, w.within)"
                       (says)="hear(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
@@ -439,6 +449,16 @@ const OLDER_EVERY_MS = 10_000;
     .area-slot.narrow .area {
       height: auto;
       margin-bottom: 72px;
+    }
+    /* The launch buttons take a second line among themselves; the button to compare stays in the first. */
+    @container terminals (min-width: 720px) {
+      .opens {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+      }
+      .opens > :not(.launch) {
+        flex: none;
+      }
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {
@@ -720,20 +740,28 @@ export class TerminalsPanel {
     if (w.show === 'files') {
       const n = FILES_IDS.indexOf(w.id) + 1;
       const folder = this.folderOf(w);
-      const name = folder && (folder.path.split('/').at(-1) || this.place(folder.place));
-      return `${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}${name ? ` · ${name}` : ''}`;
+      const names = folder ? [folder.path.split('/').at(-1), hostOf(folder.place)].filter(Boolean) : [];
+      if (folder && !names.length) names.push(this.place(folder.place));
+      return [`${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}`, ...names].join(' · ');
     }
     if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
+    if (w.show === 'git')
+      return [this.t().gitTitle, w.folder !== NO_PROJECT && this.name(w.folder)].filter(Boolean).join(' · ');
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
-    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
+    const same = this.windows().filter(
+      (x) => x.folder === w.folder && x.within === w.within && x.agent === w.agent && x.host === w.host,
+    );
     const n = same.findIndex((x) => x.id === w.id) + 1;
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
-    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}`;
+    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}${w.within ? `/${w.within}` : ''}`;
+  }
+  /** Whether a window shows another computer: its terminal, its folder or its file. */
+  protected isThere(w: SavedWindow): boolean {
+    return !!w.host || (!!w.show && hostOf(w.folder) !== undefined);
   }
   /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
   private place(id: string): string {
-    const own: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
-    return own[id] ?? this.name(id.replace(/^project:/, ''));
+    return HOME_PLACES[id] ?? hostOf(id) ?? this.name(id.replace(/^project:/, ''));
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
@@ -833,15 +861,32 @@ export class TerminalsPanel {
     this.plus.set(false);
     return this.open('home', undefined, undefined, host);
   }
-  /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
-  protected async open(folder: string, agent?: string, instead?: SavedWindow, host?: string): Promise<void> {
+  /** F-174-T66: a new terminal in a folder of the Files window. */
+  protected openAt({ place, path }: FileAt): Promise<void> {
+    const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
+    const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
+    return this.open(folder, undefined, undefined, undefined, within);
+  }
+  /**
+   * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`
+   * the way from `folder` to the one it opens in.
+   */
+  protected async open(
+    folder: string,
+    agent?: string,
+    instead?: SavedWindow,
+    host?: string,
+    within?: string,
+  ): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
       const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
-        body: JSON.stringify(host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...this.size }),
+        body: JSON.stringify(
+          host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...(within && { within }), ...this.size },
+        ),
       })) as { id: string; waits: boolean };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
@@ -849,7 +894,7 @@ export class TerminalsPanel {
       await this.refresh(instead && { from: instead.id, to: id });
       // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
       if (!this.windows().some((w) => w.id === id) && !this.runs(id))
-        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }), ...(within && { within }) });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
@@ -915,6 +960,24 @@ export class TerminalsPanel {
       }),
     );
   }
+  /** F-174-T16: shows the Git window, for the folder picked above when it is a project's. */
+  protected git(): void {
+    this.plus.set(false);
+    this.showWindows(false);
+    const folder = this.folder();
+    const project = folder && folder !== 'home' && !folder.startsWith('install/') ? folder : undefined;
+    if (!this.windows().some((w) => w.id === GIT_ID))
+      this.put({ id: GIT_ID, show: 'git', folder: project ?? NO_PROJECT });
+    else if (project) this.picksProject(project);
+    this.bring(GIT_ID);
+  }
+  /** The commit message typed there, while the page is open; it belongs to one project. */
+  protected readonly commitMessage = signal('');
+  protected picksProject(folder: string): void {
+    if (this.windows().some((w) => w.id === GIT_ID && w.folder === folder)) return;
+    this.commitMessage.set('');
+    this.change(this.windows().map((w) => (w.id === GIT_ID ? { ...w, folder } : w)));
+  }
   /** A window that was only just added is drawn first. */
   private bring(id: string): void {
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
@@ -951,11 +1014,14 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, agent, host }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+  private add({ id, folder, within, agent, host }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(within && { within }), ...(agent && { agent }), ...(host && { host }) });
   }
   /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
-  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>, from?: string): void {
+  private put(
+    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'host' | 'show' | 'path'>,
+    from?: string,
+  ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
       const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);

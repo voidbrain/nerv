@@ -543,6 +543,14 @@ describe('F-216-T07: a secret split over two text messages', posix, () => {
     }
   });
 
+  it('F-216-T22: the end result, which repeats the last message, hides the half of a split token too', async () => {
+    const last = 'nted0123456789ABCDEF is it';
+    const fake = fakeClaude([text('Found ghp_inve12'), text(last)], [result({ result: last })]);
+    fake.go();
+    const out = await run(fake.bin, { messages: [], output: '' });
+    assert.equal(out.testSummary, '[redacted] is it');
+  });
+
   it('ordinary words stay, whatever the message before ends with', async () => {
     for (const [one, two] of [
       ['It imports sk-learn', 'and numpy, both installed.'],

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import { redactOutput } from './coding-job-output.ts';
 import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
@@ -214,7 +215,7 @@ const toReceipt = (r: Row): EvaReceipt => ({
   state: r.state,
   started: r.started,
   ended: r.ended,
-  detail: r.detail,
+  detail: r.detail === null ? null : redactOutput(r.detail),
 });
 
 /** The jobs that hold `key` (running or uncertain), oldest first, read in the caller's transaction. */

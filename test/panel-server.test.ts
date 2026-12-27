@@ -101,7 +101,7 @@ async function panelLink(
   const cards = async (token: string) => (await call('/api/panel/approvals', { token })).value.cards as Json[];
   const reminders = () => (store.db.prepare('SELECT count(*) AS n FROM reminders').get() as { n: number }).n;
   const port = (server.address() as AddressInfo).port;
-  return { port, home, auth, store, attacks, reminders, native, call, pair, card, cards };
+  return { port, ca: tls.cert, home, auth, store, attacks, reminders, native, call, pair, card, cards };
 }
 const reminder = (title = 'Water the plants') => ({ title, due: '2099-01-01T00:00:00Z' });
 
@@ -589,9 +589,7 @@ test('one address holds only some of the connections, and one that asks nothing 
       () =>
         new Promise<{ closed: boolean; end: () => void }>((resolve) => {
           const held = { closed: false, end: () => void socket.destroy() };
-          const socket = tlsConnect({ host: '127.0.0.1', port: p.port, rejectUnauthorized: false }, () =>
-            resolve(held),
-          );
+          const socket = tlsConnect({ host: '127.0.0.1', port: p.port, ca: p.ca }, () => resolve(held));
           socket.resume();
           socket.on('error', () => {});
           socket.on('close', () => {
@@ -627,7 +625,7 @@ test('a panel withdrawn while it sends its decision decides nothing', async (t) 
         port: p.port,
         path: `/api/panel/approvals/${id}`,
         method: 'POST',
-        rejectUnauthorized: false,
+        ca: p.ca,
         agent: false,
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Length': payload.length },
       },

@@ -435,8 +435,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
     const content = message?.type === 'assistant' ? message.message?.content : undefined;
     if (Array.isArray(content))
       for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
-        if (block?.type === 'text' && typeof block.text === 'string' && block.text)
-          onOutput?.(`${split.next(block.text)}\n`);
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text) {
+          // Read with or without a listener: the end result repeats the last message (F-216-T22).
+          const shown = split.next(block.text);
+          onOutput?.(`${shown}\n`);
+        }
   };
   const hold = (part: string) => {
     length += part.length;
@@ -463,9 +466,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
       other: string;
       cut: string;
       reported: ReadonlyMap<string, { usage: Record<string, unknown>; tokens: number }>;
+      /** F-216-T22: the result's text as the last message showed it. */
+      final: (text: string) => string;
     } {
       lineEnd();
-      return { result, other, cut, reported };
+      return { result, other, cut, reported, final: (text: string) => split.final(text) };
     },
   };
 }
@@ -766,8 +771,9 @@ export function createAgentRunner(
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (
         code: number | null,
-        read: { result: string; other: string; cut: string } | undefined,
+        read: { result: string; other: string; cut: string; final: (text: string) => string } | undefined,
       ): CodingJobAgentOutput => {
+        const shown = (text: string) => kept(read ? read.final(text) : text);
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
@@ -784,7 +790,7 @@ export function createAgentRunner(
             if (r.limitResetAt !== undefined && r.sessionId)
               return {
                 testPassed: false,
-                testSummary: kept(r.text),
+                testSummary: shown(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.costUsd === null ? { costUnknown: true as const } : {}),
@@ -820,7 +826,7 @@ export function createAgentRunner(
           const result = parseAgentOutput(kind, stdout);
           return {
             testPassed: result.ok,
-            testSummary: kept(result.text),
+            testSummary: shown(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),

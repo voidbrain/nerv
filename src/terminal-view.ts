@@ -15,6 +15,8 @@ export interface AgentSays {
 export interface TerminalView {
   id: string;
   folder: string;
+  /** F-174-T66: the way from `folder` to the one it was opened in from the Files window; none is `folder` itself. */
+  within?: string;
   label: string;
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
@@ -34,15 +36,17 @@ export interface TerminalView {
 export interface SavedWindow {
   id: string;
   folder: string;
+  /** F-174-T66: as in `TerminalView`. */
+  within?: string;
   agent?: string;
   /** F-174-T25: the label of the saved SSH host its terminal ran on, for the header and for Reopen. */
   host?: string;
   /**
    * A window that is no terminal: the tree of files or one file (F-174-T13), or a database (F-174-T18), whose `path` is
    * missing while none is picked. `path` starts from the place `folder` names; for a tree they are the folder that was
-   * opened last (F-174-T31), and `folder` is `files` while there is none.
+   * opened last (F-174-T31), and `folder` is `files` while there is none. The Git window (F-174-T16) has no `path`.
    */
-  show?: 'files' | 'file' | 'database';
+  show?: 'files' | 'file' | 'database' | 'git';
   path?: string;
   /** F-174-T31: missing for a window at its place, which it keeps in the other two. */
   state?: 'minimized' | 'maximized';

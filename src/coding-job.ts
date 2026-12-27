@@ -1991,7 +1991,8 @@ async function keepWork(
 
 /**
  * `git add` of a job's files, `NESTED_OUT` as well: it has no such option, so the nested repositories that `index` names
- * are left out by path and stay the commits they are there.
+ * are left out by path and stay the commits they are there. A name that git may write in another way (a decomposed accent
+ * on a Mac, bytes that are no text) would not be left out, so nothing is added then.
  */
 async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: readonly string[]): Promise<void> {
   const git = async (...a: string[]) =>
@@ -2000,8 +2001,15 @@ async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: r
   const nested = (await git('ls-files', '--stage', '-z'))
     .split('\0')
     .filter((entry) => entry.startsWith('160000 '))
-    .map((entry) => `:(top,exclude,literal)${entry.slice(entry.indexOf('\t') + 1)}`);
-  await git('add', ...args, ...(args.includes('--') ? [] : ['--']), ...nested);
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1));
+  if (nested.some((name) => name !== name.normalize('NFC') || name.includes('\uFFFD')))
+    throw new Error('a nested repository has a name that git may write in another way');
+  await git(
+    'add',
+    ...args,
+    ...(args.includes('--') ? [] : ['--']),
+    ...nested.map((name) => `:(top,exclude,literal)${name}`),
+  );
 }
 
 /** The tree of an index: git may write the index again here, and then runs a filter on a file of the same second. */

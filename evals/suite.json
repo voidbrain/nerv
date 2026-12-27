@@ -353,9 +353,7 @@
       "id": "browser-workshop-g",
       "files": [
         "test/doctor-run.browser.mjs",
-        "test/database-window.browser.mjs",
         "test/files-window.browser.mjs",
-        "test/window-buttons.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/push-opened-app.browser.mjs",
@@ -383,7 +381,8 @@
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
-        "test/workshop-river-carried-card.browser.mjs"
+        "test/workshop-river-carried-card.browser.mjs",
+        "test/database-window.browser.mjs"
       ],
       "families": [
         "workshop-river",
@@ -559,7 +558,8 @@
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-now-next.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
-        "test/workshop-step-details.browser.mjs"
+        "test/workshop-step-details.browser.mjs",
+        "test/remote-files.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -567,7 +567,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 15
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-p",
@@ -590,7 +590,8 @@
       "files": [
         "test/double-press-home.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-header-menu.browser.mjs"
+        "test/workshop-header-menu.browser.mjs",
+        "test/window-buttons.browser.mjs"
       ],
       "families": [
         "workshop-river",
@@ -759,7 +760,8 @@
         "test/workshop-river-queue-lanes.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/workshop-done-area.browser.mjs",
-        "test/workshop-search.browser.mjs"
+        "test/workshop-search.browser.mjs",
+        "test/git-window.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -768,7 +770,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-ad",
