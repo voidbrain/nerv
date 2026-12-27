@@ -2,7 +2,7 @@
 // F-181-T14 (river v2, owner 2026-12-11: "the future is a flow"): under the queues the river draws the work in no
 // batch, in Workshop order under estimate labels, owner steps (🧑) among it, each chip with its project, a line from a
 // step to the pool step that needs it, and the milestones the forecast places (F-181-T44: areas, and features with at
-// least 5 open steps). A chip opens its step. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+// least 5 open steps), and last the parked steps, folded to their count. A chip opens its step. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -19,6 +19,7 @@ const WORDS = {
     // F-181-T33 (the mock): the pool's head says its order and who picks from it.
     pool: 'Not in a batch yet · Workshop order · each queue picks from the top',
     owner: 'your step',
+    parked: 'Parked (1)',
     area: 'area core complete',
     feature: 'Alpha:F-001 complete',
     idle: "Nothing runs in NERV's queue store: a batch tracked outside it does not show as Running.",
@@ -27,6 +28,7 @@ const WORDS = {
     idle: 'Niente è in corso nelle code di NERV: un lotto tenuto fuori da esse non appare In corso.',
     pool: "Non ancora in un lotto · ordine del Workshop · ogni coda prende dall'alto",
     owner: 'passo tuo',
+    parked: 'Parcheggiati (1)',
     area: 'area core completata',
     feature: 'Alpha:F-001 completata',
   },
@@ -77,6 +79,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             agentReady: false,
             dependsOn: ['alpha:F-001-T02'],
           }),
+          step('F-002-T01', {
+            title: 'Invented parked step',
+            placement: 4,
+            parent: 'F-002',
+            areas: ['edge'],
+            area: 'edge',
+          }),
         ],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
@@ -84,6 +93,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        liveIndexPositions: () => ({
+          state: 'ready',
+          positions: { now: [], areas: {}, queues: [], parked: ['alpha:F-002-T01'] },
+          positionsBase: 'a'.repeat(64),
+          areaOrder: [],
+          areasBase: 'b'.repeat(64),
+        }),
       });
       const token = 's'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -144,6 +160,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(all.includes(w.area), `the area milestone: ${all}`);
           // F-181-T44 (owner rule, F-181-T36): F-001 has 3 open steps, fewer than 5: no feature milestone.
           assert.ok(!all.includes(w.feature), `no milestone for a small feature: ${all}`);
+          // The parked steps come after the pool, folded to their count; opened, they name the step.
+          const parked = q('[data-testid="wg-river"] bx-river .bx-rv-parked details');
+          await until(`!!${parked}`, 5000);
+          assert.equal(await evaluate(`${parked}.querySelector('summary').innerText.trim()`), w.parked);
+          assert.equal(await evaluate(`${parked}.open`), false, 'folded');
+          await evaluate(`${parked}.querySelector('summary').click()`);
+          await until(`${parked}.open && ${parked}.innerText.includes('Invented parked step')`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
