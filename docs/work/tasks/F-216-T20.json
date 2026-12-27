@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "A refused action is still said when the job's panel is opened again",
   "goal": "The owner learns that Stop, Approve or another press was refused, also when the panel was closed before the answer came",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Found 2026-12-23 in the review of #2549 (not blocking): the job panel (web/src/job-panel.ts) drops an answer that arrives after the panel was hidden. A refused action is then said nowhere in the panel, and opened again it only shows that the job goes on",
     "A failing browser test first: press an action, close the panel, let the refusal arrive, open the panel again: the refusal and its reason are there. An answer to an accepted action still goes with the panel",
