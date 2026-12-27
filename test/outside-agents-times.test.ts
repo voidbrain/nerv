@@ -138,18 +138,76 @@ describe('F-276-T01 outside agents keep their times', () => {
   );
 
   it(
+    'a late end or beat never reaches an older, lost record',
+    inHome((_home, store) => {
+      const agents = store.outsideAgents();
+      const how = () => agents.history(at(0), at(100)).map((r) => [r.how, r.heard]);
+      for (const [step, name] of [
+        [null, 'Reader'],
+        ['beta:F-002-T01', null],
+      ] as const) {
+        agents.start(step, 'first', null, at(0), name);
+        agents.start(step, 'second', null, at(60), name);
+        agents.end({ step, name }, 'finished', at(65));
+        const before = how();
+        assert.throws(() => agents.end({ step, name }, 'finished', at(66)), /ended/);
+        assert.throws(() => agents.beat({ step, name }, at(66)), /ended/);
+        assert.deepEqual(how(), before);
+      }
+      assert.deepEqual(
+        how().map(([h]) => h),
+        ['lost', 'lost', 'finished', 'finished'],
+      );
+      // An end for a step that the name has left is not the end of what it does now.
+      agents.start('beta:F-002-T01', 'third', null, at(70), 'Reader');
+      agents.start('beta:F-002-T02', 'fourth', null, at(75), 'Reader');
+      assert.throws(() => agents.end({ step: 'beta:F-002-T01', name: 'Reader' }, 'finished', at(76)), /No agent/);
+      assert.equal(agents.running(at(77))[0]!.what, 'fourth');
+    }),
+  );
+
+  it(
     'what an agent says is one line, cut, with its secrets hidden before the cut',
     inHome((_home, store) => {
       const agents = store.outsideAgents();
       const secret = 'ghp_' + 'A1b2'.repeat(10);
-      agents.start(null, `reads\n\u001b[31m${'x'.repeat(170)} ${secret}`, null, at(0), `Reader\n${'y'.repeat(100)}`);
+      const parts = [secret.slice(0, 20), secret.slice(20)];
+      agents.start(null, `reads\n\u001b[31m ${'x'.repeat(170)} ${secret}`, null, at(0), 'Long');
       agents.start(null, `uses ${secret}`, null, at(0), 'Short');
+      // A hidden character or a line break inside a secret does not keep it from being seen.
+      for (const [n, between] of ['\u200b', '\u00ad', '\u2060', '\u034f', '\n', '\r\n', '\u0007', '\u2028'].entries())
+        agents.start(null, `uses ${parts.join(between)} now`, null, at(0), `Hidden ${n}`);
       const kept = JSON.stringify(store.db.prepare('SELECT * FROM outside_agent_runs').all());
       assert.doesNotMatch(kept, /ghp_|A1b2|\\n|\\u001b/);
-      const [long] = agents.history(at(0), at(1));
-      assert.ok(long!.what.length <= 200 && long!.name.length <= 60);
-      // The same long name finds it again.
-      agents.end({ name: `Reader\n${'y'.repeat(100)}` }, 'finished', at(2));
+      assert.ok(agents.history(at(0), at(1)).every((r) => r.what.length > 0 && r.what.length <= 200));
+      // Two lines without a secret stay two words, and a cut leaves no half of an emoji.
+      agents.start(null, `reads\nthe logs ${'x'.repeat(184)}\u{1F680}`, null, at(1), 'Lines');
+      const lines = agents.history(at(1), at(1)).at(-1)!.what;
+      assert.match(lines, /^reads the logs x+$/);
+      assert.equal(lines.length, 199);
+    }),
+  );
+
+  it(
+    'a name or a step that is too long or holds a secret is refused, and the refusal does not repeat it',
+    inHome((_home, store) => {
+      const agents = store.outsideAgents();
+      const secret = 'ghp_' + 'A1b2'.repeat(10);
+      agents.start(null, 'reads', null, at(0), 'y'.repeat(60));
+      for (const [step, name] of [
+        [null, 'y'.repeat(61)],
+        [null, secret],
+        [null, `Reader ${secret}`],
+        [`beta:F-${'1'.repeat(200)}`, null],
+        ['beta:sk-ant-api03-' + 'A1b2'.repeat(10), null],
+      ] as const)
+        for (const call of [
+          () => agents.start(step, 'reads', null, at(0), name),
+          () => agents.beat({ step, name }, at(1)),
+          () => agents.end({ step, name }, 'finished', at(1)),
+        ])
+          assert.throws(call, (e: Error) => /at most|secret/.test(e.message) && !/A1b2|1111/.test(e.message));
+      assert.equal(agents.history(at(0), at(1)).length, 1);
     }),
   );
 

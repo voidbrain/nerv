@@ -107,4 +107,57 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
       assert.match(nerv.calls().at(-1)!, /^agent end .* --result stopped$/);
     }),
   );
+
+  it('a beat that fails is said once and does not keep the end from NERV', () =>
+    temp(async (dir) => {
+      const nerv = fake(dir, "if (process.argv[3] === 'beat') { console.error('Busy.'); process.exitCode = 1; }");
+      const gate = join(dir, 'go');
+      const waits = `const t = setInterval(() => require('node:fs').existsSync(${JSON.stringify(gate)}) && clearInterval(t), 20)`;
+      const run = start([...NAMED, '--', process.execPath, '-e', waits], {
+        NERV_COMMAND: nerv.bin,
+        NERV_AGENT_BEAT_MS: '50',
+      });
+      await until(() => nerv.calls().filter((c) => c.startsWith('agent beat')).length > 1);
+      writeFileSync(gate, '');
+      const { stderr } = await run.ended;
+      assert.match(nerv.calls().at(-1)!, /^agent end /);
+      assert.equal(stderr, 'NERV did not record this agent (beat): Busy.\n');
+    }));
+
+  it(
+    'a NERV that hangs and ignores a stop does not hold the end of the work',
+    { skip: process.platform === 'win32' },
+    () =>
+      temp(async (dir) => {
+        const nerv = fake(dir, "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20_000);");
+        const from = Date.now();
+        const r = await start([...NAMED, '--', process.execPath, '-e', WORK], {
+          NERV_COMMAND: nerv.bin,
+          NERV_AGENT_CALL_MS: '1000',
+        }).ended;
+        assert.equal(r.status, 0);
+        assert.ok(Date.now() - from < 12_000, `${Date.now() - from} ms`);
+      }),
+  );
+
+  // node-pty ships no Linux program and NERV compiles none.
+  it('Ctrl-C in a terminal reaches the agent once', { skip: process.platform !== 'darwin' }, () =>
+    temp(async (dir) => {
+      const { spawn: terminal } = await import('node-pty');
+      const nerv = fake(dir);
+      const log = join(dir, 'signals');
+      const counts = `const fs = require('node:fs'); process.on('SIGINT', () => { fs.appendFileSync(${JSON.stringify(log)}, 'x'); setTimeout(() => process.exit(5), 700); }); setInterval(() => {}, 1000); fs.writeFileSync(${JSON.stringify(log)}, '')`;
+      const run = terminal(
+        process.execPath,
+        ['tools/outside-agent.mjs', ...NAMED, '--', process.execPath, '-e', counts],
+        { env: { ...process.env, NERV_COMMAND: nerv.bin } as Record<string, string> },
+      );
+      const ended = new Promise<number>((done) => run.onExit(({ exitCode }) => done(exitCode)));
+      await until(() => existsSync(log) && nerv.calls().length > 0);
+      run.write('\x03');
+      assert.equal(await ended, 5);
+      assert.equal(readFileSync(log, 'utf8'), 'x');
+      assert.match(nerv.calls().at(-1)!, /^agent end .* --result stopped$/);
+    }),
+  );
 });

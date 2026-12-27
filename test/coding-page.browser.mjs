@@ -238,6 +238,14 @@ test('F-276-T01: an outside agent without a step is listed by its name', { timeo
       const [titles, whats] = [await evaluate(text('.title')), await evaluate(text('.what'))];
       assert.deepEqual(titles.toSorted(), ['Beta F-002-T01', 'Reader']);
       assert.deepEqual(whats.toSorted(), ['reads the logs', 'reviews the plan · #7']);
+      // The Dashboard's line names it once.
+      await page('Page.navigate', { url: origin + '/full' });
+      const lines = `[...document.querySelectorAll('[data-testid="cj-line"]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`;
+      await until(`${lines}.length === 2`, 30000);
+      assert.deepEqual((await evaluate(lines)).toSorted(), [
+        'Beta F-002-T01: reviews the plan (#7) · Reviewer · running',
+        'Reader: reads the logs · running',
+      ]);
       assert.deepEqual(errors, []);
     });
   } finally {
