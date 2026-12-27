@@ -338,6 +338,7 @@
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-counts.browser.mjs",
         "test/workshop-window.browser.mjs",
+        "test/workshop-fold-all.browser.mjs",
         "test/plan-column-panel.browser.mjs"
       ],
       "families": [

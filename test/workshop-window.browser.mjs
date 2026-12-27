@@ -1,11 +1,12 @@
 // @ts-check
-// F-164-T20, F-164-T21 (owner 2026-12-05, option A): Previous and Next move a window of 10 steps through the queue
-// order, with the position shown and disabled at the ends, remembered on this device; the steps before and after the
-// window fold into one inline block each with its count and hours, and a click opens a block in place; Expand all
-// shows every step. In Chrome (run `npm run build` first). Italian and English, axe. Neutral invented data.
+// F-205-T02 (owner 2026-12-11: "instead of 10 or all, show more (maybe 50 at time, prefetched automatically scrolling)";
+// 2026-12-27: "graph shows only 10 at time??", "why it starts with 10 before?"): the Workshop draws the steps 50 at a
+// time around what is on screen, both ways, with no Previous and Next; it always opens at the start of the order, unless
+// a link names a step. This replaces the window of 10 (F-164-T20, F-164-T21). With as many open steps as the owner has,
+// and its drawing time (B-315). In Chrome (run `npm run build` first). Italian and English, axe, 390 px. Invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -14,135 +15,164 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-const WORDS = {
-  en: {
-    pos1: '1–10 of 25',
-    pos2: '11–20 of 25',
-    pos3: '21–25 of 25',
-    before: '10 before · 10 h',
-    after: '+ 15 more · 15 h',
-  },
-  it: {
-    pos1: '1–10 di 25',
-    pos2: '11–20 di 25',
-    pos3: '21–25 di 25',
-    before: '10 prima · 10 h',
-    after: '+ 15 altri · 15 h',
-  },
+const TOTAL = 1700;
+const POS = {
+  en: (/** @type {number} */ a, /** @type {number} */ b) => `Steps ${a} to ${b} of ${TOTAL}`,
+  it: (/** @type {number} */ a, /** @type {number} */ b) => `Passi da ${a} a ${b} di ${TOTAL}`,
 };
+const id = (/** @type {number} */ n) => `F-${String(n).padStart(4, '0')}-T01`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(
-    `a window of 10 moves through the order; blocks before and after open in place (${language})`,
-    { timeout: 180000 },
-    async () => {
-      const root = mkdtempSync(join(tmpdir(), 'nerv-window-web-'));
-      const home = mkdtempSync(join(tmpdir(), 'nerv-window-home-'));
-      cpSync(resolve('dist/web/browser'), root, { recursive: true });
-      const ids = Array.from({ length: 25 }, (_, i) => `F-${String(i + 1).padStart(3, '0')}-T01`);
-      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
-        version: 1,
-        nodes: ids.map((id, i) => ({
-          id: `alpha:${id}`,
-          repo: 'alpha',
-          stepId: id,
-          parent: id.slice(0, 5),
-          kind: 'step',
-          title: `Invented step ${i + 1}`,
-          status: 'planned',
-          state: 'available',
-          areas: ['core'],
-          area: 'core',
-          remainingHours: 1,
-          dependsOn: [],
-          source: { file: `docs/work/tasks/${id}.json`, url: null },
-        })),
-        edges: [],
-        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
-      });
-      let views = { showDone: false, expanded: false };
-      const store = new Store(':memory:', undefined, { home });
-      Object.assign(store, {
-        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-        liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-        liveIndexOrder: () => ({ state: 'ready', order: ids.map((id) => `alpha:${id}`) }),
-        workshopViews: () => ({ get: () => views, save: (v) => (views = { ...views, ...v }) }),
-      });
-      const token = 'w'.repeat(32);
-      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
-      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
-      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      const q = (id) => `document.querySelector('[data-testid="${id}"]')`;
-      const text = (id) => `(${q(id)}?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
-      const cards = `[...document.querySelectorAll('.wg-node-box[data-node-id]')].map((e) => e.dataset.nodeId)`;
-      const w = WORDS[language];
-      try {
-        await browser(async ({ page, evaluate, until, errors }) => {
-          const login = await (
-            await fetch(origin + '/api/session/codes', {
-              method: 'POST',
-              headers: { authorization: 'Bearer ' + token },
-            })
-          ).json();
-          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos1)}`, 30000);
-          assert.equal((await evaluate(cards)).length, 10);
-          assert.equal(await evaluate(`${q('wg-window-prev')}.disabled`), true, 'Previous disabled at the start');
-          const prevStyle = await evaluate(
-            `(() => { const s = getComputedStyle(${q('wg-window-prev')}); return { opacity: Number(s.opacity), cursor: s.cursor }; })()`,
-          );
-          assert.ok(prevStyle.opacity < 0.7, `Previous looks disabled at the start (opacity ${prevStyle.opacity})`);
-          assert.equal(prevStyle.cursor, 'not-allowed', 'Previous cursor is not-allowed at the start');
-          assert.equal(await evaluate(text('wg-stack')), w.after);
-          assert.equal(await evaluate(`!!${q('wg-stack-before')}`), false);
+  test(`the Workshop draws 50 steps at a time, both ways (${language})`, { timeout: 240000 }, async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-window-home-'));
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: Array.from({ length: TOTAL }, (_, i) => ({
+        id: `alpha:${id(i + 1)}`,
+        repo: 'alpha',
+        stepId: id(i + 1),
+        parent: id(i + 1).slice(0, 6),
+        kind: 'step',
+        title: `Invented step ${i + 1} with a title of some words`,
+        status: 'planned',
+        state: 'available',
+        areas: [`area-${i % 30}`],
+        area: `area-${i % 30}`,
+        remainingHours: 1,
+        dependsOn: i > 9 ? [`alpha:${id(i - 8)}`] : [],
+        source: { file: `docs/work/tasks/${id(i + 1)}.json`, url: null },
+      })),
+      edges: Array.from({ length: TOTAL - 10 }, (_, i) => ({ from: `alpha:${id(i + 2)}`, to: `alpha:${id(i + 11)}` })),
+      repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+    });
+    let views = { showDone: false, expanded: false };
+    const store = new Store(':memory:', undefined, { home });
+    const order = Array.from({ length: TOTAL }, (_, i) => `alpha:${id(i + 1)}`);
+    Object.assign(store, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      liveIndexOrder: () => ({ state: 'ready', order }),
+      workshopViews: () => ({
+        get: () => views,
+        save: (/** @type {object} */ v) => (views = { ...views, ...v }),
+      }),
+    });
+    const token = 'w'.repeat(32);
+    const webRoot = resolve('dist/web/browser');
+    const server = makeServer(store, token, { webRoot, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const q = (/** @type {string} */ x) => `document.querySelector('[data-testid="${x}"]')`;
+    const text = (/** @type {string} */ x) => `(${q(x)}?.textContent.replace(/\\s+/g, ' ').trim() ?? '')`;
+    const cards = `[...document.querySelectorAll('.wg-node-box[data-node-id]')].map((e) => e.dataset.nodeId)`;
+    const pos = POS[language];
+    /** Brings the card of step `n`'s place into view by scrolling whatever box scrolls. */
+    const scrollTo = (/** @type {string} */ to) => `(() => {
+      let box = ${q('wg-svg-wrap')};
+      while (box && !(box.scrollHeight > box.clientHeight + 4 && getComputedStyle(box).overflowY !== 'visible')) box = box.parentElement;
+      box ??= document.scrollingElement;
+      box.scrollTop = ${to};
+      return box.scrollTop;
+    })()`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const signIn = async (/** @type {string} */ path) => {
+          const headers = { authorization: 'Bearer ' + token };
+          const login = await (await fetch(origin + '/api/session/codes', { method: 'POST', headers })).json();
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: `${origin}${path}#code=${login.code}` });
+        };
+        await signIn('/workshop');
+        await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(1, 50))}`, 30000);
+        assert.equal((await evaluate(cards)).length, 50);
+        for (const gone of ['wg-window-prev', 'wg-window-next', 'wg-stack', 'wg-stack-before'])
+          assert.equal(await evaluate(`!!${q(gone)}`), false, gone);
 
-          // Next: 11–20, with a block before and a block after.
-          await evaluate(`${q('wg-window-next')}.click()`);
-          await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos2)}`, 5000);
-          assert.equal((await evaluate(cards))[0], 'alpha:F-011-T01');
-          assert.equal(await evaluate(text('wg-stack-before')), w.before);
-          await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
+        // Down: the next page is drawn before the end, and no card moves.
+        const top = `document.querySelector('[data-node-id="alpha:${id(45)}"]').style.top`;
+        const before = await evaluate(top);
+        await evaluate(scrollTo('900'));
+        await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(1, 100))}`, 5000);
+        assert.equal(await evaluate(top), before, 'its card keeps its place');
 
-          // Remembered on this device.
-          await page('Page.reload', {});
-          await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos2)}`, 30000);
+        // To the end and back: what is far away is not drawn.
+        await evaluate(scrollTo('1e9'));
+        await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(TOTAL - 49, TOTAL))}`, 10000);
+        assert.ok((await evaluate(cards)).length <= 51);
+        await evaluate(scrollTo('box.scrollTop - 3000'));
+        await until(`(${cards})[0] < 'alpha:${id(TOTAL - 50)}'`, 5000);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
 
-          // A click opens the block before, in place.
-          await evaluate(`${q('wg-stack-before')}.click()`);
-          await until(`(${cards}).length === 20`, 5000);
-          assert.equal((await evaluate(cards))[0], 'alpha:F-001-T01');
-          assert.equal(await evaluate(`!!${q('wg-stack-before')}`), false);
+        // The next visit starts at the start, also with the place that an older version kept.
+        await evaluate(`localStorage.setItem('nerv.workshop.window', '320')`);
+        await page('Page.reload', {});
+        await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(1, 50))}`, 30000);
+        assert.equal((await evaluate(cards))[0], `alpha:${id(1)}`);
+        assert.equal(await evaluate(`localStorage.getItem('nerv.workshop.window')`), null, 'the old key goes');
 
-          // Next to the end: 21–25, Next disabled, no block after.
-          await evaluate(`${q('wg-window-next')}.click()`);
-          await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos3)}`, 5000);
-          assert.equal(await evaluate(`${q('wg-window-next')}.disabled`), true, 'Next disabled at the end');
-          assert.equal(await evaluate(`!!${q('wg-stack')}`), false);
+        // Down from the last card on screen by keyboard: it is there, and it takes the focus.
+        await evaluate(`document.querySelector('[data-node-id="alpha:${id(50)}"]').focus()`);
+        await until(`(${cards}).includes('alpha:${id(51)}')`, 5000);
 
-          // Expand all shows every step, without the window; Collapse all brings it back.
-          await evaluate(`${q('wg-expand-all')}.querySelector('button').click()`);
-          await until(`(${cards}).length === 25`, 5000);
-          assert.equal(await evaluate(`!!${q('wg-window-pos')}`), false);
-          await evaluate(`${q('wg-collapse-all')}.querySelector('button').click()`);
-          await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos3)}`, 5000);
-          const nextStyle = await evaluate(
-            `(() => { const s = getComputedStyle(${q('wg-window-next')}); return { disabled: ${q('wg-window-next')}.disabled, opacity: Number(s.opacity), cursor: s.cursor }; })()`,
-          );
-          assert.equal(nextStyle.disabled, true, 'Next stays disabled at the end after Collapse all');
-          assert.ok(nextStyle.opacity < 0.7, `Next looks disabled at the end (opacity ${nextStyle.opacity})`);
-          assert.equal(nextStyle.cursor, 'not-allowed', 'Next cursor is not-allowed at the end');
-          assert.deepEqual(errors, [], 'no page errors');
+        // A link names a step: the page that holds it is drawn, and it is on screen.
+        await signIn(`/workshop?step=alpha:${id(1234)}`);
+        const linked = `document.querySelector('.wg-node-box[data-node-id="alpha:${id(1234)}"]')`;
+        await until(
+          `!!${linked} && (() => { const r = ${linked}.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`,
+          30000,
+        );
+        assert.ok((await evaluate(cards)).includes(`alpha:${id(1201)}`) && (await evaluate(cards)).length <= 150);
+        await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+
+        // The other views: Kanban and List draw a part too, the Tree's rows come 50 at a time.
+        for (const view of ['wg-layout-matrix', 'wg-layout-list']) {
+          await evaluate(`${q(view)}.querySelector('button').click()`);
+          await until(`(${cards}).length > 5 && (${cards}).length <= 150`, 10000);
+        }
+        const rows = `document.querySelectorAll('.wg-tree-row').length`;
+        await evaluate(`${q('wg-view-tree')}.querySelector('button').click()`);
+        await until(`${rows} > 0`, 5000);
+        await evaluate(`${q('wg-expand-all')}.querySelector('button').click()`);
+        await until(`${rows} >= 50 && ${rows} <= 150`, 5000);
+        const drawn = await evaluate(rows);
+        await evaluate(`[...document.querySelectorAll('.wg-tree-row')].at(-1).scrollIntoView()`);
+        await until(`${rows} > ${drawn}`, 5000);
+
+        // B-315: the time to draw, with this many open steps.
+        await evaluate(`${q('wg-view-graph')}.querySelector('button').click()`);
+        await until(`(${cards}).length >= 50`, 10000);
+        const ms = await evaluate(`(async () => {
+          const frame = () => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+          ${q('wg-layout-treemap')}.querySelector('button').click();
+          await frame();
+          const from = performance.now();
+          ${q('wg-view-graph')}.querySelector('button').click();
+          await frame();
+          return performance.now() - from;
+        })()`);
+        console.log(`Graph with ${TOTAL} open steps drawn in ${Math.round(ms)} ms`);
+        assert.ok(ms < 1500, `drawn in ${Math.round(ms)} ms`);
+
+        // On a phone too, without a sideways scroll.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
         });
-      } finally {
-        await new Promise((done) => {
-          server.close(() => done(undefined));
-          server.closeAllConnections();
-        });
-        store.close();
-        rmSync(root, { recursive: true, force: true });
-        rmSync(home, { recursive: true, force: true });
-      }
-    },
-  );
+        await signIn('/workshop');
+        await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(1, 50))}`, 30000);
+        assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+        await evaluate(scrollTo('4000'));
+        await until(`${text('wg-window-pos')} !== ${JSON.stringify(pos(1, 50))}`, 5000);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((done) => server.close(() => done(undefined)));
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
 }
