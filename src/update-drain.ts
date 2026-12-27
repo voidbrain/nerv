@@ -131,7 +131,7 @@ export interface DrainOptions {
   /** The language of a refusal because of an action. */
   language?: 'en' | 'it';
   /**
-   * F-174-T51: why working agents in terminals keep it from going on, or nothing; asked before the wait and after it.
+   * F-174-T51: why working agents in terminals keep it from going on, or nothing; asked before the wait and after each part of it.
    * The question goes away once `signal` ends.
    */
   agents?: (signal?: AbortSignal) => Promise<string[]>;
@@ -302,8 +302,10 @@ async function actionsEnded(
   sleep: (ms: number) => Promise<void>,
   now: () => Date,
   release: () => void,
-  { stopped, language }: Pick<DrainOptions, 'stopped' | 'language'>,
+  service: Pick<DrainOptions, 'stopped' | 'language' | 'agents' | 'answerMs'>,
 ): Promise<Drained> {
+  const { stopped, language } = service;
+  let waited = false;
   const latest = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
   for (;;) {
     let seen: ReturnType<typeof look>;
@@ -325,7 +327,15 @@ async function actionsEnded(
     }
     if (seen.phase === 'gone') return cancelled('update');
     const { running, unknown } = seen;
-    if (!(running.length || unknown.length) || (await stopped?.()))
+    if (!(running.length || unknown.length) || (await stopped?.())) {
+      if (waited) {
+        // F-174-T51: an agent may have begun meanwhile. The answer can take minutes, so the actions are read again.
+        waited = false;
+        const agents = await agentsHold(open, service);
+        if (!agents.length) continue;
+        release();
+        return { ok: false, reasons: agents.slice(0, 1), recovery: agents.slice(1) };
+      }
       return {
         ok: true,
         release,
@@ -352,12 +362,14 @@ async function actionsEnded(
           }
         },
       };
+    }
     if (unknown.length || now().toISOString() > latest) {
       release();
       return { ok: false, ...held(seen, language) };
     }
     onWait?.({ jobs: running, actions: true, until: latest });
     await sleep(ACTION_POLL_MS);
+    waited = true;
   }
 }
 
