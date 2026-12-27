@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "Step cards, part e: the river, calendar, Gantt and search draw bx-step-card inside",
   "goal": "Step cards, part e: the river, calendar, Gantt and search draw bx-step-card inside",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Split from F-178-T07 (part e, 2026-12-14): the river (its small mark is size box, owner 2026-12-11 \"drop gene\"), the calendar (block), the Gantt (bar) and the search results (row) draw every step through bx-step-card, as Bricks parts; NERV passes StepCardItem data only",
     "Each place that still draws its own step markup in NERV moves; one already drawn by a Bricks part that uses bx-step-card is checked and named in the evidence",

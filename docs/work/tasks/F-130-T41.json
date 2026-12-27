@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "A sortie's plan on /full says who asked, who advised, how long and what was answered",
   "goal": "The plan tells the whole story again",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan shows started by and its status, Advised by, the planning rounds, timings and each action's duration, and Misato's reply; a sortie with no actions says why",

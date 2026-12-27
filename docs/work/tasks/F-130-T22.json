@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Home, Dashboard, Workshop and Coding fit the window: the page never scrolls, panels scroll inside",
   "goal": "Each page reads as one screen",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"final version of the four pages will not scroll\" (the pages: Home, Dashboard, Workshop, Coding; nerv:F-174-T01)",
     "On a desktop window each page fills the height below its bar with no page scroll; a panel or view that holds more scrolls inside itself; the dense Dashboard lays its panels in a grid that fits, with a panel opening larger in place rather than growing the page; the Workshop already does this (F-164-T30) and the check covers it",
