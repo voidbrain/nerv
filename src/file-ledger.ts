@@ -1,5 +1,5 @@
 /** F-174-T15: the ledger's side of a save on the Coding page: which file, how long and from where. Never its text. */
-import type { FileSave } from './events.ts';
+import type { FileSave } from './files-view.ts';
 import type { Ledger } from './ledger.ts';
 import { OWNER_SOURCE } from './store.ts';
 

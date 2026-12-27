@@ -3,7 +3,7 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseUse } from './database-ledger.ts';
-import type { FileSave } from './events.ts';
+import type { FileSave } from './files-view.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';

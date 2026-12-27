@@ -70,7 +70,7 @@ import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { parseGoOn } from './window-hold.ts';
 import { handleDatabaseRoute, type Databases } from './database.ts';
-import type { FileSave } from './events.ts';
+import type { FileSave } from './files-view.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
 import type { Recorder } from './joined-record.ts';
 import { readSshConfigApart } from './ssh-config.ts';

@@ -93,13 +93,14 @@ test('a file that changed since it was opened is not written over', async (t) =>
 test('a save keeps the mode, and puts a whole new file in place of the old one', async (t) => {
   const m = mac(t);
   chmodSync(m.put('run.sh', 'x\n'), 0o755);
-  const before = statSync(join(m.fix, 'run.sh')).ino;
+  const before = statSync(join(m.fix, 'run.sh'));
+  if (process.platform !== 'win32') assert.equal(before.mode & 0o777, 0o755);
   const text = 'è\n'.repeat(80_000);
   await m.save('run.sh', text);
   const now = statSync(join(m.fix, 'run.sh'));
   assert.equal(m.bytes('run.sh').toString(), text);
-  assert.equal(now.mode & 0o777, 0o755);
-  assert.notEqual(now.ino, before, 'the old file was never cut');
+  assert.equal(now.mode, before.mode);
+  assert.notEqual(now.ino, before.ino, 'the old file was never cut');
   assert.deepEqual(readdirSync(m.fix).sort(), ['README.md', 'run.sh']);
 });
 

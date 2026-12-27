@@ -15,8 +15,7 @@ import type { IncomingMessage } from 'node:http';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
-import type { FileSave } from './events.ts';
-import type { FileListing, FileLocked, FilePlace, FileRead, FileShown } from './files-view.ts';
+import type { FileListing, FileLocked, FilePlace, FileRead, FileSave, FileShown } from './files-view.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 import { isRemote, type RemoteFiles } from './remote-files.ts';
 

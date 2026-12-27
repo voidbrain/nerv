@@ -28,6 +28,19 @@ export interface FileShown {
 }
 export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large'; size?: number });
 
+/** F-174-T15: what the ledger keeps of a save: the project, the path in it and the new length in bytes; never the text. */
+export interface FileSaved {
+  label: string;
+  path: string;
+  size: number;
+  device: string;
+  ok: boolean;
+}
+export interface FileSave extends FileSaved {
+  /** The sortie of an earlier save in the same project, which this one joins. */
+  sortieId?: string;
+}
+
 /** F-174-T15: whether a coding job runs in this place's folder now (`<repo>.worktrees/job-<job>`). */
 export const jobWorksIn = (
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'worktreeJob' | 'state'>[],

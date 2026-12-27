@@ -34,7 +34,7 @@ import {
 } from './terminal-ledger.ts';
 import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
 import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
-import type { FileSave } from './events.ts';
+import type { FileSave } from './files-view.ts';
 import { recordFileSave } from './file-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';

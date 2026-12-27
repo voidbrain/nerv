@@ -1,3 +1,4 @@
+import type { FileSaved } from './files-view.ts';
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
 import type { StepTokens } from './run-trace.ts';
@@ -30,18 +31,6 @@ export interface EvaInstanceRef {
   jobId: string;
   evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
   pilot: string | null;
-}
-/** F-174-T15: the project, the path in it and the new length in bytes; never the text. */
-export interface FileSaved {
-  label: string;
-  path: string;
-  size: number;
-  device: string;
-  ok: boolean;
-}
-export interface FileSave extends FileSaved {
-  /** The sortie of an earlier save in the same project, which this one joins. */
-  sortieId?: string;
 }
 interface DatabaseLook {
   label: string;

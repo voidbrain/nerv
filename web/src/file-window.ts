@@ -29,7 +29,7 @@ const WHY: Partial<Record<string, WordKey>> = {
  */
 @Component({
   selector: 'nerv-file-window',
-  host: { '(window:beforeunload)': 'unsaved() && $event.preventDefault()' },
+  host: { '(window:beforeunload)': 'stays($event)' },
   imports: [BxBadge, BxButton, BxCodeView],
   template: `
     <div class="bar">
@@ -219,6 +219,11 @@ export class FileWindow {
     this.conflict.set(false);
     this.leaving.set(null);
     this.notSaved.set(null);
+  }
+
+  /** The browser asks before the page goes. Returns nothing: Angular takes a false for "prevent it". */
+  protected stays(event: Event): void {
+    if (this.unsaved()) event.preventDefault();
   }
 
   /** Does `then` at once, or once the owner lets the unsaved changes go. */

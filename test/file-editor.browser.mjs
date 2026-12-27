@@ -101,18 +101,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Input.insertText', { text });
           await until(`!${at('fv-save')}.querySelector('button').disabled`, 10000);
         };
+        const pageStays = () => evaluate(`!dispatchEvent(new Event('beforeunload', { cancelable: true }))`);
         const check = async (/** @type {string} */ name) => {
+          if (PICTURES) {
+            const { data } = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(join(PICTURES, `editor-${name}-${language}.png`), Buffer.from(data, 'base64'));
+          }
           assert.deepEqual(
             await evaluate(
-              axeRun('nerv-file-window', { 'bx-code-view': 'its colours in test/dashboard-theme.test.ts' }),
+              axeRun('nerv-file-window', {
+                'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
+                '.bar, .note': 'measured with textContrast below: the frame of the window in use lies over them',
+              }),
             ),
             { violations: [], undecided: [] },
             name,
           );
-          assert.deepEqual(await evaluate(textContrast('nerv-file-window :is(.note, .path)')), [], name);
-          if (!PICTURES) return;
-          const { data } = await page('Page.captureScreenshot', { format: 'png' });
-          writeFileSync(join(PICTURES, `editor-${name}-${language}.png`), Buffer.from(data, 'base64'));
+          // It measures the notes themselves, and everything inside a bar.
+          assert.deepEqual(await evaluate(textContrast('nerv-file-window .note, nerv-file-window .bar')), [], name);
         };
         await press('tm-files');
         await pick('relay · job-a1');
@@ -128,6 +134,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('fv-save');
         await says('fv-note', words.saved);
         assert.equal(disk('a.md'), 'one invented\n');
+        assert.equal(await pageStays(), false, 'nothing is unsaved');
 
         // It runs again: now the window asks.
         job.state = 'running';
@@ -163,11 +170,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const closes = `document.querySelectorAll('[data-testid="tm-close"] button')[1]`;
         await evaluate(`${closes}.click()`);
         await says('fv-leave', words.leave);
-        assert.equal(
-          await evaluate(`!dispatchEvent(new Event('beforeunload', { cancelable: true }))`),
-          true,
-          'nor with the page',
-        );
+        assert.equal(await pageStays(), true, 'nor with the page');
 
         // No answer: it may have been saved, and it was not said to be. The text stays.
         await press('fv-stay');
