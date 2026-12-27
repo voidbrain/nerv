@@ -56,7 +56,7 @@ const note = (over: Partial<HandoffNote> = {}): HandoffNote => ({
 const open = (home: string) => new Store(join(home, 'nerv.db'), readScrolls(home), { home });
 const input = (home: string, store: Store, over: Record<string, unknown> = {}) => ({
   home,
-  sessionLimits: store.sessionLimits,
+  sessionPauses: store.sessionLimits.pauses,
   limits: [limit()],
   note: note(),
   sessionId: 'sess-0001',
@@ -72,7 +72,7 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     const store = open(home);
     try {
       const out = pauseSession(input(home, store));
-      assert.equal(out.record.intent.resetAt, Date.parse(RESET));
+      assert.equal(out.pause.resetAt, Date.parse(RESET));
       assert.equal(out.wakeAt, Date.parse(RESET) + WAKE_AFTER_RESET_MS);
       assert.equal(WAKE_AFTER_RESET_MS, 180_000);
     } finally {
@@ -86,8 +86,8 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       pauseSession(input(home, store));
       const again = pauseSession(input(home, store));
-      assert.equal(again.record.existing, true);
-      assert.equal(store.sessionLimits.list().length, 1);
+      assert.equal(again.existing, true);
+      assert.equal(store.sessionLimits.pauses.list().length, 1);
     } finally {
       store.close();
     }
@@ -166,7 +166,7 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       const worktrees = [{ ...note().worktrees[0]!, stopped: false }];
       assert.throws(() => pauseSession(input(home, store, { note: note({ worktrees }) })), /agent-a.*not stopped/);
-      assert.equal(store.sessionLimits.list().length, 0);
+      assert.equal(store.sessionLimits.pauses.list().length, 0);
     } finally {
       store.close();
     }

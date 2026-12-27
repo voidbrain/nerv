@@ -7,6 +7,7 @@ import { afterEach, describe, it } from 'node:test';
 import { readScrolls } from '../src/config.ts';
 import { NOT_TAKEN_MS, SessionPauses, wakeSession } from '../src/session-pauses.ts';
 import { pauseSession, WAKE_AFTER_RESET_MS, type HandoffNote } from '../src/session-pause.ts';
+import { runSessionLimitTick } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
 import type { SessionLimit } from '../src/window-hold.ts';
 
@@ -222,13 +223,36 @@ describe('F-272-T04 the pause meets the store', () => {
     next: 'Open the PR',
   };
 
+  it('is looked at by the serve pass, which tells the owner once and starts nothing', async () => {
+    const home = tempDir();
+    const store = new Store(join(home, 'nerv.db'), readScrolls(home), { home });
+    try {
+      store.sessionLimits.pauses.pause({ ...base, notePath: '/n.json' }, RESET - MIN);
+      const said: string[] = [];
+      for (let t = RESET; t <= RESET + 20 * MIN; t += MIN)
+        await runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+          owner: 'serve:test',
+          now: t,
+          notify: (message) => {
+            said.push(message);
+            return `n${said.length}`;
+          },
+        });
+      assert.equal(said.length, 1);
+      assert.match(said[0]!, /sess-0001/);
+      assert.equal(store.sessionLimits.list().length, 0);
+    } finally {
+      store.close();
+    }
+  });
+
   it('keeps the pause for the window to take, and queues no resume that NERV would start', () => {
     const home = tempDir();
     const store = new Store(join(home, 'nerv.db'), readScrolls(home), { home });
     try {
       const out = pauseSession({
         home,
-        sessionPauses: store.sessionPauses,
+        sessionPauses: store.sessionLimits.pauses,
         limits: [limit({ say: 'stop', percent: 92, resetsAt: new Date(RESET).toISOString() })],
         note,
         ...base,
@@ -236,8 +260,8 @@ describe('F-272-T04 the pause meets the store', () => {
       });
       assert.equal(out.wakeAt, RESET + WAKE_AFTER_RESET_MS);
       assert.equal(store.sessionLimits.list().length, 0, 'NERV starts nothing');
-      assert.equal(store.sessionPauses.list().length, 1);
-      assert.equal(store.sessionPauses.list()[0]!.notePath, out.notePath);
+      assert.equal(store.sessionLimits.pauses.list().length, 1);
+      assert.equal(store.sessionLimits.pauses.list()[0]!.notePath, out.notePath);
     } finally {
       store.close();
     }

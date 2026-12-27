@@ -19,6 +19,7 @@ import {
 } from './resume-intent.ts';
 import { endLeftOver, isRunning, listProcesses, SLOW_PS_MS } from './process-tree.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { SessionPauses } from './session-pauses.ts';
 
 /**
  * F-090-T04: coding sessions that stopped at their usage limit, recorded with their reset time, so `serve` resumes each
@@ -144,9 +145,12 @@ export const NEEDS_ATTENTION = 'Needs attention';
 export class SessionLimitResumes {
   private readonly db: DatabaseSync;
   private readonly intents: ResumeIntentStore;
+  /** F-272-T04: the pauses of sessions that wake themselves; NERV resumes none of them. */
+  readonly pauses: SessionPauses;
   constructor(db: DatabaseSync, intents: ResumeIntentStore) {
     this.db = db;
     this.intents = intents;
+    this.pauses = new SessionPauses(db);
   }
 
   /** Records a session stopped at its limit. Recording it again while its resume is still waiting returns the same one. */
@@ -459,6 +463,8 @@ export async function runSessionLimitTick(
   options: SessionLimitTickOptions,
 ): Promise<ResumeEngineTickResult> {
   const now = options.now ?? Date.now();
+  // F-272-T04: NERV starts nothing for a paused session; it looks, and tells the owner once when nobody took the pause.
+  resumes.pauses.look(now, (message) => options.notify(message, 'important'));
   const targets = resumes.targets();
   await endLeftRuns(intents, options, now, targets);
   const timeoutMs = options.timeoutMs ?? 300_000;

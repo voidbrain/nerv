@@ -4,7 +4,7 @@
   "parent": "F-272",
   "title": "After the reset the paused session wakes in its own window and takes its pause; if it does not, the owner gets one message",
   "goal": "A paused session goes on by itself, and NERV never puts a second session on its branch",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; the week at its stop on waking, the five-hour pause becomes a weekly one, with no wake-up, and waits for the card (tested); NERV not reachable, it does not go on. NERV starts nothing",
     "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so. A wake-up that finds its own session has taken the pause already (the owner wrote first) does nothing more and reports no conflict",
@@ -12,7 +12,8 @@
     "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
     "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test). Done 2026-12-24 in B-608-T01",
     "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window",
-    "2026-12-24, The two tests of a resume cut off at its time limit are skipped on Windows: their stand-in is a shell script with signal traps, which Windows cannot start (PR #2630, windows-1). So that end is not tested on Windows."
+    "2026-12-24, The two tests of a resume cut off at its time limit are skipped on Windows: their stand-in is a shell script with signal traps, which Windows cannot start (PR #2630, windows-1). So that end is not tested on Windows.",
+    "2026-12-27, Implemented on the job branch coding/f-272-t04-5764a030: src/session-pauses.ts (the pause table, take once in one transaction, wake: still over moves it, the week makes it weekly, NERV not reachable does not go on; the look every minute with the 15 awake minutes and one message), tests in test/session-pauses.test.ts (committed failing first), `nerv session-limit list | wake SESSION TAKER [--owner-answered] | cancel SESSION`. A deliberate change of F-272-T03's behaviour, which the tests record: `session-limit pause` no longer makes a resume intent, because `serve` would have started the session, and this step says NERV starts nothing; its tests ask `sessionLimits.pauses` for the pause, and the serve pass (runSessionLimitTick) does the look each minute. `session-limit record` (by hand, F-090-T04) is unchanged. Not done here: the session's own wake-up schedule (the agent program's one-time schedule, set by the session, a proposal for project-harness) and the weekly card (F-272-T06); the weekly pause is taken only with `--owner-answered`, as the owner writes in the window. Not run here: the sandbox cannot run git init, so test/session-limit-resume.test.ts failed on that, not on this change; CI runs it."
   ],
   "dependsOn": [
     "F-272-T03"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

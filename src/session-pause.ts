@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redactValue } from './chat-secrets.ts';
-import type { SessionLimitRecord, SessionLimitResumes } from './session-limit-resume.ts';
+import type { SessionPause, SessionPauses } from './session-pauses.ts';
 import type { SessionLimit } from './window-hold.ts';
 
 /** F-272-T03: the wake-up comes this long after the reset, so the window has surely renewed. */
@@ -73,7 +73,7 @@ export function noteProblems(note: HandoffNote): string[] {
 
 export interface PauseInput {
   home: string;
-  sessionLimits: SessionLimitResumes;
+  sessionPauses: SessionPauses;
   /** The reading (`sessionLimits` of window-hold): the reset comes from it, never from the caller. */
   limits: readonly SessionLimit[];
   note: HandoffNote;
@@ -84,12 +84,22 @@ export interface PauseInput {
 }
 
 export interface PauseResult {
-  record: SessionLimitRecord;
+  pause: SessionPause;
+  /** True when the same pause was recorded before. */
+  existing?: true;
   /** Epoch milliseconds to wake the session: three minutes after the reset. */
   wakeAt: number;
   /** The note, in NERV's own data on this machine, never in Git. */
   notePath: string;
 }
+
+/** What `nerv session-limit pause` prints. */
+export const pauseText = (paused: PauseResult): string =>
+  JSON.stringify(
+    { wakeAt: new Date(paused.wakeAt).toISOString(), note: paused.notePath, existing: paused.existing === true },
+    null,
+    2,
+  );
 
 /** Records the pause once and keeps its note; refuses before anything is written when the note or the reading is not fit. */
 export function pauseSession(input: PauseInput): PauseResult {
@@ -99,15 +109,16 @@ export function pauseSession(input: PauseInput): PauseResult {
   const resetAt = reading?.resetsAt ? Date.parse(reading.resetsAt) : NaN;
   if (!Number.isFinite(resetAt))
     throw new Error('Not paused: there is no reading of the five-hour window to take the reset from.');
-  const record = input.sessionLimits.record(
-    { sessionId: input.sessionId, repoPath: input.repoPath, branch: input.branch, resetAt },
-    input.now,
-  );
   const dir = join(input.home, 'handoffs');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const notePath = join(dir, `${input.sessionId}.json`);
   writeFileSync(notePath, `${JSON.stringify(input.note, null, 2)}\n`, { mode: 0o600 });
   // The mode above holds only for a new file.
   chmodSync(notePath, 0o600);
-  return { record, wakeAt: resetAt + WAKE_AFTER_RESET_MS, notePath };
+  // F-272-T04: the pause waits for its own window to take it; NERV resumes nothing.
+  const { pause, existing } = input.sessionPauses.pause(
+    { sessionId: input.sessionId, repoPath: input.repoPath, branch: input.branch, resetAt, notePath },
+    input.now,
+  );
+  return { pause, ...(existing ? { existing } : {}), wakeAt: resetAt + WAKE_AFTER_RESET_MS, notePath };
 }
