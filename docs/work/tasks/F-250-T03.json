@@ -22,6 +22,7 @@
     "docs/work/records/F-250.md",
     "docs/work/tasks/F-250-T03.json",
     "src/comms-view.ts",
+    "src/conversation-reads.ts",
     "src/ledger.ts",
     "src/nervous-process.ts",
     "src/process-client.ts",
@@ -29,7 +30,9 @@
     "src/rpc.ts",
     "src/runtime-api.ts",
     "src/runtime.ts",
+    "src/server-routes-chat.ts",
     "src/server.ts",
+    "test/home-page.browser.mjs",
     "test/misato-follows.browser.mjs",
     "test/older-messages.browser.mjs",
     "test/older-messages.test.ts",
@@ -37,6 +40,7 @@
     "web/src/home-chat.ts",
     "web/src/i18n.ts",
     "web/src/misato-chat.ts",
+    "web/src/older-scroll.ts",
     "web/src/workshop-chat.ts"
   ],
   "capabilities": [

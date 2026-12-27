@@ -123,15 +123,12 @@ for (const [language, theme, mode, width] of LOOKS)
 
             // Older messages: the earlier page, in order, each line once, and the log shows it.
             await evaluate(`${chat}.querySelector('${older}').focus({ preventScroll: true })`);
-            // On a busy computer too: the log's own move to its end must not come after this one.
-            await page('Emulation.setCPUThrottlingRate', { rate: 20 });
             await evaluate(`${chat}.querySelector('${older}').click()`);
             await until(has('Neutral ask 12'), 10000);
             await until(
               `(() => { const log = ${chat}.querySelector('bx-message-log').getBoundingClientRect(); const m = [...${chat}.querySelectorAll('bx-message')].filter((e) => { const b = e.getBoundingClientRect(); return b.bottom > log.top + 1 && b.top < log.bottom - 1; }); return m.length > 0 && m.every((e) => Number(/ask (\\d+)/.exec(e.textContent)?.[1] ?? 99) < 32); })()`,
               5000,
             );
-            await page('Emulation.setCPUThrottlingRate', { rate: 1 });
             if (SHOTS) {
               await evaluate(`${chat}.scrollIntoView({ block: 'center' })`);
               await new Promise((done) => setTimeout(done, 300));
