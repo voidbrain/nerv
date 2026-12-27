@@ -171,8 +171,9 @@ export async function riverMock({
     ...(past ? { queuePast: () => past(Date.now()) } : {}),
     // F-164-T93: each queue's one stored control, as the service's supervisor keeps it (no supervisor runs here).
     queueControls: () => store.queues().controls(),
-    queueControl: async (/** @type {number} */ queue, /** @type {'pause' | 'stop' | 'resume'} */ action) => {
-      store.queues().setControl(queue, action === 'resume' ? null : action === 'pause' ? 'paused' : 'stopped');
+    queueControl: async (/** @type {number} */ queue, /** @type {'pause' | 'stop' | 'resume' | 'remove'} */ action) => {
+      if (action === 'remove') store.queues().remove(queue);
+      else store.queues().setControl(queue, action === 'resume' ? null : action === 'pause' ? 'paused' : 'stopped');
       return store.queues().controls();
     },
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -246,7 +247,7 @@ export async function riverMock({
       return store
         .queues()
         .controls()
-        .map(({ queue, control }) => ({ queue, control }));
+        .map(({ since: _since, ...c }) => c);
     },
     /** F-185-T33: the saved forecast settings. */
     settings() {

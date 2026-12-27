@@ -411,12 +411,14 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       models: runnerModels('claude'),
       control: null,
       stop: false,
+      remove: true,
     });
     assert.deepEqual(queueControls(settings, 2, now, [{ queue: 2, control: 'paused' }]), {
       later: false,
       models: runnerModels('antigravity'),
       control: 'paused',
       stop: true,
+      remove: true,
     });
     // Stopped, it offers Resume and no second Stop; the queue before it is then the last one running and may stop.
     const stopped = [{ queue: 2, control: 'stopped' as const }];
@@ -433,8 +435,19 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       models: runnerModels('codex'),
       control: null,
       stop: false,
+      remove: false,
     });
     assert.deepEqual(queueControls({ queues: 2 }, 1, now, []).models, []);
+  });
+
+  // F-185-T43: Remove on any queue with nothing running, while another one is left on the River.
+  it('offers Remove on a queue with no job running while another queue is left', () => {
+    const gone = [{ queue: 1, control: 'stopped' as const, removed: true as const }];
+    assert.equal(queueControls(settings, 1, now, [], false, true).remove, false, 'its job runs');
+    assert.equal(queueControls(settings, 2, now, gone).remove, false, 'the only queue left');
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, gone).remove, true);
+    assert.equal(queueControls(settings, 5, now, [], true).remove, true, 'above the number (B-612)');
+    assert.equal(queueControls(settings, 5, now, [], true, true).remove, false);
   });
 
   it('keeps no paused list in the forecast settings', () => {

@@ -3,8 +3,8 @@ import { BxAlert, BxButton, BxDialog, BxIconButton } from '@voidbrain/bricks/com
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { nearWhen } from '../../src/dates.ts';
 import { controlRows, type ControlRow } from '../../src/queue-rows.ts';
-import { queueName } from '../../src/queue-runs.ts';
-import { ForecastStore, type QueueControlAction } from './forecast-store.ts';
+import { queueName, type QueueControlAction } from '../../src/queue-runs.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueHealthReading } from './queue-health.ts';
 
@@ -18,10 +18,13 @@ const TONES = {
   stopped: 'warn',
 } as const;
 
+/** What a row's buttons do; a queue is removed from its menu on the River (F-185-T43). */
+export type QueueButton = Exclude<QueueControlAction, 'remove'>;
+
 /** "Pause Q-01": the name of a queue's button, here and on the calendar's night lane. */
 export function queueActionLabel(
   t: { rvPause: string; rvStop: string; rvResume: string },
-  action: QueueControlAction,
+  action: QueueButton,
   queue: number,
 ): string {
   return `${{ pause: t.rvPause, stop: t.rvStop, resume: t.rvResume }[action]} ${queueName(queue)}`;
@@ -156,7 +159,7 @@ export class QueueRows {
   );
   protected readonly failures = computed(() => {
     const t = this.t();
-    const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed };
+    const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed, remove: t.rvRemoveFailed };
     return [...this.store.failed()].map(([queue, { action, answered }]) => ({
       queue,
       action,
@@ -175,7 +178,7 @@ export class QueueRows {
   protected state(r: ControlRow): string {
     const t = this.t();
     const pending = this.pending(r.queue);
-    if (pending) return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[pending];
+    if (pending) return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming, remove: t.rvRemoving }[pending];
     if (r.state === 'stuck' && r.since)
       return t.rvHealthIdle.replace('{time}', nearWhen(Date.parse(r.since), Date.now(), this.language.lang()));
     return {
@@ -195,7 +198,7 @@ export class QueueRows {
     return [...(why ? [why] : []), ...(about ? [about.lines.get(r.queue) ?? about.unknown] : [])].join('\n');
   }
 
-  protected label(action: QueueControlAction, queue: number): string {
+  protected label(action: QueueButton, queue: number): string {
     return queueActionLabel(this.t(), action, queue);
   }
 
@@ -203,7 +206,7 @@ export class QueueRows {
    * Pauses or resumes the queue; Stop asks first. The Stop button goes with a stopped queue: `back` finds what then
    * takes the focus, the row's Resume when left out.
    */
-  act(queue: number, action: QueueControlAction, back?: () => HTMLElement | null): void {
+  act(queue: number, action: QueueButton, back?: () => HTMLElement | null): void {
     if (this.pending(queue)) return;
     if (action !== 'stop') return void this.send(queue, action);
     this.asked.set({ queue, back });

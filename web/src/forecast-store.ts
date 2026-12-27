@@ -19,7 +19,7 @@ import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
-import { MAX_QUEUES, type QueueControlState } from '../../src/queue-runs.ts';
+import { MAX_QUEUES, controlAfter, type QueueControlAction, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
@@ -37,8 +37,6 @@ function legacy(): Partial<ForecastSettings> {
   }
 }
 
-export type QueueControlAction = 'pause' | 'stop' | 'resume';
-
 interface StoredQueueBatch extends HeldBatchInput {
   agent?: { ended: string | null } | null;
   prWait?: PrWait | null;
@@ -47,9 +45,6 @@ interface StoredQueueBatch extends HeldBatchInput {
 
 /** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
 const CONTROL_LIMIT_MS = 10_000;
-
-/** B-545: the control a queue holds after each action. */
-export const CONTROL_AFTER = { pause: 'paused', stop: 'stopped', resume: null } as const;
 
 function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
   const next = new Map(map);
@@ -319,8 +314,12 @@ export class ForecastStore {
       this.credit.set(v.credit ?? null);
       this.controlsRead.set(true);
       // A change said to have failed that the service holds after all.
-      const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;
-      this.failed.update((m) => new Map([...m].filter(([q, f]) => held(q) !== CONTROL_AFTER[f.action])));
+      const happened = (queue: number, action: QueueControlAction) => {
+        const held = v.controls.find((c) => c.queue === queue);
+        const want = controlAfter(queue, action);
+        return held?.control === want?.control && !held?.removed === !want?.removed;
+      };
+      this.failed.update((m) => new Map([...m].filter(([q, f]) => !happened(q, f.action))));
     } catch {
       if (before === this.controlChanges) this.controlsRead.set(false);
     }
@@ -371,7 +370,7 @@ export class ForecastStore {
 
   /** B-545: whether the service took the change, refused it or said nothing in time. */
   private async sendControl(queue: number | 'all', action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
-    const want = CONTROL_AFTER[action];
+    const want = queue === 'all' ? null : controlAfter(queue, action);
     this.controlChanges++;
     try {
       const answer = await this.session.request('queues/controls', {
@@ -380,11 +379,7 @@ export class ForecastStore {
         signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
       });
       if (queue === 'all') this.controls.set((answer as { controls: QueueControlState[] }).controls);
-      else
-        this.controls.update((all) => [
-          ...all.filter((c) => c.queue !== queue),
-          ...(want ? [{ queue, control: want }] : []),
-        ]);
+      else this.controls.update((all) => [...all.filter((c) => c.queue !== queue), ...(want ? [want] : [])]);
       return 'done';
     } catch (e) {
       return e instanceof RequestError && e.status ? 'refused' : 'silent';

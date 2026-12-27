@@ -112,7 +112,15 @@ describe('F-174-T07 the agent of each queue', () => {
     try {
       assert.equal((await get('/api/queues/agents')).status, 404);
       Object.assign(store, {
-        queueHealth: () => queueHealth([status(1, { job: running })], new Map(), new Date(STARTED), 'en'),
+        // F-185-T43: Q-02 is off the River, so its agent is not served.
+        queueHealth: () =>
+          queueHealth(
+            [status(1, { job: running }), status(2, { control: 'stopped' })],
+            new Map(),
+            new Date(STARTED),
+            'en',
+          ),
+        queueControls: () => [{ queue: 2, control: 'stopped', since: STARTED, removed: true }],
         codingJobList: async () => [job()],
         codingJobActions: () => ({ actions: [action(1, 'message', 'Half done.')], cursor: 1, earlier: 0, more: false }),
       });

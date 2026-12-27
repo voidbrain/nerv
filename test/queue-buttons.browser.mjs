@@ -153,6 +153,42 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await until(`${name(press(1, 'hold'))} === ${JSON.stringify(w.resume)}`);
           assert.deepEqual(calls.at(-1), ['all', 'pause']);
 
+          // F-185-T43: Q-02 and the night queue removed: no row here or in the agents panel, and nothing to resume.
+          const kept = server.store.queues();
+          kept.resumeAll();
+          for (const q of [2, 8]) kept.remove(q);
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: await server.address('/workshop') });
+          await until(`!!${timeline}`, 30000);
+          await evaluate(`${timeline}.click()`);
+          await until(`${name(press(1, 'hold'))} === ${JSON.stringify(w.pause)} && !${row(2)} && !${row(8)}`, 15000);
+          assert.equal(await evaluate(name(all)), w.all);
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="resume-all"]')`), false);
+          await until(
+            `${text(`document.querySelector('nerv-timeline [data-cal-night]')`)}.includes(${JSON.stringify(w.stopped)})`,
+          );
+          assert.equal(await evaluate(`!!${night}`), false, "no buttons on the removed queue's night");
+          const inPanel = (q) => `document.querySelector('[data-testid="agents-panel"] [data-queue-row="${q}"]')`;
+          await evaluate(`document.querySelector('.dash-head [data-testid="running-agents"] button').click()`);
+          await until(`!!${inPanel(1)}`);
+          assert.equal(await evaluate(`!!${inPanel(2)} || !!${inPanel(8)}`), false);
+          await evaluate(`document.querySelector('[data-testid="agents-panel"] .head button').click()`);
+          // The River's Run block brings each one back, and its row returns.
+          await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+          for (const [q, left] of [
+            [2, 1],
+            [8, 0],
+          ]) {
+            await until(`document.querySelectorAll('[data-testid="rv-removed"] button').length === ${left + 1}`, 15000);
+            await evaluate(`document.querySelector('[data-testid="rv-removed"] button').click()`);
+            await until(`document.querySelectorAll('[data-testid="rv-removed"] button').length === ${left}`);
+            assert.deepEqual(calls.at(-1), [q, 'resume']);
+          }
+          await evaluate(`${timeline}.click()`);
+          await until(`!!${row(2)} && !!${row(8)} && ${name(all)} === ${JSON.stringify(w.all)}`, 15000);
+          await evaluate(`${all}.click()`);
+          await until(`${name(press(1, 'hold'))} === ${JSON.stringify(w.resume)}`);
+
           // A change NERV does not take is said, and the row keeps what is true.
           state.refuse = true;
           await evaluate(`${press(1, 'hold')}.click()`);

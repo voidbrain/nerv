@@ -169,12 +169,16 @@ const STUCK_REASONS = 10;
  * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
  * no more) or Stopped (its running job was stopped; the step goes back to Ready). No row: it runs.
  */
+/** F-185-T43: why a removed queue's open steps are skipped. */
+const REMOVED_NOTE = 'its queue was removed';
 export const QUEUE_CONTROLS = ['paused', 'stopped'] as const;
 export type QueueControl = (typeof QUEUE_CONTROLS)[number];
 export interface QueueControlRow {
   queue: number;
   control: QueueControl;
   since: string;
+  /** F-185-T43: stopped and taken off the River: Resume all leaves it, only its own Bring back returns it. */
+  removed?: true;
 }
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
@@ -262,16 +266,21 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
         "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('queue_controls') WHERE name = 'removed'").get())
+      db.exec('ALTER TABLE queue_controls ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
     this.grants = new QueueGrants(db, base);
   }
 
   /** F-164-T93: every controlled queue, by number. */
   controls(): QueueControlRow[] {
     return (
-      this.db
-        .prepare('SELECT queue, control, since FROM queue_controls ORDER BY queue')
-        .all() as unknown as QueueControlRow[]
-    ).map((r) => ({ ...r }));
+      this.db.prepare('SELECT queue, control, since, removed FROM queue_controls ORDER BY queue').all() as {
+        queue: number;
+        control: QueueControl;
+        since: string;
+        removed: number;
+      }[]
+    ).map(({ removed, ...r }) => ({ ...r, ...(removed ? { removed: true as const } : {}) }));
   }
 
   /** F-164-T93: the queue's control, or null when it runs. */
@@ -294,6 +303,29 @@ export class QueueStore {
       .run(queue, control, now.toISOString());
   }
 
+  /**
+   * F-185-T43: takes a queue off the River: stopped, and its open steps left to the other queues. They are skipped with
+   * no skip mark, so nothing holds them; once it is back it carries those no other queue took. Refused while its job runs.
+   */
+  remove(queue: number, now = new Date()): void {
+    checkQueue(queue);
+    if (this.grants.running(queue)) throw new Error(`${queueName(queue)} has a job running: stop it first.`);
+    transaction(this.db, () => {
+      this.setControl(queue, 'stopped', now);
+      this.db.prepare('UPDATE queue_controls SET removed = 1 WHERE queue = ?').run(queue);
+      const b = this.current(queue);
+      for (const s of b?.steps ?? []) {
+        if (s.state !== 'open') continue;
+        this.db
+          .prepare(
+            "UPDATE queue_steps SET state = 'skipped', note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?",
+          )
+          .run(REMOVED_NOTE, now.toISOString(), queue, b!.batch, s.step);
+        this.db.prepare('DELETE FROM queue_skip_marks WHERE step = ?').run(s.step);
+      }
+    });
+  }
+
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
   pauseAll(now = new Date()): void {
     transaction(this.db, () => {
@@ -305,10 +337,10 @@ export class QueueStore {
     });
   }
 
-  /** F-164-T93: Resume all: no queue is controlled; returns the queues that were. */
+  /** F-164-T93: Resume all: no queue is controlled but the removed ones (F-185-T43); returns the queues that were. */
   resumeAll(): number[] {
-    const was = this.controls().map((r) => r.queue);
-    this.db.exec('DELETE FROM queue_controls');
+    const was = this.controls().flatMap((r) => (r.removed ? [] : [r.queue]));
+    this.db.exec('DELETE FROM queue_controls WHERE removed = 0');
     return was;
   }
 
