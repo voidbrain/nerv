@@ -305,27 +305,6 @@ const OLDER_EVERY_MS = 10_000;
     :host {
       display: block;
       min-width: 0;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--panel);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-focus: var(--accent);
-      --bx-warn: var(--warn);
-      --bx-terminal-bg: var(--bg);
-      --bx-terminal-fg: var(--text);
-      --bx-terminal-cursor: var(--accent);
-      --bx-terminal-blue: var(--accent);
-      --bx-terminal-cyan: var(--muted);
-      --bx-terminal-red: var(--danger);
-      --bx-terminal-green: var(--ok);
-      --bx-terminal-yellow: var(--warn);
     }
     section {
       position: relative;

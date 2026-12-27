@@ -1,5 +1,5 @@
-import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
-import { BxAlert, BxButton, BxDialog, BxIconButton } from '@voidbrain/bricks/components';
+import { Component, ElementRef, computed, inject, input, viewChild } from '@angular/core';
+import { BxAlert, BxButton, BxIconButton } from '@voidbrain/bricks/components';
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { nearWhen } from '../../src/dates.ts';
 import type { QueueJob } from '../../src/queue-idle.ts';
@@ -9,6 +9,7 @@ import { stepName } from '../../src/running-agents.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueHealthReading } from './queue-health.ts';
+import { QueueStop, type StopAsked } from './queue-stop.ts';
 
 const TONES = {
   working: 'ok',
@@ -42,7 +43,7 @@ export const jobText = (job: QueueJob, t: { queueRuns: string }): string =>
  */
 @Component({
   selector: 'nerv-queue-rows',
-  imports: [BxAlert, BxButton, BxDialog, BxIconButton, BxStatusRow],
+  imports: [BxAlert, BxButton, BxIconButton, BxStatusRow, QueueStop],
   template: `
     @if (store.controlsRead() === false) {
       <bx-alert tone="warn" announce="polite" data-testid="queue-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -86,45 +87,13 @@ export const jobText = (job: QueueJob, t: { queueRuns: string }): string =>
         </li>
       }
     </ul>
-    <bx-dialog
-      data-testid="queue-stop"
-      [dismissible]="true"
-      [open]="asking()"
-      [heading]="t().qrStopHeading.replace('{queue}', queueName(asked().queue))"
-      (closed)="asking.set(false)"
-    >
-      <p>{{ t().qrStopText }}</p>
-      <bx-button bx-dialog-actions data-testid="queue-stop-no" (pressed)="asking.set(false)">{{ t().cancel }}</bx-button>
-      <bx-button bx-dialog-actions variant="danger" data-testid="queue-stop-yes" (pressed)="yes()">{{
-        t().rvStop
-      }}</bx-button>
-    </bx-dialog>
+    <nerv-queue-stop (stopped)="yes($event)" />
   `,
   styles: `
     :host {
       display: grid;
       gap: var(--bx-space-2);
       min-inline-size: 0;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-alert-fg: var(--text);
-      --bx-dialog-border: var(--border);
     }
     ul {
       display: grid;
@@ -134,26 +103,26 @@ export const jobText = (job: QueueJob, t: { queueRuns: string }): string =>
       padding: 0;
       list-style: none;
     }
-    p {
-      margin: 0;
-    }
   `,
 })
 export class QueueRows {
   /** F-174-T07: what the agents panel says of each queue's agent, after why it starts nothing. */
   readonly about = input<{ lines: ReadonlyMap<number, string>; unknown: string } | null>(null);
+  /** F-221-T04: this queue alone, on the panel of the step it is on. */
+  readonly only = input<number | null>(null);
   protected readonly store = inject(ForecastStore);
   private readonly reading = inject(QueueHealthReading);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly tones = TONES;
-  protected readonly queueName = queueName;
   protected readonly rows = computed(() =>
-    controlRows(this.store.saved(), this.store.controlsRead() ? this.store.controls() : null, this.reading.health()),
+    controlRows(
+      this.store.saved(),
+      this.store.controlsRead() ? this.store.controls() : null,
+      this.reading.health(),
+    ).filter((r) => this.shows(r.queue)),
   );
-  /** The question before a Stop: whether it is open, for which queue, and what takes the focus after the yes. */
-  protected readonly asking = signal(false);
-  protected readonly asked = signal<{ queue: number; back?: () => HTMLElement | null }>({ queue: 1 });
+  private readonly stop = viewChild.required(QueueStop);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** A change on its way, for a screen reader; the row shows it. */
@@ -166,12 +135,17 @@ export class QueueRows {
   protected readonly failures = computed(() => {
     const t = this.t();
     const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed, remove: t.rvRemoveFailed };
-    return [...this.store.failed()].map(([queue, { action, answered }]) => ({
+    const failed = [...this.store.failed()].filter(([queue]) => this.shows(queue));
+    return failed.map(([queue, { action, answered }]) => ({
       queue,
       action,
       words: (answered ? words[action] : t.rvControlSilent).replace('{queue}', queueName(queue)),
     }));
   });
+
+  private shows(queue: number): boolean {
+    return this.only() === null || queue === this.only();
+  }
 
   private pending(queue: number): QueueControlAction | null {
     return this.store.pending().get(queue) ?? this.store.pendingAll();
@@ -221,15 +195,10 @@ export class QueueRows {
   act(queue: number, action: QueueButton, back?: () => HTMLElement | null): void {
     if (this.pending(queue)) return;
     if (action !== 'stop') return void this.send(queue, action);
-    this.asked.set({ queue, back });
-    this.asking.set(true);
+    this.stop().ask(queue, back);
   }
 
-  protected async yes(): Promise<void> {
-    // A second quick press: the first one took it.
-    if (!this.asking()) return;
-    const { queue, back } = this.asked();
-    this.asking.set(false);
+  protected async yes({ queue, back }: StopAsked): Promise<void> {
     await this.send(queue, 'stop');
     const resume = `[data-queue-row="${queue}"] [data-queue-button="hold"] button`;
     setTimeout(() => {

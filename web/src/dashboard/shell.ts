@@ -417,12 +417,8 @@ function wideScreen() {
         flex-direction: column;
       }
     }
-    /* Bricks stat drawn with the workspace tokens, so it looks as the old nerv-stat did. */
+    /* Bricks' stat at the old nerv-stat's sizes. */
     bx-stat {
-      --bx-stat-bg: var(--panel2);
-      --bx-stat-fg: var(--text);
-      --bx-stat-muted: var(--muted);
-      --bx-stat-border: var(--border);
       --bx-stat-padding: 10px 12px;
       --bx-stat-radius: 6px;
       --bx-line-height-tight: normal;
@@ -536,15 +532,8 @@ function wideScreen() {
     .clock b {
       font-variant-numeric: tabular-nums;
     }
-    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's (Bricks tokens mapped). */
+    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's. */
     .ws-display {
-      --bx-control-bg: transparent;
-      --bx-control-fg: var(--hdr-fg);
-      --bx-control-border: currentColor;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
       --nerv-display-fg: var(--text);
     }
     .theme {
@@ -595,10 +584,8 @@ function wideScreen() {
       text-decoration: none;
     }
     .glance-tile[data-tone='alert'] bx-stat {
-      --bx-stat-border: var(--danger);
     }
     .glance-tile[data-tone='attn'] bx-stat {
-      --bx-stat-border: var(--warn);
     }
     .board,
     .col,

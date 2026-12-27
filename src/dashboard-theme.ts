@@ -275,22 +275,5 @@ function hued(theme: Theme, mode: Mode, a: (typeof ACCENTS)[Accent]): Record<str
 
 /** The tokens keyed by custom property (`--bg`), for the document root (set through CSSOM by web/src/theme.ts, CSP-safe). */
 export function tokenStyle(choice: ThemeChoice): Record<string, string> {
-  const p = palette(choice);
-  const tokens = Object.fromEntries(Object.entries(p).map(([k, v]) => ['--' + k, v]));
-  if (choice.accent !== 'mono') return tokens;
-  // F-194-T01: a Bricks component that reads its own colour tokens, not NERV's, turns grey under Mono too.
-  return Object.assign(tokens, {
-    '--bx-accent': p.accent!,
-    '--bx-focus': p.accent!,
-    '--bx-on-accent': p['brand-fg']!,
-    '--bx-ok': p.ok!,
-    '--bx-warn': p.warn!,
-    '--bx-danger': p.danger!,
-    '--bx-info': p.info!,
-    '--bx-on-status': p['on-danger']!,
-    '--bx-series-green': p.green!,
-    '--bx-series-orange': p.orange!,
-    '--bx-series-blue': p.blue!,
-    '--bx-series-violet': p.eva01!,
-  });
+  return Object.fromEntries(Object.entries(palette(choice)).map(([k, v]) => ['--' + k, v]));
 }

@@ -457,30 +457,10 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     </div>
   `,
   styles: `
-    /* bx-gantt reads the Bricks tokens: map them to the workspace's (as the Summary's charts do). */
     .tl {
       padding: 8px;
       font-size: 0.85rem;
       color: var(--text);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      /* text on the ok, warn and danger bars: dark on the dark themes' bright status colours, light on the light theme's */
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      /* The area colours the bars take (bx-gantt's areaOrder), on the workspace's series tokens. */
-      --bx-series-blue: var(--blue);
-      --bx-series-green: var(--green);
-      --bx-series-orange: var(--orange);
-      --bx-info: var(--info);
     }
     .tl-queues {
       margin-block-end: var(--bx-space-2);
@@ -553,9 +533,6 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     .tl-info {
       margin: 0 0 8px;
     }
-    .tl-info {
-      --bx-disclosure-fg: var(--muted);
-    }
     .tl-info-lines {
       margin: 4px 0 0;
       padding-inline-start: 16px;
@@ -589,16 +566,11 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     .btn:focus-visible {
       border-color: var(--accent);
     }
-    /* Plan versus actual on the workspace tokens, as the Summary's tables. */
+    /* Plan versus actual, as the Summary's tables. */
     bx-data-table {
       display: block;
       position: relative;
       margin-bottom: 8px;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
       --bx-data-table-padding: 4px 8px;
     }
   `,

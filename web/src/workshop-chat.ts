@@ -53,21 +53,6 @@ import { MisatoChat } from './misato-chat.ts';
   // B-318: Bricks reads its own tokens; without these the popover took Bricks' defaults (a white panel, a blue accent)
   // instead of NERV's theme, mode and accent.
   styles: `
-    :host {
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel);
-      --bx-surface-sunken: var(--panel2);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-focus: var(--accent);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-danger: var(--warn);
-    }
     .wc-head {
       display: flex;
       justify-content: flex-end;

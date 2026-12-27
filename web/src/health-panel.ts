@@ -158,20 +158,6 @@ const RESTART_WAIT_MS = 16 * 60_000;
       display: block;
       font-size: 0.85rem;
     }
-    /* The Bricks dialog and its buttons read the Bricks tokens: map them to the workspace's. */
-    bx-dialog {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel);
-      --bx-control-border: var(--border);
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-    }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -297,7 +283,6 @@ const RESTART_WAIT_MS = 16 * 60_000;
     }
     .details {
       display: block;
-      --bx-disclosure-fg: var(--text);
       margin-top: 8px;
     }
     .detail h3 {

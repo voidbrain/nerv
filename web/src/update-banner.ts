@@ -43,8 +43,6 @@ import { UpdateWatch } from './update-watch.ts';
   `,
   styles: `
     bx-spinner {
-      --bx-text-muted: var(--text);
-      --bx-border: var(--border);
       font-weight: 600;
     }
     p {

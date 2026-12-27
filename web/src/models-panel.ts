@@ -300,21 +300,6 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
       color: var(--text);
       overflow-wrap: anywhere;
     }
-    /* bx-combobox reads the Bricks tokens: map them to the workspace's so Simple and Eva look as before. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-listbox-bg: var(--panel);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-    }
     .role-params {
       margin: 4px 0 0;
       overflow-wrap: anywhere;
