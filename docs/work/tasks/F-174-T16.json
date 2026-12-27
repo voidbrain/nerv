@@ -46,10 +46,10 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "6 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 6
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -59,6 +59,10 @@
     },
     {
       "pr": 2855,
+      "note": "recorded"
+    },
+    {
+      "pr": 2864,
       "note": "recorded"
     }
   ],
