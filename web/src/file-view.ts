@@ -10,7 +10,6 @@ import {
   type FileView as FileViewKind,
   type ShownTexts,
 } from '../../src/job-changes.ts';
-import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
 import { Language } from './language.ts';
 
@@ -54,7 +53,6 @@ const WIDE = 800;
     }
   `,
   styles: [
-    CODE_THEME,
     `
     :host {
       display: block;

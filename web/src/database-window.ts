@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import { BxBadge, BxButton, BxCombobox, BxDisclosure, BxSelect, BxTabs, BxToggle } from '@voidbrain/bricks/components';
-import { BxDataTable, type TableColumn, type TableRow, type TableSort } from '@voidbrain/bricks/patterns';
+import { BxDataTable, type TableSort } from '@voidbrain/bricks/patterns';
 import {
   MAX_SQL,
   OWN_DATA,
@@ -27,11 +27,11 @@ import {
   type WriteCard,
   type WriteResult,
 } from '../../src/database-view.ts';
-import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
+import { DatabaseDiagram } from './database-diagram.ts';
 import { DatabaseField } from './database-field.ts';
 import { suggestIn } from './database-suggestions.ts';
-import { count, databaseProblem, drawn, heads, lockedWords, nameOf, SEARCHED } from './database-words.ts';
+import * as dbWords from './database-words.ts';
 import { DatabaseWriteCard } from './database-write-card.ts';
 import type { FileAt } from './files-window.ts';
 import { folderOptions } from './folder-options.ts';
@@ -61,6 +61,7 @@ type View = 'tables' | 'query';
     BxSelect,
     BxTabs,
     BxToggle,
+    DatabaseDiagram,
     DatabaseField,
     DatabaseWriteCard,
   ],
@@ -102,6 +103,9 @@ type View = 'tables' | 'query';
     @if (tables(); as all) {
       <div class="bar" data-testid="db-views">
         <bx-tabs #bar [tablistOnly]="true" [label]="t().dbViews" [tabs]="tabs()" [selected]="view()" (selectedChange)="view.set($event === 'query' ? 'query' : 'tables')" />
+        @if (view() === 'tables') {
+          <bx-button size="sm" data-testid="db-diagram" [on]="diagram()" (onChange)="diagram.set(!!$event)">{{ t().dbDiagram }}</bx-button>
+        }
       </div>
       <div class="view" role="tabpanel" id="db-view" [attr.aria-labelledby]="bar.tabId(view())">
         @if (view() === 'tables') {
@@ -117,7 +121,9 @@ type View = 'tables' | 'query';
                 (rowSelect)="show($event)"
               />
             </div>
-            @if (shownTable(); as one) {
+            @if (diagram()) {
+              <nerv-database-diagram [tables]="all" (picked)="show($event)" (closed)="diagram.set(false)" />
+            } @else if (shownTable(); as one) {
               <div class="rows">
                 <bx-disclosure [summary]="t().dbColumns.replace('{name}', one.name)">
                   <bx-data-table [label]="t().dbColumns.replace('{name}', one.name)" [columns]="columnColumns()" [rows]="columnRows()" />
@@ -159,7 +165,6 @@ type View = 'tables' | 'query';
     }
   `,
   styles: [
-    CODE_THEME,
     `
       :host {
         display: flex;
@@ -263,8 +268,8 @@ export class DatabaseWindow {
   readonly open = output<FileAt>();
 
   protected readonly none = NO_PLACE;
-  protected readonly heads = heads;
-  protected readonly drawn = drawn;
+  protected readonly heads = dbWords.heads;
+  protected readonly drawn = dbWords.drawn;
   private readonly opener = inject(TerminalOpener);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly places = signal<DatabasePlace[]>([]);
@@ -273,6 +278,7 @@ export class DatabaseWindow {
   protected readonly found = signal<FoundDatabases | null>(null);
   protected readonly tables = signal<DatabaseTable[] | null>(null);
   protected readonly view = signal<View>('tables');
+  protected readonly diagram = signal(false);
   protected readonly note = signal('');
   protected readonly busy = signal(false);
   protected readonly table = signal<string | null>(null);
@@ -313,7 +319,7 @@ export class DatabaseWindow {
       id: p.id,
       label: p.id === OWN_DATA ? this.t().dbData : (p.label ?? p.id),
     }));
-    const listed = this.unlisted() ? [{ id: this.place(), label: nameOf(this.place()) }, ...places] : places;
+    const listed = this.unlisted() ? [{ id: this.place(), label: dbWords.nameOf(this.place()) }, ...places] : places;
     return folderOptions(listed, this.opener, this.t(), this.place());
   });
   protected readonly fileOptions = computed(() => [
@@ -321,37 +327,16 @@ export class DatabaseWindow {
     ...(this.found()?.files ?? []).map((f) => ({ value: f, label: f })),
   ]);
   protected readonly shownTable = computed(() => this.tables()?.find((x) => x.name === this.table()));
-  protected readonly listColumns = computed<TableColumn[]>(() => [
-    { id: 'name', label: this.t().dbName },
-    { id: 'rows', label: this.t().dbRows, align: 'end' },
-  ]);
-  protected readonly listRows = computed<TableRow[]>(() =>
-    (this.tables() ?? []).map((x) => ({
-      id: x.name,
-      cells: { name: x.name, rows: x.kind === 'view' ? this.t().dbView : x.rows === undefined ? '' : count(x) },
-    })),
-  );
-  protected readonly columnColumns = computed<TableColumn[]>(() => [
-    { id: 'name', label: this.t().dbColumn },
-    { id: 'type', label: this.t().dbType },
-    { id: 'key', label: this.t().dbKey },
-  ]);
-  protected readonly columnRows = computed<TableRow[]>(() =>
-    (this.shownTable()?.columns ?? []).map((c) => ({
-      id: c.name,
-      cells: {
-        name: c.name,
-        type: c.type,
-        key: [c.key ? this.t().dbPrimary : '', c.to ? `→ ${c.to}` : ''].filter(Boolean).join(', '),
-      },
-    })),
-  );
+  protected readonly listColumns = computed(() => dbWords.tableListColumns(this.t()));
+  protected readonly listRows = computed(() => dbWords.tableListRows(this.t(), this.tables() ?? []));
+  protected readonly columnColumns = computed(() => dbWords.columnListColumns(this.t()));
+  protected readonly columnRows = computed(() => dbWords.columnListRows(this.t(), this.shownTable()));
   protected readonly range = computed(() => {
     const p = this.page();
     if (!p) return '';
     if (!p.rows.length) return this.t().dbNoRows;
     const one = this.shownTable();
-    const words = one?.rows === undefined ? this.t().dbRangeOpen : this.t().dbRange.replace('{n}', count(one));
+    const words = one?.rows === undefined ? this.t().dbRangeOpen : this.t().dbRange.replace('{n}', dbWords.count(one));
     return words.replace('{from}', String(this.offset() + 1)).replace('{to}', String(this.offset() + p.rows.length));
   });
 
@@ -396,7 +381,7 @@ export class DatabaseWindow {
     this.others.set([]);
     this.note.set('');
     if (place === NO_PLACE) return;
-    if (!SEARCHED.test(place)) return this.found.set({ files: [this.path()], more: false });
+    if (!dbWords.SEARCHED.test(place)) return this.found.set({ files: [this.path()], more: false });
     this.note.set(this.t().dbSearching);
     const got = await this.read<FoundDatabases>('databases/files', { place });
     if (!got || place !== this.place()) return;
@@ -432,6 +417,7 @@ export class DatabaseWindow {
     this.asking = new AbortController();
     this.readOnly();
     this.tables.set(null);
+    this.diagram.set(false);
     this.table.set(null);
     this.page.set(null);
     this.result.set(null);
@@ -445,6 +431,7 @@ export class DatabaseWindow {
   }
 
   protected show(table: string): void {
+    this.diagram.set(false);
     this.sort = undefined;
     this.down.set(false);
     this.page.set(null);
@@ -491,9 +478,12 @@ export class DatabaseWindow {
       this.said.set(`${found} · ${t.dbTook.replace('{ms}', String(got.ms))}`);
     } catch (e) {
       if (signal.aborted) return;
-      if (!(e instanceof RequestError && e.code === 'write')) this.said.set(databaseProblem(this.t(), e, this.path()));
+      if (!(e instanceof RequestError && e.code === 'write'))
+        this.said.set(dbWords.databaseProblem(this.t(), e, this.path()));
       else if (!this.writable())
-        this.said.set(lockedWords(this.t(), this.locked()) || databaseProblem(this.t(), e, this.path()));
+        this.said.set(
+          dbWords.lockedWords(this.t(), this.locked()) || dbWords.databaseProblem(this.t(), e, this.path()),
+        );
       else if (this.grant()) await this.plan(this.sql(), signal);
       else this.said.set(this.t().dbAsk);
     } finally {
@@ -513,7 +503,7 @@ export class DatabaseWindow {
     } catch (e) {
       if (signal.aborted) return;
       this.writes.set(false);
-      this.said.set(databaseProblem(this.t(), e, this.path()));
+      this.said.set(dbWords.databaseProblem(this.t(), e, this.path()));
     }
   }
   private readOnly(): void {
@@ -580,7 +570,7 @@ export class DatabaseWindow {
       this.grant.set('');
       this.writes.set(false);
     }
-    this.said.set(code === 'slow' ? this.t().dbWriteSlow : databaseProblem(this.t(), e, this.path()));
+    this.said.set(code === 'slow' ? this.t().dbWriteSlow : dbWords.databaseProblem(this.t(), e, this.path()));
   }
 
   /** Undefined when it could not be read: the note says why. */
@@ -592,7 +582,7 @@ export class DatabaseWindow {
       if (path !== 'databases') this.note.set('');
       return got;
     } catch (e) {
-      if (!signal.aborted) this.note.set(databaseProblem(this.t(), e, this.path()));
+      if (!signal.aborted) this.note.set(dbWords.databaseProblem(this.t(), e, this.path()));
       return undefined;
     }
   }
