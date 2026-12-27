@@ -1,4 +1,4 @@
-import { redactOutput } from './coding-job-output.ts';
+import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 /**
  * F-216-T01: one typed list of agent actions per coding job, parsed from a runner's own event stream: Claude Code
  * `--output-format stream-json` lines and the Agent SDK's messages (the same message shape). Stored bounded and
@@ -129,6 +129,7 @@ export class JobEventParser {
   private folder = '';
   /** F-216-T02: told each action, a tool call once when it starts and again when it ends, by its id. */
   private readonly told: ((event: JobEvent, id?: string) => void) | undefined;
+  private readonly split = new SplitSecrets();
   /** F-216-T03: what each claude message reported as used; a message comes once a block, with the count so far. */
   private readonly used = new Map<string, number>();
   constructor(now: () => string = () => new Date().toISOString(), told?: (event: JobEvent, id?: string) => void) {
@@ -174,7 +175,7 @@ export class JobEventParser {
       if (!block) continue;
       if (block.type === 'text' && m?.type === 'assistant' && str(block.text).trim()) {
         const at = this.now();
-        const title = redactOutput(str(block.text).trim()).slice(0, 200);
+        const title = redactOutput(this.split.next(str(block.text)).trim()).slice(0, 200);
         add({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
         const call = { name: str(block.name), input: block.input ?? {}, start: this.now() };

@@ -21,12 +21,13 @@ const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
 type Call = Parameters<SdkQuery>[0];
 
 /** A fake Agent SDK: records what it was given, says something, then ends with the result `result` builds. */
-function fakeSdk(result: (call: Call) => Record<string, unknown>, said = 'Working on it.') {
+function fakeSdk(result: (call: Call) => Record<string, unknown>, ...said: string[]) {
   const calls: Call[] = [];
   const query: SdkQuery = (call) => {
     calls.push(call);
     return (async function* () {
-      yield { type: 'assistant', message: { content: [{ type: 'text', text: said }] } } as never;
+      for (const text of said.length ? said : ['Working on it.'])
+        yield { type: 'assistant', message: { content: [{ type: 'text', text }] } } as never;
       yield { type: 'result', ...result(call) } as never;
     })();
   };
@@ -642,6 +643,18 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       /setup: no API-credit key: run nerv job key/,
     );
     assert.equal(sdk.calls.length, 0);
+  });
+
+  it('F-216-T07: a token split over two messages shows in neither half', async () => {
+    const sdk = fakeSdk(() => success(), 'Found ghp_inve12', 'nted0123456789ABCDEF is it');
+    let output = '';
+    await createClaudeSdkRunner({ ...setup().deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+      (chunk) => (output += chunk),
+    );
+    assert.equal(output, 'Found [redacted]\n[redacted] is it\n');
   });
 
   it('the key never reaches the live output or the summary, even when the agent prints it', async () => {
