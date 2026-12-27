@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parseAgentOutput } from '../src/coding-agents.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { classifyRunFailure } from '../src/queue-health.ts';
 import { ModelBudget, ModelBusyError } from '../src/model-budget.ts';
 import { NEEDS_ATTENTION, sessionLimitNotice } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
@@ -86,6 +87,24 @@ describe('F-090-T14 session-limit hand-off', () => {
       JSON.stringify({ is_error: true, result: 'tool failed', session_id: 's-1x' }),
     );
     assert.equal(other.limitResetAt, undefined);
+  });
+
+  it('F-272-T13: a weekly limit is the quota, with no guessed reset of five hours', () => {
+    const weekly = parseAgentOutput(
+      'claude',
+      JSON.stringify({ is_error: true, result: 'You have reached your weekly limit.', session_id: 'sess-week1' }),
+    );
+    assert.equal(weekly.ok, false);
+    assert.equal(weekly.limitResetAt, undefined);
+    assert.equal(classifyRunFailure('claude', weekly.text).cause, 'quota');
+    assert.equal(classifyRunFailure('codex', 'Error: weekly limit reached, try later').cause, 'quota');
+    assert.equal(classifyRunFailure('claude', 'You have reached your weekly limit.').resetAt, null);
+    const done = parseAgentOutput(
+      'claude',
+      JSON.stringify({ is_error: false, result: 'Notes about the weekly limit of the plan.', session_id: 's-2x' }),
+    );
+    assert.equal(done.ok, true);
+    assert.equal(done.limitResetAt, undefined);
   });
 
   it('a limited Claude job goes to the resume path once; the same session limited again needs attention', async () => {
