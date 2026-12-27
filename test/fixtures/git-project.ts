@@ -25,7 +25,8 @@ export interface GitProject {
 
 /** `home` becomes this process's own, so that no setting of the machine's git counts; `remove` puts the old one back. */
 export function gitProject(): GitProject {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-git-panel-')));
+  // Native: on Windows the temporary folder may come with a short name (RUNNER~1), and git writes the long one.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'nerv-git-panel-')));
   const home = join(root, 'home');
   const origin = join(root, 'origin.git');
   const primary = join(root, 'relay');
