@@ -1,5 +1,5 @@
 /** F-174-T18, F-174-T82: what reading and writing one statement of the Database window have in common. */
-import { constants, type StatementSync } from 'node:sqlite';
+import { constants, type DatabaseSync, type StatementSync } from 'node:sqlite';
 import type { DatabaseCell, QueryResult } from './database-view.ts';
 
 export const MAX_ROWS = 1000;
@@ -82,4 +82,15 @@ export function mistake(e: unknown): DatabaseRefused {
   if (/^access to .* is prohibited/.test(said)) return new DatabaseRefused('closed');
   if (/^not authorized|^authorization denied|readonly database/.test(said)) return new DatabaseRefused('write');
   return new DatabaseRefused('sql', said.slice(0, 500));
+}
+
+/** A database with all tables of one of these is NERV's own or a copy: its store, and the file of its sign-ins. */
+const OWN_TABLES = [
+  ['push_vapid', 'registry'],
+  ['identity', 'tickets', 'clients'],
+];
+export function isOwn(db: DatabaseSync): boolean {
+  const made = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as { name: string }[];
+  const tables = new Set(made.map((x) => x.name.toLowerCase()));
+  return OWN_TABLES.some((all) => all.every((name) => tables.has(name)));
 }

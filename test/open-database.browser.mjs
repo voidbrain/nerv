@@ -216,6 +216,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await until(`!!${row(name)}`, 10000);
             await evaluate(`${row(name)}.click()`);
           }
+          // From the menu of the file in the tree.
+          await evaluate(`(() => {
+            const r = ${row('parts.db')}.getBoundingClientRect();
+            ${row('parts.db')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 60, clientY: r.y + 5 }));
+          })()`);
+          const item = `document.querySelector('[data-testid="fw-menu"] [role="menuitem"]')`;
+          await until(`${item}?.textContent.trim() === ${JSON.stringify(words.open)}`, 10000);
+          await picture('open-database-menu');
+          await evaluate(`${item}.click()`);
+          await until(`${tables} === 'part'`, 10000);
+          await saved('project:relay', 'data/parts.db');
+          // And back to the other one, for the button in the file's own window.
+          await type(join(home, 'Documents/club.db'));
+          await offered(1);
+          await key('Enter', 13);
+          await until(`${tables} === 'member'`, 10000);
           await until(`${at('fv-note')}?.textContent.trim() === ${JSON.stringify(words.here)}`, 10000);
           assert.equal(await evaluate(`${at('fv-database')}.textContent.trim()`), words.open);
           await picture('open-database-files');

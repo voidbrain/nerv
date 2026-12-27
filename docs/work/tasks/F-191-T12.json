@@ -8,7 +8,9 @@
   "acceptance": [
     "Split from F-191-T07 (Queue A batch 50): F-191-T07's notices name the coding job whose branch (coding/<jobId>) a not-landed PR is on, or the owner; resuming that job needs the owner's coding.followup_job card (owner: true, and it needs a sortie), so here a failed check or a conflict proposes that card with a fixed prompt naming the PR, the failed check and its log link (fix or rerun, merge the base, never rebase), or Send to an agent (F-191-T08) when no job is known since the service started",
     "Design F-191-T02 'Failure and retry': a lander exit 1 (GitHub did not answer) leaves the rows waiting and retries after 5 minutes, at most 3 times, then failed with the reason; today F-191-T07 sets them not-ready with a notice",
-    "Tests committed failing first; a join test with the real tools/merge-when-green.mjs"
+    "Tests committed failing first; a join test with the real tools/merge-when-green.mjs",
+    "2026-12-27 (Queue Q-01 batch 325, branch coding/f-191-t12-c585a414), implemented: tests committed failing first (baee9decd, test/lander.test.ts). src/lander.ts: a failed check or a conflict of a PR on a coding/<jobId> branch proposes that job's coding.followup_job card through the new dep proposeFollowup (Store.proposeFollowupCard: owner's card, fixed prompt naming the PR, the failed check with its log link, merge the base, never rebase), and the notice says the card waits; when no job owns the PR, or no card can be made, the notice is as before (the PR buttons' Send to an agent of F-191-T08 stay the way). Exit 1 leaves the rows waiting and tries again after retryMs (5 minutes), at most 3 times, then failed with the reason and an owner notice. Join test with the real tool for the card; the exit 1 tests use a stub tool. Not done: the card was not approved on the live service; the job's folder may be gone by then (followUp refuses with its reason). Hours left: 0",
+    "2026-12-27, review for the fourth group: the follow-up card is built and joined, one waiting card per job and none for a job that is unknown, running, merged or without its folder. The retries after exit 1 were left out: since this step was written B-538-T02 answers the owner's own Land at once when GitHub did not answer, a queue asks for its PR again by itself, and automatic landing tries a head three times, 5 minutes apart (F-191-T11, F-191-T22). The built retries broke eleven tests of B-538 and set a train's rows to wait without reading GitHub, also those that had landed. Left: the owner says whether his own Land is also tried again by itself, or that line is dropped"
   ],
   "dependsOn": [
     "F-191-T07",
@@ -29,16 +31,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0.5 h agent, after the owner answers",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 1559,
       "note": "Queue A batch 50"
+    },
+    {
+      "pr": 2843,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2864,
+      "note": "recorded"
     }
   ],
   "areas": [

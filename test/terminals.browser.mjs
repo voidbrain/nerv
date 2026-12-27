@@ -390,6 +390,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (let i = 0; i < 60 && !(kept().length === 2 && kept()[0]?.width === 1); i++)
           await new Promise((done) => setTimeout(done, 50));
         const stackedSaved = kept();
+        /** In those places again: the hair added below may round a share up. */
+        const again = async () => {
+          const now = await places();
+          assert.equal(now.length, stacked.length);
+          const off = now.flatMap((w, i) => w.map((n, k) => Math.abs(n - stacked[i][k])));
+          assert.ok(Math.max(...off) <= 1, `${JSON.stringify(now)} for ${JSON.stringify(stacked)}`);
+        };
         assert.deepEqual(
           stackedSaved.map((w) => w.folder),
           ['home', 'relay/fix-1'],
@@ -409,7 +416,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           30000,
         );
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await places(), stacked);
+        await again();
         assert.equal(await evaluate(`!!document.activeElement?.closest('.xterm')`), false, 'a reload takes no focus');
         assert.equal(answers(), answered, 'the questions in the replay are not answered again');
 
@@ -424,7 +431,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
           30000,
         );
-        assert.deepEqual(await places(), stacked);
+        await again();
         assert.equal(answers(), answered, 'the questions in the replay are not answered again');
 
         // Two windows that overlap: the one the owner picks lies above, and a new size stays (🧱 bricks:B-134).
@@ -469,7 +476,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         saveTerminalLayout(store.db, 'dashboard', apart);
         await signIn();
         await until(
-          `${windows}.length === 2 && Math.round(parseFloat(${windows}[0].style.height)) === ${stacked[0][3]}`,
+          `${windows}.length === 2 && Math.abs(Math.round(parseFloat(${windows}[0].style.height)) - ${stacked[0][3]}) <= 1`,
           30000,
         );
         await evaluate(AXE_SOURCE);
@@ -494,7 +501,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ],
           'the old layout is saved again, inside the area',
         );
-        assert.deepEqual(await places(), stacked);
+        await again();
         assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, two windows');
 
         // What the guard stops: one short line, the rest behind More.

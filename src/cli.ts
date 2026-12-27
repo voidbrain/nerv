@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
@@ -132,6 +133,7 @@ import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
+import { filesApart } from './files.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -878,8 +880,16 @@ try {
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
+          const folders = () => terminalFolders({ home: homedir(), repos: repos(), installs });
+          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+          const fileRoots = () => ({
+            home: homedir(),
+            projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
+            denied: [home, installFolder(homedir())],
+          });
           terminals = new Terminals({
-            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
+            folders,
+            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
@@ -905,14 +915,6 @@ try {
             installed: terminalPackageInstalled,
             ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
           });
-          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
-          const fileRoots = () => ({
-            home: homedir(),
-            projects: terminalFolders({ home: homedir(), repos: repos(), installs }).filter(
-              (f) => f.id !== 'home' && !f.id.startsWith('install/'),
-            ),
-            denied: [home, installFolder(homedir())],
-          });
           server = makeServer(runtime, () => readToken(home), {
             terminals,
             hostNames,
@@ -937,6 +939,11 @@ try {
             databases: {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),
+            },
+            // F-174-T16: git in the projects and their worktrees; never in an install.
+            git: {
+              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
+              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
             },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),

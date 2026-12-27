@@ -16,9 +16,10 @@ import { DatabaseSync, constants, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import type { DatabaseUse } from './database-ledger.ts';
-import { allowed, DatabaseRefused, MAX_ROWS, mistake, nothingIn, resultOf } from './database-statement.ts';
+import { allowed, DatabaseRefused, isOwn, MAX_ROWS, mistake, nothingIn, resultOf } from './database-statement.ts';
 import { Permits, planned, settled, written, type Planned } from './database-write.ts';
 import {
+  DATABASE_NAME,
   isPath,
   OWN_DATA,
   PAGE_ROWS,
@@ -59,15 +60,15 @@ const PLACES_AT_ONCE = 16;
 const CHILD_FLAG = '--nerv-database';
 /** As long as a path may be, with quotes around it. */
 const MAX_FIND = 4200;
-const NAMED = /\.(?:db3?|sqlite3?)$/i;
 /**
  * What is shown of NERV's own data: its database and the copy that a standby base keeps. Any other file there stays
  * closed, since it may hold sign-ins or keys, as native-auth.sqlite does; a new one is closed until it is named here.
  */
 const OWN_SHOWN: readonly string[] = ['nerv.sqlite', 'coordinator-standby.sqlite'];
 /**
- * Columns of NERV's own data that hold a key, a sign-in or an address that is one: listed with their table, never read.
- * A test compares this with the tables that the code makes; the last six are in files that are not shown at all.
+ * Columns of NERV's own databases, and of a copy of one anywhere, that hold a key, a sign-in or an address that is one:
+ * listed with their table, never read. A test compares this with the names in the tables that the code makes; a new
+ * column with an ordinary name that holds one is added here by hand. Free text is shown as it is.
  */
 export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   'push_vapid.private_key',
@@ -82,6 +83,8 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   'worker_jobs.owner_key',
   'worker_approvals.lease',
   'peer_approvals_used.token',
+  'kaji_outbox_approvals.approval',
+  'session_limit_targets.session_id',
   'root_migrations.nonce',
   'root_migration_resource.nonce',
   'resource.nonce',
@@ -116,7 +119,7 @@ async function header(path: string): Promise<Buffer | undefined> {
   }
 }
 
-const named = (path: string): boolean => NAMED.test(path);
+const named = (path: string): boolean => DATABASE_NAME.test(path);
 async function databasesIn(
   roots: DatabaseRoots,
   place: string,
@@ -166,7 +169,7 @@ async function findAnywhere(roots: DatabaseRoots, text: string, ms: number): Pro
       const n = next++;
       const { place, label } = places[n]!;
       const wanted = (path: string) =>
-        NAMED.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
+        DATABASE_NAME.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
       // One that has gone meanwhile holds back no other.
       found[n] = await databasesIn(roots, place, wanted, { folders: Infinity, until }).catch(() => ({
         files: [],
@@ -240,12 +243,17 @@ const allowedOfOwn = (action: number, what: string | null, column: string | null
     ? constants.SQLITE_DENY
     : allowed(action, what);
 
+/** Of a database whose closed columns are kept closed: whether a view in it joins by equal names. */
+interface Guarded {
+  joins: boolean;
+}
+
 /**
  * SQLite makes two files beside a database in WAL mode as soon as anyone reads it, and leaves them when that one may not
  * write. A program that has it open has made them already; where they are missing nobody writes, and `immutable` reads
  * without them.
  */
-async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
+async function openReading(path: string, place: string): Promise<{ db: DatabaseSync; guarded?: Guarded }> {
   const head = await header(path);
   if (!head) throw new DatabaseRefused('no-database');
   const still = head[18] === 2 && !existsSync(`${path}-wal`);
@@ -254,8 +262,12 @@ async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
     readBigInts: true,
     timeout: 2000,
   });
+  const own = place === OWN_DATA || isOwn(db);
+  const views = db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'view'").all() as { sql: string | null }[];
   db.setAuthorizer(own ? allowedOfOwn : allowed);
-  return db;
+  // NERV makes no such view; one that was added to a copy would hide the words from the look at the statement.
+  const joins = views.some((x) => JOINS_BY_NAME.test(x.sql ?? ''));
+  return { db, ...(own && { guarded: { joins } }) };
 }
 
 const columnsOf = (db: DatabaseSync, table: string): DatabaseColumn[] => {
@@ -433,12 +445,16 @@ export async function databaseApart(
     if (busy >= MAX_BUSY && what !== 'settle') throw new DatabaseRefused('busy');
     busy++;
   }
-  const { answer, gone } = askApart<{ done: unknown } | { refused: DatabaseRefused['code']; said: string }>(
-    import.meta.url,
-    CHILD_FLAG,
-    request,
-    { ms, threads: what === 'find' ? PLACES_AT_ONCE : 4, ...(signal && { signal }) },
-  );
+  type Heard = { done: unknown } | { refused: DatabaseRefused['code']; said: string };
+  let asking: ReturnType<typeof askApart<Heard>>;
+  try {
+    const threads = what === 'find' ? PLACES_AT_ONCE : 4;
+    asking = askApart<Heard>(import.meta.url, CHILD_FLAG, request, { ms, threads, ...(signal && { signal }) });
+  } catch (e) {
+    leave();
+    throw e;
+  }
+  const { answer, gone } = asking;
   void gone.then(leave);
   const heard = await answer.catch(async (e: unknown) => {
     if (what === 'write') {
@@ -455,19 +471,19 @@ export async function databaseApart(
 async function answered(what: What, roots: DatabaseRoots, a: Asked): Promise<object> {
   if (what === 'files') return databasesIn(roots, a.place);
   if (what === 'find') return isPath(a.text!) ? findPath(roots, a.text!) : findAnywhere(roots, a.text!, a.ms!);
-  const own = a.place === OWN_DATA;
-  if (own && what === 'query' && JOINS_BY_NAME.test(a.sql!)) throw new DatabaseRefused('using');
-  // NERV's own data has no way to a write, whatever was allowed before.
-  if (own && (what === 'plan' || what === 'write' || what === 'settle')) throw new DatabaseRefused('never');
+  // NERV's own data has no way to a write, whatever was allowed before; a copy of it is refused by its tables.
+  if (a.place === OWN_DATA && (what === 'plan' || what === 'write' || what === 'settle'))
+    throw new DatabaseRefused('never');
   const at = await located(roots, a.place, a.path!);
   if (what === 'write' || what === 'settle') {
     if (!(await header(at))) throw new DatabaseRefused('no-database');
     return what === 'settle' ? settled(at) : written(at, a.sql!, a);
   }
-  const db = await openReading(at, own);
+  const { db, guarded } = await openReading(at, a.place);
   try {
     if (what === 'plan') return await planned(db, at, a.sql!, a.tried !== false);
-    if (what === 'tables') return { tables: tablesOf(db) };
+    if (what === 'tables') return { tables: tablesOf(db), ...(guarded && { readOnly: true }) };
+    if (guarded && (guarded.joins || JOINS_BY_NAME.test(a.sql ?? ''))) throw new DatabaseRefused('using');
     return what === 'rows' ? rowsOf(db, a) : answerOf(db, a.sql!);
   } finally {
     db.close();

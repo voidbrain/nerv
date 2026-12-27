@@ -23,6 +23,8 @@ export interface FoundAnywhere {
   /** The names of the places that were not searched to the end. */
   unfinished: string[];
 }
+/** How a SQLite file is named; what it is its first bytes say. */
+export const DATABASE_NAME = /\.(?:db3?|sqlite3?)$/i;
 /** Whether the owner typed where a file is, not a part of its name. */
 export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());
 /** F-174-T82: one thing a statement does, in SQLite's words. */

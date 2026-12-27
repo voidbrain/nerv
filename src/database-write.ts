@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { DatabaseSync, constants as c, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { allowed, DatabaseRefused, MAX_ROWS, nothingIn, READS, resultOf } from './database-statement.ts';
+import { allowed, DatabaseRefused, isOwn, MAX_ROWS, nothingIn, READS, resultOf } from './database-statement.ts';
 import { quoted, type QueryResult, type WriteAct, type WriteCard, type WriteResult } from './database-view.ts';
 
 /** A switch that nobody uses goes off; a page that closes says so itself, when it can. */
@@ -176,6 +176,7 @@ const fileOf = async (path: string): Promise<string> => {
 export async function planned(db: DatabaseSync, path: string, sql: string, tried: boolean): Promise<Planned> {
   const file = await fileOf(path);
   db.setAuthorizer(null);
+  closedToWrites(db);
   const pages = db.prepare('SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()').get();
   const size = Number((pages as { n: bigint }).n);
   const said = (acts: WriteAct[]) => ({
@@ -200,6 +201,14 @@ export async function planned(db: DatabaseSync, path: string, sql: string, tried
   }
 }
 
+/**
+ * A copy of NERV's own databases is read-only too: without a table or with another name for a column, what is closed in it
+ * would be open.
+ */
+function closedToWrites(db: DatabaseSync): void {
+  if (isOwn(db)) throw new DatabaseRefused('never');
+}
+
 /** For writing, and never a new file. */
 const openWriting = (path: string): DatabaseSync =>
   new DatabaseSync(`${pathToFileURL(path).href}?mode=rw`, { readBigInts: true, timeout: 2000 });
@@ -212,6 +221,7 @@ export async function written(path: string, sql: string, card: { file?: string; 
     told(db, 'BEGIN IMMEDIATE');
     // Another file may have taken the name before it was open.
     if ((await fileOf(path)) !== file) throw new DatabaseRefused('changed');
+    closedToWrites(db);
     const { changed, result } = run(db, sql);
     if (card.rows !== undefined && card.rows !== changed) throw new DatabaseRefused('changed');
     db.setAuthorizer(null);

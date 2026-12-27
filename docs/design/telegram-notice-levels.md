@@ -113,6 +113,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 32 | Step marked done from its PR | "Q-02: … marked done from its PR #12" | `queue-supervisor.ts:1549` | debug | bookkeeping |
 | 33 | Queue over the open-PR limit | "Q-02 waits on bricks's 9 open PRs (limit 8)…" | `queue-supervisor.ts:943` | debug | can repeat every 10 minutes per repository |
 | 34 | "Moving again" | "Moving again: Q-02 runs again" | `stall-watch.ts:171` | info | a recovery |
+| 34b | A subscription has used 80% of its week (F-272-T05), once a week for each | "Claude has used 82% of its weekly window…" | `queue-supervisor.ts` | **important** | the owner may want to choose what still runs this week |
 
 ### Coding jobs and lanes
 

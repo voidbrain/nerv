@@ -318,7 +318,9 @@ export class DatabaseWindow {
     { id: 'query', label: this.t().dbQuery, controls: 'db-view' },
   ]);
   /** F-174-T82: NERV's own data has no switch at all; the base refuses it too. */
-  protected readonly writable = computed(() => this.place() !== OWN_DATA);
+  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.copy());
+  /** A copy of NERV's own databases, which the base knows by its tables. */
+  private readonly copy = signal(false);
   protected readonly writes = signal(false);
   /** What the base gave for the switch: for this database, this sign-in and this window. */
   protected readonly grant = signal('');
@@ -519,8 +521,10 @@ export class DatabaseWindow {
     this.said.set('');
     this.busy.set(false);
     if (!path) return;
-    const got = await this.read<{ tables: DatabaseTable[] }>('databases/tables', { place, path });
-    if (got && place === this.place() && path === this.path()) this.tables.set(got.tables);
+    const got = await this.read<{ tables: DatabaseTable[]; readOnly?: true }>('databases/tables', { place, path });
+    if (!got || place !== this.place() || path !== this.path()) return;
+    this.copy.set(!!got.readOnly);
+    this.tables.set(got.tables);
   }
 
   protected show(table: string): void {

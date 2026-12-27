@@ -3,7 +3,7 @@ import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import type { FileRead } from '../../src/files-view.ts';
 import { CODE_THEME } from './code-theme.ts';
-import { filesProblem, type FileAt } from './files-window.ts';
+import { filesProblem, hostOf, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -91,11 +91,12 @@ export class FileWindow {
   protected readonly note = computed(() => {
     const t = this.t();
     const r = this.read();
-    if (this.problem()) return filesProblem(this.problem(), t, this.path().split('/').at(-1)!);
+    if (this.problem()) return filesProblem(this.problem(), t, { place: this.place(), path: this.path() });
     if (!r) return t.jcReading;
     if ('text' in r) return r.hidden ? t.jcHiddenHere : '';
     if (r.missing === 'database') return t.fwDatabase;
-    return r.missing === 'large' ? t.fwLarge : t.fwBinary;
+    if (r.missing === 'binary') return t.fwBinary;
+    return hostOf(this.place()) ? t.fwLargeThere : t.fwLarge;
   });
 
   constructor() {
