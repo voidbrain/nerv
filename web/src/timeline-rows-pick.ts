@@ -37,9 +37,9 @@ export interface TimelineView {
 }
 
 export function readTimelineView(): TimelineView {
-  let kept: { zoom?: unknown; rows?: unknown; order?: unknown } | null = null;
+  let kept: Partial<Record<keyof TimelineView, unknown>> | null = null;
   try {
-    kept = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as typeof kept;
+    kept = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as Partial<Record<keyof TimelineView, unknown>> | null;
   } catch {
     // storage off or unreadable: the defaults
   }
