@@ -37,7 +37,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1180 h agent + 30.5 h owner across 788 open steps of 133 features and 149 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1180 h agent + 30.5 h owner across 789 open steps of 133 features and 149 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3358,7 +3358,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 15 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 15 h | — | — | 🤖 | — | ⏳ 🤔 |
 
 💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Implemented; verification pending).
 
@@ -3370,13 +3370,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded |
-| 🔴 Large | <a id="b-516-t08"></a>B-516-T08 — The stored hold: a finished job's step waits until its PR is seen or the owner lets it go | — | 0 h | 6 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
-| 🟡 Medium | <a id="b-516-t09"></a>B-516-T09 — Drawing: the River says why a finished step is held, and lets it go | — | 0 h | 2 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
-| 🟡 Medium | <a id="b-516-t10"></a>B-516-T10 — The River's words and button for a held step | — | 0 h | 4 h | Planned | [B-516-T08](#b-516-t08), [B-516-T09](#b-516-t09) | — | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 15 h | 6 of 10 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Implemented; verification pending | — | — | workshop-and-planning | 🤖 | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded |
+| 🔴 Large | <a id="b-516-t08"></a>B-516-T08 — The stored hold: a finished job's step waits until its PR is seen or the owner lets it go | — | 0 h | 6 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | 🤖 | — |
+| 🟡 Medium | <a id="b-516-t09"></a>B-516-T09 — Drawing: the River says why a finished step is held, and lets it go | — | 0 h | 2 h | Planned | — | [B-516-T10](#b-516-t10), [B-516-T11](#b-516-t11) | coding-agents | 🤖 | [PR #2796](https://github.com/voidbrain/nerv/pull/2796) opened by NERV |
+| 🟡 Medium | <a id="b-516-t10"></a>B-516-T10 — The River's words and button for a held step | — | 0 h | 4 h | Planned | [B-516-T08](#b-516-t08), [B-516-T09](#b-516-t09) | — | coding-agents | ⏳ 🤖 | — |
+| 🟢 Small | <a id="b-516-t11"></a>B-516-T11 — Owner: review docs/design/B-516-T09/README.md | — | 0 h | 0 h | Planned | [B-516-T09](#b-516-t09) | — | — | ⏳ 🤔 | [PR #2796](https://github.com/voidbrain/nerv/pull/2796) opened by NERV |
+| 🟣 Very large | **Total** | — | 0 h (0 of 11 steps recorded) | 15 h | 6 of 11 completed | | | | | |
 
 <details><summary>Done steps (6)</summary>
 
@@ -3398,7 +3399,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded · B-516-T02: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T03: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T04: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T05: [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T06: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T07: [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded · B-516-T02: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T03: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T04: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T05: [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T06: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T07: [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T09: [PR #2796](https://github.com/voidbrain/nerv/pull/2796) opened by NERV · B-516-T11: [PR #2796](https://github.com/voidbrain/nerv/pull/2796) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
