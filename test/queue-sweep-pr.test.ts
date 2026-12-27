@@ -160,9 +160,9 @@ function world(options: { tasks?: Record<string, Task | string>; evidence?: Map<
   /** One pass, and what it asked the nervous side for. */
   const pass = async () => {
     await supervisor.tick();
-    await Promise.all(calls.splice(0));
+    await Promise.allSettled(calls.splice(0));
     await supervisor.tick();
-    await Promise.all(calls.splice(0));
+    await Promise.allSettled(calls.splice(0));
   };
   return {
     root,
