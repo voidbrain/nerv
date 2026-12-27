@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "What a stopped request already did stays in Misato's context",
   "goal": "After a stop the owner can still say \"delete the one you just added\"",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-27, from the review of F-130-T50: a request stopped before its answer is left out of Misato's context whole, so a reminder it had already added is unknown to the next question",
     "Failing test first: what already ran in a stopped request is in the next question's context as an action (the tool and what it made), without the owner's words; what did not run, or may have run, is not told as done",
