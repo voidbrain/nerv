@@ -2,15 +2,18 @@
 // signed in. The service checks it, whatever a page says; each refused caller has its own test. Invented names only.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
 import { WebSocket } from 'ws';
 import { openStore } from './fixtures/open-terminals.ts';
 import { until } from './fixtures/terminal-host.ts';
+import { confirmAtMac, OWNER_CONFIRM_HELPER } from '../src/owner-confirm.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { listOpenTerminals, saveOpenTerminal, terminalLayoutSchema } from '../src/terminal-layout.ts';
@@ -18,11 +21,12 @@ import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger
 import type { TerminalList } from '../src/terminal-view.ts';
 import { Terminals, type HostEvent, type HostRequest, type JoinedTerminal } from '../src/terminals.ts';
 
-type Answer = TerminalList & { id: string; code: string; token: string; ticket: string; error: string };
+type Answer = TerminalList & { id: string; code: string; token: string; ticket: string; key: string; error: string };
 type Headers = Record<string, string>;
 const TOKEN = 't'.repeat(32);
 const TAILNET = 'base-one.invented.ts.net';
-const BARE = { folder: 'relay', unguarded: true };
+const CODE = '4821';
+const BARE = { folder: 'relay', unguarded: true, code: CODE };
 /** What `tailscale serve` adds to a request that it passes on to 127.0.0.1. */
 const PROXIED = { 'x-forwarded-for': '100.64.0.9', 'x-forwarded-proto': 'https' };
 
@@ -30,7 +34,13 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-unguarded-')));
   const store = new Store(':memory:', undefined, { home });
   const asked: HostRequest[] = [];
+  /** What the person at the Mac was asked, and what they answer. */
+  const person = { asked: [] as { folder: string; code: string; what: string }[], says: async () => true };
   const terminals = new Terminals({
+    confirm: async (ask) => {
+      person.asked.push(ask);
+      return person.says();
+    },
     folders: () => [
       { id: 'home', label: '~', path: home },
       { id: 'relay', label: 'relay', path: home, readOnly: true },
@@ -106,7 +116,7 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
     const { code: pairing } = (await call('POST', '/api/device/codes', session)).body;
     return (await call('POST', '/api/device/pair', '', { code: pairing, name: 'Phone' })).body.token;
   };
-  return { home, store, terminals, asked, at, call, session, connect, opened, pair };
+  return { home, store, terminals, asked, person, at, call, session, connect, opened, pair };
 }
 
 test('the owner on the Mac itself opens one without the guard; every other stays inside it', async (t) => {
@@ -130,7 +140,8 @@ test('the owner on the Mac itself opens one without the guard; every other stays
     list.terminals.map((x) => x.unguarded),
     [true, undefined],
   );
-  const { ticket } = (await b.call('POST', `/api/terminals/${bare.body.id}/ticket`, b.session)).body;
+  const { id, key } = bare.body;
+  const { ticket } = (await b.call('POST', `/api/terminals/${id}/ticket`, b.session, { key })).body;
   const client = await b.connect(ticket);
   assert.ok(client instanceof WebSocket);
   client.send(Buffer.from('nerv'));
@@ -152,8 +163,10 @@ test('a paired phone opens none, also on the Mac itself, and cannot type in one'
   const phone = await b.pair();
   assert.equal((await b.call('POST', '/api/terminals', phone, BARE)).status, 403);
   assert.equal(b.opened().length, 0);
-  const { id } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
-  assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, phone)).status, 403);
+  const { id, key } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
+  assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, phone, { key })).status, 403);
+  assert.equal((await b.call('POST', `/api/terminals/${id}/confirm`, phone, { code: CODE })).status, 403);
+  assert.equal(b.person.asked.length, 1, 'no dialog for a phone');
   assert.equal(
     (await b.call('POST', `/api/terminals/${id}/drop`, phone, { name: 'a', size: 1, modified: 1 })).status,
     403,
@@ -166,7 +179,7 @@ test('a paired phone opens none, also on the Mac itself, and cannot type in one'
 
 test('a page that is open elsewhere, on another base say, opens none and cannot type in one', async (t) => {
   const b = await base(t);
-  const { id } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
+  const { id, key } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
   for (const [what, headers] of [
     ['the address of the tailnet', { host: TAILNET, origin: `https://${TAILNET}`, ...PROXIED }],
     ['the address of the tailnet, no other mark', { host: TAILNET, origin: `https://${TAILNET}` }],
@@ -177,16 +190,17 @@ test('a page that is open elsewhere, on another base say, opens none and cannot 
     ['no page', { origin: '' }],
   ] as [string, Headers][]) {
     assert.equal((await b.call('POST', '/api/terminals', b.session, BARE, headers)).status, 403, what);
-    assert.equal(
-      (await b.call('POST', `/api/terminals/${id}/ticket`, b.session, undefined, headers)).status,
-      403,
-      what,
-    );
+    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, b.session, { key }, headers)).status, 403, what);
+    const again = await b.call('POST', `/api/terminals/${id}/confirm`, b.session, { code: CODE }, headers);
+    assert.equal(again.status, 403, what);
+    const remote = await b.call('POST', `/api/terminals/${id}/drop`, b.session, { path: '/a' }, headers);
+    assert.equal(remote.status, 403, what);
   }
   assert.equal(b.opened().length, 1);
+  assert.equal(b.person.asked.length, 1, 'no dialog for them');
   // A ticket made on the Mac is worth nothing elsewhere.
   for (const headers of [PROXIED, { host: TAILNET, origin: `https://${TAILNET}` }] as Headers[]) {
-    const { ticket } = (await b.call('POST', `/api/terminals/${id}/ticket`, b.session)).body;
+    const { ticket } = (await b.call('POST', `/api/terminals/${id}/ticket`, b.session, { key })).body;
     assert.equal(await b.connect(ticket, headers), 401);
   }
   const away = { host: TAILNET, origin: `https://${TAILNET}`, ...PROXIED };
@@ -202,13 +216,14 @@ test('a page that is open elsewhere, on another base say, opens none and cannot 
 
 test('a coding job, or a program with the admin token, opens none and cannot type in one', async (t) => {
   const b = await base(t);
-  const { id } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
+  const { id, key } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
   for (const [bearer, status] of [
     [TOKEN, 403],
     ['x'.repeat(64), 401],
   ] as const) {
     assert.equal((await b.call('POST', '/api/terminals', bearer, BARE)).status, status);
-    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, bearer)).status, status);
+    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, bearer, { key })).status, status);
+    assert.equal((await b.call('POST', `/api/terminals/${id}/confirm`, bearer, { code: CODE })).status, status);
   }
   assert.equal(b.opened().length, 1);
 });
@@ -232,9 +247,101 @@ test('only the plain word true asks for it, and no launch button opens without t
     { ...BARE, unguarded: false },
     { ...BARE, agent: 'claude' },
     { ...BARE, agent: 'codex' },
+    { ...BARE, host: 'studio' },
+    { ...BARE, within: 'docs' },
+    { folder: 'relay', unguarded: true },
+    { ...BARE, code: '48' },
+    { folder: 'relay', code: CODE },
   ])
     assert.equal((await b.call('POST', '/api/terminals', b.session, value)).status, 400, JSON.stringify(value));
   assert.equal(b.opened().length, 0);
+  assert.equal(b.person.asked.length, 0);
+});
+
+// The person at the Mac says yes to each opening and each showing.
+test('each one is confirmed by the person at the Mac, who sees its folder and the code of the page', async (t) => {
+  const b = await base(t);
+  b.person.says = async () => false;
+  const refused = await b.call('POST', '/api/terminals', b.session, BARE);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /not confirmed at the Mac/);
+  b.person.says = async () => Promise.reject(new Error('no dialog'));
+  assert.equal((await b.call('POST', '/api/terminals', b.session, BARE)).status, 409);
+  assert.equal(b.opened().length, 0);
+  assert.equal((b.store.ledger.sorties(5) as unknown[]).length, 0);
+  assert.deepEqual(b.person.asked[0], { folder: 'relay', code: CODE, what: 'open' });
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 201);
+  assert.equal(b.person.asked.length, 2, 'a guarded one asks nobody');
+});
+
+test('one that is open is shown only to the page that opened it, or after a new yes', async (t) => {
+  const b = await base(t);
+  const { id, key } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
+  const list = JSON.stringify((await b.call('GET', '/api/terminals', b.session)).body);
+  assert.ok(key && !list.includes(key), 'the list does not tell the key');
+  for (const value of [undefined, {}, { key: 'x' }, { key: 7 }])
+    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, b.session, value)).status, 409);
+  b.person.says = async () => false;
+  assert.equal((await b.call('POST', `/api/terminals/${id}/confirm`, b.session, { code: CODE })).status, 409);
+  assert.equal((await b.call('POST', `/api/terminals/${id}/confirm`, b.session, {})).status, 400);
+  b.person.says = async () => true;
+  const again = await b.call('POST', `/api/terminals/${id}/confirm`, b.session, { code: '0077' });
+  assert.equal(again.status, 200);
+  assert.deepEqual(b.person.asked.at(-1), { folder: 'relay', code: '0077', what: 'show' });
+  for (const one of [key, again.body.key])
+    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, b.session, { key: one })).status, 200);
+  const guarded = (await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).body;
+  assert.equal(guarded.key, undefined);
+  assert.equal((await b.call('POST', `/api/terminals/${guarded.id}/confirm`, b.session, { code: CODE })).status, 404);
+});
+
+test('one question at a time, and none opens when NERV stops meanwhile', async (t) => {
+  const b = await base(t);
+  let answer = (_yes: boolean) => {};
+  b.person.says = () => new Promise<boolean>((done) => (answer = done));
+  const first = b.call('POST', '/api/terminals', b.session, BARE);
+  await until(() => b.person.asked.length === 1, 'asked');
+  assert.equal((await b.call('POST', '/api/terminals', b.session, BARE)).status, 409);
+  assert.equal(b.person.asked.length, 1);
+  await b.terminals.stop();
+  answer(true);
+  assert.equal((await first).status, 503);
+  assert.equal(b.opened().length, 0);
+});
+
+test('a base that cannot ask the person at it opens none', async (t) => {
+  const b = await base(t, { confirm: undefined });
+  assert.equal((await b.call('POST', '/api/terminals', b.session, BARE)).status, 503);
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.mayUnguard, undefined);
+});
+
+test('the question of macOS: only its own yes counts', async () => {
+  const seen: string[][] = [];
+  const says = (stdout: string, status = 0) =>
+    confirmAtMac('en', async (args) => {
+      seen.push([...args]);
+      return { status, stdout, stderr: '' };
+    })({ folder: '~/relay', code: CODE, what: 'open' });
+  assert.equal(await says('{"ok":true}'), true);
+  assert.equal(await says('{"ok":false}'), false);
+  assert.equal(await says('{"ok":"true"}'), false);
+  await assert.rejects(says('{"ok":true}', 1));
+  await assert.rejects(says(''));
+  assert.match(seen[0]![1]!, /without the guard.*~\/relay.*4821/);
+});
+
+// No dialog: macOS is told to ask nobody, and says no by itself.
+test('macOS answers the real question', { skip: process.platform !== 'darwin' }, async () => {
+  const { stdout } = await promisify(execFile)('/usr/bin/osascript', [
+    '-l',
+    'JavaScript',
+    OWNER_CONFIRM_HELPER,
+    'confirm',
+    JSON.stringify({ reason: 'test', silent: true }),
+  ]);
+  const answer = JSON.parse(stdout) as { ok: boolean; why: string };
+  assert.equal(answer.ok, false);
+  assert.match(answer.why, /^(away|-\d+)$/);
 });
 
 test('where terminals are off, one without the guard is off too', async (t) => {
@@ -266,6 +373,7 @@ test('after a restart of NERV it is still marked, and still closed to other devi
   const held: JoinedTerminal[] = [];
   const make = () =>
     new Terminals({
+      confirm: async () => true,
       folders: () => [{ id: 'home', label: '~', path: tmpdir() }],
       record: {
         open: async (x) => recordTerminalOpen(store.ledger, x),
@@ -290,12 +398,14 @@ test('after a restart of NERV it is still marked, and still closed to other devi
     });
   const before = make();
   await before.join();
-  const { id } = await before.open({ folder: 'home', unguarded: true }, 'dashboard', true);
+  const { id, key } = await before.open({ folder: 'home', unguarded: true, code: CODE }, 'dashboard', true);
   await before.leave();
   const after = make();
   await after.join();
   assert.equal((await after.list(true)).terminals[0]!.unguarded, true);
   assert.throws(() => after.ticket(id, 'session-1'), /on the Mac itself/);
-  assert.ok(after.ticket(id, 'session-1', true).ticket);
+  assert.throws(() => after.ticket(id, 'session-1', true, key), /confirm/i, 'the yes of before is over');
+  const again = await after.confirm(id, { code: CODE }, true);
+  assert.ok(after.ticket(id, 'session-1', true, again.key).ticket);
   await after.leave();
 });

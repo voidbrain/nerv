@@ -24,7 +24,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const store = new Store(':memory:', undefined, { home });
     /** @type {string[][]} */
     const commands = [];
+    /** What the Mac's own dialog showed; it stays open until the test answers. */
+    /** @type {{ code: string, answer: (yes: boolean) => void }[]} */
+    const dialogs = [];
     const terminals = new Terminals({
+      confirm: ({ code }) => new Promise((answer) => dialogs.push({ code, answer })),
       folders: () => [{ id: 'home', label: '~', path: home }],
       record: { open: async () => 'sortie', close: async () => {} },
       guard: (command) => ['guard', ...command],
@@ -68,8 +72,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-unguard');
         await until(says('tm-unguard-why', words.folder), 5000);
         assert.equal(commands.length, 0, 'the first press opens nothing');
+        await until(says('tm-unguard-why', '~/.nerv-app'), 5000);
         await axe('the question');
         await press('tm-unguard-open');
+        await until(`${at('tm-note')}?.textContent.match(/\\d{4}/)`, 10000);
+        assert.equal(await evaluate(`${at('tm-note')}.textContent.match(/\\d{4}/)[0]`), dialogs[0]?.code);
+        assert.equal(commands.length, 0, 'it waits for the yes at the Mac');
+        dialogs[0]?.answer(false);
+        await until(`!/\\d{4}/.test(${at('tm-note')}?.textContent ?? '')`, 10000);
+        assert.equal(commands.length, 0);
+        await press('tm-unguard');
+        await until(`!!${at('tm-unguard-open')}`, 5000);
+        await press('tm-unguard-open');
+        await until(`/\\d{4}/.test(${at('tm-note')}?.textContent ?? '')`, 10000);
+        dialogs[1]?.answer(true);
         await until(says('tm-unguarded-say', words.say), 30000);
         await until(says('tm-unguarded', words.badge), 5000);
         assert.equal(commands[0]?.[0] === 'guard', false);
@@ -83,6 +99,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await signIn();
         await until(says('tm-unguarded-say', words.say), 30000);
+        await until(`!!${at('tm-confirm')}`, 10000);
+        assert.equal(dialogs.length, 2, 'a page that comes back asks nobody by itself');
+        await axe('a window that waits for a yes');
+        await press('tm-confirm');
+        await until(`/\\d{4}/.test(${at('tm-state')}?.textContent ?? '')`, 10000);
+        assert.equal(await evaluate(`${at('tm-state')}.textContent.match(/\\d{4}/)[0]`), dialogs[2]?.code);
+        dialogs[2]?.answer(true);
+        await until(`!${at('tm-confirm')} && !!document.querySelector('[data-testid="tm-screen"]')`, 10000);
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
