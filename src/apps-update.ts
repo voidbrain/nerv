@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { AppRow } from './app-row.ts';
 import { launchctl, letGo } from './apps-launchctl.ts';
-import { takeLock } from './apps-lock.ts';
+import { processStart, takeLock } from './apps-lock.ts';
 import { START_LIMIT_MS, appRow, askLaunchd, macProbes, type AppWork, type Probes } from './apps-state.ts';
 import {
   MadeFolders,
@@ -53,13 +53,16 @@ export interface BuildRequest {
   env: Record<string, string>;
   log: string;
   limit: number;
+  /** Told the build's process number once it has started. */
+  onStart?: (pid: number) => void;
 }
 /** Runs the app's build file in a process group of its own, which ends with it; true when it said it worked. */
-export const runBuild = ({ args, cwd, env, log, limit }: BuildRequest): Promise<boolean> =>
+export const runBuild = ({ args, cwd, env, log, limit, onStart }: BuildRequest): Promise<boolean> =>
   new Promise((done, fail) => {
     const out = openSync(log, 'w', 0o600);
     const child = spawn(process.execPath, args, { cwd, env, detached: true, stdio: ['ignore', out, out] });
     closeSync(out);
+    if (child.pid) onStart?.(child.pid);
     const end = () => {
       try {
         if (child.pid) process.kill(-child.pid, 'SIGKILL');
@@ -175,6 +178,11 @@ export class UpdateJob {
       const r = readRecord(this.#place.home, id);
       if (what === 'update') {
         if (r && isOpen(r.phase)) throw new UpdateFailed('state', 'its last update stopped halfway');
+        if (r?.build) {
+          await this.#endLeftBuild(r.build);
+          delete r.build;
+          writeRecord(this.#place.home, r);
+        }
         await this.#update(this.#app(id));
       } else {
         if (!r || !isOpen(r.phase)) throw new UpdateFailed('state', 'there is nothing to put back');
@@ -264,23 +272,67 @@ export class UpdateJob {
     if (!r.ran) await this.#stop(app).catch(() => this.#log(app.id, 'it was off before its update, and did not stop'));
   }
 
+  /** Ends a build process group left by a killed update job, only when both its number and start time still match. */
+  async #endLeftBuild({ pid, started }: NonNullable<UpdateRecord['build']>): Promise<void> {
+    if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid || !started) return;
+    const seen = await processStart(this.#tools.probes, pid).catch(() => null);
+    if (seen !== started) return;
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      return;
+    }
+    for (let i = 0; i < 40; i++) {
+      try {
+        process.kill(-pid, 0);
+      } catch {
+        return;
+      }
+      await wait(50);
+    }
+  }
+
   async #build(app: MacApp, r: UpdateRecord, made: MadeFolders): Promise<void> {
     await this.#write(r, 'build');
     const base = appBase(this.#place, app.id);
     const folder = made.make(`${r.to}.new`, r.to);
     await this.#tools.between('made');
     const log = updateFile(this.#place.home, app.id, 'log');
-    const worked = await this.#tools.build({
-      args: [join(base, r.from, app.app.build!), folder, r.to.slice('versions/'.length)],
-      cwd: base,
-      env: {
-        HOME: this.#place.userHome,
-        PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
-        LANG: 'en_US.UTF-8',
-      },
-      log,
-      limit: this.#tools.limits.build,
-    });
+    let ended = false;
+    let recording: Promise<void> = Promise.resolve();
+    const recordBuild = async (pid: number) => {
+      if (!Number.isInteger(pid) || pid <= 1) return;
+      const started = await processStart(this.#tools.probes, pid).catch(() => null);
+      if (!started || ended) return;
+      r.build = { pid, started };
+      writeRecord(this.#place.home, r);
+    };
+    let worked: boolean;
+    try {
+      worked = await this.#tools.build({
+        args: [join(base, r.from, app.app.build!), folder, r.to.slice('versions/'.length)],
+        cwd: base,
+        env: {
+          HOME: this.#place.userHome,
+          PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
+          LANG: 'en_US.UTF-8',
+        },
+        log,
+        limit: this.#tools.limits.build,
+        onStart: (pid) => {
+          recording = recordBuild(pid).catch(() => {
+            delete r.build;
+          });
+        },
+      });
+    } finally {
+      ended = true;
+      await recording;
+      if (r.build) {
+        delete r.build;
+        writeRecord(this.#place.home, r);
+      }
+    }
     if (!worked) throw new UpdateFailed('build', log);
     this.#newAgent(app, r, `${r.to}.new`);
     made.finish(`${r.to}.new`, r.to);
