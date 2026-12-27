@@ -207,6 +207,7 @@ export function makeServer(
           events: () => store.openEventCursors?.() ?? [],
         },
         () => (options.updaterHome ? readUpdaterStatus(options.updaterHome) : null),
+        () => store.queueHealth?.() ?? null,
       )
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.

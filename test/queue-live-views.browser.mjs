@@ -58,20 +58,26 @@ for (const language of /** @type {const} */ (['en', 'it']))
         await f.open(b);
         const text = (/** @type {string} */ at) =>
           `(document.querySelector('${at}')?.textContent ?? '').replace(/\\s+/g, ' ').trim()`;
-        const heads = `[...document.querySelectorAll('[data-testid="wg-river"] .bx-rv-head')].map((h) => h.textContent + ' ' + [...h.querySelectorAll('[title]')].map((x) => x.title).join(' ')).join(' | ')`;
+        // What a press on a queue's state in its head opens; it stays open while the queue changes.
+        const state = (/** @type {number} */ queue) =>
+          `(document.querySelectorAll('[data-testid="wg-river"] .bx-rv-status-pop')[${queue - 1}]?.textContent ?? '')`;
+        const press = (/** @type {number} */ queue) =>
+          evaluate(`document.querySelectorAll('[data-testid="wg-river"] .bx-rv-status')[${queue - 1}].click()`);
         const says = (/** @type {string} */ what, /** @type {string} */ words, ms = SOON) =>
           until(`${what}.includes(${JSON.stringify(words)})`, ms);
 
         const plan = text('[data-testid="rv-run-plan"]');
         await says(plan, w.count[0]);
         assert.doesNotMatch(await evaluate(plan), w.plan, 'the count is no plan any more');
-        await says(heads, w.job('F-001-T04', 'claude'));
-        await says(heads, w.wait);
+        await until(`document.querySelectorAll('[data-testid="wg-river"] .bx-rv-status').length === 2`, SOON);
+        await press(1);
+        await says(state(1), w.job('F-001-T04', 'claude'));
+        await press(2);
+        await says(state(2), w.wait);
         health = [works(1, 'F-001-T05', 'claude'), works(2, 'F-001-T14', 'antigravity')];
         await says(plan, w.count[1]);
-        await says(heads, w.job('F-001-T05', 'claude'));
-        await says(heads, w.job('F-001-T14', 'antigravity'));
-        assert.equal(await evaluate(`${heads}.includes(${JSON.stringify(w.wait)})`), false);
+        await says(state(2), w.job('F-001-T14', 'antigravity'));
+        assert.equal(await evaluate(`${state(2)}.includes(${JSON.stringify(w.wait)})`), false);
 
         await evaluate(`document.querySelector('[data-testid="wg-view-timeline"] button').click()`);
         const planned = text('[data-testid="tl-planned"]');

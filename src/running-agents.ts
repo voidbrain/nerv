@@ -29,6 +29,12 @@ export function projectName(repoId: string): string {
   return NAMES[repoId] ?? repoId.charAt(0).toUpperCase() + repoId.slice(1);
 }
 
+/** A step's full ID (repo:ID) as a person reads it: "NERV F-164-T53". */
+export function stepName(id: string): string {
+  const at = id.indexOf(':');
+  return `${projectName(id.slice(0, at))} ${id.slice(at + 1)}`;
+}
+
 /**
  * B-368-T03: each queue's agent that said it runs (`nerv queue N start STEP --runner R`) and has not ended, as a
  * read-only running job of the list: NERV did not start it, so it has no output of its own to follow.

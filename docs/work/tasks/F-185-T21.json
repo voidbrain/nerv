@@ -8,7 +8,9 @@
   "acceptance": [
     "Owner 2026-12-12: F-185-T04 split in three; part c as the design says, browser test committed failing first, Italian and English",
     "2026-12-21 (Q-04 batch 7): skipped, not started. Already built by other steps: the supervisor's per-queue status with grant, job and wait (src/queue-supervisor.ts QueueStatus); the River's queue heads and running-batch line from GET /api/queues/health (B-441-T06); the River reads the queues again every 30 s (B-368-T02). Left for this step: QueueStatus.job (step, runner) is not served (GET /api/queues/health has no job, GET /api/queues is still F-164-T12's preview), so no \"running nerv:F-101-T01 (claude) · 1 of 4\" line; the supervisor signals no dashboard stream part after a pass, so the River, the Timeline and the agents panel redraw only on their own timers; the Timeline's \"plan\" label and a later + Queue run joining the count unchecked. The job's $2 limit does not cover the backend signal, the River and Timeline redraw and a failing-first en/it browser test (which runs in CI only); run it as its own job with a larger limit.",
-    "2026-12-22, read again on main 5233ba83: still planned, the same four things are left. (1) QueueStatus.job (src/queue-supervisor.ts) is served by neither GET /api/queues nor GET /api/queues/health; (2) the supervisor signals no dashboard stream part after a pass; (3) the Timeline still says 'Planned: N queues (set here, not read from running agents)' (web/src/i18n.ts tlPlanned); (4) a later + Queue run joining the count is still unchecked. By reading only; nothing was run"
+    "2026-12-22, read again on main 5233ba83: still planned, the same four things are left. (1) QueueStatus.job (src/queue-supervisor.ts) is served by neither GET /api/queues nor GET /api/queues/health; (2) the supervisor signals no dashboard stream part after a pass; (3) the Timeline still says 'Planned: N queues (set here, not read from running agents)' (web/src/i18n.ts tlPlanned); (4) a later + Queue run joining the count is still unchecked. By reading only; nothing was run",
+    "2026-12-27, built and tested in English and Italian (test/queue-live-views.browser.mjs and test/dashboard-feed.test.ts, failing first): the River's Run block and the Timeline count the queues and those running now in place of the plan words; a queue's head on the River and its row on the Timeline say its job, step and runner, or its wait reason; GET /api/dashboard/stream says `queues` within half a second of a change in the supervisor's state, and the River, the Timeline and the agents panel read again then. The steps done stay on the running batch's band (\"3/10\"), not repeated in the job line",
+    "LEFT, needs the owner: a later + Queue run whose start time has come. Since F-268-T03 only the owner's Save changes the queue count, and that Save is the approval to run agents. The owner decides: (a) the Save that set the later run also approves its start, so it starts by itself at that time; or (b) at that time it joins the count and waits for a press on Save in the River. Until then nothing starts it, as before"
   ],
   "dependsOn": [
     "F-185-T20"
@@ -28,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. 2026-12-27: only the later run is left, after the owner's decision.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

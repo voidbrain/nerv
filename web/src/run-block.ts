@@ -2,17 +2,17 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { ForecastStore, queuesText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
+import { QueueHealthReading } from './queue-health.ts';
 import { QueueForm } from './queue-form.ts';
 
 /**
  * F-181-T17 (river v2, second pass): the Run block on top of the river's right column. Queues in parallel, the
  * Timeline's one setting (changing one changes the other), then one row per run: the queues that run now, and each
  * queue + Queue set for later; a row opens to its queues, each with its runner and model when + Queue added it and
- * the batch and step it runs. "Planned" in one word, the sentence behind its info button, until 𖣂 NERV:F-185-T04
- * drives the running queues.
+ * the batch and step it runs. Its last line counts the queues and those that run an agent now (F-185-T21).
  */
 @Component({
   selector: 'nerv-run-block',
@@ -72,7 +72,7 @@ import { QueueForm } from './queue-form.ts';
       @if (creditWords(); as words) {
         <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
       }
-      <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
+      <p class="rb-plan" data-testid="rv-run-plan">{{ count() }}</p>
     </bx-card>
   `,
   styles: `
@@ -173,6 +173,8 @@ export class RunBlock {
   private readonly store = inject(ForecastStore);
 
   protected readonly chat = inject(MisatoChat);
+  private readonly health = inject(QueueHealthReading);
+  protected readonly count = computed(() => queuesText(this.queues(), this.health.working(), this.t()));
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
   protected readonly choices = computed<MenuItem[]>(() =>
     Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
