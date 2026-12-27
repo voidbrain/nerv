@@ -8,7 +8,7 @@
   "src/claude-sdk-runner.ts": 609,
   "src/cli-commands.ts": 1844,
   "src/cli-kaji.ts": 647,
-  "src/cli.ts": 1638,
+  "src/cli.ts": 1645,
   "src/coding-agents.ts": 924,
   "src/coding-job-history.ts": 673,
   "src/coding-job-output.ts": 741,
