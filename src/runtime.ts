@@ -194,7 +194,8 @@ import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
+import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
@@ -1231,22 +1232,19 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
-  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
-  private ownLandings(): OwnLanding[] {
-    if (this.database === ':memory:') return [];
+  /** The serving process's own connection for the Landing zone's reads; null for a store in memory. */
+  private landingDb(): DatabaseSync | null {
+    if (this.database === ':memory:') return null;
     this.orderDrafts();
-    try {
-      return this.healthDb!.prepare(
-        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
-      ).all() as unknown as OwnLanding[];
-    } catch {
-      return [];
-    }
+    return this.healthDb!;
   }
+  /** F-241-T03: the review class kept when NERV opened a PR; undefined for another. */
+  prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
-    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
+    const own = () => readOwnLandings(this.landingDb());
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
     return this.landingTrains.read(
       {
         allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),

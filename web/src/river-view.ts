@@ -1347,6 +1347,8 @@ export class RiverView {
     const t = this.t();
     const line = landingParts(l, {
       review: t.rvLandReview,
+      approved: t.rvLandApproved,
+      outdated: t.rvLandOutdated,
       checks: t.rvLandChecks,
       sentBack: t.rvLandSentBack,
       failed: t.rvLandFailed,
