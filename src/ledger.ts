@@ -3,6 +3,7 @@ import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { withStopped } from './stopped-request.ts';
+import { requestsBetween, savedDocument, summarized } from './outside-records.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -483,20 +484,18 @@ export class Ledger {
     for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
       if (seen.has(id)) continue;
       seen.add(id);
+      const until = id === asked?.sortieId ? asked.before : Number.MAX_SAFE_INTEGER;
       const events = this.db
         .prepare(
           "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') AND sequence<? ORDER BY sequence",
         )
-        .all(id, id === asked?.sortieId ? asked.before : Number.MAX_SAFE_INTEGER) as {
-        kind: string;
-        payload: string;
-      }[];
+        .all(id, until) as { kind: string; payload: string }[];
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
         const { source = 'somewhere unknown', trust } = JSON.parse(e.payload) as { source?: string; trust?: Trust };
         // Also one recalled as trusted: a late answer can have marked one of its requests since.
         if (source.startsWith('memory:')) {
-          const summary = this.summarized(source.slice('memory:'.length));
+          const summary = summarized(this.db, source.slice('memory:'.length));
           if (!summary || seen.has(source)) continue;
           seen.add(source);
           const inside = this.follow(summary.requests, seen);
@@ -517,20 +516,6 @@ export class Ledger {
       }
     }
     return [...found];
-  }
-  /**
-   * B-585-T05: a recalled summary and the requests it was written from; undefined for a fact. One stored without them (an
-   * older version) goes by the requests of its period; when some are gone, by one nobody can find, which counts as outside.
-   */
-  private summarized(id: string): { until?: string; requests: string[] } | undefined {
-    const e = this.db.prepare('SELECT since,until,exchanges,requests FROM episodes WHERE id=?').get(id) as
-      { since: string; until: string; exchanges: number; requests: string | null } | undefined;
-    // F-137-T03 deletes old summaries, never a fact: what is neither was a summary, and nobody can say of what.
-    if (!e) return this.db.prepare('SELECT 1 FROM facts WHERE id=?').get(id) ? undefined : { requests: [''] };
-    const requests = e.requests
-      ? (JSON.parse(e.requests) as string[])
-      : this.requestsBetween(e.since, e.until).map((r) => r.sortie_id);
-    return { until: e.until, requests: requests.length === e.exchanges ? requests : [...requests, ''] };
   }
   /**
    * The failed request this one sends again (F-257-T01). For the very same action with the same values it counts up to
@@ -566,7 +551,7 @@ export class Ledger {
     const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
     const documents = results
       .flatMap((r) => (r ? DOCUMENTS_IN[tool]?.(r) : undefined) ?? [])
-      .flatMap((id) => (id && this.savedDocument(id)) || [])
+      .flatMap((id) => (id && savedDocument(this.db, id)) || [])
       .filter((d) => d.requests.length || d.unknown);
     // A request it was saved or edited in may be this one: the queue visits each once.
     for (const d of documents) {
@@ -577,26 +562,9 @@ export class Ledger {
     const named = results.flatMap(namedSources);
     for (const name of named.length ? named : [tool]) found.add(name);
   }
-  /**
-   * A saved document and every request that wrote into it: the untrusted one it is marked with, and each whose edit was
-   * let through (its grant was used), so that no later edit can hide an earlier source. `unknown`: marked with none.
-   */
-  private savedDocument(id: string) {
-    const d = this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
-      { title: string; tainted: number; sortie_id: string | null } | undefined;
-    if (!d) return undefined;
-    const edits = this.db
-      .prepare(
-        "SELECT DISTINCT a.sortie_id FROM actions a JOIN grants g ON g.action_id=a.id WHERE a.tool='docs.edit' AND g.used IS NOT NULL AND json_extract(a.args,'$.id')=?",
-      )
-      .all(id) as { sortie_id: string }[];
-    const requests = edits.map((e) => e.sortie_id);
-    if (d.tainted && d.sortie_id) requests.push(d.sortie_id);
-    return { title: d.title, tainted: d.tainted === 1, requests, unknown: d.tainted === 1 && !d.sortie_id };
-  }
   /** B-585: whether a saved document holds text from outside, only the owner's private data, or neither. */
   documentText(id: string): 'outside' | 'own' | 'trusted' {
-    const d = this.savedDocument(id);
+    const d = savedDocument(this.db, id);
     if (d?.unknown || d?.requests.some((r) => this.outsideText(r).length)) return 'outside';
     return d?.tainted ? 'own' : 'trusted';
   }
@@ -693,11 +661,8 @@ export class Ledger {
           result.reason = `A secret is hidden on this card; the action runs with it. ${result.reason}`;
       }
       // B-585: on every card of such a request, first: also the ones that asked before.
-      const source =
-        outside.length && result.outcome === 'approval'
-          ? outsideSentence(outside, sortie.source === 'instrumentality')
-          : undefined;
-      if (source) result.reason = `${source} ${result.reason}`;
+      if (outside.length && result.outcome === 'approval')
+        result.reason = `${outsideSentence(outside, sortie.source === 'instrumentality')} ${result.reason}`;
       const actionId = randomUUID();
       if (result.hidden) this.unkept.set(actionId, p.args);
       result.reason = this.hide(sortieId, result.reason);
@@ -952,17 +917,10 @@ export class Ledger {
     until: string,
     limit = 200,
   ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean; outside: boolean }[] {
-    return this.requestsBetween(since, until, limit).map((r) => ({
+    return requestsBetween(this.db, since, until, limit).map((r) => ({
       ...this.exchange(r.sortie_id, r.payload),
       outside: this.outsideText(r.sortie_id).length > 0,
     }));
-  }
-  private requestsBetween(since: string, until: string, limit = 200) {
-    return this.db
-      .prepare(
-        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? AND ${NOT_TAKEN_BACK} ORDER BY sequence LIMIT ?`,
-      )
-      .all(since, until, limit) as { sortie_id: string; payload: string }[];
   }
   /** Open Misato sorties whose latest wait is over: every approval it waited for is decided, and no resume has claimed it. */
   resumable(): string[] {

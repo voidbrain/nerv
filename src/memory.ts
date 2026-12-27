@@ -71,6 +71,7 @@ export interface Episode {
   /** B-585-T05: the requests it was written from, which say where its text comes from; absent in an older summary. */
   requests?: string[];
 }
+export type NewEpisode = Omit<Episode, 'id' | 'created'>;
 type EpisodeRow = Omit<Episode, 'tainted' | 'forgotten' | 'requests'> & {
   tainted: number;
   forgotten: number;
@@ -363,12 +364,7 @@ export class Memory {
     });
   }
   /** `also`: the second summary of the same night (B-585-T05); both are stored, or neither. */
-  saveEpisode(
-    e: Omit<Episode, 'id' | 'created'>,
-    now = new Date(),
-    afterSave?: () => void,
-    also?: Omit<Episode, 'id' | 'created'>,
-  ): Episode {
+  saveEpisode(e: NewEpisode, now = new Date(), afterSave?: () => void, also?: NewEpisode): Episode {
     return this.tx(() => {
       const saved = this.insertEpisode(e, now);
       if (also) this.insertEpisode(also, now);
@@ -376,7 +372,7 @@ export class Memory {
       return saved;
     });
   }
-  private insertEpisode(e: Omit<Episode, 'id' | 'created'>, now: Date): Episode {
+  private insertEpisode(e: NewEpisode, now: Date): Episode {
     const id = randomUUID();
     this.db
       .prepare(

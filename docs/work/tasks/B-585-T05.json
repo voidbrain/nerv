@@ -17,6 +17,7 @@
     "Saved facts stay his own data (B-585 record); the two messages for a print whose approval ends or was used get one small test: they say to start a new conversation",
     "docs/guides/memory-and-chat.md says which recalled summaries ask, and why",
     "2026-12-23, built: a summary keeps the requests it was written from (episodes.requests), and the gate follows them when it is recalled, so a mark that comes later counts too. No tool returns a summary, here or from another base, so an older base's answer cannot hold one: a test checks it. A change outside NERV after such a recall waits for a card as well. test/summary-origin.test.ts, failing before; 133 tests in the 17 files around summaries and the gate pass",
+    "2026-12-27, brought up to the code of the ninth group (#2918). The nightly prune of F-137-T03 blanks a request after 90 days and keeps its source, so the mark stays; it deletes a summary after a year, so what a conversation recalled and is neither a fact nor a summary any more now counts as outside. The queries for a summary and a saved document moved to src/outside-records.ts for the files' limits. These changes came after the security review of 2026-12-23 and need a look of their own",
     "A security review in a fresh context before it lands"
   ],
   "dependsOn": [
@@ -31,6 +32,8 @@
     "src/policy.ts",
     "src/rpc-schemas.ts",
     "src/store.ts",
+    "src/outside-records.ts",
+    "src/instrumentality.ts",
     "test/**",
     "docs/**"
   ],
@@ -48,7 +51,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-23 at agent speed, from the code: two summaries a day, the mark in recall and in the copy to another base, and the tests. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-27",
     "agentHours": 3
   },
   "category": "code",

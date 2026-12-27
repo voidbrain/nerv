@@ -148,7 +148,7 @@ import { ORCHESTRATION_SCHEMA, OrchestrationStore, upgradeOrchestrationSchema } 
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
-import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
+import { MEMORY_SCHEMA, Memory, type Episode, type NewEpisode } from './memory.ts';
 import { INCIDENT_CIRCUITS_SCHEMA, IncidentCircuitStore } from './incident-circuits.ts';
 import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } from './packs.ts';
 import {
@@ -1927,11 +1927,8 @@ export class Store {
     return this.sortiesController.explain(ref);
   }
   /** The scheduled outcome and episode checkpoint commit together, or neither does. */
-  saveEpisode(
-    value: Omit<Episode, 'id' | 'created'> & { runId?: string; also?: Omit<Episode, 'id' | 'created'> },
-  ): Episode {
+  saveEpisode(value: NewEpisode & { runId?: string; also?: NewEpisode }, now = new Date()): Episode {
     const { runId, also, ...episode } = value;
-    const now = new Date();
     return this.memory.saveEpisode(
       episode,
       now,
