@@ -4,10 +4,12 @@
   "parent": "F-174",
   "title": "The folder tree of a saved host over SFTP, read-only",
   "goal": "The folder tree of a saved host over SFTP, read-only",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\"; docs/decisions/coding-remote-hosts.md section 4: the system sftp in batch mode, no new package; folders, sizes and dates, and a file up to 2 MB in the viewer of F-174-T13, after a binary check; it starts in the remote home and never follows a link out of the opened folder without saying so; no copy or cache on disk",
-    "A failing test first, with a stand-in sftp program; a remote file dropped on a terminal pastes its quoted remote path"
+    "A failing test first, with a stand-in sftp program; a remote file dropped on a terminal pastes its quoted remote path",
+    "2026-12-27, built, tests committed first (test/remote-files.test.ts, test/remote-files.browser.mjs in English and Italian with axe, at 1440 and 390 px; pictures in docs/design/F-174-T26) with a stand-in sftp that runs the system's own program on an invented folder: no real host was reached, that is F-174-T27. The saved hosts are places of the Files window; a file shows its size and day after its name, a link is named as one and does not open, an unknown key and a refused sign-in say so. A file dragged from there onto a terminal pastes its quoted path.",
+    "2026-12-27, for the owner to know: sftp cannot hand a file over without writing it to a file, so its bytes pass through a temporary file without a name that is gone when the look ends. No copy stays, but \"never on the disk\" is not literally so. Without it NERV would have to speak SFTP itself over ssh, in place of the sftp program that was approved. The step was `planned`, so the claims registry refused it for that reason alone."
   ],
   "dependsOn": [
     "F-174-T13",

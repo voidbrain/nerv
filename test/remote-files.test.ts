@@ -7,9 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { FilesRefused } from '../src/files.ts';
+import type { FileListing } from '../src/files-view.ts';
 import { MAX_REMOTE, RemoteFiles } from '../src/remote-files.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { terminalGuard } from '../src/terminal-guard.ts';
 import { Terminals } from '../src/terminals.ts';
 import { HOSTS, standInSftp } from './fixtures/stand-in-sftp.ts';
 
@@ -200,6 +202,22 @@ test(
       await new Promise((done) => setTimeout(done, 20));
     }
     assert.fail('its process goes on');
+  },
+);
+
+test(
+  'F-174-T26: a folder and a file open behind the real guard of the terminals',
+  { skip: process.platform !== 'darwin' && 'the guard is there on macOS only' },
+  async (t) => {
+    const b = lab(t);
+    b.there.put('docs/plan.md', 'the plan\n');
+    const data = join(b.temp, 'data');
+    mkdirSync(data);
+    const guard = terminalGuard(() => ({ installs: [], data, primaries: [] }))!;
+    const remote = new RemoteFiles({ hosts: () => HOSTS, guard: guard.shell, env: b.env });
+    assert.equal(((await remote.look('list', { place: 'ssh:Lab', path: 'docs' })) as FileListing).entries.length, 1);
+    const file = await remote.look('read', { place: 'ssh:Lab', path: 'docs/plan.md' });
+    assert.deepEqual(file, { name: 'plan.md', text: 'the plan\n', hidden: false });
   },
 );
 

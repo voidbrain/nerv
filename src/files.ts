@@ -15,6 +15,7 @@ import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import type { FileListing, FilePlace, FileRead } from './files-view.ts';
+import { isRemote, type RemoteFiles } from './remote-files.ts';
 
 export interface FileRoots {
   home: string;
@@ -43,6 +44,12 @@ const WHY = {
   unread: [503, 'This could not be read.'],
   silent: [504, 'This does not answer.'],
   gone: [404, 'It is not there.'],
+  // F-174-T26, on another computer. Not 502 or 504: the page takes those for NERV itself being away.
+  'link': [409, 'This is a link: NERV follows none on another computer.'],
+  'host-key': [503, 'The key of that computer is not trusted: open a terminal on it to see how to check it.'],
+  'host-sign-in': [503, 'That computer did not take your sign-in.'],
+  'host-unread': [503, 'That computer does not let this be read.'],
+  'host-silent': [503, 'That computer does not answer.'],
 } as const;
 
 export class FilesRefused extends Error {
@@ -173,6 +180,9 @@ async function resolved(
   return { path: found, k };
 }
 
+/** Names as a person counts them. */
+export const byName = new Intl.Collator('en', { numeric: true }).compare;
+
 /** One folder's entries, folders first. What is not shown is left out. */
 export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
   const { path, k } = await resolved(roots, asked, 'folder');
@@ -198,8 +208,7 @@ export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileLi
     const kind = kinds[i]?.isDirectory() ? ('folder' as const) : kinds[i]?.isFile() ? ('file' as const) : undefined;
     return kind && !(kind === 'file' && holdsKeys(name)) ? [{ name, kind }] : [];
   });
-  const order = new Intl.Collator('en', { numeric: true });
-  entries.sort((a, b) => (a.kind === b.kind ? order.compare(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
+  entries.sort((a, b) => (a.kind === b.kind ? byName(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
   return { entries, more };
 }
 
@@ -284,7 +293,8 @@ export async function readShownFile(roots: FileRoots, asked: Asked): Promise<Fil
   }
 }
 
-function readable(bytes: Buffer): string | undefined {
+/** The text of a file; undefined when it is none. */
+export function readable(bytes: Buffer): string | undefined {
   if (bytes.includes(0)) return undefined;
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -365,19 +375,23 @@ export async function handleFilesRoute(
   may: () => boolean,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
+  remote?: RemoteFiles,
 ): Promise<void> {
   const input = async () => {
     const value = await readBody(req);
     if (!may()) throw new FilesRefused('off');
     return value;
   };
+  const look = async (what: 'list' | 'read') => {
+    const value = await input();
+    return remote && isRemote(value.place) ? remote.look(what, value) : filesApart(what, roots, value);
+  };
   try {
     if (!may()) throw new FilesRefused('off');
-    if (path === '/api/files' && req.method === 'GET') reply(200, { places: filePlaces(roots) });
-    else if (path === '/api/files/list' && req.method === 'POST')
-      reply(200, await filesApart('list', roots, await input()));
-    else if (path === '/api/files/read' && req.method === 'POST')
-      reply(200, await filesApart('read', roots, await input()));
+    if (path === '/api/files' && req.method === 'GET')
+      reply(200, { places: [...filePlaces(roots), ...(remote?.places() ?? [])] });
+    else if (path === '/api/files/list' && req.method === 'POST') reply(200, await look('list'));
+    else if (path === '/api/files/read' && req.method === 'POST') reply(200, await look('read'));
     else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;

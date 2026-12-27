@@ -15,6 +15,7 @@ import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
+import { REMOTE_PATH } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
@@ -401,12 +402,17 @@ export class TerminalWindow {
       return;
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (!this.live || !all.length) {
+    const there = event.dataTransfer?.getData(REMOTE_PATH);
+    if (!this.live || (!all.length && !there)) {
       this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
       return;
     }
     if (this.watching()) {
       this.said.set(this.t().tmDropWatch);
+      return;
+    }
+    if (there) {
+      void this.paste([{ path: there }], new Set());
       return;
     }
     const items = all.slice(0, MAX_DROPPED);
@@ -418,7 +424,7 @@ export class TerminalWindow {
     void this.paste(files, said);
   }
   /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: File[], said: Set<string>): Promise<void> {
+  private async paste(files: (File | { path: string })[], said: Set<string>): Promise<void> {
     this.dropping = said;
     this.said.set('');
     try {
@@ -439,12 +445,14 @@ export class TerminalWindow {
       this.said.set([...said].join(' '));
     }
   }
-  private async find(file: File, said: Set<string>): Promise<string | undefined> {
+  private async find(file: File | { path: string }, said: Set<string>): Promise<string | undefined> {
+    const name = file instanceof File ? file.name : file.path;
+    const about = file instanceof File ? { name: file.name, size: file.size, modified: file.lastModified } : file;
     const { found, partial, unread, silent, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
-        body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
+        body: JSON.stringify(about),
       },
     )) as DropAnswer;
     if (this.gone) return undefined;
@@ -452,11 +460,11 @@ export class TerminalWindow {
     if (silent.length) said.add(this.t().tmDropSilent.replace('{folders}', () => silent.join(', ')));
     if (unread.length) said.add(this.t().tmDropUnread.replace('{folders}', () => unread.join(', ')));
     if (!found.length) {
-      if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
+      if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => name));
       return undefined;
     }
     if (found.length === 1 && !partial && !unsafe) return found[0]!.text;
-    const ask = this.t()[partial ? 'tmDropPickPartial' : 'tmDropPick'].replace('{name}', () => file.name);
+    const ask = this.t()[partial ? 'tmDropPickPartial' : 'tmDropPick'].replace('{name}', () => name);
     const text = await new Promise<string | undefined>((pick) => this.choice.set({ ask, found, pick }));
     this.choice.set(undefined);
     return text;
