@@ -589,7 +589,9 @@ async function canWrite(r: Repository, commit: string, where: 'here' | 'new fold
 async function mainBranches({ own, folder }: Repository): Promise<string[]> {
   const head = (await ask(own(['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'])))?.trim();
   const named = head?.startsWith('refs/remotes/origin/') ? [head.slice('refs/remotes/origin/'.length)] : [];
-  return [folder.repo.defaultBranch, ...named];
+  const main = `refs/heads/${folder.repo.defaultBranch}`;
+  const real = (await ask(own(['symbolic-ref', '--quiet', main])))?.trim();
+  return [folder.repo.defaultBranch, ...named, ...(real?.startsWith('refs/heads/') ? [real.slice(11)] : [])];
 }
 /** The disks here do not tell capitals apart, so `Main` would be the same branch. */
 const isMain = (branch: string, mains: readonly string[]): boolean =>
@@ -597,11 +599,12 @@ const isMain = (branch: string, mains: readonly string[]): boolean =>
 
 /** The branches no worktree has, main and those of coding jobs that still have theirs left out. */
 async function freeBranches(r: Repository, mains: readonly string[]): Promise<string[]> {
-  const format = '--format=%(refname:lstrip=2)%00%(worktreepath)';
+  const format = '--format=%(refname:lstrip=2)%00%(worktreepath)%00%(symref)';
   const lines = await r.own(['for-each-ref', format, '--sort=-committerdate', `--count=${MAX_BRANCHES}`, 'refs/heads']);
   return lines.split('\n').flatMap((line) => {
-    const [name, taken] = line.split('\0');
-    if (!name || taken || !BRANCH.test(name) || isMain(name, mains) || redactOutput(name) !== name) return [];
+    const [name, taken, other] = line.split('\0');
+    // One that only stands for another branch would move that one.
+    if (!name || taken || other || !BRANCH.test(name) || isMain(name, mains) || redactOutput(name) !== name) return [];
     // A job's worktree is on no branch while it works, so git calls the branch free.
     const job =
       name.startsWith('coding/') && existsSync(join(r.common, 'worktrees', `job-${name.slice('coding/'.length)}`));
