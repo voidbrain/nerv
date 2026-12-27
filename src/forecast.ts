@@ -3,13 +3,14 @@
  * Open steps are walked in the committed queue order (placement); each agent step goes to the queue that can start it
  * first, no earlier than its last prerequisite lands; the owner's steps go into 30-minute evening sessions. Every
  * landing is a range: once with the median ratio of actual to estimated hours, once with the 80th percentile. A step
- * with no estimate makes itself and everything after it on its queue "at least". Plain TypeScript, no I/O.
+ * with no estimate makes itself and everything it could move, on any queue, "at least" (B-636). Plain TypeScript, no I/O.
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
-import { nightAfter, nightAt, nightLength, packNights, type NightPlan } from './night-queue.ts';
+import { placeNights } from './forecast-nights.ts';
+import { nightAt, nightLength, type NightPlan } from './night-queue.ts';
 import { AllowanceBook, type AllowancePlan } from './provider-allowance.ts';
 
 const DAY = 86_400_000;
@@ -252,50 +253,17 @@ function schedule(
     return undefined;
   };
   const sessionUsed = new Map<number, number>();
+  // B-636: a missing estimate can move what comes after it in the evenings, in a night queue, on every queue a step
+  // could have taken and in a provider's weeks: from there on each date is "at least".
+  let sessionDoubt = Infinity;
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
   const book = new AllowanceBook(settings.allowance);
-  // F-170-T15: first each night queue's confirmed batch, from the night running now, then its drafts, from the next
-  // night not started, each in the first night with room for its hours (as Confirm batch packs them).
-  const byId = new Map(open.map((n) => [n.id, n]));
-  for (const plan of settings.nights ?? []) {
-    const used = new Map<number, number>();
-    const place = (ids: readonly string[], first: number, draft: boolean) => {
-      const steps = ids.filter((id) => byId.has(id) && !out.has(id) && !isOwnersStep(byId.get(id)!));
-      const hours = steps.map((id) => stepHours(byId.get(id)!));
-      // F-170-T25 (owner 2026-12-14, "delay nights too"): a step whose week has no allowance left goes to the first
-      // night after its provider's reset.
-      steps.forEach((id, i) => {
-        const work = (hours[i] ?? 0) * ratio;
-        for (let from = first; ;) {
-          const probe = new Map(used);
-          const [p] = packNights([{ id, hours: hours[i]! }], plan, from, probe);
-          const ok = book.start(plan.queue, p!.start, work);
-          if (ok > p!.start) {
-            from = nightAfter(plan, ok);
-            continue;
-          }
-          probe.forEach((h, night) => used.set(night, h));
-          book.book(plan.queue, p!.start, work);
-          out.set(id, {
-            start: p!.start,
-            end: p!.start + work * 3_600_000,
-            queue: -1,
-            atLeast: hours[i] === null || byId.get(id)!.estimateMissing,
-            night: { queue: plan.queue, at: p!.night, draft },
-          });
-          break;
-        }
-      });
-    };
-    // A batch confirmed while a night ran is for the next one (Confirm packs from the next night not started).
-    const frozen = Date.parse(plan.batch?.frozen ?? '');
-    place(
-      plan.batch?.steps ?? [],
-      Math.max(nightAt(plan, now), Number.isFinite(frozen) ? nightAfter(plan, frozen) : 0),
-      false,
-    );
-    place(plan.drafts, nightAfter(plan, now), true);
-  }
+  // F-170-T15: the night queues' steps first.
+  const isMissing = (n: WorkGraphNode) => stepHours(n) === null || n.estimateMissing;
+  const atNight = new Map(
+    open.filter((n) => !isOwnersStep(n)).map((n) => [n.id, { hours: stepHours(n), missing: isMissing(n) }]),
+  );
+  for (const [id, slot] of placeNights(settings.nights ?? [], atNight, book, ratio, now)) out.set(id, slot);
   for (const n of open) {
     if (out.has(n.id)) continue;
     let ready = now;
@@ -312,7 +280,7 @@ function schedule(
     const depsReady = ready;
     ready = Math.max(ready, waitUntil);
     const hours = stepHours(n);
-    const unknown = hours === null || n.estimateMissing;
+    const unknown = isMissing(n);
     if (isOwnersStep(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
       // B-269: a kept day that passed with the step still open is missed: the step goes to the next free session.
@@ -328,11 +296,13 @@ function schedule(
         )
           session += DAY;
       sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
+      const less = atLeast || unknown || (!fixed && session >= sessionDoubt);
+      if (unknown || (less && !fixed)) sessionDoubt = Math.min(sessionDoubt, session);
       out.set(n.id, {
         start: session,
         end: session + minutes * 60_000,
         queue: 0,
-        atLeast: atLeast || unknown,
+        atLeast: less,
         session,
         ...(missed ? { missed } : {}),
       });
@@ -349,7 +319,7 @@ function schedule(
       const waiting = waitUntil > Math.max(slot.at, depsReady);
       heldFree.set(heldQueue, {
         at: waiting ? slot.at : end + landed(-heldQueue, n.repo),
-        atLeast: waiting ? slot.atLeast : less,
+        atLeast: slot.atLeast || (waiting ? atLeast : less),
       });
       out.set(n.id, { start, end, queue: heldQueue, atLeast: less, held: true });
       continue;
@@ -363,10 +333,20 @@ function schedule(
     const start = startOn(q);
     book.book(numberOf(q), start, work);
     const end = start + work * msPerHour;
-    const less = atLeast || unknown || free[q]!.atLeast;
+    const moves = atLeast || free[q]!.atLeast || book.doubted(numberOf(q), start) || (unknown && !!settings.allowance);
+    const less = moves || unknown;
+    if (less) book.doubt(numberOf(q), start);
+    if (moves && kept === undefined)
+      for (let i = 0; i < set; i++) {
+        free[i]!.atLeast = true;
+        book.doubt(numberOf(i), start);
+      }
     // B-311: a step held only by its calendar wait leaves the queue free for the steps after it.
     const waiting = waitUntil > Math.max(free[q]!.at, depsReady);
-    free[q] = { at: waiting ? free[q]!.at : end + landed(q, n.repo), atLeast: waiting ? free[q]!.atLeast : less };
+    free[q] = {
+      at: waiting ? free[q]!.at : end + landed(q, n.repo),
+      atLeast: free[q]!.atLeast || (waiting ? atLeast : less),
+    };
     out.set(n.id, { start, end, queue: numberOf(q), atLeast: less });
   }
   return out;
@@ -450,7 +430,7 @@ export function forecast(
       start: l.start,
       end: l.end,
       endHigh: Math.max(l.end, high.get(n.id)!.end),
-      atLeast: l.atLeast,
+      atLeast: l.atLeast || high.get(n.id)!.atLeast,
       critical: n.onCriticalPath,
       ...(l.missed ? { missed: l.missed } : {}),
     };

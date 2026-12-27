@@ -137,10 +137,16 @@ export function* lateRoom(
   }
   for (let more = 1; more <= ROOM_LIMIT_HOURS && out.size < refs.length; more++) {
     yield;
-    const now = days(run(nodes.map((n) => (n.id === id ? longer(n, more) : n))));
-    for (const ref of refs)
-      if (!out.has(ref) && now.get(ref)!.some((day, i) => day > base.get(ref)![i]!))
-        out.set(ref, { hours: more - 1, limit: false });
+    const later = run(nodes.map((n) => (n.id === id ? longer(n, more) : n)));
+    const now = days(later);
+    for (const ref of refs) {
+      if (out.has(ref)) continue;
+      // B-636: the longer step can bring the area's date to hang on a missing estimate that it did not hang on before.
+      const moved = now.get(ref)!.some((day, i) => day > base.get(ref)![i]!);
+      const missing = moved ? null : missingEstimate(nodes, later, id, ref);
+      if (moved) out.set(ref, { hours: more - 1, limit: false });
+      else if (missing) out.set(ref, { missing });
+    }
   }
   for (const ref of refs) if (!out.has(ref)) out.set(ref, { hours: ROOM_LIMIT_HOURS, limit: true });
   return out;
