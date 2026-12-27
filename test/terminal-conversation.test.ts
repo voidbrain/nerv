@@ -202,7 +202,9 @@ test('the program’s words count only for the very ID that was asked, and only 
   assert.ok(says('claude', `\x1b[31m${words}\x1b[0m`));
   assert.equal(says('claude', words.replace(OTHER, OTHER.replace('1', '2'))), false);
   assert.equal(says('opencode', 'New session'), false, 'OpenCode opens an empty one and says nothing');
-  const drawn = Buffer.from(`\x1b]0;a title\x1b\\│ \x1b[1;31m${words.slice(0, 30)} │\r\n│ \x1b[31m${words.slice(30)}\x1b[0m │`);
+  const drawn = Buffer.from(
+    `\x1b]0;a title\x1b\\│ \x1b[1;31m${words.slice(0, 30)} │\r\n│ \x1b[31m${words.slice(30)}\x1b[0m │`,
+  );
   assert.ok(says('claude', ...[...drawn].map((x) => Buffer.of(x))), 'cut anywhere, inside a colour or a frame too');
   const { terminals, agents } = base();
   const { id, conversation } = await terminals.open({ folder: 'home', agent: 'claude' }, 'dashboard');
