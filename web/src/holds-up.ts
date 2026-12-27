@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
-import { BxToggle } from '@voidbrain/bricks';
+import { BxToggle } from '@voidbrain/bricks/components';
 import { coarseWhen } from '../../src/dates.ts';
 import type { Forecast } from '../../src/forecast.ts';
 import { holdsUp, lateRoom, type HeldArea, type Room } from '../../src/holds-up.ts';
