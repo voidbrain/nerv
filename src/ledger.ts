@@ -234,10 +234,6 @@ export class Ledger {
     if (this.unkept.has(actionId)) this.unkept.set(actionId, args);
     this.db.prepare('UPDATE actions SET args=? WHERE id=?').run(kept, actionId);
   }
-  /** Whether a text of this request holds a secret, one the owner answered with included. */
-  hidesIn(sortieId: string, text: string): boolean {
-    return this.hide(sortieId, text) !== text;
-  }
   hidesSecret(actionId: string): boolean {
     const row = this.db.prepare('SELECT ballot FROM actions WHERE id=?').get(actionId) as
       { ballot: string } | undefined;

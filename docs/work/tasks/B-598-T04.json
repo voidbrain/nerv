@@ -4,7 +4,7 @@
   "parent": "B-598",
   "title": "More ways to type a secret are hidden",
   "goal": "What people type as a secret in a chat is hidden in more of the ways they write it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by the reader who verified B-598-T02: a few more ways to write a secret in words are not recognised. The builder has the examples from the reader; they are not written here",
     "Each of them is hidden, in Italian and in English, and ordinary sentences with the same words stay readable",
@@ -15,7 +15,6 @@
   ],
   "resources": [
     "src/chat-secrets.ts",
-    "docs/work/records/B-598.md",
     "test/chat-secrets.test.ts"
   ],
   "capabilities": [
@@ -30,16 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2891,
       "note": "recorded"
+    },
+    {
+      "pr": 2918,
+      "note": "joined"
     }
   ],
   "areas": [

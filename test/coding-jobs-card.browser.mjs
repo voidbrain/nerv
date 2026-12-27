@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Store } from '../src/store.ts';
+import { settledOutcome, Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
@@ -19,6 +19,7 @@ import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { hold } from './fixtures/home.mjs';
+import { openPr } from './fixtures/open-pr.ts';
 
 const AXE = axeRun('nerv-coding-jobs-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -71,11 +72,19 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     notify: () => {},
     gh: (args) => {
       ghCalls.push(args);
-      return '';
+      return openPr(args, firstJob(), jobHead());
     },
   });
   /** @type {string[][]} */
   const ghCalls = [];
+  // Not its follow-up, whose ID is the first one's and a suffix.
+  const firstJob = () =>
+    /** @type {CodingJobs} */ (store.codingJobs)
+      .list()
+      .map((job) => job.jobId)
+      .sort()[0];
+  const jobHead = () =>
+    execFileSync('git', ['-C', repo, 'rev-parse', `coding/${firstJob()}`], { encoding: 'utf8' }).trim();
   let prOpen = false;
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
@@ -269,7 +278,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         'the first job stays open',
       );
 
-      // With its PR open: Approve, whose approved card runs gh pr review --approve and nothing that merges.
+      // With its PR open: Approve, whose approved card approves that commit and nothing that merges.
       prOpen = true;
       await evaluate(`document.querySelector('${row} .toggle button').click()`);
       await until(`!document.querySelector('${row} [data-testid="cj-view"]')`, 5000);
@@ -287,8 +296,17 @@ test('the Coding jobs card streams a running job’s redacted output until it en
           "SELECT p.id AS id FROM approvals p JOIN actions a ON a.id = p.action_id WHERE a.tool = 'coding.approve_pr' AND p.decision IS NULL",
         )
         .get();
-      await store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner').result;
-      assert.deepEqual(ghCalls, [['pr', 'review', `coding/${jobId}`, '--approve']]);
+      const approved = store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner');
+      assert.equal((await settledOutcome(approved)).error, undefined);
+      assert.deepEqual(
+        ghCalls.filter((args) => args[1] !== 'view'),
+        [
+          [
+            ...['api', '-X', 'POST', 'repos/voidbrain/sample/pulls/7/reviews'],
+            ...['-f', `commit_id=${jobHead()}`, '-f', 'event=APPROVE'],
+          ],
+        ],
+      );
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the job view open');
 

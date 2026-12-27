@@ -653,9 +653,7 @@ try {
                   headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
                   body: JSON.stringify({ decision }),
                 }).catch(() => {
-                  throw new Error(
-                    'A coding job runs in the service: start NERV Agency (serve or service start) first.',
-                  );
+                  throw new Error('This action runs in the service: start NERV Agency (serve or service start) first.');
                 });
                 const value = (await response.json()) as { error?: string };
                 if (!response.ok) throw new Error(value.error ?? 'Decision failed.');

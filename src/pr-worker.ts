@@ -2,6 +2,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
 import { keepsSharedConfigIn, sharedConfigHomes } from './shared-git-config.ts';
 import { OutcomeUnknown, PR_LIMITS, type ActionLine } from './executors.ts';
+import { StartedElsewhere } from './action-line.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -83,6 +84,7 @@ export function openPr<K extends keyof Openers, T>(
       try {
         return line ? line.leave() : true;
       } catch (e) {
+        if (e instanceof StartedElsewhere) fail(e);
         console.error(`${tool}: ${e instanceof Error ? e.message : String(e)}`);
         return false;
       }

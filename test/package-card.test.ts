@@ -21,7 +21,7 @@ afterEach(() => {
 
 const REQUEST = 'I need a package.\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"parse dates"}';
 
-function setup() {
+function setup(request = REQUEST) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-package-card-'));
   dirs.push(root);
   const repo = join(root, 'sample');
@@ -41,12 +41,13 @@ function setup() {
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
     runnerFor: () => async () =>
       ++runs === 1
-        ? { testPassed: false, testSummary: REQUEST, tokens: 1, costUsd: 0 }
+        ? { testPassed: false, testSummary: request, tokens: 1, costUsd: 0 }
         : { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 },
     installPackage: async (input) => {
       installs.push(input);
       return { ok: true, commit };
     },
+    hider: (sortieId) => store.ledger.hider(sortieId),
     requestPackageApproval: (c) => store.proposePackageCard(c),
     notify: (line, _actor, notice) => {
       inbox.push(line);
@@ -100,6 +101,20 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     const pending = store.ledger.pendingApprovals(new Date(), 20).find((a) => a.card.tool === 'coding.install_package');
     assert.ok(pending, 'listed with the pending approvals');
     assert.match(card(pending).text, /npm package tiny-date@1\.2\.3 for sample, job .* Why: parse dates/);
+  });
+
+  it('B-598-T03: a secret in the why is hidden, whole or cut, and the request is still read', async () => {
+    for (const [why, shown] of [
+      ['it opens with pwd=Gufo5521', 'it opens with pwd=[redacted]'],
+      // The why is kept to 200 characters, which end within this one.
+      [`${'x'.repeat(188)} ghp_${'inventedINVENTED0123456789ABCD'}`, `${'x'.repeat(188)} [redacted]`],
+    ] as const) {
+      const request = `NERV-PACKAGE-REQUEST ${JSON.stringify({ name: 'tiny-date', version: '1.2.3', why })}`;
+      const { cards, run, inbox } = setup(request);
+      await run();
+      assert.equal(cards()[0]?.args.why, shown, inbox.join('\n'));
+      assert.doesNotMatch(inbox.join('\n'), /Gufo|ghp_/);
+    }
   });
 
   it('approve installs exactly that package and restarts the job', async () => {
