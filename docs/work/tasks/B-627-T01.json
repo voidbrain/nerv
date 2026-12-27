@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-627-T01",
+  "parent": "B-627",
+  "title": "The Workshop says nothing waits while approval cards do",
+  "goal": "The Workshop says nothing waits while approval cards do",
+  "status": "implemented",
+  "acceptance": [
+    "The empty list speaks of steps only and names Home for the cards, in English and Italian.",
+    "2026-12-27, implemented: \"No step waits for you. Cards to approve are on Home.\" and its Italian"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25,
+    "remainingHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2833
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
