@@ -159,7 +159,8 @@ test('F-275-T01: the room comes from the forecast, not from the slack: the queue
     step('E', 'door', [], { placement: 3, agentHours: 5 }),
   ];
   assert.deepEqual(room(nodes, 'A')['alpha:door'], { hours: 0, limit: false });
-  assert.ok(room(nodes, 'A', { ...one, queues: 2 })['alpha:door']!.hours > 0, 'a queue of its own for E');
+  const two = room(nodes, 'A', { ...one, queues: 2 })['alpha:door']!;
+  assert.ok('hours' in two && two.hours > 0, 'a queue of its own for E');
 });
 
 test('F-275-T01: past the limit it is "at least"', () => {
@@ -178,14 +179,36 @@ test('F-275-T01: an owner step is made longer in the owner’s hours', () => {
   assert.deepEqual(room(nodes, 'A'), { 'alpha:garden': { hours: 4, limit: false } });
 });
 
-test('F-275-T01: a step with no estimate is made longer from nothing, and its dates are "at least"', () => {
+test('F-275-T01: with no estimate for the step itself, no room is promised, and its dates are "at least"', () => {
   const nodes = [
     step('A', 'garden', [], { agentHours: null, estimateMissing: true, placement: 1 }),
     step('B', 'door', ['A'], { agentHours: 1, placement: 2 }),
   ];
   assert.ok(answer(nodes, 'A')!.areas.every((a) => a.atLeast));
-  // B alone ends at 03:00; 6 more end at 21:00, 7 more at midnight.
-  assert.deepEqual(room(nodes, 'A')['alpha:door'], { hours: 6, limit: false });
+  assert.deepEqual(room(nodes, 'A')['alpha:door'], { missing: 'alpha:A' });
+});
+
+test('F-275-T01: a step without an estimate on the way to the area’s end: no room is promised, and it is named', () => {
+  // Review of 2026-12-27: B counted as no work, and Door was promised 37 h; with B's real 12 h it is 25.
+  const nodes = [
+    step('A', 'garden', [], { placement: 1 }),
+    step('beta:D', 'weather', ['A'], { placement: 2 }),
+    step('B', 'garden', ['A'], { agentHours: null, estimateMissing: true, placement: 3 }),
+    step('C', 'door', ['B'], { placement: 4 }),
+  ];
+  const r = room(nodes, 'A');
+  assert.deepEqual([r['alpha:door'], r['alpha:garden']], [{ missing: 'alpha:B' }, { missing: 'alpha:B' }]);
+  assert.ok('hours' in r['beta:weather']!, 'the area before it keeps its hours');
+});
+
+test('F-275-T01: a step without an estimate that only shares the queue leaves the room open too', () => {
+  // Nothing links X to Door, but one queue runs X first, so its real hours move Door's end.
+  const nodes = [
+    step('X', 'garden', [], { agentHours: null, estimateMissing: true, placement: 1 }),
+    step('A', 'garden', [], { placement: 2 }),
+    step('B', 'door', ['A'], { placement: 3 }),
+  ];
+  assert.deepEqual(room(nodes, 'A')['alpha:door'], { missing: 'alpha:X' });
 });
 
 test('F-275-T01: every hour is tried: the first that moves the date counts, though a longer step would not move it', () => {

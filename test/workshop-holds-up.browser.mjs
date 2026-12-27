@@ -1,6 +1,6 @@
 // @ts-check
 // F-275-T01: a picked step's panel says how many open steps wait for it and which areas' closings it holds up, with the
-// Summary's own dates and how late it can be before each moves; a second click, Escape or the X ends the pick; Only its
+// Summary's own dates and how much more work it can take before each moves; a second click, Escape or the X ends the pick; Only its
 // chain draws its chain alone, 50 at a time. In Chrome (run `npm run build` first), Italian and English, 1440 and 390 px,
 // by keyboard, axe clean. Invented data.
 import { test } from 'node:test';
@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { coarseWhen } from '../src/dates.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
@@ -20,7 +21,8 @@ const WORDS = {
     says: 'This step holds up 3 open steps and the closing of Core, Reports, and Site.',
     fan: `This step holds up ${FAN} open steps and the closing of Imports.`,
     last: 'No open step waits for this one. It is the last open step of Help.',
-    late: /(?:can be (?:at least )?\d+ h late before this date moves|one hour late already moves this date)/,
+    room: /(?:can take (?:at least )?\d+ h more work than estimated before this date moves|one hour more work than estimated already moves this date)/,
+    missing: `how much more work it can take cannot be told until beta:F-009-T02 has an estimate`,
     rest: '1 other open step there does not wait for it',
     chip: 'Show every step again',
   },
@@ -28,7 +30,8 @@ const WORDS = {
     says: 'Questo passo tiene fermi 3 passi aperti e la chiusura di Core, Reports e Site.',
     fan: `Questo passo tiene fermi ${FAN} passi aperti e la chiusura di Imports.`,
     last: 'Nessun passo aperto aspetta questo. È l’ultimo passo aperto di Help.',
-    late: /(?:può tardare di (?:almeno )?\d+ h prima che questa data si sposti|basta un’ora di ritardo e questa data si sposta)/,
+    room: /(?:può richiedere (?:almeno )?\d+ h di lavoro in più del previsto prima che questa data si sposti|basta un’ora di lavoro in più del previsto e questa data si sposta)/,
+    missing: `quanto lavoro in più può richiedere non si può dire finché beta:F-009-T02 non ha una stima`,
     rest: 'Lì un altro passo aperto non lo aspetta',
     chip: 'Mostra di nuovo tutti i passi',
   },
@@ -59,6 +62,8 @@ const nodes = [
   step('beta:F-001-T01', 'site', [NEXT]),
   step('alpha:F-003-T01', 'help'),
   step('alpha:F-004-T01', 'imports'),
+  step('beta:F-009-T01', 'garden'),
+  { ...step('beta:F-009-T02', 'garden', ['beta:F-009-T01']), remainingHours: null, estimateMissing: true },
   ...Array.from({ length: FAN }, (_, i) =>
     step(`alpha:F-005-T${String(i + 1).padStart(2, '0')}`, 'imports', ['alpha:F-004-T01'], 1),
   ),
@@ -69,9 +74,10 @@ const areas = [
   ['beta', 'site', 'Site'],
   ['alpha', 'help', 'Help'],
   ['alpha', 'imports', 'Imports'],
+  ['beta', 'garden', 'Garden'],
 ].map(([repo, id, title], i) => {
   const own = nodes.filter((n) => n.repo === repo && n.area === id);
-  const hoursLeft = own.reduce((sum, n) => sum + n.remainingHours, 0);
+  const hoursLeft = own.reduce((sum, n) => sum + (n.remainingHours ?? 0), 0);
   return {
     ...{ rank: i + 1, ref: `${repo}:${id}`, repo, id, title, known: true },
     ...{ done: 0, implemented: 0, open: own.length, hoursLeft },
@@ -170,7 +176,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'beta:site',
         ]);
         for (const l of lines) {
-          assert.match(l.text, words.late, l.ref);
+          assert.match(l.text, words.room, l.ref);
+          // The whole day: what is tested is the day, so a month alone would not move.
+          assert.match(l.date, /\d{1,2} \p{L}+ 20\d\d/u, l.ref);
           assert.equal(l.text.includes(words.rest), l.ref === 'alpha:reports', l.text);
         }
         assert.ok(
@@ -200,6 +208,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q('wg-chain-chip')}.focus()`);
         await enter();
         await until(`!${q('wg-chain-chip')} && ${drawn}.length === 50`, 5000);
+        // The chip that had the focus is gone: the focus goes to the step's card, as after Escape.
+        await until(`document.activeElement === ${card(PICK)}`, 5000);
 
         // A chain of 71 comes 50 at a time.
         await evaluate(`${card('alpha:F-004-T01')}.click()`);
@@ -224,6 +234,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q('wg-panel-close')}.click()`);
         await until(`!${q('wg-detail')}`, 5000);
 
+        // A step without an estimate on the way: no hours are promised, and it is named.
+        await evaluate(`${card('beta:F-009-T01')}.click()`);
+        await until(`${text('hu-room')} === ${JSON.stringify(words.missing)}`, 10000);
+        await evaluate(`${q('wg-panel-close')}.click()`);
+        await until(`!${q('wg-detail')}`, 5000);
+
         // The Summary shows the same dates.
         await evaluate(`${q('li-tab-summary')}.click()`);
         await until(`!!${q('li-summary-areas')}?.querySelector('tbody tr')`, 15000);
@@ -233,7 +249,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (const l of lines) {
           const title = areas.find((a) => a.ref === l.ref)?.title ?? '';
           const row = table.find((/** @type {string} */ r) => r.includes(title));
-          assert.ok(row?.includes(l.date), `${title}: ${l.date} in ${row}`);
+          assert.ok(row, title);
+          if (language === 'it') continue;
+          // The Summary says the same two days less precisely.
+          const [from, to = from] = l.date
+            .match(/\d{1,2} [A-Za-z]+ \d{4}/g)
+            .map((/** @type {string} */ d) => Date.parse(d + ' 12:00 UTC'));
+          const { short } = coarseWhen(from, to, Date.now(), 'en');
+          assert.ok(row.includes(short), `${title}: ${short} in ${row}`);
         }
 
         // On the phone the panel covers the graph: the chain is there once it closes.
