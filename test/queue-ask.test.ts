@@ -183,12 +183,40 @@ describe('F-185-T31 a queue asked for in chat', () => {
       githubCardText('queue.change', { ...bindQueueChange(store, args) }, language);
     assert.equal(
       card({ queue: 1, jobs: 10 }, 'en'),
-      'Changes Q-01: claude, default model, 10 jobs, then it stops. Now: claude, default model, 1 job, then it stops. Only the page or the phone approves it, as its Save; a number of jobs counts from then.',
+      'Changes Q-01: claude, default model, 10 jobs, then it stops. Now: claude, default model, 1 job, then it stops. Once approved it works with no further cards. Only the page or the phone approves it, as its Save; a number of jobs counts from then.',
     );
     assert.equal(
       card({ runner: 'codex' }, 'it'),
-      'Aggiunge Q-03, che parte subito: codex, modello predefinito, nessun limite di job. Si approva solo sulla pagina o sul telefono, come il suo Salva; un numero di job conta da allora.',
+      'Aggiunge Q-03, che parte subito: codex, modello predefinito, nessun limite di job. Una volta approvata lavora senza altre carte. Si approva solo sulla pagina o sul telefono, come il suo Salva; un numero di job conta da allora.',
     );
-    assert.match(card({ queue: 2, jobs: 2 }, 'en')!, / Paid API work, up to \$20\.00 in all\. /);
+  });
+
+  it('the card names everything its approval allows, keeps or takes away', () => {
+    const paid = { runner: 'claude-sdk', capUsd: 20, capSince: 1 } as const;
+    const store = open([run(1, { steps: ['F-001-T01', 'F-001-T02'] }), run(2, paid), run(3, { verify: true })]);
+    const card = (args: Record<string, unknown>, language: 'en' | 'it' = 'en') =>
+      githubCardText('queue.change', { ...bindQueueChange(store, args) }, language)!;
+    const day = 'at most $5.00 a day for all queues and lanes together';
+    const capped = card({ queue: 2, jobs: 2 });
+    assert.ok(capped.includes('Its own cap: up to $20.00 in all.') && capped.includes(day), capped);
+    const free = card({ runner: 'claude-sdk', noLimit: true });
+    assert.ok(free.includes('no job limit') && free.includes('It has no cap of its own.') && free.includes(day), free);
+    assert.match(card({ runner: 'claude-sdk' }, 'it'), /Non ha un tetto suo\. .*al massimo \$5\.00 al giorno/);
+    assert.match(card({ queue: 2, runner: 'claude' }), /Its cap of \$20\.00 ends\./);
+    assert.doesNotMatch(card({ queue: 2, runner: 'claude' }), /Paid API/);
+    assert.match(card({ queue: 1, jobs: 3 }), /It takes these steps first: F-001-T01, F-001-T02\./);
+    assert.match(card({ queue: 3, jobs: 3 }), /It only verifies and closes implemented steps\./);
+    const local = card({ runner: 'opencode-local' });
+    assert.match(local, /Each of its batches still asks with a card of its own\./);
+    assert.doesNotMatch(local, /no further cards/);
+  });
+
+  it('a new queue that would push out one set for later is refused before a card', async () => {
+    const later = { runner: 'codex', model: 'default', start: NOW.getTime() + 3_600_000 } as const;
+    const store = open(Array.from({ length: 7 }, (_, i) => run(i + 1)));
+    const { runs: now } = store.forecastSettings().get();
+    store.forecastSettings().save({ queues: 7, runs: [...now!, later] });
+    await assert.rejects(ask(store, { runner: 'claude' }), /set for later/);
+    assert.deepEqual(store.ledger.pendingApprovals(), []);
   });
 });
