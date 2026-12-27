@@ -9747,7 +9747,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-276-t01"></a>F-276-T01 — Agents outside the queues say when they start and end, and NERV keeps the times | — | 0 h | 4 h | Implemented; verification pending | — | [F-276-T02](#f-276-t02) | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined |
+| 🟡 Medium | <a id="f-276-t01"></a>F-276-T01 — Agents outside the queues say when they start and end, and NERV keeps the times | — | 0 h | 4 h | Implemented; verification pending | — | [F-276-T02](#f-276-t02) | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair |
 | 🟡 Medium | <a id="f-276-t02"></a>F-276-T02 — One reading of who worked and who waited: lanes with their times and reasons | — | 0 h | 4 h | Planned | [F-276-T01](#f-276-t01) | [F-276-T03](#f-276-t03) | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded |
 | 🔴 Large | <a id="f-276-t03"></a>F-276-T03 — The lanes: queues, Claude agents and Antigravity on one time axis, with now at the right edge | — | 0 h | 6 h | Planned | [F-276-T02](#f-276-t02) | — | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded |
 | 🟣 Very large | **Total** | — | 0 h (0 of 3 steps recorded) | 14 h | 0 of 3 completed | | | | |
@@ -9759,7 +9759,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-276-T01: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined · F-276-T02: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded · F-276-T03: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded. — |
+| PR / evidence | Steps: F-276-T01: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair · F-276-T02: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded · F-276-T03: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-27 |
