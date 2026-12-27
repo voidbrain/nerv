@@ -1,15 +1,14 @@
 // @ts-check
 // The live-shaped River fixture of the mock suites (F-181-T33, B-361): real store batches with running steps and an
 // owner check, a landed train and a landing one with their PRs, a queue set for later. Neutral invented data.
-import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { Store } from '../../src/store.ts';
 import { databasePath } from '../../src/config.ts';
 import { makeServer } from '../../src/server.ts';
 import { readWorkGraphAnswer } from '../../src/live-index.ts';
+import { queueCommands } from './queue-commands.mjs';
 
 /**
  * F-238-T07: opens every card, as the toolbar's Stack all does; the River itself opens compact.
@@ -138,18 +137,17 @@ export async function riverMock({
     edges: [],
     repos,
   });
-  const cli = (/** @type {number} */ q, /** @type {string[]} */ ...a) => {
-    const r = spawnSync(
-      process.execPath,
-      ['--import', 'data:text/javascript,' + encodeURIComponent(clock), 'src/cli.ts', 'queue', String(q), ...a],
-      { env: { ...process.env, HOME: home, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
-    );
-    assert.equal(r.status, 0, r.stderr);
-  };
-  cli(1, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
-  for (const n of [1, 2, 3]) cli(1, 'done', `alpha:${id(n)}`, '--pr', '9');
-  cli(2, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`));
-  batches.forEach((steps, i) => cli(3 + i, 'freeze', ...steps));
+  queueCommands({
+    home,
+    clock,
+    commands: [
+      ['1', 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`)],
+      ...[1, 2, 3].map((n) => ['1', 'done', `alpha:${id(n)}`, '--pr', '9']),
+      ['2', 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`)],
+    ],
+  });
+  // Each a start of its own, as before: with three or more in one list the process was killed on the owner's Mac.
+  batches.forEach((steps, i) => queueCommands({ home, clock, commands: [[String(3 + i), 'freeze', ...steps]] }));
   const store = new Store(databasePath(home), undefined, { home });
   store.forecastSettings().save({
     queues: 2 + batches.length,
