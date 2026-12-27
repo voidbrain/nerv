@@ -351,12 +351,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const { evaluate, until } = b;
           const looks = async (/** @type {string} */ where) => {
             await until(`${slotsIn('rv-plan-planned')}.length >= 3`, 10000);
-            // The area's colour is the one the pool's chips of the same area have.
-            const pool = await evaluate(
-              `(() => { const e = document.createElement('i'); e.style.color = 'var(--bx-series-blue)'; document.querySelector('[data-testid="rv-plan-planned"]').append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`,
-            );
+            // The area's colour is the one the pool's chips of the same area have: read in one go with the slots, since the
+            // page takes a new colour scheme a moment after the browser has it.
+            const POOL = `(() => { const e = document.createElement('i'); e.style.color = 'var(--bx-series-blue)'; document.querySelector('[data-testid="rv-plan-planned"]').append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`;
             for (const zone of ['rv-plan-planned', 'rv-plan-day']) {
-              const slots = await evaluate(slotsIn(zone));
+              const { pool, slots } = await evaluate(`({ pool: ${POOL}, slots: ${slotsIn(zone)} })`);
               const said = `${where} ${zone} ${JSON.stringify(slots)}`;
               const chips = slots.flatMap((/** @type {{ chips: object[] }} */ s) => s.chips);
               assert.ok(chips.length >= 2, said);
@@ -392,6 +391,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await looks('1440');
           for (const scheme of ['light', 'dark']) {
             await b.page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+            await until(`getComputedStyle(document.documentElement).colorScheme === '${scheme}'`, 5000);
             await looks(scheme);
           }
           await b.page('Emulation.setDeviceMetricsOverride', {
