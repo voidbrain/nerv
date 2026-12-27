@@ -88,6 +88,7 @@ import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
   failedWhy,
+  joinNote,
   landerReasons,
   needReasons,
   startReason,
@@ -1920,7 +1921,8 @@ export class RiverView {
           ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
           : []),
       ];
-      return parts.length ? { note: parts.join(' · ') } : {};
+      // B-529-T01: the health's wait and the batch note can say the same words; they read once.
+      return parts.length ? { note: joinNote(parts) } : {};
     }
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.

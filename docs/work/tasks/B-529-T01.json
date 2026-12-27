@@ -4,7 +4,7 @@
   "parent": "B-529",
   "title": "Say a wait once when the health and the batch note agree",
   "goal": "Say a wait once when the health and the batch note agree",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first with equal health wait and batch note: the band says it once; two different texts both stay.",
     "Planned after F-238-T03 and F-238-T04: another agent is changing web/src/river-view.ts for them (2026-12-22)."
