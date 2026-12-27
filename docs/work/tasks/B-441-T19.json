@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2847,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
