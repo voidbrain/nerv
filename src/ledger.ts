@@ -1,6 +1,6 @@
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
-import { LedgerApprovals } from './ledger-approvals.ts';
+import { LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -892,7 +892,7 @@ export class Ledger {
       throw new Error('Invalid conversation.');
     const rows = this.db
       .prepare(
-        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND json_extract(payload,'$.conversation')=? AND created>? ORDER BY sequence DESC LIMIT ?",
+        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND json_extract(payload,'$.conversation')=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
       )
       .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
     const hidden = this.db.prepare(
@@ -917,7 +917,7 @@ export class Ledger {
   ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
     const rows = this.db
       .prepare(
-        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? ORDER BY sequence LIMIT ?",
+        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? AND ${NOT_TAKEN_BACK} ORDER BY sequence LIMIT ?`,
       )
       .all(since, until, limit) as { sortie_id: string; payload: string }[];
     return rows.map((r) => this.exchange(r.sortie_id, r.payload));

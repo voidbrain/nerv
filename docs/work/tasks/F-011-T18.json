@@ -7,8 +7,9 @@
   "status": "implemented",
   "acceptance": [
     "POST /api/panel/stop with {} stops the question this panel asked and that is still open, with the right to ask from its invitation; no sortie can be named, another panel's question, an answered one and a card are never touched, and a failed stop says so and changes nothing",
-    "A model still thinking when its sortie is speared is not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
-    "A question that waits for its turn never starts",
+    "A model still thinking when its sortie is speared is hung up on and not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
+    "A question that waits for its turn never starts; a sortie opened while the first is being stopped is stopped too",
+    "The words taken back are in no later question's context and no digest; the answer of another main base to them is not written here",
     "The spear says that the owner took the question back, and a pilot consulted on it keeps its trust; any other spear still lowers it",
     "The Mosaico asks for this when its owner takes a question back (its own repository)"
   ],
@@ -37,12 +38,6 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [
-    {
-      "pr": 2886,
-      "note": "built"
-    }
-  ],
   "areas": [
     "companion-and-phone"
   ]

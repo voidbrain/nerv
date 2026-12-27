@@ -1,4 +1,4 @@
-import { openedFor, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
+import { openedFor, stoppedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -580,6 +580,9 @@ export class RuntimeChat {
         sortieId: far.sortieId,
         ...(transferMs !== undefined ? { transferMs } : {}),
       });
+      // Taken back meanwhile (F-011-T18): the other base's answer is not written or shown here.
+      const takenBack = stoppedReply(stop, forwarded);
+      if (takenBack) return takenBack;
       // B-021: an answer the main base turned away outright never reached its Misato: the question still waits here.
       if (question && far.refused) return { ...far, sortieId: forwarded };
       // B-021: once sent, the answer is the main base's. A late or failed reply (it may have taken the answer and moved

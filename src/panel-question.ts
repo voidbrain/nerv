@@ -22,9 +22,15 @@ export class PanelQuestion {
     return this.answer === undefined && !this.stopping.signal.aborted;
   }
 
-  /** The spear first: when it fails, the question goes on. What already ran is not undone. */
+  /**
+   * The spear first: when it fails, the question goes on. What already ran is not undone. A request can go on in another
+   * sortie while its first is stopped: then that one is stopped too.
+   */
   async takeBack(spear: NonNullable<StoreApi['spear']>, source: string): Promise<void> {
-    if (this.running) await spear(this.running, `The owner took the question back (${source}).`);
+    for (let last: string | undefined; this.running && this.running !== last;) {
+      last = this.running;
+      await spear(last, `The owner took the question back (${source}).`);
+    }
     this.stopping.abort();
   }
 }

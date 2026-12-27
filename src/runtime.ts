@@ -60,6 +60,7 @@ import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsV
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import { ModelCallStops } from './model-call-stops.ts';
 import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
@@ -342,6 +343,7 @@ export class Runtime implements StoreApi {
     }
   }
   private readonly thinkingNow = new ThinkingRegistry();
+  private readonly callStops = new ModelCallStops();
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
   async thinking(): Promise<ThinkingEntry[]> {
     return this.thinkingNow.snapshot();
@@ -364,17 +366,19 @@ export class Runtime implements StoreApi {
     onUsage?: (observation: UsageObservation | null) => void,
     model?: ModelCall,
   ): Promise<unknown> {
-    return callModelWithUsage({
-      home: this.home,
-      nervous: this.nervous,
-      brain: this.brain,
-      method,
-      params,
-      timeoutMs,
-      onPromptMetrics: (m) => this.recordPromptSample(m),
-      ...(onUsage ? { onUsage } : {}),
-      ...(model ? { model } : {}),
-    });
+    return this.callStops.run(params.sortieId, model, (followed) =>
+      callModelWithUsage({
+        home: this.home,
+        nervous: this.nervous,
+        brain: this.brain,
+        method,
+        params,
+        timeoutMs,
+        onPromptMetrics: (m) => this.recordPromptSample(m),
+        ...(onUsage ? { onUsage } : {}),
+        ...(followed ? { model: followed } : {}),
+      }),
+    );
   }
   async modelUsage(before?: number, limit?: number) {
     return (await this.nervous.call('usage.page', {
@@ -590,11 +594,15 @@ export class Runtime implements StoreApi {
       gateCallTimeoutMs('browser.click'),
     )) as RetriedSortie | null;
   }
-  /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
-  /** `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses trust (F-011-T18). */
+  /**
+   * Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it, end its model call;
+   * executed effects are reported. `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses
+   * trust (F-011-T18).
+   */
   async spear(id: string, reason: string, takenBack = false) {
     if (!(await this.sortie(id))) return null;
     const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
+    this.callStops.stop(id);
     if (result.remotePending) this.peersController.triggerCancelRemote();
     if (result.ended || takenBack) return result;
     const evs = await this.events(id).catch(() => []);

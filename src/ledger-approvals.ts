@@ -41,6 +41,13 @@ export class GrantDenied extends Error {
   }
 }
 
+/**
+ * F-011-T18: for a query over `events`: not a request that was stopped before Misato answered. The owner's words of one
+ * he took back were wrong, so no later question and no digest is told of them.
+ */
+export const NOT_TAKEN_BACK =
+  "NOT EXISTS (SELECT 1 FROM sorties t WHERE t.id=events.sortie_id AND t.status='revoked' AND NOT EXISTS (SELECT 1 FROM events a WHERE a.sortie_id=t.id AND a.kind='misato.reply'))";
+
 export class LedgerApprovals {
   private readonly host: LedgerApprovalHost;
   constructor(host: LedgerApprovalHost) {
