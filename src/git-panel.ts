@@ -1,7 +1,7 @@
 /**
  * F-174-T16: git for the Git window of the Coding page, in the projects NERV knows and their worktrees, by the rules
  * agents have: no commit and no push on the main branch, no force-push, nothing of the history rewritten, and a project's
- * own checkout stays as it is. docs/design/F-174-T16.md has the whole of it. In short:
+ * own checkout stays as it is. docs/decisions/coding-git-panel.md has the whole of it. In short:
  * - no path, commit or option comes from the page: a place is an id, a file its number in the list, a branch one of the
  *   list or a new name of plain letters;
  * - git gets its arguments as a list, its folders by name (B-376, B-390) and no setting that starts a program: no hook,
@@ -29,14 +29,17 @@ import { BRANCH, CompareError, filtersOff, worktrees } from './version-compare.t
 
 const LOCAL_MS = 20_000;
 const FETCH_MS = 60_000;
-/** As long as a coding job's push: the checkout's hook may have to look through much. */
-const PUSH_MS = 120_000;
+/** As long as a coding job's push, whose hook may have to look through much; also for what writes files. */
+const WRITE_MS = 120_000;
+/** Git ended in the middle of a change takes its locks away first. */
+const KILL_AFTER_MS = 3000;
 const MAX_OUTPUT = 16 * 1024 * 1024;
 const MAX_SAID = 64 * 1024;
 const MAX_DETAIL = 600;
 export const MAX_GIT_FILES = 500;
 const MAX_BRANCHES = 1000;
 
+// Never 502 or 504: to the page they say that NERV itself is gone.
 const WHY = {
   off: [403, 'Git opens only from the dashboard or a paired phone, while terminals are on.'],
   rules: [403, 'Your rules in NERV refuse this.'],
@@ -62,9 +65,9 @@ const WHY = {
   identity: [409, 'Git does not know your name and e-mail address yet.'],
   overwrites: [409, 'Files changed here are in the way.'],
   rejected: [409, 'The origin did not take the push.'],
-  'sign-in': [502, 'The origin did not let NERV in.'],
-  offline: [502, 'The origin cannot be reached.'],
-  slow: [504, 'Git took too long, so NERV ended it.'],
+  'sign-in': [409, 'The origin did not let NERV in.'],
+  offline: [409, 'The origin cannot be reached.'],
+  slow: [409, 'Git took too long, so NERV ended it.'],
   large: [409, 'Too much changed here for this window.'],
   failed: [409, 'Git could not do this.'],
 } as const satisfies Record<string, readonly [number, string]> & Record<GitWhy, readonly [number, string]>;
@@ -131,15 +134,21 @@ function git(args: readonly string[], { cwd, env, ms = LOCAL_MS, input = '' }: C
     let size = 0;
     let said = '';
     let over: 'slow' | 'large' | undefined;
-    const end = (why: 'slow' | 'large') => {
-      over ??= why;
+    const signal = (name: NodeJS.Signals) => {
       if (child.pid === undefined) return;
       try {
-        if (windows) child.kill('SIGKILL');
-        else process.kill(-child.pid, 'SIGKILL');
+        if (windows) child.kill(name);
+        else process.kill(-child.pid, name);
       } catch {
         // It has ended meanwhile.
       }
+    };
+    let last: NodeJS.Timeout | undefined;
+    const end = (why: 'slow' | 'large') => {
+      if (over) return;
+      over = why;
+      signal('SIGTERM');
+      last = setTimeout(() => signal('SIGKILL'), KILL_AFTER_MS);
     };
     const timer = setTimeout(() => end('slow'), ms);
     child.stdout.on('data', (part: Buffer) => {
@@ -160,6 +169,7 @@ function git(args: readonly string[], { cwd, env, ms = LOCAL_MS, input = '' }: C
     });
     child.once('close', (code) => {
       clearTimeout(timer);
+      clearTimeout(last);
       if (over) fail(new GitRefused(over));
       else if (code === 0) done(Buffer.concat(out).toString('utf8'));
       else fail(new GitFailed(code, said));
@@ -276,7 +286,7 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
     folder,
     own: (args, more) => git(args, { cwd: primary, env, ...more }),
     here: (args, more) => git(args, { cwd: folder.path, env: inFolder, ...more }),
-    push: (args) => git(args, { cwd: primary, env: base, ms: PUSH_MS }),
+    push: (args) => git(args, { cwd: primary, env: base, ms: WRITE_MS }),
     admin,
     common,
     filters: Object.keys(filters).length > 0,
@@ -566,7 +576,7 @@ export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
     ).trim();
     await noFilters(r, to);
     noLinks(r, branch);
-    await r.here(['merge', '--ff-only', '--no-stat', '--quiet', to]);
+    await r.here(['merge', '--ff-only', '--no-stat', '--quiet', to], { ms: WRITE_MS });
     return (await look(r)).status;
   });
 
@@ -608,6 +618,7 @@ export const gitCommit = (
     await r.here(
       ['commit', '--quiet', '--only', '--no-verify', '--cleanup=whitespace', `--message=${message}`, ...from],
       {
+        ms: WRITE_MS,
         input: `${paths.join('\0')}\0`,
       },
     );
@@ -622,7 +633,7 @@ export const gitSwitch = (folder: GitFolder, branch: string): Promise<GitStatus>
     if (!found.status.branches.includes(branch)) throw new GitRefused('gone');
     await noFilters(r, `refs/heads/${branch}`);
     noLinks(r, branch);
-    await r.here(['switch', '--quiet', '--no-guess', branch]);
+    await r.here(['switch', '--quiet', '--no-guess', branch], { ms: WRITE_MS });
     return (await look(r)).status;
   });
 
@@ -668,6 +679,6 @@ export const gitWorktree = (folder: GitFolder, name: string): Promise<{ place: s
     const from = (await ask(r.own(['rev-parse', '--verify', '--quiet', `${start}^{commit}`])))?.trim();
     if (!from) throw new GitRefused('no-remote');
     await noFilters(r, from);
-    await r.own(['worktree', 'add', '--quiet', '--no-track', '-b', name, path, from], { ms: PUSH_MS });
+    await r.own(['worktree', 'add', '--quiet', '--no-track', '-b', name, path, from], { ms: WRITE_MS });
     return { place: `${repo.id}/${own}` };
   });

@@ -1,4 +1,4 @@
-/** F-174-T16: the routes of the Git window (docs/design/F-174-T16.md), for the sign-ins that may open a terminal. */
+/** F-174-T16: the routes of the Git window (docs/decisions/coding-git-panel.md), for the sign-ins that may open a terminal. */
 import type { IncomingMessage } from 'node:http';
 import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
 import {
@@ -20,6 +20,7 @@ export interface GitApi {
   record: { start(use: GitUse): Promise<GitUseStarted>; end(use: GitUseEnd): Promise<void> };
 }
 
+const ANSWER_MS = 300_000;
 type Input = Record<string, unknown>;
 interface Asked {
   /** The fields beside `place`, each a text unless `reads` says otherwise. */
@@ -83,6 +84,8 @@ export async function handleGitRoute(
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
   try {
+    // A pull is a fetch and a checkout; the server's own limit for a silent answer is far shorter.
+    req.setTimeout(ANSWER_MS);
     if (!who()) throw new GitRefused('off');
     if (path === '/api/git' && req.method === 'GET') {
       const places = api.folders().map(({ id, label, kind }): GitPlace => ({ id, label, kind }));

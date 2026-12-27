@@ -31,6 +31,7 @@ import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import {
   DATABASE_ID,
+  GIT_ID,
   FILES_IDS,
   MAX_FILES,
   NO_FOLDER,
@@ -45,6 +46,7 @@ import {
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
+import { GitWindow, NO_PROJECT } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -100,6 +102,7 @@ const OLDER_EVERY_MS = 10_000;
     DatabaseWindow,
     FileWindow,
     FilesWindow,
+    GitWindow,
     HeldTerminals,
     NgTemplateOutlet,
     TerminalWindow,
@@ -153,6 +156,7 @@ const OLDER_EVERY_MS = 10_000;
               }
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
               <bx-button size="sm" data-testid="tm-database" (click)="database()">{{ t().dbTitle }}</bx-button>
+              <bx-button size="sm" data-testid="tm-git" (click)="git()">{{ t().gitTitle }}</bx-button>
             </div>
           }
           <nerv-compare-button />
@@ -290,6 +294,8 @@ const OLDER_EVERY_MS = 10_000;
                     <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
+                  } @else if (w.show === 'git') {
+                    <nerv-git-window [place]="w.folder" [(message)]="commitMessage" (open)="picksProject($event)" (made)="refresh()" />
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
@@ -724,6 +730,8 @@ export class TerminalsPanel {
       return `${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}${name ? ` · ${name}` : ''}`;
     }
     if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
+    if (w.show === 'git')
+      return [this.t().gitTitle, w.folder !== NO_PROJECT && this.name(w.folder)].filter(Boolean).join(' · ');
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
     const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
     const n = same.findIndex((x) => x.id === w.id) + 1;
@@ -914,6 +922,24 @@ export class TerminalsPanel {
         return { ...rest, folder: place, ...(path && { path }) };
       }),
     );
+  }
+  /** F-174-T16: shows the Git window, for the folder picked above when it is a project's. */
+  protected git(): void {
+    this.plus.set(false);
+    this.showWindows(false);
+    const folder = this.folder();
+    const project = folder && folder !== 'home' && !folder.startsWith('install/') ? folder : undefined;
+    if (!this.windows().some((w) => w.id === GIT_ID))
+      this.put({ id: GIT_ID, show: 'git', folder: project ?? NO_PROJECT });
+    else if (project) this.picksProject(project);
+    this.bring(GIT_ID);
+  }
+  /** The commit message typed there, while the page is open; it belongs to one project. */
+  protected readonly commitMessage = signal('');
+  protected picksProject(folder: string): void {
+    if (this.windows().some((w) => w.id === GIT_ID && w.folder === folder)) return;
+    this.commitMessage.set('');
+    this.change(this.windows().map((w) => (w.id === GIT_ID ? { ...w, folder } : w)));
   }
   /** A window that was only just added is drawn first. */
   private bring(id: string): void {
