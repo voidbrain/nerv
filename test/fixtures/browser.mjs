@@ -81,9 +81,18 @@ export function jsString(value) {
 export async function pickByTyping({ page, evaluate, until }, id, words, label) {
   const at = `document.querySelector('[data-testid="${id}"]')`;
   await until(`!!${at}?.querySelector('input:not(:disabled)')`, 15000);
-  await evaluate(`(() => { const i = ${at}.querySelector('input'); i.blur(); i.focus(); i.select(); })()`);
-  await page('Input.insertText', { text: words });
-  await until(`${at}.querySelector('[role="option"] .bx-listbox-label')?.textContent.trim() === ${JSON.stringify(label)}`, 15000);
+  const first = `${at}.querySelector('[role="option"] .bx-listbox-label')?.textContent.trim() === ${JSON.stringify(label)}`;
+  // A terminal that has just opened takes the focus when it is ready, and with it what is typed here: then type again.
+  for (let round = 1; ; round++) {
+    await evaluate(`(() => { const i = ${at}.querySelector('input'); i.blur(); i.focus(); i.select(); })()`);
+    await page('Input.insertText', { text: words });
+    try {
+      await until(`${first} && ${at}.contains(document.activeElement)`, 4000);
+      break;
+    } catch (e) {
+      if (round === 4) throw e;
+    }
+  }
   for (const type of ['keyDown', 'keyUp'])
     await page('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await until(`${at}.querySelector('input')?.value === ${JSON.stringify(label)}`, 15000);
