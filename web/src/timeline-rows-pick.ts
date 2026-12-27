@@ -1,5 +1,5 @@
 import { Component, computed, inject, model } from '@angular/core';
-import type { GanttZoom } from '@voidbrain/bricks/components';
+import { BxSelect, type GanttZoom } from '@voidbrain/bricks/components';
 import {
   readTimelineOrder,
   readTimelineRows,
@@ -61,40 +61,40 @@ export function keepTimelineView(view: TimelineView): void {
 /** F-170-T11, F-170-T37: what the Timeline's rows are (steps, batches, areas) and the order they go in. */
 @Component({
   selector: 'nerv-timeline-rows-pick',
+  imports: [BxSelect],
   template: `
-    <label
-      >{{ t().wgMatrixRows }}
-      <select data-testid="tl-rows" [value]="rows()" (change)="pickRows($event)">
-        @for (r of allRows; track r) {
-          <option [value]="r" [selected]="r === rows()">{{ words().rows[r] }}</option>
-        }
-      </select></label
-    >
-    <label
-      >{{ words().order }}
-      <select data-testid="tl-order" [value]="order()" (change)="pickOrder($event)">
-        @for (o of allOrders; track o) {
-          <option [value]="o" [selected]="o === order()">{{ words().orders[o] }}</option>
-        }
-      </select></label
-    >
+    <div class="field">
+      <label for="tl-rows">{{ t().wgMatrixRows }}</label>
+      <bx-select
+        data-testid="tl-rows"
+        selectId="tl-rows"
+        size="sm"
+        [options]="rowOptions()"
+        [value]="rows()"
+        (valueChange)="rows.set(asRows($event))"
+      />
+    </div>
+    <div class="field">
+      <label for="tl-order">{{ words().order }}</label>
+      <bx-select
+        data-testid="tl-order"
+        selectId="tl-order"
+        size="sm"
+        [options]="orderOptions()"
+        [value]="order()"
+        (valueChange)="order.set(asOrder($event))"
+      />
+    </div>
   `,
   styles: `
     :host {
       display: contents;
     }
     /* As the settings row's other fields (timeline-view): the label over its field. */
-    label {
+    .field {
       display: grid;
       gap: var(--bx-space-1);
       color: var(--muted);
-    }
-    select {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 4px;
     }
   `,
 })
@@ -104,13 +104,12 @@ export class TimelineRowsPick {
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly words = computed(() => TIMELINE_ROWS_WORDS[this.lang.lang() === 'it' ? 'it' : 'en']);
-  protected readonly allRows = TIMELINE_ROWS;
-  protected readonly allOrders = TIMELINE_ORDERS;
-
-  protected pickRows(e: Event): void {
-    this.rows.set(readTimelineRows((e.target as HTMLSelectElement).value));
-  }
-  protected pickOrder(e: Event): void {
-    this.order.set(readTimelineOrder((e.target as HTMLSelectElement).value));
-  }
+  protected readonly rowOptions = computed(() =>
+    TIMELINE_ROWS.map((value) => ({ value, label: this.words().rows[value] })),
+  );
+  protected readonly orderOptions = computed(() =>
+    TIMELINE_ORDERS.map((value) => ({ value, label: this.words().orders[value] })),
+  );
+  protected readonly asRows = readTimelineRows;
+  protected readonly asOrder = readTimelineOrder;
 }

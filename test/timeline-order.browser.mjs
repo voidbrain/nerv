@@ -70,7 +70,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const gantt = 'nerv-timeline bx-gantt';
     const groups = `[...document.querySelectorAll('${gantt} [data-gantt-group]')].map((g) => g.dataset.ganttGroup)`;
     const pick = (/** @type {string} */ id, /** @type {string} */ value) =>
-      `(() => { const s = ${q(`[data-testid="${id}"]`)}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
+      `(() => { const s = ${q(`[data-testid="${id}"] select`)}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
@@ -93,7 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(pick('tl-order', 'solution'));
           if (width === 1440) {
             assert.deepEqual(
-              await evaluate(`[...${q('[data-testid="tl-order"]')}.options].map((o) => o.textContent.trim())`),
+              await evaluate(`[...${q('[data-testid="tl-order"] select')}.options].map((o) => o.textContent.trim())`),
               words.orders,
             );
           }
@@ -117,7 +117,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${q(`${gantt} [data-gantt-group="docs"]`)}.ariaExpanded`), 'true');
           // The choice is kept on this device.
           await open();
-          await until(`${q('[data-testid="tl-order"]')}.value === 'starts'`, 5000);
+          await until(`${q('[data-testid="tl-order"] select')}.value === 'starts'`, 5000);
           assert.deepEqual(await evaluate(groups), ['core', 'docs', 'misc-work', 'closed']);
 
           // The past is one window to the left: the finished areas' bars, muted.
