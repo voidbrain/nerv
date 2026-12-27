@@ -9,6 +9,7 @@ import { Store } from '../src/store.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { KajiLink, type RegistryPort } from '../src/kaji-link.ts';
 import { MAIN_SILENCE_MS, MainWatcher } from '../src/main-watcher.ts';
+import { RpcFault } from '../src/rpc.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const freePort = async () => {
@@ -223,4 +224,142 @@ test('F-135-T03: a main base whose reminder delivery hangs stops its heartbeat: 
     sa.close();
     sb.close();
   }
+});
+
+test('F-135-T08: after a late warning (-32001), a returning main base tells "answers again" once', async () => {
+  const sent: [string, string][] = [];
+  let fail: Error | undefined = new RpcFault(-32001, 'nervous inbox.notice timed out.');
+  const w = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m, level) => {
+      if (fail) {
+        const err = fail;
+        fail = undefined;
+        throw err;
+      }
+      sent.push([m, level]);
+    },
+  });
+  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
+  const last = '2026-03-02T10:00:00.000Z';
+  await assert.rejects(
+    () => w.beat(main, false, last, new Date('2026-03-02T10:15:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32001,
+  );
+  assert.equal(sent.length, 0);
+  await w.beat(main, true, '2026-03-02T10:18:00.000Z', new Date('2026-03-02T10:18:00.000Z'));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]![0], /The main base Alpha \(NERV-01\) answers again, after 18 minutes of silence\./);
+  assert.equal(sent[0]![1], 'info');
+  await w.beat(main, true, '2026-03-02T10:19:00.000Z', new Date('2026-03-02T10:19:00.000Z'));
+  assert.equal(sent.length, 1, 'answers again is told once');
+});
+
+test('F-135-T08: after a late warning (-32001), a silent main base tells the warning again', async () => {
+  const sent: [string, string][] = [];
+  const failures: (Error | undefined)[] = [
+    new RpcFault(-32001, 'nervous inbox.notice timed out after 5000 ms; outcome may be unknown.'),
+    new RpcFault(-32004, 'Process queue is full.'),
+  ];
+  const w = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m, level) => {
+      const err = failures.shift();
+      if (err) throw err;
+      sent.push([m, level]);
+    },
+  });
+  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
+  const last = '2026-03-02T10:00:00.000Z';
+  await assert.rejects(
+    () => w.beat(main, false, last, new Date('2026-03-02T10:15:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32001,
+  );
+  await assert.rejects(
+    () => w.beat(main, false, last, new Date('2026-03-02T10:16:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32004,
+  );
+  assert.equal(sent.length, 0);
+  await w.beat(main, false, last, new Date('2026-03-02T10:17:00.000Z'));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]![0], /The main base Alpha \(NERV-01\) has not answered since/);
+  assert.equal(sent[0]![1], 'urgent');
+  await w.beat(main, false, last, new Date('2026-03-02T10:18:00.000Z'));
+  assert.equal(sent.length, 1, 'no repeat once delivered');
+  await w.beat(main, true, '2026-03-02T10:19:00.000Z', new Date('2026-03-02T10:19:00.000Z'));
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]![0], /answers again, after 19 minutes of silence\./);
+
+  // A refusal on a retry does not erase an earlier late warning if the main base then answers.
+  const second: string[] = [];
+  const nextFailures: (Error | undefined)[] = [
+    new RpcFault(-32001, 'timed out'),
+    new RpcFault(-32004, 'Process queue is full.'),
+  ];
+  const w2 = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m) => {
+      const err = nextFailures.shift();
+      if (err) throw err;
+      second.push(m);
+    },
+  });
+  await assert.rejects(
+    () => w2.beat(main, false, last, new Date('2026-03-02T10:15:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32001,
+  );
+  await assert.rejects(
+    () => w2.beat(main, false, last, new Date('2026-03-02T10:16:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32004,
+  );
+  assert.equal(second.length, 0);
+  await w2.beat(main, true, '2026-03-02T10:17:00.000Z', new Date('2026-03-02T10:17:00.000Z'));
+  assert.equal(second.length, 1);
+  assert.match(second[0]!, /answers again, after 17 minutes of silence\./);
+});
+
+test('F-135-T08: a refused warning is told again while silent, and its return says nothing', async () => {
+  const sent: [string, string][] = [];
+  const failures: (Error | undefined)[] = [
+    new RpcFault(-32004, 'Process queue is full.'),
+    new Error('refused'),
+    new RpcFault(-32004, 'Process queue is full.'),
+  ];
+  const w = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m, level) => {
+      const err = failures.shift();
+      if (err) throw err;
+      sent.push([m, level]);
+    },
+  });
+  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
+
+  await assert.rejects(
+    () => w.beat(main, false, '2026-03-02T10:00:00.000Z', new Date('2026-03-02T10:15:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32004,
+  );
+  await w.beat(main, true, '2026-03-02T10:16:00.000Z', new Date('2026-03-02T10:16:00.000Z'));
+  assert.equal(sent.length, 0, 'return after a queue refusal says nothing');
+
+  await assert.rejects(
+    () => w.beat(main, false, '2026-03-02T11:00:00.000Z', new Date('2026-03-02T11:15:00.000Z')),
+    /refused/,
+  );
+  await w.beat(main, true, '2026-03-02T11:16:00.000Z', new Date('2026-03-02T11:16:00.000Z'));
+  assert.equal(sent.length, 0, 'return after another error says nothing');
+
+  const last = '2026-03-02T12:00:00.000Z';
+  await assert.rejects(
+    () => w.beat(main, false, last, new Date('2026-03-02T12:15:00.000Z')),
+    (e: unknown) => e instanceof RpcFault && e.code === -32004,
+  );
+  assert.equal(sent.length, 0);
+  await w.beat(main, false, last, new Date('2026-03-02T12:16:00.000Z'));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]![0], /The main base Alpha \(NERV-01\) has not answered since/);
+  assert.equal(sent[0]![1], 'urgent');
+  await w.beat(main, true, '2026-03-02T12:17:00.000Z', new Date('2026-03-02T12:17:00.000Z'));
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]![0], /answers again, after 17 minutes of silence\./);
 });

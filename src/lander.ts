@@ -3,7 +3,8 @@
  * repository running the installed Harness tool tools/merge-when-green.mjs with --expect (never in this process: the
  * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
  * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
- * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
+ * its log link, and the coding job whose branch it is, if any (F-191-T12: a failed check or a conflict also proposes that
+ * job's coding.followup_job card). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
  * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
@@ -143,6 +144,15 @@ export function landingNotice(row: { repo: string; pr: number; reason: string },
   return `Landing ${row.repo}#${row.pr} (${whose}) did not land: ${row.reason}.`;
 }
 
+/** F-191-T12: the fixed prompt of the follow-up card: fix or rerun the check, or merge the base; never rebase. */
+export function followupPrompt(row: { repo: string; pr: number; reason: string }): string {
+  return (
+    `Pull request ${row.repo}#${row.pr} did not land: ${row.reason}. ` +
+    'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the branch: ' +
+    "never rebase or force-push, keep both sides' changes, run the checks."
+  );
+}
+
 /** The run's own line: what landed, or that nothing did, and the exit in words. */
 export function runNotice(repo: string, code: number | null, landed: number[], back: number[]): string {
   const words = `exit ${code ?? 'signal'}: ${exitWords(code)}`;
@@ -171,6 +181,11 @@ export interface LanderDeps {
    * its queue, its base), or null when it may; a reader that throws keeps it out.
    */
   autoRefusal?(repo: string, pr: number, head: string): Promise<string | null>;
+  /**
+   * F-191-T12: the owner's coding.followup_job card for the coding job whose PR did not land, with a fixed prompt. True
+   * when the card was proposed; false (or a throw) leaves the notice as it was.
+   */
+  proposeFollowup?(jobId: string, prompt: string): boolean;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -723,7 +738,13 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        const notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        let notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        if (
+          job &&
+          (outcome.state === 'failed' || outcome.state === 'conflict') &&
+          this.proposeFollowup(repo, r.pr, job, outcome.reason)
+        )
+          notice += ` A follow-up card for coding job ${job} waits for your approval.`;
         if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
           this.sayWait(repo, [r], null, notice);
         else {
@@ -735,5 +756,14 @@ export class Lander {
     // one PR that did not land has its own line already
     if (landed.length || (ended && rows.length > 1))
       this.sayEnd(repo, landed, false, runNotice(repo, code, landed, back));
+  }
+
+  /** F-191-T12: the owner's follow-up card for the job whose PR did not land; a refusal leaves the notice as it was. */
+  private proposeFollowup(repo: string, pr: number, job: string, reason: string): boolean {
+    try {
+      return this.deps.proposeFollowup?.(job, followupPrompt({ repo, pr, reason })) ?? false;
+    } catch {
+      return false;
+    }
   }
 }

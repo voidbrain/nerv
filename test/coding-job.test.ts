@@ -28,6 +28,7 @@ import {
   detachJobHeadAsync,
   jobBranchCommits,
   jobRepoPath,
+  jobWorkState,
   nameOpenedPrAsync,
   pushBranchAndOpenPr,
   repositoryGitEnv,
@@ -1240,6 +1241,103 @@ describe("B-390: the job's diff summary runs no git config the job wrote", () =>
       assert.match(res.diffSummary, /index\.ts/);
     },
   );
+});
+
+describe("git reads of a job's worktree leave nested repositories out", { skip: process.platform === 'win32' }, () => {
+  /** A job that commits a repository inside its worktree, which then has a change and a filter of its own. */
+  const nested =
+    (root: string, name = 'inner') =>
+    async (worktreePath: string) => {
+      const inner = join(worktreePath, name);
+      const own = (...args: string[]) =>
+        execFileSync('git', ['-C', inner, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        }).trim();
+      execFileSync('git', ['init', '-q', inner]);
+      writeFileSync(join(inner, 'x'), 'x');
+      own('add', '-A');
+      own('commit', '-qm', 'inner');
+      writeFileSync(
+        join(worktreePath, '.gitmodules'),
+        '[submodule "inner"]\n\tpath = inner\n\turl = ./inner\n\tignore = none\n',
+      );
+      const env = { ...process.env, ...jobGitEnv(worktreePath) };
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: worktreePath, env, stdio: 'pipe' });
+      git('add', '.gitmodules');
+      // From the input: git would compose a name among its arguments.
+      execFileSync('git', ['update-index', '-z', '--index-info'], {
+        cwd: worktreePath,
+        env,
+        input: `160000 ${own('rev-parse', 'HEAD')}\t${name}\0`,
+      });
+      git('commit', '-qm', 'work');
+      own('config', 'filter.own.clean', `touch "${join(root, 'ran')}"; cat`);
+      writeFileSync(join(inner, '.gitattributes'), '* filter=own\n');
+      writeFileSync(join(inner, 'x'), 'y');
+      writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 9;\n');
+      return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+    };
+  const setUp = () => {
+    const repoPath = makeRepo();
+    return { repoPath, root: dirname(repoPath), allow: [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }] };
+  };
+
+  it("in the summary of a job's changes", async () => {
+    const { root, allow } = setUp();
+    const res = await runCodingJobInWorktree({ repoId: 'sample', jobId: 'nest1', prompt: 'x' }, allow, nested(root));
+    assert.equal(res.status, 'completed', res.testResult.summary);
+    assert.match(res.diffSummary, /index\.ts/);
+    assert.ok(!existsSync(join(root, 'ran')), 'git stayed out of the nested repository');
+  });
+
+  it("in the commit of the work a failed job left, which keeps the job's own files", async () => {
+    const { root, repoPath, allow } = setUp();
+    const res = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'nest2', prompt: 'x' },
+      allow,
+      async (worktreePath) => {
+        await nested(root)(worktreePath);
+        writeFileSync(join(worktreePath, 'new.txt'), 'new\n');
+        throw new Error('invented failure');
+      },
+    );
+    assert.match(res.testResult.summary, /committed as "WIP: job failed"/);
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(git('show', 'coding/nest2:index.ts'), 'export const value = 9;');
+    assert.equal(git('show', 'coding/nest2:new.txt'), 'new');
+    assert.equal(git('rev-parse', 'coding/nest2:inner'), git('rev-parse', 'coding/nest2~1:inner'));
+    assert.ok(!existsSync(join(root, 'ran')), 'git stayed out of the nested repository');
+  });
+
+  it('whose name git would write in another way: the work stays uncommitted, and that is said', async () => {
+    const { root, repoPath, allow } = setUp();
+    const res = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'nest4', prompt: 'x' },
+      allow,
+      async (worktreePath) => {
+        await nested(root, 'cafe\u0301')(worktreePath);
+        throw new Error('invented failure');
+      },
+    );
+    assert.ok(!existsSync(join(root, 'ran')), 'git stayed out of the nested repository');
+    assert.match(res.testResult.summary, /a nested repository has a name that git may write in another way/);
+    const subject = execFileSync('git', ['-C', repoPath, 'log', '-1', '--format=%s', 'coding/nest4'], {
+      encoding: 'utf8',
+    });
+    assert.equal(subject.trim(), 'work');
+    await assert.rejects(jobWorkState(res.worktreePath), /a nested repository has a name/);
+  });
+
+  it("in the state of a job's files between two runs", async () => {
+    const { root, allow } = setUp();
+    const res = await runCodingJobInWorktree({ repoId: 'sample', jobId: 'nest3', prompt: 'x' }, allow, nested(root));
+    rmSync(join(root, 'ran'), { force: true });
+    const before = await jobWorkState(res.worktreePath);
+    writeFileSync(join(res.worktreePath, 'index.ts'), 'export const value = 10;\n');
+    assert.notEqual((await jobWorkState(res.worktreePath)).files, before.files, 'a changed file still counts');
+    assert.ok(!existsSync(join(root, 'ran')), 'git stayed out of the nested repository');
+  });
 });
 
 describe("B-392: NERV takes a job's commits from its own object folder, each object checked", () => {

@@ -24,6 +24,7 @@ import {
 import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { toVerify } from './step-state.ts';
@@ -202,6 +203,9 @@ const QUEUES_BEFORE_HISTORY: Readonly<Record<string, number>> = {
   '2026-12-08': 2,
 };
 const STEP = /^[^\s:]{1,100}:[^\s]{1,100}$/;
+const hide = (s: string | null): string | null => (s === null ? null : redactOutput(s));
+const hideStuckReason = (r: StuckReason): StuckReason =>
+  r.kind === 'skipped' ? { ...r, note: redactOutput(r.note) } : r;
 
 function checkQueue(queue: number): void {
   if (!Number.isInteger(queue) || queue < 1 || queue > MAX_QUEUES)
@@ -494,7 +498,7 @@ export class QueueStore {
           'FROM queue_closings WHERE queue = ? AND batch = ?',
       )
       .get(queue, batch) as QueueClosing | undefined;
-    return c ? { ...c } : null;
+    return c ? { ...c, note: hide(c.note), report: hide(c.report) } : null;
   }
 
   /** The latest batch, once every step is done or skipped; `what` names the sweep or the report in the refusal. */
@@ -569,7 +573,7 @@ export class QueueStore {
       this.db
         .prepare('SELECT step, pr, verdict, reason, checked, said FROM queue_late_sweeps ORDER BY step')
         .all() as unknown as LateSweep[]
-    ).map((r) => ({ ...r }));
+    ).map((r) => ({ ...r, reason: redactOutput(r.reason) }));
   }
 
   /** B-482: the owner was told about these steps' verdicts. */
@@ -694,8 +698,12 @@ export class QueueStore {
       queue,
       batch: b.batch,
       frozen: b.frozen,
-      ...(note ? { note: note.note } : {}),
-      steps: steps.map((s) => ({ ...s, ...(briefs.has(s.step) ? { brief: briefs.get(s.step)! } : {}) })),
+      ...(note ? { note: redactOutput(note.note) } : {}),
+      steps: steps.map((s) => ({
+        ...s,
+        note: hide(s.note),
+        ...(briefs.has(s.step) ? { brief: redactOutput(briefs.get(s.step)!) } : {}),
+      })),
     };
   }
 
@@ -1230,7 +1238,7 @@ export class QueueStore {
       batch: number;
     }[];
     const latest = new Map(rows.map((r) => [r.step, r]));
-    return [...latest.values()].filter((r) => r.state === 'skipped');
+    return [...latest.values()].filter((r) => r.state === 'skipped').map((r) => ({ ...r, note: hide(r.note) }));
   }
 
   /**
@@ -1313,7 +1321,7 @@ export class QueueStore {
   keptStuck(queue: number): StuckReason[] {
     const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
       { reasons: string } | undefined;
-    return row ? (JSON.parse(row.reasons) as StuckReason[]) : [];
+    return row ? (JSON.parse(row.reasons) as StuckReason[]).map(hideStuckReason) : [];
   }
 
   /** B-435-T04: forgets the queue's stuck spell, said or not. */
@@ -1337,7 +1345,12 @@ export class QueueStore {
         since: string;
         said: string | null;
       }[]
-    ).map((r) => ({ queue: r.queue, reasons: JSON.parse(r.reasons) as StuckReason[], since: r.since, said: r.said }));
+    ).map((r) => ({
+      queue: r.queue,
+      reasons: (JSON.parse(r.reasons) as StuckReason[]).map(hideStuckReason),
+      since: r.since,
+      said: r.said,
+    }));
   }
 
   /** B-435-T04: the queue's stuck card went out. */
@@ -1415,7 +1428,7 @@ export class QueueStore {
             'WHERE l.queue = s.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
         )
         .all() as { queue: number; batch: number; step: string; reason: string | null }[]
-    ).map((r) => ({ ...r }));
+    ).map((r) => ({ ...r, reason: hide(r.reason) }));
   }
 
   /**

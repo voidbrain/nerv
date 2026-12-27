@@ -11,6 +11,7 @@ export const MAX_FILES = 8;
 const fixedId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const FILES_IDS: readonly string[] = Array.from({ length: MAX_FILES }, (_, i) => fixedId(i ? 10 + i : 1));
 export const DATABASE_ID = fixedId(3);
+export const GIT_ID = fixedId(4);
 /** Where a file picked in the Files window `id` shows. */
 export const fileWindowOf = (id: string): string => {
   const i = FILES_IDS.indexOf(id);

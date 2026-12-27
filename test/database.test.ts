@@ -588,6 +588,7 @@ test('F-174-T86: each column whose name sounds like a key or a sign-in is closed
     'settings_override.key',
     'stall_notices.key',
     'thread_messages.author_kind',
+    'week_notices.week_key',
     'worker_jobs.hash',
     'workshop_finding_decisions.key',
     'workshop_gap_decisions.key',

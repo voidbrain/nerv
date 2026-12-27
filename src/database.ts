@@ -17,6 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import type { DatabaseUse } from './database-ledger.ts';
 import {
+  DATABASE_NAME,
   isPath,
   OWN_DATA,
   PAGE_ROWS,
@@ -56,7 +57,6 @@ const PLACES_AT_ONCE = 16;
 const CHILD_FLAG = '--nerv-database';
 /** As long as a path may be, with quotes around it. */
 const MAX_FIND = 4200;
-const NAMED = /\.(?:db3?|sqlite3?)$/i;
 /**
  * What is shown of NERV's own data: its database and the copy that a standby base keeps. Any other file there stays
  * closed, since it may hold sign-ins or keys, as native-auth.sqlite does; a new one is closed until it is named here.
@@ -148,7 +148,7 @@ async function header(path: string): Promise<Buffer | undefined> {
   }
 }
 
-const named = (path: string): boolean => NAMED.test(path);
+const named = (path: string): boolean => DATABASE_NAME.test(path);
 async function databasesIn(
   roots: DatabaseRoots,
   place: string,
@@ -198,7 +198,7 @@ async function findAnywhere(roots: DatabaseRoots, text: string, ms: number): Pro
       const n = next++;
       const { place, label } = places[n]!;
       const wanted = (path: string) =>
-        NAMED.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
+        DATABASE_NAME.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
       // One that has gone meanwhile holds back no other.
       found[n] = await databasesIn(roots, place, wanted, { folders: Infinity, until }).catch(() => ({
         files: [],
