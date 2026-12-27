@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { drawnCards, foldAreas } from '../web/src/work-graph-pages.ts';
+import { drawnCards, drawnSteps, foldAreas, windowLine } from '../web/src/work-graph-pages.ts';
 
 const node = (id: string, area = 'core') =>
   ({
@@ -76,5 +76,23 @@ describe('foldAreas', () => {
   it('changes nothing with no folded area', () => {
     const f = foldAreas(nodes, edges, new Set(), title);
     assert.deepEqual([f.nodes, f.edges, f.heads.size], [nodes, edges, 0]);
+  });
+});
+
+describe('the line that says which steps are drawn', () => {
+  const words = { range: '{from}-{to} of {total}', some: '{n} of {total}', folded: '{n} folded' };
+  const placed = [node('a'), node('head'), node('c'), node('d')].map((n, i) => ({ ...column(4)[i]!, node: n }));
+  const heads = new Map([['alpha:head', []]]);
+  it('counts the steps drawn, never a folded area as one, and says how many are folded', () => {
+    const part = drawnSteps({ cards: placed.slice(1), from: 2, to: 4 }, placed, heads);
+    assert.deepEqual(part, { from: 2, to: 3, n: 2, total: 3 });
+    assert.equal(windowLine(words, part, 10), '2-3 of 3 · 7 folded');
+    assert.equal(windowLine(words, { from: 1, to: 50, n: 50, total: 1645 }, 1645), '1-50 of 1645');
+  });
+  it('says only what is folded when every group is, and how many where they stand in no order', () => {
+    assert.equal(windowLine(words, { from: 1, to: 0, n: 0, total: 0 }, 1700), '1700 folded');
+    assert.equal(windowLine(words, { n: 12, total: 40 }, 45), '12 of 40 · 5 folded');
+    // Only heads on screen, though some steps are open.
+    assert.equal(windowLine(words, { from: 4, to: 3, n: 0, total: 40 }, 45), '0 of 40 · 5 folded');
   });
 });
