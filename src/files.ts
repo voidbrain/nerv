@@ -173,6 +173,14 @@ async function resolved(
   return { path: found, k };
 }
 
+/** F-174-T66: the real path of a folder or file the tree may show, for a terminal to open in or to paste. */
+export async function locate(roots: FileRoots, asked: Asked, what: 'folder' | 'file'): Promise<string> {
+  const { path } = await resolved(roots, asked, what);
+  const info = await stat(path);
+  if (!(what === 'folder' ? info.isDirectory() : info.isFile())) throw new FilesRefused('gone');
+  return path;
+}
+
 /** One folder's entries, folders first. What is not shown is left out. */
 export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
   const { path, k } = await resolved(roots, asked, 'folder');
@@ -275,9 +283,12 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
+/** `folder` and `file` ask only where it is (`locate`). */
+type Look = 'list' | 'read' | 'folder' | 'file';
+
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
-  what: 'list' | 'read',
+  what: Look,
   roots: FileRoots,
   input: Record<string, unknown>,
   { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
@@ -352,11 +363,14 @@ export async function handleFilesRoute(
   }
 }
 
-answerApart<{ what: 'list' | 'read'; roots: FileRoots; asked: Asked }>(CHILD_FLAG, async ({ what, roots, asked }) => {
+const look = (what: Look, roots: FileRoots, asked: Asked): Promise<object | string> => {
+  if (what === 'list') return listFolder(roots, asked);
+  return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked, what);
+};
+
+answerApart<{ what: Look; roots: FileRoots; asked: Asked }>(CHILD_FLAG, async ({ what, roots, asked }) => {
   try {
-    return {
-      done: await within<object>(READ_MS, what === 'list' ? listFolder(roots, asked) : readShownFile(roots, asked)),
-    };
+    return { done: await within(READ_MS, look(what, roots, asked)) };
   } catch (e) {
     return { refused: refusal(e).code };
   }

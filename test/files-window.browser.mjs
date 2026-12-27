@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { filesApart } from '../src/files.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -20,6 +21,8 @@ const WORDS = {
     empty: 'empty',
     noRead: 'NERV may not read this',
     home: 'Home folder',
+    here: 'Open a terminal here',
+    terminal: 'Terminal',
     binary: 'This file is no text.',
     unread:
       'NERV could not read Downloads. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
@@ -32,6 +35,8 @@ const WORDS = {
     empty: 'vuota',
     noRead: 'NERV non può leggerla',
     home: 'Cartella personale',
+    here: 'Apri un terminale qui',
+    terminal: 'Terminale',
     binary: 'Questo file non è un testo.',
     unread:
       'NERV non ha potuto leggere Downloads. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
@@ -70,8 +75,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       { id: 'relay/due-days', label: 'relay · due-days', path: fix, repo: relay },
       { id: 'relay', label: 'relay', path: relay, readOnly: /** @type {const} */ (true) },
     ];
+    const files = () => ({ home, projects: folders.slice(1), denied: [join(home, '.nerv')] });
+    /** @type {string[]} */
+    const opened = [];
+    let typed = '';
     const terminals = new Terminals({
       folders: () => folders,
+      find: (asked, what) => /** @type {Promise<string>} */ (filesApart(what, files(), asked)),
       record: { open: async () => 'sortie', close: async () => {} },
       layouts: (() => {
         /** @type {import('../src/terminal-view.ts').SavedWindow[]} */
@@ -85,10 +95,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       env: { SHELL: '/bin/sh', PATH: '/usr/bin:/bin' },
       startHost: (hear) => ({
         send: (m) => {
+          if (m.type === 'input') typed += String(m.data);
           if (m.type !== 'open') return;
+          opened.push(m.cwd);
           queueMicrotask(() => {
             hear({ type: 'opened', id: m.id });
-            hear({ type: 'data', id: m.id, data: Buffer.from('ready> ') });
+            hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
           });
         },
         stop: async () => hear({ type: 'gone' }),
@@ -100,7 +112,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       language,
       timeZone: 'Europe/Rome',
       terminals,
-      files: () => ({ home, projects: folders.slice(1), denied: [join(home, '.nerv')] }),
+      files,
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
@@ -221,6 +233,67 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Page.reload');
         await until(`${titles}.length === 3`, 30000);
         await until(`${text}.includes('Relay')`, 20000);
+        await until(`${rows}.length === 7`, 10000);
+
+        // F-174-T66: a terminal from a folder's menu, by the right button and by the keyboard, and from the button.
+        const item = `document.querySelector('[data-testid="fw-menu"] [role="menuitem"]')`;
+        const count = async (/** @type {number} */ n) => {
+          await until(`${titles}.length === ${n}`, 10000);
+          await until(`!document.querySelector('[data-testid="fw-here"] button').disabled`, 10000);
+        };
+        const box = await evaluate(`(() => {
+          const r = ${named('Desktop')}.getBoundingClientRect();
+          return { x: r.x + 60, y: r.y + r.height / 2 };
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await page('Input.dispatchMouseEvent', { type, ...box, button: 'right', clickCount: 1 });
+        await until(`${item}?.textContent.trim() === ${JSON.stringify(words.here)}`, 10000);
+        await picture('menu');
+        assert.deepEqual(await evaluate(axeRun('nerv-files-window')), { violations: [], undecided: [] });
+        await evaluate(`${item}.click()`);
+        await count(4);
+        assert.equal(opened.at(-1), join(home, 'Desktop'));
+        assert.ok((await evaluate(titles)).includes(`${words.terminal} · ${words.home}/Desktop`));
+
+        await evaluate(`(() => {
+          const row = ${named('relay')};
+          row.focus();
+          row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+        })()`);
+        await until(`document.activeElement === ${item} && !!${item}`, 10000);
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`,
+        );
+        await count(5);
+        assert.equal(opened.at(-1), relay);
+
+        await evaluate(`${named('Downloads')}.focus()`);
+        const button = `document.querySelector('[data-testid="fw-here"] button')`;
+        await until(`${button}.textContent.trim() === ${JSON.stringify(words.here + ' · Downloads')}`, 10000);
+        await evaluate(`${button}.click()`);
+        await count(6);
+        assert.equal(opened.at(-1), join(home, 'Downloads'));
+
+        // A file of the tree dropped on a terminal pastes its path; a folder is not dragged.
+        await press('Desktop');
+        await until(`!!${named('plan.stl')}`, 10000);
+        const dragged = (/** @type {string} */ name) => `(() => {
+          const row = ${named(name)};
+          const dataTransfer = new DataTransfer();
+          row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          const start = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer });
+          if (!row.closest('[draggable]').dispatchEvent(start)) return false;
+          const windows = document.querySelectorAll('nerv-terminal-window');
+          windows[windows.length - 1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+          return true;
+        })()`;
+        await until(`[...document.querySelectorAll('.xterm-rows')].at(-1)?.textContent.includes('ready>')`, 30000);
+        assert.equal(await evaluate(dragged('Downloads')), false);
+        assert.equal(await evaluate(dragged('plan.stl')), true);
+        const path = `\x1b[200~'${join(home, 'Desktop/plan.stl')}' \x1b[201~`;
+        for (let i = 0; i < 100 && !typed.includes(path); i++) await new Promise((done) => setTimeout(done, 100));
+        assert.ok(typed.includes(path), 'pasted between paste marks, with no Enter');
+        await press('Desktop');
         await until(`${rows}.length === 7`, 10000);
 
         await page('Emulation.setDeviceMetricsOverride', {

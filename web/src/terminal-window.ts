@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
+import { TREE_FILE } from './files-window.ts';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
@@ -401,12 +402,17 @@ export class TerminalWindow {
       return;
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (!this.live || !all.length) {
+    const ofTree = event.dataTransfer?.getData(TREE_FILE);
+    if (!this.live || !(all.length || ofTree)) {
       this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
       return;
     }
     if (this.watching()) {
       this.said.set(this.t().tmDropWatch);
+      return;
+    }
+    if (ofTree) {
+      void this.paste([{ name: '', ask: ofTree }], new Set());
       return;
     }
     const items = all.slice(0, MAX_DROPPED);
@@ -415,10 +421,14 @@ export class TerminalWindow {
     const said = new Set<string>();
     if (files.length < items.length) said.add(this.t().tmDropFolder);
     if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
-    void this.paste(files, said);
+    const asks = files.map(({ name, size, lastModified }) => ({
+      name,
+      ask: JSON.stringify({ name, size, modified: lastModified }),
+    }));
+    void this.paste(asks, said);
   }
   /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: File[], said: Set<string>): Promise<void> {
+  private async paste(files: { name: string; ask: string }[], said: Set<string>): Promise<void> {
     this.dropping = said;
     this.said.set('');
     try {
@@ -439,12 +449,12 @@ export class TerminalWindow {
       this.said.set([...said].join(' '));
     }
   }
-  private async find(file: File, said: Set<string>): Promise<string | undefined> {
+  private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
     const { found, partial, unread, silent, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
-        body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
+        body: file.ask,
       },
     )) as DropAnswer;
     if (this.gone) return undefined;

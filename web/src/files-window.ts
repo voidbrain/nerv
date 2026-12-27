@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { BxFileTree, type FileTreeEntry } from '@voidbrain/bricks/components';
+import { BxButton, BxFileTree, BxMenu, type FileTreeEntry, type MenuPoint } from '@voidbrain/bricks/components';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -10,19 +10,32 @@ export interface FileAt {
   path: string;
 }
 
+/** F-174-T66: what a file dragged out of the tree carries: its `FileAt`, which the base checks again. */
+export const TREE_FILE = 'application/x-nerv-file';
+
 /** The heading over the repositories; its name is in the page's language. */
 const PROJECTS = 'projects';
 const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.label);
 
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
- * the base decides (src/files.ts); this only draws what it gets.
+ * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
+ * under the tree or from the folder's menu, and a file can be dragged onto a terminal. Bricks' rows say their path and
+ * drag nothing, so the box around them is what is dragged, for the row the pointer took.
  */
 @Component({
   selector: 'nerv-files-window',
-  imports: [BxFileTree],
+  imports: [BxButton, BxFileTree, BxMenu],
   template: `
-    <div class="tree">
+    <div
+      class="tree"
+      draggable="true"
+      (pointerdown)="held = row($event)"
+      (dragstart)="drag($event)"
+      (focusin)="stand(row($event))"
+      (contextmenu)="rightClick($event)"
+      (keydown)="menuKey($event)"
+    >
       <bx-file-tree
         data-testid="fw-tree"
         [label]="t().fwTitle"
@@ -34,6 +47,19 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
       />
     </div>
     <p class="note" role="status" data-testid="fw-note">{{ note() }}</p>
+    <div class="foot">
+      <bx-button size="sm" data-testid="fw-here" [disabled]="shut() || !here()" (click)="openHere()"
+        >{{ t().fwHere }}{{ here() ? ' · ' + here()!.name : '' }}</bx-button
+      >
+    </div>
+    <bx-menu
+      data-testid="fw-menu"
+      [label]="here()?.name ?? ''"
+      [items]="[{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
+      [point]="point()"
+      [(open)]="menu"
+      (chosen)="openHere()"
+    />
   `,
   styles: `
     :host {
@@ -64,6 +90,9 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
       font-size: 12px;
       color: var(--muted);
     }
+    .foot {
+      padding: 4px 8px 8px;
+    }
     .note:empty {
       padding: 0;
     }
@@ -74,7 +103,16 @@ export class FilesWindow {
   protected readonly t = inject(Language).t;
   /** A file the owner picked, to be shown. */
   readonly open = output<FileAt>();
+  /** A folder to open a terminal in. */
+  readonly terminal = output<FileAt>();
+  /** No terminal opens now. */
+  readonly shut = input(false);
   readonly shown = input<FileAt | null>(null);
+  /** The folder the owner was on last: the button and the menu are for it. */
+  protected readonly here = signal<(FileAt & { name: string }) | null>(null);
+  protected readonly menu = signal(false);
+  protected readonly point = signal<MenuPoint | null>(null);
+  protected held: HTMLElement | null = null;
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
@@ -163,6 +201,45 @@ export class FilesWindow {
       if (statusOf(failed) === 503) this.note.set(filesProblem(failed, this.t(), path.split('/').at(-1)!));
     }
     this.listed.update((all) => ({ ...all, [path]: read }));
+  }
+
+  protected row(event: Event): HTMLElement | null {
+    return (event.target as Element).closest<HTMLElement>('[data-path]');
+  }
+  /** Only a folder says whether it is open; the heading over the repositories is no place. */
+  protected stand(row: HTMLElement | null): boolean {
+    const at = row?.hasAttribute('aria-expanded') && this.at(row.dataset.path!);
+    if (at) this.here.set({ ...at, name: row!.querySelector('.bx-sr-only')?.textContent ?? '' });
+    return !!at;
+  }
+  private showMenu(event: Event, point: MenuPoint): void {
+    if (!this.stand(this.row(event))) return;
+    event.preventDefault();
+    this.point.set(point);
+    this.menu.set(true);
+  }
+  protected rightClick(event: MouseEvent): void {
+    this.showMenu(event, { x: event.clientX, y: event.clientY });
+  }
+  protected menuKey(event: KeyboardEvent): void {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    const box = this.row(event)?.getBoundingClientRect();
+    if (box) this.showMenu(event, { x: box.left + 24, y: box.bottom });
+  }
+  protected openHere(): void {
+    const here = this.here();
+    if (here) this.terminal.emit({ place: here.place, path: here.path });
+  }
+  protected drag(event: DragEvent): void {
+    const path = this.held?.dataset.path ?? '';
+    const at = this.held?.hasAttribute('aria-expanded') || path.endsWith('/') ? undefined : this.at(path);
+    if (!at?.path || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.setData(TREE_FILE, JSON.stringify(at));
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setDragImage(this.held!, 0, 0);
   }
 
   protected pick(path: string): void {

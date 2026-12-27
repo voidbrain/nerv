@@ -132,6 +132,7 @@ import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
+import { filesApart } from './files.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -878,8 +879,16 @@ try {
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
+          const folders = () => terminalFolders({ home: homedir(), repos: repos(), installs });
+          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+          const files = () => ({
+            home: homedir(),
+            projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
+            denied: [home, installFolder(homedir())],
+          });
           terminals = new Terminals({
-            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
+            folders,
+            find: (asked, what) => filesApart(what, files(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
@@ -924,14 +933,7 @@ try {
             deviceFile: join(home, 'devices.json'),
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
-            // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
-            files: () => ({
-              home: homedir(),
-              projects: terminalFolders({ home: homedir(), repos: repos(), installs }).filter(
-                (f) => f.id !== 'home' && !f.id.startsWith('install/'),
-              ),
-              denied: [home, installFolder(homedir())],
-            }),
+            files,
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).

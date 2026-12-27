@@ -40,13 +40,15 @@ const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, host, show, path, ...rest } = w as Record<string, unknown>;
+  const { agent, host, show, path, within, ...rest } = w as Record<string, unknown>;
   // F-174-T25: the label of a saved SSH host, shown in the header of a window whose terminal has ended.
   if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
     return false;
   if ('host' in w && ('show' in w || 'agent' in w)) return false;
   if ('show' in w ? 'agent' in w || (show !== 'files' && show !== 'file') : 'path' in w) return false;
   if ((show === 'file') !== 'path' in w) return false;
+  if ('within' in w && ('show' in w || 'host' in w || 'agent' in w)) return false;
+  if ('within' in w && !(typeof within === 'string' && within.length > 0 && within.length <= 4096)) return false;
   if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
   if ('agent' in w && !(typeof agent === 'string' && /^[a-z]{1,20}$/.test(agent))) return false;
   if (Object.keys(rest).sort().join() !== KEYS.join()) return false;
@@ -117,6 +119,7 @@ export interface OpenTerminalRecord {
 /** F-174-T72: metadata passed as an opaque note to the standalone terminal host at opening (<= 16 KB). */
 export interface TerminalNote {
   folder: string;
+  within?: string;
   label: string;
   path: string;
   agent?: string;
@@ -147,6 +150,7 @@ export function parseNote(text: string): TerminalNote | undefined {
     )
       return undefined;
     if (v.agent !== undefined && typeof v.agent !== 'string') return undefined;
+    if (v.within !== undefined && typeof v.within !== 'string') return undefined;
     if (v.host !== undefined && typeof v.host !== 'string') return undefined;
     const rawMains = v.mains;
     const mains: Record<string, string> = {};
@@ -157,6 +161,7 @@ export function parseNote(text: string): TerminalNote | undefined {
     }
     return {
       folder: v.folder,
+      ...(v.within !== undefined ? { within: v.within } : {}),
       label: v.label,
       path: v.path,
       ...(v.agent !== undefined ? { agent: v.agent } : {}),
