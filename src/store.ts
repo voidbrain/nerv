@@ -711,10 +711,20 @@ export class Store {
   }
   /**
    * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
-   * False when the gate gives no card; nothing runs before the owner approves it.
+   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
+   * runs before the owner approves it.
    */
   proposeFollowupCard(jobId: string, prompt: string): boolean {
     this.assertActiveCoordinator();
+    if (!this.codingJobs) return false;
+    this.codingJobs.changeable(jobId);
+    const waiting = this.db
+      .prepare(
+        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
+         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
+      )
+      .get(new Date().toISOString(), jobId);
+    if (waiting) return true;
     const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
     const result = this.runAction(sortieId, {
       tool: 'coding.followup_job',
