@@ -100,7 +100,7 @@ const allowance: ForecastSettings['allowance'] = {
   ],
 };
 const held = { 2: ['alpha:S1', 'alpha:S3'], 4: ['alpha:S2', 'alpha:S5'] };
-const nights: ForecastSettings['nights'] = [
+const nights: NonNullable<ForecastSettings['nights']> = [
   {
     queue: 3,
     runner: 'claude',
@@ -109,6 +109,17 @@ const nights: ForecastSettings['nights'] = [
     to: '07:00',
     batch: { frozen: new Date(now).toISOString(), steps: ['alpha:S1', 'alpha:S2'] },
     drafts: ['alpha:S3', 'alpha:S4'],
+  },
+];
+const twoNights = [
+  { ...nights[0]!, drafts: ['alpha:S3'] },
+  {
+    ...nights[0]!,
+    queue: 4,
+    from: '22:00',
+    to: '02:00',
+    batch: { ...nights[0]!.batch!, steps: ['alpha:S4', 'alpha:S5'] },
+    drafts: ['alpha:S6'],
   },
 ];
 const cases: Record<string, Parameters<typeof moved>[0]> = {
@@ -126,6 +137,13 @@ const cases: Record<string, Parameters<typeof moved>[0]> = {
   'all of them': (d) => ({
     nodes: invented(d, (i, m) => ({ ...waits(d)(), ...checks(d)(i, m) })),
     settings: { ...some(d), nights, allowance, held: { 5: ['alpha:S5', 'alpha:S6'] } },
+  }),
+  // A known estimate sends a night step to another week; the day steps then start sooner and a check takes an earlier
+  // evening than said.
+  'all of them, two night queues and the steps kept on their queue': (d) => ({
+    nodes: invented(d, (i, m) => ({ ...waits(d)(), ...checks(d)(i, m) })),
+    settings: { ...some(d), nights: twoNights, allowance, held: { 5: ['alpha:S5', 'alpha:S6'] } },
+    plan: d(2) ? { queues: [['alpha:S0', 'alpha:S2', 'alpha:S4'], ...(d(2) ? [['alpha:S3', 'alpha:S1']] : [])] } : {},
   }),
 };
 
