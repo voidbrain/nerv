@@ -72,12 +72,14 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     notify: () => {},
     gh: (args) => {
       ghCalls.push(args);
-      return openPr(args, jobId, jobHead());
+      return openPr(args, onlyJob(), jobHead());
     },
   });
   /** @type {string[][]} */
   const ghCalls = [];
-  const jobHead = () => execFileSync('git', ['-C', repo, 'rev-parse', `coding/${jobId}`], { encoding: 'utf8' }).trim();
+  const onlyJob = () => /** @type {CodingJobs} */ (store.codingJobs).list()[0].jobId;
+  const jobHead = () =>
+    execFileSync('git', ['-C', repo, 'rev-parse', `coding/${onlyJob()}`], { encoding: 'utf8' }).trim();
   let prOpen = false;
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
