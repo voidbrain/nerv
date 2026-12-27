@@ -10,7 +10,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
-import { FilesRefused, inside } from './files.ts';
+import { inside } from './file-names.ts';
+import { FilesRefused } from './files.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';

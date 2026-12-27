@@ -466,8 +466,9 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
-        const may = () => ownSignIn() !== undefined && terminalsOn();
-        await handleFilesRoute(options.files(), req, path, may, body, reply, options.terminals?.remote);
+        const who = () => (terminalsOn() ? ownSignIn() : undefined);
+        const { terminals, fileSaves } = options;
+        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves);
       } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);

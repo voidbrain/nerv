@@ -1,4 +1,6 @@
 /** F-174-T13: what the base tells the Coding page about folders and files (src/files.ts). */
+import type { CodingJobSummary } from './coding-job-output.ts';
+
 export interface FilePlace {
   id: string;
   label: string;
@@ -13,6 +15,34 @@ export interface FileListing {
   /** The folder's whole path on another computer. */
   at?: string;
 }
-export type FileRead = { name: string } & (
-  { text: string; hidden: boolean } | { missing: 'binary' | 'large' | 'database'; size?: number }
-);
+/** F-174-T15: why a file of a project is shown and not edited. */
+export type FileLocked = 'read-only' | 'packages' | 'protected' | 'line-ends';
+export interface FileShown {
+  text: string;
+  hidden: boolean;
+  /** F-174-T15: names the bytes that were read, for the save. Only a file that can be edited here has it. */
+  version?: string;
+  locked?: FileLocked;
+  /** Tools on this Mac or on GitHub run by themselves what stands in it. */
+  tools?: true;
+}
+export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large' | 'database'; size?: number });
+
+/** F-174-T15: what the ledger keeps of a save: the project, the path in it and the new length in bytes; never the text. */
+export interface FileSaved {
+  label: string;
+  path: string;
+  size: number;
+  device: string;
+  ok: boolean;
+}
+export interface FileSave extends FileSaved {
+  /** The sortie of an earlier save in the same project, which this one joins. */
+  sortieId?: string;
+}
+
+/** F-174-T15: whether a coding job runs in this place's folder now (`<repo>.worktrees/job-<job>`). */
+export const jobWorksIn = (
+  jobs: readonly Pick<CodingJobSummary, 'repoId' | 'worktreeJob' | 'state'>[],
+  place: string,
+): boolean => jobs.some((j) => j.state === 'running' && place === `project:${j.repoId}/job-${j.worktreeJob}`);

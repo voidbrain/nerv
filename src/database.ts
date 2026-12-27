@@ -38,6 +38,7 @@ import {
   type WriteAct,
 } from './database-view.ts';
 import { filePlaces, filesOfProject, FilesRefused, shownFile, SQLITE_HEAD, type FileRoots } from './files.ts';
+import { recorded, type Recorder } from './joined-record.ts';
 
 export { DatabaseRefused };
 
@@ -525,23 +526,12 @@ answerApart<{ what: What; roots: DatabaseRoots; asked: Asked }>(CHILD_FLAG, asyn
   }
 });
 
-export interface Databases {
+/** Each look goes into the ledger (src/database-ledger.ts). */
+export interface Databases extends Recorder<DatabaseUse> {
   roots: () => DatabaseRoots;
-  /** Writes a look into the ledger and answers its sortie (src/database-ledger.ts). */
-  record: (use: DatabaseUse) => Promise<string>;
 }
 /** What each service lets be written, in memory only: a restart turns every switch off. */
 const permits = new WeakMap<Databases, Permits>();
-/** The sortie of each device and database since NERV started: a look joins the one before it. */
-const sorties = new WeakMap<Databases, Map<string, string>>();
-
-async function recorded(databases: Databases, use: DatabaseUse): Promise<void> {
-  const known = sorties.get(databases) ?? new Map<string, string>();
-  sorties.set(databases, known);
-  const key = JSON.stringify([use.device, use.label]);
-  const sortieId = known.get(key);
-  known.set(key, await databases.record({ ...use, ...(sortieId && { sortieId }) }));
-}
 
 /**
  * `/api/databases`: the places; `/files`, `/find`, `/tables`, `/rows` and `/query` take what they are about in the body.

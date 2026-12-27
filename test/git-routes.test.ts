@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { ownerRecords } from '../src/owner-records.ts';
 import { makeServer } from '../src/server.ts';
 import { Terminals } from '../src/terminals.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
@@ -32,10 +33,7 @@ async function base(t: TestContext, deny: string[] = [], end?: () => Promise<voi
   });
   const git = {
     folders: p.folders,
-    record: {
-      start: runtime.recordGitStart.bind(runtime),
-      end: end ?? runtime.recordGitEnd.bind(runtime),
-    },
+    record: { ...ownerRecords(runtime.nervous).git, ...(end && { end }) },
   };
   const server = makeServer(runtime, TOKEN, { terminals, git });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));

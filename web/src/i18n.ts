@@ -1,3 +1,5 @@
+import { FILE_WINDOW_WORDS } from './file-window-words.ts';
+
 export const messages = {
   it: {
     next: 'Pagina successiva',
@@ -524,8 +526,7 @@ export const messages = {
       'NERV non ha potuto leggere {name}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     fwLarge: 'Questo file è troppo grande per mostrarlo qui (oltre 256 KB).',
     fwBinary: 'Questo file non è un testo.',
-    fwDatabase: 'Questo file è un database SQLite.',
-    fwOpenDatabase: 'Apri come database',
+    ...FILE_WINDOW_WORDS.it,
     fwHere: 'Apri un terminale qui',
     fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
@@ -2826,8 +2827,7 @@ export const messages = {
       'NERV could not read {name}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     fwLarge: 'This file is too large to show here (over 256 KB).',
     fwBinary: 'This file is no text.',
-    fwDatabase: 'This file is a SQLite database.',
-    fwOpenDatabase: 'Open as database',
+    ...FILE_WINDOW_WORDS.en,
     fwHere: 'Open a terminal here',
     fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
 import {
   BxButton,
   BxFileTree,
@@ -114,6 +114,7 @@ const MAX_ROW = 72;
 export class FilesWindow {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
+  private readonly injector = inject(Injector);
   protected readonly t = this.language.t;
   protected readonly maxName = MAX_NAME;
   protected readonly maxRow = MAX_ROW;
@@ -361,9 +362,13 @@ export class FilesWindow {
     const at = this.at(path);
     // Asking for a row's menu selects it first, a folder's too.
     if (!at?.path || path.endsWith('/') || this.entryAt(path)?.kind === 'folder') return;
+    if (path === this.picked()) return;
     this.picking = path;
     queueMicrotask(() => {
-      if (this.picking === path) this.open.emit(at);
+      if (this.picking !== path) return;
+      this.open.emit(at);
+      // F-174-T15: unsaved text can keep the file before it; the tree then marks that one, and this can be pressed again.
+      afterNextRender(() => this.marked.set(this.picked()), { injector: this.injector });
     });
   }
 }

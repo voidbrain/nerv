@@ -137,6 +137,7 @@ import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
+import { ownerRecords } from './owner-records.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -885,6 +886,7 @@ try {
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
+          const records = ownerRecords(runtime.nervous);
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
@@ -952,16 +954,11 @@ try {
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
             files: fileRoots,
+            fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
-            databases: {
-              roots: () => ({ ...fileRoots(), data: home }),
-              record: (use) => runtime.recordDatabaseUse(use),
-            },
+            databases: { roots: () => ({ ...fileRoots(), data: home }), record: records.database },
             // F-174-T16: git in the projects and their worktrees; never in an install.
-            git: {
-              folders: gitPlaces,
-              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
-            },
+            git: { folders: gitPlaces, record: records.git },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).
