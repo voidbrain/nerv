@@ -162,9 +162,14 @@ async function world(
       const s = supervisor.status().find((x) => x.queue === queue)!;
       return { wait: s.wait, causes: s.causes };
     },
-    /** A pass, and every agent that it started at work. */
+    /**
+     * A pass, and every agent that it started at work. On a busy machine reading the files takes longer than a start
+     * waits for it: the step then waits for the next pass, which comes at once here (not where they cannot be read).
+     */
     pass: async () => {
+      const unread = () => !gh && supervisor.status().some((s) => s.wait?.includes('not read yet'));
       await supervisor.tick();
+      for (let i = 0; i < 20 && unread(); i++) await supervisor.tick();
       for (const step of world.running()) if (step) await until(`${step} at work`, () => agents.has(step));
     },
     end: async (step: string) => {
