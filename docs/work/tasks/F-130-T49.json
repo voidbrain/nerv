@@ -11,7 +11,8 @@
     "The Moving here card on /full names only what is still missing: it still says that editing reminders and the loaded models are on the old page, and both are here (F-130-T39, F-130-T40)",
     "Failing first: a browser test across the service and the page; Italian and English, axe clean, 390 px",
     "2026-12-27, set ready: F-130-T07 is closed",
-    "2026-12-27, built: with nothing picked the page shows the sortie that runs and lets it go at its end; the one of a request just sent is picked, also after the owner let one go; one picked by hand stays, whatever is sent; no scroll, no replay, no focus moved. A sortie the page picked does not become the chat's About line. test/sortie-follow.browser.mjs (service and page, en/it, Simple/Eva, light/dark, 1440/390 px, axe) and test/dashboard-view.test.ts, both failing first. The Moving here card names only what B-405-T03 brings"
+    "2026-12-27, built: with nothing picked the page shows the sortie that runs and lets it go at its end; the one of a request just sent is picked, also after the owner let one go; one picked by hand stays, whatever is sent; no scroll, no replay, no focus moved. A sortie the page picked does not become the chat's About line. test/sortie-follow.browser.mjs (service and page, en/it, Simple/Eva, light/dark, 1440/390 px, axe) and test/dashboard-view.test.ts, both failing first. The Moving here card names only what B-405-T03 brings",
+    "2026-12-27: a queue built this step too (#2890, coding/f-130-t49-af0e9a19). The two were compared and #2890 was left out: it replaces a sortie the owner picked by hand when a request goes out, and it makes a sortie that the page picked by itself the subject of the next chat message"
   ],
   "dependsOn": [
     "F-130-T07"
