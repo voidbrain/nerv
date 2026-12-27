@@ -1,3 +1,4 @@
+import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
@@ -510,20 +511,7 @@ export interface StoreApi {
     jobs?: number;
     until?: string;
   }): Promise<ActReply>;
-  chat?(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
-      quoted?: boolean;
-      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
-      about?: string;
-    },
-  ): Promise<ChatReply>;
+  chat?(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply>;
   /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
   handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
@@ -642,7 +630,8 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
+  /** `takenBack` (F-011-T18): the request itself was wrong, which says nothing about a pilot who advised on it. */
+  spear?(id: string, reason: string, takenBack?: boolean): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;

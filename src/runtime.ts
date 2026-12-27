@@ -1,3 +1,4 @@
+import type { ChatOptions, LoopOptions } from './chat-options.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
@@ -15,7 +16,7 @@ import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
-import { watchQuiet, type WatchWork } from './watch.ts';
+import { watchQuiet } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -60,6 +61,7 @@ import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsV
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import { ModelCallStops } from './model-call-stops.ts';
 import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
@@ -344,6 +346,7 @@ export class Runtime implements StoreApi {
     }
   }
   private readonly thinkingNow = new ThinkingRegistry();
+  private readonly callStops = new ModelCallStops();
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
   async thinking(): Promise<ThinkingEntry[]> {
     return this.thinkingNow.snapshot();
@@ -366,17 +369,19 @@ export class Runtime implements StoreApi {
     onUsage?: (observation: UsageObservation | null) => void,
     model?: ModelCall,
   ): Promise<unknown> {
-    return callModelWithUsage({
-      home: this.home,
-      nervous: this.nervous,
-      brain: this.brain,
-      method,
-      params,
-      timeoutMs,
-      onPromptMetrics: (m) => this.recordPromptSample(m),
-      ...(onUsage ? { onUsage } : {}),
-      ...(model ? { model } : {}),
-    });
+    return this.callStops.run(params.sortieId, model, (followed) =>
+      callModelWithUsage({
+        home: this.home,
+        nervous: this.nervous,
+        brain: this.brain,
+        method,
+        params,
+        timeoutMs,
+        onPromptMetrics: (m) => this.recordPromptSample(m),
+        ...(onUsage ? { onUsage } : {}),
+        ...(followed ? { model: followed } : {}),
+      }),
+    );
   }
   async modelUsage(before?: number, limit?: number) {
     return (await this.nervous.call('usage.page', {
@@ -592,12 +597,17 @@ export class Runtime implements StoreApi {
       gateCallTimeoutMs('browser.click'),
     )) as RetriedSortie | null;
   }
-  /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
-  async spear(id: string, reason: string) {
+  /**
+   * Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it, end its model call;
+   * executed effects are reported. `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses
+   * trust (F-011-T18).
+   */
+  async spear(id: string, reason: string, takenBack = false) {
     if (!(await this.sortie(id))) return null;
     const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
+    this.callStops.stop(id);
     if (result.remotePending) this.peersController.triggerCancelRemote();
-    if (result.ended) return result;
+    if (result.ended || takenBack) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {
@@ -912,18 +922,7 @@ export class Runtime implements StoreApi {
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
-  chat(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      quoted?: boolean;
-      about?: string;
-    },
-  ): Promise<ChatReply> {
+  chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
   }
   handsFree(message: string, conversation?: string): boolean {
@@ -985,7 +984,8 @@ export class Runtime implements StoreApi {
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       spear: (id, reason) => this.spear(id, reason),
-      chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
+      chatOnce: (message, conversation, about, stop) =>
+        this.chatController.chatOnce(message, conversation, about, stop),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
       resumePrinter: (sortieId) =>
         this.approvalsController.resumePrinter(sortieId, async (base) =>
@@ -999,21 +999,7 @@ export class Runtime implements StoreApi {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      said?: string[];
-      asked?: string;
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
   }
