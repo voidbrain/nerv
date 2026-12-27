@@ -257,10 +257,8 @@ test('only a listed database opens: no way out of the place, no link, no other f
 /** Three more places of the repository: a worktree of the owner and one of a coding job, and a second repository. */
 function manyPlaces(t: TestContext) {
   const m = mac(t);
-  const make = (at: string) => m.make(join(m.home, 'code', at), 'CREATE TABLE a(b)');
-  make('relay.worktrees/job-1a2b/data/parts.db');
-  make('relay.worktrees/fix/data/parts.db');
-  make('atlas/maps.sqlite');
+  for (const at of ['relay.worktrees/job-1a2b/data/parts.db', 'relay.worktrees/fix/data/parts.db', 'atlas/maps.sqlite'])
+    m.make(join(m.home, 'code', at), 'CREATE TABLE a(b)');
   const project = (id: string, path: string) => ({
     id,
     label: id.replace('/', ' · '),
@@ -277,7 +275,7 @@ function manyPlaces(t: TestContext) {
   };
   const find = (text: string, options = {}) =>
     databaseApart('find', roots, { text }, options) as Promise<FoundAnywhere>;
-  return { ...m, make, roots, find };
+  return { ...m, roots, find };
 }
 
 test("F-174-T86: one search finds the databases of all places, checkouts first and coding jobs' worktrees last", async (t) => {

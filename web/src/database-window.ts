@@ -1,6 +1,8 @@
 import {
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -11,7 +13,15 @@ import {
   untracked,
 } from '@angular/core';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
-import { BxBadge, BxButton, BxDisclosure, BxSelect, BxTabs } from '@voidbrain/bricks/components';
+import {
+  BxBadge,
+  BxButton,
+  BxCombobox,
+  BxDisclosure,
+  BxSelect,
+  BxTabs,
+  type ComboboxOption,
+} from '@voidbrain/bricks/components';
 import {
   BxDataTable,
   type TableCell,
@@ -20,13 +30,16 @@ import {
   type TableSort,
 } from '@voidbrain/bricks/patterns';
 import {
+  isPath,
   OWN_DATA,
   PAGE_ROWS,
   suggestions,
   type DatabaseCell,
   type DatabasePlace,
   type DatabaseTable,
+  type FoundAnywhere,
   type FoundDatabases,
+  type PlaceKind,
   type QueryResult,
 } from '../../src/database-view.ts';
 import { CODE_THEME } from './code-theme.ts';
@@ -46,8 +59,28 @@ type View = 'tables' | 'query';
  */
 @Component({
   selector: 'nerv-database-window',
-  imports: [BxBadge, BxButton, BxCodeView, BxDataTable, BxDisclosure, BxSelect, BxTabs],
+  imports: [BxBadge, BxButton, BxCodeView, BxCombobox, BxDataTable, BxDisclosure, BxSelect, BxTabs],
   template: `
+    <div class="open">
+      <p class="meta">
+        <span aria-hidden="true">{{ t().dbOpen }}</span>
+        <span role="status" data-testid="db-cut">{{ searching() ? t().dbSearching : (nothing() ?? (cut() ? t().dbMoreAnywhere : '')) }}</span>
+      </p>
+      <bx-combobox
+        data-testid="db-open"
+        [ariaLabel]="t().dbOpen"
+        [listboxLabel]="t().dbOpen"
+        [placeholder]="t().dbOpenHint"
+        [emptyText]="t().dbNoneAnywhere"
+        [sortable]="false"
+        [options]="anywhere()"
+        [value]="chosen()"
+        (valueChange)="openFound($event)"
+        (focusin)="find('')"
+        (input)="find($event)"
+        (touch)="leave()"
+      />
+    </div>
     <div class="bar">
       <bx-select
         data-testid="db-place"
@@ -135,6 +168,15 @@ type View = 'tables' | 'query';
         background: var(--panel);
         --bx-data-table-padding: 4px 8px;
       }
+      .open {
+        padding: 8px 8px 0;
+      }
+      .open p {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 8px;
+        padding: 0 0 4px;
+      }
       .bar {
         display: flex;
         flex-wrap: wrap;
@@ -213,6 +255,7 @@ type View = 'tables' | 'query';
 })
 export class DatabaseWindow {
   private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
   protected readonly t = inject(Language).t;
   readonly place = input.required<string>();
   /** Empty while no database is picked. */
@@ -237,6 +280,15 @@ export class DatabaseWindow {
   readonly sql = model('');
   /** What the editor starts with when it is drawn. */
   protected readonly start = signal('');
+  /** F-174-T86: what the field that searches all places found, and for which words. */
+  private readonly everywhere = signal<(FoundAnywhere & { text: string }) | null>(null);
+  protected readonly searching = signal(false);
+  protected readonly why = signal('');
+  /** The words in the field. */
+  private readonly typed = signal('');
+  protected readonly chosen = signal('');
+  private search = new AbortController();
+  private soon: ReturnType<typeof setTimeout> | undefined;
   /** Ends what is still asked when the window closes or something else is picked. */
   private asking = new AbortController();
 
@@ -244,8 +296,42 @@ export class DatabaseWindow {
     { id: 'tables', label: this.t().dbTables, controls: 'db-view' },
     { id: 'query', label: this.t().dbQuery, controls: 'db-view' },
   ]);
+  protected readonly anywhere = computed<ComboboxOption[]>(() => {
+    const t = this.t();
+    const found = this.everywhere();
+    const groups: Record<PlaceKind, string> = {
+      checkout: t.fwProjects,
+      own: t.dbData,
+      worktree: t.dbWorktrees,
+      job: t.dbJobs,
+    };
+    // A line that cannot be picked: Bricks' combobox has no list to point a screen reader to without one.
+    if (this.searching() ? !found : this.nothing() !== undefined)
+      return [{ value: 'none', label: this.typed() || t.dbOpen, disabled: true }];
+    return (found?.files ?? []).map(({ place, path, label, kind }) => ({
+      value: JSON.stringify([place, path]),
+      // The field keeps only what has the typed words in it, and a path is typed whole.
+      label: kind ? path : found!.text,
+      ...(label && { hint: label }),
+      ...(kind && { group: groups[kind] }),
+    }));
+  });
+  /** Why nothing is offered for the words typed; undefined when something is. */
+  protected readonly nothing = computed(() => {
+    const found = this.everywhere();
+    if (this.why() || !found) return this.why() || undefined;
+    const words = this.typed().toLowerCase();
+    const some = found.files.some((f) => !f.kind || `${f.path}\n${f.label ?? ''}`.toLowerCase().includes(words));
+    return some ? undefined : this.t().dbNoneAnywhere;
+  });
+  protected readonly cut = computed(() => !!this.everywhere()?.more);
+  /** No list has a place that only a path leads to, such as Documents. */
+  private readonly unlisted = computed(
+    () => this.place() !== NO_PLACE && !!this.places().length && !this.places().some((p) => p.id === this.place()),
+  );
   protected readonly placeOptions = computed(() => [
     ...(this.place() === NO_PLACE ? [{ value: NO_PLACE, label: this.t().dbPick }] : []),
+    ...(this.unlisted() ? [{ value: this.place(), label: nameOf(this.place()) }] : []),
     ...this.places().map((p) => ({ value: p.id, label: p.id === OWN_DATA ? this.t().dbData : (p.label ?? p.id) })),
   ]);
   protected readonly fileOptions = computed(() => [
@@ -308,6 +394,8 @@ export class DatabaseWindow {
       left = true;
       offers?.dispose();
       this.asking.abort();
+      this.search.abort();
+      clearTimeout(this.soon);
     });
     effect(() => {
       if (this.view() === 'query') this.start.set(untracked(this.sql));
@@ -319,10 +407,56 @@ export class DatabaseWindow {
     this.open.emit({ place, path });
   }
 
+  /** Asks for all databases when the field is entered; for some words again only when not all of them came, or for a path. */
+  protected find(typed: Event | string): void {
+    const text = (typeof typed === 'string' ? typed : (typed.target as HTMLInputElement).value).trim();
+    this.typed.set(text);
+    clearTimeout(this.soon);
+    const last = this.everywhere();
+    const whole = !!last && !last.text && !last.more;
+    if (text && whole && !isPath(text)) return;
+    this.search.abort();
+    this.search = new AbortController();
+    this.why.set('');
+    this.searching.set(true);
+    this.soon = setTimeout(() => void this.ask(text, this.search.signal), text ? PAUSE_MS : 0);
+  }
+  private async ask(text: string, signal: AbortSignal): Promise<void> {
+    try {
+      const body = JSON.stringify({ text });
+      const got = (await this.session.request('databases/find', { method: 'POST', body, signal })) as FoundAnywhere;
+      if (!signal.aborted) this.everywhere.set({ ...got, text });
+    } catch (e) {
+      if (signal.aborted) return;
+      this.everywhere.set(null);
+      this.why.set(this.problem(e, text));
+    } finally {
+      if (!signal.aborted) this.searching.set(false);
+    }
+  }
+  /** What was found is old by the next time. */
+  protected leave(): void {
+    clearTimeout(this.soon);
+    this.search.abort();
+    this.searching.set(false);
+    this.everywhere.set(null);
+    this.why.set('');
+  }
+  protected openFound(value: string): void {
+    if (!value) return;
+    const [place, path] = JSON.parse(value) as [string, string];
+    // The field takes the next words; Bricks' combobox keeps what was picked until it is told otherwise.
+    this.chosen.set(value);
+    afterNextRender(() => this.chosen.set(''), { injector: this.injector });
+    this.leave();
+    this.pick(place, path);
+  }
+
   private async look(place: string): Promise<void> {
     this.found.set(null);
     this.note.set('');
     if (place === NO_PLACE) return;
+    if (!SEARCHED.test(place)) return this.found.set({ files: [this.path()], more: false });
     this.note.set(this.t().dbSearching);
     const got = await this.read<FoundDatabases>('databases/files', { place });
     if (!got || place !== this.place()) return;
@@ -410,7 +544,7 @@ export class DatabaseWindow {
       return undefined;
     }
   }
-  private problem(e: unknown): string {
+  private problem(e: unknown, asked?: string): string {
     const t = this.t();
     const status = e instanceof RequestError ? e.status : 0;
     if (!status) return t.tmOffline;
@@ -420,13 +554,14 @@ export class DatabaseWindow {
       slow: t.dbSlow,
       busy: t.dbBusy,
       'no-database': t.dbNoDatabase,
-      'not-shown': t.fwNotShown,
+      'not-shown': asked === undefined ? t.fwNotShown : t.dbNotOpened,
       gone: t.fwGone,
       unread: t.fwUnread,
       off: t.tmSignIn,
     };
     const words = known[(e as RequestError).code ?? ''] ?? (e as Error).message;
-    return words.replace('{name}', () => this.path().split('/').at(-1) || t.dbTitle);
+    const name = (asked ?? this.path()).replace(/["']$/, '').split('/').at(-1);
+    return words.replace('{name}', () => name || t.dbTitle);
   }
 
   protected heads(of: QueryResult, sortable: boolean): TableColumn[] {
@@ -447,6 +582,14 @@ export class DatabaseWindow {
   }
 }
 
+/** How long the owner stops typing before a search starts. */
+const PAUSE_MS = 250;
+/** The places that are searched; one of the Files window beside them opens one file, by its path. */
+const SEARCHED = /^(?:nerv$|project:)/;
+const nameOf = (place: string): string => {
+  const name = place.replace(/^project:/, '');
+  return name === 'home' ? '~' : name === place ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+};
 /** The longest text a cell shows; the rest is its hint. */
 const SHOWN = 120;
 const count = (x: DatabaseTable): string => `${x.rows}${x.more ? '+' : ''}`;

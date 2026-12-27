@@ -1,16 +1,16 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { BxBadge } from '@voidbrain/bricks/components';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import type { FileRead } from '../../src/files-view.ts';
 import { CODE_THEME } from './code-theme.ts';
-import { filesProblem } from './files-window.ts';
+import { filesProblem, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
 /** F-174-T13: one file of the Files window, read-only, in its own window. */
 @Component({
   selector: 'nerv-file-window',
-  imports: [BxBadge, BxCodeView],
+  imports: [BxBadge, BxButton, BxCodeView],
   template: `
     <div class="bar">
       <bx-badge appearance="outline" tone="neutral">{{ t().tmReadOnly }}</bx-badge>
@@ -18,6 +18,11 @@ import { Session } from './session.ts';
     </div>
     @if (note()) {
       <p class="note" role="status" data-testid="fv-note">{{ note() }}</p>
+    }
+    @if (isDatabase()) {
+      <div class="offer">
+        <bx-button size="sm" data-testid="fv-database" (click)="database.emit({ place: place(), path: path() })">{{ t().fwOpenDatabase }}</bx-button>
+      </div>
     }
     @if (text(); as x) {
       <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" />
@@ -54,6 +59,9 @@ import { Session } from './session.ts';
         font-size: 13px;
         color: var(--muted);
       }
+      .offer {
+        padding: 0 8px 8px;
+      }
       bx-code-view {
         flex: 1;
         min-height: 0;
@@ -68,11 +76,17 @@ export class FileWindow {
   protected readonly t = inject(Language).t;
   readonly place = input.required<string>();
   readonly path = input.required<string>();
+  /** F-174-T86: this file, to be opened in the Database window. */
+  readonly database = output<FileAt>();
   private readonly read = signal<FileRead | null>(null);
   private readonly problem = signal<unknown>(null);
   protected readonly text = computed(() => {
     const r = this.read();
     return r && 'text' in r ? r : null;
+  });
+  protected readonly isDatabase = computed(() => {
+    const r = this.read();
+    return !!r && 'missing' in r && r.missing === 'database';
   });
   protected readonly note = computed(() => {
     const t = this.t();
@@ -80,6 +94,7 @@ export class FileWindow {
     if (this.problem()) return filesProblem(this.problem(), t, this.path().split('/').at(-1)!);
     if (!r) return t.jcReading;
     if ('text' in r) return r.hidden ? t.jcHiddenHere : '';
+    if (r.missing === 'database') return t.fwDatabase;
     return r.missing === 'large' ? t.fwLarge : t.fwBinary;
   });
 

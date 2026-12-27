@@ -8,15 +8,16 @@
  * - there is one statement in one question.
  * A question runs in a process of its own: SQLite holds its thread, so only the end of the process ends a slow one.
  */
-import { open, readdir, realpath } from 'node:fs/promises';
+import { open, readdir, realpath, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 import { DatabaseSync, constants, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { answerApart, askApart, NoAnswer } from './apart.ts';
+import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import type { DatabaseUse } from './database-ledger.ts';
 import {
+  isPath,
   OWN_DATA,
   PAGE_ROWS,
   quoted,
@@ -24,16 +25,18 @@ import {
   type DatabaseColumn,
   type DatabasePlace,
   type DatabaseTable,
+  type FoundAnywhere,
   type FoundDatabases,
+  type PlaceKind,
   type QueryResult,
 } from './database-view.ts';
-import { filesOfProject, FilesRefused, shownFile, type FileRoots } from './files.ts';
+import { filePlaces, filesOfProject, FilesRefused, shownFile, SQLITE_HEAD, type FileRoots } from './files.ts';
 
 export interface DatabaseRoots extends FileRoots {
   /** NERV's data folder; the Files window shows nothing of it. */
   data: string;
 }
-type What = 'files' | 'tables' | 'rows' | 'query';
+type What = 'files' | 'find' | 'tables' | 'rows' | 'query';
 
 const MAX_ROWS = 1000;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -45,7 +48,14 @@ const MAX_COUNTED = 1_000_000;
 const COUNT_MS = 2000;
 const RUN_MS = 10_000;
 const MAX_BUSY = 2;
+/** A search in all places: it answers with what it found by then, and waits this long for the one before it. */
+const FIND_MS = 6000;
+const FIND_WAIT_MS = 4000;
+const MAX_ANYWHERE = 300;
+const PLACES_AT_ONCE = 16;
 const CHILD_FLAG = '--nerv-database';
+/** As long as a path may be, with quotes around it. */
+const MAX_FIND = 4200;
 const NAMED = /\.(?:db3?|sqlite3?)$/i;
 
 const WHY = {
@@ -77,28 +87,32 @@ export const databasePlaces = (roots: DatabaseRoots): DatabasePlace[] => [
   { id: OWN_DATA },
   ...roots.projects.map(({ id, label }) => ({ id: `project:${id}`, label })),
 ];
+/** F-174-T86: a path may also lead to a place of the Files window that no search goes through, such as Documents. */
+const openPlace = (roots: DatabaseRoots, id: unknown): DatabasePlace | undefined =>
+  [...databasePlaces(roots), ...filePlaces(roots)].find((p) => p.id === id);
 
 /** The first bytes of a SQLite file; undefined for any other. */
 async function header(path: string): Promise<Buffer | undefined> {
   const file = await open(path);
   try {
     const { buffer, bytesRead } = await file.read(Buffer.alloc(100), 0, 100, 0);
-    return bytesRead === 100 && buffer.toString('latin1', 0, 16) === 'SQLite format 3\0' ? buffer : undefined;
+    return bytesRead === 100 && buffer.toString('latin1', 0, 16) === SQLITE_HEAD ? buffer : undefined;
   } finally {
     await file.close();
   }
 }
 
-async function findDatabases(roots: DatabaseRoots, place: string): Promise<FoundDatabases> {
+const named = (path: string): boolean => NAMED.test(path);
+async function databasesIn(roots: DatabaseRoots, place: string, wanted = named): Promise<FoundDatabases> {
   const { files, more } =
     place === OWN_DATA
       ? {
           files: (await readdir(roots.data, { withFileTypes: true }))
-            .filter((e) => e.isFile() && NAMED.test(e.name))
+            .filter((e) => e.isFile() && wanted(e.name))
             .map((e) => e.name),
           more: false,
         }
-      : await filesOfProject(roots, place, NAMED);
+      : await filesOfProject(roots, place, wanted);
   const kept = await Promise.all(
     files.map(async (path) => {
       try {
@@ -109,6 +123,77 @@ async function findDatabases(roots: DatabaseRoots, place: string): Promise<Found
     }),
   );
   return { files: files.filter((_, i) => kept[i]).sort(), more };
+}
+
+const KINDS: readonly PlaceKind[] = ['checkout', 'own', 'worktree', 'job'];
+/** A repository's worktrees are "<repository>/<name>", a coding job's is named job-<id> (src/terminals.ts). */
+const kindOf = (place: string): PlaceKind => {
+  if (place === OWN_DATA) return 'own';
+  const name = /\/(.*)$/.exec(place)?.[1];
+  return name === undefined ? 'checkout' : name.startsWith('job-') ? 'job' : 'worktree';
+};
+
+/** F-174-T86: the databases of all places with `text` in their path or their place's name, the likeliest places first. */
+async function findAnywhere(roots: DatabaseRoots, text: string, ms: number): Promise<FoundAnywhere> {
+  const part = text.trim().toLowerCase();
+  const places = databasePlaces(roots)
+    .map(({ id, label }) => ({ place: id, ...(label && { label }), kind: kindOf(id) }))
+    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
+  const found: (FoundDatabases | undefined)[] = [];
+  let next = 0;
+  let over = false;
+  const search = async () => {
+    while (!over && next < places.length) {
+      const n = next++;
+      const { place, label } = places[n]!;
+      const wanted = (path: string) =>
+        NAMED.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
+      // One that has gone meanwhile holds back no other.
+      found[n] = await databasesIn(roots, place, wanted).catch(() => ({ files: [], more: false }));
+    }
+  };
+  await within(ms, Promise.all(Array.from({ length: PLACES_AT_ONCE }, search))).catch((e: unknown) => {
+    if (!(e instanceof NoAnswer)) throw e;
+  });
+  over = true;
+  const files = places.flatMap((at, n) => (found[n]?.files ?? []).map((path) => ({ ...at, path })));
+  return {
+    files: files.slice(0, MAX_ANYWHERE),
+    more: files.length > MAX_ANYWHERE || places.some((_, n) => !found[n] || found[n].more),
+  };
+}
+
+/** F-174-T86: where a path the owner gave is, when the Files window shows it and it is a database. */
+async function findPath(roots: DatabaseRoots, text: string): Promise<FoundAnywhere> {
+  const bare = text.trim().replace(/^(["'])(.*)\1$/, '$2');
+  const given = normalize(bare.startsWith('~/') ? join(roots.home, bare.slice(2)) : bare);
+  /** The way from a folder, by its name or by where it really is; the longest is the innermost place. */
+  const way = async (folder: string) => {
+    const real = await realpath(folder).catch(() => folder);
+    for (const top of [folder, real]) {
+      if (given.toLowerCase().startsWith((top + sep).toLowerCase()))
+        return given
+          .slice(top.length + 1)
+          .split(sep)
+          .join('/');
+    }
+    return undefined;
+  };
+  const tops = [
+    { place: OWN_DATA, folder: roots.data },
+    ...roots.projects.map((p) => ({ place: `project:${p.id}`, folder: p.path })),
+    { place: 'home', folder: roots.home },
+  ];
+  const ways = await Promise.all(tops.map(async ({ place, folder }) => ({ place, path: await way(folder) })));
+  const [found] = ways
+    .flatMap(({ place, path }) => (path ? [{ place, path }] : []))
+    .sort((a, b) => a.path.length - b.path.length);
+  if (!found) throw new DatabaseRefused('not-shown');
+  const { place, path } = found;
+  const at = await located(roots, place, path);
+  if (!(await stat(at)).isFile() || !(await header(at))) throw new DatabaseRefused('no-database');
+  const label = openPlace(roots, place)?.label;
+  return { files: [{ place, path, ...(label && { label }) }], more: false };
 }
 
 /** The real path of a database that may be shown. */
@@ -272,9 +357,15 @@ interface Asked {
   sort?: string;
   down?: boolean;
   sql?: string;
+  text?: string;
+  ms?: number;
 }
 function asked(what: What, input: Record<string, unknown>): Asked {
-  const { place, path, table, offset, sort, down, sql } = input;
+  const { place, path, table, offset, sort, down, sql, text } = input;
+  if (what === 'find') {
+    if (typeof text !== 'string' || text.length > MAX_FIND) throw new DatabaseRefused('gone');
+    return { place: '', text };
+  }
   if (typeof place !== 'string') throw new DatabaseRefused('gone');
   if (what === 'files') return { place };
   if (typeof path !== 'string' || !path) throw new DatabaseRefused('gone');
@@ -290,24 +381,41 @@ function asked(what: What, input: Record<string, unknown>): Asked {
 }
 
 let busy = 0;
+/** One search at a time, beside the databases that are read; the one before may be about to end. */
+let finding: Promise<void> | undefined;
+async function turn(): Promise<void> {
+  const until = Date.now() + FIND_WAIT_MS;
+  while (finding)
+    await within(Math.max(0, until - Date.now()), finding).catch(() => {
+      throw new DatabaseRefused('busy');
+    });
+}
 /** Asks in a process of its own; it ends after `ms`, or when `signal` says that nobody waits any more. */
 export async function databaseApart(
   what: What,
   roots: DatabaseRoots,
   input: Record<string, unknown>,
-  { ms = RUN_MS, signal }: { ms?: number; signal?: AbortSignal } = {},
+  { ms = RUN_MS, findMs = FIND_MS, signal }: { ms?: number; findMs?: number; signal?: AbortSignal } = {},
 ): Promise<unknown> {
   const request = { what, roots, asked: asked(what, input) };
-  if (!databasePlaces(roots).some((p) => p.id === request.asked.place)) throw new DatabaseRefused('gone');
-  if (busy >= MAX_BUSY) throw new DatabaseRefused('busy');
-  busy++;
+  if (what === 'find') {
+    request.asked.ms = findMs;
+    await turn();
+  } else {
+    const known =
+      what === 'files' ? databasePlaces(roots).some((p) => p.id === input.place) : openPlace(roots, input.place);
+    if (!known) throw new DatabaseRefused('gone');
+    if (busy >= MAX_BUSY) throw new DatabaseRefused('busy');
+    busy++;
+  }
   const { answer, gone } = askApart<{ done: unknown } | { refused: DatabaseRefused['code']; said: string }>(
     import.meta.url,
     CHILD_FLAG,
     request,
-    { ms, threads: 4, ...(signal && { signal }) },
+    { ms, threads: what === 'find' ? PLACES_AT_ONCE : 4, ...(signal && { signal }) },
   );
-  void gone.then(() => busy--);
+  if (what === 'find') finding = gone.then(() => (finding = undefined));
+  else void gone.then(() => busy--);
   const heard = await answer.catch((e: unknown) => {
     throw new DatabaseRefused(e instanceof NoAnswer ? 'slow' : 'unread');
   });
@@ -316,7 +424,8 @@ export async function databaseApart(
 }
 
 async function answered(what: What, roots: DatabaseRoots, a: Asked): Promise<object> {
-  if (what === 'files') return findDatabases(roots, a.place);
+  if (what === 'files') return databasesIn(roots, a.place);
+  if (what === 'find') return isPath(a.text!) ? findPath(roots, a.text!) : findAnywhere(roots, a.text!, a.ms!);
   const db = await openReading(await located(roots, a.place, a.path!));
   try {
     if (what === 'tables') return { tables: tablesOf(db) };
@@ -355,8 +464,8 @@ async function recorded(databases: Databases, use: DatabaseUse): Promise<void> {
 }
 
 /**
- * `/api/databases`: the places; `/files`, `/tables`, `/rows` and `/query` take what they are about in the body. `who` is
- * asked again once the request has fully arrived, as for the Files window.
+ * `/api/databases`: the places; `/files`, `/find`, `/tables`, `/rows` and `/query` take what they are about in the body.
+ * `who` is asked again once the request has fully arrived, as for the Files window.
  */
 export async function handleDatabaseRoute(
   databases: Databases,
@@ -370,7 +479,7 @@ export async function handleDatabaseRoute(
   try {
     if (!who()) throw new DatabaseRefused('off');
     const roots = databases.roots();
-    const what = /^\/api\/databases\/(files|tables|rows|query)$/.exec(path)?.[1] as What | undefined;
+    const what = /^\/api\/databases\/(files|find|tables|rows|query)$/.exec(path)?.[1] as What | undefined;
     if (path === '/api/databases' && req.method === 'GET') return reply(200, { places: databasePlaces(roots) });
     if (!what || req.method !== 'POST') return reply(404, { error: 'Unknown operation.' });
     const input = await readBody(req);
@@ -380,8 +489,8 @@ export async function handleDatabaseRoute(
     res.once('close', () => left.abort());
     const from = Date.now();
     const note = async (ok: boolean, rows: number) => {
-      if (what === 'files') return;
-      const place = databasePlaces(roots).find((p) => p.id === input.place);
+      if (what === 'files' || what === 'find') return;
+      const place = openPlace(roots, input.place);
       if (!place || typeof input.path !== 'string') return;
       const label = `${place.label ?? 'NERV'} · ${input.path}`.slice(0, 180);
       const kind = what === 'tables' ? 'db.connect' : 'db.query';

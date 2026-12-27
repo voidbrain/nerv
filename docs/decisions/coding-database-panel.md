@@ -15,6 +15,13 @@ and 10 seconds for a query. Nothing writes, with no switch for it:
 - a database in WAL mode that no program has open is opened with `immutable`: else SQLite leaves two files beside it;
 - a file reached through a link, or outside the place, does not open.
 
+The field "Open a database" (F-174-T86) needs no place first. A part of a name searches all places: the repositories' own
+checkouts first, then NERV's own data, worktrees, and coding jobs' worktrees last. It runs when the field is used, one
+search at a time beside the two questions, for 6 seconds and 300 databases at most, and says when it did not see every
+folder. A path opens where the Files window shows the file, so also in Documents and the like; a file there that has a
+second name (a hard link) does not open, since the other name may be in a closed folder. In the Files window a SQLite file
+offers "Open as database".
+
 A question runs in a process of its own, which is ended at the limit or when the window closes. The rows are shown as they
 are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
 `db.connect` and `db.query`, one sortie for each database and device. Not built: saved

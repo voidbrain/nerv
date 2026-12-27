@@ -287,7 +287,7 @@ const OLDER_EVERY_MS = 10_000;
                       (open)="file($event, w.id)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else {
@@ -902,6 +902,11 @@ export class TerminalsPanel {
     if (!this.windows().some((w) => w.id === DATABASE_ID))
       this.put({ id: DATABASE_ID, show: 'database', folder: NO_PLACE });
     this.bring(DATABASE_ID);
+  }
+  /** F-174-T86: shows a file of the Files window there. */
+  protected opensDatabase(at: FileAt): void {
+    this.database();
+    this.picksDatabase(at);
   }
   /** The query typed there, while the page is open. */
   protected readonly sql = signal('');

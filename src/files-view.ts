@@ -11,5 +11,5 @@ export interface FileListing {
   more: boolean;
 }
 export type FileRead = { name: string } & (
-  { text: string; hidden: boolean } | { missing: 'binary' | 'large'; size?: number }
+  { text: string; hidden: boolean } | { missing: 'binary' | 'large' | 'database'; size?: number }
 );

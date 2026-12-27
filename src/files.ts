@@ -203,23 +203,31 @@ export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileLi
   return { entries, more };
 }
 
-/** F-174-T18: the real path of a file of a place that may be shown, reached through no link, for a reader that opens it itself. */
+/** The first bytes of every SQLite file. */
+export const SQLITE_HEAD = 'SQLite format 3\0';
+
+/**
+ * F-174-T18: the real path of a file of a place that may be shown, reached through no link, for a reader that opens it
+ * itself.
+ */
 export const shownFile = async (roots: FileRoots, input: { place: string; path: string }): Promise<string> => {
   const top = await resolved(roots, { place: input.place, path: '' }, 'folder');
-  const { path } = await resolved(roots, asked(input), 'file');
-  if (path !== join(top.path, input.path)) throw new FilesRefused('not-shown');
+  const { path, k } = await resolved(roots, asked(input), 'file');
+  if (path !== join(top.path, input.path) || otherName(await stat(path), path, k)) throw new FilesRefused('not-shown');
   return path;
 };
 
 const MAX_FOUND = 100;
 const MAX_FOLDERS = 5000;
-/** F-174-T18: the files of a project whose name matches, nearest first; no link is followed and no installed package read. */
+/** F-174-T18: the files of a project that are `wanted`, nearest first; no link is followed and no installed package read. */
 export async function filesOfProject(
   roots: FileRoots,
   place: string,
-  named: RegExp,
+  wanted: (path: string) => boolean,
 ): Promise<{ files: string[]; more: boolean }> {
-  const { path: top, k } = await resolved(roots, { place, path: '' }, 'folder');
+  const { path: top, k: all } = await resolved(roots, { place, path: '' }, 'folder');
+  // No other project has a say here, and with hundreds of them asking each takes most of the time.
+  const k = { ...all, projects: all.projects.filter((p) => inside(p, top) || inside(top, p)) };
   const files: string[] = [];
   const folders = [''];
   for (let i = 0; i < folders.length; i++) {
@@ -228,13 +236,18 @@ export async function filesOfProject(
     const entries = await readdir(join(top, folders[i]!), { withFileTypes: true }).catch(() => []);
     for (const e of entries) {
       const path = folders[i] ? `${folders[i]}/${e.name}` : e.name;
-      if (e.name.startsWith('.') || e.name === 'node_modules' || !shown(join(top, path), k)) continue;
+      if (e.name.startsWith('.') || e.name === 'node_modules' || (e.isFile() && !wanted(path))) continue;
+      if (!shown(join(top, path), k)) continue;
       if (e.isDirectory()) folders.push(path);
-      else if (e.isFile() && named.test(e.name) && !holdsKeys(path)) files.push(path);
+      else if (e.isFile() && !holdsKeys(path)) files.push(path);
     }
   }
   return { files, more: false };
 }
+
+/** The same file may have a name in a closed folder too; in a repository package managers link files so. */
+const otherName = (info: Stats, path: string, k: Known): boolean =>
+  info.isFile() && info.nlink > 1 && !projectOf(path, k);
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */
 async function openReal(path: string): Promise<FileHandle> {
@@ -270,9 +283,10 @@ export async function readShownFile(roots: FileRoots, asked: Asked): Promise<Fil
   try {
     const info = await file.stat();
     if (!info.isFile()) return { name, missing: 'binary' };
-    // The same file may have a name in a closed folder too; in a repository package managers link files so.
-    if (info.nlink > 1 && !projectOf(path, k)) throw new FilesRefused('not-shown');
+    if (otherName(info, path, k)) throw new FilesRefused('not-shown');
     const { size } = info;
+    const head = await file.read(Buffer.alloc(SQLITE_HEAD.length), 0, SQLITE_HEAD.length, 0);
+    if (head.buffer.toString('latin1') === SQLITE_HEAD) return { name, missing: 'database', size };
     if (size > MAX_TEXT) return { name, missing: 'large', size };
     const bytes = Buffer.alloc(size);
     let read = 0;

@@ -4,13 +4,14 @@
   "parent": "F-174",
   "title": "Database window: open a database by its name or its path, from any place",
   "goal": "The owner opens a database without knowing where it is",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-27, on the live Coding page: \"why db is readonly? i see it per job, but can say 'open this xxx db?'\"",
     "One field, Open a database, in the Database window: part of a name shows the matching databases of all places, the projects' own checkouts first, coding jobs' worktrees last and marked so; the one picked opens. The search runs only when the field is used, ends after a set time and number, says when it stopped early, and never holds the service",
     "A path pasted in the field opens when the rules of the Files window show it; otherwise the field says why in plain words",
     "In the Files window a SQLite file offers Open as database",
-    "Still read-only, with today's limits (writes are F-174-T82). A window on any of these places passes the real check of saved layouts. Failing tests first; browser test in English and Italian with axe, light and dark, 1440 and 390 px"
+    "Still read-only, with today's limits (writes are F-174-T82). A window on any of these places passes the real check of saved layouts. Failing tests first; browser test in English and Italian with axe, light and dark, 1440 and 390 px",
+    "2026-12-27, implemented: the field and the path (src/database.ts, web/src/database-window.ts), the button on a SQLite file (src/files.ts, web/src/file-window.ts). Tests: test/database.test.ts (order, words, number, time, paths opened and refused), test/files.test.ts, test/terminal-layout-rpc.test.ts (the real check of saved layouts), test/open-database.browser.mjs in English and Italian. Pictures: docs/design/F-174-T86. Not in the Files tree's own menu, which #2864 adds"
   ],
   "dependsOn": [
     "F-174-T18"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 2.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
