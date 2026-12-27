@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { jobChangedFiles, jobWorkState, runCodingJobInWorktree, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { readConfig } from '../src/config.ts';
@@ -449,10 +449,10 @@ describe('F-239-T02: two jobs and the shared Git folder', { skip: process.platfo
       git(repo, 'commit', '-q', '--allow-empty', '-m', 'b');
       git(repo, 'push', '-q', 'origin', 'main');
       git(repo, 'update-ref', 'refs/remotes/origin/main', 'main~1');
-      // A slow fetch, made slow where it holds the lock of origin/main.
-      const hook = join(repo, '.git', 'hooks', 'reference-transaction');
-      mkdirSync(dirname(hook), { recursive: true });
-      writeFileSync(hook, '#!/bin/sh\n[ "$1" = prepared ] && sleep 0.5\nexit 0\n', { mode: 0o755 });
+      // A slow fetch.
+      const upload = join(root, 'slow-upload');
+      writeFileSync(upload, '#!/bin/sh\nsleep 0.5\nexec git-upload-pack "$@"\n', { mode: 0o755 });
+      git(repo, 'config', 'remote.origin.uploadpack', upload);
       const both = await Promise.all(
         ['one', 'two'].map((jobId) =>
           runCodingJobInWorktree({ repoId: 'alpha', jobId, prompt: 'x' }, allow, async () => OK),
@@ -599,13 +599,12 @@ describe(
         await planted.opened;
         const second = await s.job('two', async (worktree) => {
           assert.equal(readFileSync(join(worktree, 'a.txt'), 'utf8'), 'a\n');
-          assert.equal(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), '');
           end.open();
           return OK;
         });
         assert.deepEqual(s.marks(), []);
         assert.equal((await first).status, 'failed');
-        assert.ok(['failed', 'completed'].includes(second.status));
+        assert.equal(second.diffSummary, '(no changes)');
         assert.equal(readFileSync(s.config, 'utf8'), s.before);
       } finally {
         s.done();

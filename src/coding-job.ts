@@ -4,6 +4,14 @@ import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
 import { killChild } from './kill-child.ts';
+import {
+  configEntries,
+  goodSharedConfig,
+  inTurn,
+  joinSharedConfig,
+  replaceAdminFile,
+  type SharedConfigJob,
+} from './shared-git-config.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -22,11 +30,12 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -446,20 +455,24 @@ function repositoryEnvFrom(
  * `repositoryGitEnv` itself makes git refuse any other ref write there.
  */
 export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return noCommondir(repoPath, repositoryGitEnv(repoPath, base));
+  const env = repositoryGitEnv(repoPath, base);
+  noCommondir(repoPath);
+  return env;
 }
 
 /** B-436-T05: `refWriteGitEnv` without waiting for git's config reads on the event loop. */
 export async function refWriteGitEnvAsync(repoPath: string, base?: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
-  return noCommondir(repoPath, await repositoryGitEnvAsync(repoPath, base));
+  const env = await repositoryGitEnvAsync(repoPath, base);
+  noCommondir(repoPath);
+  return env;
 }
 
-function noCommondir(repoPath: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  if (lstatSync(join(env.GIT_DIR!, 'commondir'), { throwIfNoEntry: false }))
+function noCommondir(repoPath: string): void {
+  const gitDir = repositoryOwnGitDir(repoPath);
+  if (lstatSync(join(gitDir, 'commondir'), { throwIfNoEntry: false }))
     throw new Error(
-      `${env.GIT_DIR} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
+      `${gitDir} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
     );
-  return env;
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
@@ -503,16 +516,20 @@ export function jobGitDirs(worktreePath: string): {
  */
 export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
   const { repoPath } = jobGitDirs(worktreePath);
-  const { PATH, HOME } = gitCommandEnv();
-  return jobEnvFrom(worktreePath, repositoryGitEnv(repoPath, { PATH, HOME }));
+  return jobEnvFrom(worktreePath, repositoryGitEnv(repoPath, jobBase()));
 }
 
 /** B-436-T05: `jobWorktreeGitEnv` without waiting for git's config reads on the event loop. */
 export async function jobWorktreeGitEnvAsync(worktreePath: string): Promise<NodeJS.ProcessEnv> {
   const { repoPath } = jobGitDirs(worktreePath);
-  const { PATH, HOME } = gitCommandEnv();
-  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, { PATH, HOME }));
+  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, jobBase()));
 }
+
+/** All that git about a job's worktree has of NERV's environment. */
+const jobBase = (): NodeJS.ProcessEnv => {
+  const { PATH, HOME } = gitCommandEnv();
+  return { PATH, HOME };
+};
 
 function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const { repoPath, admin } = jobGitDirs(worktreePath);
@@ -536,19 +553,93 @@ function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.Pr
   );
 }
 
+/** What a Git folder of NERV's own (`withOwnGitFolder`) has for itself, or git must not follow from the shared one. */
+const NOT_LINKED =
+  /^(?:config|config\.worktree|commondir|gitdir|index|hooks|worktrees|nerv-runs|[A-Z_]*HEAD|.*\.lock|.*\.nerv-.*)$/;
+
 /**
- * B-376: NERV never writes through a file in a Git folder of the job's, where the job may have left a link to a file
- * elsewhere: a new file of NERV's own (created exclusively) is renamed over the name, which replaces a link and
- * never follows it.
+ * F-239-T02: runs git for a job in a Git folder of NERV's own whose config is the good one (`goodSharedConfig`): another
+ * job can change the shared file at any moment, also between a check and git's read of it. All else in it (objects, refs,
+ * what a filter keeps there) is linked from the repository's folder, as git's own `git-new-workdir` did. The owner's own
+ * git file holds as ever, filters too; no hook runs, nor what git starts on its own (fsmonitor, maintenance).
+ * `worktree`: the job's, read with its registered index. `filters: false`: none runs, for a read that only names files.
  */
-function replaceAdminFile(admin: string, name: string, data: string | Buffer): void {
-  const own = join(admin, `${name}.nerv-${randomBytes(8).toString('hex')}`);
-  writeFileSync(own, data, { flag: 'wx' });
+async function withOwnGitFolder<T>(
+  repoPath: string,
+  options: { base?: NodeJS.ProcessEnv; worktree?: string; filters?: false; dataDir?: string | undefined },
+  use: (env: NodeJS.ProcessEnv) => Promise<T>,
+): Promise<T> {
+  const { GIT_COMMON_DIR: _c, ...repoEnv } = await repositoryGitEnvAsync(repoPath, options.base);
+  // No coding agent runs on Windows, and links need a right there that the owner may not have.
+  if (process.platform === 'win32') return use(options.worktree ? jobEnvFrom(options.worktree, repoEnv) : repoEnv);
+  const common = realpathSync.native(join(repoPath, '.git'));
+  const runs = join(common, 'nerv-runs');
+  mkdirSync(runs, { recursive: true });
+  if (!lstatSync(runs).isDirectory()) throw new Error(`${runs} is not a folder.`);
+  const own = mkdtempSync(join(runs, 'git-'));
   try {
-    renameSync(own, join(admin, name));
-  } catch (e) {
-    rmSync(own, { force: true });
-    throw e;
+    for (const name of readdirSync(common))
+      if (!NOT_LINKED.test(name)) symlinkSync(join(common, name), join(own, name));
+    const config = goodSharedConfig(common, options.dataDir);
+    writeFileSync(join(own, 'config'), config);
+    // An included file is named from the config's own folder.
+    if (/include/i.test(config.toString('latin1')))
+      for (const { key, value } of await configEntries(join(own, 'config')))
+        if (/^include(?:if\..*)?\.path$/is.test(key) && value && !isAbsolute(value) && !value.startsWith('~'))
+          await execFileAsync('git', [
+            ...['config', '--file', join(own, 'config'), '--fixed-value', '--replace-all'],
+            ...[key, join(common, value), value],
+          ]);
+    writeFileSync(join(own, 'HEAD'), 'ref: refs/heads/nerv-none\n');
+    let env: NodeJS.ProcessEnv = withGitConfig(
+      { ...repoEnv, GIT_DIR: own },
+      {
+        'core.hooksPath': '/dev/null',
+        'gc.auto': '0',
+        'maintenance.auto': 'false',
+        'submodule.recurse': 'false',
+        'fetch.recurseSubmodules': 'false',
+      },
+    );
+    if (options.worktree) {
+      const jobEnv = await jobWorktreeGitEnvAsync(options.worktree);
+      const head = await execFileAsync('git', ['rev-parse', '--verify', 'HEAD^{commit}'], {
+        cwd: options.worktree,
+        encoding: 'utf8',
+        env: jobEnv,
+      });
+      writeFileSync(join(own, 'HEAD'), head.stdout);
+      env = {
+        ...jobEnvFrom(options.worktree, env),
+        GIT_DIR: own,
+        GIT_INDEX_FILE: join(jobGitDirs(options.worktree).admin, 'index'),
+      };
+    }
+    if (options.filters === false) {
+      const { stdout } = await execFileAsync('git', ['config', '--list', '--name-only', '-z'], {
+        cwd: options.worktree ?? repoPath,
+        encoding: 'utf8',
+        env,
+      });
+      const names = stdout.split('\0').filter((key) => /^filter\./i.test(key));
+      const off = [...new Set(names.map((key) => key.slice(0, key.lastIndexOf('.'))))];
+      env = withGitConfig(
+        env,
+        Object.fromEntries(
+          off.flatMap((f) => [
+            ...['clean', 'smudge', 'process'].map((variable) => [`${f}.${variable}`, '']),
+            [`${f}.required`, 'false'],
+          ]),
+        ),
+      );
+    }
+    return await use(env);
+  } finally {
+    // What git or a filter made here for the first time (a log, a store) belongs to the repository.
+    for (const entry of readdirSync(own, { withFileTypes: true }))
+      if (entry.isDirectory() && !NOT_LINKED.test(entry.name) && !existsSync(join(common, entry.name)))
+        renameSync(join(own, entry.name), join(common, entry.name));
+    rmSync(own, { recursive: true, force: true });
   }
 }
 
@@ -1009,7 +1100,7 @@ export async function adoptJobCommits(worktreePath: string): Promise<string> {
   const lines = (...parts: string[]) => parts.filter(Boolean).join(' ');
   let note: string;
   try {
-    note = await takeJobCommits(worktreePath);
+    note = await withOwnGitFolder(jobGitDirs(worktreePath).repoPath, {}, (env) => takeJobCommits(worktreePath, env));
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     throw new Error(lines(why, await restoreJobHead(worktreePath), closedJobRun(worktreePath)));
@@ -1043,7 +1134,7 @@ async function restoreJobHead(worktreePath: string): Promise<string> {
   }
 }
 
-async function takeJobCommits(worktreePath: string): Promise<string> {
+async function takeJobCommits(worktreePath: string, gitEnv: NodeJS.ProcessEnv): Promise<string> {
   const { repoPath, admin, run: runDir, branch } = jobGitDirs(worktreePath);
   const folder = lstatSync(runDir, { throwIfNoEntry: false });
   if (!folder) {
@@ -1052,11 +1143,8 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
   }
   if (!folder.isDirectory()) throw new Error(`${runDir} is not a folder: NERV takes nothing from it.`);
   const own = join(runDir, 'objects');
-  const {
-    GIT_OBJECT_DIRECTORY: _o,
-    GIT_ALTERNATE_OBJECT_DIRECTORIES: _a,
-    ...repoEnv
-  } = await refWriteGitEnvAsync(repoPath);
+  noCommondir(repoPath);
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = gitEnv;
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
@@ -1181,7 +1269,7 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
   }
   const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
-  const note = await takeJobIndex(worktreePath, head);
+  const note = await takeJobIndex(worktreePath, head, repoEnv);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
@@ -1208,14 +1296,14 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
  * index is `head`'s, and the note returned says so. A small index can name far more than it holds (version 4 shortens
  * names), so the rebuilt one is measured before it is read; `head`'s own over the limit refuses the run's commits.
  */
-async function takeJobIndex(worktreePath: string, head: string): Promise<string> {
-  const { admin, run } = jobGitDirs(worktreePath);
+async function takeJobIndex(worktreePath: string, head: string, repoEnv: NodeJS.ProcessEnv): Promise<string> {
+  const { repoPath, admin, run } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-index-'));
   try {
     const index = join(scratch, 'index');
-    const env = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
+    const env = { ...repoEnv, GIT_INDEX_FILE: index };
     const git = async (...args: string[]) =>
-      (await execFileAsync('git', args, { cwd: worktreePath, env, timeout: ADOPT_TIMEOUT_MS })).stdout.trim();
+      (await execFileAsync('git', args, { cwd: repoPath, env, timeout: ADOPT_TIMEOUT_MS })).stdout.trim();
     const rebuild = async (tree: string) => {
       rmSync(index, { force: true });
       await git('read-tree', tree);
@@ -1647,23 +1735,6 @@ export function branchHead(worktreePath: string, branch: string): string {
   }).trim();
 }
 
-/** F-239-T02: by shared Git config, what it was when the first of the jobs that run now began, and those jobs. */
-const configWatches = new Map<string, { saved: Buffer; jobs: Set<{ changed: boolean }> }>();
-
-const turns = new Map<string, Promise<unknown>>();
-/** F-239-T02: what jobs of one repository do to its shared Git files, one after the other (`what`: which files). */
-function inTurn<T>(what: string, repoPath: string, fn: () => Promise<T>): Promise<T> {
-  const key = `${what}:${repoPath}`;
-  const mine = (turns.get(key) ?? Promise.resolve()).then(fn, fn);
-  const over = mine.then(
-    () => undefined,
-    () => undefined,
-  );
-  turns.set(key, over);
-  void over.then(() => turns.get(key) === over && turns.delete(key));
-  return mine;
-}
-
 /**
  * F-239-T02: the files a job has changed so far, committed or not, against the commit its branch left the default branch
  * at; none while its worktree is still being made. Read as NERV's other git about a job's worktree, and written nowhere.
@@ -1674,22 +1745,31 @@ export async function jobChangedFiles(repo: AllowedCodingRepo, jobId: string): P
   if (!existsSync(worktreePath)) return [];
   const start = await jobStartCommit(repoPath, `coding/${jobId}`, repo.defaultBranch);
   if (!start) throw new Error(`the start commit of ${jobId} cannot be read`);
-  const read = await worktreeGit(worktreePath);
-  const lists = [
-    await read('--no-optional-locks', 'diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', start),
-    await read('ls-files', '--others', '--exclude-standard', '-z'),
-  ];
-  return [...new Set(lists.flatMap((l) => l.split('\0')).filter(Boolean))];
+  return withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath, filters: false }, async (env) => {
+    const files = new Set<string>();
+    for (const args of [
+      ['--no-optional-locks', 'diff', NESTED_OUT, '--name-only', '--no-renames', '--no-ext-diff', '-z', start],
+      ['ls-files', '--others', '--exclude-standard', '-z'],
+    ]) {
+      const { stdout } = await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env });
+      for (const file of stdout.split('\0')) if (file) files.add(file);
+    }
+    return [...files];
+  });
 }
 
 async function summarizeWorktreeDiff(worktreePath: string): Promise<string> {
   try {
-    const run = await worktreeGit(worktreePath);
-    return (
-      [await run('diff', NESTED_OUT, '--stat'), await run('status', NESTED_OUT, '--short')]
-        .filter(Boolean)
-        .join('\n') || '(no changes)'
-    );
+    const { repoPath } = jobGitDirs(worktreePath);
+    return await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath }, async (env) => {
+      const run = async (...args: string[]) =>
+        (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+      return (
+        [await run('diff', NESTED_OUT, '--stat'), await run('status', NESTED_OUT, '--short')]
+          .filter(Boolean)
+          .join('\n') || '(no changes)'
+      );
+    });
   } catch (e) {
     // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
     return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
@@ -1854,24 +1934,20 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
  * B-436-T02: asynchronous child processes, so a fetch that waits on the network never holds the nervous event loop.
  */
-export async function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): Promise<string> {
+export async function freshDefaultRef(
+  repoPath: string,
+  defaultBranch: string,
+  timeoutMs?: number,
+  dataDir?: string,
+): Promise<string> {
   const bound = timeoutMs ? { timeout: timeoutMs } : {};
-  const remotes = (await execFileAsync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', ...bound })).stdout.split(
-    '\n',
-  );
-  if (!remotes.includes('origin')) return defaultBranch;
-  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
-    env: gitCommandEnv(),
-    ...bound,
+  return withOwnGitFolder(repoPath, { dataDir }, async (env) => {
+    const git = (...args: string[]) =>
+      execFileAsync('git', args, { cwd: resolve(repoPath), encoding: 'utf8', env, ...bound });
+    if (!(await git('remote')).stdout.split('\n').includes('origin')) return defaultBranch;
+    await git('fetch', '--quiet', 'origin', defaultBranch);
+    return `origin/${defaultBranch}`;
   });
-  return `origin/${defaultBranch}`;
-}
-
-/** B-383: git in a job's worktree after the agent ran, through the one job environment (`jobWorktreeGitEnv`). */
-async function worktreeGit(worktreePath: string): Promise<(...args: string[]) => Promise<string>> {
-  const env = await jobWorktreeGitEnvAsync(worktreePath);
-  return async (...args) =>
-    (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
 }
 
 /**
@@ -1929,7 +2005,7 @@ export interface JobWorkState {
  * leaves it (`adoptJobCommits`). Read as `commitOnJobTip` reads it, and written nowhere: the index and the new objects go
  * into a folder of NERV's own, deleted at the end.
  */
-export async function jobWorkState(worktreePath: string): Promise<JobWorkState> {
+export async function jobWorkState(worktreePath: string, dataDir?: string): Promise<JobWorkState> {
   const { repoPath, common, branch } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-state-'));
   try {
@@ -1957,7 +2033,14 @@ export async function jobWorkState(worktreePath: string): Promise<JobWorkState> 
     if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not at ${branch}`);
     await git('read-tree', tip);
-    await addJobFiles(worktreePath, env, ['-A']);
+    await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath, dataDir }, (own) => {
+      const { GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES } = env;
+      return addJobFiles(
+        worktreePath,
+        { ...own, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES },
+        ['-A'],
+      );
+    });
     return { head: tip, files: await git('write-tree') };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -1987,7 +2070,10 @@ export async function commitOnJobTip(
     const own = join(scratch, 'git');
     mkdirSync(own);
     writeFileSync(join(own, 'commondir'), `${common}\n`);
-    const repoEnv = { ...(await repositoryGitEnvAsync(repoPath)), GIT_DIR: own };
+    const repoEnv = withGitConfig(
+      { ...(await repositoryGitEnvAsync(repoPath)), GIT_DIR: own },
+      { 'core.hooksPath': '/dev/null' },
+    );
     const git = async (env: NodeJS.ProcessEnv, ...args: string[]) =>
       (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
     writeFileSync(
@@ -2006,7 +2092,9 @@ export async function commitOnJobTip(
     if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
     await git(jobEnv, 'read-tree', tip);
-    await stage((...args) => addJobFiles(worktreePath, jobEnv, args));
+    await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath }, async (env) => {
+      await stage((...args) => addJobFiles(worktreePath, { ...env, GIT_INDEX_FILE: index }, args));
+    });
     const tree = await git(jobEnv, 'write-tree');
     if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
@@ -2046,6 +2134,36 @@ export async function commitOnJobTip(
 }
 
 /**
+ * A job's new worktree on its own new branch, which pulls from nowhere: no key for it goes into the shared config. Git
+ * makes it empty, with no hook; its files come through `withOwnGitFolder`, so only the owner's own filters run on them.
+ */
+async function addJobWorktree(
+  repoPath: string,
+  worktreePath: string,
+  branch: string,
+  startRef: string,
+  shared: SharedConfigJob,
+): Promise<void> {
+  const git = async (...args: string[]) =>
+    execFileAsync('git', args, {
+      cwd: repoPath,
+      env: withGitConfig(await refWriteGitEnvAsync(repoPath), { 'core.hooksPath': '/dev/null' }),
+    });
+  await shared.inTurn(() =>
+    git('worktree', 'add', '--no-checkout', '--no-track', '-b', branch, worktreePath, startRef),
+  );
+  try {
+    await withOwnGitFolder(repoPath, { worktree: worktreePath }, (env) =>
+      execFileAsync('git', ['read-tree', '--reset', '-u', 'HEAD'], { cwd: worktreePath, env }),
+    );
+  } catch (e) {
+    // Without its files a later run would take them for deleted.
+    await shared.inTurn(() => git('worktree', 'remove', '--force', worktreePath)).catch(() => undefined);
+    throw e;
+  }
+}
+
+/**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
  * if cancelled (F-084-T02).
@@ -2060,6 +2178,8 @@ export async function runCodingJobInWorktree(
     onOutput?: (chunk: string) => void;
     onMessage?: (message: unknown) => void;
     route?: CodingRoute;
+    /** NERV's data folder: where the copy of the shared Git config is kept while jobs run (`joinSharedConfig`). */
+    dataDir?: string;
   } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
@@ -2094,22 +2214,33 @@ export async function runCodingJobInWorktree(
     };
   mkdirSync(worktreesDir, { recursive: true });
 
-  if (!existsSync(worktreePath)) {
-    // B-436-T02: the fetch and the checkout run off the nervous event loop.
-    // F-239-T02: two fetches would fail on each other's ref locks, two new branches on the config's. A fetch that hangs
-    // holds the next start of its repository for two minutes at most.
-    const startRef =
-      options.startRef ??
-      (await inTurn('fetch', repoPath, () => freshDefaultRef(repoPath, repo.defaultBranch, 2 * 60_000)));
-    await inTurn('config', repoPath, () =>
-      execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
-        env: gitCommandEnv(),
-      }),
-    );
+  // B-389: a Codex or OpenCode agent is not sandboxed like a Claude one and could plant a program in the repository's
+  // shared Git config (core.fsmonitor, gpg.program, …): it is put back before this job takes anything from it.
+  const shared = await joinSharedConfig(realpathSync.native(join(repoPath, '.git')), branch, options.dataDir);
+  let start: string | undefined;
+  let agentsMd: string | null;
+  try {
+    if (shared.putBack) {
+      console.error(shared.putBack);
+      options.onOutput?.(`${shared.putBack}\n`);
+    }
+    if (!existsSync(worktreePath)) {
+      // B-436-T02: the fetch and the checkout run off the nervous event loop.
+      // F-239-T02: two fetches would fail on each other's ref locks. A fetch that hangs holds the next start of its
+      // repository for two minutes at most.
+      const startRef =
+        options.startRef ??
+        (await inTurn('fetch', repoPath, () => freshDefaultRef(repoPath, repo.defaultBranch, 2 * 60_000)));
+      await addJobWorktree(repoPath, worktreePath, branch, startRef, shared);
+    }
+    // B-523-T01: the job's rules and procedure table are read from its start commit, before the agent runs.
+    start = await jobStartCommit(repoPath, branch, repo.defaultBranch);
+    agentsMd = start ? await committedFile(repoPath, start, 'AGENTS.md') : null;
+    await shared.began();
+  } catch (e) {
+    await shared.leave();
+    throw e;
   }
-  // B-523-T01: the job's rules and procedure table are read from its start commit, before the agent runs.
-  const start = await jobStartCommit(repoPath, branch, repo.defaultBranch);
-  const agentsMd = start ? await committedFile(repoPath, start, 'AGENTS.md') : null;
 
   const controller = new AbortController();
   const onAbort = () => controller.abort();
@@ -2117,112 +2248,6 @@ export async function runCodingJobInWorktree(
     if (options.signal.aborted) controller.abort();
     else options.signal.addEventListener('abort', onAbort, { once: true });
   }
-
-  // B-389: a Codex or OpenCode agent is not sandboxed like a Claude one and could plant a program in the repository's
-  // shared Git config (core.fsmonitor, gpg.program, …) that NERV's own git commands then run: it is put back first.
-  const sharedConfig = join(
-    resolve(
-      repoPath,
-      (
-        await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
-          encoding: 'utf8',
-          env: await repositoryGitEnvAsync(repoPath),
-        })
-      ).stdout.trim(),
-    ),
-    'config',
-  );
-  // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
-  // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
-  // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
-  type ConfigEntry = { key: string; value: string | undefined };
-  const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
-  const inScratch = async (config: Buffer, git: (file: string) => Promise<void>) => {
-    const file = join(configScratch, 'config');
-    writeFileSync(file, config);
-    await git(file);
-    return readFileSync(file);
-  };
-  const configEntries = async (config: Buffer): Promise<ConfigEntry[] | undefined> => {
-    let out = '';
-    try {
-      await inScratch(config, async (file) => {
-        out = (await execFileAsync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8' })).stdout;
-      });
-    } catch {
-      return undefined; // a config git cannot read is a change
-    }
-    return out
-      .split('\0')
-      .filter(Boolean)
-      .map((entry) => {
-        const at = entry.indexOf('\n');
-        return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
-      });
-  };
-  // B-432-T02: three branch keys steer a later plain `git push` or `git pull`, so the job's own write of them is its
-  // change: pushRemote on any branch (`git push -u` never writes it), remote and merge on the job's own branch (another
-  // process's `git push -u` writes them only for its own branch). Every other branch.* key stays ignored.
-  const isBranchKey = (e: ConfigEntry, own: string | null) => {
-    if (!e.key.toLowerCase().startsWith('branch.')) return false;
-    const rest = e.key.slice('branch.'.length);
-    const dot = rest.lastIndexOf('.');
-    if (dot < 0) return true;
-    const name = rest.slice(0, dot);
-    const variable = rest.slice(dot + 1).toLowerCase();
-    if (variable === 'pushremote') return false;
-    if ((variable === 'remote' || variable === 'merge') && name === own) return false;
-    return true;
-  };
-  // B-376: a config the job replaced with a link is replaced by renaming, never written through.
-  // `own`: the job's branch; null: whether anything but branch keys changed.
-  const putBack = async (saved: Buffer, own: string | null) => {
-    const savedEntries = await configEntries(saved);
-    const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e, own)));
-    const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
-    const now = isFile ? readFileSync(sharedConfig) : undefined;
-    if (now?.equals(saved)) return false;
-    const current = now && (await configEntries(now));
-    if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
-    // Put back the saved config, with the branch keys other processes added meanwhile.
-    const had = new Set(savedEntries?.filter((e) => isBranchKey(e, own)).map((e) => JSON.stringify(e)));
-    const added = (current ?? []).filter((e) => isBranchKey(e, own) && !had.has(JSON.stringify(e)));
-    replaceAdminFile(
-      dirname(sharedConfig),
-      'config',
-      added.length
-        ? await inScratch(saved, async (file) => {
-            for (const e of added)
-              await execFileAsync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true']);
-          })
-        : saved,
-    );
-    return true;
-  };
-  // F-239-T02: beside other jobs a change is not one job's for sure, so each job that ran meanwhile fails. A job that
-  // begins later first has it put back, so that it never saves, and at its end restores, what another one planted.
-  const watched = { changed: false };
-  const savedConfig = await inTurn('config', repoPath, async () => {
-    const watch = configWatches.get(sharedConfig);
-    if (watch && (await putBack(watch.saved, null))) for (const j of watch.jobs) j.changed = true;
-    const saved = readFileSync(sharedConfig);
-    if (watch) watch.jobs.add(watched);
-    else configWatches.set(sharedConfig, { saved, jobs: new Set([watched]) });
-    return saved;
-  });
-  const configChanged = () =>
-    inTurn('config', repoPath, async () => {
-      const watch = configWatches.get(sharedConfig)!;
-      const alone = watch.jobs.size === 1 && !watched.changed;
-      if (await putBack(watch.saved, null)) for (const j of watch.jobs) j.changed = true;
-      // Its own branch's keys are no other job's.
-      const mine = await putBack(savedConfig, branch);
-      if (watched.changed && !alone) configWords = CONFIG_CHANGED_BESIDE;
-      return watched.changed || mine;
-    });
-  const CONFIG_CHANGED_BESIDE =
-    "The repository's shared Git config was changed while this job ran beside another; NERV put it back and failed each job that ran meanwhile.";
-  let configWords = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
 
   // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
   let commitsRefused = false;
@@ -2256,7 +2281,8 @@ export async function runCodingJobInWorktree(
     try {
       out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
-      const first = (await configChanged()) ? withMessage(err, configWords) : err;
+      const changed = await shared.changed();
+      const first = changed ? withMessage(err, changed) : err;
       const why = await adopted();
       throw why ? withMessage(first, `${first instanceof Error ? first.message : String(first)}${why}`) : first;
     } finally {
@@ -2270,7 +2296,8 @@ export async function runCodingJobInWorktree(
       ...(out.usage ? { usage: out.usage } : {}),
       ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
     };
-    if (await configChanged())
+    const configWords = await shared.changed();
+    if (configWords)
       return {
         status: 'failed',
         repoId: repo.id,
@@ -2363,10 +2390,7 @@ export async function runCodingJobInWorktree(
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
-    rmSync(configScratch, { recursive: true, force: true });
-    const watch = configWatches.get(sharedConfig);
-    watch?.jobs.delete(watched);
-    if (!watch?.jobs.size) configWatches.delete(sharedConfig);
+    await shared.leave();
   }
 }
 
@@ -2417,7 +2441,7 @@ export async function runHarnessJobInWorktree(
   request: HarnessJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: HarnessJobRunner,
-  options: { signal?: AbortSignal; startRef?: string } = {},
+  options: { signal?: AbortSignal; startRef?: string; dataDir?: string } = {},
 ): Promise<HarnessJobResult> {
   const templateTag = assertPinnedTemplateTag(request.templateTag);
   const templateRepo = request.templateRepo.trim();

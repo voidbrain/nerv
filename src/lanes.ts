@@ -88,8 +88,9 @@ export async function stepSnapshot(
   repoPath: string,
   defaultBranch: string,
   steps: readonly string[],
+  dataDir?: string,
 ): Promise<{ commit: string; blobs: Record<string, Record<string, string | null>> }> {
-  const ref = await freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS);
+  const ref = await freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS, dataDir);
   const git = async (...a: string[]) =>
     (
       await promisify(execFile)('git', ['-C', repoPath, ...a], {

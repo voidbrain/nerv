@@ -1498,6 +1498,7 @@ try {
                 tokens: 0,
                 costUsd: 0,
               }),
+          { dataDir: home },
         );
         console.log(JSON.stringify(res, null, 2));
         break;
@@ -1516,6 +1517,7 @@ try {
             tokens: 0,
             costUsd: 0,
           }),
+          { dataDir: home },
         );
         const proposal = buildHarnessPushProposal(res, { baseBranch: 'main' });
         console.log(JSON.stringify({ result: res, proposal }, null, 2));

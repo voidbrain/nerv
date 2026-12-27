@@ -399,6 +399,7 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
+      dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
@@ -604,7 +605,7 @@ export class Store {
       const entry = repos.find((r) => r.id === repo);
       if (!entry) continue; // propose() names the repository that is not allowlisted
       const steps = parsed.filter((r) => r.repo === repo).map((r) => r.step);
-      const snap = await stepSnapshot(entry.localPath, entry.defaultBranch, steps);
+      const snap = await stepSnapshot(entry.localPath, entry.defaultBranch, steps, this.home);
       for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
     }
     const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
@@ -1851,7 +1852,7 @@ export class Store {
       const stepId = String(proposal.args.stepId ?? '');
       // A lane job's prompt is the step's own, as the owner approved it: the owner's note on the step is not added.
       if (repo && /^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) {
-        const snap = await stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
+        const snap = await stepSnapshot(repo.localPath, repo.defaultBranch, [stepId], this.home);
         return {
           ...proposal,
           args: { ...proposal.args, laneId: proposal.lane, startRef: snap.commit },

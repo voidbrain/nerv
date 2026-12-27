@@ -165,6 +165,8 @@ export interface CodingJobDeps {
   addOnlyFiles?: () => readonly string[];
   /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
   neighbourGh?: GhRun;
+  /** NERV's data folder, for what a job's start keeps there (`runCodingJobInWorktree`). */
+  dataDir?: string;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
@@ -389,7 +391,7 @@ export class CodingJobs {
     // Only a queue's first run has a row that its queue starts again.
     if (queued && input.runId !== input.jobId) return no('it had been started again after a package was installed');
     try {
-      const work = await jobWorkState(res.worktreePath);
+      const work = await jobWorkState(res.worktreePath, this.deps.dataDir);
       if (signal.aborted) return undefined;
       limits.record({
         agent: 'claude',
@@ -487,10 +489,12 @@ export class CodingJobs {
 
   /** B-614: the work is as the limited run left it; whoever changed it meanwhile decides how it goes on. */
   private async unchanged(repoId: string, jobId: string, resumes: JobResume): Promise<void> {
-    const now = await jobWorkState(codingJobWorktree(this.repoPath(repoId)!, jobId)).catch((e: unknown) => {
-      const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
-      throw new NotResumedError(`its work could not be compared (${why})`);
-    });
+    const now = await jobWorkState(codingJobWorktree(this.repoPath(repoId)!, jobId), this.deps.dataDir).catch(
+      (e: unknown) => {
+        const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+        throw new NotResumedError(`its work could not be compared (${why})`);
+      },
+    );
     if (now.head !== resumes.head) throw new NotResumedError('its branch has another commit than at the limit');
     if (now.files !== resumes.files) throw new NotResumedError('its files were changed since the limit');
   }
@@ -828,6 +832,7 @@ export class CodingJobs {
       },
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
+      ...(this.deps.dataDir ? { dataDir: this.deps.dataDir } : {}),
     };
     const run = this.routeFor(input.agent, input.model, controller.signal)
       .then(async (route) => {
