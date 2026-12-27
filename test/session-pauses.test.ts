@@ -143,6 +143,21 @@ describe('F-272-T04 the session reads the limits, then takes the pause', () => {
     assert.equal(wakeSession(pauses, [limit()], 'sess-0001', 'window-a', RESET + 60 * MIN).kind, 'weekly');
   });
 
+  it("the owner's answer covers the week, not the five hours", () => {
+    const pauses = new SessionPauses(openDb(':memory:'));
+    pauses.pause(base, RESET - MIN);
+    pauses.makeWeekly('sess-0001');
+    const newReset = RESET + 60 * MIN;
+    const over = limit({ say: 'stop', percent: 95, resetsAt: new Date(newReset).toISOString() });
+    const week = limit({ window: 'week', say: 'stop', percent: 93 });
+    const wake = (limits: SessionLimit[], ownerAnswered: boolean) =>
+      wakeSession(pauses, limits, 'sess-0001', 'window-a', RESET + 3 * MIN, { ownerAnswered });
+    assert.equal(wake([over, week], false).kind, 'weekly', 'no answer: it still waits for the owner');
+    assert.deepEqual(wake([over, week], true), { kind: 'moved', wakeAt: newReset + WAKE_AFTER_RESET_MS });
+    assert.equal(pauses.list()[0]!.status, 'waiting');
+    assert.equal(wake([limit(), week], true).kind, 'taken');
+  });
+
   it('does not go on when NERV does not answer', () => {
     const db = openDb(':memory:');
     const pauses = new SessionPauses(db);
@@ -257,6 +272,32 @@ describe('F-272-T04 the pause meets the store', () => {
       assert.equal(said.length, 1);
       assert.match(said[0]!, /sess-0001/);
       assert.equal(store.sessionLimits.list().length, 0);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('goes on with the pass and keeps its count when the inbox fails, and tells once it works', async () => {
+    const home = tempDir();
+    const store = new Store(join(home, 'nerv.db'), readScrolls(home), { home });
+    try {
+      store.sessionLimits.pauses.pause(base, RESET - MIN);
+      const said: string[] = [];
+      const pass = (now: number, fails: boolean) =>
+        runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+          owner: 'serve:test',
+          now,
+          notify: (message) => {
+            if (fails) throw new Error('the inbox is not writable');
+            said.push(message);
+            return `n${said.length}`;
+          },
+        });
+      const failing = RESET + 25 * MIN;
+      for (let t = RESET; t <= failing; t += MIN) await pass(t, true);
+      await pass(failing + MIN, false);
+      await pass(failing + 2 * MIN, false);
+      assert.equal(said.length, 1);
     } finally {
       store.close();
     }

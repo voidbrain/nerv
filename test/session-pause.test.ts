@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, chmodSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, chmodSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -178,6 +178,28 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       for (const secret of ['ghp_' + 'a'.repeat(36), 'github_pat_' + 'b'.repeat(30), 'API_KEY=' + 'c'.repeat(12)])
         assert.throws(() => pauseSession(input(home, store, { note: note({ next: `use ${secret}` }) })), /secret/);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('F-272-T04: refuses a session, folder or branch it cannot keep, before anything is written', () => {
+    const home = tempDir();
+    const store = open(home);
+    writeFileSync(join(home, 'config.json'), '{"kept":true}');
+    try {
+      for (const sessionId of ['../config', 'a/b', 'a\\b', '..', '', 'ab', 'x'.repeat(129)])
+        assert.throws(() => pauseSession(input(home, store, { sessionId })), /Invalid session ID/, sessionId);
+      assert.throws(() => pauseSession(input(home, store, { repoPath: 'work/example' })), /absolute/);
+      for (const branch of ['', '  ', 'b'.repeat(256)])
+        assert.throws(() => pauseSession(input(home, store, { branch })), /branch name/);
+      assert.throws(
+        () => pauseSession(input(home, store, { repoPath: '/work/example.worktrees/job-a' })),
+        /Not paused: the folder is a coding job’s worktree/,
+      );
+      assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), '{"kept":true}');
+      assert.equal(existsSync(join(home, 'handoffs')), false);
+      assert.equal(store.sessionLimits.pauses.list().length, 0);
     } finally {
       store.close();
     }
