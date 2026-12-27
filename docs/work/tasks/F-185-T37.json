@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "NERV closes a finished batch by itself: writes the report from its own data and runs the sweep, so the next batch freezes without a session",
   "goal": "NERV closes a finished batch by itself: writes the report from its own data and runs the sweep, so the next batch freezes without a session",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Evidence 2026-12-18: every batch end waited for an agent session to write 'queue N sweep' and 'queue N report' before the freeze gate let the next batch start (F-185-T05 asked NERV to add the closing itself; T13 built the proposal, T14 the freeze, nothing writes the closing). Queue 1 sat about 1 h after batches 45 and 47, Queues 2 and 3 about 20 min at 22:00 CET; at night with no session a queue stops after one batch. When every step of a batch is done or skipped, the supervisor writes the report itself from queue state (Landed: merged PRs; Failed: failed jobs with cause; Waiting on the owner: skip notes naming an owner action and open owner questions; Next batch: the freeze plan), applies sweepProposal for steps whose evidence is complete and records the sweep, naming the closeable steps (or 'sweep: nothing to close'), then the freeze runs. Split 2026-12-19 (review of #2027): opening the records-only sweep PR is F-185-T39, after the owner's decision in F-185-T38. A step needing judgement is listed under Waiting on the owner and does not hold the next batch. The agent-written report stays possible and replaces the automatic one if written first. Tests: a batch of done steps with merged PRs closes and the next freezes with no CLI call; a skipped owner step appears under Waiting on the owner; an open PR appears as in review; idempotent when an agent closed it first",
     "History: docs/design/F-185-T05.md (2026-12-11) planned it as \"NERV adds the closing sweep to every batch it freezes: the agent does it after its steps\", when one agent session ran a whole batch; F-185-T05 closed on that. F-185-T04 then ran one coding job per step, so no job is the batch's agent and nothing writes the closing; this step restores what F-185-T05 intended, now done by NERV itself",
@@ -12,7 +12,8 @@
     "2026-12-19 review of #2027 fixed on the PR: Waiting on the owner lists open owner questions of the batch's steps (acceptance naming an owner question with no 'Owner <date>' answer); a done step whose PR closed without merging is under Failed, not in review (carried over from #2026, with its skip-with-no-owner-action test); Next batch of NERV's own report names what the freeze did (the batch frozen and its steps, why nothing could start, or the freeze's error); a failed freeze is logged apart from a failed closing, with its error, and a freeze that found nothing or failed is asked again after 5 min, doubling up to 1 h, not every 60 s pass. Tests: test/queue-auto-close.test.ts (committed failing first). Not verified on the live service.",
     "2026-12-19 second review of #2027 fixed on the PR: the freeze wait ends at once when the pass's work graph shows a different set of startable steps (a step becomes startable, a PR lands), when the queue count rises and on Resume, so a queue whose freeze found nothing moves in the next pass. Waiting on the owner lists every unanswered owner question of a step: an 'Owner <date>' line answers only the nearest open question above it; a question is a line worded 'owner question', 'owner decides' or 'owner decision', or marked 🧑, and an ownerKind decision step with no question line and no answer is named. The check reads the text only. Each report section is capped (lines cut at 300 characters, then '… N more not shown') with room kept for Next batch, so the report stays under the store's 8000 characters and the batch always closes. Tests: test/queue-auto-close.test.ts (committed failing first). Not verified on the live service.",
     "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the automatic close and next freeze seen on the live service (its notes say not verified on the live service).",
-    "2026-12-26, verified on main, kept implemented. Left: On the live service, look at one finished batch: NERV wrote its report and sweep by itself and the next batch froze with no session."
+    "2026-12-26, verified on main, kept implemented. Left: On the live service, look at one finished batch: NERV wrote its report and sweep by itself and the next batch froze with no session.",
+    "2026-12-27, verified on main by a reader who did not build it, closed: src/queue-close.ts, QueueSupervisor.closeFinished, test/queue-auto-close.test.ts (17 tests). Seen on the live service (2575f86a2, read only) on 2026-12-27: NERV wrote the report and sweep of queue 2's batch 205 at 06:53:52 UTC and batch 206 froze five seconds later; the same for queue 1's batches 315 to 320. Batch 315 lists a skipped owner step under Waiting on the owner, batch 205 an open PR as in review."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

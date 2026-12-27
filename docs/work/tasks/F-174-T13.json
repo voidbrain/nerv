@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Coding page: the Files window, a folder tree and a read-only file window",
   "goal": "Coding page: the Files window, a folder tree and a read-only file window",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "Cut in three on 2026-12-24 (the coordinator's yes to the plan): this step shows; F-174-T66 opens a terminal or a project from the tree; F-174-T67 uploads into it",
@@ -18,7 +18,8 @@
     "Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"",
     "Bricks' tree and code view; browser test in English and Italian with axe",
     "2026-12-24: the test that Documents is searched last failed in CI now and then (#2546, #2628, #2650): a folder's files come in no fixed order on Linux, so the file could be among the first ten. It lies in a folder of its own now.",
-    "2026-12-26, verified on main, kept implemented. Left: The owner must answer the step's open question: may ~/.nerv-app be shown as its own read-only place in the Files window (it is not shown now)?"
+    "2026-12-26, verified on main, kept implemented. Left: The owner must answer the step's open question: may ~/.nerv-app be shown as its own read-only place in the Files window (it is not shown now)?",
+    "2026-12-27, verified on main by a reader who did not build it, closed: src/files.ts and test/files.test.ts (16 tests: places, hidden folders, Library, NERV's own folders, sign-in and key files, hard links, links, secrets hidden, a folder that never answers, who may ask); test/files-window.browser.mjs, run and looked at in English and Italian: tree at a third, file read-only with colours, empty and unreadable folders, both windows back after a reload, axe; test/terminals.test.ts: the saved places and a device removed meanwhile; test/terminal-drop.test.ts: Documents searched last. The open question about ~/.nerv-app moved word for word to F-174-T83; until its answer the folder is not shown."
   ],
   "dependsOn": [
     "F-174-T02"
@@ -67,8 +68,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Its share of the 6 h estimated for the whole step on 2026-12-14; the rest is F-174-T66 and F-174-T67. Not a measurement. Built 2026-12-24.",
-    "reviewed": "2026-12-24",
+    "basis": "Its share of the 6 h estimated for the whole step on 2026-12-14; the rest is F-174-T66 and F-174-T67. Not a measurement. Built 2026-12-24. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
