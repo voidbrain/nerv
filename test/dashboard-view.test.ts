@@ -7,6 +7,7 @@ import {
   healthGlance,
   keyed,
   mapStatus,
+  nextPick,
   readStream,
   sameValue,
   STREAM_BOUND,
@@ -154,4 +155,27 @@ test('B-300-T02: the stream reader unions the parts of every refresh in a chunk;
   for (const data of ['{"parts":["approvals","weather"]}', 'not json', '{"parts":"approvals"}', '[]', 'null'])
     assert.deepEqual(readStream('', event(data)).parts, [...DASHBOARD_PARTS], data);
   assert.deepEqual(readStream('', 'event: refresh\n\n').parts, [...DASHBOARD_PARTS], 'no data line');
+});
+
+test('F-130-T49: the page picks what runs and what was just sent; what the owner picks or lets go stays', () => {
+  const row = (id: string, over: Partial<FeedSortie> = {}) => toSortie(sortie({ id, ...over }));
+  const none = { id: null, by: 'page' } as const;
+  assert.deepEqual(nextPick(none, [row('a', { status: 'done' })]), none, 'nothing runs');
+  const a = nextPick(none, [row('b', { waiting: 1 }), row('a')]);
+  assert.deepEqual(a, { id: 'a', by: 'page' });
+  assert.deepEqual(nextPick(a, [row('b'), row('a')]), a, 'it stays while it runs');
+  assert.deepEqual(nextPick(a, [row('b'), row('a', { status: 'done' })]), { id: 'b', by: 'page' });
+  assert.deepEqual(nextPick(a, [row('a', { waiting: 1 })]), none, 'one that waits for the owner is let go');
+  const own = { id: 'c', by: 'owner' } as const;
+  const letGo = { id: null, by: 'owner' } as const;
+  for (const pick of [own, letGo]) assert.deepEqual(nextPick(pick, [row('a')]), pick);
+
+  // A request just sent: its sortie is the one that was not there, and not one that came from elsewhere.
+  const before = new Set(['a']);
+  const rows = [row('t', { origin: 'telegram' }), row('n', { status: 'done' }), row('a')];
+  for (const pick of [none, a, letGo, { id: 'z', by: 'sent' } as const])
+    assert.deepEqual(nextPick(pick, rows, before), { id: 'n', by: 'sent' });
+  assert.deepEqual(nextPick(own, rows, before), own, 'a sortie the owner picked is not taken away');
+  assert.deepEqual(nextPick({ id: 'n', by: 'sent' }, rows), { id: 'n', by: 'sent' }, 'it stays after its end');
+  assert.deepEqual(nextPick(letGo, [row('a')], before), letGo, 'not there yet');
 });
