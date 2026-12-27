@@ -150,8 +150,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             data: { items: [], files: filePaths, dragOperationsMask: 1 },
           });
         };
-        const noteText = `document.querySelector('[data-testid="fw-note"]')?.textContent.trim() ?? ''`;
-        const hintText = `document.querySelector('[data-testid="fw-drop-hint"]')?.textContent.trim() ?? ''`;
+        const noteText = `(document.querySelector('[data-testid="fw-note"]')?.textContent.trim() ?? '')`;
+        const hintText = `(document.querySelector('[data-testid="fw-drop-hint"]')?.textContent.trim() ?? '')`;
 
         await press('relay · due-days');
         await until(`!!${named('docs')}`, 10000);
@@ -206,13 +206,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Existing name asks before replacing; Keep keeps old bytes, Replace overwrites with new bytes.
         writeFileSync(noteV1, 'second version\n');
         await dropOnRow('docs', [noteV1]);
-        const replaceAsk = `document.querySelector('[data-testid="fw-replace"]')?.textContent.trim() ?? ''`;
+        const replaceAsk = `(document.querySelector('[data-testid="fw-replace"]')?.textContent.trim() ?? '')`;
         await until(`${replaceAsk} === ${JSON.stringify(words.replaceNote)}`, 10000);
         assert.equal(readFileSync(join(docsDir, 'note.txt'), 'utf8'), 'first version\n');
 
         // Axe and contrast while the replace question is open.
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('nerv-files-window')), { violations: [], undecided: [] });
+        const onTop = `${rows}.every((r) => {
+          const b = r.querySelector('.bx-ft-name').getBoundingClientRect();
+          return r.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+        })`;
+        assert.equal(await evaluate(onTop), true, 'nothing lies over the tree');
+        const floating = { 'bx-file-tree': 'its window floats over the page: checked above, and measured below' };
+        assert.deepEqual(await evaluate(axeRun('nerv-files-window', floating)), { violations: [], undecided: [] });
         assert.deepEqual(await evaluate(textContrast('nerv-files-window')), []);
 
         await evaluate(`document.querySelector('[data-testid="fw-replace-no"] button').click()`);
@@ -240,6 +246,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           selector: '[data-testid="fw-upload"] input[type="file"]',
         });
         assert.ok(inputNode.nodeId, 'hidden file input exists inside bx-file-button');
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="fw-upload"] input').getClientRects().length`),
+          0,
+          'only the button shows',
+        );
         await page('DOM.setFileInputFiles', { nodeId: inputNode.nodeId, files: [pickedFile] });
         await until(`${noteText} === ${JSON.stringify(words.uploadedPicked)}`, 10000);
         await until(`!!${named('picked.txt')}`, 10000);
