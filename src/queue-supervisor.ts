@@ -591,7 +591,12 @@ export class QueueSupervisor {
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
     this.weeks = new WeekNotices(deps.db);
-    this.sweeps = new Sweeps({ db: deps.db, repos: () => deps.repos(), sweep: deps.sweep });
+    this.sweeps = new Sweeps({
+      db: deps.db,
+      repos: () => deps.repos(),
+      sweep: deps.sweep,
+      now: () => deps.now?.() ?? new Date(),
+    });
   }
 
   /** F-272-T05: a subscription's week at 80%: one ordinary notice, held in quiet hours, said again if the inbox refused it. */

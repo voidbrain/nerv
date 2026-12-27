@@ -1,13 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { DateLanguage } from './dates.ts';
-import { SweepFailed } from './disk-guard.ts';
+import { notJudged, otherCopy, SweepFailed } from './disk-guard.ts';
 
-/** B-559-T02: an entry the sweep did not reach is said from this many nights in a row. */
+/** B-559-T02: an entry the sweep did not reach, or worktrees it could not judge, are said from this many nights in a row. */
 const UNREACHED_NIGHTS = 3;
 
 const WORDS = {
   en: {
-    failed: (repo: string, why: string) => `the worktree sweep of ${repo} failed (${why})`,
+    failed: (repo: string, why: string, branch: string) =>
+      `the worktree sweep of ${repo} failed (${why})${branch && `, with a copy of its tool that is not the one on origin/${branch}`}`,
     head: 'The clean-up of old work folders and leftovers needs a look.',
     refused: (repo: string, n: string, name: string) =>
       `${repo}: of the folders ${name}, ${n} could not be removed; the service log says why`,
@@ -15,9 +16,12 @@ const WORDS = {
       `${repo}: the folders ${name} were not reached for ${n} nights in a row`,
     unseen: (repo: string, why: string, name: string) =>
       `${repo}: the folders ${name} were not looked at${why && ` (${why})`}`,
+    unjudged: (repo: string, why: string) =>
+      `${repo}: for ${UNREACHED_NIGHTS} nights in a row some worktrees could not be judged, so they stay (${why})`,
   },
   it: {
-    failed: (repo: string, why: string) => `la pulizia dei worktree di ${repo} non è riuscita (${why})`,
+    failed: (repo: string, why: string, branch: string) =>
+      `la pulizia dei worktree di ${repo} non è riuscita (${why})${branch && `, con una copia dello strumento diversa da quella su origin/${branch}`}`,
     head: 'La pulizia delle vecchie cartelle di lavoro e dei residui va controllata.',
     refused: (repo: string, n: string, name: string) =>
       `${repo}: delle cartelle ${name}, ${n} non si sono potute eliminare; il perché è nel log del servizio`,
@@ -25,11 +29,16 @@ const WORDS = {
       `${repo}: le cartelle ${name} non sono state raggiunte per ${n} notti di fila`,
     unseen: (repo: string, why: string, name: string) =>
       `${repo}: le cartelle ${name} non sono state controllate${why && ` (${why})`}`,
+    unjudged: (repo: string, why: string) =>
+      `${repo}: per ${UNREACHED_NIGHTS} notti di fila non si è potuto dire se certi worktree servono ancora, quindi restano (${why})`,
   },
 };
 const sentence = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}.`;
 
-/** Something of a sweep that needs the owner: which folders (none for a failure), and how many or why. */
+/**
+ * Something of a sweep that needs the owner: which folders (for a failure, the branch whose copy of the tool is another
+ * one, or none), and how many or why.
+ */
 interface Trouble {
   kind: Exclude<keyof (typeof WORDS)['en'], 'head'>;
   name: string;
@@ -56,10 +65,11 @@ export class Sweeps {
     db: DatabaseSync;
     repos: () => readonly string[];
     sweep?: ((repo: string) => Promise<readonly string[] | void>) | undefined;
+    now: () => Date;
   };
   /** The repositories a sweep is running in now, with that sweep. */
   private readonly running = new Map<string, Promise<void>>();
-  private readonly failed = new Map<string, string>();
+  private readonly failed = new Map<string, { why: string; branch: string }>();
   constructor(deps: Sweeps['deps']) {
     this.deps = deps;
     // B-559-T02: what needs the owner, and whether it was said. In the database: the night's update restarts NERV before
@@ -67,6 +77,8 @@ export class Sweeps {
     deps.db.exec(
       'CREATE TABLE IF NOT EXISTS sweep_notices(repo TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, detail TEXT NOT NULL, said INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(repo, kind, name))',
     );
+    // The day from which every sweep of a repository found worktrees it could not judge.
+    deps.db.exec('CREATE TABLE IF NOT EXISTS sweep_unjudged(repo TEXT PRIMARY KEY, since INTEGER NOT NULL)');
   }
 
   /**
@@ -93,9 +105,10 @@ export class Sweeps {
         })
         .catch((error: unknown) => {
           const why = error instanceof Error ? error.message : String(error);
-          this.failed.set(repo, why);
+          const lines = error instanceof SweepFailed ? error.lines : [];
+          this.failed.set(repo, { why, branch: otherCopy(lines) ?? '' });
           console.error(`Worktree sweep of ${repo} failed: ${why}`);
-          this.ended(repo, error instanceof SweepFailed ? error.lines : []);
+          this.ended(repo, lines);
         })
         .finally(() => this.running.delete(repo));
       this.running.set(repo, run);
@@ -112,18 +125,34 @@ export class Sweeps {
     const { db } = this.deps;
     const failed = this.failed.get(repo);
     const now = lines.flatMap(troublesIn);
-    if (failed !== undefined) now.push({ kind: 'failed', name: '', detail: failed });
+    if (failed) now.push({ kind: 'failed', name: failed.branch, detail: failed.why });
+    now.push(...this.unjudged(repo, lines, !failed));
     if (now.length) for (const line of lines) console.error(`Worktree sweep of ${repo}: ${line}`);
     const keep = db.prepare(
       'INSERT INTO sweep_notices(repo, kind, name, detail) VALUES(?, ?, ?, ?) ON CONFLICT DO UPDATE SET detail=excluded.detail',
     );
     for (const t of now) keep.run(repo, t.kind, t.name, t.detail);
     // A sweep that failed says nothing of what it did not come to: what was wrong there stays.
-    if (failed === undefined)
+    if (!failed)
       for (const { kind, name } of db.prepare('SELECT kind, name FROM sweep_notices WHERE repo=?').all(repo))
         if (!now.some((t) => t.kind === kind && t.name === name))
           db.prepare('DELETE FROM sweep_notices WHERE repo=? AND kind=? AND name=?').run(repo, kind!, name!);
     return !now.length;
+  }
+
+  /** Worktrees that could not be judged some days in a row; a sweep that judged them all, to its end, ends the count. */
+  private unjudged(repo: string, lines: readonly string[], whole: boolean): Trouble[] {
+    const { db } = this.deps;
+    const why = lines.map(notJudged).find((w) => w !== undefined);
+    if (why === undefined) {
+      if (whole) db.prepare('DELETE FROM sweep_unjudged WHERE repo=?').run(repo);
+      return [];
+    }
+    const now = this.deps.now();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000;
+    db.prepare('INSERT INTO sweep_unjudged(repo, since) VALUES(?, ?) ON CONFLICT DO NOTHING').run(repo, today);
+    const { since } = db.prepare('SELECT since FROM sweep_unjudged WHERE repo=?').get(repo) as { since: number };
+    return today - since + 1 >= UNREACHED_NIGHTS ? [{ kind: 'unjudged', name: '', detail: why }] : [];
   }
 
   /** B-559-T02: one notice with what needs the owner and was not said yet, marked said now; none while a sweep runs. */
@@ -140,18 +169,18 @@ export class Sweeps {
     mark(1);
     const words = WORDS[language];
     const lines = rows.map(({ repo, kind, name, detail }) =>
-      kind === 'failed' ? sentence(words.failed(repo, detail)) : `${words[kind](repo, detail, name)}.`,
+      kind === 'failed' ? sentence(words.failed(repo, detail, name)) : `${words[kind](repo, detail, name)}.`,
     );
     return { message: [words.head, ...lines].join('\n'), undo: () => mark(0) };
   }
 
   /** Which repositories' last sweep failed and why, to end a queue's wait with; empty when none did. */
   why(language: DateLanguage): string {
-    return [...this.failed].map(([repo, why]) => `; ${WORDS[language].failed(repo, why)}`).join('');
+    return [...this.failed].map(([repo, f]) => `; ${WORDS[language].failed(repo, f.why, f.branch)}`).join('');
   }
   /** The same as sentences, to end a notice with: they count as said. */
   sentences(language: DateLanguage): string {
     this.deps.db.prepare("UPDATE sweep_notices SET said=1 WHERE kind='failed'").run();
-    return [...this.failed].map(([repo, why]) => ` ${sentence(WORDS[language].failed(repo, why))}`).join('');
+    return [...this.failed].map(([repo, f]) => ` ${sentence(WORDS[language].failed(repo, f.why, f.branch))}`).join('');
   }
 }
