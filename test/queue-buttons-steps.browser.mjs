@@ -86,6 +86,10 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await until(`!!${pick}`, 30000);
             await evaluate(`${pick}.click()`);
           };
+          const called = async (n) => {
+            for (const end = Date.now() + 5000; calls.length < n && Date.now() < end;)
+              await new Promise((done) => setTimeout(done, 50));
+          };
           const menu = async (n) => {
             await evaluate(
               `${card(n)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))`,
@@ -143,9 +147,12 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await evaluate(`${button('stop')}.click()`);
           await until(`!!${dialog}`);
           assert.ok((await evaluate(text(dialog))).includes(w.ask));
-          await evaluate(answer('no'));
+          // Escape answers no, and the panel stays.
+          for (const type of ['keyDown', 'keyUp'])
+            await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
           await until(`!${dialog}`);
           assert.equal(calls.length, 2, 'no is no');
+          assert.equal(await evaluate(`!!${row}`), true, 'the panel stays');
           await menu(1);
           await evaluate(choose(w.stop));
           await until(`!!${dialog}`);
@@ -164,14 +171,17 @@ for (const language of /** @type {const} */ (['en', 'it']))
           );
           await shot(page, `t04-card-stop-${language}`);
           await evaluate(answer('yes'));
-          await until(`!${dialog} && ${name(button('hold'))} === ${JSON.stringify(w.resume)} && !${button('stop')}`);
+          await until(`!${dialog}`);
+          await called(3);
           assert.deepEqual(calls.at(-1), [1, 'stop']);
 
           // A change NERV does not take, asked for from the menu with the panel closed: the panel opens and says so.
-          await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
-          await until(`!${row}`);
+          assert.equal(await evaluate(`!!${row}`), false);
           state.refuse = true;
-          await menu(1);
+          assert.deepEqual(
+            (await menu(1)).filter((i) => [w.pause, w.stop, w.resume].includes(i)),
+            [w.resume],
+          );
           await evaluate(choose(w.resume));
           await until(
             `${text(`document.querySelector('.wg-panel [data-testid="queue-failed"]')`)}.includes(${JSON.stringify(w.refused)})`,
@@ -193,17 +203,25 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await evaluate(choose(w.menu[1]));
           await until(`!!${dialog}`);
           assert.ok((await evaluate(text(dialog))).includes(w.ask));
+          await shot(page, `t04-river-stop-${language}`);
+          await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(
               axeRun('[data-testid="wg-river"] [data-testid="queue-stop"] dialog[open]', {
+                '.bx-dialog-heading': 'measured by textContrast below',
                 '.bx-dialog-body': 'measured by textContrast below',
               }),
             ),
             CLEAN,
           );
-          await shot(page, `t04-river-stop-${language}`);
+          assert.deepEqual(
+            await evaluate(textContrast('[data-testid="wg-river"] [data-testid="queue-stop"] dialog[open]')),
+            [],
+          );
+          // The dialog tells of its close a moment after it is gone: a press in between would be undone by it.
+          await evaluate(`${dialog}.addEventListener('close', () => (window.answeredNo = true), { once: true })`);
           await evaluate(answer('no'));
-          await until(`!${dialog}`);
+          await until(`!${dialog} && window.answeredNo`);
           assert.deepEqual(calls, []);
           assert.equal(await evaluate(`document.activeElement === ${more}`), true, 'the focus is back on the ⋯');
           await headMenu();

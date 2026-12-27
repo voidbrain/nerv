@@ -69,7 +69,7 @@ html [data-bx-theme][data-bx-mode] {
   --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
 }
 
-/* On purpose not as the map says. On the header line, whose background is the theme's: its text; a tip stands over the page. */
+/* On purpose not as the map says. On the header line, whose background is the theme's: its text; a tip and the agents panel stand over the page. */
 .ws-display,
 nerv-home .display {
   --bx-control-bg: transparent;
@@ -81,8 +81,10 @@ nerv-running-agents .agents {
   --bx-text: var(--bar-fg, var(--text));
   --bx-text-muted: var(--bar-fg, var(--text));
 }
-nerv-pause-all .bx-icon-button-tip {
+nerv-pause-all .bx-icon-button-tip,
+nerv-agents-panel {
   --bx-text: var(--text);
+  --bx-text-muted: var(--muted);
 }
 /* Surfaces: raised or sunken against what the part stands on. */
 :is(nerv-update-banner, nerv-base-offer, nerv-service-waiting, nerv-apps-page),

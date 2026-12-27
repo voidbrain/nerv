@@ -112,6 +112,7 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { runErrorText } from './queue-length.ts';
+import { QueueStop } from './queue-stop.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
@@ -236,6 +237,7 @@ interface ServedBatch extends ServedLane {
     PlanColumn,
     QueueForm,
     QueueMenu,
+    QueueStop,
     RunBlock,
   ],
   host: {
@@ -338,6 +340,7 @@ interface ServedBatch extends ServedLane {
       }
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <nerv-queue-menu [today]="today" (chosen)="queueAction($event)" />
+      <nerv-queue-stop (stopped)="control($event.queue, 'stop')" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
@@ -2318,6 +2321,7 @@ export class RiverView {
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
+  private readonly queueStop = viewChild(QueueStop);
   private readonly chat = inject(MisatoChat);
   /** F-185-T24: a right click on a queue's head opens what its ⋯ opens, where it was made. */
   protected queueHeadMenu(event: Event, x: number, y: number): void {
@@ -2378,6 +2382,7 @@ export class RiverView {
     else if (action === 'remove' && !this.queueNames().includes(queue))
       this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
+    else if (action === 'stop') this.queueStop()?.ask(n);
     else void this.control(n, action);
   }
   /** F-185-T44: saved, or the menu's dialog says why not. */
