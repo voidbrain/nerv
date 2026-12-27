@@ -107,6 +107,9 @@ for (const [language, words, month] of /** @type {const} */ ([
           }),
         );
       use(93);
+      // The 30 days are long: the button itself says until which day the queue goes on.
+      const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Rome' });
+      const presses = words.press.map((name) => (month ? `${name} until ${day.format(new Date(ends))}` : name));
       const goes = (/** @type {number} */ q) =>
         store.queues().grants.goesOn(q, provider, { percent: 93, until: ends, read }, new Date());
       Object.assign(store, {
@@ -186,21 +189,21 @@ for (const [language, words, month] of /** @type {const} */ ([
             }
           };
           await until(`${words.held}.test(${text('rv-window')})`, 15000);
-          assert.deepEqual(await evaluate(buttons), words.press);
+          assert.deepEqual(await evaluate(buttons), presses);
           await drawn('held');
-          await press(words.press[0]);
+          await press(presses[0]);
           await until(`${text('rv-window')}.includes(${JSON.stringify(words.on)})`, 15000);
           assert.match(await evaluate(text('rv-window')), words.heldOne, 'the other queue still waits');
           assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-window"]').length`), 1);
           assert.deepEqual([goes(1), goes(2)], [true, false]);
-          assert.deepEqual(await evaluate(buttons), [words.press[1], words.back]);
+          assert.deepEqual(await evaluate(buttons), [presses[1], words.back]);
           await drawn('goes-on');
           await press(words.back);
           await until(`${words.held}.test(${text('rv-window')})`, 15000);
           assert.deepEqual([goes(1), goes(2)], [false, false]);
           // The window renewed since the page read it: the press changes nothing, and the page says why.
           use(10);
-          await press(words.press[1]);
+          await press(presses[1]);
           await until(`${text('rv-window-refused')}.includes(${JSON.stringify(words.refused)})`, 10000);
           assert.deepEqual([goes(1), goes(2)], [false, false]);
           assert.deepEqual(store.ledger.pendingApprovals(), []);
