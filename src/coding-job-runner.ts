@@ -981,7 +981,11 @@ export class CodingJobs {
         // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
         const why = err instanceof Error ? err.message : String(err);
         console.error(`Coding job ${runId}: its end handling threw: ${why}`);
-        ended('failed', why, { state: 'failed', result: 'failed', detail: why });
+        try {
+          ended('failed', why, { state: 'failed', result: 'failed', detail: why });
+        } catch {
+          // NERV stopped and its database is closed: the next start settles the receipt (EvaJobs.recover).
+        }
         if (!reported) end({ error: why });
         return undefined;
       });
