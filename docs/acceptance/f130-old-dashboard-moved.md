@@ -14,7 +14,6 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 
 | What | Step |
 |---|---|
-| The page picks the running request by itself, and the one you just sent; on `/full` you click it | F-130-T49 |
 | Under Eva: the words of the LIVE line, Comms as one line each with portraits, a sortie's channel and cost | B-405-T03 |
 | The Mac menu's approvals entry, `nerv launch` and `nerv open dashboard` still open the old page; so does the app installed from it | F-130-T13, only after your yes |
 
@@ -52,7 +51,7 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 | Filters, search in all history, Load older sorties, status, number of actions, why; a second click lets a sortie go | There | [picture](../design/F-130-T35/sorties.png) |
 | The / key to the search, Esc to empty it | There | [picture](../design/F-130-T35/sorties.png) |
 | Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | There (F-130-T42). Comms and Lilith say when the search filters them | [picture](../design/F-130-T35/sorties.png) |
-| The running sortie is picked by itself, and so is the one of a request just sent | Step: F-130-T49. On the new page a click picks it | — |
+| The running sortie is picked by itself, and so is the one of a request just sent | There (F-130-T49). One you picked is not taken away; the page neither jumps nor replays for its own pick | — |
 | Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known | — |
 | Sephirot, the MAGI at its heart, times, the way a picked sortie took, played stage by stage | There (F-130-T07) | [picture](../design/F-130-T35/flow.png) |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There | [picture](../design/F-130-T35/plan.png) |

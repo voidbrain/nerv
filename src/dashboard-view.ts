@@ -66,6 +66,27 @@ export interface SortieRow {
   reply?: string;
 }
 
+/** F-130-T49: the sortie the flow and the plan show, and who picked it: the page itself, a request just sent, or the owner. */
+export interface SortiePick {
+  readonly id: string | null;
+  readonly by: 'page' | 'sent' | 'owner';
+}
+
+/**
+ * F-130-T49 (live.js poll; owner 2026-11-05: by default the dashboard shows the real state): with nothing picked, the
+ * sortie that runs, let go when it no longer does. After a request goes out (`before`: the sorties there were), its new
+ * sortie. What the owner picked stays; what he let go stays so until the next request.
+ */
+export function nextPick(pick: SortiePick, sorties: readonly SortieRow[], before?: ReadonlySet<string>): SortiePick {
+  if (before && !(pick.by === 'owner' && pick.id)) {
+    const sent = sorties.find((s) => !before.has(s.realId) && !s.origin);
+    if (sent) return { id: sent.realId, by: 'sent' };
+  }
+  const active = sorties.filter((s) => s.status === 'active');
+  if (pick.by !== 'page' || active.some((s) => s.realId === pick.id)) return pick;
+  return { id: active[0]?.realId ?? null, by: 'page' };
+}
+
 export interface ApprovalRow {
   id: string;
   sortie: string;

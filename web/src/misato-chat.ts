@@ -72,6 +72,8 @@ export class MisatoChat {
   );
   /** The last answer Misato or Maya gave in this tab, for Read replies aloud. */
   readonly answered = signal<{ text: string } | null>(null);
+  /** F-130-T49: counts the requests sent to Misato (no slash command): the full dashboard then shows the new sortie. */
+  readonly sent = signal(0);
   /** The messages kept by the service could not be read: the chat says so and offers to try again. */
   readonly unread = signal(false);
   private seq = 0;
@@ -117,6 +119,7 @@ export class MisatoChat {
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
     this.waiting.update((w) => [...w, conversation]);
+    if (!isCommand(message)) this.sent.update((n) => n + 1);
     const requestId = crypto.randomUUID();
     let settled = false;
     // As live.js: a request still unanswered shortly after it went says how many requests wait ahead of it.

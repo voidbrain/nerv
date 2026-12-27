@@ -307,7 +307,8 @@ export const messages = {
     movePush: 'Notifiche push',
     moveSorties: 'Sortite e dettaglio del piano',
     moveNext: 'In arrivo, modelli e budget',
-    moveDetails: 'Modifica dei promemoria, modelli caricati e altri dettagli',
+    moveDetails:
+      'Con Eva: Comms su una riga per messaggio, la riga LIVE per intero, il canale e il costo di una sortita',
     notSignedIn: 'Accesso non eseguito',
     feedConnected: 'Connesso',
     feedLive: 'in diretta',
@@ -2550,7 +2551,7 @@ export const messages = {
     movePush: 'Push',
     moveSorties: 'Sorties and plan detail',
     moveNext: 'Coming up, models and budget',
-    moveDetails: 'Editing reminders, loaded models and other details',
+    moveDetails: 'Under Eva: Comms with one line for each message, the whole LIVE line, a sortie’s channel and cost',
     notSignedIn: 'Not signed in',
     feedConnected: 'Connected',
     feedLive: 'live',

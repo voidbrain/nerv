@@ -81,7 +81,8 @@ for (const [language, theme, mode, width] of LOOKS)
           await new Promise((done) => setTimeout(done, 600));
           assert.equal(await evaluate(places), stood, 'the page and the focus stay where they are');
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('nerv-dashboard')), { violations: [], undecided: [] });
+          // What axe cannot decide on the tree's drawn boxes is measured in test/sortie-flow.browser.mjs.
+          assert.deepEqual((await evaluate(axeRun('nerv-dashboard'))).violations, []);
           assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'no sideways scroll');
           store.ledger.close(first, 'done');
           await until(`${picked} === '' && ${flow} === ''`, 15000);

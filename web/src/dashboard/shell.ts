@@ -41,7 +41,7 @@ import { ComingUp } from '../coming-up-panel.ts';
 import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
-import { shortId } from '../../../src/dashboard-view.ts';
+import { nextPick, sameValue, shortId, type SortiePick } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { SshHostsPanel } from '../ssh-hosts-panel.ts';
@@ -323,12 +323,12 @@ function wideScreen() {
         <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
-              <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
+              <nerv-sorties-panel #sortiesPanel [selected]="picked()" (selectedChange)="choose($event)" />
               <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
           <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
-            <nerv-sortie-flow [sortie]="picked()" />
+            <nerv-sortie-flow [sortie]="picked()" [quiet]="pick().by !== 'owner'" />
             <nerv-sortie-detail [sortie]="picked()" />
             <div class="later">
               <nerv-coming-up />
@@ -347,7 +347,7 @@ function wideScreen() {
             <nerv-comms-panel [sortie]="picked()" [find]="sortiesPanel.q()" />
           </div>
           <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
-            <nerv-away-panel [(selected)]="picked" />
+            <nerv-away-panel [selected]="picked()" (selectedChange)="choose($event)" />
             <nerv-health-panel />
             <nerv-settings-panel />
             <nerv-push-panel />
@@ -721,7 +721,10 @@ export class DashboardShell {
   }
   private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
-  protected readonly picked = signal<string | null>(null);
+  protected readonly pick = signal<SortiePick>({ id: null, by: 'page' }, { equal: sameValue });
+  protected readonly picked = computed(() => this.pick().id);
+  /** F-130-T49: the sorties there were when a request went out, until its own is there. */
+  private before: ReadonlySet<string> | undefined;
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
@@ -765,9 +768,20 @@ export class DashboardShell {
                 ? t.appsBrand
                 : t.dashBrand,
       );
-      const sortie = this.picked();
+      // Only what the owner picked: a message must not be about a sortie that the page shows by itself.
+      const sortie = this.pick().by === 'owner' && this.picked();
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');
+    });
+    const sent = chat.sent();
+    effect(() => {
+      if (chat.sent() > sent) this.before = new Set(untracked(this.feed.sorties).map((s) => s.realId));
+    });
+    effect(() => {
+      const pick = untracked(this.pick);
+      const next = nextPick(pick, this.feed.sorties(), this.before);
+      if (next !== pick && next.by === 'sent') this.before = undefined;
+      this.pick.set(next);
     });
     effect(() => {
       const signedIn = !!this.session.token();
@@ -783,6 +797,11 @@ export class DashboardShell {
         first.destroy();
       });
     }
+  }
+
+  /** The owner picks a sortie, or lets it go with a second click. */
+  protected choose(id: string | null): void {
+    this.pick.set({ id, by: 'owner' });
   }
 
   /** The router scrolls the page to a link's panel, not the part of it that scrolls. */
