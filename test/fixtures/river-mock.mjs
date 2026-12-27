@@ -56,14 +56,15 @@ export const GATE = `(() => {
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]> }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[] }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
  *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
  *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
  *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id);
- *   F-238-T11: `dependsOn` (what a step still needs, by its id).
+ *   F-238-T11: `dependsOn` (what a step still needs, by its id); F-181-T15: `nightRun` (the steps, by number, that run
+ *   at night).
  */
 export async function riverMock({
   language,
@@ -81,6 +82,7 @@ export async function riverMock({
   landingRead,
   openPrs = {},
   dependsOn = {},
+  nightRun = [],
 }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
@@ -98,7 +100,7 @@ export async function riverMock({
     areas: ['core'],
     area: 'core',
     remainingHours: 1,
-    category: n === 12 ? 'docs' : n === 6 ? null : 'code',
+    category: nightRun.includes(n) ? 'night-run' : n === 12 ? 'docs' : n === 6 ? null : 'code',
     dependsOn: [],
     placement: n,
     source: { file: `docs/work/tasks/${id(n)}.json`, url: null },

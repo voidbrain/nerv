@@ -166,6 +166,69 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   });
 }
 
+// F-238-T02: with the train on the River, the landing line opens the train's own panel in the column, not GitHub.
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the batch panel opens its train's panel (${language})`, { timeout: 180000 }, async () => {
+    const w = WORDS[language];
+    const trains = (/** @type {(min: number) => string} */ at) => [
+      {
+        repo: 'alpha',
+        number: 78,
+        members: [81],
+        checks: 'pending',
+        failed: [],
+        landed: false,
+        mergedAt: null,
+        startedAt: at(5),
+        prs: [{ number: 81, title: 'Invented PR', checks: 'passed', merged: false }],
+      },
+    ];
+    const fixture = await riverMock({ language, clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13], trains });
+    const b2 = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q2-b1"]')`;
+    const panel = `document.querySelector('[data-testid="rv-landing"]')`;
+    const train = `document.querySelector('[data-testid="rv-train-panel"]')`;
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await fixture.open(b);
+        await evaluate(AXE_SOURCE);
+        for (const width of [1440, 390]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+          if (width < 600) {
+            const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === 'Q-02')`;
+            await until(`!!${tab}`, 10000);
+            await evaluate(`${tab}.click()`);
+          }
+          await until(`(${b2}?.querySelector('.bx-bb-note')?.textContent ?? '').includes('#78')`, 15000);
+          await evaluate(`${b2}.querySelector('button.bx-bb').click()`);
+          const open = `${panel}?.querySelector('button')`;
+          await until(`!!${open}`, 5000);
+          assert.equal(await evaluate(`${open}.textContent.trim()`), w.train);
+          assert.equal(await evaluate(`!!${panel}.querySelector('a')`), false, 'no link to GitHub beside it');
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+            { violations: [], undecided: [] },
+            `axe at ${width}`,
+          );
+          await evaluate(`${open}.click()`);
+          await until(`!!${train} && !${panel}`, 5000);
+          assert.match(await evaluate(`${train}.textContent`), /#78[^]*#81/, 'the train and its PRs');
+          await until(`${train}.contains(document.activeElement)`, 5000);
+          await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+          await until(`!${train} && document.activeElement !== document.body`, 5000);
+        }
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}
+
 // Review of #1885: the status comes from what was read. With the step landings not served, the batch keeps its
 // Finished and says nothing about its PRs: an unread PR never makes it wait.
 test('a batch whose landings cannot be read keeps Finished', { timeout: 180000 }, async () => {
