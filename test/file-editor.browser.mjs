@@ -248,7 +248,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate('history.forward()');
         await until(`location.pathname === '/coding'`, 20000);
         await press('tm-files');
-        await pick('relay · job-a1');
         await pick('a.md');
         await press('fv-edit');
         await press('fv-job-yes');
