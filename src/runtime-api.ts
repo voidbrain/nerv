@@ -31,6 +31,7 @@ import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
+import type { ChatHistoryApi } from './older-messages.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
@@ -234,7 +235,7 @@ export interface OwnerAction {
 
 export type ActReply = ActResult & { casperError?: string };
 
-export interface StoreApi {
+export interface StoreApi extends ChatHistoryApi {
   /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
@@ -514,8 +515,6 @@ export interface StoreApi {
   chat?(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply>;
   /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
   handsFree?(message: string, conversation?: string): boolean;
-  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
-  chatHistory?(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];

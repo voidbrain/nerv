@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, Injector, input, signal, untracked } from '@angular/core';
 import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker } from '../../src/comms-view.ts';
@@ -14,10 +14,12 @@ import {
 } from '../../src/comms-trace.ts';
 import { TRACE_KEEP } from '../../src/trace-event.ts';
 import { shortId } from '../../src/dashboard-view.ts';
+import { saidAt, saidFrom } from '../../src/older-messages.ts';
 import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
+import { showOlder } from './older-scroll.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
 
@@ -42,19 +44,31 @@ import { Panel } from './ui.ts';
             {{ label(f) }}
           </button>
         }
+        @if (chat.more()) {
+          <button type="button" class="cm-btn cm-older" data-testid="cm-older" (click)="older()">{{ t().cmOlder }}</button>
+        }
       </div>
+      @if (chat.unread()) {
+        <p class="meta" role="status" data-testid="cm-unread">
+          {{ t().wcUnread }}
+          <button type="button" class="fresh" (click)="chat.older()">{{ t().smTryAgain }}</button>
+        </p>
+      }
       @if (find().trim()) {
         <p class="meta" data-testid="cm-find">{{ found() }}</p>
       }
       <bx-message-log [label]="t().cmTitle" data-testid="cm-log">
         @for (m of lines(); track m.key) {
+          @if (memory()?.at === $index) {
+            <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
+          }
           <bx-message
             [who]="name(m.who)"
             [own]="m.who === 'you'"
             [tone]="m.tone"
             [time]="clock(m.at)"
             [datetime]="iso(m.at)"
-            [context]="m.sortie"
+            [context]="where(m)"
             [attr.data-who]="m.who"
             [attr.data-sortie]="m.sortie || null"
             >{{ m.text }}
@@ -69,6 +83,9 @@ import { Panel } from './ui.ts';
           @if (!find().trim()) {
             <p class="meta">{{ empty() }}</p>
           }
+        }
+        @if (memory()?.at === lines().length) {
+          <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
         }
       </bx-message-log>
       <bx-composer
@@ -128,6 +145,9 @@ import { Panel } from './ui.ts';
     .cm-btn:focus-visible {
       border-color: var(--accent);
     }
+    .cm-older {
+      margin-inline-start: auto;
+    }
     bx-surface {
       display: block;
       margin-top: 4px;
@@ -151,6 +171,8 @@ import { Panel } from './ui.ts';
   `,
 })
 export class CommsPanel {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly session = inject(Session);
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
@@ -165,19 +187,36 @@ export class CommsPanel {
   protected readonly filters = TRACE_FILTERS;
   protected readonly filter = signal<TraceFilter>('all');
   protected readonly chat = inject(MisatoChat);
-  // The lines kept from before a reload are in the trace already.
   private readonly all = computed<readonly (TraceLine & Partial<Said>)[]>(() =>
     [...traceLines(this.feed.trace(), this.lang()), ...this.chat.said().filter((l) => !l.kept)]
       .sort((a, b) => a.at - b.at)
       .slice(-TRACE_KEEP),
   );
-  protected readonly lines = computed(() =>
-    filterTrace(
-      this.all().filter((l) => hasWords(`${l.sortie} ${l.text}`, this.find())),
-      this.filter(),
-      this.sortie() ? shortId(this.sortie()!) : '',
-    ),
-  );
+  /** F-250-T03: what was read back, without what the trace or this tab's own lines show already. */
+  private readonly kept = computed(() => {
+    const shown = new Set(this.all().map((l) => l.key));
+    const answered = new Set(this.chat.said().flatMap((l) => (l.kept ? [] : (l.exchange ?? []))));
+    return this.chat.said().filter((l) => l.kept && !shown.has(l.key) && !answered.has(l.exchange ?? ''));
+  });
+  protected readonly lines = computed(() => {
+    const some = (lines: readonly (TraceLine & Partial<Said>)[], shown?: number) =>
+      filterTrace(
+        lines.filter((l) => hasWords(`${l.sortie} ${l.text}`, this.find())),
+        this.filter(),
+        this.sortie() ? shortId(this.sortie()!) : '',
+        shown,
+      );
+    // The trace has lines of other channels too: what was read back knows from where.
+    const from = new Map(this.chat.said().flatMap((l) => (l.kept && l.from ? [[l.exchange, l.from] as const] : [])));
+    return [...some(this.kept(), Infinity), ...some(this.all())]
+      .sort((a, b) => a.at - b.at)
+      .map((l) => {
+        // Every line of a request belongs to its exchange, so the line about her memory never stands inside one.
+        const exchange = l.exchange ?? (l.sortie ? l.key.split(':')[0] : undefined);
+        return { ...l, exchange, from: l.chat ? from.get(exchange) : undefined };
+      });
+  });
+  protected readonly memory = computed(() => (this.find().trim() ? null : this.chat.memory(this.lines())));
   protected readonly found = computed(() => searchNote(this.find(), this.lines().length, this.lang()));
   protected readonly empty = computed(() => traceEmpty(this.filter(), this.lang()));
 
@@ -203,7 +242,15 @@ export class CommsPanel {
   }
 
   protected clock(at: number): string {
-    return new Date(at).toTimeString().slice(0, 8);
+    return saidAt(at, this.lang(), Date.now(), true);
+  }
+
+  protected where(m: TraceLine & Partial<Said>): string {
+    return [m.sortie, saidFrom(m.from, this.lang())].filter(Boolean).join(' · ');
+  }
+
+  protected older(): void {
+    void showOlder(this.host, this.injector, () => this.chat.older());
   }
 
   protected iso(at: number): string {

@@ -455,8 +455,10 @@ test(
     homeService(async ({ store, origin, code }) => {
       const { items } = store.lists.addItems('shopping', ['Milk']);
       const { toChecklistSurface } = await import('../src/lists.ts');
-      store.chat = async (/** @type {string} */ message) => {
+      store.chat = async (/** @type {string} */ message, /** @type {string} */ conversation) => {
         const sortieId = store.ledger.openSortie('misato', message, 'trusted');
+        // Recorded as the service does, so that the chat knows Misato still sees it.
+        store.ledger.note(sortieId, 'misato.request', { text: message, conversation });
         const view = store.lists.show('shopping');
         store.ledger.note(sortieId, 'misato.step', {
           step: {
@@ -469,6 +471,10 @@ test(
         store.ledger.reply(sortieId, 'Here is your list.');
         return { sortieId, reply: 'Here is your list.', steps: [], waiting: [] };
       };
+      store.chatHistory = async (/** @type {string} */ conversation) =>
+        store.ledger
+          .conversation(conversation)
+          .map(({ request, source }) => ({ request, ...(source ? { sortieId: source } : {}) }));
       await browser(async ({ page, evaluate, until, errors }) => {
         await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
         await until(`!!${card('nerv-home-chat bx-composer input')}`, 30000);

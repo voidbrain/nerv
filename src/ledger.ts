@@ -892,7 +892,7 @@ export class Ledger {
       throw new Error('Invalid conversation.');
     const rows = this.db
       .prepare(
-        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND json_extract(payload,'$.conversation')=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
+        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
       )
       .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
     const hidden = this.db.prepare(

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "F-250-T03",
+  "parent": "F-250",
+  "title": "Older messages in the chat with Misato can be read back on every new page",
+  "goal": "The owner reads back everything said with Misato, from any channel, on Home, /full and in the floating chat",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-27: \"why in misato chat (old dashboard, dunno if new too) i cannot see more than 1h?\" The cause: the page shows only what Misato still sees (ledger.conversation: the last 3 exchanges of the last 30 minutes), and Comms the traces of the five newest sorties. Nothing is lost: it is all in the ledger",
+    "Misato's chat, Home's chat and Comms start with the last messages whatever their age, and a button Older messages loads the earlier ones page by page, with their day and time, from every conversation and channel; a line from elsewhere says from where (Telegram, terminal, another base, another chat); what the reader sees stays where it is",
+    "What Misato sees does not change (F-250-T02 is about that): one line in plain words marks where her memory of this conversation begins, or that she sees none of it",
+    "A read-only route with a cursor and a bounded page, the same sign-in as the chat; what is hidden in the ledger (B-598) stays hidden; an index if the query needs one, measured on an invented ledger of 100,000 events",
+    "The old page gets nothing new",
+    "Failing first: tests across the ledger, the service and the page; Italian and English, both looks, light and dark, 390 px, axe clean",
+    "2026-12-27, built: GET /api/chat/history (misato.older), 40 lines or 32 KB a page with a cursor, the owner's access only, a conversation's id never sent; on an invented ledger of 100,000 events the newest page takes 0.5 ms by the index that is there (events_kind_sequence), so no new one. Home's chat, the floating chat and Comms start with the last messages and have Older messages; after a press the log shows what came. Which device a page was open on is not recorded, so Mosaico, the phone and a browser read 'another chat'. test/older-messages.test.ts and test/older-messages.browser.mjs, failing first (en/it, Simple/Eva, light/dark, 1440/390 px, axe)"
+  ],
+  "dependsOn": [
+    "F-250-T01"
+  ],
+  "resources": [
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-250.md",
+    "docs/work/tasks/F-250-T03.json",
+    "src/comms-view.ts",
+    "src/conversation-reads.ts",
+    "src/ledger.ts",
+    "src/nervous-process.ts",
+    "src/process-client.ts",
+    "src/rpc-schemas.ts",
+    "src/rpc.ts",
+    "src/runtime-api.ts",
+    "src/runtime.ts",
+    "src/server-routes-chat.ts",
+    "src/server.ts",
+    "test/home-page.browser.mjs",
+    "test/misato-follows.browser.mjs",
+    "test/older-messages.browser.mjs",
+    "test/older-messages.test.ts",
+    "web/src/comms-panel.ts",
+    "web/src/home-chat.ts",
+    "web/src/i18n.ts",
+    "web/src/misato-chat.ts",
+    "web/src/older-scroll.ts",
+    "web/src/workshop-chat.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2886,
+      "note": "implementation"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
