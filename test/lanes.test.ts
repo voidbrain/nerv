@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Store } from '../src/store.ts';
 import { Lanes, LANE_MAX_MS, laneNotice } from '../src/lanes.ts';
+import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { LaneStarter } from '../src/lane-starter.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, SDK_MODELS, type SdkQuery } from '../src/claude-sdk-runner.ts';
@@ -101,7 +102,7 @@ const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
 
 function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-lanes-'));
-  const alpha = repoWith(root, 'alpha', ['F-001-T01', 'F-001-T02', 'F-001-T03']);
+  const alpha = repoWith(root, 'alpha', ['F-001-T01', 'F-001-T02', 'F-001-T03', 'F-003-T01']);
   const beta = repoWith(root, 'beta', ['F-002-T01']);
   const home = join(root, 'home');
   mkdirSync(home);
@@ -152,6 +153,7 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
       });
     },
     onEnded: (end) => store.laneJobEnded(end),
+    jobsPerRepo: () => store.jobsPerRepo(),
     notify: (m) => inbox.push(m),
   });
   store.codingJobs = jobs;
@@ -540,7 +542,74 @@ describe('F-223-T03: an active lane covers its own next starts and nothing else'
     }
   });
 
-  it('one job per repository at a time, in parallel across repositories', async () => {
+  it('F-239-T02: a lane starts a second job beside its first only while its cap has room for a whole one', async () => {
+    const t = setup();
+    try {
+      const running = async (capUsd: number) => {
+        const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-003-T01'], capUsd);
+        const lane = t.store.lanes.get(laneId)!;
+        // Its record's next step would wait: this lane goes on with another record.
+        lane.refs.splice(1, 1);
+        Object.assign(lane.refs[0]!, { state: 'started', claimed: new Date().toISOString() });
+        (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+        return laneId;
+      };
+      const poor = await running(1.5);
+      assert.deepEqual(t.store.laneStarts(), [], 'the running job may take 1 of 1.50, before it has reserved it too');
+      assert.equal(t.store.lanes.get(poor)?.state, 'active', 'the lane waits, it does not stop');
+      t.store.lanes.revoke(poor);
+      const laneId = await running(2);
+      t.config({ codingJobsPerRepo: 1 });
+      assert.deepEqual(t.store.laneStarts(), []);
+      t.config();
+      assert.deepEqual(
+        t.store.laneStarts().map((s) => s.stepId),
+        ['F-003-T01'],
+      );
+      assert.equal((await t.start(laneId, 'alpha', 'F-003-T01')).outcome, 'grant', 'the gate covers it');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('F-239-T02: three jobs of a lane that start together never hold more than its cap', async () => {
+    const t = setup();
+    try {
+      const spend = new ApiCreditSpend(t.store.db);
+      let end = () => {};
+      const ended = new Promise<void>((done) => (end = done));
+      const { credit, query } = fakeRunnerDeps(t.store, { commit: false });
+      const runner = createClaudeSdkRunner({
+        credit,
+        caps: { jobUsd: 1, dayUsd: 10 },
+        spend,
+        today: () => new Date().toISOString().slice(0, 10),
+        timeoutMs: 10_000,
+        query: ((q: Parameters<SdkQuery>[0]) =>
+          (async function* () {
+            await ended;
+            yield* query(q);
+          })()) as unknown as SdkQuery,
+        lane: { id: 'lane-0a1b2c3d', capUsd: 1.7 },
+      });
+      const runs = [1, 2, 3].map((n) =>
+        runCodingJobInWorktree(
+          { repoId: 'alpha', jobId: `cap-${n}`, prompt: 'x' },
+          [{ id: 'alpha', localPath: t.alpha.local, defaultBranch: 'main' }],
+          runner,
+        ),
+      );
+      const refused = await Promise.race(runs);
+      assert.equal(refused.status, 'not_started', 'nothing is left for the third');
+      assert.equal(spend.laneUsed('lane-0a1b2c3d'), 1.7, 'one holds 1, another what is left');
+      end();
+      await Promise.all(runs);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('one job of a record at a time, in parallel across repositories', async () => {
     const t = setup();
     try {
       const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02', 'beta:F-002-T01']);
@@ -679,7 +748,9 @@ describe('F-223-T03: design review fixes', { skip: posix }, () => {
     try {
       const laneId = await t.lane(['alpha:F-001-T01']);
       t.store.db
-        .prepare("INSERT INTO eva_jobs VALUES('coding-manual-1','s','coding:alpha','h','running',?,NULL,NULL,?,'')")
+        .prepare(
+          "INSERT INTO eva_jobs VALUES('coding-f-001-t02-0a1b2c3d','s','coding:alpha','h','running',?,NULL,NULL,?,'')",
+        )
         .run(new Date().toISOString(), process.pid);
       await t.start(laneId, 'alpha', 'F-001-T01');
       const lane = t.store.lanes.get(laneId)!;

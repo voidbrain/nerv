@@ -150,8 +150,8 @@ describe('F-252-T01 a verify queue run', () => {
       const graph = readWorkGraphAnswer(GRAPH);
       const batches = new Map([[5, r.batch!.steps.map((s) => s.step)]]);
       const verify = new Set(r.batch!.steps.map((s) => s.step));
-      assert.equal(nextInQueue(5, graph.nodes, { batches, running: new Map(), verify }).step, T(2));
-      assert.equal(nextInQueue(5, graph.nodes, { batches, running: new Map() }).step, null);
+      assert.equal(nextInQueue(5, graph.nodes, { batches, verify }).step, T(2));
+      assert.equal(nextInQueue(5, graph.nodes, { batches }).step, null);
     } finally {
       store.close();
     }

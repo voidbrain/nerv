@@ -4,7 +4,7 @@
   "parent": "F-239",
   "title": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
   "goal": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes."
   ],
@@ -13,7 +13,33 @@
     "F-239-T03"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/eva-jobs.ts",
+    "src/job-neighbours.ts",
+    "src/coding-job-runner.ts",
+    "src/coding-job.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-start.ts",
+    "src/queues.ts",
+    "src/queue-idle.ts",
+    "src/lanes.ts",
+    "src/store.ts",
+    "src/runtime.ts",
+    "src/config.ts",
+    "src/nervous-process.ts",
+    "src/executors.ts",
+    "src/rpc-schemas.ts",
+    "src/batch-river.ts",
+    "test/job-neighbours.test.ts",
+    "test/jobs-per-repo.test.ts",
+    "test/queue-same-repo.test.ts",
+    "test/queues.test.ts",
+    "test/lanes.test.ts",
+    "test/eva-jobs.test.ts",
+    "test/coding-job-runner.test.ts",
+    "docs/decisions/lane-approval.md",
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/F-239.md",
+    "docs/work/tasks/F-239-T02.json"
   ],
   "capabilities": [
     "bounded-edit"
