@@ -15,6 +15,7 @@ import {
   scrubAgentEnv,
 } from '../src/coding-agents.ts';
 import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
+import { LONG_LIMIT_MS, limitWhenSeen } from './fixtures/limit-when-seen.ts';
 
 const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
@@ -1110,16 +1111,15 @@ describe('B-591-T02: a stopped agent keeps what it reported before the stop', { 
     const slow = fakeAgent(printed, { sleepMs: 30_000, startMs: 600 });
     let err: unknown;
     try {
-      await createAgentRunner('claude', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
-        slow.work,
-        'p',
-        new AbortController().signal,
-      );
+      await limitWhenSeen(
+        createAgentRunner('claude', { bin: slow.bin, timeoutMs: LONG_LIMIT_MS, stopGraceMs: 300 }),
+        (seen) => seen.split('working').length > 2,
+      )(slow.work, 'p', new AbortController().signal);
     } catch (e) {
       err = e;
     }
     assert.ok(err instanceof CodingAgentError, String(err));
-    assert.match(err.message, /^claude timed out after 300 ms; reported usage may be incomplete$/);
+    assert.match(err.message, /^claude timed out after \d+ ms; reported usage may be incomplete$/);
     assert.equal(err.incomplete, true);
     assert.equal(err.spend.tokens, 170);
     assert.equal(err.spend.costUsd, 0);
@@ -1172,11 +1172,10 @@ describe('B-591-T02: a stopped agent keeps what it reported before the stop', { 
 
     // As on a busy Mac: the agent is slow to start.
     const slow = fakeAgent(turns, { sleepMs: 30_000, startMs: 600 });
-    const timedOut = await createAgentRunner('codex', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
-      slow.work,
-      'p',
-      new AbortController().signal,
-    );
+    const timedOut = await limitWhenSeen(
+      createAgentRunner('codex', { bin: slow.bin, timeoutMs: LONG_LIMIT_MS, stopGraceMs: 300 }),
+      (seen) => seen.endsWith('{"type":"turn.comp'),
+    )(slow.work, 'p', new AbortController().signal);
     assert.equal(timedOut.reachedLimit, true);
     assert.equal(timedOut.testPassed, false);
     assert.equal(timedOut.tokens, 180);

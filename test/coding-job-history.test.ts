@@ -31,6 +31,7 @@ import { methodSchemas } from '../src/rpc-schemas.ts';
 import { MAX_FRAME_BYTES } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { LONG_LIMIT_MS, limitWhenSeen } from './fixtures/limit-when-seen.ts';
 
 const SECRET = 'ghp_inventedINVENTED0123456789ABCD';
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-history-'));
@@ -1141,7 +1142,10 @@ describe(
           allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
           runnerFor: (agent) =>
             agent === 'codex'
-              ? createAgentRunner('codex', { bin: codexBin, timeoutMs: 300, stopGraceMs: 300 })
+              ? limitWhenSeen(
+                  createAgentRunner('codex', { bin: codexBin, timeoutMs: LONG_LIMIT_MS, stopGraceMs: 300 }),
+                  (seen) => seen.includes('turn.completed'),
+                )
               : createAgentRunner('claude', { bin: claudeBin, timeoutMs: 10_000 }),
           notify: (m) => inbox.push(m),
         });
