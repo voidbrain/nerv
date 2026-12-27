@@ -37,9 +37,7 @@ const tapOn = async (decide: (calls: number) => unknown, tapRetryMs = 3000) => {
     tapRetryMs,
   });
   try {
-    await (
-      channel as unknown as { handle(u: object): Promise<void> }
-    ).handle({
+    await (channel as unknown as { handle(u: object): Promise<void> }).handle({
       update_id: 1,
       callback_query: {
         id: 'q1',
