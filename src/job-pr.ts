@@ -4,7 +4,7 @@
  * Plain TypeScript.
  */
 import { execFileSync } from 'node:child_process';
-import { homedir, userInfo } from 'node:os';
+import { homedir, hostname, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
@@ -31,8 +31,8 @@ const PRIVATE: readonly [RegExp, string][] = [
   [/\b(?:fe80|f[cd][0-9a-f]{2}):[0-9a-f:]{2,40}/gi, '[address]'],
 ];
 
-/** Accounts that a machine has by default: their names are plain words. */
-const PLAIN_NAMES = new Set(['root', 'runner', 'admin', 'user', 'home', 'ubuntu', 'node']);
+/** Names that accounts and machines have by default: plain words. */
+const PLAIN_NAMES = new Set(['root', 'runner', 'admin', 'user', 'home', 'ubuntu', 'node', 'localhost', 'mac', 'host']);
 
 /** The names of this Mac's user, in the ways they are written (jane.doe, Jane Doe, jane-doe). */
 function userNames(): RegExp | undefined {
@@ -42,7 +42,15 @@ function userNames(): RegExp | undefined {
   } catch {
     // An account with no entry has no other name.
   }
-  const spelled = names
+  return spelled(names);
+}
+
+/** This Mac's own name, whole and its first part. */
+const hostNames = (): RegExp | undefined => spelled([hostname(), hostname().split('.')[0]!]);
+
+/** Finds the names however their parts are joined, but not inside another word. */
+function spelled(names: readonly string[]): RegExp | undefined {
+  const ways = names
     .filter((n) => n.length > 2 && !PLAIN_NAMES.has(n.toLowerCase()))
     .map((n) =>
       n
@@ -50,9 +58,7 @@ function userNames(): RegExp | undefined {
         .map((part) => part.replace(/[^\p{L}\p{N}]/gu, '\\$&'))
         .join('[\\s._-]'),
     );
-  return spelled.length
-    ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${spelled.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
-    : undefined;
+  return ways.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${ways.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : undefined;
 }
 
 /**
@@ -92,16 +98,19 @@ function dropActors(text: string): string {
 
 /**
  * The job's words, safe in a PR: no secret or private word; no word on who acted (F-173-T04: only NERV's line names it);
- * no HTML, no @name GitHub would notify, no issue number it would link or close (a word joiner breaks each and shows nothing);
+ * no HTML tag or entity, no @name GitHub would notify, no issue number it would link or close (a word joiner breaks each and shows nothing);
  * and no other step's ID the queues would read as taken or shipped by this PR (`shippedSteps`; a non-breaking hyphen,
  * which looks the same).
  */
 function safe(text: string, stepId: string | undefined): string {
   let out = redactOutput(text.slice(0, MAX_READ)).replaceAll(homedir(), '~');
   for (const [pattern, word] of PRIVATE) out = out.replace(pattern, word);
+  const host = hostNames();
+  if (host) out = out.replace(host, '[host]');
   const user = userNames();
   if (user) out = out.replace(user, '[user]');
   return dropActors(out)
+    .replace(/&(?=[A-Za-z#])/g, '&\u2060')
     .replace(/<(?=[A-Za-z!/?])/g, '<\u2060')
     .replace(/@(?=[A-Za-z0-9])/g, '@\u2060')
     .replace(/(#|\bGH-|\/(?:issues|pull)\/)(?=\d)/gi, '$1\u2060')
