@@ -1,4 +1,5 @@
 import type { Tool, Trust } from './policy.ts';
+import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
@@ -1132,11 +1133,8 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
-/** B-436-T12: the same for an approved action on GitHub (src/github-turn.ts): its reads, then what it sends. */
-export const GITHUB_LIMITS = { waitMs: 100_000, runMs: 90_000 };
+export { GITHUB_LIMITS, OutcomeUnknown, type ActionLine };
 const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
-/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
-export class OutcomeUnknown extends Error {}
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
@@ -1186,16 +1184,6 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (tool === undefined) return Math.max(...Object.values(LATE_EXECUTOR_MS)) + 30_000;
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
-}
-export interface ActionLine {
-  /** It waits, at most this long: stopping it now means that it never happened. */
-  wait(ms: number): void;
-  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
-  leave(): boolean;
-  /** Between two things it sends: false when it was stopped meanwhile, or NERV is stopping. */
-  holds(): boolean;
-  /** What it came to after its time was over and its outcome was called unknown. */
-  late(outcome: { result: unknown } | { error: string }): void;
 }
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
