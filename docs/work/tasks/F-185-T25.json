@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
   "goal": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner, Sat 12 Dec ~23:15 (in chat): \"should go with the best fitting not wasting, like you do, possible?\"; ~23:25: \"it's decided at runtime? should be already evaluated in the step?\"; ~23:35: \"model tier should be nice to be visible. some level / icons?\" · \"decided when the step is written. can change at runtime?\"; ~23:40: \"so it's not just your memory. it's nerv? harness?\"",
     "Decided when the step is written: each step record carries a model tier (small, middle, strong), set with its estimate; the field, new.mjs prompt, check:backlog rule and record docs are a Harness step (to be recorded by Queue B: harness:<to be recorded by queue B>; written here as a note, not a dependsOn, until its ID exists). NERV reads the tier from the live index for every project",
