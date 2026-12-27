@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { forgetOutboxArgs } from './store-kaji-outbox.ts';
 import { watchQuiet, watchQuietEnd, type Watch, type WatchWork } from './watch.ts';
 import { drainNotices } from './drain-notices.ts';
 
@@ -53,10 +54,12 @@ export class StoreWatch {
       )
       .all() as { id: string; sortie_id: string }[];
     for (const row of queued)
-      if (!this.host.watch.authorized(row.sortie_id, settings.definition, settings.pilots))
+      if (!this.host.watch.authorized(row.sortie_id, settings.definition, settings.pilots)) {
         this.host.db
           .prepare('INSERT OR IGNORE INTO worker_outbox_cancels VALUES(?,?,?)')
           .run(row.id, 'Proactive definition, pilot or attempt authority changed.', now.toISOString());
+        forgetOutboxArgs(this.host.db, 'id=?', row.id);
+      }
   }
 
   watchIsQuiet(now = new Date()): boolean {

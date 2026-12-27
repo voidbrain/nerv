@@ -54,6 +54,11 @@
     {
       "pr": 2867,
       "note": "recorded"
+    },
+    {
+      "pr": 2872,
+      "note": "its page"
     }
-  ]
+  ],
+  "ownerLink": "docs/acceptance/f-265-t08-apps.md"
 }

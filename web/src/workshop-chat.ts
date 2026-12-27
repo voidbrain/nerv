@@ -1,4 +1,4 @@
-import { afterNextRender, Component, computed, ElementRef, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal } from '@angular/core';
 import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import { speaker, type CommsWho } from '../../src/comms-view.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
@@ -87,6 +87,7 @@ export class WorkshopChat {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   /** Bricks' popover takes the focus when it is drawn already open (bricks:B-103-T01), as after a page change: while
    * it is drawn first it is inert, so the focus stays where it was. */
   protected readonly drawing = signal(true);
@@ -96,7 +97,7 @@ export class WorkshopChat {
     afterNextRender(() => this.drawing.set(false));
   }
   protected older(): void {
-    void showOlder(this.host.nativeElement, () => this.chat.older());
+    void showOlder(this.host.nativeElement, this.injector, () => this.chat.older());
   }
   /** As Bricks' own button closes it: the focus goes back to that button. */
   protected close(): void {

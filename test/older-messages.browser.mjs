@@ -123,12 +123,15 @@ for (const [language, theme, mode, width] of LOOKS)
 
             // Older messages: the earlier page, in order, each line once, and the log shows it.
             await evaluate(`${chat}.querySelector('${older}').focus({ preventScroll: true })`);
+            // On a busy computer too: the log's own move to its end must not come after this one.
+            await page('Emulation.setCPUThrottlingRate', { rate: 20 });
             await evaluate(`${chat}.querySelector('${older}').click()`);
             await until(has('Neutral ask 12'), 10000);
             await until(
               `(() => { const log = ${chat}.querySelector('bx-message-log').getBoundingClientRect(); const m = [...${chat}.querySelectorAll('bx-message')].filter((e) => { const b = e.getBoundingClientRect(); return b.bottom > log.top + 1 && b.top < log.bottom - 1; }); return m.length > 0 && m.every((e) => Number(/ask (\\d+)/.exec(e.textContent)?.[1] ?? 99) < 32); })()`,
               5000,
             );
+            await page('Emulation.setCPUThrottlingRate', { rate: 1 });
             if (SHOTS) {
               await evaluate(`${chat}.scrollIntoView({ block: 'center' })`);
               await new Promise((done) => setTimeout(done, 300));
@@ -164,6 +167,24 @@ for (const [language, theme, mode, width] of LOOKS)
             await until(has(w.none), 20000);
             await until(`${at(w.none)} === ${said}.length - 1`, 10000);
             assert.ok(await evaluate(has('Neutral ask 49')), `${name}: not an empty chat`);
+
+            // Signed out and in again while a page is on its way: the chat reads its messages anew, by itself.
+            if (name !== 'comms' || language !== 'en' || theme !== 'simple') continue;
+            const held = await page('Page.addScriptToEvaluateOnNewDocument', {
+              source: `(() => { const real = fetch; let first = true; window.fetch = (input, init) => { const url = String(input); if (url.includes('chat/history') && first) { first = false; window.held = true; return new Promise((done) => { window.release = () => done(new Response('{"events":[],"next":null}')); }); } return window.out && url.includes('/api/') ? Promise.resolve(new Response('{}', { status: 401 })) : real(input, init); }; })()`,
+            });
+            await enter(path, HERE);
+            await until('window.held === true', 20000);
+            await evaluate('window.out = true');
+            await until(`!!document.querySelector('nerv-sign-in')`, 40000);
+            await evaluate('window.out = false');
+            await evaluate(
+              `(() => { const f = document.querySelector('nerv-sign-in form'); f.querySelector('input').value = '${token}'; f.requestSubmit(); })()`,
+            );
+            await until(`!!${chat}`, 20000);
+            await until(has('Neutral ask 49'), 10000);
+            await evaluate('window.release()');
+            await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: held.identifier });
           }
           assert.deepEqual(errors, [], 'no page errors');
         });

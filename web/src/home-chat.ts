@@ -8,6 +8,7 @@ import {
   inject,
   signal,
   untracked,
+  Injector,
 } from '@angular/core';
 import { BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxToggle } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
@@ -228,6 +229,7 @@ export class HomeChat {
   private readonly session = inject(Session);
   private readonly key = inject(HeldKey);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
   protected readonly chat = inject(MisatoChat);
@@ -302,7 +304,7 @@ export class HomeChat {
   }
 
   protected older(): void {
-    void showOlder(this.host, () => this.chat.older());
+    void showOlder(this.host, this.injector, () => this.chat.older());
   }
 
   protected send(text: string): void {

@@ -124,7 +124,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
         symlinkSync(join(t.other, what), target);
       });
       try {
-        t.giveBack();
+        await t.giveBack();
       } catch {
         // Refusing the run is right too.
       }
@@ -145,7 +145,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
     const t = await lend();
     writeFileSync(join(t.gitDir, 'HEAD'), `${'e'.repeat(40)}\n`);
     const index = readFileSync(join(t.gitDir, 'index'));
-    t.giveBack();
+    await t.giveBack();
     assert.equal(readFileSync(join(t.run, 'objects', 'ab', OBJECT), 'utf8'), 'plain object bytes\n');
     assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8'), `${'e'.repeat(40)}\n`);
     assert.deepEqual(readFileSync(join(t.run, 'index')), index);
@@ -157,7 +157,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
       if (file !== 'HEAD') writeFileSync(join(t.gitDir, 'HEAD'), 'ref: refs/heads/main\n');
       mkdirSync(join(t.gitDir, 'refs', 'heads'), { recursive: true });
       writeFileSync(join(t.gitDir, file), `${'e'.repeat(40)}\n${' '.repeat(1024 * 1024)}`);
-      assert.throws(() => t.giveBack(), /larger than/, file);
+      await assert.rejects(async () => t.giveBack(), /larger than/, file);
       assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
     }
   });
@@ -177,7 +177,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
         return real(...args);
       });
       syncBuiltinESMExports();
-      t.giveBack();
+      await t.giveBack();
       assert.ok(grown > 0, 'the growth was staged');
       assert.equal(readFileSync(join(t.run, 'objects', 'ab', OBJECT), 'utf8'), 'plain object bytes\n');
     },
@@ -186,7 +186,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
   it('review of #2383: an object over the limit is refused, and nothing of it is copied', unixOnly, async () => {
     const t = await lend();
     truncateSync(join(t.gitDir, 'objects', 'ab', OBJECT), 1024 * 1024 * 1024 + 1);
-    assert.throws(() => t.giveBack(), /larger than/);
+    await assert.rejects(async () => t.giveBack(), /larger than/);
     assert.equal(existsSync(join(t.run, 'objects', 'ab', OBJECT)), false);
     assert.equal(existsSync(t.gitDir), false, 'the lent folder is deleted all the same');
   });
@@ -201,7 +201,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
       symlinkSync('/etc', join(t.gitDir, 'objects', free));
       chmodSync(t.worktree, 0o555);
       try {
-        assert.throws(() => t.giveBack(), /objects\/a[c-f] is a link.*could not clean up.*EACCES/s);
+        await assert.rejects(async () => t.giveBack(), /objects\/a[c-f] is a link.*could not clean up.*EACCES/s);
         assert.equal(existsSync(t.gitDir), false, 'the lent folder is deleted all the same');
       } finally {
         chmodSync(t.worktree, 0o755);
@@ -246,7 +246,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     assert.equal(existsSync(join(t.gitDir, 'refs', 'heads', 'work', 'feature')), false);
     assert.match(readFileSync(join(t.gitDir, 'packed-refs'), 'utf8'), /refs\/heads\/work\/feature/);
 
-    t.giveBack();
+    await t.giveBack();
     assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8'), `${commit}\n`);
     assert.equal(await adoptJobCommits(t.worktree), '');
     const repo = join(t.worktree, '..', '..', 'sample');
@@ -261,7 +261,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'packed');
     jobGit('repack', '-a', '-d', '-q');
 
-    assert.throws(() => t.giveBack(), /commits were not taken.*in a pack/i);
+    await assert.rejects(async () => t.giveBack(), /commits were not taken.*in a pack/i);
     assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
     assert.equal(readFileSync(join(t.worktree, 'a.txt'), 'utf8'), 'packed work\n');
     assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
@@ -288,7 +288,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       ]) {
         const t = await lend();
         setup(t.gitDir);
-        assert.throws(() => t.giveBack(), /commits were not taken/i);
+        await assert.rejects(async () => t.giveBack(), /commits were not taken/i);
         assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
         assert.equal(existsSync(t.gitDir), false);
       }
@@ -297,7 +297,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
 
   it('ends normally when the job made no commit', unixOnly, async () => {
     const detached = await lend();
-    detached.giveBack();
+    await detached.giveBack();
     assert.equal(readFileSync(join(detached.run, 'HEAD'), 'utf8').trim(), detached.start);
     assert.equal(existsSync(detached.gitDir), false);
 
@@ -305,7 +305,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     const jobGit = lentGit(packed.worktree, packed.gitDir);
     jobGit('checkout', '-q', '-b', 'idle');
     jobGit('pack-refs', '--all');
-    packed.giveBack();
+    await packed.giveBack();
     assert.equal(readFileSync(join(packed.run, 'HEAD'), 'utf8').trim(), packed.start);
     assert.equal(existsSync(packed.gitDir), false);
   });
@@ -346,7 +346,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     okGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'loose over start pack');
     assert.ok(lstatSync(pack).mtimeMs > before, 'git updated the start pack time');
     const commit = okGit('rev-parse', 'HEAD');
-    ok.giveBack();
+    await ok.giveBack();
     assert.equal(await adoptJobCommits(ok.worktree), '');
     assert.equal(execFileSync('git', ['-C', ok.repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim(), commit);
 
@@ -356,7 +356,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     repackedGit('add', 'item-0.txt');
     repackedGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'packed over start pack');
     repackedGit('repack', '-d', '-q');
-    assert.throws(() => repacked.giveBack(), /commits were not taken.*in a pack/i);
+    await assert.rejects(async () => repacked.giveBack(), /commits were not taken.*in a pack/i);
   });
 
   /** The lent folder without its invented object, and git as the job runs it. */
@@ -384,7 +384,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       }
       t.jobGit('repack', '-a', '-d', '-q');
       assert.ok(readdirSync(t.packs).some((f) => f.endsWith('.pack')));
-      t.giveBack();
+      await t.giveBack();
       await adoptJobCommits(t.worktree);
       assert.equal(t.branch(), t.start);
       // The worktree is whole: what the job changed can be committed there.
@@ -402,7 +402,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     const commit = t.commit('loose');
     for (const name of ['tmp_pack_Ab12Cd', 'tmp_idx_Ab12Cd', 'multi-pack-index', '.tmp-123-pack-x.pack'])
       writeFileSync(join(t.packs, name), 'left behind');
-    t.giveBack();
+    await t.giveBack();
     assert.equal(await adoptJobCommits(t.worktree), '');
     assert.equal(t.branch(), commit);
   });
@@ -413,7 +413,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     t.jobGit('repack', '-a', '-d', '-q');
     t.commit('loose on top');
     await assert.rejects(async () => {
-      t.giveBack();
+      await t.giveBack();
       await adoptJobCommits(t.worktree);
     }, /commits were not taken.*in a pack/i);
     assert.equal(t.branch(), t.start);
@@ -428,7 +428,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
         t.jobGit('checkout', '-q', '-b', name);
         const commit = t.commit('odd');
         if (packed) t.jobGit('pack-refs', '--all');
-        t.giveBack();
+        await t.giveBack();
         assert.equal(await adoptJobCommits(t.worktree), '');
         assert.equal(t.branch(), commit, name);
       }
@@ -441,7 +441,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       t.jobGit('checkout', '-q', '-b', 'x\u00a0');
       const commit = t.commit('beside x');
       if (packed) t.jobGit('pack-refs', '--all');
-      t.giveBack();
+      await t.giveBack();
       assert.equal(await adoptJobCommits(t.worktree), '');
       assert.equal(t.branch(), commit, packed ? 'packed' : 'loose');
     }
@@ -451,7 +451,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     const t = await plainJob();
     t.jobGit('branch', 'x\ufffd');
     writeFileSync(join(t.gitDir, 'HEAD'), Buffer.from('ref: refs/heads/x\xff\n', 'latin1'));
-    assert.throws(() => t.giveBack(), /which is not a branch name.*commits were not taken/);
+    await assert.rejects(async () => t.giveBack(), /which is not a branch name.*commits were not taken/);
   });
 
   it('B-493-T12: reads packed-refs when only an empty folder has the branch name, as git does', unixOnly, async () => {
@@ -461,14 +461,14 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     t.jobGit('pack-refs', '--all');
     mkdirSync(join(t.gitDir, 'refs', 'heads', 'idle'), { recursive: true });
     assert.equal(t.jobGit('rev-parse', 'HEAD'), commit);
-    t.giveBack();
+    await t.giveBack();
     assert.equal(await adoptJobCommits(t.worktree), '');
     assert.equal(t.branch(), commit);
 
     const gone = await plainJob();
     writeFileSync(join(gone.gitDir, 'HEAD'), 'ref: refs/heads/gone\n');
     mkdirSync(join(gone.gitDir, 'refs', 'heads', 'gone'), { recursive: true });
-    assert.throws(() => gone.giveBack(), /refs\/heads\/gone, which is in neither.*commits were not taken/);
+    await assert.rejects(async () => gone.giveBack(), /refs\/heads\/gone, which is in neither.*commits were not taken/);
   });
 
   it(
@@ -481,7 +481,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       ] as const) {
         const t = await plainJob();
         t.commit('fine');
-        t.giveBack();
+        await t.giveBack();
         const bin = mkdtempSync(join(tmpdir(), 'nerv-b493t12-bin-'));
         dirs.push(bin);
         const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -518,8 +518,8 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     ] as const) {
       const t = await lend();
       writeFileSync(join(t.gitDir, 'HEAD'), `${head}\n`);
-      assert.throws(
-        () => t.giveBack(),
+      await assert.rejects(
+        async () => t.giveBack(),
         (e: Error) => {
           assert.match(e.message, said);
           assert.match(e.message, /commits were not taken/);
@@ -535,7 +535,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     writeFileSync(join(before.other, 'packed-refs'), `${FOREIGN} refs/heads/main\n`);
     writeFileSync(join(before.gitDir, 'HEAD'), 'ref: refs/heads/main\n');
     symlinkSync(join(before.other, 'packed-refs'), join(before.gitDir, 'packed-refs'));
-    assert.throws(() => before.giveBack(), /packed-refs is a link/);
+    await assert.rejects(async () => before.giveBack(), /packed-refs is a link/);
     assert.equal(readFileSync(join(before.run, 'HEAD'), 'utf8').trim(), before.start);
     assert.equal(existsSync(before.gitDir), false);
     assert.equal(existsSync(join(before.other, 'packed-refs')), true);
@@ -549,7 +549,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       renameSync(target, `${target}.was`);
       symlinkSync(join(during.other, 'packed-refs'), target);
     });
-    assert.throws(() => during.giveBack());
+    await assert.rejects(async () => during.giveBack());
     assert.ok(swapped(), 'the race on packed-refs was staged');
     mock.restoreAll();
     syncBuiltinESMExports();
@@ -561,7 +561,7 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     const t = await lend();
     writeFileSync(join(t.gitDir, 'HEAD'), 'ref: refs/heads/main\n');
     writeFileSync(join(t.gitDir, 'packed-refs'), `${'e'.repeat(40)} refs/heads/main\n${'#'.repeat(1024 * 1024)}`);
-    assert.throws(() => t.giveBack(), /packed-refs is larger than/);
+    await assert.rejects(async () => t.giveBack(), /packed-refs is larger than/);
     assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
     assert.equal(existsSync(t.gitDir), false);
   });
@@ -604,7 +604,11 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
       rmSync(inside, { force: true });
       linkSync(outside, inside);
 
-      assert.throws(() => t.giveBack(), new RegExp(`${rel.replaceAll('/', '\\/')}.*more than one link`), rel);
+      await assert.rejects(
+        async () => t.giveBack(),
+        new RegExp(`${rel.replaceAll('/', '\\/')}.*more than one link`),
+        rel,
+      );
       assert.equal(readFileSync(outside, 'utf8'), expected);
       // B-493-T14: a refused index leaves no objects either.
       assert.deepEqual(readdirSync(join(t.run, 'objects')), [], rel);
@@ -627,7 +631,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
         rmSync(inside);
         linkSync(outside, inside);
       });
-      assert.throws(() => t.giveBack(), /more than one link/);
+      await assert.rejects(async () => t.giveBack(), /more than one link/);
       assert.ok(swapped(), 'the hard-link swap was staged');
       mock.restoreAll();
       syncBuiltinESMExports();
@@ -647,7 +651,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
     jobGit('add', 'a.txt');
     jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'linked');
     const commit = jobGit('rev-parse', 'HEAD');
-    t.giveBack();
+    await t.giveBack();
 
     linkSync(join(t.run, 'HEAD'), join(t.other, 'run-head-link'));
     linkSync(join(t.run, 'index'), join(t.other, 'run-index-link'));
@@ -666,7 +670,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
       truncateSync(file, 800 * 1024 * 1024);
     }
 
-    assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+    await assert.rejects(async () => t.giveBack(), /objects are larger than .* together/i);
     assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
     assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
     assert.equal(existsSync(t.gitDir), false);
@@ -700,7 +704,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
     });
     syncBuiltinESMExports();
 
-    assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+    await assert.rejects(async () => t.giveBack(), /objects are larger than .* together/i);
     assert.notEqual(grown, '');
     assert.equal(existsSync(join(t.run, 'objects', 'ab', grown)), false);
     assert.equal(existsSync(t.gitDir), false);
@@ -746,7 +750,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
       const realRead = fs.readSync as (...args: unknown[]) => number;
       mock.method(fs, 'readSync', (...args: unknown[]) => (args[3] === 1024 * 1024 ? 0 : realRead(...args)));
       syncBuiltinESMExports();
-      assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+      await assert.rejects(async () => t.giveBack(), /objects are larger than .* together/i);
       assert.equal(grown, grows);
       if (!grows) assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
       assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
@@ -766,7 +770,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
     jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'ordinary');
     const commit = jobGit('rev-parse', 'HEAD');
 
-    t.giveBack();
+    await t.giveBack();
     assert.equal(await adoptJobCommits(t.worktree), '');
     const repo = join(t.worktree, '..', '..', 'sample');
     assert.equal(execFileSync('git', ['-C', repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim(), commit);
@@ -797,7 +801,7 @@ describe('B-493-T14: a refused index leaves no objects, and a leftover temporary
   it('an index over the limit is refused before any object reaches the repository', unixOnly, async () => {
     const t = await committed();
     truncateSync(join(t.gitDir, 'index'), 64 * 1024 * 1024 + 1);
-    assert.throws(() => t.giveBack(), /index is larger than/);
+    await assert.rejects(async () => t.giveBack(), /index is larger than/);
     assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
     await adoptJobCommits(t.worktree);
     assert.throws(() => t.git('cat-file', '-e', t.commit), 'the repository has no object of the refused job');
@@ -809,7 +813,7 @@ describe('B-493-T14: a refused index leaves no objects, and a leftover temporary
     for (const beside of [true, false]) {
       const t = await committed();
       linkSync(t.object, join(beside ? t.folder : join(t.gitDir, 'objects'), 'tmp_obj_Ab12Cd'));
-      t.giveBack();
+      await t.giveBack();
       assert.equal(await adoptJobCommits(t.worktree), '');
       assert.equal(t.git('rev-parse', 'coding/b493').trim(), t.commit);
     }
@@ -827,9 +831,84 @@ describe('B-493-T14: a refused index leaves no objects, and a leftover temporary
       const second = where === 'outside' ? join(t.other, 'tmp_obj_Zz99Zz') : join(t.folder, 'copy');
       linkSync(t.object, second);
       if (leftover) linkSync(t.object, join(t.folder, 'tmp_obj_Ab12Cd'));
-      assert.throws(() => t.giveBack(), /more than one link/, `${where} ${leftover}`);
+      await assert.rejects(async () => t.giveBack(), /more than one link/, `${where} ${leftover}`);
       assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
       if (where === 'outside') assert.ok(existsSync(second), 'nothing deleted outside');
     }
+  });
+});
+
+describe('B-493-T13: NERV answers while it takes a lent Git folder back', () => {
+  const unixOnly = {
+    skip: process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false,
+  };
+
+  /** Runs `work` and looks at `state` in each turn of the event loop meanwhile; `longest` is the longest wait for one. */
+  async function whileWorking(work: () => unknown, state: () => string) {
+    const seen = new Set<string>();
+    const began = performance.now();
+    let last = began;
+    let longest = 0;
+    const turn = () => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+    };
+    let over = false;
+    const look = () => {
+      if (over) return;
+      turn();
+      seen.add(state());
+      setImmediate(look);
+    };
+    setImmediate(look);
+    try {
+      await work();
+    } finally {
+      over = true;
+      turn();
+    }
+    return { seen, longest, total: last - began };
+  }
+
+  it('with many objects: while it copies them and while it deletes the folder', unixOnly, async () => {
+    const t = await lend();
+    const prefixes = Array.from({ length: 50 }, (_, i) => (i + 0x10).toString(16));
+    for (const prefix of prefixes) {
+      mkdirSync(join(t.gitDir, 'objects', prefix), { recursive: true });
+      for (let i = 0; i < 100; i++)
+        writeFileSync(join(t.gitDir, 'objects', prefix, String(i).padStart(38, '0')), 'plain object bytes\n');
+    }
+    const { seen, longest, total } = await whileWorking(t.giveBack, () => {
+      if (readFileSync(join(t.worktree, '.git'), 'utf8') === `gitdir: ${t.run}\n`) return 'deleting';
+      const copied = readdirSync(join(t.run, 'objects')).length;
+      return copied === 0 ? 'checking' : copied < prefixes.length ? 'copying' : 'copied';
+    });
+    assert.ok(seen.has('copying'), 'NERV answered between two objects');
+    assert.ok(seen.has('deleting'), 'NERV answered while the lent folder was deleted');
+    assert.ok(longest < total / 4, `the longest wait was ${longest} of ${total} ms`);
+    for (const prefix of prefixes) assert.equal(readdirSync(join(t.run, 'objects', prefix)).length >= 100, true);
+    assert.equal(existsSync(t.gitDir), false);
+  });
+
+  it('with one large object: between two pieces of it', unixOnly, async () => {
+    const t = await lend();
+    const size = 128 * 1024 * 1024;
+    truncateSync(join(t.gitDir, 'objects', 'ab', OBJECT), size);
+    const copy = join(t.run, 'objects', 'ab', OBJECT);
+    const { seen } = await whileWorking(t.giveBack, () => {
+      const copied = lstatSync(copy, { throwIfNoEntry: false })?.size ?? 0;
+      return copied > 0 && copied < size ? 'in the object' : 'elsewhere';
+    });
+    assert.ok(seen.has('in the object'));
+    assert.equal(lstatSync(copy).size, size);
+  });
+
+  it('a second call waits for the first', unixOnly, async () => {
+    const t = await lend();
+    void t.giveBack();
+    await t.giveBack();
+    assert.equal(existsSync(t.gitDir), false);
+    assert.equal(readFileSync(join(t.run, 'objects', 'ab', OBJECT), 'utf8'), 'plain object bytes\n');
   });
 });

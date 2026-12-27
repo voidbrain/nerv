@@ -34,7 +34,7 @@ test('F-250-T03: the ledger gives what was said in pages, newest first, and noth
     let before: number | undefined;
     let pages = 0;
     do {
-      const page = store.ledger.said(before);
+      const page = store.ledger.saidBefore(before);
       assert.ok(page.events.length <= 40);
       texts.unshift(...page.events.map((e) => (e.payload as { text: string }).text));
       before = page.next ?? undefined;
@@ -42,12 +42,12 @@ test('F-250-T03: the ledger gives what was said in pages, newest first, and noth
     } while (before !== undefined);
     assert.equal(pages, 3);
     assert.deepEqual(texts, Array.from({ length: 50 }, (_, i) => [`Ask ${i}`, `Answer ${i}`]).flat());
-    assert.equal(store.ledger.said().events.at(-1)?.conversation, 'dashboard:one');
-    assert.throws(() => store.ledger.said(0));
+    assert.equal(store.ledger.saidBefore().events.at(-1)?.conversation, 'dashboard:one');
+    assert.throws(() => store.ledger.saidBefore(0));
 
     // The longest messages, in letters of three bytes: a page still fits one call between NERV's processes.
     for (let i = 0; i < 6; i++) said(store, 'dashboard:one', '語'.repeat(4000), '語'.repeat(4000), 1);
-    const long = store.ledger.said();
+    const long = store.ledger.saidBefore();
     assert.ok(long.events.length >= 1 && long.next);
     assert.ok(Buffer.byteLength(JSON.stringify(long)) < MAX_FRAME_BYTES);
   } finally {
@@ -63,12 +63,45 @@ test('F-250-T03: a message whose text is no longer kept (F-137) is left out, and
       .prepare("INSERT INTO events(sortie_id,kind,payload,created) VALUES(?,'misato.request','{}',?)")
       .run(old, minutesAgo(9).toISOString());
     said(store, 'dashboard:one', 'Neutral ask', 'Neutral answer', 5);
-    const page = store.ledger.said();
+    const page = store.ledger.saidBefore();
     assert.deepEqual(
       page.events.map((e) => (e.payload as { text: string }).text),
       ['Neutral ask', 'Neutral answer'],
     );
     assert.equal(page.next, null);
+  } finally {
+    store.close();
+  }
+});
+
+test('F-250-T03: messages blanked by the nightly prune (F-137-T03) and one nobody can read do not stand in the way', () => {
+  const store = new Store(':memory:');
+  try {
+    const record = (minutes: number, request: string, reply: string) => {
+      const id = store.ledger.openSortie('misato', 'Neutral', 'trusted', minutesAgo(minutes));
+      const add = store.db.prepare('INSERT INTO events(sortie_id,kind,payload,created) VALUES(?,?,?,?)');
+      add.run(id, 'misato.request', request, minutesAgo(minutes).toISOString());
+      add.run(id, 'misato.reply', reply, minutesAgo(minutes).toISOString());
+    };
+    said(store, 'cli', 'Neutral first', 'Neutral first answer', 9);
+    // As src/retention.ts leaves an exchange: its shape, and a mark in place of each text.
+    record(8, '{"text":"…","conversation":"…"}', '{"text":"…"}');
+    record(7, 'not json', '{"text":"Neutral answer to a lost ask"}');
+    said(store, 'dashboard:one', 'Neutral ask', 'Neutral answer', 5);
+    const page = store.ledger.saidBefore();
+    assert.deepEqual(
+      page.events.map((e) => [(e.payload as { text: string }).text, e.conversation]),
+      [
+        ['Neutral first', 'cli'],
+        ['Neutral first answer', 'cli'],
+        ['Neutral answer to a lost ask', null],
+        ['Neutral ask', 'dashboard:one'],
+        ['Neutral answer', 'dashboard:one'],
+      ],
+    );
+    assert.equal(page.next, null);
+    // The newest page also asks what Misato still sees.
+    assert.equal(store.ledger.conversation('dashboard:one').length, 1);
   } finally {
     store.close();
   }
@@ -80,7 +113,7 @@ test('F-250-T03: a page is found by an index, however long the history is', () =
     const asked: string[] = [];
     const prepare = store.db.prepare.bind(store.db);
     store.db.prepare = (sql) => (asked.push(sql), prepare(sql));
-    store.ledger.said();
+    store.ledger.saidBefore();
     store.db.prepare = prepare;
     const plan = asked.flatMap((sql) =>
       (prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((p) => p.detail),
