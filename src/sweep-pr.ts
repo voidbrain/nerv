@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { refWriteGitEnvAsync } from './coding-job-git-env.ts';
+import { refWriteGitEnvAsync, SUBMODULES_TOO } from './coding-job-git-env.ts';
 import { gitCommandEnv, protectedPushFiles, type AllowedCodingRepo } from './coding-job.ts';
 import { readConfig } from './config.ts';
 import { DRAFT_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
@@ -137,11 +137,11 @@ function held(host: SweepPrHost, open: readonly GhPr[]): string | null {
 
 /**
  * Git in the repository's own checkout, whose files and branches stay as they are. Each call is waited for off the
- * event loop: 25 steps need a hundred of them.
+ * event loop: 25 steps need a hundred of them. A job writes that Git folder, so its replace refs are ignored.
  */
 async function ownGit(repo: AllowedCodingRepo) {
   const cwd = resolve(repo.localPath);
-  const env = await refWriteGitEnvAsync(cwd);
+  const env = { ...(await refWriteGitEnvAsync(cwd)), GIT_NO_REPLACE_OBJECTS: '1' };
   return (args: string[], extra: NodeJS.ProcessEnv = {}, input = ''): Promise<string> =>
     new Promise((done, fail) => {
       const child = execFile(
@@ -156,16 +156,24 @@ async function ownGit(repo: AllowedCodingRepo) {
 }
 type Git = Awaited<ReturnType<typeof ownGit>>;
 
-/** The remote's default branch as it is now. */
+/** The remote's default branch as the remote names it now: what the fetch writes here, a job could write too. */
 async function fetchBase(repo: AllowedCodingRepo, git: Git): Promise<string> {
   const cwd = resolve(repo.localPath);
-  const r = await runRemoteGitAsync(['fetch', '-q', 'origin', repo.defaultBranch], {
-    cwd,
-    env: await refWriteGitEnvAsync(cwd),
-    timeoutMs: FETCH_MS,
-  });
-  if (r.status !== 0) throw new Error(`git fetch failed: ${(r.spawnError ?? r.err).trim().split('\n')[0]}`);
-  return (await git(['rev-parse', '--verify', `refs/remotes/origin/${repo.defaultBranch}^{commit}`])).trim();
+  const env = await refWriteGitEnvAsync(cwd);
+  const ask = async (...args: string[]): Promise<string> => {
+    const r = await runRemoteGitAsync(args, { cwd, env, timeoutMs: FETCH_MS });
+    if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${(r.spawnError ?? r.err).trim().split('\n')[0]}`);
+    return r.out;
+  };
+  const ref = `refs/heads/${repo.defaultBranch}`;
+  const tip = (await ask('ls-remote', '--', 'origin', ref))
+    .split('\n')
+    .map((l) => l.split('\t'))
+    .find((p) => p[1] === ref)?.[0];
+  if (!tip || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) throw new Error(`the remote has no ${repo.defaultBranch}`);
+  await ask('fetch', '-q', 'origin', repo.defaultBranch);
+  await git(['cat-file', '-e', `${tip}^{commit}`]);
+  return tip;
 }
 
 /** The file as `base` has it; null when it is missing or no plain file. */
@@ -203,11 +211,11 @@ async function commitFiles(
 }
 
 /**
- * The rule of a push under a standing approval (`standingPushRefusal`), against the base just fetched: no guard or
+ * The rule of a push under a standing approval (`standingPushRefusal`), against the remote's own tip: no guard or
  * harness file, and beyond it no path but the closed steps' own files.
  */
 async function pushRefusal(git: Git, base: string, head: string, ids: readonly string[]): Promise<string | null> {
-  const files = (await git(['diff', '--no-renames', '--name-only', '-z', base, head, '--']))
+  const files = (await git(['diff', ...SUBMODULES_TOO, '--no-renames', '--name-only', '-z', base, head, '--']))
     .split('\0')
     .filter(Boolean);
   const stray = strayFile(files, ids);
