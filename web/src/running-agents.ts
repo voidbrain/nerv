@@ -36,7 +36,7 @@ const EVERY_MS = 30_000;
           @for (a of agents(); track a.jobId) {
             <li>
               <a routerLink="/coding" data-testid="cj-line"
-                >{{ label(a) }}{{ a.project ? ' · ' + a.agent : '' }} · {{ t().cjRunning }}</a
+                >{{ label(a) }} · {{ a.agent }} · {{ t().cjRunning }}</a
               >
             </li>
           } @empty {

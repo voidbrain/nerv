@@ -30,13 +30,10 @@
     "src/retention.ts",
     "src/running-agents.ts",
     "src/store.ts",
-    "test/coding-page.browser.mjs",
     "test/outside-agent-tool.test.ts",
     "test/outside-agents-live.test.ts",
     "test/outside-agents-times.test.ts",
-    "tools/outside-agent.mjs",
-    "web/src/job-panel.ts",
-    "web/src/running-agents.ts"
+    "tools/outside-agent.mjs"
   ],
   "capabilities": [
     "typescript",
