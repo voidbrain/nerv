@@ -354,6 +354,7 @@
       "files": [
         "test/doctor-run.browser.mjs",
         "test/database-window.browser.mjs",
+        "test/git-window.browser.mjs",
         "test/files-window.browser.mjs",
         "test/window-buttons.browser.mjs",
         "test/live-index.browser.mjs",

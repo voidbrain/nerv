@@ -59,6 +59,7 @@ const WHY = {
   'no-origin': [409, 'This project has no origin to ask.'],
   program: [409, "The project's Git settings name a program, which NERV does not run."],
   filter: [409, 'Files here are kept with Git LFS or another filter, which NERV does not run.'],
+  partial: [409, 'This is a partial clone: some of its files are only at the origin.'],
   name: [400, 'This is no name for a new branch.'],
   exists: [409, 'There is a branch or a folder with that name already.'],
   message: [400, 'Write what the commit is about.'],
@@ -198,6 +199,8 @@ const ownEnv = (): NodeJS.ProcessEnv => ({
   PATH: gitCommandEnv().PATH,
   LC_ALL: 'C',
   GIT_LITERAL_PATHSPECS: '1',
+  // A partial clone would ask its origin in the middle of any command, past the check of its settings.
+  GIT_NO_LAZY_FETCH: '1',
   GIT_NO_REPLACE_OBJECTS: '1',
   GIT_TERMINAL_PROMPT: '0',
   SSH_ASKPASS_REQUIRE: 'never',
@@ -248,6 +251,8 @@ interface Repository {
   admin: string;
   common: string;
   filters: boolean;
+  /** A partial clone: some of its files are only at the origin. */
+  partial: boolean;
   /** Names of settings of the project itself that would run a program on the way to its origin. */
   programs: string[];
 }
@@ -290,6 +295,7 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
     admin,
     common,
     filters: Object.keys(filters).length > 0,
+    partial: keys.some((k) => k === 'extensions.partialclone' || (k.startsWith('remote.') && k.endsWith('.promisor'))),
     programs: settings.filter((s) => ['local', 'worktree'].includes(s.scope) && namesProgram(s.key)).map((s) => s.key),
   };
 }
@@ -473,8 +479,12 @@ async function filteredAmong(r: Repository, paths: readonly string[], tree?: str
     if (!['unspecified', 'unset'].includes(fields[i + 2]!)) kept.add(fields[i]!);
   return kept;
 }
-/** A checkout with a filter off would write what the filter should have replaced. */
-async function noFilters(r: Repository, commit: string): Promise<void> {
+/**
+ * A checkout with a filter off would write what the filter should have replaced, and one in a partial clone leaves out
+ * what was never fetched and still says that all went well.
+ */
+async function canWrite(r: Repository, commit: string): Promise<void> {
+  if (r.partial) throw new GitRefused('partial');
   if (!r.filters) return;
   const names = (await r.own(['ls-tree', '-r', '-z', '--name-only', commit])).split('\0').filter(Boolean);
   if ((await filteredAmong(r, names, commit)).size) throw new GitRefused('filter');
@@ -574,7 +584,7 @@ export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
     const to = (
       await r.own(['rev-parse', '--verify', '--end-of-options', `refs/remotes/origin/${branch}^{commit}`])
     ).trim();
-    await noFilters(r, to);
+    await canWrite(r, to);
     noLinks(r, branch);
     await r.here(['merge', '--ff-only', '--no-stat', '--quiet', to], { ms: WRITE_MS });
     return (await look(r)).status;
@@ -631,7 +641,7 @@ export const gitSwitch = (folder: GitFolder, branch: string): Promise<GitStatus>
     const found = await look(r);
     allowed('switch', found);
     if (!found.status.branches.includes(branch)) throw new GitRefused('gone');
-    await noFilters(r, `refs/heads/${branch}`);
+    await canWrite(r, `refs/heads/${branch}`);
     noLinks(r, branch);
     await r.here(['switch', '--quiet', '--no-guess', branch], { ms: WRITE_MS });
     return (await look(r)).status;
@@ -678,7 +688,7 @@ export const gitWorktree = (folder: GitFolder, name: string): Promise<{ place: s
     const start = `refs/remotes/origin/${repo.defaultBranch}`;
     const from = (await ask(r.own(['rev-parse', '--verify', '--quiet', `${start}^{commit}`])))?.trim();
     if (!from) throw new GitRefused('no-remote');
-    await noFilters(r, from);
+    await canWrite(r, from);
     await r.own(['worktree', 'add', '--quiet', '--no-track', '-b', name, path, from], { ms: WRITE_MS });
     return { place: `${repo.id}/${own}` };
   });

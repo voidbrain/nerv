@@ -592,7 +592,7 @@ export const messages = {
     gitSwitched: 'Branch cambiato.',
     gitBranchMade: 'Branch creato.',
     gitWorktreeMade: 'Worktree creato.',
-    gitDetail: 'Che cosa ha detto Git',
+    gitDetail: 'Che cosa ha detto Git:',
     gitTerminal: 'Apri un terminale qui',
     gitWhyPrimary: 'Il checkout principale resta com’è. Per modificare qualcosa crea un worktree.',
     gitWhyJob: 'Questo worktree è di un lavoro di codice: qui si guarda soltanto.',
@@ -611,6 +611,7 @@ export const messages = {
     gitProgram:
       'Le impostazioni di questo repository avviano un programma per raggiungere origin, e NERV non lo esegue. Usa un terminale.',
     gitFilter: 'Questi file sono gestiti da Git LFS o da un altro filtro, che NERV non esegue. Usa un terminale.',
+    gitPartial: 'Questo è un clone parziale: alcuni file sono solo su origin. Usa un terminale.',
     gitBadName:
       'Questo nome non va bene: usa lettere, cifre, punti, trattini e barre, e non il nome del branch principale.',
     gitExists: 'C’è già un branch o una cartella con questo nome.',
@@ -2816,7 +2817,7 @@ export const messages = {
     gitSwitched: 'Branch switched.',
     gitBranchMade: 'Branch created.',
     gitWorktreeMade: 'Worktree created.',
-    gitDetail: 'What Git said',
+    gitDetail: 'What Git said:',
     gitTerminal: 'Open a terminal here',
     gitWhyPrimary: 'The main checkout stays as it is. To change something, make a worktree.',
     gitWhyJob: 'This worktree belongs to a coding job: here you only look.',
@@ -2835,6 +2836,7 @@ export const messages = {
     gitProgram:
       'The settings of this repository start a program to reach the origin, and NERV does not run it. Use a terminal.',
     gitFilter: 'These files are kept with Git LFS or another filter, which NERV does not run. Use a terminal.',
+    gitPartial: 'This is a partial clone: some files are only at the origin. Use a terminal.',
     gitBadName:
       'This name does not work: use letters, digits, dots, dashes and slashes, and not the name of the main branch.',
     gitExists: 'A branch or a folder with this name is already there.',

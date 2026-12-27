@@ -48,7 +48,7 @@ async function base(t: TestContext, deny: string[] = []) {
       ...(value !== undefined && { method: 'POST', body: JSON.stringify(value) }),
       headers: { ...(bearer && { authorization: `Bearer ${bearer}` }), 'content-type': 'application/json' },
     });
-    return { status: r.status, body: (await r.json()) as Record<string, any> };
+    return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const session = String(
     (await call('session/exchange', '', { code: (await call('session/codes', TOKEN, {})).body.code })).body.token,
@@ -91,7 +91,7 @@ test('a commit and a push from the phone, and what the ledger keeps of them', as
   const tables = b.read<{ name: string }[]>(`SELECT name FROM sqlite_master WHERE type = 'table'`);
   const kept = JSON.stringify(tables.map(({ name }) => b.read(`SELECT * FROM "${name}"`)));
   for (const tool of ['git.commit', 'git.push']) assert.ok(kept.includes(tool), tool);
-  assert.ok(kept.includes(made.head));
+  assert.ok(kept.includes(String(made.head)));
   assert.ok(kept.includes('Phone'));
   assert.ok(kept.includes('stale'));
   assert.ok(!kept.includes('private-name'));

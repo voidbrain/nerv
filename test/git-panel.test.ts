@@ -283,9 +283,9 @@ test(
     process.env.NERV_INVENTED_SECRET = 'invented';
     t.after(() => delete process.env.NERV_INVENTED_SECRET);
     p.put(join(p.lane, 'a.txt'), 'two\n');
-    let s = await commit(p.folder(), await gitStatus(p.folder()), 'second', 'a.txt');
+    await commit(p.folder(), await gitStatus(p.folder()), 'second', 'a.txt');
     await gitBranch(p.folder(), 'next');
-    s = await gitSwitch(p.folder(), 'work');
+    const s = await gitSwitch(p.folder(), 'work');
     p.elsewhere('work', 'c.txt', 'x\n');
     await gitWorktree(p.folder(), 'three');
     assert.equal(existsSync(ran), false, existsSync(ran) ? readFileSync(ran, 'utf8') : '');
@@ -431,4 +431,33 @@ test('an origin that is not there, or none, is said; an address keeps its passwo
   });
   run(p.primary, 'remote', 'remove', 'origin');
   await assert.rejects(gitFetch(p.folder()), refused('no-origin'));
+});
+
+test('a partial clone fetches nothing by itself, so its settings start no program there either', posix, async (t) => {
+  const p = project(t);
+  const ran = join(p.root, 'ran');
+  const tool = join(p.root, 'tool');
+  writeFileSync(tool, `#!/bin/sh\necho "$*" >> '${ran}'\nexit 1\n`);
+  chmodSync(tool, 0o755);
+  run(p.lane, 'checkout', '-q', '-b', 'other');
+  p.put(join(p.lane, 'a.txt'), 'only here\n');
+  run(p.lane, 'commit', '-qam', 'second');
+  const blob = run(p.lane, 'rev-parse', 'HEAD:a.txt');
+  run(p.lane, 'checkout', '-q', 'work');
+  rmSync(join(p.primary, '.git/objects', blob.slice(0, 2), blob.slice(2)));
+  for (const [key, value] of [
+    ['core.repositoryformatversion', '1'],
+    ['extensions.partialClone', 'origin'],
+    ['remote.origin.promisor', 'true'],
+    ['core.sshCommand', tool],
+    ['remote.origin.url', 'ssh://host.invalid/x.git'],
+  ])
+    run(p.primary, 'config', key!, value!);
+  await assert.rejects(gitSwitch(p.folder(), 'other'), refused('partial'));
+  // Reading the state is enough when the branch stands on something that is not here.
+  const tree = run(p.lane, 'rev-parse', 'other^{tree}');
+  rmSync(join(p.primary, '.git/objects', tree.slice(0, 2), tree.slice(2)));
+  run(p.primary, 'update-ref', 'refs/heads/work', 'other');
+  await assert.rejects(gitStatus(p.folder()), refused('failed'));
+  assert.equal(existsSync(ran), false, existsSync(ran) ? readFileSync(ran, 'utf8') : '');
 });

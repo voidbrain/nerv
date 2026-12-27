@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -42,7 +42,7 @@ interface Trouble {
  */
 @Component({
   selector: 'nerv-git-window',
-  imports: [BxAlert, BxBadge, BxButton, BxCheckbox, BxFormField, BxInput, BxSelect],
+  imports: [BxAlert, BxBadge, BxButton, BxCheckbox, BxFormField, BxInput, BxSelect, NgTemplateOutlet],
   template: `
     <div class="bar">
       <bx-select
@@ -60,7 +60,8 @@ interface Trouble {
       <bx-alert tone="warn" announce="polite" data-testid="git-trouble">
         <p>{{ wrong.words }}</p>
         @if (wrong.detail) {
-          <pre data-testid="git-detail" tabindex="0" role="group" [attr.aria-label]="t().gitDetail">{{ wrong.detail }}</pre>
+          <p class="meta">{{ t().gitDetail }}</p>
+          <pre data-testid="git-detail">{{ wrong.detail }}</pre>
         }
         @if (canOpen()) {
           <bx-button size="sm" data-testid="git-terminal" (pressed)="terminal()">{{ t().gitTerminal }}</bx-button>
@@ -113,16 +114,24 @@ interface Trouble {
           <ul aria-labelledby="git-files" data-testid="git-list">
             @for (f of s.files; track $index) {
               <li>
-                <label>
-                  @if (canCommit()) {
-                    <bx-checkbox size="sm" [checked]="ticked().has($index)" [disabled]="!!f.kept || !!doing()" (checkedChange)="tick($index, $event)" />
-                  }
+                <ng-template #file>
                   <span class="name">{{ f.name }}</span>
                   <span class="meta">{{ kind(f) }}</span>
                   @if (f.keys) {
                     <bx-badge tone="warn" appearance="outline">{{ t().gitKeys }}</bx-badge>
                   }
-                </label>
+                </ng-template>
+                @if (canCommit()) {
+                  <bx-checkbox
+                    size="sm"
+                    [checked]="ticked().has($index)"
+                    [disabled]="!!f.kept || !!doing()"
+                    (checkedChange)="tick($index, $event)"
+                    ><span class="file"><ng-container [ngTemplateOutlet]="file" /></span
+                  ></bx-checkbox>
+                } @else {
+                  <span class="file"><ng-container [ngTemplateOutlet]="file" /></span>
+                }
               </li>
             }
           </ul>
@@ -135,10 +144,10 @@ interface Trouble {
           </div>
           <form (submit)="$event.preventDefault(); commit(s)">
             <bx-form-field [label]="t().gitMessage">
-              <textarea rows="3" data-testid="git-message" [attr.maxlength]="maxMessage" [value]="message()" (input)="message.set($any($event.target).value)"></textarea>
+              <bx-input data-testid="git-message" [(value)]="message" />
             </bx-form-field>
             <div class="bar">
-              <bx-button size="sm" variant="primary" type="submit" data-testid="git-commit" [disabled]="!!doing() || !ticked().size || !message().trim()">{{ commitWord() }}</bx-button>
+              <bx-button size="sm" variant="primary" type="submit" data-testid="git-commit" [disabled]="!!doing() || !ticked().size || !message().trim() || message().length > maxMessage">{{ commitWord() }}</bx-button>
             </div>
           </form>
         }
@@ -204,41 +213,28 @@ interface Trouble {
       padding: 0;
       list-style: none;
     }
-    li label {
+    li {
+      padding: 4px 0;
+    }
+    li ::ng-deep label {
+      margin: 0;
+    }
+    .file {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      margin: 0;
-      padding: 4px 0;
     }
     .name {
       flex: 0 1 auto;
     }
     pre {
-      max-block-size: 160px;
-      margin: 8px 0;
-      overflow: auto;
+      margin: 0 0 8px;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
     form ::ng-deep .bx-form-field-label {
       margin: 0;
-    }
-    textarea {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 8px 12px;
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-family: inherit;
-    }
-    textarea:focus-visible,
-    pre:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
     }
   `,
 })
@@ -488,6 +484,7 @@ export class GitWindow {
       'no-origin': t.gitNoOrigin,
       program: t.gitProgram,
       filter: t.gitFilter,
+      partial: t.gitPartial,
       name: t.gitBadName,
       exists: t.gitExists,
       message: t.gitNoMessage,
