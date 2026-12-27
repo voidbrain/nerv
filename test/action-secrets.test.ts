@@ -15,9 +15,15 @@ const posix = { skip: process.platform === 'win32' };
 const SECRET = 'ghp_inventedINVENTED0123456789ABCD';
 const args = { repoId: 'alpha', agent: 'claude', prompt: `Read the list with ${SECRET}, then sort it.` };
 
+const stores: Store[] = [];
+
 function homeWith(t: TestContext): string {
   const home = mkdtempSync(join(tmpdir(), 'nerv-action-secrets-'));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => {
+    // Windows removes no folder while a database in it is open.
+    for (const store of stores.splice(0)) if (store.db.isOpen) store.close();
+    rmSync(home, { recursive: true, force: true });
+  });
   writeFileSync(
     join(home, 'config.json'),
     JSON.stringify({
@@ -33,9 +39,7 @@ function homeWith(t: TestContext): string {
 /** A store whose coding jobs only record what they were asked. */
 function storeAt(t: TestContext, home: string) {
   const store = new Store(databasePath(home), undefined, { home });
-  t.after(() => {
-    if (store.db.isOpen) store.close();
-  });
+  stores.push(store);
   const asked: unknown[] = [];
   const says: { refuses?: Error } = {};
   store.codingJobs = {
