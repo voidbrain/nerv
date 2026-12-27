@@ -3,6 +3,7 @@
  * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
+import { saysLimit } from './headless-resume.ts';
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
 import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
@@ -50,14 +51,14 @@ const LOG_TAIL_LINES = 10;
 
 const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login' };
 
-const KINDS: readonly { cause: RunFailureCause; test: RegExp }[] = [
+const KINDS: readonly { cause: RunFailureCause; test: Pick<RegExp, 'test'> }[] = [
   { cause: 'runner-missing', test: /is not installed or not on PATH|ENOENT/i },
   {
     cause: 'signed-out',
     test: /not logged in|please run \/login|invalid api key|authentication_error|unauthori[sz]ed|\b401\b|codex login/i,
   },
   { cause: 'rate-limit', test: /rate.?limit|\b429\b|too many requests|overloaded/i },
-  { cause: 'quota', test: /usage limit|session limit|quota|credit balance/i },
+  { cause: 'quota', test: { test: (text) => saysLimit(text) || /quota|credit balance/i.test(text) } },
   { cause: 'timeout', test: /timed out after/i },
   {
     cause: 'bad-config',

@@ -33,6 +33,7 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
+import { saysLimit } from './headless-resume.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -97,11 +98,11 @@ export interface AgentResult {
   usage?: AgentUsage[];
 }
 
-/** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
+/** F-090-T14: a Claude limit in an agent's text, with its reset when the text gives one; F-272-T13: a weekly one, never guessed. */
 export function limitResetOf(text: string): number | undefined {
   const at = /usage limit reached\|(\d{9,11})/i.exec(text);
   if (at) return Number(at[1]) * 1000;
-  return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
+  return saysLimit(text) && !/\bweekly limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
 /** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
@@ -110,7 +111,7 @@ function codexLimitMessage(stdout: string): string | undefined {
     try {
       const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
       const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
-      if (typeof message === 'string' && /usage limit/i.test(message)) return message;
+      if (typeof message === 'string' && saysLimit(message)) return message;
     } catch {
       continue;
     }
@@ -235,6 +236,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
   if (kind === 'claude') {
     const j = JSON.parse(stdout.trim()) as Record<string, unknown>;
     const usage = claudeUsage(j);
+    const reset = j.is_error === true && typeof j.result === 'string' ? limitResetOf(j.result) : undefined;
     const tokens =
       num(usage.input_tokens) +
       num(usage.output_tokens) +
@@ -249,9 +251,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       costUsd: typeof j.total_cost_usd === 'number' && j.total_cost_usd >= 0 ? j.total_cost_usd : null,
       ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
-      ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
-        ? { limitResetAt: limitResetOf(j.result)! }
-        : {}),
+      ...(reset !== undefined ? { limitResetAt: reset } : {}),
     };
   }
   if (kind === 'codex') {
