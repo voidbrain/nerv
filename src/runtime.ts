@@ -2109,8 +2109,7 @@ export class Runtime implements StoreApi {
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
   workshopViews(): WorkshopViewStore {
     this.orderDrafts();
-    this.workshopViewStore ??= new WorkshopViewStore(this.healthDb!);
-    return this.workshopViewStore;
+    return (this.workshopViewStore ??= new WorkshopViewStore(this.healthDb!));
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
@@ -2155,36 +2154,31 @@ export class Runtime implements StoreApi {
   /** F-164-T26: the positions draft, on the same connection as the order draft. */
   positionsDrafts(): PositionsDraftStore {
     this.orderDrafts();
-    this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!);
-    return this.positionsDraftStore;
+    return (this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!));
   }
   private stepNoteStore?: StepNoteStore;
   /** F-169-T02: the owner's notes on steps, on the same connection as the order draft. */
   stepNotes(): StepNoteStore {
     this.orderDrafts();
-    this.stepNoteStore ??= new StepNoteStore(this.healthDb!);
-    return this.stepNoteStore;
+    return (this.stepNoteStore ??= new StepNoteStore(this.healthDb!));
   }
   private gapDecisionStore?: GapDecisionStore;
   /** F-166-T17: the owner's decisions on Gap review proposals, on the same connection as the order draft. */
   gapDecisions(): GapDecisionStore {
     this.orderDrafts();
-    this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
-    return this.gapDecisionStore;
+    return (this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!));
   }
   private findingDecisionStore?: FindingDecisionStore;
   /** F-166-T18: the owner's decisions on review findings, on the same connection as the order draft. */
   findingDecisions(): FindingDecisionStore {
     this.orderDrafts();
-    this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
-    return this.findingDecisionStore;
+    return (this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!));
   }
   private sshHostStore?: SshHostStore;
   /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
   sshHosts(): SshHostStore {
     this.orderDrafts();
-    this.sshHostStore ??= new SshHostStore(this.healthDb!);
-    return this.sshHostStore;
+    return (this.sshHostStore ??= new SshHostStore(this.healthDb!));
   }
   private connectionStore?: DatabaseConnections;
   /** F-174-T79: the saved database connections, on the same connection as the order draft; passwords in the Keychain. */
@@ -2196,15 +2190,13 @@ export class Runtime implements StoreApi {
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
   indexCache(): LiveIndexCache {
     this.orderDrafts();
-    this.indexCacheStore ??= new LiveIndexCache(this.healthDb!);
-    return this.indexCacheStore;
+    return (this.indexCacheStore ??= new LiveIndexCache(this.healthDb!));
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, on the same connection as the order draft. */
   forecastSettings(): ForecastSettingsStore {
     this.orderDrafts();
-    this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!);
-    return this.forecastSettingsStore;
+    return (this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!));
   }
   private queueStore?: QueueStore;
   /** B-283-T02: the queues that ran (from `nerv queue`, in the same database), for the forecast's speed per queue. */
@@ -2518,15 +2510,13 @@ export class Runtime implements StoreApi {
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
   baselines(): BaselineStore {
     this.orderDrafts();
-    this.baselineStore ??= new BaselineStore(this.healthDb!);
-    return this.baselineStore;
+    return (this.baselineStore ??= new BaselineStore(this.healthDb!));
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, on the same connection as the order draft. */
   reviewMarks(): ReviewMarkStore {
     this.orderDrafts();
-    this.reviewMarkStore ??= new ReviewMarkStore(this.healthDb!);
-    return this.reviewMarkStore;
+    return (this.reviewMarkStore ??= new ReviewMarkStore(this.healthDb!));
   }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {

@@ -52,6 +52,7 @@ import { factKey } from './memory.ts';
 import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
+import { startCodexUsage } from './codex-usage.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
 import type { NoticeLevel } from './notice-levels.ts';
@@ -169,8 +170,7 @@ const timer = setInterval(() => {
     console.error('Nervous scheduler tick failed.');
   }
 }, 250);
-// F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
-// child process, so the scheduler keeps ticking meanwhile; one pass at a time.
+// F-090-T04: sessions at their usage limit go on once after the reset, in a child process of its own; one pass at a time.
 let resuming: Promise<void> | undefined;
 const stopResumes = new AbortController();
 const killResumes = new AbortController();
@@ -205,6 +205,7 @@ const resumeLimited = () => {
 };
 const resumeTimer = setInterval(resumeLimited, 60_000);
 resumeLimited();
+const stopCodexUsage = underTestRunner() ? undefined : startCodexUsage(); // B-439-T10
 const registry = () =>
   new Registry(
     store.db,
@@ -860,9 +861,8 @@ let stopped = false;
 function stop() {
   if (stopped) return;
   stopped = true;
-  clearInterval(timer);
-  clearInterval(resumeTimer);
-  clearInterval(landTimer);
+  for (const t of [timer, resumeTimer, landTimer]) clearInterval(t);
+  stopCodexUsage?.();
   stopResumes.abort();
   prPoller.stop();
   endMacHelpers();

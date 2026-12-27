@@ -1,4 +1,6 @@
+import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
+import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 
 export const messages = {
@@ -526,6 +528,8 @@ export const messages = {
     fwLarge: 'Questo file è troppo grande per mostrarlo qui (oltre 256 KB).',
     fwBinary: 'Questo file non è un testo.',
     ...FILE_WINDOW_WORDS.it,
+    ...OWN_WINDOW_WORDS.it,
+    ...CONNECTION_WORDS.it,
     fwHere: 'Apri un terminale qui',
     fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
@@ -611,32 +615,6 @@ export const messages = {
     dbPrimaryKey: 'Chiave primaria',
     dbForeignKey: 'Chiave esterna',
     dbReferences: 'fa riferimento a',
-    dcTitle: 'Connessioni salvate',
-    dcNone: 'Nessuna connessione salvata.',
-    dcAbout:
-      'Le password restano nel Portachiavi di macOS e qui non si mostrano mai. PostgreSQL e MySQL si salvano, ma NERV non li apre ancora.',
-    dcName: 'Nome',
-    dcAddress: 'Indirizzo',
-    dcAddressHint: 'postgres://utente@host:5432/database, mysql://…, o il percorso di un file SQLite',
-    dcPassword: 'Password',
-    dcPasswordHint: 'Vuota se è già nell’indirizzo, o se non c’è',
-    dcSave: 'Salva',
-    dcOpen: 'Apri',
-    dcRemove: 'Rimuovi',
-    dcDone: 'Salvata.',
-    dcRemoved: 'Rimossa, con la sua password.',
-    dcBadName:
-      'Un nome ha da 1 a 60 caratteri, senza virgolette, apostrofi o barre rovesciate, e non inizia con un trattino.',
-    dcNameUsed: 'Un’altra connessione salvata ha questo nome.',
-    dcBadAddress:
-      'NERV non riesce a dividere questo indirizzo in modo sicuro. Togli la password e scrivila nel campo Password.',
-    dcBadPassword: 'Una password ha al massimo 1024 byte, e un file SQLite non ne ha.',
-    dcKeychain: 'Il Portachiavi di macOS ha rifiutato: non è cambiato niente.',
-    dcElsewhere:
-      'Il Portachiavi ha già una password con questo nome per un altro server, forse di un altro NERV: scegli un altro nome. Se nessun NERV la usa, rimuovi nerv-db con questo nome in Accesso Portachiavi.',
-    dcNoKeychain:
-      'Questa base non ha il Portachiavi di macOS, e NERV non tiene una password altrove: qui un server si salva senza.',
-    dcGone: 'Questa connessione era già stata rimossa.',
     gitTitle: 'Git',
     foFind: 'Scrivi per cercare',
     foEmpty: 'Nessuna cartella ha questo nel nome.',
@@ -870,7 +848,7 @@ export const messages = {
     jfWhat: 'Che cosa fare',
     jfKindStep: 'Un passo del backlog',
     jfKindTask: 'Un compito a parole',
-    jfWindow: 'La finestra di 5 ore di {a} è al {n}%.',
+    jfWindow: 'La finestra di {w} di {a} è al {n}%.',
     jfStep: 'Passo',
     jfStepHint: "L'agente legge nel backlog che cosa fare.",
     jfTask: 'Compito',
@@ -1503,15 +1481,14 @@ export const messages = {
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
     rvQueuesRefused: 'NERV non ha salvato le code: {why}',
-    rvWindow: 'È usato il {percent}% del limite di 5 ore di {name} (letto alle {read}). {queues} riparte alle {time}.',
-    rvWindowMany:
-      'È usato il {percent}% del limite di 5 ore di {name} (letto alle {read}). {queues} ripartono alle {time}.',
-    rvGoesOn: '{queues} va avanti oltre il 90% del limite di 5 ore di {name} fino alle {time}, come hai chiesto.',
-    rvGoesOnMany:
-      '{queues} vanno avanti oltre il 90% del limite di 5 ore di {name} fino alle {time}, come hai chiesto.',
+    rvWindow: 'È usato il {percent}% del {limit} (letto alle {read}). {queues} riparte alle {time}.',
+    rvWindowMany: 'È usato il {percent}% del {limit} (letto alle {read}). {queues} ripartono alle {time}.',
+    rvGoesOn: '{queues} va avanti oltre il 90% del {limit} fino alle {time}, come hai chiesto.',
+    rvGoesOnMany: '{queues} vanno avanti oltre il 90% del {limit} fino alle {time}, come hai chiesto.',
     rvGoOnCost:
       'Oltre il 100% può costare denaro, se nel tuo account {name} è attivo l’uso extra a pagamento: NERV non può vederlo.',
-    rvGoOn: '{queue}: vai avanti lo stesso',
+    rvGoOn: '{queues}: vai avanti lo stesso',
+    rvGoOnUntil: '{queues}: vai avanti lo stesso fino al {date}',
     rvGoOnEnd: '{queue}: fermati di nuovo al 90%',
     rvGoOnRefused: '{queue}: NERV non ha preso il cambio.',
     rvGoOnNotHeld: '{queue}: ora niente la ferma al 90%, quindi non è cambiato niente.',
@@ -2851,6 +2828,8 @@ export const messages = {
     fwLarge: 'This file is too large to show here (over 256 KB).',
     fwBinary: 'This file is no text.',
     ...FILE_WINDOW_WORDS.en,
+    ...OWN_WINDOW_WORDS.en,
+    ...CONNECTION_WORDS.en,
     fwHere: 'Open a terminal here',
     fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',
@@ -2936,31 +2915,6 @@ export const messages = {
     dbPrimaryKey: 'Primary key',
     dbForeignKey: 'Foreign key',
     dbReferences: 'references',
-    dcTitle: 'Saved connections',
-    dcNone: 'No connection is saved.',
-    dcAbout:
-      'Passwords stay in the macOS Keychain and are never shown here. PostgreSQL and MySQL are saved, but NERV does not open them yet.',
-    dcName: 'Name',
-    dcAddress: 'Address',
-    dcAddressHint: 'postgres://user@host:5432/database, mysql://…, or the path of a SQLite file',
-    dcPassword: 'Password',
-    dcPasswordHint: 'Empty when it is in the address, or when there is none',
-    dcSave: 'Save',
-    dcOpen: 'Open',
-    dcRemove: 'Remove',
-    dcDone: 'Saved.',
-    dcRemoved: 'Removed, with its password.',
-    dcBadName: 'A name has 1 to 60 characters, without quotes or backslashes, and does not start with a hyphen.',
-    dcNameUsed: 'Another saved connection has this name.',
-    dcBadAddress:
-      'NERV cannot split this address safely. Leave the password out of it, and write it in the Password field.',
-    dcBadPassword: 'A password has at most 1024 bytes, and a SQLite file has none.',
-    dcKeychain: 'The macOS Keychain refused, so nothing was changed.',
-    dcElsewhere:
-      'The Keychain has a password of this name for another server, perhaps from another NERV: choose another name. When no NERV uses it, remove nerv-db with this name in Keychain Access.',
-    dcNoKeychain:
-      'This base has no macOS Keychain, and NERV keeps a password nowhere else: here a server is saved without one.',
-    dcGone: 'This connection was already removed.',
     gitTitle: 'Git',
     foFind: 'Type to search',
     foEmpty: 'No folder has this in its name.',
@@ -3191,7 +3145,7 @@ export const messages = {
     jfWhat: 'What to do',
     jfKindStep: 'A backlog step',
     jfKindTask: 'A task in words',
-    jfWindow: "{a}'s 5-hour window is at {n}%.",
+    jfWindow: "{a}'s {w} window is at {n}%.",
     jfStep: 'Step',
     jfStepHint: 'The agent reads what to do in the backlog.',
     jfTask: 'Task',
@@ -3816,12 +3770,13 @@ export const messages = {
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
     rvQueuesRefused: 'NERV did not save the queues: {why}',
-    rvWindow: '{percent}% of {name}’s 5-hour limit is used (read at {read}). {queues} goes on at {time}.',
-    rvWindowMany: '{percent}% of {name}’s 5-hour limit is used (read at {read}). {queues} go on at {time}.',
-    rvGoesOn: '{queues} goes on past 90% of {name}’s 5-hour limit until {time}, as you asked.',
-    rvGoesOnMany: '{queues} go on past 90% of {name}’s 5-hour limit until {time}, as you asked.',
+    rvWindow: '{percent}% of {limit} is used (read at {read}). {queues} goes on at {time}.',
+    rvWindowMany: '{percent}% of {limit} is used (read at {read}). {queues} go on at {time}.',
+    rvGoesOn: '{queues} goes on past 90% of {limit} until {time}, as you asked.',
+    rvGoesOnMany: '{queues} go on past 90% of {limit} until {time}, as you asked.',
     rvGoOnCost: 'Past 100% this can cost money, if paid extra use is on in your {name} account: NERV cannot see that.',
-    rvGoOn: '{queue}: go on anyway',
+    rvGoOn: '{queues}: go on anyway',
+    rvGoOnUntil: '{queues}: go on anyway until {date}',
     rvGoOnEnd: '{queue}: stop at 90% again',
     rvGoOnRefused: '{queue}: NERV did not take the change.',
     rvGoOnNotHeld: '{queue}: nothing holds it at 90% now, so nothing changed.',

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-439-T10",
+  "parent": "B-439",
+  "title": "NERV reads Codex's limits itself, and an account with one 30-day window reads right",
+  "goal": "The Codex ring, the River and the queues' 90% stop work from a reading that is at most half an hour old",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"bar shows Codex no reading since 11 Nov\". Nobody ran tools/work-usage.mjs collect-codex. NERV runs it itself when codex is installed and signed in: at the start, every 30 minutes and once after each Codex job, one at a time; failing tests first, with a fake codex",
+    "No model call; the collector's own time limit holds; no app server is left behind, also when it does not answer or NERV stops; nothing is said when codex is missing or signed out",
+    "An account with one 30-day window and no weekly one reads right in the bar (one ring, M), in the River and in the queues' 90% stop, which holds on that window and names it (30-day limit) in both languages; beside a shorter window the month holds nothing, as before",
+    "The harness file is not changed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/codex-usage.ts",
+    "src/window-hold.ts",
+    "test/codex-usage.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Implemented: src/codex-usage.ts, started by the process that runs the coding jobs (docs/model-usage.md, \"Codex\"). The month as the window that holds is `holdingWindow` in src/window-hold.ts. Not changed: `nerv session-limit read` knows only the five hours and the week, so for such an account it says unknown for both; the timeline's hours a week stay \"allowance unknown\", as a share of 30 days gives no week."
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed; the look on the live service is left.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

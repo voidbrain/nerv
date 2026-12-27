@@ -1138,6 +1138,7 @@
         "web/",
         "test/database-diagram.browser.mjs",
         "test/file-upload.browser.mjs",
+        "test/own-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

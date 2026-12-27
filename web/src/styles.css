@@ -99,6 +99,7 @@ nerv-workshop-chat[data-bx-host] {
   --bx-danger: var(--warn);
 }
 nerv-compare-view,
+nerv-own-window-page,
 nerv-terminals-panel {
   --bx-surface-sunken: var(--panel);
 }

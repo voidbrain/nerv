@@ -1636,6 +1636,29 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     );
   });
 
+  it('B-439-T10: a Codex account with one 30-day window: starts at 11%, held at 90%, in both languages', async () => {
+    const month = (usedPercent: number): AllowanceSnapshot => ({
+      provider: 'codex',
+      observedAt: '2030-01-08T09:00:00.000Z',
+      buckets: [
+        { bucket: 'default:primary', usedPercent, windowMinutes: 43_200, resetsAt: '2030-01-20T13:00:00.000Z' },
+      ],
+    });
+    const free = await started([month(11)], 'codex');
+    assert.deepEqual([free.starts.length, free.notes], [1, []], 'the use was read: nothing to say');
+    const held = await started([month(90)], 'codex');
+    assert.equal(held.starts.length, 0);
+    assert.equal(
+      held.status(1).wait,
+      '90% of Codex’s 30-day limit is used (read at 09:00): it goes on at 13:00 on 20 Jan',
+    );
+    assert.equal(held.supervisor.health()[0]!.window?.month, true);
+    assert.equal(
+      (await started([month(90)], 'codex', 'it')).status(1).wait,
+      'è usato il 90% del limite di 30 giorni di Codex (letto alle 09:00): riparte alle 13:00 del 20 gen',
+    );
+  });
+
   it('a queue on another subscription, or on the API key, starts', async () => {
     const codex = { ...at(10), provider: 'codex' };
     for (const runner of ['codex', 'claude-sdk'] as const)

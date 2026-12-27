@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-635",
+  "kind": "bug",
+  "title": "Small flaws of the pages seen in the look checks of 27 December: a date field, Home's write field, split IDs, a grey list",
+  "priority": "P3",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

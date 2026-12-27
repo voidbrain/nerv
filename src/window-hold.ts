@@ -27,19 +27,54 @@ export interface WindowHold {
   percent: number;
   until: string;
   read: string;
+  /** B-439-T10: it is the account's only window, of 30 days, and not the five hours. */
+  month?: true;
 }
-export type WindowUse = { state: 'unread' } | { state: 'free' } | ({ state: 'held' } & WindowHold);
+export type WindowUse =
+  { state: 'unread'; month?: undefined } | { state: 'free'; month?: true } | ({ state: 'held' } & WindowHold);
 
-/** A provider's window of `minutes` as last read; null: no reading, or one too old, from the future or without it. */
-function lastWindow(provider: string, minutes: number, snapshots: readonly AllowanceSnapshot[], now: number) {
+type Windowed = { windowMinutes: number | null };
+/** 28 to 31 days. */
+export const isMonth = ({ windowMinutes: m }: Windowed): boolean => m !== null && m >= 40_320 && m <= 44_640;
+const isSession = (w: Windowed): boolean => w.windowMinutes === WINDOW_MINUTES;
+/**
+ * The window that holds the queues: the five hours; B-439-T10: the month, of an account that has no other. Codex's
+ * reading can hold other limits beside the account's own (`default:`), and those say nothing here; nor does a window
+ * with no length.
+ */
+export function holdingWindow<T extends Windowed & { bucket: string }>(windows: readonly T[]): T | undefined {
+  const own = windows.filter((w) => w.bucket.startsWith('default:'));
+  const known = (own.length ? own : windows).filter((w) => w.windowMinutes !== null);
+  return known.find(isSession) ?? (known.every(isMonth) ? known[0] : undefined);
+}
+
+/** B-439-T10: the limit that holds, in words: "Claude’s 5-hour limit", "limite di 30 giorni di Codex". */
+export const limitLength = (use: { month?: true | undefined } | undefined, language: 'en' | 'it'): string =>
+  language === 'it' ? (use?.month ? '30 giorni' : '5 ore') : use?.month ? '30-day' : '5-hour';
+export const limitName = (
+  provider: Subscription,
+  use: { month?: true | undefined } | undefined,
+  language: 'en' | 'it',
+): string =>
+  language === 'it'
+    ? `limite di ${limitLength(use, language)} di ${SUBSCRIPTION_NAME[provider]}`
+    : `${SUBSCRIPTION_NAME[provider]}’s ${limitLength(use, language)} limit`;
+
+/** A provider's window (`pick`) as last read; null: no reading, or one too old, from the future or without it. */
+function lastWindow(
+  provider: string,
+  pick: (windows: AllowanceSnapshot['buckets']) => AllowanceSnapshot['buckets'][number] | undefined,
+  snapshots: readonly AllowanceSnapshot[],
+  now: number,
+) {
   const last = snapshots.find((s) => s.provider === provider);
   const observed = Date.parse(last?.observedAt ?? '');
   if (!last || !(now - observed <= READ_WITHIN_MS && observed - now <= CLOCK_SLACK_MS)) return null;
-  const window = last.buckets.find((b) => b.windowMinutes === minutes);
+  const window = pick(last.buckets);
   // A reading without that window says nothing of it.
-  if (!window) return null;
+  if (!window?.windowMinutes) return null;
   // The window ends at most its own length after the reading, whatever reset the reading names.
-  const end = observed + minutes * 60_000;
+  const end = observed + window.windowMinutes * 60_000;
   const reset = Date.parse(window.resetsAt ?? '');
   const until = reset < end ? reset : end;
   return {
@@ -47,16 +82,23 @@ function lastWindow(provider: string, minutes: number, snapshots: readonly Allow
     until: new Date(until).toISOString(),
     read: last.observedAt,
     renewed: until <= now,
+    month: isMonth(window),
   };
 }
 
-/** The provider's five-hour window at `now` (ms). One that renewed after its last reading is free. */
+/** The provider's window that holds its queues (`holdingWindow`) at `now` (ms). One that renewed after its last reading is free. */
 export function windowUse(provider: Subscription, snapshots: readonly AllowanceSnapshot[], now: number): WindowUse {
-  const last = lastWindow(provider, WINDOW_MINUTES, snapshots, now);
+  const last = lastWindow(provider, holdingWindow, snapshots, now);
   if (!last) return { state: 'unread' };
-  const { renewed, ...hold } = last;
-  return renewed || hold.percent < WINDOW_HOLD_PERCENT ? { state: 'free' } : { state: 'held', ...hold };
+  const { renewed, month, ...hold } = last;
+  const which = month ? { month: true as const } : {};
+  return renewed || hold.percent < WINDOW_HOLD_PERCENT
+    ? { state: 'free', ...which }
+    : { state: 'held', ...hold, ...which };
 }
+
+const ofLength = (minutes: number) => (windows: AllowanceSnapshot['buckets']) =>
+  windows.find((b) => b.windowMinutes === minutes);
 
 /** F-272-T02: from here a session starts no new agent (docs/decisions/session-limits.md); it stops where the queues hold. */
 const WINDOW_SLOW_PERCENT = 80;
@@ -90,7 +132,7 @@ export function sessionLimits(snapshots: readonly AllowanceSnapshot[], now: numb
     const observed = Date.parse(snapshots.find((s) => s.provider === provider)?.observedAt ?? '');
     const ageMinutes = observed - now <= CLOCK_SLACK_MS ? Math.max(0, Math.floor((now - observed) / 60_000)) : null;
     return SESSION_WINDOWS.map(({ window, minutes }): SessionLimit => {
-      const last = lastWindow(provider, minutes, snapshots, now);
+      const last = lastWindow(provider, ofLength(minutes), snapshots, now);
       const of = { provider, window, ageMinutes };
       if (!last || last.renewed) return { ...of, say: last ? 'free' : 'unknown', percent: null, resetsAt: null };
       const say = last.percent >= WINDOW_HOLD_PERCENT ? 'stop' : last.percent >= WINDOW_SLOW_PERCENT ? 'slow' : 'free';
@@ -121,7 +163,7 @@ function weekNotices(
 ): WeekNotice[] {
   const minutes = SESSION_WINDOWS.find((w) => w.window === 'week')!.minutes;
   return SESSION_PROVIDERS.flatMap(({ provider, name }) => {
-    const last = lastWindow(provider, minutes, snapshots, now);
+    const last = lastWindow(provider, ofLength(minutes), snapshots, now);
     // No reset named: the end is only a guess from the reading's date, and the notice needs the day.
     if (!last || last.renewed || last.percent < WINDOW_SLOW_PERCENT) return [];
     const end = Date.parse(last.until);
@@ -220,7 +262,19 @@ export function parseGoOn(value: unknown): GoOn {
 export interface GoesOn {
   provider: Subscription;
   until: string;
+  /** B-439-T10: as in `WindowHold`. */
+  month?: true;
 }
+
+/** The inbox's line on a press: until `at`, or taken back (null). */
+export const goOnWords = (queue: string, limit: string, at: string | null, language: 'en' | 'it'): string =>
+  language === 'it'
+    ? at
+      ? `${queue} va avanti oltre il 90% del ${limit}, fino a ${at}, come hai chiesto.`
+      : `${queue} si ferma di nuovo al 90% del ${limit}.`
+    : at
+      ? `${queue} goes on past 90% of ${limit} until ${at}, as you asked.`
+      : `${queue} stops again at 90% of ${limit}.`;
 
 /** queue.go_on's arguments: until when the queue goes on past the subscription's 90%; null: 90% holds again. */
 export type GoOnAction = { queue: number; provider: Subscription; until: string | null };

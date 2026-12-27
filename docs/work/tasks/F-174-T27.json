@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner check (docs/decisions/coding-remote-hosts.md section 7, 0.25 h owner): on NERV-01's Coding page open the saved host NERV-02. Expected: a terminal opens there without a password question, its folders show, and a file dragged from that tree onto the terminal pastes its quoted path. Reply \"ssh ok\" or what is wrong",
-    "2026-12-27: it waits for F-174-T85 too, which brings the drag this check asks for; the page has none yet."
+    "2026-12-27: it waits for F-174-T85 too, which brings the drag this check asks for; the page has none yet.",
+    "2026-12-28: F-174-T85 is closed, so the check can be made once the base runs a NERV version with it"
   ],
   "dependsOn": [
     "F-174-T25",
@@ -37,6 +38,7 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
+  "ownerLink": "docs/decisions/coding-remote-hosts.md#7-steps-after-approval",
   "prs": [
     {
       "pr": 2888,

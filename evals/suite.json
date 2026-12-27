@@ -809,13 +809,14 @@
       "id": "browser-workshop-ae",
       "files": [
         "test/database-diagram.browser.mjs",
-        "test/file-upload.browser.mjs"
+        "test/file-upload.browser.mjs",
+        "test/own-window.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 4
+      "minimumTests": 6
     },
     {
       "id": "script-plans",
