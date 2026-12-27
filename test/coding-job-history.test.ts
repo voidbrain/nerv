@@ -662,6 +662,28 @@ describe('F-216-T08: one row a run, with what it came to', () => {
 });
 
 describe('F-216-T08: jobs from before the history', () => {
+  it('B-623: a history made before the prompt was kept takes new runs, and keeps its rows', () => {
+    const db = new DatabaseSync(':memory:');
+    const run = (runId: string): CodingJobSummary => ({
+      jobId: runId,
+      runId,
+      repoId: 'sample',
+      agent: 'claude',
+      started: new Date().toISOString(),
+      state: 'running',
+    });
+    new CodingJobHistory(db).begin(run('job-00000001'));
+    db.exec('ALTER TABLE coding_runs DROP COLUMN prompt');
+    const history = new CodingJobHistory(db);
+    history.begin(run('job-00000002'), { prompt: 'Fix the gate.' });
+    assert.equal(history.promptOf('job-00000002'), 'Fix the gate.');
+    assert.equal(history.promptOf('job-00000001'), undefined);
+    assert.equal(history.firstOf('job-00000001')?.runId, 'job-00000001');
+    assert.equal(history.firstOf('job-00000002')?.older, undefined, 'a new run is no older one');
+    new CodingJobHistory(db);
+    db.close();
+  });
+
   it('an older database keeps its rows and gains its runs, with what it had and no zero for the rest', async () => {
     const path = newDb();
     const old = new Store(path);
