@@ -82,7 +82,6 @@ import {
 import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
 import type { ChatNoteKind } from './runtime-chat.ts';
 import type { Reminder } from './store.ts';
-import type { WatchWork } from './watch.ts';
 import { isAgencyQuestion } from './why.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 

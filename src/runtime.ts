@@ -15,7 +15,7 @@ import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
-import { watchQuiet, type WatchWork } from './watch.ts';
+import { watchQuiet } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
