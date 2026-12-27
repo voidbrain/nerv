@@ -137,7 +137,7 @@ import {
   type QueueControlAction,
   type QueueControlState,
 } from '../../src/queue-runs.ts';
-import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -1888,11 +1888,6 @@ export class RiverView {
   private prWaitWords(w: PrWait): string {
     return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
   }
-  /** F-178-T10: an owner step's face and its kind in words, "🧑‍🔧 to do", "🤔 to decide"; null for another kind. */
-  private ownerWords(kind: string | null): string | null {
-    const word = ownerKindWord(kind, this.t());
-    return word && `${ownerFace(kind)} ${word}`;
-  }
   /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
   private repoHours(repo: string): number | null {
     return repoLanding(repo, this.store.landingRepos(), this.store.landingHours());
@@ -2169,8 +2164,7 @@ export class RiverView {
           // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
           // the finish is the batch's own time when its queue runs, else the forecast's.
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
-          // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
-          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
+          const face = s.owner ? ownerFaceWord(s.ownerKind, t) : null;
           const end = noEnd.has(b.queue)
             ? undefined
             : (times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end);
@@ -2207,7 +2201,7 @@ export class RiverView {
             waiting: s.waiting,
             state: tickState(s, active.get(b.id)),
             ...(s.reason ? { reason: s.reason } : {}),
-            owner: s.owner,
+            owner: ownerMark(s),
             waitsOnOwner: !s.owner && s.waitsOnOwner,
             ...(carried ? { carriedFrom: { id: carried.batch, label: this.carryLabel(carried.batch) } } : {}),
             ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
@@ -2768,8 +2762,8 @@ export class RiverView {
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
-          // F-178-T10: an owner step says its kind with its face beside its hours (🧑‍🔧 to do, 🤔 to decide).
-          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
+          // F-178-T10: an owner step says its kind beside its hours. F-178-T12: the chip's own mark draws the face.
+          const face = s.owner ? (ownerMark(s) === true ? ownerFaceWord : ownerKindWord)(s.ownerKind, t) : null;
           return {
             id: refName(repos, s.id),
             title: s.title,
@@ -2783,7 +2777,7 @@ export class RiverView {
                 ...(s.hours === null ? [] : [s.hours + ' h']),
                 ...(s.noEnd === null ? [] : [noDay(s.noEnd, s.id)]),
               ].join(' · ') || undefined,
-            owner: s.owner,
+            owner: ownerMark(s),
             dependsOn: s.dependsOn.map((d) => refName(repos, d)),
             needReasons: needReasons(
               { needs: s.needs.map((n) => ({ ...n, batch: refName(repos, n.batch) })) },
@@ -3009,6 +3003,8 @@ export class RiverView {
       step: t.rvPoolStep,
       hours: t.rvPoolHours,
       owner: t.rvOwnerStep,
+      ownerDo: `${t.rvOwnerStep}, ${t.ownerTodo}`,
+      ownerDecide: `${t.rvOwnerStep}, ${t.ownerDecide}`,
       milestone: t.rvMilestone,
       band: {
         steps: t.rvBandSteps,
@@ -3016,6 +3012,8 @@ export class RiverView {
         running: t.rvBandRunning,
         todo: t.rvBandTodo,
         owner: t.rvBandOwner,
+        ownerDo: `${t.rvBandOwner} ${t.ownerTodo}`,
+        ownerDecide: `${t.rvBandOwner} ${t.ownerDecide}`,
         waitsOnOwner: t.rvBandWaitsOnOwner,
         you: t.rvBandYou,
         // F-185-T19: a skipped step and its carried twin (🧱 Bricks:F-033-T14).

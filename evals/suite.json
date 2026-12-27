@@ -524,6 +524,7 @@
     {
       "id": "browser-workshop-o",
       "files": [
+        "test/workshop-river-owner-kind.browser.mjs",
         "test/workshop-river-steady.browser.mjs",
         "test/workshop-river-four-queues.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
@@ -536,7 +537,7 @@
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "browser-workshop-v",
