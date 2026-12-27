@@ -15,7 +15,7 @@ import {
 } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 import { isoDay } from './forecast.ts';
-import type { QueueControlState } from './queue-runs.ts';
+import { freeSkip, type QueueControlState } from './queue-runs.ts';
 import type { PrLanding } from './step-landing.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
@@ -462,9 +462,7 @@ export function heldElsewhere(
   return new Map(
     [...current]
       .filter(([q]) => q > queues || stopped.has(q))
-      .flatMap(([q, steps]) =>
-        steps.filter((s) => s.state !== 'skipped' || !stopped.has(q)).map((s) => [s.step, q] as const),
-      ),
+      .flatMap(([q, steps]) => steps.filter((s) => !freeSkip(s, stopped.has(q))).map((s) => [s.step, q] as const)),
   );
 }
 
@@ -613,7 +611,10 @@ export function riverPlan(
     // B-435-T01: a stopped queue's skips are free.
     if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
-    closedSkips.set(queue, { skips: new Set(skips.map((s) => s.step)), before: twice });
+    closedSkips.set(queue, {
+      skips: new Set(skips.filter((s) => !freeSkip(s, false)).map((s) => s.step)),
+      before: twice,
+    });
     first.set(
       queue,
       skips
@@ -630,10 +631,8 @@ export function riverPlan(
     );
   }
   for (const queue of [...lanes, ...above]) {
-    // B-435-T01: a stopped queue's skipped steps are free for the others.
-    const own = (current.get(queue) ?? []).filter(
-      (s) => byId.has(s.step) && !(stopped.has(queue) && s.state === 'skipped'),
-    );
+    // B-435-T01: a stopped queue's skipped steps are free for the others, and so are those a Stop released (F-251-T01).
+    const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step) && !freeSkip(s, stopped.has(queue)));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
     own.forEach((s) => s.note && s.state === 'skipped' && reasons.set(s.step, s.note));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));

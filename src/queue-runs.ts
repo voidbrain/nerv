@@ -7,6 +7,12 @@ import { SDK_MODELS } from './cloud-models.ts';
 import { claudeModels, claudeShaped } from './runner-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
+/** F-251-T01: the note of a step a Stop gave back to the order, never started by a job of the stopped queue. */
+export const RELEASED_NOTE = 'released by a Stop';
+/** A skipped step that no queue holds: every skip of a stopped queue, and one a Stop released, also after Resume. */
+export const freeSkip = (s: { state: string; note?: string | null }, stopped: boolean): boolean =>
+  s.state === 'skipped' && (stopped || s.note === RELEASED_NOTE);
+
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
 export const RUNNERS = ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'] as const;
 export type Runner = (typeof RUNNERS)[number];

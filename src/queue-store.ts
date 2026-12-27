@@ -21,12 +21,12 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { freeSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
-import { RELEASED_NOTE, releaseOpenSteps } from './queue-release.ts';
+import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { toVerify } from './step-state.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
@@ -322,12 +322,12 @@ export class QueueStore {
     });
   }
 
-  /** F-251-T01: a Stop: the steps no job started go back to the order, the running job's step stays. */
+  /** F-251-T01: a Stop: the steps nobody started go back to the order. */
   stop(queue: number, now = new Date()): void {
-    const was = this.control(queue);
-    this.setControl(queue, 'stopped', now);
-    if (was === 'stopped') return;
-    releaseOpenSteps(this.db, this.current(queue), RELEASED_NOTE, now, this.grants.running(queue)?.step);
+    transaction(this.db, () => {
+      if (this.control(queue) !== 'stopped') releaseUnstarted(this, this.db, queue, now);
+      this.setControl(queue, 'stopped', now);
+    });
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -968,7 +968,7 @@ export class QueueStore {
         taken.add(step);
         if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
       };
-      const skips = (s: QueueBatchStep) => s.state === 'skipped' && s.note !== RELEASED_NOTE && !stopped;
+      const skips = (s: QueueBatchStep) => s.state === 'skipped' && !freeSkip(s, stopped);
       for (const s of cur.steps) if (s.state === 'open' || skips(s)) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
