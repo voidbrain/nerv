@@ -176,6 +176,8 @@ export class SortieFlow {
   private readonly theme = inject(ThemeService);
   /** The picked sortie's id, or none. */
   readonly sortie = input<string | null>(null);
+  /** F-130-T49: the sortie was picked by the page, not by a click: showing it scrolls nothing. */
+  readonly quiet = input(false);
   private readonly detail = signal<FlowDetail | null>(null, { equal: sameValue });
   private readonly consultant = signal(false);
   protected readonly failure = signal('');
@@ -286,7 +288,10 @@ export class SortieFlow {
     effect((stop) => {
       if (!ready()) return;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (still) return host.scrollIntoView({ block: 'nearest' }); // into sight, as on the old page
+      if (still) {
+        if (!untracked(this.quiet)) host.scrollIntoView({ block: 'nearest' }); // into sight, as on the old page
+        return;
+      }
       this.frame.set(0);
       following = true;
       const play = setInterval(() => {
@@ -303,7 +308,7 @@ export class SortieFlow {
     });
     // The replay keeps its stage in sight, in a column or map that scrolls, until the reader scrolls or presses.
     afterRenderEffect(() => {
-      if (this.frame() === null || !following) return;
+      if (this.frame() === null || !following || this.quiet()) return;
       const stage = host.querySelector('[data-state="on"][data-stage]');
       stage?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     });

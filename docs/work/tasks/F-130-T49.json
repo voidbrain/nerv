@@ -4,12 +4,13 @@
   "parent": "F-130",
   "title": "The full dashboard shows a running request by itself, and what moved is no longer said to be on the old page",
   "goal": "/full follows the request that runs, as the old page did",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found on 2026-12-27 while comparing both pages for docs/acceptance/f130-old-dashboard-moved.md: with nothing picked, the old page picks the running sortie and lets it go when it ends, and it picks the sortie of a request just sent from Comms (owner 2026-11-05: by default the dashboard shows the real state). On /full only a click picks one, so the Sephirot and the plan stay empty while NERV works",
     "On /full the same: a sortie the owner picked stays; after the owner lets one go, nothing is picked by itself until the next request is sent; the pick does not scroll the page or move the focus",
     "The Moving here card on /full names only what is still missing: it still says that editing reminders and the loaded models are on the old page, and both are here (F-130-T39, F-130-T40)",
-    "Failing first: a browser test across the service and the page; Italian and English, axe clean, 390 px"
+    "Failing first: a browser test across the service and the page; Italian and English, axe clean, 390 px",
+    "2026-12-27, implemented on branch coding/f-130-t49-af0e9a19: the rule is src/sortie-pick.ts (test/sortie-pick.test.ts, which also checks both languages' Moving here line); web/src/auto-pick.ts wires it into the shell, and Comms emits the sortie of a sent request; the pick is quiet (no scroll). test/sortie-pick.browser.mjs (English, axe, 390 px) was written but not run in the job: the PR's CI runs it."
   ],
   "dependsOn": [
     "F-130-T07"
@@ -38,7 +39,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

@@ -401,6 +401,7 @@
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
         "test/sortie-flow.browser.mjs",
+        "test/sortie-pick.browser.mjs",
         "test/sortie-spear.browser.mjs",
         "test/sortie-plan.browser.mjs",
         "test/fit-window.browser.mjs",

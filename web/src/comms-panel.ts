@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker } from '../../src/comms-view.ts';
@@ -160,6 +160,8 @@ export class CommsPanel {
   protected readonly commands = computed(() => composerCommands(this.catalog(), this.lang()));
   /** The sortie picked in Sorties (its full id): This sortie shows its trace, and the feed keeps it current. */
   readonly sortie = input<string | null>(null);
+  /** F-130-T49: the sortie of a request just sent here, for the page to pick as the old page did. */
+  readonly sent = output<string>();
   /** F-130-T42: the search in Sorties: only the lines with its words stay. */
   readonly find = input('');
   protected readonly filters = TRACE_FILTERS;
@@ -213,7 +215,10 @@ export class CommsPanel {
   protected async send(text: string): Promise<void> {
     if (!text.trim()) return;
     const sortieId = await this.chat.send(text);
-    if (sortieId) void this.feed.follow(sortieId);
+    if (sortieId) {
+      void this.feed.follow(sortieId);
+      this.sent.emit(sortieId);
+    }
     void this.feed.refresh();
   }
 

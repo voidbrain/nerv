@@ -42,6 +42,7 @@ import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { shortId } from '../../../src/dashboard-view.ts';
+import { autoPick } from '../auto-pick.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { SshHostsPanel } from '../ssh-hosts-panel.ts';
@@ -323,13 +324,13 @@ function wideScreen() {
         <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
-              <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
+              <nerv-sorties-panel #sortiesPanel [(selected)]="follow.picked" />
               <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
           <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
-            <nerv-sortie-flow [sortie]="picked()" />
-            <nerv-sortie-detail [sortie]="picked()" />
+            <nerv-sortie-flow [sortie]="follow.picked()" [quiet]="follow.quiet()" />
+            <nerv-sortie-detail [sortie]="follow.picked()" />
             <div class="later">
               <nerv-coming-up />
               @if (modules.shown('fpvbuddy')) {
@@ -344,10 +345,10 @@ function wideScreen() {
               <nerv-live-index-card />
             }
             <nerv-running-agents lines />
-            <nerv-comms-panel [sortie]="picked()" [find]="sortiesPanel.q()" />
+            <nerv-comms-panel [sortie]="follow.picked()" [find]="sortiesPanel.q()" (sent)="follow.sent($event)" />
           </div>
           <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
-            <nerv-away-panel [(selected)]="picked" />
+            <nerv-away-panel [(selected)]="follow.picked" />
             <nerv-health-panel />
             <nerv-settings-panel />
             <nerv-push-panel />
@@ -720,8 +721,7 @@ export class DashboardShell {
     return this.t()[key === 'health' && this.evaOld() ? 'glStuck' : TILE_LABEL[key]];
   }
   private readonly usage = inject(ModelUsage);
-  /** F-130-T06: the sortie whose plan the detail shows. */
-  protected readonly picked = signal<string | null>(null);
+  protected readonly follow = autoPick(); // F-130-T06, F-130-T49: the sortie the page shows (web/src/auto-pick.ts)
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
@@ -765,7 +765,7 @@ export class DashboardShell {
                 ? t.appsBrand
                 : t.dashBrand,
       );
-      const sortie = this.picked();
+      const sortie = this.follow.picked();
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');
     });
