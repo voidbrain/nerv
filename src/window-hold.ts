@@ -3,7 +3,8 @@
  * on it, until the window renews or the owner says Go on anyway for a queue. One number and one reading for the queues, and for
  * Misato's keeper jobs (F-192-T01). Plain TypeScript, no framework.
  */
-import type { AllowanceSnapshot } from './usage-allowance.ts';
+// Types only: the page reads this file too, and usage-allowance.ts reads files.
+import type { AGY_OTHERS, AllowanceSnapshot } from './usage-allowance.ts';
 
 export const WINDOW_HOLD_PERCENT = 90;
 const WINDOW_MINUTES = 300;
@@ -28,21 +29,103 @@ export interface WindowHold {
 }
 export type WindowUse = { state: 'unread' } | { state: 'free' } | ({ state: 'held' } & WindowHold);
 
-/** The provider's five-hour window at `now` (ms). One that renewed after its last reading is free. */
-export function windowUse(provider: Subscription, snapshots: readonly AllowanceSnapshot[], now: number): WindowUse {
+/** A provider's window of `minutes` as last read; null: no reading, or one too old, from the future or without it. */
+function lastWindow(provider: string, minutes: number, snapshots: readonly AllowanceSnapshot[], now: number) {
   const last = snapshots.find((s) => s.provider === provider);
   const observed = Date.parse(last?.observedAt ?? '');
-  if (!last || !(now - observed <= READ_WITHIN_MS && observed - now <= CLOCK_SLACK_MS)) return { state: 'unread' };
-  const window = last.buckets.find((b) => b.windowMinutes === WINDOW_MINUTES);
+  if (!last || !(now - observed <= READ_WITHIN_MS && observed - now <= CLOCK_SLACK_MS)) return null;
+  const window = last.buckets.find((b) => b.windowMinutes === minutes);
   // A reading without that window says nothing of it.
-  if (!window) return { state: 'unread' };
-  if (window.usedPercent < WINDOW_HOLD_PERCENT) return { state: 'free' };
+  if (!window) return null;
   // The window ends at most its own length after the reading, whatever reset the reading names.
-  const end = observed + WINDOW_MINUTES * 60_000;
+  const end = observed + minutes * 60_000;
   const reset = Date.parse(window.resetsAt ?? '');
   const until = reset < end ? reset : end;
-  if (until <= now) return { state: 'free' };
-  return { state: 'held', percent: window.usedPercent, until: new Date(until).toISOString(), read: last.observedAt };
+  return {
+    percent: window.usedPercent,
+    until: new Date(until).toISOString(),
+    read: last.observedAt,
+    renewed: until <= now,
+  };
+}
+
+/** The provider's five-hour window at `now` (ms). One that renewed after its last reading is free. */
+export function windowUse(provider: Subscription, snapshots: readonly AllowanceSnapshot[], now: number): WindowUse {
+  const last = lastWindow(provider, WINDOW_MINUTES, snapshots, now);
+  if (!last) return { state: 'unread' };
+  const { renewed, ...hold } = last;
+  return renewed || hold.percent < WINDOW_HOLD_PERCENT ? { state: 'free' } : { state: 'held', ...hold };
+}
+
+/** F-272-T02: from here a session starts no new agent (docs/decisions/session-limits.md); it stops where the queues hold. */
+const WINDOW_SLOW_PERCENT = 80;
+/** The windows a session asks for, and the subscriptions, Antigravity's two groups of models apart (B-439-T09). */
+const SESSION_WINDOWS = [
+  { window: 'five-hour', minutes: WINDOW_MINUTES, label: '5 hours' },
+  { window: 'week', minutes: 10_080, label: 'week' },
+] as const;
+const SESSION_PROVIDERS = [
+  { provider: 'claude', name: SUBSCRIPTION_NAME.claude },
+  { provider: 'codex', name: SUBSCRIPTION_NAME.codex },
+  { provider: 'antigravity', name: 'Antigravity (Gemini)' },
+  { provider: 'antigravity-others' satisfies typeof AGY_OTHERS, name: 'Antigravity (Claude and GPT)' },
+] as const;
+
+/** F-272-T02: what a session may do now in one window of one subscription. */
+export interface SessionLimit {
+  provider: (typeof SESSION_PROVIDERS)[number]['provider'];
+  window: (typeof SESSION_WINDOWS)[number]['window'];
+  say: 'free' | 'slow' | 'stop' | 'unknown';
+  /** The share used and the reset (ISO); null when unknown, or when the window has renewed since the reading. */
+  percent: number | null;
+  resetsAt: string | null;
+  /** The reading's age; null with no reading, or one from the future. */
+  ageMinutes: number | null;
+}
+
+/** F-272-T02: both windows of every subscription at `now` (ms). */
+export function sessionLimits(snapshots: readonly AllowanceSnapshot[], now: number): SessionLimit[] {
+  return SESSION_PROVIDERS.flatMap(({ provider }) => {
+    const observed = Date.parse(snapshots.find((s) => s.provider === provider)?.observedAt ?? '');
+    const ageMinutes = observed - now <= CLOCK_SLACK_MS ? Math.max(0, Math.floor((now - observed) / 60_000)) : null;
+    return SESSION_WINDOWS.map(({ window, minutes }): SessionLimit => {
+      const last = lastWindow(provider, minutes, snapshots, now);
+      const of = { provider, window, ageMinutes };
+      if (!last || last.renewed) return { ...of, say: last ? 'free' : 'unknown', percent: null, resetsAt: null };
+      const say = last.percent >= WINDOW_HOLD_PERCENT ? 'stop' : last.percent >= WINDOW_SLOW_PERCENT ? 'slow' : 'free';
+      return { ...of, say, percent: last.percent, resetsAt: last.until };
+    });
+  });
+}
+
+const ageText = (minutes: number): string =>
+  minutes < 120
+    ? `${minutes} min`
+    : minutes < 48 * 60
+      ? `${Math.floor(minutes / 60)} h`
+      : `${Math.floor(minutes / 1440)} days`;
+
+/** F-272-T02: the reading as `nerv session-limit read` prints it: shares and times only. */
+export function sessionLimitsText(limits: readonly SessionLimit[]): string {
+  const lines = limits.map((l) => {
+    const name = SESSION_PROVIDERS.find((p) => p.provider === l.provider)!.name;
+    const window = SESSION_WINDOWS.find((w) => w.window === l.window)!.label;
+    const facts = [
+      // Rounded down: 89.96% has not reached 90%.
+      ...(l.percent === null ? [] : [`${Math.floor(l.percent * 10) / 10}% used`]),
+      ...(l.resetsAt ? [`renews ${l.resetsAt.slice(0, 16).replace('T', ' ')} UTC`] : []),
+      ...(l.say === 'free' && l.percent === null ? ['renewed since the reading'] : []),
+      l.ageMinutes === null ? 'no reading' : `read ${ageText(l.ageMinutes)} ago`,
+    ];
+    return `${name}, ${window}: ${l.say} (${facts.join(', ')})`;
+  });
+  return [
+    ...lines,
+    '',
+    'free: go on. slow: start no new agent, let the running ones finish.',
+    'stop: finish the step, save your work and pause; at the week, ask the owner.',
+    'unknown: go on, and say so once.',
+  ].join('\n');
 }
 
 /**

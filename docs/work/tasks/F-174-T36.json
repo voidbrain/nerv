@@ -16,7 +16,8 @@
     "2026-12-22: the picture is docs/design/F-174-T36/preview-1440.png, a running job beside its page; it goes to the owner with the note's two questions",
     "2026-12-23, the owner said \"ok\" in chat to \"Is the Preview window right as drawn, with those two buttons to be added?\" (picture preview-1440.png; the buttons are the picture of the page and Open in Mac terminal). It covers the window as drawn and adding the two buttons; their drawing goes to him before they are built (F-174-T57), and reading web addresses from chat is not covered (F-269). Question 2 of the note, holes instead of allowed addresses, was not named. Left: the security review in a fresh context, of docs/decisions/coding-preview-window.md with section 10 and of docs/decisions/coding-mac-terminal.md, before anything is built",
     "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)",
-    "2026-12-26, verified on main, kept implemented. Left: The drawing at 390 px that the first acceptance item asks for does not exist, and no later item drops it."
+    "2026-12-26, verified on main, kept implemented. Left: The drawing at 390 px that the first acceptance item asks for does not exist, and no later item drops it.",
+    "2026-12-27, kept implemented: the drawing at 390 px is made, docs/design/F-174-T36/preview-390.png, with the words of the approved picture's \"On the phone\". Left: the owner sees it."
   ],
   "dependsOn": [
     "F-174-T35"
@@ -36,6 +37,13 @@
       "pr": 2526,
       "train": 2539,
       "commit": "89892e44d1b41bcb214a93b2bf5921e169133ff4"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2804,
+      "train": 2810,
+      "commit": "596e1881e999dd704f5cbfbf20f3172cb712a14c"
     }
   ],
   "validation": [
@@ -56,6 +64,10 @@
     {
       "pr": 2526,
       "note": "recorded"
+    },
+    {
+      "pr": 2804,
+      "note": "The 390 px drawing"
     }
   ],
   "areas": [
