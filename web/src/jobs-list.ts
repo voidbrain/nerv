@@ -89,7 +89,7 @@ const TYPING_MS = 300;
     </bx-card>
   `,
   styles: `
-    :host {
+    ul.cards {
       --bx-card-padding: 12px;
       --bx-card-gap: 4px;
     }

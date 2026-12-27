@@ -132,6 +132,11 @@ html [data-bx-theme][data-bx-mode] {
   --bx-card-title-size: 13px;
   --bx-card-title-weight: 600;
   --bx-card-title-line-height: normal;
+  --bx-font-display: var(--font, system-ui, sans-serif);
+}
+/* What stands on the title line, unless it has a size of its own. */
+:where(.nerv-panel) [bx-card-meta] {
+  font-size: 10px;
 }
 .nerv-panel :is(.li-body, .cards, bx-surface) {
   --bx-card-radius: var(--nerv-card-radius);

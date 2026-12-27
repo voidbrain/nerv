@@ -31,7 +31,7 @@ const EVERY_MS = 60_000;
     <bx-card class="nerv-panel" flow [heading]="t().agTitle" headingId="dash-agenda">
       @if (read(); as r) {
         @if (r.state === 'ready') {
-          <span bx-card-meta class="meta">
+          <span class="meta">
             <time [attr.datetime]="r.agenda.day" [title]="day(r.agenda.day).full"
               ><span class="bx-sr-only">{{ day(r.agenda.day).full }}</span
               ><span aria-hidden="true">{{ day(r.agenda.day).short }}</span></time
