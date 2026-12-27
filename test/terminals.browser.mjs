@@ -253,6 +253,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           '.xterm-rows': 'measured with textContrast below',
           '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
           '.bx-wl-title': 'measured with textContrast below',
+          // Under the window's transparent frame (bx-wl-frame), as the title is.
+          '[data-testid="tm-watch"], [data-testid="tm-take"]': 'measured with textContrast below',
         };
         assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe');
         assert.deepEqual(
@@ -286,6 +288,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="tm-take"]') && ${rows} === 10`, 10000);
           assert.equal(await evaluate(text('tm-watch')), words.watch);
           assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, watching');
+          assert.deepEqual(
+            await evaluate(textContrast('[data-testid="tm-watch"], [data-testid="tm-take"]')),
+            [],
+            'contrast, watching',
+          );
           const at = asked.length;
           await press('tm-take');
           await until(`!document.querySelector('[data-testid="tm-watch"]') && ${rows} !== 10`, 10000);
