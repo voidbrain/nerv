@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
+import { findAgy } from './agy-program.ts';
 import { killChild } from './kill-child.ts';
 import { inTurn, joinSharedConfig, replaceAdminFile, type SharedConfigJob } from './shared-git-config.ts';
 import {
@@ -662,10 +663,15 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * and only does the last two (B-493-T06). B-493-T05: a process the job left running can still write the folder, so each
  * file is opened with no link followed anywhere in its path (`openNoLinks`). B-493-T13: the job decides how much there is
  * to check, copy and delete, so `giveBack` works in pieces and NERV's other work goes on meanwhile.
+ *
+ * B-493-T20: `hide`, for agy, whose own process is outside its sandbox and may run git: no git finds a repository in the
+ * worktree or in `folder`, the one agy is given, so nothing the job writes in its Git folder (`folder`/repo) or its files
+ * names a program for it. Only the `git` in `bin` finds it, for the job's commands (`jobGitCommand`).
  */
 export async function lendJobGitFolder(
   worktreePath: string,
-): Promise<{ gitDir: string; giveBack: (take?: boolean) => Promise<void> }> {
+  hide?: { mark: { closed: string; open: string }; path: string },
+): Promise<{ gitDir: string; folder: string; bin?: string; giveBack: (take?: boolean) => Promise<void> }> {
   if (process.platform === 'win32')
     throw new Error('No Git folder is lent on Windows: a link in it could be followed.');
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
@@ -678,8 +684,9 @@ export async function lendJobGitFolder(
       env: await jobWorktreeGitEnvAsync(worktree),
     })
   ).stdout.trim();
-  const gitDir = `${worktree}.git`;
-  rmSync(gitDir, { recursive: true, force: true });
+  const folder = `${worktree}.git`;
+  const gitDir = hide ? join(folder, 'repo') : folder;
+  rmSync(folder, { recursive: true, force: true });
   const { PATH, HOME } = gitCommandEnv();
   const own = async (...args: string[]) =>
     (
@@ -711,7 +718,17 @@ export async function lendJobGitFolder(
       return [name, { ino, size }];
     }),
   );
-  pointGitFile(worktree, gitDir);
+  let bin: string | undefined;
+  if (hide) {
+    const git = findAgy(hide.path, 'git');
+    if (!git) throw new Error('git is not on PATH');
+    // Beside the mark, where the job can write nothing.
+    bin = join(hide.mark.open, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), jobGitCommand(git, hide.mark.closed, worktree, gitDir), { mode: 0o755 });
+  }
+  // The file stays, so that `git worktree prune` keeps the worktree; the folder it names never exists.
+  pointGitFile(worktree, hide ? join(hide.mark.closed, 'none') : gitDir);
   const endLoan = async (take: boolean) => {
     const pause = pauses();
     const id = (p: string) =>
@@ -724,7 +741,7 @@ export async function lendJobGitFolder(
     const takeWork = async () => {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
-      const folders = [gitDir];
+      const folders = [folder];
       for (const dir of folders)
         for (const entry of await listed(dir, pause)) {
           await pause();
@@ -818,7 +835,7 @@ export async function lendJobGitFolder(
     for (const step of [
       () => pointGitFile(worktree, run),
       // By a process of its own; not Node's promised `rm`, which would follow a folder swapped for a link meanwhile.
-      () => execFileAsync('/bin/rm', ['-rf', gitDir]),
+      () => execFileAsync('/bin/rm', ['-rf', folder]),
     ])
       try {
         await step();
@@ -832,7 +849,43 @@ export async function lendJobGitFolder(
     if (failed) throw failed;
   };
   let given: Promise<void> | undefined;
-  return { gitDir, giveBack: (take = true) => (given ??= endLoan(take)) };
+  return { gitDir, folder, ...(bin ? { bin } : {}), giveBack: (take = true) => (given ??= endLoan(take)) };
+}
+
+/**
+ * B-493-T20: the `git` an agy job finds first on its path. In agy's sandbox, which alone cannot read the mark's closed
+ * folder, it names the job's Git folder for a call in the worktree that finds no repository of its own there. Anywhere
+ * else, so for agy's own process, it is plain git. macOS's sh reads a case in `$(…)` only with both its parentheses.
+ */
+function jobGitCommand(git: string, closed: string, worktree: string, gitDir: string): string {
+  const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+  return `#!/bin/sh
+git=${quoted(git)}
+plain() { exec "$git" "$@"; }
+[ -r ${quoted(join(closed, 'file'))} ] && plain "$@"
+[ -n "\${GIT_DIR+set}" ] && plain "$@"
+here=$(
+  next=
+  for word in "$@"; do
+    case $next in
+      (folder) cd "$word" 2>/dev/null || exit; next=; continue ;;
+      (value) next=; continue ;;
+    esac
+    case $word in
+      (-C) next=folder ;;
+      (-c | --namespace | --config-env) next=value ;;
+      (--git-dir* | --work-tree* | --bare | init | clone) exit ;;
+      (-*) ;;
+      (*) break ;;
+    esac
+  done
+  case "$(pwd -P)/" in (${quoted(`${worktree}/`)}*) ;; (*) exit ;; esac
+  "$git" rev-parse --git-dir >/dev/null 2>&1 || echo job
+)
+[ "$here" = job ] || plain "$@"
+export GIT_DIR=${quoted(gitDir)} GIT_WORK_TREE=${quoted(worktree)}
+plain "$@"
+`;
 }
 
 const execFileAsync = promisify(execFile);
