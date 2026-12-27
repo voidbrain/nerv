@@ -308,14 +308,15 @@ looks for the rest:
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
 
 **What a stopped job of another agent leaves running** (B-493-T10, `endAgent` in `src/process-tree.ts`): a process that
-the agent starts on SIGTERM just before it ends, in a group of its own, has nothing that leads back to the agent. NERV
-tells it by the moment: it was not in the last table read while the agent ran, it is in the first one after, it began
-before the agent's end and has no parent. Another program can fit that too, so NERV never ends it, and the job's result
-says "NERV cannot tell whether it or another program started what may still run" with its number. On a Mac launchd starts
-programs all the time, also with parent 1 (Spotlight's workers, several a minute): those in `launchctl list`, and an app's
-extensions and XPC services, are not named, so neither is a service that the agent had launchd start. What another
-program orphans in that moment stays named: nothing tells the two apart for sure (an orphan can change its folder, and
-macOS hides the environment of its own programs). When the table could not be read, the result says that NERV could not
+the agent starts on SIGTERM just before it ends, in a group of its own, has no parent that leads back to the agent. NERV
+looks at what came in that moment: not in the last table read while the agent ran, in the first one asked for after, and begun
+before the agent's end. Other programs come then too, so NERV names one only with a tie to the job: `NERV_JOB_RUN` in its
+environment, a random mark that every run gives its agent, or a working folder in the job's worktree (Linux: `/proc`; a
+Mac: `ps -E` and `lsof`, asked only when something came). The result then says "something it started may still run" with
+its number. It is a reason to name a program and never to end it: the owner's own program can be in the worktree.
+Without a tie it is not named, and the result does not say so: a program that the agent started with an emptied environment
+and in a folder outside the worktree; on a Mac also one of Apple's own programs (`/bin/sleep`, `/bin/sh`) outside the
+worktree, whose environment macOS hides. When the table or the ties could not be read, the result says that NERV could not
 check. Two failed readings in a row, of 2 s each at most, are the last before the final try, so a `ps` that hangs holds a
 stop for seconds only; an agy job then also waits up to 20 s for the look by its note. Still not found, and not said: a
 process in a group of its own that had lost its parent before the stop.
@@ -431,7 +432,7 @@ times per job.
 ## Sandbox and limits
 
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
-- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
+- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables, and `NERV_JOB_RUN`, the run's random mark); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job

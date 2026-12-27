@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -37,7 +38,7 @@ import {
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
-import { DescendantTracker, endAgent, type LeftByStop } from './process-tree.ts';
+import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -532,22 +533,8 @@ const STOP_GRACE_MS = 5000;
 
 /** B-493-T10: what a stop may have left running, for the job's result; undefined: nothing that NERV knows of. */
 function leftByStop({ left, maybe, known }: LeftByStop): string | undefined {
-  // Another user's program is none of the agent's.
-  const own = maybe.filter((pid) => {
-    try {
-      return process.kill(pid, 0);
-    } catch {
-      return false;
-    }
-  });
-  const said = [
-    ...(left.length ? [`something it started may still run: pid ${left.join(', ')}`] : []),
-    // Told by the moment they came only.
-    ...(own.length
-      ? [`NERV cannot tell whether it or another program started what may still run: pid ${own.join(', ')}`]
-      : []),
-  ];
-  if (said.length) return said.join('; ');
+  const pids = [...left, ...maybe];
+  if (pids.length) return `something it started may still run: pid ${pids.join(', ')}`;
   return known ? undefined : 'NERV could not check whether something it started still runs';
 }
 
@@ -670,10 +657,12 @@ export function createAgentRunner(
         ...(options.resume ? { resume: options.resume } : {}),
       });
       const bin = agy ?? options.bin ?? command.file;
+      // B-493-T10: what the agent starts inherits this, so that a stop can tell it from another program.
+      const tie: JobTie = { mark: randomUUID(), folder: realpathSync(worktree) };
       const child = spawn(...notedStart(note, bin, command.args), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
-        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
+        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}), NERV_JOB_RUN: tie.mark },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -714,7 +703,14 @@ export function createAgentRunner(
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
-        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, options.psPath, () => endedAt).finally(() => {
+        stopping = endAgent(
+          child,
+          options.stopGraceMs ?? STOP_GRACE_MS,
+          options.psPath,
+          () => endedAt,
+          undefined,
+          (pids) => tiedToJob(pids, tie, options.psPath),
+        ).finally(() => {
           child.stdout?.destroy();
           child.stderr?.destroy();
         });
