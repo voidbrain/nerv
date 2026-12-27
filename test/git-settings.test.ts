@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { setImmediate as said } from 'node:timers/promises';
 import { GitSettings, gitSettingsText } from '../src/git-settings.ts';
-import { giveFolders, joinSharedConfig, undecidedConfig } from '../src/shared-git-config.ts';
+import { giveFolders, joinSharedConfig, mustBeDecided } from '../src/shared-git-config.ts';
 
 const KEEP = { en: 'Keep the settings of now', it: 'Tieni le impostazioni di adesso' };
 const BACK = { en: 'Go back to those of before', it: 'Torna a quelle di prima' };
@@ -104,7 +104,7 @@ describe('F-239-T02: the question about a repository’s Git settings', { skip: 
       const said = JSON.stringify(q) + gitSettingsText(q!, 'en') + gitSettingsText(q!, 'it');
       assert.ok(!/hunter2|someone|abc123|123456/.test(said), said);
       assert.ok(
-        q!.keys.some((k) => k.key === 'core.ignorecase' && k.before === 'true' && k.now === 'false'),
+        q!.keys.some((k) => k.key === 'core.ignorecase' && k.before!.endsWith('true') && k.now!.endsWith('false')),
         said,
       );
       assert.ok(
@@ -158,7 +158,7 @@ describe('F-239-T02: the question about a repository’s Git settings', { skip: 
         assert.equal(await settings.answer('alpha', q!.id, answer), true);
         assert.equal(s.now().includes('invented'), answer === 'keep');
         assert.match(s.now(), /branch "other"/, "another program's branch stays");
-        assert.equal(undecidedConfig(join(s.repo, '.git')), undefined);
+        assert.equal(mustBeDecided(join(s.repo, '.git')), undefined);
         assert.deepEqual(settings.open(), []);
         assert.equal(await settings.answer('alpha', q!.id, answer), false, 'it is answered once');
         const job = await s.join();

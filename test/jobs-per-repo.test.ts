@@ -365,6 +365,7 @@ process.exit(9);
           assert.match(w.waits(queue).wait!, /your answer.*alpha/);
         }
       }
+      await until('the question in the inbox', () => inbox().length > 0);
       assert.equal(inbox().length, 1);
       assert.deepEqual(w.store.db.prepare('SELECT * FROM queue_jobs').all(), [], 'no try is used up');
       assert.deepEqual(w.store.laneStarts(), []);
