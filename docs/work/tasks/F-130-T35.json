@@ -4,10 +4,12 @@
   "parent": "F-130",
   "title": "The list the owner checks before the old dashboard goes: each function, where it is now, a picture",
   "goal": "The owner can see that nothing of the old dashboard is lost",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/acceptance/f130-old-dashboard-moved.md lists every function of /dashboard/ (each panel, header control, key and slash command, the Mac menu link, nerv launch, the installed old app), where it is now and a picture of it there, with invented data; what is dropped on purpose names the owner's decision",
-    "A function with no place yet is said as missing and gets its own step before F-130-T13"
+    "A function with no place yet is said as missing and gets its own step before F-130-T13",
+    "2026-12-27, set ready: every step it waits for is closed with evidence (F-130-T39, T41, T45 and T47 in #2867, by a reader who did not build them)",
+    "2026-12-27, evidence: docs/acceptance/f130-old-dashboard-moved.md lists each function with its place and a picture (docs/design/F-130-T35, invented data, a page of its own); the one function found without a place is F-130-T49, and F-130-T13 waits for it and for B-405-T03; the two parts left out without an owner decision are asked in the list's short summary"
   ],
   "dependsOn": [
     "F-130-T07",
@@ -28,8 +30,10 @@
   ],
   "resources": [
     "docs/acceptance/f130-old-dashboard-moved.md",
+    "docs/design/F-130-T35",
     "docs/work/records/F-130.md",
-    "generated:backlog-views"
+    "docs/work/tasks/B-598-T03.json",
+    "docs/work/tasks/F-130-T35.json"
   ],
   "capabilities": [
     "bounded-edit",
@@ -44,10 +48,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [],

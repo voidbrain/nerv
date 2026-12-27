@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-265-T15",
+  "parent": "F-265",
+  "title": "The page for the owner's check of the apps",
+  "goal": "F-265-T08 has a page the owner can follow line by line",
+  "status": "planned",
+  "acceptance": [
+    "docs/acceptance has the page of F-265-T08, linked as its ownerLink, with exact commands and expected results for each of its points: install and register the stand-in app of test/fixtures/stand-in-app, Open, Stop, a short time without use and the stop by itself, Update to its next version, OpenBando's public address, the phone, and the removal of the stand-in with its folder and launchd file",
+    "The Update needs a newer commit in a checkout: the page makes a small local repository for it, or says why it needs none",
+    "Every command was run once on a Mac with a data folder of its own, never the owner's; what could not be tried there is named"
+  ],
+  "dependsOn": [
+    "F-265-T07"
+  ],
+  "resources": [
+    "docs/acceptance",
+    "test/fixtures/stand-in-app",
+    "docs/decisions/app-contract.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: a page, a small install script and one try with a data folder of its own. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "docs",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2867,
+      "note": "recorded"
+    }
+  ]
+}
