@@ -20,7 +20,9 @@ import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
-import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
+import { codingJobWorktree, defaultGhAsync, findCodingJob, type GhRunner } from './coding-job-view.ts';
+import type { ActionLine } from './executors.ts';
+import { inGithubTurn } from './github-turn.ts';
 import {
   JobOutput,
   outputPart,
@@ -604,11 +606,16 @@ export class CodingJobs {
   }
 
   /** F-090-T12: approves the job's PR with the owner's gh login; merging stays merge-when-green, never a tool here. */
-  approvePr(jobId: string): { jobId: string; approved: string } {
+  async approvePr(jobId: string, line?: ActionLine): Promise<{ jobId: string; approved: string }> {
     const location = findCodingJob(this.deps.allowlist(), jobId);
     if (!location) throw new Error(`Coding job ${jobId} has no worktree on this base.`);
-    (this.deps.gh ?? defaultGh)(['pr', 'review', location.branch, '--approve'], location.repoPath);
-    return { jobId, approved: location.branch };
+    const { gh } = this.deps;
+    const review = ['pr', 'review', location.branch, '--approve'];
+    return inGithubTurn(`coding job ${jobId}`, line, async (turn) => {
+      turn.start();
+      await turn.gh(async (ms) => (gh ? gh(review, location.repoPath) : defaultGhAsync(review, location.repoPath, ms)));
+      return { jobId, approved: location.branch };
+    });
   }
 
   /** F-128-T04: the route a job is admitted against; a window no source knows refuses the job, naming the setting. */

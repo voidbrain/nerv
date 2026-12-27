@@ -94,12 +94,23 @@ export function parseCodingJobRequest(
   return { kind: 'start', language, args: codingJobArgs({ repoId, stepId, agent, ...(model ? { model } : {}) }) };
 }
 
-/** The tools whose approval only the service may decide, because approving starts work that outlives a CLI call. */
-const SERVICE_RUN = new Set(['coding.start_job', 'coding.stop_job', 'coding.followup_job', 'coding.install_package']);
+/** The tools whose approval only the service may decide, because approving starts work that outlives a CLI call or that
+ * one process only may do. */
+const SERVICE_RUN = new Set([
+  'coding.start_job',
+  'coding.stop_job',
+  'coding.followup_job',
+  'coding.install_package',
+  // B-436-T12: one process only sends them, one at a time for each PR.
+  'coding.approve_pr',
+  'github.update_branch',
+  'github.rerun_failed',
+  'github.land_pr',
+  'github.train_add',
+]);
 
 /**
- * `nerv approve` / `nerv reject`: a coding job's card is decided through the running service (so the job runs there);
- * every other card is decided in this process as before.
+ * `nerv approve` / `nerv reject`: a card of `SERVICE_RUN` is decided through the running service, so it runs there; every other card is decided in this process as before.
  */
 export async function decideApproval(
   store: {

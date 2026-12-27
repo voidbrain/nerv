@@ -136,9 +136,10 @@ describe('arguments (review change 6): refused before gh spawns', () => {
     ['an uppercase head', { ...ok, head: 'C'.repeat(40) }, /head must be/],
   ];
   for (const [what, args, error] of bad)
-    it(`${what} throws in both executors and gh never runs`, () => {
+    it(`${what} throws in both executors and gh never runs`, async () => {
       clearCalls();
-      for (const tool of TOOLS) assert.throws(() => execute(backend, tool, args, { ownerApproved: true }), error);
+      for (const tool of TOOLS)
+        await assert.rejects(async () => execute(backend, tool, args, { ownerApproved: true }), error);
       assert.deepEqual(calls(), []);
     });
   it('parsePrTarget keeps a good target', () => {
@@ -178,12 +179,14 @@ describe('the PR at approval (review change 5): a table, no write call on a refu
   it(
     'the executors read the PR through gh and write nothing when it refuses',
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       for (const over of [{ state: 'MERGED' }, { isDraft: true }, { isCrossRepository: true }, { headRefOid: MOVED }]) {
         prView(over);
         clearCalls();
         for (const tool of TOOLS)
-          assert.throws(() => execute(backend, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }));
+          await assert.rejects(async () =>
+            execute(backend, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+          );
         assert.deepEqual(
           calls().map((c) => c.slice(0, 2)),
           [
@@ -201,10 +204,10 @@ describe('github.update_branch (review change 3)', () => {
   it(
     'asks GitHub to update the branch only if its head is still the card head; never a rebase',
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       prView();
       clearCalls();
-      execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+      await execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
       const all = calls();
       assert.deepEqual(all.at(-1), [
         'api',
@@ -229,11 +232,12 @@ describe('github.update_branch (review change 3)', () => {
   it(
     "GitHub's 422 for a moved head reads as a new head",
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       writeFileSync(join(bin, 'moved'), '');
       try {
-        assert.throws(
-          () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+        await assert.rejects(
+          async () =>
+            execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
           /new head/,
         );
       } finally {
@@ -244,11 +248,12 @@ describe('github.update_branch (review change 3)', () => {
   it(
     'another 422 (a merge conflict) is passed through, not read as a new head',
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       writeFileSync(join(bin, 'conflict'), '');
       try {
-        assert.throws(
-          () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+        await assert.rejects(
+          async () =>
+            execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
           (e: Error) => /gh failed: .*merge conflict/.test(e.message) && !/new head/.test(e.message),
         );
       } finally {
@@ -290,11 +295,11 @@ describe('github.rerun_failed (review change 4)', () => {
   it(
     'reruns only their failed jobs',
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       prView();
       writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: runs }));
       clearCalls();
-      execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+      await execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
       const all = calls();
       assert.deepEqual(all[1], ['api', `repos/voidbrain/alpha/actions/runs?head_sha=${HEAD}&per_page=100`]);
       assert.deepEqual(
@@ -306,11 +311,12 @@ describe('github.rerun_failed (review change 4)', () => {
   it(
     'refuses when no failed run of this PR is at this head',
     { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
-    () => {
+    async () => {
       writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: [run(5, { event: 'workflow_run' })] }));
       clearCalls();
-      assert.throws(
-        () => execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+      await assert.rejects(
+        async () =>
+          execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
         /No failed run/,
       );
       assert.equal(calls().length, 2);
@@ -505,13 +511,13 @@ describe('Land and Add to train re-check the PR when they run (review of #1559)'
       },
     },
   } as unknown as ReminderBackend;
-  it('a PR on another base is refused before the lander', { skip }, () => {
+  it('a PR on another base is refused before the lander', { skip }, async () => {
     prView({ baseRefName: 'develop' });
     requests.length = 0;
     try {
       for (const tool of ['github.land_pr', 'github.train_add'])
-        assert.throws(
-          () => execute(withLander, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+        await assert.rejects(
+          async () => execute(withLander, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
           /targets develop, not main/,
         );
       assert.equal(requests.length, 0);
@@ -519,9 +525,9 @@ describe('Land and Add to train re-check the PR when they run (review of #1559)'
       prView();
     }
   });
-  it('a PR on the default branch at the card head goes to the lander', { skip }, () => {
+  it('a PR on the default branch at the card head goes to the lander', { skip }, async () => {
     requests.length = 0;
-    execute(withLander, 'github.land_pr', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+    await execute(withLander, 'github.land_pr', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
     assert.deepEqual(requests, [[{ repo: 'alpha', pr: 7, head: HEAD }, 'one']]);
   });
 });

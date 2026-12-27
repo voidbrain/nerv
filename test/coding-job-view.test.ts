@@ -524,7 +524,7 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     assert.deepEqual(ran(root), []);
   });
 
-  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, () => {
+  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, async () => {
     const { root, repoPath, jobId } = makeJob();
     const cwds: string[] = [];
     view(repoPath, jobId, (_args, cwd) => (cwds.push(cwd), '{}'));
@@ -535,7 +535,7 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
       notify: () => {},
       gh: (args, cwd) => (cwds.push(cwd), ''),
     });
-    jobs.approvePr(jobId);
+    await jobs.approvePr(jobId);
     assert.deepEqual(cwds, [repoPath, repoPath]);
     assert.ok(root);
   });

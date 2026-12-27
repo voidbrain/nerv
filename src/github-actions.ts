@@ -4,8 +4,11 @@
  * solution and the live head when a card is proposed; these executors re-check what the nervous process sees itself:
  * the coding allowlist, the bound head and the PR's state through gh. Plain TypeScript.
  */
-import { execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
+import { OutcomeUnknown, type ActionLine } from './late-action.ts';
+import { ghCall } from './gh-call.ts';
+import { inGithubTurn, saidBy, type GithubTurn } from './github-turn.ts';
+import type { LandingMode, LandingRow } from './lander.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export const GITHUB_WRITE_TOOLS: readonly string[] = [
@@ -22,11 +25,11 @@ export interface PrTarget {
 }
 
 /** gh with argv only, and without GH_REPO or GH_HOST, so every call goes to the explicit voidbrain path. */
-function gh(args: string[]): string {
+async function gh(args: string[], timeout: number): Promise<string> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
-  return execFileSync('gh', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env, timeout: 20_000 });
+  return ghCall(args, { env, timeout });
 }
 
 /** The card's arguments: exactly repo, pr and head; the repository must be in the coding allowlist. */
@@ -55,33 +58,56 @@ export function writeRefusal(state: PrState, head: string, defaultBranch: string
   return null;
 }
 
-export function readForWrite(target: PrTarget, defaultBranch: string): PrState {
-  const out = gh(['pr', 'view', String(target.pr), '--repo', `voidbrain/${target.repo}`, '--json', PR_VIEW_FIELDS]);
+async function readForWrite(turn: GithubTurn, target: PrTarget, defaultBranch: string): Promise<PrState> {
+  const view = ['pr', 'view', String(target.pr), '--repo', `voidbrain/${target.repo}`, '--json', PR_VIEW_FIELDS];
+  const out = await turn.gh((ms) => gh(view, ms));
   const state = parsePrState(target.repo, target.pr, JSON.parse(out));
   const why = writeRefusal(state, target.head, defaultBranch);
   if (why) throw new Error(why);
   return state;
 }
 
+/** One approved action on this PR, in its turn. */
+const onPr = <T>(target: PrTarget, line: ActionLine | undefined, act: (turn: GithubTurn) => Promise<T>) =>
+  inGithubTurn(`${target.repo}#${target.pr}`, line, act);
+
 /** GitHub merges the base into the PR branch only while its head is still the card's head (422 otherwise). */
-export function updateBranch(target: PrTarget, defaultBranch: string): { repo: string; pr: number; head: string } {
-  readForWrite(target, defaultBranch);
-  try {
-    gh([
-      'api',
-      '-X',
-      'PUT',
-      `repos/voidbrain/${target.repo}/pulls/${target.pr}/update-branch`,
-      '-f',
-      `expected_head_sha=${target.head}`,
-    ]);
-  } catch (e) {
-    const said = String((e as { stderr?: string }).stderr || (e as Error).message);
-    if (/expected head sha/i.test(said))
-      throw new Error(`${target.repo}#${target.pr} has a new head since the card; nothing was changed.`);
-    throw new Error(`gh failed: ${said.split('\n')[0]!.slice(0, 200)}`);
-  }
-  return { repo: target.repo, pr: target.pr, head: target.head };
+export function updateBranch(
+  target: PrTarget,
+  defaultBranch: string,
+  line?: ActionLine,
+): Promise<{ repo: string; pr: number; head: string }> {
+  return onPr(target, line, async (turn) => {
+    await readForWrite(turn, target, defaultBranch);
+    turn.start();
+    const update = `repos/voidbrain/${target.repo}/pulls/${target.pr}/update-branch`;
+    try {
+      await turn.gh((ms) => gh(['api', '-X', 'PUT', update, '-f', `expected_head_sha=${target.head}`], ms));
+    } catch (e) {
+      const { stderr } = e as { stderr?: string };
+      if (stderr === undefined) throw e;
+      if (/expected head sha/i.test(stderr))
+        throw new Error(`${target.repo}#${target.pr} has a new head since the card; nothing was changed.`);
+      throw new Error(`gh failed: ${saidBy(e)}`);
+    }
+    return { repo: target.repo, pr: target.pr, head: target.head };
+  });
+}
+
+/** The lander takes the PR only when it is open, not a draft or a fork, on the default branch and at the card's head. */
+export function askToLand(
+  lander: { request(target: PrTarget, mode: LandingMode): LandingRow },
+  target: PrTarget,
+  defaultBranch: string,
+  mode: LandingMode,
+  line?: ActionLine,
+): Promise<Pick<LandingRow, 'repo' | 'pr' | 'head' | 'state'>> {
+  return onPr(target, line, async (turn) => {
+    await readForWrite(turn, target, defaultBranch);
+    turn.start();
+    const { repo, pr, head, state } = lander.request(target, mode);
+    return { repo, pr, head, state };
+  });
 }
 
 /** The failed runs of this PR at this head: its pull_request runs, or push runs on its branch, in its repository (a
@@ -111,14 +137,35 @@ export function failedRunsFor(
 }
 
 /** Reruns only the failed jobs of the failed runs of this PR at the card's head; refused when there are none. */
-export function rerunFailed(target: PrTarget, defaultBranch: string): { repo: string; pr: number; reran: number[] } {
-  const state = readForWrite(target, defaultBranch);
-  const listed = JSON.parse(
-    gh(['api', `repos/voidbrain/${target.repo}/actions/runs?head_sha=${target.head}&per_page=100`]),
-  ) as { workflow_runs?: unknown };
-  const ids = failedRunsFor(Array.isArray(listed.workflow_runs) ? listed.workflow_runs : [], target, state.headBranch);
-  if (!ids.length) throw new Error(`No failed run of ${target.repo}#${target.pr} at this head to rerun.`);
-  for (const id of ids)
-    gh(['api', '-X', 'POST', `repos/voidbrain/${target.repo}/actions/runs/${id}/rerun-failed-jobs`]);
-  return { repo: target.repo, pr: target.pr, reran: ids };
+export function rerunFailed(
+  target: PrTarget,
+  defaultBranch: string,
+  line?: ActionLine,
+): Promise<{ repo: string; pr: number; reran: number[] }> {
+  return onPr(target, line, async (turn) => {
+    const state = await readForWrite(turn, target, defaultBranch);
+    const runs = `repos/voidbrain/${target.repo}/actions/runs`;
+    const listed = JSON.parse(
+      await turn.gh((ms) => gh(['api', `${runs}?head_sha=${target.head}&per_page=100`], ms)),
+    ) as {
+      workflow_runs?: unknown;
+    };
+    const ids = failedRunsFor(
+      Array.isArray(listed.workflow_runs) ? listed.workflow_runs : [],
+      target,
+      state.headBranch,
+    );
+    if (!ids.length) throw new Error(`No failed run of ${target.repo}#${target.pr} at this head to rerun.`);
+    turn.start();
+    for (const [done, id] of ids.entries())
+      try {
+        if (done) turn.goOn();
+        await turn.gh((ms) => gh(['api', '-X', 'POST', `${runs}/${id}/rerun-failed-jobs`], ms));
+      } catch (e) {
+        if (!done) throw e;
+        const Same = e instanceof OutcomeUnknown ? OutcomeUnknown : Error;
+        throw new Same(`${done} of ${ids.length} failed runs were started again, then: ${saidBy(e)}`);
+      }
+    return { repo: target.repo, pr: target.pr, reran: ids };
+  });
 }
