@@ -138,6 +138,8 @@ import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
 import { ownerRecords } from './owner-records.ts';
+import { confirmAtMac } from './owner-confirm.ts';
+import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -893,20 +895,7 @@ try {
             folders,
             finished: () => finished.now(),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
-            record: {
-              open: (opening) => runtime.recordTerminalOpen(opening),
-              close: (end) => runtime.recordTerminalClosed(end),
-              unknown: (info) => runtime.recordTerminalUnknown(info),
-            },
-            open: {
-              list: () => runtime.openTerminals(),
-              save: (entry) => runtime.saveOpenTerminal(entry),
-              forget: (id) => runtime.forgetOpenTerminal(id),
-            },
-            layouts: {
-              read: (device) => runtime.terminalLayout(device),
-              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
-            },
+            ...terminalCalls(runtime),
             about: (folder) =>
               terminalFirstLine(folder, {
                 runs: async (q, project) => (await runtime.codingRuns({ q, project })).runs,
@@ -914,10 +903,8 @@ try {
                 hasClaude: () => hasProgram('claude'),
               }),
             sshHosts: () => runtime.sshHosts().list(),
-            commands: {
-              used: () => runtime.terminalCommandsUsed(),
-              use: (line) => runtime.terminalCommandUsed(line),
-            },
+            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
+            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),

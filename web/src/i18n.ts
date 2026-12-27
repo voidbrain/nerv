@@ -1,7 +1,9 @@
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
+import { guardWords } from './terminal-guard-words.ts';
 
 export const messages = {
   it: {
+    ...guardWords.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
     agent: 'AGENTE LOCALE',
@@ -695,7 +697,6 @@ export const messages = {
     gitSlow: 'Git ci ha messo troppo e NERV l’ha fermato.',
     gitLarge: 'Qui è cambiato troppo per questa finestra. Usa un terminale.',
     gitFailed: 'Git non ci è riuscito.',
-    tmGuard: 'Da questi terminali non si scrive nelle cartelle di NERV né nei checkout principali.',
     tmMissing: 'non installato: {command}',
     tmWorktreeOnly: 'solo in un worktree',
     tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
@@ -722,8 +723,6 @@ export const messages = {
     tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
     tmDropMany: 'Sono stati presi solo i primi {n} file.',
     tmMore: 'Altro',
-    tmGuardMore:
-      'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere o leggere un’altra app.',
     tmMoved: 'Durante un terminale il ramo main si è spostato su un commit che origin/main non ha. Controlla:',
     tmNoPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     cjTitle: 'Lavori di codice',
@@ -2309,6 +2308,7 @@ export const messages = {
     sessionEnded: 'La sessione è terminata (dopo 12 ore, un riavvio del servizio o sessions revoke). Accedi di nuovo.',
   },
   en: {
+    ...guardWords.en,
     next: 'Next page',
     loading: 'Loading page…',
     agent: 'LOCAL AGENT',
@@ -2996,7 +2996,6 @@ export const messages = {
     gitSlow: 'Git took too long and NERV stopped it.',
     gitLarge: 'Too much changed for this window. Use a terminal.',
     gitFailed: 'Git could not do this.',
-    tmGuard: "Terminals here cannot write to NERV's own folders or the primary checkouts.",
     tmMissing: 'not installed: {command}',
     tmWorktreeOnly: 'only in a worktree',
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
@@ -3020,8 +3019,6 @@ export const messages = {
     tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
     tmDropMany: 'Only the first {n} files were taken.',
     tmMore: 'More',
-    tmGuardMore:
-      "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write or read.",
     tmMoved: 'During a terminal, main moved to a commit that origin/main does not have. Check:',
     tmNoPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     cjTitle: 'Coding jobs',
