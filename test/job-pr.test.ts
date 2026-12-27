@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { syncBuiltinESMExports } from 'node:module';
+import os, { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
@@ -245,6 +246,30 @@ describe('B-467-T06 the job’s words in a public PR', () => {
       if (home === undefined) delete process.env[key];
       else process.env[key] = home;
     }
+  });
+
+  it('this Mac’s own name is hidden too, whole or its first part', (t) => {
+    const name = t.mock.method(os, 'hostname', () => 'Quill-Mac-7.office.example');
+    syncBuiltinESMExports();
+    try {
+      const report = 'Ran on Quill-Mac-7.office.example, prompt user@quill-mac-7 %. Quill-Mac-77 stays.';
+      const body = prBody({ ...facts, report });
+      assert.doesNotMatch(body, /quill-mac-7\b|office\.example/i);
+      assert.match(body, /\[host\].*Quill-Mac-77 stays/);
+      assert.doesNotMatch(prTitle(STEP, 'On quill-mac-7', 'j'), /quill/);
+      name.mock.mockImplementation(() => 'localhost');
+      assert.match(prBody({ ...facts, report: 'It listens on localhost.' }), /listens on localhost/);
+    } finally {
+      name.mock.restore();
+      syncBuiltinESMExports();
+    }
+  });
+
+  it('an HTML entity stays text: it cannot become a mention, a tag or an issue’s number', () => {
+    const report = 'Ask &commat;someone, &#64;someone, &#x40;someone, &lt;b&gt; and &num;12; a && b, R&D.';
+    const body = prBody({ ...facts, report });
+    assert.doesNotMatch(body, /&(?:[a-z]|#)/i);
+    assert.match(body.replaceAll('\u2060', ''), /&commat;someone.*a && b, R&D\./);
   });
 
   it('computer names, MAC addresses and public IPv6 addresses are hidden; what only looks like one stays', () => {
