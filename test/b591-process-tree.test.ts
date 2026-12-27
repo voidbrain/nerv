@@ -309,6 +309,36 @@ describe(
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
     });
 
+    it('B-493-T10: a table printed before the agent ended, but read after, does not hide what came at its end', async () => {
+      // Once `slow` is there, it prints the table, says so and only then ends.
+      const m = machine(
+        [[AGENT, 1, AGENT, EARLY]],
+        `d=$(dirname "$0"); if [ -e "$d/slow" ]; then cat "$d/table"; : > "$d/asked"; sleep 0.5; exit; fi`,
+      );
+      const [slow, asked] = ['slow', 'asked'].map((name) => join(dirs.at(-1)!, name)) as [string, string];
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        writeFileSync(slow, '');
+        const wait = setInterval(() => {
+          if (!existsSync(asked)) return;
+          clearInterval(wait);
+          rmSync(slow);
+          m.table([[STARTED, 1, STARTED, new Date().toUTCString().slice(5, 25)]]);
+          m.agent.exitCode = 0;
+          endedAt = Date.now();
+        }, 5);
+      });
+      const end = await endAgent(
+        m.child,
+        5000,
+        m.ps,
+        () => endedAt,
+        undefined,
+        async (pids) => new Set(pids),
+      );
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+    });
+
     it('B-493-T10: when nothing tells whose it is because it could not be asked, that is unknown', async () => {
       const m = machine([[AGENT, 1, AGENT, EARLY]]);
       let endedAt: number | undefined;
