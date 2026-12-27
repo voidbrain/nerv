@@ -90,7 +90,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${button(next, w.cancel)}`, 10000);
         // F-130-T39: the reminder row is Home's, with Edit and Cancel and how far away it is.
         const row = `${next}.querySelector('[data-reminder-id]')`;
-        await until(`!!${row}?.querySelector('.edit-btn button') && !!${row}?.querySelector('.cancel-btn button')`, 10000);
+        await until(
+          `!!${row}?.querySelector('.edit-btn button') && !!${row}?.querySelector('.cancel-btn button')`,
+          10000,
+        );
         assert.match(await evaluate(`${row}.textContent`), /Neutral reminder/);
         assert.match(await evaluate(`${row}.textContent`), language === 'it' ? /tra \d+ g/ : /in \d+ d/);
         await evaluate(`${row}.querySelector('.edit-btn button').click()`);
