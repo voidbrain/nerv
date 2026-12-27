@@ -115,6 +115,9 @@ function setup(
     ...check,
     job: `
 const { execFileSync } = require('node:child_process');
+// This fake is one process, outside any sandbox: it names the Git folder that a command of a real job is given
+// (B-493-T20, test/b493-agy-git-view.test.ts).
+Object.assign(process.env, { GIT_DIR: argv[argv.indexOf('--add-dir') + 1] + '/repo', GIT_WORK_TREE: process.cwd() });
 const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
 const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
@@ -177,8 +180,9 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
     // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
     const own = `${realpathSync(done.worktreePath)}.git`;
-    assert.equal(r.gitDir, own);
-    assert.equal(r.dotGit, `gitdir: ${own}\n`);
+    // B-493-T20: one level down, and the worktree names a folder that does not exist: agy's own git finds no repository.
+    assert.equal(r.gitDir, join(own, 'repo'));
+    assert.match(r.dotGit, /^gitdir: .*\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}\/none\n$/);
     assert.equal(r.argv[r.argv.indexOf('--add-dir') + 1], own);
     // B-493-T06: the self-check ran with the same folders and the same settings text.
     const check = calls().find((c) => c.argv[1]!.includes('canary.mjs inside'))!;
@@ -256,7 +260,7 @@ git('commit', '-qm', 'hooks');`);
   });
 
   it('B-493-T17: takes nothing from a job that left hooks in its Git folder', async () => {
-    const { repo, run } = setup("fs.mkdirSync(gitDir + '/.agents');");
+    const { repo, run } = setup("fs.mkdirSync(gitDir + '/../.agents');");
     const done = await run();
     assert.equal(done.status, 'failed', JSON.stringify(done));
     assert.match(done.testResult.summary, /after the job: .*job-f001\.git has \.agents/);
@@ -295,7 +299,7 @@ git('commit', '-qm', 'hooks');`);
       assert.ok(!log.includes('bump a.txt'), log);
       assert.match(readFileSync(join(done.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\//);
     } finally {
-      chmodSync(join(own, 'kept'), 0o755);
+      chmodSync(join(own, 'repo', 'kept'), 0o755);
     }
   });
 
