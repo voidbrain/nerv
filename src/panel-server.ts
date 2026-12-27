@@ -21,6 +21,7 @@ import { privateIpv4 } from './printer-lan.ts';
 import type { PrinterReading } from './printer-status.ts';
 import { PrinterWatch } from './printer-watch.ts';
 import type { QueueHealth } from './queue-idle.ts';
+import { queueName } from './queue-runs.ts';
 import type { StoreApi } from './runtime-api.ts';
 import { body } from './server.ts';
 import { workUsageStore, type UsageView } from './usage-allowance.ts';
@@ -47,6 +48,8 @@ export interface PanelOptions {
   onAttack?: (detail: string) => void;
   /** Told each queue a panel paused, stopped or resumed. */
   onControl?: (detail: string) => void;
+  /** A line for the owner: a panel's Resume started work with no card. */
+  onResume?: (message: string) => void;
   /** The work-usage store with the agents' allowances. */
   usageStore?: string;
   /** Reads the printer once, however long that takes; without it the panel gets no printer. */
@@ -162,7 +165,7 @@ function panelQueues(store: StoreApi, panel: PanelClient) {
     if (own?.removed) return [];
     const control = own?.control ?? null;
     const can = TAKES[control ?? 'none'].filter((action) => panel.scopes.includes(QUEUE_SCOPES[action]));
-    return [{ queue, state: queueState(state), control, can }];
+    return [{ queue, state: queueState(state), control, since: own?.since ?? null, can }];
   });
 }
 
@@ -329,21 +332,33 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     throw done || !(await shown()) ? changed : new Refusal(503, 'NERV is busy. Look at the card again.');
   };
 
-  /** `control` is what the panel showed: a queue the owner paused, stopped or resumed since is left as it is. */
+  /**
+   * `control` and `since` are what the panel showed: a queue the owner paused, stopped or resumed since is left as it is,
+   * and an order kept from before is not taken again after another resume and pause.
+   */
   const control = async (queue: number, panel: PanelClient, b: Record<string, unknown>) => {
-    const { action, control: shown } = b;
+    const { action, control: shown, since } = b;
     if (
-      Object.keys(b).sort().join() !== 'action,control' ||
+      Object.keys(b).sort().join() !== 'action,control,since' ||
       (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
-      (shown !== null && shown !== 'paused' && shown !== 'stopped')
+      (shown !== null && shown !== 'paused' && shown !== 'stopped') ||
+      (since !== null && typeof since !== 'string')
     )
-      throw new Refusal(400, 'Give action (pause, stop or resume) and control as shown: null, paused or stopped.');
+      throw new Refusal(400, 'Give action (pause, stop or resume), and control and since as shown.');
     if (!panel.scopes.includes(QUEUE_SCOPES[action])) throw new Refusal(403, 'This panel may not do that.');
     const now = panelQueues(store, panel)?.find((q) => q.queue === queue);
-    if (!store.queueControl || !now || now.control !== shown || !now.can.includes(action))
+    if (!store.queueControl || !now || now.control !== shown || now.since !== since || !now.can.includes(action))
       throw new Refusal(409, 'This queue changed. Look at it again.');
     await store.queueControl(queue, action);
     options.onControl?.(`${panel.id}: ${action} of queue ${queue}`);
+    if (action === 'resume') {
+      const name = line(panel.label, TITLE, options.home).text;
+      options.onResume?.(
+        options.settings().language === 'it'
+          ? `${queueName(queue)} è stata ripresa dal pannello "${name}".`
+          : `${queueName(queue)} was resumed from the panel "${name}".`,
+      );
+    }
     return { ok: true };
   };
 

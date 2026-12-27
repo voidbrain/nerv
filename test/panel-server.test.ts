@@ -792,7 +792,7 @@ test('F-011-T09: a panel pauses, stops and resumes a queue, each only with its s
     `${starts.clientId}: resume of queue 1`,
   ]);
   // Only a resume starts work: the owner reads it in the inbox, with the panel's name.
-  assert.deepEqual(p.resumed, ['Q1 was resumed from the panel "Starts".']);
+  assert.deepEqual(p.resumed, ['Q-01 was resumed from the panel "Starts".']);
 });
 
 test('F-011-T09: an order kept from before is refused once the queue was resumed and paused again', async (t) => {

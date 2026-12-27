@@ -990,6 +990,7 @@ try {
               home,
               onAttack: (detail) => attackAlert('panel-key', detail),
               onControl: (detail) => console.log(`Panel ${detail}.`),
+              onResume: (message) => void runtime.notice(message, { level: 'info' }).catch(() => {}),
               // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
               printer: async () => {
                 const slicer = live().prints?.slicer;
