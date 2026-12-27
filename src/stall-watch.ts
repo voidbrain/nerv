@@ -80,6 +80,8 @@ export class StallLedger {
   quietSeen = false;
   /** B-454-T02: said stalls that cleared, with when they were said, kept for the window. */
   private readonly saidGone = new Map<string, { raised: number; said: string[] }>();
+  /** B-441-T19: stalls whose moving-again notice went out, with the notice time they were said at; in memory. */
+  private readonly movedTold = new Map<string, number>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(STALL_NOTICES_SCHEMA);
@@ -129,7 +131,15 @@ export class StallLedger {
         this.saidGone.delete(key);
       }
     }
-    return gone.filter((r) => r.raised !== null);
+    // B-441-T19: a stall kept as said again inside the window keeps its notice time; it was already told moving again.
+    const told = gone.filter((r) => {
+      if (r.raised === null) return false;
+      const was = this.movedTold.get(r.key);
+      return !(was === Date.parse(r.raised) && now.getTime() - was < BATCH_MS);
+    });
+    for (const [key, at] of this.movedTold) if (now.getTime() - at >= BATCH_MS) this.movedTold.delete(key);
+    for (const r of told) this.movedTold.set(r.key, Date.parse(r.raised!));
+    return told;
   }
 
   /** Every stall kept, oldest first: Your turn lists those said. */
