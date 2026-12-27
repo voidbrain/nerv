@@ -1374,7 +1374,7 @@ export const methodSchemas = {
       device: { type: 'string', minLength: 1, maxLength: 100 },
       windows: {
         type: 'array',
-        maxItems: 16,
+        maxItems: 48,
         items: {
           type: 'object',
           required: ['id', 'folder', 'x', 'y', 'width', 'height'],
@@ -1382,6 +1382,10 @@ export const methodSchemas = {
             id: { type: 'string', minLength: 36, maxLength: 36 },
             folder: { type: 'string', minLength: 1, maxLength: 200 },
             agent: { type: 'string', minLength: 1, maxLength: 20 },
+            host: { type: 'string', minLength: 1, maxLength: 100 },
+            show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
+            path: { type: 'string', minLength: 1, maxLength: 4096 },
+            state: { type: 'string', enum: ['minimized', 'maximized'] },
             x: { type: 'number', minimum: 0, maximum: 1 },
             y: { type: 'number', minimum: 0, maximum: 1 },
             width: { type: 'number', minimum: 0, maximum: 1 },
