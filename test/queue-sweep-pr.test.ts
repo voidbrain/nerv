@@ -526,8 +526,9 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
       on = false;
       return decide(...a);
     }) as typeof decide;
-    const r = await w.store.openSweepPr('alpha', new Date('2030-01-08T10:00:00Z'));
-    on = false;
+    const r = await w.store.openSweepPr('alpha', new Date('2030-01-08T10:00:00Z')).finally(() => {
+      on = false; // also when it fails, or the test never ends
+    });
     assert.equal(r.state, 'opened');
     assert.equal(w.changed(w.branches()[0]!).length, 25);
     console.log(`longest hold with 25 steps: ${Math.round(longest)} ms`);
