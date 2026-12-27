@@ -147,6 +147,8 @@ const TAKES: Record<'none' | 'paused' | 'stopped', PanelQueueAction[]> = {
   paused: ['stop', 'resume'],
   stopped: ['resume'],
 };
+/** `known` false: NERV has not looked at its queues yet, as just after a start; the zeros then say nothing. */
+type QueueCounts = Record<'running' | 'waiting' | 'stopped', number> & { known: boolean };
 const queueState = (state: QueueHealth['state']): 'running' | 'waiting' | 'stopped' =>
   state === 'working' ? 'running' : state === 'paused' || state === 'stopped' ? 'stopped' : 'waiting';
 
@@ -174,26 +176,27 @@ interface Asked {
 }
 
 /** F-011-T12: a whole question about the queues or the approvals, which NERV's own numbers answer without a model. */
-export function quickAnswer(
-  question: string,
-  now: { approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> },
-): string | undefined {
+export function quickAnswer(question: string, now: { approvals: number; queues: QueueCounts }): string | undefined {
   const words = question
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
-  const { running, waiting, stopped } = now.queues;
+  const { running, waiting, stopped, known } = now.queues;
   const n = now.approvals;
   if (
     /^(quante code ((ci )?sono (attive|in corso|ferme|in attesa)|ci sono|lavorano|girano)( (ora|adesso))?|come (vanno|stanno) le code|come va la coda|a che punto (sono|stanno) le code)$/.test(
       words,
     )
   )
-    return `Code: ${running} al lavoro, ${waiting} in attesa, ${stopped} ${stopped === 1 ? 'ferma' : 'ferme'}.`;
+    return !known
+      ? 'NERV non ha ancora guardato le code. Riprova tra poco.'
+      : `Code: ${running} al lavoro, ${waiting} in attesa, ${stopped} ${stopped === 1 ? 'ferma' : 'ferme'}.`;
   if (/^(how many queues (are there|are (running|active|waiting|stopped)|run)( now)?|how are the queues)$/.test(words))
-    return `Queues: ${running} running, ${waiting} waiting, ${stopped} stopped.`;
+    return !known
+      ? 'NERV has not looked at its queues yet. Try again soon.'
+      : `Queues: ${running} running, ${waiting} waiting, ${stopped} stopped.`;
   if (
     /^(che )?cosa (mi aspetta|aspetta me|tocca a me|devo approvare)$|^quante approvazioni (ci sono|mi aspettano)$/.test(
       words,
@@ -235,7 +238,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   const counts = new Map<string, { since: number; n: number }>();
   /** The last question of each panel. */
   const asked = new Map<string, Asked>();
-  let last: { at: number; approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> } | undefined;
+  let last: { at: number; approvals: number; queues: QueueCounts } | undefined;
 
   let usage: { at: number; view: UsageView | null } | undefined;
   const watch = options.printer && new PrinterWatch(options.printer);
@@ -262,8 +265,9 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   const status = async () => {
     try {
       const approvals = (await allApprovals(store)).length;
-      const queues = { running: 0, waiting: 0, stopped: 0 };
-      for (const { state } of store.queueHealth?.() ?? []) queues[queueState(state)]++;
+      const health = store.queueHealth?.() ?? [];
+      const queues = { running: 0, waiting: 0, stopped: 0, known: health.length > 0 };
+      for (const { state } of health) queues[queueState(state)]++;
       last = { at: Date.now(), approvals, queues };
     } catch (e) {
       // NERV is busy: the last reading, whose age says so.
@@ -359,7 +363,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       if (last && last.answer === undefined) throw new Refusal(429, 'One question at a time.');
     };
     busy();
-    if (quickAnswer(question, { approvals: 0, queues: { running: 0, waiting: 0, stopped: 0 } })) {
+    if (quickAnswer(question, { approvals: 0, queues: { running: 0, waiting: 0, stopped: 0, known: false } })) {
       // Never from an old reading: then Misato is asked, who looks herself.
       const now = await status().catch(() => null);
       if (now && now.ageMs < MINUTE) return [200, { answer: quickAnswer(question, now) }];

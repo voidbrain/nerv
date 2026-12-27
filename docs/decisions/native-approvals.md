@@ -35,7 +35,7 @@ Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a
 | Route | Answer |
 |---|---|
 | `POST /api/pairing/claim` `{"ticket"}`, optional `"name"`, `"page"` | 201 `{"token","expiresAt","scopes",…}` |
-| `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped"},"printer","printerState","usage","credit","ageMs","key":{"endsInS","soon"}}`; `soon` in the last five days |
+| `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped","known"},"printer","printerState","usage","credit","ageMs","key":{"endsInS","soon"}}`; `soon` in the last five days; `known` false while NERV has not looked at its queues, just after a start: the numbers then say nothing |
 | `GET /api/panel/approvals` | `{"cards":[{"id","version","title","text","canDecide","expiresInS"}]}`, at most 5 |
 | `POST /api/panel/approvals/<id>` `{"version","decision":"approve" or "reject"}` | `{"ok":true}`; 409 changed, expired or decided; 403 dashboard only |
 | `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer","sortie"}`, up to 300; 202 `{"thinking":true}` when Misato needs more than 18 seconds; 503 when she cannot. Queues and approvals are answered from NERV's numbers, without a sortie |
@@ -43,7 +43,7 @@ Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a
 | `POST /api/panel/queues/<1 to 8>` `{"action":"pause", "stop" or "resume","control"}`, `control` as shown | `{"ok":true}`; 409 the queue changed since |
 | `GET /api/panel/answer` | the same for this panel's last question, for ten minutes after its answer; 404 without one |
 
-Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null unless a print runs or is paused; `printerState` is null when no printer is set or it was not read yet. `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
+Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null unless a print runs or is paused; `printerState` is null when no printer is set or it was not read yet; its `state` is `no-answer` when the printer is off or not on the network, because NERV cannot know which, and `unknown` when its base does not answer. A word a panel does not know counts as no reading. `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
 
 **A panel's own page.** A panel may send its host name (1 to 40 letters, digits and hyphens) as `name` and `page` as exactly `http://<name>.local/nerv`. Anything else in the two is ignored and the panel still pairs. The signed-in owner's `GET /api/apps` then lists it in `panels`: `{"id","name","host","address"}`, `name` from the invitation. It leaves the list when the panel is withdrawn or its key ends. The link is plain HTTP to the device: NERV sends nothing with it, and the page opens it in a new tab without an opener or a referrer (F-011-T10).
 
