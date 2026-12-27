@@ -2008,7 +2008,8 @@ export const messages = {
     wgBriefDecide: 'Da decidere',
     wgAreas: 'Aree',
     wgNow: 'Fissati',
-    wgNowWhat: 'I passi fissati per partire per primi, ognuno con la sua area.',
+    wgNowWhat:
+      'I passi fissati per partire per primi, ognuno con la sua area. Un record fissato conta tutti i suoi passi aperti.',
     wgDoneWhat: 'I passi chiusi o implementati negli ultimi 7 giorni, dal più recente.',
     wgAreasWhat:
       "Le aree della soluzione in ordine, con i passi fatti, aperti e le ore rimaste; passandoci sopra le altre si attenuano, un clic mostra solo i suoi passi, Maiusc+clic aggiunge un'area.",
@@ -2042,7 +2043,6 @@ export const messages = {
     wgArrangeArea: 'Passi dell’area',
     wgArrangeNoArea: 'Nessuna area',
     wgArrangeLane: 'Fissati e passi dell’area',
-    wgNowRemoveDone: 'Togli i passi finiti dai fissati',
     wgArrangeAreas: 'Ordine delle aree',
     wgNowLine: '— sopra: Fissati —',
     wgPosCommit: 'Conferma posizioni',
@@ -4253,7 +4253,7 @@ export const messages = {
     wgBriefDecide: 'To decide',
     wgAreas: 'Areas',
     wgNow: 'Pinned',
-    wgNowWhat: 'The steps pinned to start first, each with its area.',
+    wgNowWhat: 'The steps pinned to start first, each with its area. A pinned record counts all its open steps.',
     wgDoneWhat: 'The steps closed or implemented in the last 7 days, newest first.',
     wgAreasWhat:
       "The solution's areas in order, with their steps done, open and hours left; hovering one dims the others, a click shows only its steps, Shift-click adds an area.",
@@ -4287,7 +4287,6 @@ export const messages = {
     wgArrangeArea: 'Steps of the area',
     wgArrangeNoArea: 'No area',
     wgArrangeLane: 'Pinned and the area’s steps',
-    wgNowRemoveDone: 'Remove the done pins',
     wgArrangeAreas: 'Area order',
     wgNowLine: '— above: Pinned —',
     wgPosCommit: 'Commit positions',

@@ -6,11 +6,11 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { LiveIndexGraphView } from '../src/live-index.ts';
-import { Store } from '../src/store.ts';
-import { showPositionsFromOrigin } from '../src/solution-order-job.ts';
+import { Runtime } from '../src/runtime.ts';
+import { proposePositionsFromOrigin, showPositionsFromOrigin } from '../src/solution-order-job.ts';
 import { nowLane } from '../src/workshop-areas.ts';
-import { withoutClosedPins, type PositionsView } from '../src/workshop-positions.ts';
-import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
+import { withOpenPins, type PositionsView } from '../src/workshop-positions.ts';
+import { makeFakeCoordinator } from './fixtures/solution-order.ts';
 
 const base = { repo: 'alpha', title: 'Invented', area: 'core', pinned: true, status: 'planned' };
 
@@ -53,13 +53,13 @@ describe('B-630 a closed step leaves Pinned by itself', () => {
       areasBase: 'b'.repeat(64),
     }) as PositionsView;
   const pins = (now: string[], g = graph()) => {
-    const v = withoutClosedPins(view(now), g);
+    const v = withOpenPins(view(now), g);
     return v.state === 'ready' ? v.positions.now : v;
   };
 
   it('drops the closed pins, keeps the open ones in order, and the rest of the answer as it is', () => {
     const was = view(['alpha:F-001-T01', 'alpha:F-001-T02', 'beta:B-002-T01']);
-    assert.deepEqual(withoutClosedPins(was, graph()), {
+    assert.deepEqual(withOpenPins(was, graph()), {
       ...was,
       positions: { ...(was as Extract<PositionsView, { state: 'ready' }>).positions, now: ['alpha:F-001-T02'] },
     });
@@ -81,7 +81,7 @@ describe('B-630 a closed step leaves Pinned by itself', () => {
   });
   it('passes on positions that were not read', () => {
     const failed: PositionsView = { state: 'failed', reason: 'no origin' };
-    assert.deepEqual(withoutClosedPins(failed, graph()), failed);
+    assert.deepEqual(withOpenPins(failed, graph()), failed);
   });
 });
 
@@ -101,28 +101,28 @@ describe('B-630 the join: the coordinator file and the live index -> the Worksho
     const asIs = showPositionsFromOrigin({ checkout: fake.checkout });
     assert.deepEqual(asIs.state === 'ready' && asIs.positions.now, file.now);
 
-    const store = new Store(':memory:', undefined, { home: writeSolutionHome(fake.root, fake.checkout) });
-    store.liveIndexGraph = async () =>
-      ({
-        state: 'ready',
-        unknown: [],
-        graph: {
-          nodes: [
-            { id: 'alpha:F-001-T01', repo: 'alpha', parent: 'F-001', kind: 'step', state: 'done' },
-            { id: 'alpha:F-001-T02', repo: 'alpha', parent: 'F-001', kind: 'step', state: 'available' },
-          ],
-          records: [{ id: 'alpha:F-001', repo: 'alpha', steps: 2 }],
-        },
-      }) as unknown as LiveIndexGraphView;
-    try {
-      const view = await store.liveIndexPositions();
-      if (view.state !== 'ready') return assert.fail(JSON.stringify(view));
-      assert.deepEqual(view.positions.now, ['alpha:F-001-T02']);
-      assert.equal(view.positionsBase, asIs.state === 'ready' && asIs.positionsBase, 'the base is still the file’s');
-      const saved = await store.proposePositions({ positions: view.positions, positionsBase: view.positionsBase });
-      assert.equal(saved.ok, true, JSON.stringify(saved));
-    } finally {
-      store.close();
-    }
+    const index = {
+      state: 'ready',
+      unknown: [],
+      graph: {
+        nodes: [
+          { id: 'alpha:F-001-T01', repo: 'alpha', parent: 'F-001', kind: 'step', state: 'done' },
+          { id: 'alpha:F-001-T02', repo: 'alpha', parent: 'F-001', kind: 'step', state: 'available' },
+        ],
+        records: [{ id: 'alpha:F-001', repo: 'alpha', steps: 2 }],
+      },
+    };
+    // The runtime's own method, without starting its processes.
+    const runtime = { solutionCheckout: () => fake.checkout, liveIndexGraph: async () => index } as unknown as Runtime;
+    const view = await Runtime.prototype.liveIndexPositions.call(runtime);
+    if (view.state !== 'ready') return assert.fail(JSON.stringify(view));
+    assert.deepEqual(view.positions.now, ['alpha:F-001-T02']);
+    assert.equal(view.positionsBase, asIs.state === 'ready' && asIs.positionsBase, 'the base is still the file’s');
+    const saved = proposePositionsFromOrigin({
+      checkout: fake.checkout,
+      positions: view.positions,
+      positionsBase: view.positionsBase,
+    });
+    assert.equal(saved.ok, true, JSON.stringify(saved));
   });
 });

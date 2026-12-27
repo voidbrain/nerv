@@ -149,7 +149,7 @@ import {
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
-import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
+import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
 import type { LiveIndexRunwayView } from './workshop-runway.ts';
@@ -1310,9 +1310,9 @@ export class Runtime implements StoreApi {
       );
     return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
   }
-  /** F-164-T26: the Now pins, area positions and area order as the coordinator's origin has them now. */
-  async liveIndexPositions(): Promise<PositionsView> {
-    return showPositionsFromOrigin({ checkout: this.solutionCheckout() });
+  /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
+  async liveIndexPositions() {
+    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
     return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });

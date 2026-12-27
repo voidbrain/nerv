@@ -12,7 +12,6 @@ const PIN_LIST_KEYS = [
   'wgArrangeWhat',
   'wgArrangeHint',
   'wgArrangeLane',
-  'wgNowRemoveDone',
   'wgNowLine',
   'wgPinNow',
   'wgUnpin',
