@@ -44,7 +44,7 @@ export class StandInAgents {
     const line = m.data.toString();
     if (!/^[a-z]+( |\r|$)/.test(line)) return;
     this.typed.push(line);
-    this.print(m.id, line.replace('\r', '\r\n'));
+    this.print(m.id, line.replaceAll('\r', '\r\n'));
     if (line.endsWith('\r')) this.run(m.id, line.trim());
   }
   private run(id: string, line: string): void {
