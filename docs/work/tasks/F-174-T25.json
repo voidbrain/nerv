@@ -10,7 +10,8 @@
     "A failing test first, with a stand-in ssh program; the window header shows the label, a lock mark and connecting, open or ended; a dropped link ends the window and offers Reopen, and nothing reconnects by itself",
     "2026-12-23, the idea is named \"switch between computers\" (F-174-T24; owner on borrowing it from OpenHands: \"Worth borrowing yes\"). This step gives it its terminal part: on the Coding page a new terminal opens on this Mac or on a saved computer without leaving the page, and the header of every window says which computer it runs on",
     "2026-12-27, read in the code, kept implemented. Missing: the header's connecting state; the fingerprint of an unknown host key; a local window that says it runs on this Mac; a test with a stand-in ssh program and a browser test of the header and Reopen.",
-    "2026-12-27, implemented: connecting in the header, an unknown host key with its fingerprint and no way to accept it in NERV, a changed key as a warning, This Mac on a local window. Tests with a stand-in ssh: test/ssh-terminal.test.ts, test/terminals-ssh.browser.mjs. Side-by-side: docs/design/F-174-T25/side-by-side-1440.png and side-by-side-390.png. A real host is F-174-T27."
+    "2026-12-27, implemented: connecting in the header, an unknown host key with its fingerprint and no way to accept it in NERV, a changed key as a warning, This Mac on a local window. Tests with a stand-in ssh: test/ssh-terminal.test.ts, test/terminals-ssh.browser.mjs. Side-by-side: docs/design/F-174-T25/side-by-side-1440.png and side-by-side-390.png. A real host is F-174-T27.",
+    "2026-12-27, a host whose ssh ends before the page has read what is open (a changed key, on a slow machine) got no window and no warning: found by CI on #2784, fixed with a failing test first (test/terminals-ssh.browser.mjs)"
   ],
   "dependsOn": [
     "F-174-T02",
