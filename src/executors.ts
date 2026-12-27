@@ -616,7 +616,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'read',
     about:
       'Scales quantities or looks up settings strictly from a saved document, citing its values and arithmetic; asks rather than guess a missing value.',
-    args: '{"id"?, "title"?, "category"?: of the document, "baseIngredient"?, "targetUnit"?, "ingredient"?, "setting"?: names, "targetQuantity"?: positive number}',
+    args: '{"id"?: document id, "title"?: document title, "category"?: category name, "baseIngredient"?: base ingredient, "targetQuantity"?: positive number, "targetUnit"?: unit, "ingredient"?: specific ingredient, "setting"?: setting name}',
   },
   {
     name: 'docs.save',
@@ -629,7 +629,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'docs.edit',
     effect: 'write-local',
     about: "Proposes changing a saved document's title, category or body. Always asks the owner first.",
-    args: '{"id": document id, "title"?, "category"?, "body"?: new, body verbatim}',
+    args: '{"id": document id, "title"?: new title, "category"?: new category, "body"?: new verbatim body}',
   },
   {
     name: 'docs.forget',
