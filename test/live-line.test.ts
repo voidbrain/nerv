@@ -34,7 +34,7 @@ test('B-405-T03: a read that failed says which way, and that the last data stay'
     head: 'LIVE · SERVICE UNREACHABLE',
     text: 'Showing the last available data, read 09:05:07; retrying automatically.',
   });
-  assert.deepEqual(liveLine({ ...at, problem: { kind: 'server', status: 503, message: 'Busy.' } }, 'en'), {
+  assert.deepEqual(liveLine({ ...at, problem: { kind: 'server', message: 'Busy.' } }, 'en'), {
     head: 'LIVE · REFRESH DELAYED',
     text: 'Busy. Showing the last available data, read 09:05:07; retrying automatically.',
   });
