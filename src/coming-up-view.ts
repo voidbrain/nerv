@@ -34,8 +34,10 @@ const WORDS = {
     unknownOutcome: 'Outcome and usage unknown',
     noReturned: 'returned model unavailable',
     requested: 'Requested',
-    tokens: (i: string, o: string, r: string, w: string) =>
-      `Input: ${i} · output: ${o} · cache read: ${r} · cache write: ${w} (provider reported)`,
+    reported: 'provider reported',
+    estimatedTokens: 'estimated',
+    tokens: (i: string, o: string, r: string, w: string, src: string) =>
+      `Input: ${i} · output: ${o} · cache read: ${r} · cache write: ${w} (${src})`,
     noTokens: 'Tokens unavailable',
     priceAsOf: 'price as of',
     calls: (n: number) => `${n} calls`,
@@ -57,8 +59,10 @@ const WORDS = {
     unknownOutcome: 'Esito e uso sconosciuti',
     noReturned: 'modello restituito non disponibile',
     requested: 'Richiesto',
-    tokens: (i: string, o: string, r: string, w: string) =>
-      `Ingresso: ${i} · uscita: ${o} · cache letta: ${r} · cache scritta: ${w} (dal fornitore)`,
+    reported: 'dal fornitore',
+    estimatedTokens: 'stimati',
+    tokens: (i: string, o: string, r: string, w: string, src: string) =>
+      `Ingresso: ${i} · uscita: ${o} · cache letta: ${r} · cache scritta: ${w} (${src})`,
     noTokens: 'Token non disponibili',
     priceAsOf: 'prezzo al',
     calls: (n: number) => `${n} chiamate`,
@@ -106,7 +110,13 @@ export function usageView(page: UsagePage | null, language: DateLanguage): { hea
       started: r.started,
       requested: o ? `${w.requested}: ${o.requestedModel} · ${o.outcome} · ${o.durationMs} ms` : '',
       tokens: o
-        ? w.tokens(count(o.inputTokens), count(o.outputTokens), count(o.cacheReadTokens), count(o.cacheWriteTokens))
+        ? w.tokens(
+            count(o.inputTokens),
+            count(o.outputTokens),
+            count(o.cacheReadTokens),
+            count(o.cacheWriteTokens),
+            o.estimated ? w.estimatedTokens : w.reported,
+          )
         : w.noTokens,
       cost:
         r.cost.status === 'estimated'

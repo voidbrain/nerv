@@ -15,7 +15,7 @@ import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
-import { startSnapshots } from './snapshots.ts';
+import { startNightlyStore } from './nightly-store.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -138,6 +138,8 @@ import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
 import { ownerRecords } from './owner-records.ts';
+import { confirmAtMac } from './owner-confirm.ts';
+import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -838,28 +840,15 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
-        startSnapshots(
+        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
+        // and F-137-T03: what is past its limit goes.
+        startNightlyStore({
           home,
-          () => databasePath(home),
-          () => live().timeZone,
-          undefined,
-          undefined,
-          () => live().backup,
-          // F-062-T06: copies to peers go over the Kaji line once it is up; before that they wait.
-          (peer, date, copy) =>
-            kaji
-              ? kaji.sendBackup(peer, date, copy)
-              : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
-          undefined,
-          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
-          (message, level) =>
-            void runtime
-              .notice(message, { level })
-              .catch((error) =>
-                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
-              ),
-        );
+          path: () => databasePath(home),
+          settings: live,
+          kaji: () => kaji,
+          notice: (message, options) => runtime.notice(message, options),
+        });
         runtime.startInstrumentality(() => {
           const c = live();
           return { ...(c.instrumentality ? { mode: c.instrumentality } : {}), timeZone: c.timeZone };
@@ -906,20 +895,7 @@ try {
             folders,
             finished: () => finished.now(),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
-            record: {
-              open: (opening) => runtime.recordTerminalOpen(opening),
-              close: (end) => runtime.recordTerminalClosed(end),
-              unknown: (info) => runtime.recordTerminalUnknown(info),
-            },
-            open: {
-              list: () => runtime.openTerminals(),
-              save: (entry) => runtime.saveOpenTerminal(entry),
-              forget: (id) => runtime.forgetOpenTerminal(id),
-            },
-            layouts: {
-              read: (device) => runtime.terminalLayout(device),
-              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
-            },
+            ...terminalCalls(runtime),
             about: (folder) =>
               terminalFirstLine(folder, {
                 runs: async (q, project) => (await runtime.codingRuns({ q, project })).runs,
@@ -927,10 +903,8 @@ try {
                 hasClaude: () => hasProgram('claude'),
               }),
             sshHosts: () => runtime.sshHosts().list(),
-            commands: {
-              used: () => runtime.terminalCommandsUsed(),
-              use: (line) => runtime.terminalCommandUsed(line),
-            },
+            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
+            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),
@@ -959,7 +933,7 @@ try {
             files: fileRoots,
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
-            databases: { roots: () => ({ ...fileRoots(), data: home }), record: records.database },
+            databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
             // F-174-T16: git in the projects and their worktrees; never in an install.
             git: { folders: gitPlaces, record: records.git },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.

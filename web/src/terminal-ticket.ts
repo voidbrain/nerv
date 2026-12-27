@@ -1,5 +1,17 @@
+import type { Session } from './session.ts';
+
 /** B-607-T03: how long a terminal window waits for its one-time ticket before giving up. */
 export const TICKET_TIMEOUT_MS = 10_000;
+
+/**
+ * F-174-T73: the question for the person at the Mac about opening a `folder`, or showing a `terminal`, without the
+ * guard. Its digits come from the service; this page and the Mac's own dialog show them.
+ */
+export const macQuestion = (session: Session, about: { folder: string } | { terminal: string }) =>
+  session.request('terminals/question', { method: 'POST', body: JSON.stringify(about) }, true) as Promise<{
+    question: string;
+    code: string;
+  }>;
 
 export type TicketOutcome =
   { kind: 'ok'; ticket: string } | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'error'; error: unknown };

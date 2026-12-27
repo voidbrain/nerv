@@ -276,7 +276,7 @@ export function startQueueStep(
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
     const wait = waitFor(entry.repo);
     if (wait) return { wait };
-    // B-516-T07: or just between a job's end and its Open PR card, both written by this process: the card is here now.
+    // B-516-T07: or read the cards just before a job wrote its Open PR card and let the repository go: the card is here now.
     if (waitingJobCards(deps.db, new Date()).has(step)) return null;
     if (limited) {
       deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);

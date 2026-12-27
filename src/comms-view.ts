@@ -135,21 +135,6 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
 export type ExchangeLine = CommsLine & { exchange?: string };
 type Spoken = { who: string } & Pick<ExchangeLine, 'text' | 'exchange'>;
 
-/** GET /api/chat: the exchanges Misato still sees, as they were said. */
-export function rememberedLines(body: unknown): ExchangeLine[] {
-  const list = (body as { exchanges?: unknown } | null)?.exchanges;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((e: { request?: unknown; reply?: unknown; sortieId?: unknown }): ExchangeLine[] => {
-    const of = typeof e.sortieId === 'string' ? { exchange: e.sortieId } : {};
-    return [
-      ...(typeof e.request === 'string'
-        ? [{ who: 'you' as const, text: e.request, tone: 'none' as const, ...of }]
-        : []),
-      ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const, ...of }] : []),
-    ];
-  });
-}
-
 /**
  * B-563: the read lines the page does not show already. A line is the same one when its exchange and its words are (an
  * answer from another base has words after it). A question still without an answer has no exchange here: it is the last

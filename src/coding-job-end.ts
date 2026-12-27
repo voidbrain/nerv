@@ -6,6 +6,10 @@ import { classifyRunFailure } from './queue-health.ts';
 import { NEEDS_ATTENTION } from './session-limit-resume.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 
+/** B-564-T03: what git said, or that it was stopped at the time limit. */
+export const gitFailure = (e: unknown, signal: AbortSignal): string =>
+  signal.aborted ? 'git did not answer in time' : e instanceof Error ? e.message : String(e);
+
 /**
  * F-221-T01: why a run ended, from the result's own fields: a limit whose session resumes itself (handed off, not a
  * needs-attention), a limit, a stop, or the runner's error; never the agent's summary.

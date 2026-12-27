@@ -18,6 +18,7 @@ import { askWords } from './home-view.ts';
 import type { Approval, Card } from './ledger.ts';
 import { cardVersion } from './ledger-approvals.ts';
 import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
+import { PanelQuestion } from './panel-question.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { PrinterReading } from './printer-status.ts';
 import { PrinterWatch } from './printer-watch.ts';
@@ -36,7 +37,7 @@ const MINUTE = 60_000;
 /** F-011-T12: Misato's local model may take minutes; a question counts as running this long, and its answer is kept as long again. */
 const KEEP = 10 * MINUTE;
 /** Per panel and minute; wrong keys count per address. */
-const LIMITS = { read: 60, decide: 10, ask: 6, queue: 10, 'wrong key': 10 };
+const LIMITS = { read: 60, decide: 10, ask: 6, stop: 10, queue: 10, 'wrong key': 10 };
 /** F-011-T17: how long the number a panel gets with its queues is good for an order; after it the panel reads them again. */
 const ORDER_MS = MINUTE;
 /** F-011-T09: a new key needs the owner at this computer, so a panel says this long before that its own ends. */
@@ -172,15 +173,6 @@ function panelQueues(store: StoreApi, panel: PanelClient) {
   });
 }
 
-interface Asked {
-  question: string;
-  at: number;
-  /** Undefined while Misato is at it; null when she could not answer. */
-  answer?: string | null;
-  /** The start of its sortie's id: the chat tells it only with the answer. */
-  sortie?: string;
-}
-
 /** F-011-T12: a whole question about the queues or the approvals, which NERV's own numbers answer without a model. */
 export function quickAnswer(question: string, now: { approvals: number; queues: QueueCounts }): string | undefined {
   const words = question
@@ -243,7 +235,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   const waitMs = options.waitMs ?? 18_000;
   const counts = new Map<string, { since: number; n: number }>();
   /** The last question of each panel. */
-  const asked = new Map<string, Asked>();
+  const asked = new Map<string, PanelQuestion>();
   /** F-011-T17: the numbers not used yet, each for one order of one panel. A restart ends them all. */
   const orders = new Map<string, { panel: string; ends: number }>();
   let last: { at: number; approvals: number; queues: QueueCounts } | undefined;
@@ -399,7 +391,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     for (const [id, a] of asked) if (Date.now() - a.at >= KEEP) asked.delete(id);
     const busy = () => {
       const last = asked.get(panel.id);
-      if (last && last.answer === undefined) throw new Refusal(429, 'One question at a time.');
+      if (last?.open) throw new Refusal(429, 'One question at a time.');
     };
     busy();
     if (quickAnswer(question, { approvals: 0, queues: { running: 0, waiting: 0, stopped: 0, known: false } })) {
@@ -410,13 +402,14 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       busy();
     }
     if (!store.chat) throw new Refusal(503, 'Misato cannot answer now.');
-    const mine: Asked = { question: question.trim(), at: Date.now() };
+    const mine = new PanelQuestion(question.trim());
     asked.set(panel.id, mine);
     // It goes on when the panel hangs up: a small screen may sleep, and fetches the answer later.
     const chat = (async () =>
       store.chat!(mine.question, `panel:${panel.id.replaceAll('-', '').slice(0, 30)}`, {
         // Heard by a microphone, perhaps not the owner's: such words never pause a print by themselves (F-087-T16).
         quoted: true,
+        stop: mine.stop,
       }))()
       .then((said) => {
         const it = options.settings().language === 'it';
@@ -435,13 +428,22 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
         mine.at = Date.now();
       });
     await within(chat, waitMs);
-    return answered(panel);
+    return answered(mine);
+  };
+
+  /** F-011-T18: only the question this panel asked and that is still open. */
+  const stop = async (panel: PanelClient, b: Record<string, unknown>) => {
+    if (Array.isArray(b) || Object.keys(b).length) throw new Refusal(400, 'This stops your own question: send {}.');
+    const mine = asked.get(panel.id);
+    if (!mine?.open) throw new Refusal(404, 'No open question.');
+    if (!store.spear) throw new Refusal(503, 'NERV cannot stop it now.');
+    await mine.takeBack((id, reason) => store.spear!(id, reason, true), `panel:${panel.id}`);
+    return { ok: true };
   };
 
   /** 200 with the answer, 202 while Misato is at it, 503 when she could not, 404 without a question. */
-  const answered = (panel: PanelClient): [number, object] => {
-    const mine = asked.get(panel.id);
-    if (!mine || Date.now() - mine.at >= KEEP) throw new Refusal(404, 'No question.');
+  const answered = (mine?: PanelQuestion): [number, object] => {
+    if (!mine || mine.stop.signal.aborted || Date.now() - mine.at >= KEEP) throw new Refusal(404, 'No question.');
     if (mine.answer === null) throw new Refusal(503, 'Misato cannot answer now.');
     if (mine.answer === undefined) return [202, { thinking: true }];
     return [200, { answer: mine.answer, ...(mine.sortie ? { sortie: mine.sortie } : {}) }];
@@ -513,10 +515,15 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       allow('ask');
       return ask(panel, await sent());
     }
+    if (route === 'POST /api/panel/stop') {
+      if (!panel.scopes.includes('ask')) throw new Refusal(403, 'This panel may not do that.');
+      if (over(panel.id, 'stop')) throw new Refusal(429, 'Too many requests. Wait a minute.');
+      return [200, await stop(panel, await sent())];
+    }
     if (route === 'GET /api/panel/answer') {
       if (!panel.scopes.includes('ask')) throw new Refusal(403, 'This panel may not do that.');
       allow('read');
-      return answered(panel);
+      return answered(asked.get(panel.id));
     }
     throw new Refusal(403, 'Not for a panel.');
   };

@@ -5,6 +5,7 @@ import {
   REPLICATED_COORDINATOR_TABLES,
   type ReplicatedCoordinatorTable,
 } from './coordinator-snapshot.ts';
+import { withoutGuards } from './append-only.ts';
 import { canonical } from './kaji.ts';
 
 export const COORDINATOR_REPLICATION_SCHEMA = `
@@ -295,44 +296,51 @@ export function applyReplicationBatch(
     }
     return pk;
   };
+  // F-137-T03: a delete names one row by its whole primary key, as the main sends it, and never more than that.
+  for (const m of batch.changes)
+    if (m.op === 'delete' && Object.keys(m.where).sort().join() !== [...primaryKeyOf(m.table)].sort().join())
+      return { ok: false, reason: 'invalid_batch', expectedSeq: 0 };
   let touchedFacts = false;
   let touchedEpisodes = false;
   standbyDb.exec('PRAGMA foreign_keys = OFF');
   standbyDb.exec('BEGIN IMMEDIATE');
   try {
-    for (const m of batch.changes) {
-      if (m.table === 'facts') touchedFacts = true;
-      if (m.table === 'episodes') touchedEpisodes = true;
-      if (m.op === 'upsert') {
-        const keys = Object.keys(m.row).filter((k) => m.table === 'deliveries' || k !== '_rowid_');
-        const cols = keys.map((k) => (k === '_rowid_' ? 'rowid' : `"${k.replace(/"/g, '""')}"`));
-        const placeholders = keys.map(() => '?').join(', ');
-        const values = keys.map((k) => (m.row[k] ?? null) as string | number | Uint8Array | null);
-        // #725 review: an updated row keeps its rowid (reminder history, keyset cursors and watch notices
-        // order by it): an upsert on the primary key, never a delete and re-insert. `deliveries` carries its
-        // exact rowid.
-        const pk = m.table === 'deliveries' ? [] : primaryKeyOf(m.table);
-        const update = keys
-          .filter((k) => !pk.includes(k))
-          .map((k) => `"${k.replace(/"/g, '""')}" = excluded."${k.replace(/"/g, '""')}"`);
-        const conflict =
-          m.table === 'deliveries'
-            ? ''
-            : pk.length
-              ? ` ON CONFLICT(${pk.map((c) => `"${c.replace(/"/g, '""')}"`).join(', ')}) DO ${update.length ? `UPDATE SET ${update.join(', ')}` : 'NOTHING'}`
-              : '';
-        standbyDb
-          .prepare(
-            `INSERT ${m.table === 'deliveries' ? 'OR REPLACE ' : ''}INTO "${m.table}" (${cols.join(', ')}) VALUES (${placeholders})${conflict}`,
-          )
-          .run(...values);
-      } else {
-        const keys = Object.keys(m.where);
-        const clauses = keys.map((k) => `"${k.replace(/"/g, '""')}" = ?`).join(' AND ');
-        const values = keys.map((k) => m.where[k]!);
-        standbyDb.prepare(`DELETE FROM "${m.table}" WHERE ${clauses}`).run(...values);
+    // F-137-T03: the main's nightly prune changes rows of append-only tables; its batches carry that here.
+    withoutGuards(standbyDb, [...new Set(batch.changes.map((m) => m.table))], () => {
+      for (const m of batch.changes) {
+        if (m.table === 'facts') touchedFacts = true;
+        if (m.table === 'episodes') touchedEpisodes = true;
+        if (m.op === 'upsert') {
+          const keys = Object.keys(m.row).filter((k) => m.table === 'deliveries' || k !== '_rowid_');
+          const cols = keys.map((k) => (k === '_rowid_' ? 'rowid' : `"${k.replace(/"/g, '""')}"`));
+          const placeholders = keys.map(() => '?').join(', ');
+          const values = keys.map((k) => (m.row[k] ?? null) as string | number | Uint8Array | null);
+          // #725 review: an updated row keeps its rowid (reminder history, keyset cursors and watch notices
+          // order by it): an upsert on the primary key, never a delete and re-insert. `deliveries` carries its
+          // exact rowid.
+          const pk = m.table === 'deliveries' ? [] : primaryKeyOf(m.table);
+          const update = keys
+            .filter((k) => !pk.includes(k))
+            .map((k) => `"${k.replace(/"/g, '""')}" = excluded."${k.replace(/"/g, '""')}"`);
+          const conflict =
+            m.table === 'deliveries'
+              ? ''
+              : pk.length
+                ? ` ON CONFLICT(${pk.map((c) => `"${c.replace(/"/g, '""')}"`).join(', ')}) DO ${update.length ? `UPDATE SET ${update.join(', ')}` : 'NOTHING'}`
+                : '';
+          standbyDb
+            .prepare(
+              `INSERT ${m.table === 'deliveries' ? 'OR REPLACE ' : ''}INTO "${m.table}" (${cols.join(', ')}) VALUES (${placeholders})${conflict}`,
+            )
+            .run(...values);
+        } else {
+          const keys = Object.keys(m.where);
+          const clauses = keys.map((k) => `"${k.replace(/"/g, '""')}" = ?`).join(' AND ');
+          const values = keys.map((k) => m.where[k]!);
+          standbyDb.prepare(`DELETE FROM "${m.table}" WHERE ${clauses}`).run(...values);
+        }
       }
-    }
+    });
 
     if (touchedFacts) {
       standbyDb.exec('DELETE FROM facts_fts');

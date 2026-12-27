@@ -221,6 +221,7 @@
       "files": [
         "test/workshop-timeline-scope.browser.mjs",
         "test/timeline-rows.browser.mjs",
+        "test/timeline-order.browser.mjs",
         "test/timeline-providers.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
@@ -248,7 +249,7 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 45
+      "minimumTests": 47
     },
     {
       "id": "browser-workshop-d",
@@ -400,6 +401,7 @@
       "id": "browser-workshop-i",
       "files": [
         "test/terminals-hide.browser.mjs",
+        "test/terminal-unguarded.browser.mjs",
         "test/terminals-over-page.browser.mjs",
         "test/workshop-river-live.browser.mjs",
         "test/adoption-effect.browser.mjs",
@@ -610,6 +612,7 @@
     {
       "id": "browser-workshop-y",
       "files": [
+        "test/older-messages.browser.mjs",
         "test/update-banner.browser.mjs",
         "test/workshop-river-added-queue.browser.mjs",
         "test/workshop-river-what-if.browser.mjs",
@@ -697,6 +700,7 @@
       "files": [
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
+        "test/sortie-follow.browser.mjs",
         "test/workshop-river-batch-landing.browser.mjs"
       ],
       "families": [

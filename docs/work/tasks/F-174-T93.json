@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "Coding windows: small notes from the reviews of F-174-T82 and F-174-T92",
   "goal": "The notes of the two reviews are taken up",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Coordinator 2026-12-27, with the approval of F-174-T82: two small points for a later change, in one step",
     "The same day, with the approval of F-174-T92: a new Files window that chooses its own start skips the places on another computer; the recently used folders are cleared from the browser at sign-out and when the device is unpaired",
-    "Every note is taken up, each with a failing test first, on invented data"
+    "Every note is taken up, each with a failing test first, on invented data",
+    "2026-12-27, implemented: src/database.ts, src/folder-order.ts, web/src/recent-folders.ts, web/src/session.ts. Tests, committed failing first: test/database-writes.test.ts, test/folder-order.test.ts, test/session-refresh.test.ts"
   ],
   "dependsOn": [
     "F-174-T82",
@@ -29,16 +30,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2891,
       "note": "recorded"
+    },
+    {
+      "pr": 2905,
+      "note": "joined"
     }
   ],
   "areas": [
