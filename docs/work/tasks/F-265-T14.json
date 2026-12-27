@@ -4,10 +4,11 @@
   "parent": "F-265",
   "title": "A build whose update job was killed ends too",
   "goal": "No build goes on after its update has ended",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When the update job alone is ended with SIGKILL, its build and the build's own children end, or the next update ends them before it makes its folder; a real-process test fails before the fix",
-    "No process that NERV did not start is ended: the process number and its start time are both checked, as for the app's lock"
+    "No process that NERV did not start is ended: the process number and its start time are both checked, as for the app's lock",
+    "2026-12-27, built by Antigravity, reviewed and tested by Claude: the update's record keeps the build's process number and start time while it runs; the next update ends that process group only when both still match. test/apps-update.test.ts, real processes: the job killed with SIGKILL, its build and the build's child end before the next update makes its folder (fails without the fix); a reused number, or a start time that cannot be read, ends nothing. Left: children of a build whose own first process has already ended by itself are not found, because its start time can no longer be read."
   ],
   "dependsOn": [
     "F-265-T07"
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed: one more field in the update's record, a check before the build folder is made, one real-process test. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

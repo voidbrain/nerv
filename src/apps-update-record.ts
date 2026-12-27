@@ -48,6 +48,8 @@ export interface UpdateRecord {
   aside: string;
   /** The way back has done that, or found nothing to put aside. */
   setAside?: true;
+  /** The running build's process group, cleared when it ends: a killed job leaves it for the next update to end. */
+  build?: { pid: number; started: string };
   failed?: { why: UpdateFailure; detail?: string };
 }
 const PHASES: UpdatePhase[] = ['ask', 'build', 'stop', 'copy', 'switch', 'try', 'back', 'done'];
@@ -72,6 +74,15 @@ export function readRecord(home: string, id: string): UpdateRecord | undefined {
   try {
     const r = JSON.parse(readFileSync(path, 'utf8')) as UpdateRecord;
     const texts = [r.startedAt, r.from, r.to, r.fromVersion, r.agent, r.snapshot, r.aside, r.switchedAt ?? ''];
+    const build =
+      r.build === undefined ||
+      (typeof r.build === 'object' &&
+        r.build !== null &&
+        !Array.isArray(r.build) &&
+        Number.isInteger(r.build.pid) &&
+        r.build.pid > 1 &&
+        typeof r.build.started === 'string' &&
+        r.build.started.trim() !== '');
     const sound =
       r.version === 1 &&
       r.id === id &&
@@ -80,7 +91,8 @@ export function readRecord(home: string, id: string): UpdateRecord | undefined {
       [r.from, r.to, r.previous ?? 'app'].every(isVersionFolder) &&
       [r.ran, r.ownData, r.hadData].every((v) => typeof v === 'boolean') &&
       SNAPSHOT.test(r.snapshot) &&
-      ASIDE.test(r.aside);
+      ASIDE.test(r.aside) &&
+      build;
     if (sound) return r;
   } catch {
     // said below
