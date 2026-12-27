@@ -544,6 +544,44 @@ describe('words', () => {
   });
 });
 
+describe('F-191-T12: a PR not landed proposes its coding job follow-up card', () => {
+  it(
+    'a failed check of a coding job PR proposes the card with a fixed prompt; a PR no job owns proposes none',
+    { skip, timeout: 60_000 },
+    async () => {
+      const proposed: { job: string; prompt: string }[] = [];
+      const { lander, notices } = setup(['11', '12', '13'], undefined, {
+        proposeFollowup: (job: string, prompt: string) => {
+          proposed.push({ job, prompt });
+          return true;
+        },
+      });
+      for (const n of ['11', '12', '13']) lander.request({ repo: 'alpha', pr: Number(n), head: heads[n]! }, 'train');
+      await lander.settled('alpha');
+      assert.equal(proposed.length, 1, JSON.stringify(proposed));
+      assert.equal(proposed[0]!.job, 'job-1');
+      const prompt = proposed[0]!.prompt;
+      assert.match(prompt, /alpha#11/);
+      assert.match(prompt, /check failed: lint/);
+      assert.ok(prompt.includes(LOG), prompt);
+      assert.match(prompt, /merge the base/i);
+      assert.match(prompt, /never rebase/i);
+      assert.ok(
+        notices.some((n) => n.startsWith('Landing alpha#11 (coding job job-1)') && /follow-up card/.test(n)),
+        notices.join('\n'),
+      );
+      assert.ok(!notices.some((n) => n.startsWith('Landing alpha#12') && /follow-up card/.test(n)));
+    },
+  );
+
+  it('a card that cannot be proposed leaves the notice as it was', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['11'], undefined, { proposeFollowup: () => false });
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
+    await lander.settled('alpha');
+    assert.deepEqual(notices, [`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`]);
+  });
+});
+
 describe('Land and Add to train are always the owner card (Blue)', () => {
   it('registered write-external with owner: true, with card words in en and it', () => {
     for (const name of ['github.land_pr', 'github.train_add']) {
