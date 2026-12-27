@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes.",
-    "2026-12-27, evidence: test/jobs-per-repo.test.ts (supervisor, store, queue.startStep and job runner over a real Git repository: three run and a fourth waits with the count, a limit of 1 as before, starts at the same moment, same record, same area, expected files, changed files, add-only files, unread files, an interrupted job, an update, two fetches at once, a planted config), test/job-neighbours.test.ts (the rules and their texts), test/lanes.test.ts (a lane's second job and its cap), test/queue-idle.test.ts (the health action of each cause)."
+    "2026-12-27, evidence: test/jobs-per-repo.test.ts (supervisor, store, queue.startStep and job runner over a real Git repository: three run and a fourth waits with the count, a limit of 1 as before, starts at the same moment, same record, same area, expected files, changed files, add-only files, unread files, an interrupted job, an update, two fetches at once, a planted config), test/job-neighbours.test.ts (the rules and their texts), test/lanes.test.ts (a lane's second job and its cap), test/queue-idle.test.ts (the health action of each cause).",
+    "2026-12-27, after review: git for a job goes by the shared config of before the running jobs, at a start, at an end, for the list of changed files and after a restart; where a running job's branch pulls from is a change of all; a job with too many changed files is named as such; git reads of a job's worktree leave nested repositories out. Evidence: test/jobs-per-repo.test.ts, test/job-neighbours.test.ts, test/coding-job.test.ts."
   ],
   "dependsOn": [
     "F-239-T05",
@@ -33,6 +34,7 @@
     "src/queues.ts",
     "src/runtime-tools.ts",
     "src/runtime.ts",
+    "src/shared-git-config.ts",
     "src/store.ts",
     "test/b614-queue-limit-resume.test.ts",
     "test/job-neighbours.test.ts",

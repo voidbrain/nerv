@@ -708,7 +708,7 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${J
       }
     });
 
-    it('a job with more new files than are compared says so, and only its repository waits for it', async () => {
+    it('a job with more new files than are compared is read as that, not as an error', async () => {
       const s = setUp();
       try {
         const at = gate();

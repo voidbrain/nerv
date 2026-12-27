@@ -122,8 +122,22 @@ fails before the agent starts, never from a stale branch. The push and `gh pr cr
 its own worktree, never two of one record, area or file (docs/decisions/lane-approval.md, "Per-repository job limit").
 What they do to the shared Git folder takes turns: the fetches for new worktrees (at most two minutes each), then the new
 branches and the checks of the shared config. While jobs run beside each other the config is compared with what it was
-before the first of them began: a change is put back at once and every job that ran meanwhile fails, since NERV cannot
-tell whose it was, and a job that begins later never saves, and so never restores, what another one planted.
+before the first of them began: a change is put back before the next start and at each end, and every job that ran
+meanwhile fails, since NERV cannot tell whose it was. Where the branch of a running job pulls from (`remote`, `merge`)
+counts too; other branches' keys do not.
+
+**Which config NERV's git reads for a job** (`src/shared-git-config.ts`, `withOwnGitFolder`). A check and git's own read of
+the file are two moments, so NERV's git for a job never reads the shared file while jobs run: it runs in a Git folder of
+NERV's own, `<repo>/.git/nerv-runs/git-<random>`, which has the good copy of the config and links to the rest of the
+repository's folder (objects, refs, `info`, what a filter keeps there), and goes after the call. This holds for the fetch
+before a start, the new worktree's files, taking the job's commits, the summary of its changes, NERV's own commit and
+the list of its changed files. `git worktree add` itself runs in the repository right after the config is put back, with
+no hook and no files. The owner's own Git file and what the repository's config held before the jobs work as ever, filters
+and credential helpers too. What no longer happens: a `post-checkout` or `reference-transaction` hook of the owner runs at these
+calls, git's automatic `gc` follows a start's fetch, and a job's new branch has an upstream. The list of changed files runs no filter, so a file kept by one can count as changed when it was only touched.
+The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends: after a restart the
+next job of the repository goes by it, puts it back and says so in its output, and the config it replaced is kept beside
+it, since the owner may have changed it in between.
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,

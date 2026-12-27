@@ -37,7 +37,7 @@ interface Prepared {
   /** The step's expected files; absent when it waits for another reason, or they could not be read. */
   files?: readonly string[];
   /** By receipt: what each running job is on. */
-  others: Map<string, { areas: readonly string[]; files?: readonly string[] }>;
+  others: Map<string, { areas: readonly string[]; files?: readonly string[] | 'many' }>;
 }
 
 const run = promisify(execFile);
@@ -131,15 +131,16 @@ export class JobNeighbours {
       { limit: Infinity, addOnlyFiles: [] },
     );
     if (!early) {
-      const files = await Promise.all([
+      const [mine, ...theirs] = await Promise.all([
         this.forecast(allowed, step),
-        ...running.map(async (r) => [
-          ...(r.step ? await this.forecast(allowed, r.step) : []),
-          ...(await jobChangedFiles(allowed, r.job)),
-        ]),
-      ]);
-      facts.files = files[0]!;
-      running.forEach((r, i) => facts.others.set(r.id, { ...facts.others.get(r.id)!, files: files[i + 1]! }));
+        ...running.map(async (r) => {
+          const expected = r.step ? await this.forecast(allowed, r.step) : [];
+          const changed = await jobChangedFiles(allowed, r.job);
+          return changed === 'many' ? changed : [...expected, ...changed];
+        }),
+      ] as const);
+      facts.files = mine;
+      running.forEach((r, i) => facts.others.set(r.id, { ...facts.others.get(r.id)!, files: theirs[i]! }));
     }
     facts.at = Date.now();
     this.prepared.set(`${repo}:${step}`, facts);

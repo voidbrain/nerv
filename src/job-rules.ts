@@ -19,7 +19,9 @@ export type JobWait =
   | { cause: 'repo-held'; repo: string; unread: true }
   | { cause: 'same-record'; repo: string; on: string }
   | { cause: 'same-area'; repo: string; on: string; area: string }
-  | { cause: 'file-overlap'; repo: string; on: string; file: string };
+  | { cause: 'file-overlap'; repo: string; on: string; file: string }
+  /** It has changed too many files to compare: any of them may be one the new job changes. */
+  | { cause: 'file-overlap'; repo: string; on: string; many: true };
 
 export interface JobFacts {
   /** The job's name, that of its worktree: its later runs have the same. */
@@ -27,8 +29,8 @@ export interface JobFacts {
   /** STEP-ID; null for a job of no step. */
   step: string | null;
   areas: readonly string[];
-  /** The files it changes or is expected to change; absent: not read. */
-  files?: readonly string[];
+  /** The files it changes or is expected to change; absent: not read; `many`: a running job's, too many to compare. */
+  files?: readonly string[] | 'many';
 }
 
 /** A step's record. */
@@ -53,11 +55,16 @@ export function jobWait(
     const area = me.areas.find((a) => r.areas.includes(a));
     if (area) return { cause: 'same-area', repo, on: name(r), area };
   }
-  if (!me.files) return null;
+  if (!me.files || me.files === 'many') return null;
+  const mine = me.files.filter((f) => !addOnly(f, addOnlyFiles));
   for (const r of running) {
     if (!r.files) return { cause: 'repo-held', repo, unread: true };
+    if (r.files === 'many') {
+      if (mine.length) return { cause: 'file-overlap', repo, on: name(r), many: true };
+      continue;
+    }
     const theirs = new Set(r.files);
-    const file = me.files.find((f) => theirs.has(f) && !addOnly(f, addOnlyFiles));
+    const file = mine.find((f) => theirs.has(f));
     if (file) return { cause: 'file-overlap', repo, on: name(r), file };
   }
   return null;
@@ -71,6 +78,7 @@ const TEXT = {
     record: (on: string) => `waits for ${on}, a step of the same record`,
     area: (on: string, area: string) => `waits for ${on}, a step of the same area (${area})`,
     file: (on: string, file: string) => `waits for ${on}, which changes ${file} too`,
+    many: (on: string) => `waits for ${on}, which has changed more files than NERV compares`,
   },
   it: {
     busy: (repo: string) => `repository ${repo} occupato`,
@@ -79,6 +87,7 @@ const TEXT = {
     record: (on: string) => `aspetta ${on}, un passo dello stesso record`,
     area: (on: string, area: string) => `aspetta ${on}, un passo della stessa area (${area})`,
     file: (on: string, file: string) => `aspetta ${on}, che cambia anche ${file}`,
+    many: (on: string) => `aspetta ${on}, che ha cambiato più file di quanti NERV ne confronta`,
   },
 };
 
@@ -87,7 +96,7 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);
-  if (w.cause === 'file-overlap') return t.file(w.on, w.file);
+  if (w.cause === 'file-overlap') return 'many' in w ? t.many(w.on) : t.file(w.on, w.file);
   if ('unread' in w) return t.unread(w.repo);
   return w.limit === 1 ? t.busy(w.repo) : t.full(w.repo, w.running, w.limit);
 }

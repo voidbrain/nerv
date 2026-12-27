@@ -717,6 +717,9 @@ function writeIndex(to: string, { data, atime, mtime }: ReturnType<typeof readJo
   utimesSync(join(to, 'index'), atime, mtime);
 }
 
+/** The bytes of changed files' names NERV reads of a running job, to compare them with another step's: some 20,000 files. */
+const MAX_CHANGED_NAMES = 1024 * 1024;
+
 /**
  * The most NERV reads of a job's HEAD (a commit ID), packed-refs (some 15,000 refs in a single-job folder that starts
  * with none) and index (some 500,000 files), so none fills its memory, and copies of one object or of all a run's
@@ -1738,8 +1741,9 @@ export function branchHead(worktreePath: string, branch: string): string {
 /**
  * F-239-T02: the files a job has changed so far, committed or not, against the commit its branch left the default branch
  * at; none while its worktree is still being made. Read as NERV's other git about a job's worktree, and written nowhere.
+ * `many` when their names are over `MAX_CHANGED_NAMES`: the job may have changed any file.
  */
-export async function jobChangedFiles(repo: AllowedCodingRepo, jobId: string): Promise<string[]> {
+export async function jobChangedFiles(repo: AllowedCodingRepo, jobId: string): Promise<string[] | 'many'> {
   const repoPath = resolve(repo.localPath);
   const worktreePath = join(dirname(repoPath), `${basename(repoPath)}.worktrees`, `job-${jobId}`);
   if (!existsSync(worktreePath)) return [];
@@ -1751,8 +1755,15 @@ export async function jobChangedFiles(repo: AllowedCodingRepo, jobId: string): P
       ['--no-optional-locks', 'diff', NESTED_OUT, '--name-only', '--no-renames', '--no-ext-diff', '-z', start],
       ['ls-files', '--others', '--exclude-standard', '-z'],
     ]) {
-      const { stdout } = await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env });
-      for (const file of stdout.split('\0')) if (file) files.add(file);
+      const maxBuffer = MAX_CHANGED_NAMES;
+      const read = await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env, maxBuffer }).catch(
+        (e: { code?: unknown }) => {
+          if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return null;
+          throw e;
+        },
+      );
+      if (!read) return 'many';
+      for (const file of read.stdout.split('\0')) if (file) files.add(file);
     }
     return [...files];
   });

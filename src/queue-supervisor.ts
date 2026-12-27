@@ -2188,7 +2188,7 @@ export class QueueSupervisor {
         // its next step, if one can start.
         const { wait } = reply;
         if (wait) {
-          this.heldFiles.set('unread' in wait ? entry.repo : next.step, {
+          this.heldFiles.set('unread' in wait || 'many' in wait ? entry.repo : next.step, {
             wait,
             jobs: jobsOf(running.get(entry.repo) ?? []),
             pass: ctx.now,

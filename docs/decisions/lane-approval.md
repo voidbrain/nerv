@@ -170,13 +170,14 @@ once is B-447-T04's open decision, not this note's.
 - **Files** (`src/job-neighbours.ts`) are read before a queue's or a lane's start only while another job runs there: the
   files of the merged PRs of the step's record, from GitHub, and each running worktree against the commit its branch left
   the default branch at. A PR of more than 100 files (a train, a sweep) says nothing about one step and is left out.
-  Files that are not read yet hold the start (`repo-held`), as strict as one job at a time. The owner's own start (chat,
+  Files that are not read yet hold the start (`repo-held`), as strict as one job at a time. A job whose changed files' names
+  are over 1 MB holds each step with an expected file until it ends (`file-overlap`), and the wait says so. The owner's own start (chat,
   a job's page) compares the count, record and area; it compares files only when they were read already.
 - **A lane** starts a job beside its own only when its cap and the day's have room for a whole job, counting one that has
   not reserved its money yet: with less the runner would refuse it and the lane would stop at its cap too early.
 - **The shared Git folder:** fetches for new worktrees run one after the other, as do new branches and the checks of the
-  shared config. A later job begins from the config as it was before the running ones, so what one of them planted is
-  never saved and put back by another; each job that ran meanwhile fails.
+  shared config. NERV's git for a job goes by the config as it was before the running ones, also after a restart; each job
+  that ran while it was changed fails (docs/decisions/coding-jobs.md, "Which config NERV's git reads for a job").
 - **Not counted:** jobs over all repositories together (F-239-T06).
 
 ## Threat model
