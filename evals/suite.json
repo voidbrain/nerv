@@ -353,9 +353,7 @@
       "id": "browser-workshop-g",
       "files": [
         "test/doctor-run.browser.mjs",
-        "test/database-window.browser.mjs",
         "test/files-window.browser.mjs",
-        "test/window-buttons.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/push-opened-app.browser.mjs",
@@ -383,7 +381,8 @@
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
-        "test/workshop-river-carried-card.browser.mjs"
+        "test/workshop-river-carried-card.browser.mjs",
+        "test/database-window.browser.mjs"
       ],
       "families": [
         "workshop-river",
@@ -590,7 +589,8 @@
       "files": [
         "test/double-press-home.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-header-menu.browser.mjs"
+        "test/workshop-header-menu.browser.mjs",
+        "test/window-buttons.browser.mjs"
       ],
       "families": [
         "workshop-river",
