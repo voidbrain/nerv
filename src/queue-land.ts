@@ -341,7 +341,11 @@ export async function landGreenPrs(
     if (back || out) {
       if (deps.only) {
         const last = rows.filter((r) => r.repo === repo && r.pr === g.pr).at(-1);
-        deps.lander.gaveUp?.({ repo, pr: g.pr, head: g.head }, out?.tries ?? null, out?.code ?? last?.exit_code ?? null);
+        deps.lander.gaveUp?.(
+          { repo, pr: g.pr, head: g.head },
+          out?.tries ?? null,
+          out?.code ?? last?.exit_code ?? null,
+        );
       }
       failing.push({ pr: g.pr, why: back ?? `did not land in ${out!.tries} tries: ${exitWords(out!.code)}` });
       continue;
@@ -386,7 +390,7 @@ export async function ghViewer(): Promise<string | null> {
 /** gh's PR list returns a PR's first 100 comments only (`comments(first: 100)`). */
 const LIST_COMMENTS = 100;
 const LAST_COMMENTS = `query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewDecision
     comments(last: ${LIST_COMMENTS}) { nodes { author { login } authorAssociation body } } } } }`;
 
 /**
@@ -460,9 +464,15 @@ export async function readPrVerdict(
     ],
     ghOptions(),
   );
-  const nodes = (JSON.parse(stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } })
-    .data?.repository?.pullRequest?.comments?.nodes;
+  const pull = (
+    JSON.parse(stdout) as {
+      data?: { repository?: { pullRequest?: { reviewDecision?: unknown; comments?: { nodes?: unknown } } } };
+    }
+  ).data?.repository?.pullRequest;
+  const nodes = pull?.comments?.nodes;
   if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
+  // F-191-T24: GitHub's own review counts too, as in partitionPrs
+  if (pull?.reviewDecision === 'CHANGES_REQUESTED') return { verdict: 'CHANGES', head: null };
   const found = latestVerdict(nodes, await ghViewer());
   return found && { verdict: found.verdict, head: found.head };
 }

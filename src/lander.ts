@@ -177,6 +177,8 @@ export interface LanderDeps {
   retryMs?: number;
   /** The language of what `gaveUp` says (default English). */
   language?(): 'en' | 'it';
+  /** F-191-T24: how often the verdicts of a running lander's PRs are read again (VERDICT_EVERY_MS). */
+  verdictEveryMs?: number;
   /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
   timeoutMs?: number;
   /** Tool folders added to its PATH (default: Homebrew and the user's bin folders). */
@@ -216,6 +218,12 @@ function ghOnPath(env: NodeJS.ProcessEnv): boolean {
 
 /** A lander waits for CI rounds and splits failing trains; past this it is stopped and its PRs said not landed. */
 export const LANDER_TIMEOUT_MS = 6 * 60 * 60_000;
+
+/** F-191-T24: a run may last hours, so its PRs' verdicts are read again this often. */
+export const VERDICT_EVERY_MS = 30_000;
+/** Reads of one PR's verdict that may fail in a row while its lander runs; the tool gives GitHub the same patience. */
+const VERDICT_FAILURES = 10;
+const UNREAD = 'the review verdict could not be read';
 
 const INSTALLED_TOOL = fileURLToPath(new URL('../tools/merge-when-green.mjs', import.meta.url));
 
@@ -477,7 +485,7 @@ export class Lander {
                   ? 'the approval names another head'
                   : null;
       } catch {
-        reason = 'the review verdict could not be read';
+        reason = UNREAD;
         unread = true;
       }
       if (reason === null && r.asked_by === 'auto')
@@ -552,13 +560,17 @@ export class Lander {
     child.stderr?.on('data', keep);
     const limit = this.deps.timeoutMs ?? LANDER_TIMEOUT_MS;
     let timedOut = false;
+    const end = () => {
+      killChild(child, 'SIGTERM');
+      // the tool ends its running watch first; one that does not end in a minute is killed
+      setTimeout(() => child.exitCode === null && killChild(child, 'SIGKILL'), 60_000).unref();
+    };
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
-      // the tool ends its running watch first; one that does not end in a minute is killed
-      setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 60_000).unref();
+      end();
     }, limit);
     timer.unref();
+    const verdicts = this.watchVerdicts(repo, waiting, end);
     const run = new Promise<void>((resolve) => {
       let ended = false;
       // once per run: the repository is freed only here, after the child has exited or never started
@@ -566,6 +578,7 @@ export class Lander {
         if (ended) return;
         ended = true;
         clearTimeout(timer);
+        verdicts.stop();
         this.children.delete(repo);
         const lastLine = tail.trim().split('\n').at(-1)?.trim().slice(0, 300) ?? '';
         try {
@@ -579,7 +592,7 @@ export class Lander {
               'not-ready',
               124,
             );
-          else await this.settle(repo, ids, end.code, lastLine);
+          else await this.settle(repo, ids, end.code, lastLine, verdicts.out);
         } finally {
           resolve();
           if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
@@ -594,6 +607,44 @@ export class Lander {
     this.runs.set(repo, run);
   }
 
+  /**
+   * F-191-T24: while a lander runs, its PRs' verdicts are read again: at the first CHANGES, or when one cannot be read
+   * VERDICT_FAILURES times in a row, the lander is stopped (`end`). `out` gives the PRs' row ids that must not land, and why.
+   */
+  private watchVerdicts(repo: string, rows: LandingRow[], end: () => void): { out: Map<number, string>; stop(): void } {
+    const out = new Map<number, string>();
+    const read = this.deps.readVerdict;
+    if (!read) return { out, stop: () => undefined };
+    const failures = new Map<number, number>();
+    let busy = false,
+      over = false;
+    const look = async () => {
+      if (busy || over) return;
+      busy = true;
+      for (const r of rows) {
+        try {
+          if ((await read(repo, r.pr))?.verdict === 'CHANGES') out.set(r.id, 'changes requested');
+          failures.delete(r.id);
+        } catch {
+          const n = (failures.get(r.id) ?? 0) + 1;
+          failures.set(r.id, n);
+          if (n >= VERDICT_FAILURES) out.set(r.id, UNREAD);
+        }
+        if (over) return;
+      }
+      busy = false;
+      if (!out.size) return;
+      stop();
+      end();
+    };
+    const timer = setInterval(() => void look(), this.deps.verdictEveryMs ?? VERDICT_EVERY_MS).unref();
+    const stop = () => {
+      over = true;
+      clearInterval(timer);
+    };
+    return { out, stop };
+  }
+
   /** A run that never reached GitHub's answer: its rows end with the reason, and the owner is told. */
   private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed', code = 127): void {
     // F-191-T22: with a code of its own the run counts as a try
@@ -603,7 +654,14 @@ export class Lander {
     this.sayWait(repo, rows, why, `${why}. Not landed: {count}.`);
   }
 
-  private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
+  /** `out`: the PRs a verdict stopped the run for (watchVerdicts); the others that did not land yet wait again. */
+  private async settle(
+    repo: string,
+    ids: number[],
+    code: number | null,
+    lastLine: string,
+    out = new Map<number, string>(),
+  ): Promise<void> {
     const db = this.deps.db;
     const now = new Date().toISOString();
     const rows = ids.map((id) => db.prepare('SELECT * FROM landings WHERE id=?').get(id) as unknown as LandingRow);
@@ -649,6 +707,17 @@ export class Lander {
           state: 'not-ready',
           reason: `GitHub could not be read after the lander (${e instanceof Error ? e.message.slice(0, 200) : 'error'})`,
         };
+      }
+      const verdict = outcome.state === 'merged' ? undefined : out.get(r.id);
+      if (out.size && outcome.state !== 'merged') {
+        // F-191-T24: stopped by NERV, so no try: no exit code
+        set.run(verdict ? 'not-ready' : 'waiting', null, verdict ?? null, now, r.id);
+        if (!verdict) continue;
+        back.push(r.pr);
+        const notice = landingNotice({ repo, pr: r.pr, reason: verdict }, job);
+        if (verdict === UNREAD) this.sayWait(repo, [r], null, notice);
+        else this.sayEnd(repo, [r.pr], askedByOwner([r]), notice);
+        continue;
       }
       set.run(outcome.state, code ?? 137, outcome.reason, now, r.id); // F-191-T22: ended by a signal: a try too
       if (outcome.state === 'merged') landed.push(r.pr);
