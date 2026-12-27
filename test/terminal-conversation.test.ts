@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
-import { agentCommand, conversationOf, isConversation, readsAsGone } from '../src/terminal-conversation.ts';
+import { agentCommand, conversationOf, isConversation, lookForGone } from '../src/terminal-conversation.ts';
 import { encodeNote, parseNote, readWindows } from '../src/terminal-layout.ts';
 import { TerminalRefused, Terminals } from '../src/terminals.ts';
 import { StandInAgents } from './fixtures/stand-in-agents.ts';
@@ -194,12 +194,16 @@ test('a conversation its program no longer finds is said, and nothing else is op
 });
 
 test('the program’s words count only for the very ID that was asked, and only when one was', async () => {
-  assert.ok(readsAsGone('claude', OTHER, `\x1b[31mNo conversation found with session ID: ${OTHER}\x1b[0m`));
-  assert.equal(
-    readsAsGone('claude', OTHER, `No conversation found with session ID: ${OTHER.replace('1', '2')}`),
-    false,
-  );
-  assert.equal(readsAsGone('opencode', OTHER, 'New session'), false, 'OpenCode opens an empty one and says nothing');
+  const says = (agent: string, ...pieces: (string | Buffer)[]) => {
+    const look = lookForGone(agent, OTHER);
+    return pieces.map((x) => look?.(Buffer.from(x))).includes(true);
+  };
+  const words = `No conversation found with session ID: ${OTHER}`;
+  assert.ok(says('claude', `\x1b[31m${words}\x1b[0m`));
+  assert.equal(says('claude', words.replace(OTHER, OTHER.replace('1', '2'))), false);
+  assert.equal(says('opencode', 'New session'), false, 'OpenCode opens an empty one and says nothing');
+  const drawn = Buffer.from(`\x1b]0;a title\x1b\\│ \x1b[1;31m${words.slice(0, 30)} │\r\n│ \x1b[31m${words.slice(30)}\x1b[0m │`);
+  assert.ok(says('claude', ...[...drawn].map((x) => Buffer.of(x))), 'cut anywhere, inside a colour or a frame too');
   const { terminals, agents } = base();
   const { id, conversation } = await terminals.open({ folder: 'home', agent: 'claude' }, 'dashboard');
   const heard = page(terminals, id);
@@ -237,4 +241,23 @@ test('the saved window and the host’s note keep the ID, checked; the page hear
     agy: undefined,
     opencode: 'silent',
   });
+});
+
+test('looking for those words reads each piece of output once, not all of it again', async (t) => {
+  const { terminals, agents } = base();
+  agents.known.add(OTHER);
+  const { id } = await terminals.open({ folder: 'home', agent: 'claude', conversation: OTHER }, 'dashboard');
+  const heard = page(terminals, id);
+  let read = 0;
+  const { replace } = String.prototype;
+  t.mock.method(String.prototype, 'replace', function (this: string, ...by: Parameters<typeof replace>) {
+    read += this.length;
+    return replace.apply(this, by);
+  });
+  for (let n = 0; n < 4000; n++) agents.print(id, 'word ');
+  agents.print(id, 'the end');
+  await until(() => heard.includes('the end'));
+  t.mock.restoreAll();
+  assert.ok(read < 1_000_000, `${read} characters read for 20,000 written`);
+  await terminals.stop();
 });
