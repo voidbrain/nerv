@@ -708,6 +708,28 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${J
       }
     });
 
+    it('a job with more new files than are compared says so, and only its repository waits for it', async () => {
+      const s = setUp();
+      try {
+        const at = gate();
+        const end = gate();
+        const first = s.job('one', async (worktree) => {
+          const folder = join(worktree, 'x'.repeat(200));
+          mkdirSync(folder);
+          for (let i = 0; i < 5200; i++) writeFileSync(join(folder, `${i}`), '');
+          at.open();
+          await end.opened;
+          return OK;
+        });
+        await at.opened;
+        const files = await jobChangedFiles(s.allow[0]!, 'one').finally(end.open);
+        await first;
+        assert.equal(files, 'many');
+      } finally {
+        s.done();
+      }
+    });
+
     it("where a running job's branch pulls from is a change of every job that runs", async () => {
       const s = setUp();
       try {

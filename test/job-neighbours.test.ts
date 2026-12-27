@@ -62,6 +62,16 @@ test('F-239-T02: never beside a job that changes a file it is expected to change
   assert.deepEqual(jobWait('alpha', mine, [unread], rules), { cause: 'repo-held', repo: 'alpha', unread: true });
 });
 
+test('F-239-T02: beside a job with too many changed files only a step with no expected file starts', () => {
+  const many = [job('F-001-T01', { files: 'many' })];
+  assert.deepEqual(say(jobWait('alpha', job('F-002-T01', { files: ['src/a.ts'] }), many, rules)), [
+    'waits for alpha:F-001-T01, which has changed more files than NERV compares',
+    'aspetta alpha:F-001-T01, che ha cambiato più file di quanti NERV ne confronta',
+  ]);
+  for (const files of [[], ['web/src/i18n.ts']])
+    assert.equal(jobWait('alpha', job('F-002-T01', { files }), many, rules), null);
+});
+
 test("F-239-T02: a job's later runs are the same job", () => {
   for (const later of ['', '-c12ab', '-l12ab', '-p12ab', '-r12ab'])
     assert.deepEqual(receiptJob(`coding-f-001-t01-0a1b2c3d${later}`), { job: 'f-001-t01-0a1b2c3d', step: 'F-001-T01' });
