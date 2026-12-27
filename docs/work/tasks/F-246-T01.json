@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "On the owner's Mac, with the same GGUF model in both: tokens per second and time to first token cold and warm (as F-144-T05 measures them), and RAM and GPU memory used; one MoE model that fits only with SSD offload, its speed and whether replies are usable; the same 🤖 Gauntlet cases (nerv-printer and others, Italian included) on both, pass rates side by side; whether Magnitude's OpenAI-compatible route takes NERV's local-route requests unchanged, and what replaces Ollama's keep_alive (F-144-T01) for keeping a model warm. An evaluation note in docs/evaluations with the numbers, versions and commands, ending with a recommendation: stay on Ollama, switch, or run both. Nothing in NERV changes in this step; the install is the owner's Mac, removable afterwards",
-    "Owner 2026-12-18 added https://tensorfold.dev/ (ashhart/TensorFold, Apache-2.0, Zig engine with its own Metal/CUDA/HIP kernels, OpenAI-compatible /v1/chat/completions plus /v1/messages and MCP, drafting and prompt reuse; no SSD offload described): measure it as a third runtime with the same model and cases, including whether prompt reuse shortens NERV's repeated long system prompts; the recommendation covers all three"
+    "Owner 2026-12-18 added https://tensorfold.dev/ (ashhart/TensorFold, Apache-2.0, Zig engine with its own Metal/CUDA/HIP kernels, OpenAI-compatible /v1/chat/completions plus /v1/messages and MCP, drafting and prompt reuse; no SSD offload described): measure it as a third runtime with the same model and cases, including whether prompt reuse shortens NERV's repeated long system prompts; the recommendation covers all three",
+    "Owner 2026-12-27 in chat (\"ok\" to adding DFlash 2 with Inkling to this comparison): DFlash 2 (github.com/z-lab/dflash; a small draft model proposes a block of tokens, the target checks them) with Inkling-2-Mini, the model of the Print Master pilot. First find out, without installing, which server runs that pair on Apple Silicon (its readme of 2026-12-27 lists the MLX backend for DFlash 2 with Qwen3.8-27B only, and oMLX and llama.cpp as servers) and whether Ollama has it by then. Then measure with and without the draft: short answers and code, a long prompt of about 14,000 tokens (one community test on an M3 Pro with 48 GB saw +57% on short code and a loss there), peak memory beside NERV on this 36 GB Mac, and whether the nerv-printer cases still pass. Each install and download needs the owner's own yes first: it is their work Mac"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,9 +27,9 @@
   "effort": {
     "size": "medium",
     "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. One hour added 2026-12-27 for DFlash 2.",
     "reviewed": "2026-12-18",
-    "agentHours": 6
+    "agentHours": 7
   },
   "category": "evaluation",
   "prs": [
@@ -39,6 +40,10 @@
     {
       "pr": 1997,
       "note": "TensorFold added"
+    },
+    {
+      "pr": 2911,
+      "note": "DFlash 2 added"
     }
   ],
   "areas": [
