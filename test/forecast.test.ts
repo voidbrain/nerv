@@ -5,7 +5,9 @@ import {
   areaForecast,
   areasToShow,
   macroAreaForecast,
+  AREA_SORT_VALUES,
   sortAreaGroups,
+  sortAreas,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
@@ -622,30 +624,29 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
   );
   const order = (column: string | null, descending: boolean) =>
     sortAreaGroups(groups, column, descending).map((g) => [g.macro, ...g.areas.map((a) => a.ref)].join(' '));
-  assert.deepEqual(order('hours', false), [
-    'ops-security alpha:docs',
-    'agents-models gamma:y gamma:x',
-    'ui-bricks beta:core alpha:core',
-  ]);
-  assert.deepEqual(order('hours', true), [
-    'ui-bricks alpha:core beta:core',
-    'agents-models gamma:x gamma:y',
-    'ops-security alpha:docs',
-  ]);
-  assert.deepEqual(
-    order('end', false),
-    ['ui-bricks alpha:core beta:core', 'agents-models gamma:x gamma:y', 'ops-security alpha:docs'],
-    'no end (–) last',
-  );
-  assert.deepEqual(
-    order('end', true),
-    ['agents-models gamma:x gamma:y', 'ui-bricks beta:core alpha:core', 'ops-security alpha:docs'],
-    'no end (–) last going down too',
-  );
-  assert.deepEqual(
-    order('start', false),
-    ['ui-bricks alpha:core beta:core', 'agents-models gamma:x gamma:y', 'ops-security alpha:docs'],
-    'F-166-T39: Forecast start sorts by value too, no start last',
+  // F-198-T09 (owner 2026-12-28, deliberate): a value column sorts all areas as one list, over the macro-areas.
+  const list = (column: string, descending: boolean) =>
+    sortAreas(
+      groups.flatMap((g) => g.areas),
+      AREA_SORT_VALUES[column]!,
+      descending,
+    )
+      .map((a) => a.ref)
+      .join(' ');
+  assert.equal(list('hours', false), 'alpha:docs gamma:y beta:core gamma:x alpha:core');
+  assert.equal(list('hours', true), 'alpha:core gamma:x beta:core gamma:y alpha:docs');
+  assert.equal(list('end', false), 'alpha:core beta:core gamma:x alpha:docs gamma:y', 'no end (–) last');
+  assert.equal(list('end', true), 'gamma:x beta:core alpha:core alpha:docs gamma:y', 'no end (–) last going down too');
+  assert.equal(list('start', false), 'alpha:core beta:core gamma:x alpha:docs gamma:y', 'no start last');
+  assert.equal(list('percent', true), list('percent', false), 'the same value keeps the Workshop order both ways');
+  assert.equal(
+    sortAreas(
+      groups.flatMap((g) => g.areas),
+      (a) => a.title,
+      true,
+    )[0]!.ref,
+    'gamma:y',
+    'words too',
   );
   const fixed = ['ui-bricks alpha:core beta:core', 'ops-security alpha:docs', 'agents-models gamma:x gamma:y'];
   assert.deepEqual(order('area', false), fixed, 'a text column keeps the fixed order');
