@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queues added with + Queue, the rest: Misato proposes one in chat, a limit says what it means, one Save for all that used up their jobs",
   "goal": "The owner adds and changes queues in chat with his own card, and sees before a Save when a queue will stop",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T24 (queue R1, 2026-12-15): F-185-T24 built the queue column's ⋯ menu (change the model, pause, resume, stop); the rest of its acceptance is here",
     "Misato in chat proposes a new queue that starts now, or another agent, model or limit (jobs, a time, none) of one that is on (tool queue.change, src/queue-ask.ts, through the same src/queue-runs.ts functions as the menu); what is missing is asked, and a model the runner does not offer is refused with the list, both before any card",
