@@ -15,7 +15,16 @@
     "F-174-T18"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "src/database-view.ts",
+    "web/src/database-diagram.ts",
+    "web/src/database-window.ts",
+    "web/src/database-words.ts",
+    "web/src/i18n.ts",
+    "test/database.test.ts",
+    "test/database-diagram.browser.mjs",
+    "evals/suite.json",
+    "docs/style-guide/entries/database-diagram.md"
   ],
   "capabilities": [
     "bounded-edit"
