@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-564-T04",
+  "parent": "B-564",
+  "title": "Failing test first: a finished coding job whose Open PR card was lost in a crash gets its card at the next start",
+  "goal": "No finished job stays without its Open PR card and its line when NERV stops in the middle of its end",
+  "status": "planned",
+  "acceptance": [
+    "Found in the review of B-564-T03 (#2884, 2026-12-27), with a probe: the job runner writes the end of the queue's row (`jobEnded` in src/coding-job-runner.ts) before it asks git for the card. When NERV is killed or crashes between the two, the row says `ended`, there is no card and no line in the inbox, and the job's EVA receipt stays `running`; by the code, the next start makes it uncertain and it holds the repository until `nerv eva reconcile`. The commits stay on the job's branch. An update and a service stop wait for the job, so only a crash or a kill does this.",
+    "Failing test first: a job that completed with commits, its row ended, NERV gone before the card. At the next start NERV proposes the missing card once and tells the owner in one line. A second start proposes nothing more.",
+    "No card for a job that gets none today: failed, stopped, sent back, skipped, no commits, or a newest commit that is NERV's own WIP commit; and none when the branch has a card or a pull request already.",
+    "The repository of a job known to have finished is let go at that start; one whose work is unknown stays held until the owner reconciles it, as today.",
+    "The queue starts nothing on that repository before the card exists (the guard of B-516-T07 stays)."
+  ],
+  "dependsOn": [
+    "B-564-T03"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "src/store.ts",
+    "src/eva-jobs.ts",
+    "test/coding-job-held.test.ts",
+    "docs/work/tasks/B-564-T04.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
