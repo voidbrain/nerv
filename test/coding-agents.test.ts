@@ -15,6 +15,7 @@ import {
   scrubAgentEnv,
 } from '../src/coding-agents.ts';
 import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
+import { LONG_LIMIT_MS, limitWhenSeen } from './fixtures/limit-when-seen.ts';
 
 const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
@@ -23,8 +24,8 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** A fake agent binary: records its argv, cwd and environment, prints `stdout`, then exits or sleeps. */
-const fakeAgent = (stdout: string, opts: { exit?: number; sleepMs?: number } = {}) => {
+/** A fake agent binary: records its argv, cwd and environment, prints `stdout` after `startMs`, then exits or sleeps. */
+const fakeAgent = (stdout: string, opts: { exit?: number; sleepMs?: number; startMs?: number } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-fake-agent-'));
   dirs.push(dir);
   const bin = join(dir, 'agent');
@@ -33,6 +34,7 @@ const fakeAgent = (stdout: string, opts: { exit?: number; sleepMs?: number } = {
     bin,
     `#!/usr/bin/env node
 require('node:fs').writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: process.env }));
+${opts.startMs ? `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${opts.startMs});` : ''}
 process.stdout.write(${JSON.stringify(stdout)});
 setTimeout(() => process.exit(${opts.exit ?? 0}), ${opts.sleepMs ?? 0});
 `,
@@ -1105,19 +1107,19 @@ describe('B-591-T02: a stopped agent keeps what it reported before the stop', { 
   it('claude timed out keeps what it reported before the timeout and says it may be incomplete', async () => {
     const base = { input_tokens: 40, output_tokens: 10, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 };
     const printed = [assistant('m1', base), assistant('m1', { ...base, output_tokens: 30 })].join('\n') + '\n';
-    const slow = fakeAgent(printed, { sleepMs: 30_000 });
+    // As on a busy Mac: the agent is slow to start.
+    const slow = fakeAgent(printed, { sleepMs: 30_000, startMs: 600 });
     let err: unknown;
     try {
-      await createAgentRunner('claude', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
-        slow.work,
-        'p',
-        new AbortController().signal,
-      );
+      await limitWhenSeen(
+        createAgentRunner('claude', { bin: slow.bin, timeoutMs: LONG_LIMIT_MS, stopGraceMs: 300 }),
+        (seen) => seen.split('working').length > 2,
+      )(slow.work, 'p', new AbortController().signal);
     } catch (e) {
       err = e;
     }
     assert.ok(err instanceof CodingAgentError, String(err));
-    assert.match(err.message, /^claude timed out after 300 ms; reported usage may be incomplete$/);
+    assert.match(err.message, /^claude timed out after \d+ ms; reported usage may be incomplete$/);
     assert.equal(err.incomplete, true);
     assert.equal(err.spend.tokens, 170);
     assert.equal(err.spend.costUsd, 0);
@@ -1168,12 +1170,12 @@ describe('B-591-T02: a stopped agent keeps what it reported before the stop', { 
       { inputTokens: 50, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: 3 },
     ]);
 
-    const slow = fakeAgent(turns, { sleepMs: 30_000 });
-    const timedOut = await createAgentRunner('codex', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
-      slow.work,
-      'p',
-      new AbortController().signal,
-    );
+    // As on a busy Mac: the agent is slow to start.
+    const slow = fakeAgent(turns, { sleepMs: 30_000, startMs: 600 });
+    const timedOut = await limitWhenSeen(
+      createAgentRunner('codex', { bin: slow.bin, timeoutMs: LONG_LIMIT_MS, stopGraceMs: 300 }),
+      (seen) => seen.endsWith('{"type":"turn.comp'),
+    )(slow.work, 'p', new AbortController().signal);
     assert.equal(timedOut.reachedLimit, true);
     assert.equal(timedOut.testPassed, false);
     assert.equal(timedOut.tokens, 180);
