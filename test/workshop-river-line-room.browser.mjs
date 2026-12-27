@@ -1,5 +1,5 @@
 // @ts-check
-// F-238-T13 (review of #2494): with far more dependencies than today a line can find no room; the card that waits says
+// F-238-T13 (review of #2494): in a narrow gap a line can find no room; the card that waits says
 // so; with the switch off and on a phone it says nothing. Italian and English. In Chrome (run `npm run build` first).
 // A wait that follows from another batch has no line either: with the switch on its card says through which batch.
 // Neutral invented data.
@@ -50,6 +50,9 @@ for (const [language, noRoom, waits, through] of /** @type {const} */ ([
         const row = `${RIVER}.querySelector('[data-batch-id="q1-b4"] .bx-bb-note-text')`;
         const three = `${waits} Q-04·1, Q-02·1, Q-03·1`;
         assert.equal(await evaluate(`${row}.textContent.trim()`), three, 'the switch off: as before');
+        // Bricks B-106-T06 and T08 find every line of this plan its place in the 46 px of a NERV gap; 26 px leaves some out.
+        await evaluate(`document.head.append(Object.assign(document.createElement('style'), {
+          textContent: '.bx-rv { --bx-river-gap-min: 26px !important; --bx-river-gap-needs: 26px !important; --bx-river-gap-lines: 26px !important; }' })) ?? true`);
         await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
         await until(`${RIVER}.querySelectorAll('.bx-rv-need').length > 0`, 15000);
         await new Promise((done) => setTimeout(done, 1500));

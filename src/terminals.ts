@@ -347,8 +347,8 @@ export class Terminals {
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
     /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
     sshHosts?: () => readonly SshHost[];
-    /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
-    find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
+    /** F-174-T66: the real path of what the Files window may show (src/files.ts); without it nothing is taken. */
+    find?: (asked: { place: unknown; path: unknown }, what: 'folder' | 'file') => Promise<string>;
     /** F-174-T89: one line on the coding job whose folder this is, shown above the shell's first output. */
     about?: (folder: string) => Promise<string | undefined>;
     /** Whether an agent's program is on this base. */
@@ -670,11 +670,11 @@ export class Terminals {
     return { id, waits, ...(conversation && { conversation }) };
   }
 
-  /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
-  private async find(place: unknown, path: unknown): Promise<string> {
+  /** The real path of what the page names in the Files window. What that may not show is opened and pasted nowhere. */
+  private async find(place: unknown, path: unknown, what: 'folder' | 'file'): Promise<string> {
     if (!this.deps.find) throw new TerminalRefused(404, 'This base shows no files.');
     try {
-      return await this.deps.find({ place, path });
+      return await this.deps.find({ place, path }, what);
     } catch (e) {
       if (!(e instanceof FilesRefused)) throw e;
       // The page reads a 403 as "sign in".
@@ -690,7 +690,7 @@ export class Terminals {
     folder: unknown,
     within: unknown,
   ): Promise<(TerminalFolder & { within?: string }) | undefined> {
-    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within, 'folder');
     if (path.length > MAX_FOLDER)
       throw new TerminalRefused(
         400,
@@ -875,7 +875,9 @@ export class Terminals {
   async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
-    const there = readRemotePath(input);
+    // F-174-T85: a file of the Files window, whose place the page knows.
+    const ofTree = Object.keys(input).sort().join() === 'path,place';
+    const there = ofTree ? await this.find(input.place, input.path, 'file') : readRemotePath(input);
     if (there !== undefined) {
       const quoted = quotePath(there, loginShell(terminalEnv(this.deps.env ?? process.env)));
       const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
