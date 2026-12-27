@@ -72,6 +72,42 @@ export interface DatabaseTable {
   more?: true;
   columns: DatabaseColumn[];
 }
+/** Shapes matching Bricks' `bx-schema-diagram` inputs without importing Angular into `src/`. */
+export interface DiagramForeignKey {
+  readonly table: string;
+  readonly column?: string;
+}
+export interface DiagramColumn {
+  readonly name: string;
+  readonly type: string;
+  readonly pk: boolean;
+  readonly fk?: DiagramForeignKey;
+}
+export interface DiagramTable {
+  readonly name: string;
+  readonly columns: readonly DiagramColumn[];
+}
+
+/** Turns `/api/databases/tables` output into the tables `bx-schema-diagram` draws. */
+export function schemaTables(tables: readonly DatabaseTable[]): DiagramTable[] {
+  const names = new Set(tables.map((t) => t.name));
+  const byLength = [...names].sort((a, b) => b.length - a.length);
+  const fkOf = (to: string | undefined): DiagramForeignKey | undefined => {
+    if (!to) return undefined;
+    if (names.has(to)) return { table: to };
+    const table = byLength.find((n) => to.startsWith(`${n}.`) && to.length > n.length + 1);
+    if (table) return { table, column: to.slice(table.length + 1) };
+    const dot = to.indexOf('.');
+    return dot > 0 && dot < to.length - 1 ? { table: to.slice(0, dot), column: to.slice(dot + 1) } : { table: to };
+  };
+  return tables.map((t) => ({
+    name: t.name,
+    columns: t.columns.map((c) => {
+      const fk = fkOf(c.to);
+      return { name: c.name, type: c.type, pk: c.key === true, ...(fk && { fk }) };
+    }),
+  }));
+}
 /** Numbers come as text, with every digit. */
 export type DatabaseCell = string | null | { blob: number };
 export interface QueryResult {

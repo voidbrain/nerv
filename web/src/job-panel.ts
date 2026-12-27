@@ -456,7 +456,7 @@ export class JobPanel {
 
   protected readonly name = computed(() => {
     const j = this.job();
-    return `${projectName(j.repoId)} ${j.stepId ?? j.jobId}`;
+    return j.repoId ? `${projectName(j.repoId)} ${j.stepId ?? j.jobId}` : j.agent;
   });
   protected readonly bodyId = computed(() => `cj-body-${this.job().jobId}`);
   protected readonly actionsLabel = computed(() => `${this.t().jpActionsOf} ${this.name()}`);

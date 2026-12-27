@@ -3,7 +3,6 @@ import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { jobWorksIn, type FileRead } from '../../src/files-view.ts';
-import { CODE_THEME } from './code-theme.ts';
 import { filesProblem, hostOf, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { notReached, RequestError, Session } from './session.ts';
@@ -86,7 +85,6 @@ const WHY: Partial<Record<string, WordKey>> = {
     }
   `,
   styles: [
-    CODE_THEME,
     `
       :host {
         display: flex;

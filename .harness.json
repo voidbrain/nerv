@@ -1132,7 +1132,14 @@
     "categoryRequired": true
   },
   "worktreeSweep": {
-    "jobsDatabase": "~/.nerv/nerv.sqlite"
+    "jobsDatabase": "~/.nerv/nerv.sqlite",
+    "leftovers": [
+      { "start": "nerv-photos-", "madeBy": "src/photos.ts", "hours": 24 },
+      { "start": "nerv-no-locks-", "madeBy": "test/stall-watch.test.ts", "hours": 24 },
+      { "start": "nerv-config-", "madeBy": "test/runtime.test.ts", "hours": 24 },
+      { "start": "nerv-queue-grant-", "madeBy": "test/queue-standing-grant.test.ts", "hours": 24 },
+      { "start": "nerv-schema-", "madeBy": "test/gauntlet.test.mjs", "hours": 24 }
+    ]
   },
   "workUsage": {
     "enabled": true,
