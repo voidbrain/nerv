@@ -204,6 +204,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // A chain of 71 comes 50 at a time.
         await evaluate(`${card('alpha:F-004-T01')}.click()`);
         await until(says(words.fan), 10000);
+        await until(`window.spoken.length === 2`, 5000);
         await evaluate(`${q('hu-only')}.querySelector('input, button, [role="switch"]').click()`);
         await until(`${text('wg-window-pos')}.includes('${FAN + 1}')`, 5000);
         assert.ok((await evaluate(drawn)).length <= 50);
@@ -215,6 +216,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${card('alpha:F-003-T01')}.click()`);
         await until(says(words.last), 10000);
         await until(`window.spoken.length === 3`, 5000);
+        assert.deepEqual(await evaluate(`window.spoken`), [words.says, words.fan, words.last]);
         await evaluate(`${card('alpha:F-003-T01')}.click()`);
         await until(`!${q('wg-detail')}`, 5000);
         await evaluate(`${card(PICK)}.click()`);
