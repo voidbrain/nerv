@@ -611,6 +611,7 @@ export const messages = {
     gitProgram:
       'Le impostazioni di questo repository avviano un programma per raggiungere origin, e NERV non lo esegue. Usa un terminale.',
     gitFilter: 'Questi file sono gestiti da Git LFS o da un altro filtro, che NERV non esegue. Usa un terminale.',
+    gitSubmodules: 'Qui dentro c’è un altro repository (un submodule), e NERV non ci lavora. Usa un terminale.',
     gitPartial: 'Questo è un clone parziale: alcuni file sono solo su origin. Usa un terminale.',
     gitBadName:
       'Questo nome non va bene: usa lettere, cifre, punti, trattini e barre, e non il nome del branch principale.',
@@ -2836,6 +2837,8 @@ export const messages = {
     gitProgram:
       'The settings of this repository start a program to reach the origin, and NERV does not run it. Use a terminal.',
     gitFilter: 'These files are kept with Git LFS or another filter, which NERV does not run. Use a terminal.',
+    gitSubmodules:
+      'There is another repository inside this one (a submodule), where NERV does not work. Use a terminal.',
     gitPartial: 'This is a partial clone: some files are only at the origin. Use a terminal.',
     gitBadName:
       'This name does not work: use letters, digits, dots, dashes and slashes, and not the name of the main branch.',

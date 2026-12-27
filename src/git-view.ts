@@ -27,6 +27,8 @@ export interface GitStatus {
   onMain?: true;
   /** A merge, a rebase or the like was started elsewhere and is not finished. */
   underway?: true;
+  /** Another repository stands in this one as a submodule: git would work in it too. */
+  submodules?: true;
   /** Names this list, so that its files are chosen by their place. */
   list: string;
   files: GitFile[];
@@ -43,13 +45,23 @@ export interface GitStatus {
 export const GIT_ACTIONS = ['fetch', 'pull', 'push', 'commit', 'switch', 'branch', 'worktree'] as const;
 export type GitAction = (typeof GIT_ACTIONS)[number];
 export type GitWhy =
-  'primary' | 'job' | 'underway' | 'no-branch' | 'main' | 'nothing' | 'behind' | 'diverged' | 'no-remote';
+  | 'primary'
+  | 'job'
+  | 'underway'
+  | 'no-branch'
+  | 'main'
+  | 'nothing'
+  | 'behind'
+  | 'diverged'
+  | 'no-remote'
+  | 'submodules';
 
 /** Why an action is closed in this state, or null. The base asks it again with the state it finds itself. */
 export function whyNot(action: GitAction, s: GitStatus): GitWhy | null {
   if (action === 'fetch' || action === 'worktree') return null;
   if (s.place.kind !== 'worktree') return s.place.kind;
   if (s.underway) return 'underway';
+  if (action !== 'push' && s.submodules) return 'submodules';
   if (action === 'branch') return null;
   if (!s.branch) return 'no-branch';
   if (action === 'switch') return null;

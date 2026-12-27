@@ -60,6 +60,7 @@ const WHY = {
   program: [409, "The project's Git settings name a program, which NERV does not run."],
   filter: [409, 'Files here are kept with Git LFS or another filter, which NERV does not run.'],
   partial: [409, 'This is a partial clone: some of its files are only at the origin.'],
+  submodules: [409, 'There is a repository inside this one (a submodule), where NERV does not work.'],
   name: [400, 'This is no name for a new branch.'],
   exists: [409, 'There is a branch or a folder with that name already.'],
   message: [400, 'Write what the commit is about.'],
@@ -398,6 +399,8 @@ async function look(r: Repository): Promise<Found> {
   const { folder, here, own } = r;
   const { kind, id, label, repo } = folder;
   const args = ['status', '--porcelain=v2', '-z', '--branch', '--no-renames', '--untracked-files=all'];
+  // Said outright: `.gitmodules` in the folder counts for more than the setting, and git would go into the submodule.
+  args.push('--ignore-submodules=all');
   const text = await here(['--no-optional-locks', ...args]);
   let head: string | null = null;
   let branch: string | null = null;
@@ -435,6 +438,7 @@ async function look(r: Repository): Promise<Found> {
       ...(kept && { kept }),
     };
   });
+  const submodules = kind === 'worktree' && hasSubmodule(await here(['ls-files', '--stage', '-z']));
   const mains = await mainBranches(r);
   const at = (ref: string) => ask(own(['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]));
   const apart = async (ref: string) => {
@@ -453,6 +457,7 @@ async function look(r: Repository): Promise<Found> {
       head,
       main: repo.defaultBranch,
       ...(branch && isMain(branch, mains) && { onMain: true as const }),
+      ...(submodules && { submodules: true as const }),
       ...((UNDERWAY.some((name) => existsSync(join(r.admin, name))) || [...found.values()].includes('conflict')) && {
         underway: true as const,
       }),
@@ -465,6 +470,9 @@ async function look(r: Repository): Promise<Found> {
     },
   };
 }
+
+/** Whether a list of `git ls-files --stage` or `git ls-tree` has a commit among its files: a submodule. */
+const hasSubmodule = (list: string): boolean => list.split('\0').some((line) => line.startsWith('160000 '));
 
 /** Git gives a name that is not UTF-8 in part, so it could not be found again. */
 const plainName = (path: string): boolean => !path.includes('\uFFFD');
@@ -483,10 +491,13 @@ async function filteredAmong(r: Repository, paths: readonly string[], tree?: str
  * A checkout with a filter off would write what the filter should have replaced, and one in a partial clone leaves out
  * what was never fetched and still says that all went well.
  */
-async function canWrite(r: Repository, commit: string): Promise<void> {
+async function canWrite(r: Repository, commit: string, where: 'here' | 'new folder' = 'here'): Promise<void> {
   if (r.partial) throw new GitRefused('partial');
+  const list = await r.own(['ls-tree', '-r', '-z', commit]);
+  // A repository may stand in its place already; in a new folder there is only an empty one.
+  if (where === 'here' && hasSubmodule(list)) throw new GitRefused('submodules');
   if (!r.filters) return;
-  const names = (await r.own(['ls-tree', '-r', '-z', '--name-only', commit])).split('\0').filter(Boolean);
+  const names = list.split('\0').flatMap((line) => (line ? [line.slice(line.indexOf('\t') + 1)] : []));
   if ((await filteredAmong(r, names, commit)).size) throw new GitRefused('filter');
 }
 
@@ -688,7 +699,7 @@ export const gitWorktree = (folder: GitFolder, name: string): Promise<{ place: s
     const start = `refs/remotes/origin/${repo.defaultBranch}`;
     const from = (await ask(r.own(['rev-parse', '--verify', '--quiet', `${start}^{commit}`])))?.trim();
     if (!from) throw new GitRefused('no-remote');
-    await canWrite(r, from);
+    await canWrite(r, from, 'new folder');
     await r.own(['worktree', 'add', '--quiet', '--no-track', '-b', name, path, from], { ms: WRITE_MS });
     return { place: `${repo.id}/${own}` };
   });

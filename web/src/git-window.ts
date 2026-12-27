@@ -485,6 +485,7 @@ export class GitWindow {
       program: t.gitProgram,
       filter: t.gitFilter,
       partial: t.gitPartial,
+      submodules: t.gitSubmodules,
       name: t.gitBadName,
       exists: t.gitExists,
       message: t.gitNoMessage,
