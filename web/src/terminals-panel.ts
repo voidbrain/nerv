@@ -85,6 +85,15 @@ const CLOCK_EVERY_MS = 10_000;
 const REJOINING_EVERY_MS = 2000;
 const OLDER_EVERY_MS = 10_000;
 
+/** What a new terminal opens: named, since a mixed-up folder, way or conversation would open the wrong one. */
+interface Opens {
+  folder: string;
+  agent?: string | undefined;
+  host?: string | undefined;
+  within?: string | undefined;
+  conversation?: string | undefined;
+}
+
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
  * the windows stand is kept on the base for each device. A terminal goes on when the page closes; one that ended while
@@ -294,9 +303,10 @@ const OLDER_EVERY_MS = 10_000;
                       [shut]="shut()"
                       (open)="file($event, w.id)"
                       (terminal)="openAt($event)"
+                      (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -312,7 +322,9 @@ const OLDER_EVERY_MS = 10_000;
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w, w.host, w.within)"
+                      [past]="past(w)"
+                      (reopen)="reopen(w)"
+                      (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
@@ -637,7 +649,7 @@ export class TerminalsPanel {
       const folder = opener.asked();
       if (!folder) return;
       opener.asked.set('');
-      untracked(() => void this.open(folder));
+      untracked(() => void this.open({ folder }));
     });
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
@@ -824,7 +836,7 @@ export class TerminalsPanel {
    * Reads what is open; a terminal without a window here, opened on another device say, gets one. `swap` puts a new
    * terminal in the window of one that ended.
    */
-  protected async refresh(swap?: { from: string; to: string }): Promise<void> {
+  protected async refresh(swap?: { from: string; to: string; conversation?: string }): Promise<void> {
     try {
       const list = (await this.session.request('terminals')) as TerminalList;
       // The base may not have heard from its terminals yet: what was here is not ended.
@@ -836,7 +848,14 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
-      if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
+      if (swap)
+        this.change(
+          this.windows().map((w) => {
+            if (w.id !== swap.from) return w;
+            const { conversation: _before, ...rest } = w;
+            return { ...rest, id: swap.to, ...(swap.conversation && { conversation: swap.conversation }) };
+          }),
+        );
       // One that cannot be shown has no window, also not the one it had before an update.
       const windowless = new Set(terminals.filter(held).map((x) => x.id));
       if (this.windows().some((w) => windowless.has(w.id)))
@@ -855,47 +874,88 @@ export class TerminalsPanel {
 
   protected launch(agent?: string): Promise<void> {
     this.plus.set(false);
-    return this.open(this.folder(), agent);
+    return this.open({ folder: this.folder(), agent });
   }
   /** F-174-T25: a new terminal on a saved computer, from the page's own buttons. */
   protected launchOn(host: string): Promise<void> {
     this.plus.set(false);
-    return this.open('home', undefined, undefined, host);
+    return this.open({ folder: 'home', host });
+  }
+  /** F-174-T51: what the window of an agent offers once its terminal ended, or its conversation was not found. */
+  protected past(w: SavedWindow): { agent: string; again?: 'says' | 'silent'; gone?: true } | undefined {
+    const list = this.list();
+    const agent = list?.agents.find((a) => a.id === w.agent);
+    if (!list || !agent) return undefined;
+    const gone = list.terminals.find((x) => x.id === w.id)?.gone;
+    return {
+      agent: agent.name,
+      ...(w.conversation && agent.continues && { again: agent.continues }),
+      ...(gone && { gone }),
+    };
+  }
+  /**
+   * Opens a terminal again in the window of an ended one; F-174-T51: with `conversation` its agent continues that one.
+   * A terminal whose program did not find the conversation still runs, and ends first.
+   */
+  protected async reopen(w: SavedWindow, conversation?: string): Promise<void> {
+    if (this.shut()) return;
+    this.busy.set(true);
+    if (this.runs(w.id) && !(await this.end(w.id))) {
+      this.busy.set(false);
+      return;
+    }
+    await this.refresh();
+    if (!w.host && this.list() && !this.list()!.folders.some((f) => f.id === w.folder)) {
+      this.note.set(this.t().tmFolderGone.replace('{folder}', w.folder));
+      this.busy.set(false);
+      return;
+    }
+    await this.open({ folder: w.folder, agent: w.agent, host: w.host, within: w.within, conversation }, w);
   }
   /** F-174-T66: a new terminal in a folder of the Files window. */
   protected openAt({ place, path }: FileAt): Promise<void> {
     const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
     const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
-    return this.open(folder, undefined, undefined, undefined, within);
+    return this.open({ folder, within });
   }
   /**
    * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`
-   * the way from `folder` to the one it opens in.
+   * the way from `folder` to the one it opens in; with `conversation` the agent continues that one.
    */
-  protected async open(
-    folder: string,
-    agent?: string,
-    instead?: SavedWindow,
-    host?: string,
-    within?: string,
-  ): Promise<void> {
+  protected async open(what: Opens, instead?: SavedWindow): Promise<void> {
+    const { folder, agent, host, within } = what;
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
-      const { id, waits } = (await this.session.request('terminals', {
+      const { id, waits, conversation } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
         body: JSON.stringify(
-          host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...(within && { within }), ...this.size },
+          host
+            ? { host, ...this.size }
+            : {
+                folder,
+                ...(agent && { agent }),
+                ...(what.conversation && { conversation: what.conversation }),
+                ...(within && { within }),
+                ...this.size,
+              },
         ),
-      })) as { id: string; waits: boolean };
+      })) as { id: string; waits: boolean; conversation?: string };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.showWindows(false);
-      await this.refresh(instead && { from: instead.id, to: id });
+      await this.refresh(instead && { from: instead.id, to: id, conversation });
       // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
       if (!this.windows().some((w) => w.id === id) && !this.runs(id))
-        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }), ...(within && { within }) });
+        this.put({
+          id,
+          folder,
+          ...(agent && { agent }),
+          ...(conversation && { conversation }),
+          ...(host && { host }),
+          ...(within && { within }),
+        });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
@@ -951,6 +1011,11 @@ export class TerminalsPanel {
       this.put({ id: DATABASE_ID, show: 'database', folder: NO_PLACE });
     this.bring(DATABASE_ID);
   }
+  /** F-174-T86: shows a file of the Files window there. */
+  protected opensDatabase(at: FileAt): void {
+    this.database();
+    this.picksDatabase(at);
+  }
   /** The query typed there, while the page is open. */
   protected readonly sql = signal('');
   /** Keeps what the owner picked in it, for the next visit. */
@@ -1000,20 +1065,23 @@ export class TerminalsPanel {
     this.leaves(id, () => void this.close(id));
   }
 
-  protected async close(id: string): Promise<void> {
-    if (this.runs(id)) {
-      this.closing.add(id);
-      try {
-        await this.session.request(`terminals/${id}`, { method: 'DELETE' });
-      } catch (e) {
-        // Gone already is what was asked; anything else leaves the window as it is.
-        if (!(e instanceof RequestError && e.status === 404)) {
-          this.closing.delete(id);
-          this.failed(e);
-          return;
-        }
+  /** Ends a terminal; false when the base did not. */
+  private async end(id: string): Promise<boolean> {
+    this.closing.add(id);
+    try {
+      await this.session.request(`terminals/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      // Gone already is what was asked; anything else leaves the window as it is.
+      if (!(e instanceof RequestError && e.status === 404)) {
+        this.closing.delete(id);
+        this.failed(e);
+        return false;
       }
     }
+    return true;
+  }
+  protected async close(id: string): Promise<void> {
+    if (this.runs(id) && !(await this.end(id))) return;
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));
     await this.refresh();
@@ -1031,12 +1099,19 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, within, agent, host }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(within && { within }), ...(agent && { agent }), ...(host && { host }) });
+  private add({ id, folder, within, agent, conversation, host }: TerminalList['terminals'][number]): void {
+    this.put({
+      id,
+      folder,
+      ...(within && { within }),
+      ...(agent && { agent }),
+      ...(conversation && { conversation }),
+      ...(host && { host }),
+    });
   }
   /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
   private put(
-    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'host' | 'show' | 'path'>,
+    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'conversation' | 'host' | 'show' | 'path'>,
     from?: string,
   ): void {
     let all = this.windows();

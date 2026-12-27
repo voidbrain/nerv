@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 
 export type UpdateChannel = 'main';
 export type UpdateAvailabilityStatus = 'up-to-date' | 'update-available' | 'ahead' | 'offline' | 'unknown';
@@ -74,6 +75,16 @@ async function runUpdateGitOnce(
   cwd: string,
   timeoutMs: number,
 ): Promise<{ status: number; out: string; err: string }> {
+  if (isRemoteGitArgs(args)) {
+    const r = await runRemoteGitAsync(['-C', cwd, ...args], {
+      timeoutMs,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      captureLimit: 4096,
+    });
+    if (r.timedOut) return { status: 1, out: r.out.trim(), err: gitTimeoutMessage(args, timeoutMs) };
+    if (r.spawnError !== undefined) return { status: 1, out: '', err: r.spawnError };
+    return { status: r.status ?? 1, out: r.out.trim(), err: r.err.trim() };
+  }
   return await new Promise((resolve) => {
     const child = spawn('git', ['-C', cwd, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],

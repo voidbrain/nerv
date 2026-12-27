@@ -2431,7 +2431,7 @@ export class Runtime implements StoreApi {
    * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
    * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
-  queuesSaved(countChanged: boolean): Promise<void> {
+  async queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
   }
   /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */

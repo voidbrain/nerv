@@ -46,6 +46,7 @@ import {
   type ShippingLink,
 } from './coordinator-shipping.ts';
 import { OFFER_NAME, toolName } from './mcp.ts';
+import { stopAllowed } from './terminal-working.ts';
 import { stopDrain, type DrainOptions } from './update-drain.ts';
 
 /**
@@ -84,7 +85,8 @@ export async function runKajiPromoteCommand(
     ...(receipt ? { drainReceiptFile: receipt } : {}),
     service: ctx.promotion?.service ?? installedPromotionService(home),
     // F-226-T03: running coding jobs finish, with no new one starting, before the service stops.
-    drain: () => stopDrain(home, ctx.promotion?.drainOptions),
+    // F-174-T51: it ends the terminals too, so working agents are named and asked about.
+    drain: () => stopDrain(home, ctx.promotion ? ctx.promotion.drainOptions : { agents: stopAllowed(home) }),
     ...(ctx.promotion?.clock ? { clock: ctx.promotion.clock } : {}),
     log: (line) => console.log(line),
     // F-016-T18: a client on the signed Kaji line that never listens; it reads the registry when it pushes

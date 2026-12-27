@@ -1,10 +1,10 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { jobWorksIn, type FileRead } from '../../src/files-view.ts';
 import { CODE_THEME } from './code-theme.ts';
-import { filesProblem, hostOf } from './files-window.ts';
+import { filesProblem, hostOf, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { notReached, RequestError, Session } from './session.ts';
 
@@ -71,6 +71,11 @@ const WHY: Partial<Record<string, WordKey>> = {
         <bx-button size="sm" variant="secondary" data-testid="fv-reload" [disabled]="saving()" (pressed)="reload()">{{ t().feReload }}</bx-button>
       </div>
     }
+    @if (isDatabase()) {
+      <div class="offer">
+        <bx-button size="sm" data-testid="fv-database" (click)="database.emit({ place: place(), path: path() })">{{ t().fwOpenDatabase }}</bx-button>
+      </div>
+    }
     @if (text(); as x) {
       @if (editing()) {
         <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" (codeChange)="draft.set($event)" />
@@ -111,6 +116,9 @@ const WHY: Partial<Record<string, WordKey>> = {
         font-size: 13px;
         color: var(--muted);
       }
+      .offer {
+        padding: 0 8px 8px;
+      }
       bx-code-view {
         flex: 1;
         min-height: 0;
@@ -127,6 +135,8 @@ export class FileWindow {
   readonly path = input.required<string>();
   /** The window it stands in, which asks here before it takes the file away. */
   readonly window = input('');
+  /** F-174-T86: this file, to be opened in the Database window. */
+  readonly database = output<FileAt>();
   private readonly read = signal<FileRead | null>(null);
   private readonly problem = signal<unknown>(null);
   private readonly notSaved = signal<unknown>(null);
@@ -148,6 +158,10 @@ export class FileWindow {
     return r && 'text' in r ? r : null;
   });
   protected readonly canEdit = computed(() => !!this.text()?.version);
+  protected readonly isDatabase = computed(() => {
+    const r = this.read();
+    return !!r && 'missing' in r && r.missing === 'database';
+  });
   protected readonly note = computed(() => {
     const t = this.t();
     const r = this.read();
@@ -159,6 +173,7 @@ export class FileWindow {
       if (this.saved()) return t.feSaved;
       return r.locked ? t[WHY[r.locked]!] : '';
     }
+    if (r.missing === 'database') return t.fwDatabase;
     if (r.missing === 'binary') return t.fwBinary;
     return hostOf(this.place()) ? t.fwLargeThere : t.fwLarge;
   });

@@ -26,7 +26,7 @@ export interface FileShown {
   /** Tools on this Mac or on GitHub run by themselves what stands in it. */
   tools?: true;
 }
-export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large'; size?: number });
+export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large' | 'database'; size?: number });
 
 /** F-174-T15: what the ledger keeps of a save: the project, the path in it and the new length in bytes; never the text. */
 export interface FileSaved {

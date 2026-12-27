@@ -312,6 +312,10 @@ test('a text comes with its secrets hidden; what is no text or too long says so'
   assert.deepEqual(await read('logo.png'), { name: 'logo.png', missing: 'binary', size: 4 });
   assert.deepEqual(await read('latin.txt'), { name: 'latin.txt', missing: 'binary', size: 2 });
   assert.deepEqual(await read('log.txt'), { name: 'log.txt', missing: 'large', size: MAX_TEXT + 1 });
+  // F-174-T86: also one larger than a text may be.
+  const pages = Buffer.concat([Buffer.from('SQLite format 3\0'), Buffer.alloc(MAX_TEXT)]);
+  m.put('home/code/relay/parts.db', pages);
+  assert.deepEqual(await read('parts.db'), { name: 'parts.db', missing: 'database', size: pages.length });
   assert.ok('missing' in (await read('src')), 'a folder is no file');
 });
 
