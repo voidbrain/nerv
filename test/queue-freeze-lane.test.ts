@@ -77,13 +77,19 @@ describe('F-223-T11 a freeze leaves out the steps a live lane holds', () => {
     assert.deepEqual(held, [T1]);
     const q = new QueueStore(new DatabaseSync(':memory:'));
     const r = q.next(1, nodes(), at, new Map(), [], new Map(), new Map(), new Map(), false, null, new Set(held));
-    assert.deepEqual(r.batch?.steps.map((s) => s.step), [T2]);
+    assert.deepEqual(
+      r.batch?.steps.map((s) => s.step),
+      [T2],
+    );
     assert.match(r.note, /a:F-001-T01 taken: a lane holds it/);
   });
 
   it('a lane that held nothing leaves the freeze as it was', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     const r = q.next(1, nodes(), at);
-    assert.deepEqual(r.batch?.steps.map((s) => s.step), [T1, T2]);
+    assert.deepEqual(
+      r.batch?.steps.map((s) => s.step),
+      [T1, T2],
+    );
   });
 });
