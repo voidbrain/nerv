@@ -7,14 +7,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { explainActionFailure } from '../src/action-failure.ts';
 import { CodingAgentError } from '../src/coding-job.ts';
+import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
+import { resolveFailureLinks } from '../src/failure-links.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
@@ -398,6 +401,265 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       });
     } finally {
       finish();
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+// F-216-T15: failure places become keyboard-reachable links in summary, actions and raw output, in English and Italian.
+const LINK_WORDS = {
+  en: {
+    changesTab: 'Changes',
+    modified: 'Modified',
+    datesLabel: 'Open src/dates.ts, line 48, column 11, in Changes',
+    fileLabel: 'Open src/unchanged.ts, line 5, column 2, in the file viewer',
+    githubLabel: 'Open src/unchanged.ts, line 5, column 2, on GitHub',
+  },
+  it: {
+    changesTab: 'Modifiche',
+    modified: 'Modificato',
+    datesLabel: 'Apri src/dates.ts, riga 48, colonna 11, in Modifiche',
+    fileLabel: 'Apri src/unchanged.ts, riga 5, colonna 2, nel visualizzatore file',
+    githubLabel: 'Apri src/unchanged.ts, riga 5, colonna 2, su GitHub',
+  },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`failure places link to the job code (${language})`, { timeout: 240000 }, async () => {
+    const LW = LINK_WORDS[language];
+    const root = mkdtempSync(join(tmpdir(), 'nerv-failure-links-browser-'));
+    const web = join(root, 'web');
+    cpSync(resolve('dist/web/browser'), web, { recursive: true });
+    const git = (/** @type {string} */ cwd, /** @type {string[]} */ ...args) =>
+      execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+        encoding: 'utf8',
+      }).trim();
+    const repoPath = join(root, 'bricks');
+    mkdirSync(join(repoPath, 'src/a'), { recursive: true });
+    mkdirSync(join(repoPath, 'src/b'), { recursive: true });
+    writeFileSync(join(repoPath, 'src/dates.ts'), 'export const week = 0;\n');
+    writeFileSync(join(repoPath, 'src/calendar.spec.ts'), 'export const check = 0;\n');
+    writeFileSync(join(repoPath, 'src/unchanged.ts'), 'export const unchangedValue = 42;\n');
+    writeFileSync(join(repoPath, 'src/a/dup.ts'), 'export const a = 1;\n');
+    writeFileSync(join(repoPath, 'src/b/dup.ts'), 'export const b = 2;\n');
+    git(repoPath, 'init', '-q', '-b', 'main');
+    git(repoPath, 'add', '.');
+    git(repoPath, 'commit', '-qm', 'base');
+    const repos = [{ id: 'bricks', localPath: repoPath, defaultBranch: 'main' }];
+
+    const summary =
+      'Type error (dates.ts:48:11), failing test (calendar.spec.ts:21:5), ambiguous (dup.ts:4:1), bad (../outside.ts:1:1, https://example.invalid/dates.ts:9:1)';
+    const buildOut = '\x1b[96msrc/dates.ts\x1b[0m:\x1b[93m48\x1b[0m:\x1b[93m11\x1b[0m - error TS2322: Bad type.';
+    const testOut = '  ❯ src/unchanged.ts:5:2\n  ❯ link.ts:1:1';
+    const rawOut = `${buildOut}\n${testOut}\ndup.ts:4:1\n`;
+
+    const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => repos,
+      runnerFor: () => async (worktree, _p, _s, onOutput, onMessage) => {
+        onOutput?.(rawOut);
+        for (const m of [
+          ...call('Bash', { command: 'npm run build' }, buildOut, true),
+          ...call('Bash', { command: 'npm test' }, testOut, true),
+        ])
+          onMessage?.(m);
+        writeFileSync(join(worktree, 'src/dates.ts'), 'export const week = 48;\n');
+        writeFileSync(join(worktree, 'src/calendar.spec.ts'), 'export const check = 21;\n');
+        symlinkSync('src/dates.ts', join(worktree, 'link.ts'));
+        throw new CodingAgentError(summary, { tokens: 12_000, costUsd: 0.12 });
+      },
+      notify: () => {},
+    });
+    store.codingJobs = jobs;
+    let viewerOn = true;
+    const locate = (/** @type {string} */ id) => findCodingJob(repos, id);
+    Object.assign(store, {
+      codingJobChanges: (/** @type {string} */ id) => {
+        const loc = locate(id);
+        return loc && readCodingJobChanges(loc);
+      },
+      codingJobFile: (/** @type {string} */ id, /** @type {string} */ head, /** @type {number} */ fileIndex) => {
+        const loc = locate(id);
+        return loc && readCodingJobFile(loc, head, fileIndex);
+      },
+      codingJobPlaces: (
+        /** @type {string} */ id,
+        /** @type {readonly string[]} */ paths,
+        /** @type {{ filesReady: boolean; filePlaces?: readonly string[] }} */ opts,
+      ) => {
+        const loc = locate(id);
+        if (!loc) return Promise.resolve(undefined);
+        return resolveFailureLinks(
+          {
+            repoId: 'bricks',
+            repoPath,
+            worktreeJob: loc.jobId,
+            worktreePath: loc.worktreePath,
+            worktreeExists: true,
+            branch: loc.branch,
+            baseBranch: 'main',
+            filesReady: viewerOn && opts.filesReady,
+            ...(opts.filePlaces ? { filePlaces: opts.filePlaces } : {}),
+          },
+          paths,
+        );
+      },
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const failed = jobs.start(
+      /** @type {any} */ ({ repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: 'Fix week.' }),
+      sortie,
+    ).jobId;
+    await jobs.settled(failed)?.catch(() => {});
+    // Named only now: a job fetches from its remote when it starts, and this address is invented.
+    git(repoPath, 'remote', 'add', 'origin', 'https://github.com/example/bricks.git');
+    const head = git(repoPath, 'rev-parse', `refs/heads/coding/${failed}`);
+    const worktreePath = codingJobWorktree(repoPath, failed);
+
+    const token = 'q'.repeat(32);
+    const server = makeServer(store, token, {
+      webRoot: web,
+      language,
+      timeZone: 'Europe/Rome',
+      files: () => ({
+        home: root,
+        projects: [{ id: `bricks/job-${failed}`, label: `bricks · ${failed}`, path: worktreePath }],
+        denied: [],
+      }),
+      terminals: /** @type {any} */ ({
+        off: () => null,
+        ready: () => Promise.resolve(),
+        list: () => ({ terminals: [], folders: [], agents: [], hosts: [], max: 4 }),
+      }),
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + token },
+          })
+        ).json();
+        await page('Page.navigate', { url: `${origin}/coding/jobs/${failed}#code=${login.code}` });
+        await until(
+          `document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]').length === 2`,
+          30000,
+        );
+
+        // 1. Red summary on top: diff files are links with accessible names; ambiguous/bad paths stay plain text.
+        const topLinks = await evaluate(
+          `[...document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]')].map((a) => ({ text: a.textContent, kind: a.dataset.kind, label: a.getAttribute('aria-label') }))`,
+        );
+        assert.deepEqual(topLinks, [
+          { text: 'dates.ts:48:11', kind: 'changes', label: `dates.ts:48:11: ${LW.datesLabel}` },
+          {
+            text: 'calendar.spec.ts:21:5',
+            kind: 'changes',
+            label:
+              language === 'it'
+                ? 'calendar.spec.ts:21:5: Apri src/calendar.spec.ts, riga 21, colonna 5, in Modifiche'
+                : 'calendar.spec.ts:21:5: Open src/calendar.spec.ts, line 21, column 5, in Changes',
+          },
+        ]);
+
+        // 2. Actions tab: problem rows open automatically; verify links (changes + read-only viewer), symlink plain.
+        await until(`document.querySelectorAll('bx-timeline [data-testid="place-link"]').length === 2`, 10000);
+        const actionLinks = await evaluate(
+          `[...document.querySelectorAll('bx-timeline [data-testid="place-link"]')].map((a) => ({ text: a.textContent, kind: a.dataset.kind, label: a.getAttribute('aria-label') }))`,
+        );
+        assert.deepEqual(actionLinks, [
+          { text: 'src/dates.ts:48:11', kind: 'changes', label: `src/dates.ts:48:11: ${LW.datesLabel}` },
+          { text: 'src/unchanged.ts:5:2', kind: 'file', label: `src/unchanged.ts:5:2: ${LW.fileLabel}` },
+        ]);
+
+        // Axe check on the job page with failure links rendered in summary and actions.
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-job-page')), NO_FINDINGS, `axe clean with links (${language})`);
+
+        // 3. Raw output tab: verify links and open the non-diff file in the read-only viewer (F-174-T13).
+        await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[3].click()`);
+        await until(
+          // Two of the commands' output, two of the summary that NERV writes at its end.
+          `document.querySelectorAll('[data-testid="cj-output"] [data-testid="place-link"]').length === 4`,
+          10000,
+        );
+        await evaluate(
+          `document.querySelector('[data-testid="cj-output"] [data-testid="place-link"][data-kind="file"]').click()`,
+        );
+        await until(
+          `(document.querySelector('[data-testid="fp-viewer"] [data-testid="fv-code"]')?.innerText ?? '').includes('unchangedValue')`,
+          30000,
+        );
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+        });
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+        });
+        await until(`!document.querySelector('[data-testid="fp-viewer"]')`, 10000);
+
+        // 4. Keyboard Enter on dates.ts:48:11 in the red summary opens Changes tab on its Modified side.
+        await evaluate(`document.querySelector('[data-testid="jg-came"] [data-testid="place-link"]').focus()`);
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 13,
+          text: '\r',
+        });
+        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await until(
+          `document.querySelector('nerv-job-page [role=tab][aria-selected=true]')?.textContent?.trim() === ${JSON.stringify(LW.changesTab)}`,
+          10000,
+        );
+        await until(
+          `(document.querySelector('nerv-job-changes bx-code-view')?.innerText ?? '').includes('week')`,
+          30000,
+        );
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-file-view [role=tab][aria-selected=true]')?.textContent?.trim()`,
+          ),
+          LW.modified,
+        );
+
+        // 5. With viewer off and commit pushed: non-diff file links to GitHub at the job's commit.
+        viewerOn = false;
+        git(repoPath, 'update-ref', `refs/remotes/origin/coding/${failed}`, head);
+        await page('Page.navigate', { url: 'about:blank' });
+        await page('Page.navigate', { url: `${origin}/coding/jobs/${failed}` });
+        await until(
+          `document.querySelectorAll('[data-testid="jg-came"] [data-testid="place-link"]').length === 2`,
+          20000,
+        );
+        await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[3].click()`);
+        await until(`!!document.querySelector('[data-testid="cj-output"] [data-kind="github"]')`, 10000);
+        const ghLink = await evaluate(`(() => {
+          const a = document.querySelector('[data-testid="cj-output"] [data-kind="github"]');
+          return { href: a.href, target: a.target, label: a.getAttribute('aria-label') };
+        })()`);
+        assert.deepEqual(ghLink, {
+          href: `https://github.com/example/bricks/blob/${head}/src/unchanged.ts#L5`,
+          target: '_blank',
+          label: `src/unchanged.ts:5:2: ${LW.githubLabel}`,
+        });
+        assert.deepEqual(errors, []);
+      });
+    } finally {
       await new Promise((done) => {
         server.close(() => done(undefined));
         server.closeAllConnections();

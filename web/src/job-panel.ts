@@ -43,9 +43,11 @@ import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
 import { resultOf, retryText, type jobOffers } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
+import { JobPlaces, PlaceViewer } from './job-places.ts';
 import { JobPresser } from './job-press.ts';
 import { followJob } from './job-stream.ts';
 import { Language } from './language.ts';
+import { LinkedText } from './linked-text.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -77,6 +79,8 @@ interface JobView {
   selector: 'nerv-job-panel',
   imports: [
     JobChanges,
+    LinkedText,
+    PlaceViewer,
     NgTemplateOutlet,
     BxBadge,
     BxButton,
@@ -172,7 +176,7 @@ interface JobView {
               }
               @if (rows().length) {
                 <bx-timeline [label]="actionsLabel()" [labels]="words()" [follow]="j.state === 'running'" [actions]="rows()">
-                  <ng-template bxTimelineDetail let-row><pre class="out">{{ detail(row.id) }}</pre></ng-template>
+                  <ng-template bxTimelineDetail let-row><pre class="out"><nerv-linked-text [text]="detail(row.id)" [places]="links.places()" (open)="links.show($event)" /></pre></ng-template>
                 </bx-timeline>
               } @else if (!refused()) {
                 <p class="meta">{{ ended() ? t().jpNoActions : t().jpWaiting }}</p>
@@ -187,6 +191,7 @@ interface JobView {
               [files]="view()?.files ?? []"
               [prUrl]="view()?.pr?.url ?? ''"
               [hidden]="hiddenNote()"
+              [pick]="links.pick()"
             />
           </ng-template>
           <ng-template bxTabPanel="pr">
@@ -246,7 +251,7 @@ interface JobView {
             @if (reason() && !gone()) {
               <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
             }
-            <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output">{{ text() }}</pre>
+            <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output"><nerv-linked-text [text]="text()" [places]="links.places()" (open)="links.show($event)" /></pre>
             <p class="meta" role="status" data-testid="cj-live">
               @if (truncated()) {
                 {{ t().cjTruncated }}
@@ -257,6 +262,7 @@ interface JobView {
         </bx-tabs>
       </div>
     }
+    <nerv-place-viewer [links]="links" />
     <ng-template #changes>
       <div class="changes">
         <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
@@ -432,6 +438,8 @@ export class JobPanel {
   readonly result = input<ReturnType<typeof resultOf> | null>(null);
   /** F-216-T11: what the job can be asked, on its own page; its buttons stand under the header there. */
   readonly offers = input<ReturnType<typeof jobOffers> | null>(null);
+  /** F-216-T15: extra summary text (such as the top result box on the job page) whose places are resolved together. */
+  readonly extraText = input('');
   protected readonly retryText = retryText;
   readonly toggled = output<void>();
   /** The job's PR as GitHub has it, each time the panel read it. */
@@ -493,6 +501,16 @@ export class JobPanel {
   protected readonly earlierText = computed(() =>
     (this.earlier() === 1 ? this.t().jpEarlierOne : this.t().jpEarlier).replace('{n}', String(this.earlier())),
   );
+  /** F-216-T15: where the failure places in this job's words lead; the job page's top summary uses them too. */
+  readonly links = new JobPlaces({
+    jobId: computed(() => this.job().jobId),
+    head: computed(() => this.view()?.head ?? ''),
+    ended: computed(() => this.ended()),
+    texts: computed(() =>
+      this.open() && !this.job().external ? [this.extraText(), this.text(), ...this.rows().map((r) => r.detail)] : [],
+    ),
+    showChanges: () => this.tab.set('changes'),
+  });
   private readonly timeline = viewChild(BxTimeline);
   private stream: AbortController | null = null;
   /** Where the output goes on after a break. */
@@ -506,6 +524,7 @@ export class JobPanel {
       const on = follows();
       untracked(() => {
         this.stream?.abort();
+        this.links.clear();
         if (on) void this.follow(jobId);
         else {
           this.hides++;

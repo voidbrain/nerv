@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BxStat } from '@voidbrain/bricks/components';
 import type { CodingRun, CodingRunsPage } from '../../src/coding-job-history.ts';
@@ -7,6 +7,7 @@ import { jobAbout } from '../../src/job-panel.ts';
 import { jobFacts, jobOffers, prWords, resultOf } from '../../src/job-page.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
+import { LinkedText, type FailurePlaceOpen } from './linked-text.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
@@ -20,19 +21,19 @@ const EVERY_MS = 10_000;
  */
 @Component({
   selector: 'nerv-job-page',
-  imports: [BxStat, JobPanel, Panel, RouterLink],
+  imports: [BxStat, JobPanel, LinkedText, Panel, RouterLink],
   template: `
     <nerv-panel [heading]="t().jgTitle" headingId="job-page">
       <p class="back"><a routerLink="/coding/jobs">{{ t().jgBack }}</a></p>
       @if (run(); as r) {
-        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" [offers]="offers()" (prRead)="seenPr.set($event)">
+        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" [offers]="offers()" [extraText]="r.detail ?? ''" (prRead)="seenPr.set($event)">
           @if (r.prUrl) {
             <a panel-pr [href]="r.prUrl" target="_blank" rel="noopener" data-testid="jg-pr">PR {{ pr() }}</a>
           }
           @if (r.result !== 'running') {
             <section class="came" [attr.data-tone]="result()!.tone" [attr.aria-label]="t().jgResult" data-testid="jg-came">
               @if (r.detail) {
-                <p class="detail">{{ r.detail }}{{ notPushed() ? ' ' + t().jgNotPushed : '' }}</p>
+                <p class="detail"><nerv-linked-text [text]="r.detail" [places]="panel()?.links.places() ?? null" (open)="openPlace($event)" />{{ notPushed() ? ' ' + t().jgNotPushed : '' }}</p>
               }
               @if (r.interrupted) {
                 <p>{{ t().jgInterrupted }}</p>
@@ -129,6 +130,7 @@ export class JobPage {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  protected readonly panel = viewChild(JobPanel);
   private readonly kept = signal<CodingRun | null>(null);
   /** The PR the panel found at GitHub: NERV's history does not know one that was opened by hand. */
   protected readonly seenPr = signal<{ number: number; state: string; url: string } | null>(null);
@@ -163,6 +165,10 @@ export class JobPage {
     const run = this.run();
     return run?.result === 'failed' && run.pr === undefined && run.pushed === false;
   });
+
+  protected openPlace(ask: FailurePlaceOpen): void {
+    this.panel()?.links.show(ask);
+  }
 
   constructor() {
     // F-250-T01: this job is what the chat with Misato is about.

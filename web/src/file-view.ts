@@ -1,8 +1,15 @@
-import { Component, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import { BxTabs } from '@voidbrain/bricks/components';
 import type { ChangedFile } from '../../src/file-texts.ts';
-import { fileViews, plainName, viewHeight, viewOf, type ShownTexts } from '../../src/job-changes.ts';
+import {
+  fileViews,
+  plainName,
+  viewHeight,
+  viewOf,
+  type FileView as FileViewKind,
+  type ShownTexts,
+} from '../../src/job-changes.ts';
 import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
 import { Language } from './language.ts';
@@ -85,14 +92,17 @@ export class FileView {
   readonly viewId = input.required<string>();
   /** What the texts do not show by themselves. */
   readonly note = input('');
+  /** F-216-T15: opens on a specific view (such as modified) without changing the device's kept choice. */
+  readonly forceView = input<{ view: FileViewKind; seq: number } | null>(null);
 
   protected readonly t = inject(Language).t;
   protected readonly name = computed(() => plainName(this.file().path));
   /** Null until the first measure: the editor is not made for a width it does not have. */
   protected readonly wide = signal<boolean | null>(null);
   private readonly kept = signal(localStorage.getItem(VIEW_KEY));
+  private readonly override = linkedSignal(() => this.forceView()?.view ?? null);
   private readonly views = computed(() => fileViews(this.file().state, this.wide() === true));
-  protected readonly view = computed(() => viewOf(this.kept(), this.views()));
+  protected readonly view = computed(() => viewOf(this.override() ?? this.kept(), this.views()));
   protected readonly viewTabs = computed(() => {
     const t = this.t();
     const words = { side: t.jcSide, inline: t.jcInline, original: t.jcOriginal, modified: t.jcModified };
@@ -113,6 +123,7 @@ export class FileView {
   }
 
   protected choose(view: string): void {
+    this.override.set(null);
     this.kept.set(view);
     localStorage.setItem(VIEW_KEY, view);
   }
