@@ -24,7 +24,7 @@ export class PanelQuestion {
 
   /** The spear first: when it fails, the question goes on. What already ran is not undone. */
   async takeBack(spear: NonNullable<StoreApi['spear']>, source: string): Promise<void> {
-    if (this.running) await spear(this.running, source);
+    if (this.running) await spear(this.running, `The owner took the question back (${source}).`);
     this.stopping.abort();
   }
 }

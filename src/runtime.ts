@@ -591,11 +591,12 @@ export class Runtime implements StoreApi {
     )) as RetriedSortie | null;
   }
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
-  async spear(id: string, reason: string) {
+  /** `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses trust (F-011-T18). */
+  async spear(id: string, reason: string, takenBack = false) {
     if (!(await this.sortie(id))) return null;
     const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
     if (result.remotePending) this.peersController.triggerCancelRemote();
-    if (result.ended) return result;
+    if (result.ended || takenBack) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {

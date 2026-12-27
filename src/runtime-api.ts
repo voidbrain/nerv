@@ -624,7 +624,8 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
+  /** `takenBack` (F-011-T18): the request itself was wrong, which says nothing about a pilot who advised on it. */
+  spear?(id: string, reason: string, takenBack?: boolean): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;

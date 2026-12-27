@@ -9,6 +9,7 @@
     "POST /api/panel/stop with {} stops the question this panel asked and that is still open, with the right to ask from its invitation; no sortie can be named, another panel's question, an answered one and a card are never touched, and a failed stop says so and changes nothing",
     "A model still thinking when its sortie is speared is not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
     "A question that waits for its turn never starts",
+    "The spear says that the owner took the question back, and a pilot consulted on it keeps its trust; any other spear still lowers it",
     "The Mosaico asks for this when its owner takes a question back (its own repository)"
   ],
   "dependsOn": [

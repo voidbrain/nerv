@@ -413,7 +413,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     const mine = asked.get(panel.id);
     if (!mine?.open) throw new Refusal(404, 'No open question.');
     if (!store.spear) throw new Refusal(503, 'NERV cannot stop it now.');
-    await mine.takeBack((id, reason) => store.spear!(id, reason), `panel:${panel.id}`);
+    await mine.takeBack((id, reason) => store.spear!(id, reason, true), `panel:${panel.id}`);
     return { ok: true };
   };
 
