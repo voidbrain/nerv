@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-636-T01",
+  "parent": "B-636",
+  "title": "A date says \"at least\" when a missing estimate on any queue could move it",
+  "goal": "A date says \"at least\" when a missing estimate on any queue could move it",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a step without an estimate on one queue, a later step placed there because of it; its date says \"at least\"",
+    "Over invented graphs with 1 to 3 queues, no date without \"at least\" moves later when the missing estimates become real, and no promised hours of F-275-T01 are too high",
+    "Dates that do not depend on a missing estimate stay without \"at least\": measure how many of them the change marks"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/forecast.ts",
+    "test/forecast.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

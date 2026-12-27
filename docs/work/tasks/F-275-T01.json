@@ -4,7 +4,7 @@
   "parent": "F-275",
   "title": "The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates",
   "goal": "A click on a step answers in words what waits for it and which areas cannot close without it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-27 in chat, after a clickable preview with invented steps (previews/nerv/workshop-graph/index.html in the solution's folder): \"ok plan\"",
     "A click on a step in the Graph keeps its chain lit until it is cleared (a second click, Escape, or the panel's X), with the highlight that exists (lineageRoles, F-164-T19): what waits for it, what must be done before it, the rest muted at the theme's text contrast. Hover and focus stay as they are",
