@@ -8,7 +8,10 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { besideJobsGitEnv, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
+import { gitFailure } from './coding-job-end.ts';
+import { settledLine, type CodingJobLine } from './coding-job-notice.ts';
 import { redactOutput } from './coding-job-output.ts';
+import type { CodingJobDeps } from './coding-job-runner.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
 
 const MAX_TITLE = 200;
@@ -232,6 +235,32 @@ export async function stepFit(
   if (!(await added(record, stepId)) && !(await added(notes, '')))
     misfits.push(`no note on ${stepId} from this job in ${record} or ${notes}`);
   return { ...title, misfits };
+}
+
+/**
+ * F-224: a job that completed, whose agent reports success, with commits of its own proposes its Open PR card. A failed,
+ * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
+ * stopped run (B-383): the owner opens that one from the job view if they want it. True when `line` is taken care of.
+ */
+export async function proposeJobPr(
+  job: Omit<Parameters<typeof prCard>[0], 'branch'>,
+  line: CodingJobLine,
+  deps: Pick<CodingJobDeps, 'proposePr' | 'notify'>,
+): Promise<boolean> {
+  const { repo, jobId, res, signal } = job;
+  if (!deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
+  try {
+    const branch = await jobBranchCommits(repo, res.branch, signal);
+    if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
+    deps.proposePr({ jobId, args: await prCard({ ...job, branch }), line });
+  } catch (e) {
+    deps.notify(
+      ...settledLine(line, 'failed', {
+        error: `Its Open PR card could not be proposed (${gitFailure(e, signal).slice(0, 200)}); open it from the job view.`,
+      }),
+    );
+  }
+  return true;
 }
 
 /** What a finished job's Open PR card holds; `judged`: whether the step's record is held against the result. */

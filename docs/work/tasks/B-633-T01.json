@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-633-T01",
+  "parent": "B-633",
+  "title": "The page comes with NERV's language, so its first words are right on a new device too",
+  "goal": "The page comes with NERV's language, so its first words are right on a new device too",
+  "status": "implemented",
+  "acceptance": [
+    "With that answer held back, the first page is Italian from its first words, signed out and signed in; a language kept on the device or changed elsewhere works as before.",
+    "2026-12-27, implemented: every page NERV sends names its language in a Server-Timing header, and a device that keeps none starts in it; a kept one still goes first and NERV's status has the last word. The page's file is not changed, since the service worker checks its bytes. The old dashboard under /dashboard/ does not read it. Tests with the status held back failed first (test/language-control.browser.mjs, test/page-language.test.ts)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/server.ts",
+    "src/server-routes-status.ts",
+    "web/src/language.ts",
+    "test/page-language.test.ts",
+    "test/language-control.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2918,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
