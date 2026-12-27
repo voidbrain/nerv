@@ -707,6 +707,20 @@ export class Store {
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
   }
   /**
+   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
+   * False when the gate gives no card; nothing runs before the owner approves it.
+   */
+  proposeFollowupCard(jobId: string, prompt: string): boolean {
+    this.assertActiveCoordinator();
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
+    const result = this.runAction(sortieId, {
+      tool: 'coding.followup_job',
+      stage: 'production',
+      args: { jobId, prompt },
+    });
+    return result.outcome === 'approval' && !!result.approvalId;
+  }
+  /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
    * grant or a lane). The approval shows in the approvals view and, once approved, installs and restarts the job.
    */
@@ -958,6 +972,7 @@ export class Store {
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
+      proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
     });
     return this.landerValue;
   }

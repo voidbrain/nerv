@@ -3,7 +3,8 @@
  * repository running the installed Harness tool tools/merge-when-green.mjs with --expect (never in this process: the
  * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
  * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
- * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
+ * its log link, and the coding job whose branch it is, if any (F-191-T12: a failed check or a conflict also proposes that
+ * job's coding.followup_job card; exit 1 retries 3 times). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
  * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
@@ -116,6 +117,18 @@ export function landingNotice(row: { repo: string; pr: number; reason: string },
   return `Landing ${row.repo}#${row.pr} (${whose}) did not land: ${row.reason}.`;
 }
 
+/** F-191-T12: the fixed prompt of the follow-up card: fix or rerun the check, or merge the base; never rebase. */
+export function followupPrompt(row: { repo: string; pr: number; reason: string }): string {
+  return (
+    `Pull request ${row.repo}#${row.pr} did not land: ${row.reason}. ` +
+    'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the branch: ' +
+    "never rebase or force-push, keep both sides' changes, run the checks."
+  );
+}
+
+/** How many times a lander that exits 1 (GitHub did not answer) is started again. */
+const EXIT1_RETRIES = 3;
+
 /** The run's own line: what landed, or that nothing did, and the exit in words. */
 export function runNotice(repo: string, code: number | null, landed: number[], back: number[]): string {
   const words = `exit ${code ?? 'signal'}: ${exitWords(code)}`;
@@ -139,9 +152,14 @@ export interface LanderDeps {
    * naming the row's head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
    */
   readVerdict?(repo: string, pr: number): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>;
+  /**
+   * F-191-T12: the owner's coding.followup_job card for the coding job whose PR did not land, with a fixed prompt. True
+   * when the card was proposed; false (or a throw) leaves the notice as it was.
+   */
+  proposeFollowup?(jobId: string, prompt: string): boolean;
   tool?: string;
   every?: number;
-  /** After exit 10 (another lander holds the repository), the next try. */
+  /** After exit 10 (another lander holds the repository) or exit 1 (GitHub did not answer), the next try. */
   retryMs?: number;
   /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
   timeoutMs?: number;
@@ -204,6 +222,8 @@ export class Lander {
   private readonly runs = new Map<string, Promise<void>>();
   /** Repositories whose waiting PRs' verdicts are being read again (B-441-T18). */
   private readonly checks = new Map<string, Promise<void>>();
+  /** Exit 1 retries so far, per repository; any other exit starts the count again. */
+  private readonly exit1 = new Map<string, number>();
   private quietTimer?: NodeJS.Timeout;
   private stopped = false;
 
@@ -503,6 +523,7 @@ export class Lander {
         clearTimeout(timer);
         this.children.delete(repo);
         const lastLine = tail.trim().split('\n').at(-1)?.trim().slice(0, 300) ?? '';
+        let held = false;
         try {
           if (this.stopped) return;
           if ('failed' in end) this.fail(repo, ids, `Lander for ${repo} could not start in ${cwd}: ${end.failed}`);
@@ -513,10 +534,10 @@ export class Lander {
               `Lander for ${repo} ran over its time limit (${Math.round(limit / 60_000)} min) and was stopped`,
               'not-ready',
             );
-          else await this.settle(repo, ids, end.code, lastLine);
+          else held = await this.settle(repo, ids, end.code, lastLine);
         } finally {
           resolve();
-          if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
+          if (!this.stopped && 'code' in end && end.code !== 10 && !held) this.kick(repo);
         }
       };
       // an error after the child started (a failed kill) is not its end: its exit is
@@ -536,11 +557,36 @@ export class Lander {
     this.sayWait(repo, rows, why, `${why}. Not landed: {count}.`);
   }
 
-  private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
+  /** True when the rows wait for a timed retry (the caller must not start the next run at once). */
+  private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<boolean> {
     const db = this.deps.db;
     const now = new Date().toISOString();
     const rows = ids.map((id) => db.prepare('SELECT * FROM landings WHERE id=?').get(id) as unknown as LandingRow);
     const set = db.prepare('UPDATE landings SET state=?, exit_code=?, reason=?, updated=? WHERE id=?');
+    // F-191-T12 (design F-191-T02, "Failure and retry"): exit 1, GitHub did not answer: the rows wait and the lander
+    // runs again after 5 minutes, at most 3 times, then they fail with the reason
+    if (code === 1) {
+      const tries = this.exit1.get(repo) ?? 0;
+      if (tries < EXIT1_RETRIES) {
+        this.exit1.set(repo, tries + 1);
+        for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
+        this.sayWait(
+          repo,
+          rows,
+          null,
+          `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
+          'debug',
+        );
+        setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+        return true;
+      }
+      this.exit1.delete(repo);
+      const why = `${exitWords(code)} after ${EXIT1_RETRIES} retries${lastLine ? `: ${lastLine}` : ''}`;
+      for (const r of rows) set.run('failed', code, why.slice(0, 500), now, r.id);
+      this.sayWait(repo, rows, `exit 1: ${why}`, `Lander for ${repo} stopped: ${why}. Not landed: {prs}.`);
+      return false;
+    }
+    this.exit1.delete(repo);
     // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
@@ -552,7 +598,7 @@ export class Lander {
         'debug',
       );
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
-      return;
+      return false;
     }
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
     if (code === 9) {
@@ -564,7 +610,7 @@ export class Lander {
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
           `Delete that branch, then land {prs} again.`,
       );
-      return;
+      return false;
     }
     const landed: number[] = [];
     const back: number[] = [];
@@ -587,7 +633,13 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        const notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        let notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        if (
+          job &&
+          (outcome.state === 'failed' || outcome.state === 'conflict') &&
+          this.proposeFollowup(repo, r.pr, job, outcome.reason)
+        )
+          notice += ` A follow-up card for coding job ${job} waits for your approval.`;
         if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
           this.sayWait(repo, [r], null, notice);
         else {
@@ -599,5 +651,15 @@ export class Lander {
     // one PR that did not land has its own line already
     if (landed.length || (ended && rows.length > 1))
       this.sayEnd(repo, landed, false, runNotice(repo, code, landed, back));
+    return false;
+  }
+
+  /** F-191-T12: the owner's follow-up card for the job whose PR did not land; a refusal leaves the notice as it was. */
+  private proposeFollowup(repo: string, pr: number, job: string, reason: string): boolean {
+    try {
+      return this.deps.proposeFollowup?.(job, followupPrompt({ repo, pr, reason })) ?? false;
+    } catch {
+      return false;
+    }
   }
 }
