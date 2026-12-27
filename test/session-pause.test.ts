@@ -113,7 +113,8 @@ describe('F-272-T03 pause at the five-hour limit', () => {
       const out = pauseSession(input(home, store));
       assert.ok(out.notePath.startsWith(home));
       assert.ok(existsSync(out.notePath));
-      assert.equal(statSync(out.notePath).mode & 0o077, 0);
+      // Windows keeps no POSIX modes: there the user's own folder guards it.
+      if (process.platform !== 'win32') assert.equal(statSync(out.notePath).mode & 0o077, 0);
       assert.match(readFileSync(out.notePath, 'utf8'), /job-a/);
     } finally {
       store.close();
@@ -159,8 +160,8 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     const home = tempDir();
     const store = open(home);
     try {
-      const secret = 'ghp_' + 'a'.repeat(36);
-      assert.throws(() => pauseSession(input(home, store, { note: note({ next: `use ${secret}` }) })), /secret/);
+      for (const secret of ['ghp_' + 'a'.repeat(36), 'github_pat_' + 'b'.repeat(30), 'API_KEY=' + 'c'.repeat(12)])
+        assert.throws(() => pauseSession(input(home, store, { note: note({ next: `use ${secret}` }) })), /secret/);
     } finally {
       store.close();
     }

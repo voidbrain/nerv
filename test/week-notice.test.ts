@@ -58,6 +58,20 @@ describe('F-272-T05 the weekly notice', () => {
     assert.deepEqual(new WeekNotices(db).due([reading([week(88, reset)])], NOW + DAY, 'en', 'UTC'), []);
   });
 
+  it('a reset at midnight that two readings put a moment apart is one week', () => {
+    const notices = new WeekNotices(db);
+    const said = (at: string) => notices.due([reading([week(81, at)])], NOW, 'en', 'UTC').length;
+    assert.deepEqual([said('2030-01-11T23:59:59.700Z'), said('2030-01-12T00:00:00.200Z')], [1, 0]);
+  });
+
+  it('says what happens at 90% today: only a session stops there and asks', () => {
+    const [en] = new WeekNotices(db).due([reading([week(82, reset)])], NOW, 'en', 'UTC');
+    assert.match(
+      en!.message,
+      /At 90% a coding session finishes its step, saves and asks you how to go on; the queues keep/,
+    );
+  });
+
   it('tells each subscription on its own', () => {
     const due = new WeekNotices(db).due(
       [reading([week(80, reset)]), reading([week(90, reset)], 'codex'), reading([week(79.9, reset)], 'antigravity')],

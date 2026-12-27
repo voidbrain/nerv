@@ -1733,8 +1733,10 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     const h = await started([{ ...at(95), buckets: [week] }]);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used/);
+    // F-272-T05 adds the second one: this week is at 95%, and from 80% the owner is told, also once.
+    assert.equal(h.notes.length, 2, h.notes.join('\n'));
+    assert.equal(h.notes.filter((n) => /cannot read how much of Claude’s 5-hour limit is used/.test(n)).length, 1);
+    assert.equal(h.notes.filter((n) => /^Claude has used 95% of its weekly window/.test(n)).length, 1);
   });
 
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {
