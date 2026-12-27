@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { FilesRefused } from '../src/files.ts';
-import type { FileListing } from '../src/files-view.ts';
+import type { FileListing, FilePlace } from '../src/files-view.ts';
 import { MAX_REMOTE, RemoteFiles } from '../src/remote-files.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -44,6 +44,18 @@ function lab(t: TestContext, { ms }: { ms?: number } = {}) {
   const list = (path = '', place = 'ssh:Lab') => remote.look('list', { place, path });
   const read = (path: string, place = 'ssh:Lab') => remote.look('read', { place, path });
   return { there, temp, guarded, env, remote, list, read };
+}
+/** What the routes used here answer, each its part. */
+interface Answer {
+  code: string;
+  token: string;
+  id: string;
+  at: string;
+  text: string;
+  places: FilePlace[];
+  entries: FileListing['entries'];
+  found: { label: string; text: string }[];
+  unsafe: boolean;
 }
 const refused = (code: FilesRefused['code']) => (e: unknown) => {
   assert.ok(e instanceof FilesRefused, String(e));
@@ -255,17 +267,17 @@ test('F-174-T26: over the API: places, a folder, a file, and the quoted path of 
       headers: { 'authorization': `Bearer ${bearer}`, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return { status: r.status, body: (await r.json()) as any };
+    return { status: r.status, body: (await r.json()) as Answer };
   };
   const { code } = (await call('POST', 'session/codes', token)).body;
   const { token: session } = (await call('POST', 'session/exchange', '', { code })).body;
   const { places } = (await call('GET', 'files', session)).body;
   assert.deepEqual(
-    places.filter((p: { group?: string }) => p.group === 'hosts').map((p: { id: string }) => p.id),
+    places.filter((p) => p.group === 'hosts').map((p) => p.id),
     HOSTS.map((h) => `ssh:${h.label}`),
   );
   const folder = (await call('POST', 'files/list', session, { place: 'ssh:Lab', path: "it's" })).body;
-  assert.equal(folder.entries[0].name, 'a plan.txt');
+  assert.equal(folder.entries[0]?.name, 'a plan.txt');
   const file = { place: 'ssh:Lab', path: "it's/a plan.txt" };
   assert.equal((await call('POST', 'files/read', session, file)).body.text, 'invented\n');
   assert.equal((await call('POST', 'files/read', token, file)).status, 403, 'the admin token sees none');
