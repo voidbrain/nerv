@@ -4,7 +4,7 @@
   "parent": "B-493",
   "title": "A process an agy job left running, and a hard link, can still change what NERV takes from the lent Git folder",
   "goal": "Close what B-493-T05 leaves open in the lent Git folder before agy jobs switch on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A process the job left running (its own session, so the group kill misses it) can still write job-<id>.git while giveBack reads it: such a process is ended, or found and the run refused, before giveBack reads anything (failing test first).",
     "A hard link in the lent folder is a regular file to openNoLinks: a file with more than one link is refused, or a test shows the job's sandbox cannot make a hard link to a file outside its folders (failing test first if refused).",
@@ -13,7 +13,10 @@
     "2026-12-24, from the review of #2586, still open, each with a failing test first where it can be shown: a process the agent starts on SIGTERM just before it ends, in a group of its own, is found or ended; the job's result says when something was left running or that it is unknown; with a `ps` that hangs or cannot be started, a stopped job settles within seconds (68 s measured).",
     "2026-12-23, one real agy 1.6.2 run (gemini-4-hydrogen-low, 24 s, about 30,000 tokens with cache reads) in a throw-away repository: a process left in a session of its own, with no variables and in another folder, outlived agy; NERV found and ended it in 1.2 s. agy's sandbox refused a hard link to a file outside the job's folders (EPERM).",
     "2026-12-24, point 1 is built (src/agy-leftovers.ts, test/b493-agy-leftovers.test.ts, test/f232-agy-job-join.test.ts). Once agy has exited NERV ends its group and what it followed from agy's own start, each checked by number and start time. Then it looks for anything else of the job by a mark in the job's sandbox, a folder of NERV's that only this job's rules close. It never ends a process because of the mark: when one is found, or NERV cannot check, it takes nothing, names the programs and their numbers to the owner, and starts no coding job of any agent in that worktree until a new look finds none. The note for that is written before agy starts, so a NERV killed in the middle of a job leaves it, and NERV's next start looks again and tells the owner. A program that ends during a look counts as over (review of #2607 at 15a7d54e: on a busy Mac the look never came to an end). Two earlier versions ended what they found and could be turned against other programs (reviews of #2607 at 3bb17b48 and 41e1ff86). The real run of 2026-12-23 was with the first one: the mark has not met the real agy yet (B-493-T08). The three points from the review of #2586 are still open.",
-    "2026-12-24, review of #2607 at 86704910: agy itself carries no mark, so after a kill an agy that waited for its model was not seen. Each run of agy now notes its number and start time before it becomes agy; one look per note at a time; every agent is held back; a dead NERV whose number another program has is told apart by its start time. To join later: processStarted (src/process-tree.ts) does what private functions in src/apps-lock.ts and src/eva-jobs.ts do, and what resumed Claude sessions need (branch fix/resume-cut-off-1224); processIdentity (src/node-lifecycle-execution.ts) also hashes the arguments, which change when the shell becomes agy; and NOTE_THEN_RUN in src/agy-usage.ts notes the time by NERV's own clock."
+    "2026-12-24, review of #2607 at 86704910: agy itself carries no mark, so after a kill an agy that waited for its model was not seen. Each run of agy now notes its number and start time before it becomes agy; one look per note at a time; every agent is held back; a dead NERV whose number another program has is told apart by its start time. To join later: processStarted (src/process-tree.ts) does what private functions in src/apps-lock.ts and src/eva-jobs.ts do, and what resumed Claude sessions need (branch fix/resume-cut-off-1224); processIdentity (src/node-lifecycle-execution.ts) also hashes the arguments, which change when the shell becomes agy; and NOTE_THEN_RUN in src/agy-usage.ts notes the time by NERV's own clock.",
+    "2026-12-27, the three points from the review of #2586 are built, tests committed first (branch coding/b-493-t10-ba902b0d; src/process-tree.ts, src/coding-agents.ts; test/b591-process-tree.test.ts, test/coding-agents.test.ts). A process the agent starts on SIGTERM just before it ends, in a group of its own, is found by the moment it came and named in the job's result, never signalled: it can be another program's. The result says when something may still run, or that NERV could not check. After two failed readings of ps in a row a stop makes one last try: with a ps that hangs a stopped job settled in 6.4 s with a short grace time. A ps that may not be started (EPERM) made listProcesses throw; it now counts as a table that cannot be read. An agy job with such a ps can take 20 s more for the look by its note. Not run in the job, whose sandbox refuses ps, /Users/Shared and git init: the tests that need them, also the new one with the real ps; CI runs them.",
+    "2026-12-27, repair before landing (PR #2818): on a busy Mac the result named programs that were none of the job's. Measured at load 35: 139 stops of an agent that starts nothing named 44 programs, among them Spotlight's workers and another vendor's launch agent (launchd's own services), two app extensions, a program of the terminal NERV was started from, and two orphans of a browser. What launchd started itself is no longer named (launchctl list, 6 ms, asked only when there is something to name), nor on a Mac a program with another parent than launchd; for the rest the result says that NERV cannot tell whose it is. F-268-T05's agy test met this because its work folder is no repository, so its job has no note to look by; a coding job's worktree always has one.",
+    "2026-12-27, second repair before landing (PR #2818): on Linux CI another test's orphan was named, since the moment was all that NERV went by. A program is now named only with a tie to the job: the run's random mark in its environment (NERV_JOB_RUN, given to every kind of agent) or a working folder in the job's worktree; the result says \"something it started may still run\". The launchctl question and the rule about parents are gone. Not seen and not said: a program started with an emptied environment outside the worktree, and on a Mac one of Apple's own programs outside the worktree, whose environment macOS hides. Tests first: both platforms' ways of asking (test/b591-process-tree.test.ts) and an orphan of another program beside a stop (test/coding-agents.test.ts). The loop of 30 found one more fault: a table that ps printed just before the agent ended, but that NERV read after, counted as the first one after the end, and what came at the end was then missed without a word. Only a table asked for after the end counts now. With the fix 30 of 30 rounds of the stop tests passed on a Mac, with ten orphans a second made beside them; /proc is read on a real Linux only in CI."
   ],
   "dependsOn": [],
   "resources": [
@@ -50,10 +53,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-27; CI is left.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -68,6 +71,10 @@
     {
       "pr": 2607,
       "note": "point 1"
+    },
+    {
+      "pr": 2818,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
