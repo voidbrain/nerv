@@ -133,6 +133,7 @@ export const communicationGraph = [
       'reminders.update',
       'reminders.cancel',
       'reminders.done',
+      'prs.watch',
       'lists.show',
       'lists.toggle',
       'lists.setDone',

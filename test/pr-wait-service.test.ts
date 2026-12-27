@@ -15,7 +15,13 @@ const open: PrSnapshot = { state: 'OPEN', mergeable: 'MERGEABLE', reviewDecision
 
 async function setup() {
   const store = new Store(':memory:');
-  const server = makeServer(store, TOKEN);
+  // The service's Runtime sends prWatch to the nervous process, which leases on the store's threads (rpc 'prs.watch').
+  const server = makeServer(
+    Object.assign(store, {
+      prWatch: (repo: string, prs: number[], ttlMs: number) => store.prThreads.leasePrs({ repo, prs, ttlMs }),
+    }),
+    TOKEN,
+  );
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const ask = (body: unknown, headers: Record<string, string> = {}) =>

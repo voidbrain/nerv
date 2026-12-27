@@ -451,6 +451,10 @@ export class Runtime implements StoreApi {
   async reminderDone(id: string) {
     return (await this.nervous.call('reminders.done', { id })) as boolean;
   }
+  /** F-173-T07: a lander waits on these PRs; see Store.prWatch. */
+  async prWatch(repo: string, prs: number[], ttlMs: number) {
+    return (await this.nervous.call('prs.watch', { repo, prs, ttlMs })) as string;
+  }
   async showList(name: string) {
     return (await this.nervous.call('lists.show', { list: name })) as ReturnType<
       import('./lists.ts').ListStore['show']

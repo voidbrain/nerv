@@ -1,2 +1,56 @@
+import type { IncomingMessage } from 'node:http';
+import type { StoreApi } from './runtime.ts';
+
 /** F-173-T07: where the lander (Harness `landing.waitService`) asks NERV to wait on PR events. */
 export const PR_WAIT_PATH = '/api/pr-events/wait';
+
+const CHECK_MS = 2000;
+const LEASE_MS = 30_000;
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const FORWARDED = ['x-forwarded-for', 'forwarded', 'tailscale-user-login'];
+
+/** The lander holds no token: only a request that comes from this machine itself, not through a proxy, may ask. */
+export function isOwnMachine(req: IncomingMessage): boolean {
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+  return (
+    LOOPBACK.has(req.socket.remoteAddress ?? '') &&
+    LOCAL_HOSTS.has(host) &&
+    !FORWARDED.some((h) => req.headers[h] !== undefined)
+  );
+}
+
+function valid(b: Record<string, unknown>): b is { repo: string; prs: number[]; timeoutSeconds: number } {
+  return (
+    Object.keys(b).every((k) => ['repo', 'prs', 'timeoutSeconds'].includes(k)) &&
+    typeof b.repo === 'string' &&
+    /^[\w.-]+\/[\w.-]+$/.test(b.repo) &&
+    Array.isArray(b.prs) &&
+    b.prs.length >= 1 &&
+    b.prs.length <= 50 &&
+    b.prs.every((n) => Number.isInteger(n) && n >= 1) &&
+    typeof b.timeoutSeconds === 'number' &&
+    b.timeoutSeconds >= 1 &&
+    b.timeoutSeconds <= 600
+  );
+}
+
+/**
+ * The lander's wait: answers `{ woken: true }` once one of the PRs gets an event on its thread, `{ woken: false }` at
+ * the timeout. It renews a short lease on the PRs while it waits, so the poller stays on its short interval.
+ */
+export async function waitForPrEvent(
+  store: StoreApi,
+  body: Record<string, unknown>,
+): Promise<{ status: number; value: unknown }> {
+  if (!valid(body) || !store.prWatch)
+    return { status: 400, value: { error: 'Send { repo: "owner/name", prs: [numbers], timeoutSeconds: 1 to 600 }.' } };
+  const end = Date.now() + body.timeoutSeconds * 1000;
+  const first = await store.prWatch(body.repo, body.prs, LEASE_MS);
+  for (;;) {
+    const left = end - Date.now();
+    if (left <= 0) return { status: 200, value: { woken: false } };
+    await new Promise((r) => setTimeout(r, Math.min(CHECK_MS, left)));
+    if ((await store.prWatch(body.repo, body.prs, LEASE_MS)) !== first) return { status: 200, value: { woken: true } };
+  }
+}
