@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2: a what-if previews in the river with change labels, then Apply or Discard",
   "goal": "The owner sees what a change to the Run rows moves before it takes effect",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Planned by F-181-T20 (docs/design/river-v2.md, Second pass): What if from the Run block (for example +1 agent now) redraws the river in place with a change label on what moved ('starts 2 h earlier', 'ready tomorrow 07:00, was 11:00', a milestone's new date with the old one) and one summary line with Apply and Discard; Apply changes the Run rows, and so the Timeline's Queues in parallel (one setting, owner 2026-12-11); Discard leaves both unchanged (assumed in place; if the owner picks the A/B split, this step and bricks:F-033-T12 are re-cut first)",
     "Adopts the Bricks release with bricks:F-033-T12; the changes come from comparing two forecasts in src/ (unit tested); Italian and English; axe; unit and browser tests committed failing first",
@@ -12,7 +12,8 @@
     "2026-12-13 (Queue A batch 53): built on 🧱 Bricks 0.28.0, which already carries bx-river's what-if (F-033-T12). What if: +1 agent now in the Run block draws the river with one more queue now, saving nothing: the summary line with Side by side, Apply and Discard; change labels in words on a band whose steps start at least half an hour earlier or later than in the plan, \"new\" on a batch only the what-if has, a pool step's new ready time with the old one, a milestone's old day; the A/B split draws the plan on the left. Apply sets Queues in parallel (the Timeline's one setting), Discard leaves it. A band moves by its steps, not its id: a second queue changes which steps an id holds (src/river-what-if.ts, unit tested). Tests committed failing first: test/river-what-if.test.ts, test/workshop-river-what-if.browser.mjs (en and it, axe in place and split). Assumptions, cheap to undo: one What if (+1 agent now), the button disabled while a what-if is drawn; the split's plan side lists the queues in parallel only, not the queues set for later (bx-river's RiverPlan takes names only)",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: owner picks",
     "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): bug found on the build (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-whatif.png beside docs/design/river-v2/mock2-1440.png): with What if +1 agent now, every kept band shows the same time as in the plan (Q-01·2 18:00, Q-02·2 21:00, …) yet carries \"starts 6 h earlier\" up to \"66 h earlier\", because web/src/river-view.ts whatIfView compares the forecast's batch starts while the bands draw F-181-T43's times; and the queue heads shift by one (Q-01 loses its runner, Q-02 reads claude over antigravity's running batch, the new Q-03 reads antigravity). Recorded as B-520; this step closes after B-520-T01",
-    "2026-12-26, verified on main, kept implemented. Left: The owner's 2026-12-11 change labels in the calendar are not built: a what-if never reaches the plan column."
+    "2026-12-26, verified on main, kept implemented. Left: The owner's 2026-12-11 change labels in the calendar are not built: a what-if never reaches the plan column.",
+    "2026-12-27, closed: while a what-if is drawn the plan column shows its sessions and nights: a step on another day says \"was ~Mon 7 Dec\" / \"era ~lun 7 dic\" in Planned and under the picked day, and in the name of its session in the calendar; one in no slot before says \"new\" / \"nuovo\"; Discard removes them (src/river-what-if.ts slotMoves). A night's own mark in the calendar does not say it: 🧱 Bricks draws only its hours and model there; its slot card does. Failing first: test/river-what-if.test.ts, test/workshop-river-what-if.browser.mjs (en, it, axe). Picture: docs/design/river-v2/side-by-side-2026-12-27-what-if-en-dark-1440.png."
   ],
   "dependsOn": [
     "F-181-T17",
@@ -42,8 +43,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -63,6 +64,10 @@
     {
       "pr": 2343,
       "note": "closing sweep 2026-12-21: kept, B-520"
+    },
+    {
+      "pr": 2820,
+      "note": "closed"
     }
   ],
   "areas": [
