@@ -40,6 +40,10 @@
     {
       "pr": 1997,
       "note": "TensorFold added"
+    },
+    {
+      "pr": 2911,
+      "note": "DFlash 2 added"
     }
   ],
   "areas": [
