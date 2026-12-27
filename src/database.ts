@@ -37,6 +37,7 @@ import {
   type ReadOnlyWhy,
   type WriteAct,
 } from './database-view.ts';
+import { inPrimary } from './database-primary.ts';
 import { filePlaces, filesOfProject, FilesRefused, shownFile, SQLITE_HEAD, type FileRoots } from './files.ts';
 
 export { DatabaseRefused };
@@ -240,18 +241,6 @@ async function located(roots: DatabaseRoots, place: string, path: string): Promi
   const at = join(await realpath(roots.data), path);
   if ((await realpath(at)) !== at) throw new DatabaseRefused('not-shown');
   return at;
-}
-
-/** Whether the innermost project around a real path is a main checkout, by whatever place it was reached. */
-async function inPrimary(roots: DatabaseRoots, at: string): Promise<boolean> {
-  let inner: { path: string; readOnly: boolean } | undefined;
-  const installs = (roots.installs ?? []).map((path) => ({ path, readOnly: true }));
-  for (const { path, readOnly } of [...roots.projects, ...installs]) {
-    const real = await realpath(path).catch(() => path);
-    if (at.startsWith(real + sep) && real.length >= (inner?.path.length ?? 0))
-      inner = { path: real, readOnly: !!readOnly };
-  }
-  return inner?.readOnly === true;
 }
 
 const allowedOfOwn = (action: number, what: string | null, column: string | null): number =>
