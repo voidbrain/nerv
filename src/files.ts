@@ -19,7 +19,7 @@ import type { FileListing, FilePlace, FileRead } from './files-view.ts';
 export interface FileRoots {
   home: string;
   /** Repositories and worktrees, named as in the terminals' list. */
-  projects: readonly { id: string; label: string; path: string }[];
+  projects: readonly { id: string; label: string; path: string; readOnly?: true }[];
   /** NERV's own data and install folders. */
   denied: readonly string[];
 }
@@ -43,6 +43,10 @@ const WHY = {
   unread: [503, 'This could not be read.'],
   silent: [504, 'This does not answer.'],
   gone: [404, 'It is not there.'],
+  'read-only': [403, 'This is shown, not edited.'],
+  hidden: [403, 'This file has secrets hidden, so it is not edited here.'],
+  changed: [409, 'The file changed on disk since it was opened.'],
+  'too-big': [413, 'This is too long to save here.'],
 } as const;
 
 export class FilesRefused extends Error {
@@ -140,7 +144,13 @@ function shown(path: string, k: Known): boolean {
 
 /** The top of the tree. Nothing is read here: a look at Desktop alone can make macOS ask the owner. */
 export const filePlaces = (roots: FileRoots): FilePlace[] => [
-  ...roots.projects.map(({ id, label }) => ({ id: `project:${id}`, label, group: 'projects' as const })),
+  ...roots.projects.map(({ id, label, path, readOnly }) => ({
+    id: `project:${id}`,
+    label,
+    group: 'projects' as const,
+    ...(readOnly && { readOnly }),
+    ...(!readOnly && basename(path).startsWith('job-') && { job: true as const }),
+  })),
   { id: 'desktop', label: 'Desktop' },
   { id: 'downloads', label: 'Downloads' },
   { id: 'documents', label: 'Documents' },
@@ -237,9 +247,9 @@ export async function filesOfProject(
 }
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */
-async function openReal(path: string): Promise<FileHandle> {
+async function openReal(path: string, mode: number = constants.O_RDONLY): Promise<FileHandle> {
   const noLinks = process.platform === 'darwin' ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
-  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | noLinks);
+  const file = await open(path, mode | (constants.O_NONBLOCK ?? 0) | noLinks);
   if (process.platform !== 'linux' || (await readlink(`/proc/self/fd/${file.fd}`)) === path) return file;
   await file.close();
   throw new FilesRefused('gone');
@@ -284,6 +294,43 @@ export async function readShownFile(roots: FileRoots, asked: Asked): Promise<Fil
   }
 }
 
+/**
+ * F-174-T15: saves the text of a file of a repository or worktree (never a primary checkout) in place. `before` is the
+ * text as it was opened: a file that differs now is not overwritten, and one with secrets hidden is not edited, since
+ * what the page holds is not what the file holds.
+ */
+export async function writeShownFile(
+  roots: FileRoots,
+  asked: Asked,
+  text: string,
+  before: string,
+): Promise<{ saved: true }> {
+  const project = roots.projects.find((p) => `project:${p.id}` === asked.place);
+  if (!project || project.readOnly) throw new FilesRefused('read-only');
+  const path = await shownFile(roots, asked);
+  const out = Buffer.from(text);
+  if (out.length > MAX_TEXT) throw new FilesRefused('too-big');
+  const file = await openReal(path, constants.O_RDWR);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.nlink > 1) throw new FilesRefused('read-only');
+    if (info.size > MAX_TEXT) throw new FilesRefused('too-big');
+    const bytes = Buffer.alloc(info.size);
+    let read = 0;
+    for (let n = -1; n !== 0 && read < info.size; read += n)
+      n = (await file.read(bytes, read, info.size - read, read)).bytesRead;
+    const current = readable(bytes.subarray(0, read));
+    if (current === undefined) throw new FilesRefused('read-only');
+    if (redactFile(current).hidden) throw new FilesRefused('hidden');
+    if (current !== before) throw new FilesRefused('changed');
+    await file.truncate(0);
+    await file.write(out, 0, out.length, 0);
+    return { saved: true };
+  } finally {
+    await file.close();
+  }
+}
+
 function readable(bytes: Buffer): string | undefined {
   if (bytes.includes(0)) return undefined;
   try {
@@ -310,12 +357,19 @@ const AGAIN_MS = 5000;
 
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
-  what: 'list' | 'read',
+  what: 'list' | 'read' | 'write',
   roots: FileRoots,
   input: Record<string, unknown>,
   { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
 ): Promise<unknown> {
-  const request = { what, roots, asked: asked(input) };
+  if (what === 'write' && (typeof input.text !== 'string' || typeof input.before !== 'string'))
+    throw new FilesRefused('not-shown');
+  const request = {
+    what,
+    roots,
+    asked: asked(input),
+    ...(what === 'write' && { text: input.text as string, before: input.before as string }),
+  };
   // Refused before a process starts.
   placePath(roots, request.asked.place);
   const key = JSON.stringify(request);
@@ -378,6 +432,8 @@ export async function handleFilesRoute(
       reply(200, await filesApart('list', roots, await input()));
     else if (path === '/api/files/read' && req.method === 'POST')
       reply(200, await filesApart('read', roots, await input()));
+    else if (path === '/api/files/write' && req.method === 'POST')
+      reply(200, await filesApart('write', roots, await input()));
     else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;
@@ -385,11 +441,21 @@ export async function handleFilesRoute(
   }
 }
 
-answerApart<{ what: 'list' | 'read'; roots: FileRoots; asked: Asked }>(CHILD_FLAG, async ({ what, roots, asked }) => {
+answerApart<{
+  what: 'list' | 'read' | 'write';
+  roots: FileRoots;
+  asked: Asked;
+  text?: string;
+  before?: string;
+}>(CHILD_FLAG, async ({ what, roots, asked, text, before }) => {
   try {
-    return {
-      done: await within<object>(READ_MS, what === 'list' ? listFolder(roots, asked) : readShownFile(roots, asked)),
-    };
+    const work =
+      what === 'list'
+        ? listFolder(roots, asked)
+        : what === 'write'
+          ? writeShownFile(roots, asked, text ?? '', before ?? '')
+          : readShownFile(roots, asked);
+    return { done: await within<object>(READ_MS, work) };
   } catch (e) {
     return { refused: refusal(e).code };
   }

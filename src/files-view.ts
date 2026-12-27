@@ -4,6 +4,10 @@ export interface FilePlace {
   label: string;
   /** Repositories and worktrees stand together under one heading. */
   group?: 'projects';
+  /** F-174-T15: a primary checkout or an install folder: shown, never edited. */
+  readOnly?: true;
+  /** F-174-T15: a coding job's worktree, which the job may be changing: editing it warns first. */
+  job?: true;
 }
 export interface FileListing {
   entries: { name: string; kind: 'file' | 'folder' }[];

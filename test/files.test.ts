@@ -3,7 +3,17 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -294,6 +304,54 @@ test('no path leaves its place, and nothing else is a path', async (t) => {
     text: 'invented',
     hidden: false,
   });
+});
+
+test('F-174-T15: a file of a worktree is saved; a primary checkout, a changed file and a file with secrets are not', async (t) => {
+  const m = mac(t);
+  const roots: FileRoots = {
+    ...m.roots,
+    projects: m.roots.projects.map((p, i) => (i === 0 ? { ...p, readOnly: true as const } : p)),
+  };
+  const save = (place: string, path: string, text: string, before: string) =>
+    filesApart('write', roots, { place, path, text, before });
+  const at = (path: string) => readFileSync(join(m.home, path), 'utf8');
+  assert.deepEqual(
+    filePlaces(roots).map((p) => [p.id, p.readOnly, p.job]),
+    [
+      ['project:relay', true, undefined],
+      ['project:relay/fix', undefined, undefined],
+      ['desktop', undefined, undefined],
+      ['downloads', undefined, undefined],
+      ['documents', undefined, undefined],
+      ['home', undefined, undefined],
+    ],
+  );
+  assert.deepEqual(await save('project:relay/fix', 'README.md', 'new\n', 'invented'), { saved: true });
+  assert.equal(at('code/relay.worktrees/fix/README.md'), 'new\n');
+  await assert.rejects(save('project:relay', 'src/due.ts', 'x', 'export const due = 1;\n'), refused('read-only'));
+  assert.equal(at('code/relay/src/due.ts'), 'export const due = 1;\n');
+  await assert.rejects(save('desktop', 'a.txt', 'x', 'invented'), refused('read-only'));
+  await assert.rejects(save('project:relay/fix', 'README.md', 'again\n', 'invented'), refused('changed'));
+  assert.equal(at('code/relay.worktrees/fix/README.md'), 'new\n', 'a changed file is not overwritten');
+  const key = 'sk-ant-api03-' + 'a1B2'.repeat(12);
+  m.put('home/code/relay.worktrees/fix/keys.ts', `const key = '${key}';\n`);
+  await assert.rejects(save('project:relay/fix', 'keys.ts', 'x', 'const key = [hidden];\n'), refused('hidden'));
+  assert.ok(at('code/relay.worktrees/fix/keys.ts').includes(key));
+  await assert.rejects(save('project:relay/fix', '../relay/src/due.ts', 'x', ''), refused('not-shown'));
+  await assert.rejects(save('project:relay/fix', 'README.md', 'x'.repeat(MAX_TEXT + 1), 'new\n'), refused('too-big'));
+  await assert.rejects(
+    filesApart('write', roots, { place: 'project:relay/fix', path: 'README.md' }),
+    refused('not-shown'),
+  );
+});
+
+test("F-174-T15: a coding job's worktree is marked, so editing it warns", (t) => {
+  const m = mac(t);
+  const roots: FileRoots = {
+    ...m.roots,
+    projects: [{ id: 'relay/job-1', label: 'relay · job-1', path: join(m.home, 'code/relay.worktrees/job-1') }],
+  };
+  assert.equal(filePlaces(roots)[0]?.job, true);
 });
 
 test('a text comes with its secrets hidden; what is no text or too long says so', async (t) => {

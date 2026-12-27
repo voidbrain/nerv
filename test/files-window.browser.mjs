@@ -3,7 +3,7 @@
 // tree, a file in a window of its own, what is not shown, and both windows back after a reload. Invented names only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -199,6 +199,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelectorAll('[data-testid="tm-close"] button')[1].click()`);
         await until(`${titles}.length === 1`, 10000);
         await press('README.md');
+        await until(`${text}.includes('Relay')`, 20000);
+
+        // F-174-T15: the primary checkout's file has no Edit; a worktree's file is edited and saved to disk.
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="fv-edit"]')`),
+          false,
+          'primary: read-only',
+        );
+        await press('relay · due-days');
+        const readmes = `${rows}.filter((r) => r.querySelector('.bx-sr-only').textContent === 'README.md')`;
+        await until(`${readmes}.length === 2`, 10000);
+        await evaluate(`${readmes}[0].click()`);
+        await until(`!!document.querySelector('[data-testid="fv-edit"] button')`, 20000);
+        await evaluate(`document.querySelector('[data-testid="fv-edit"] button').click()`);
+        await until(`!!document.querySelector('[data-testid="fv-editor"] .monaco-editor textarea')`, 20000);
+        await evaluate(`document.querySelector('[data-testid="fv-editor"] .monaco-editor textarea').focus()`);
+        await page('Input.insertText', { text: 'edited ' });
+        await until(`!document.querySelector('[data-testid="fv-save"] button').disabled`, 10000);
+        await evaluate(`document.querySelector('[data-testid="fv-save"] button').click()`);
+        await until(`!document.querySelector('[data-testid="fv-editor"]')`, 10000);
+        assert.equal(readFileSync(join(fix, 'README.md'), 'utf8'), 'edited invented\n');
+        await evaluate(`${readmes}[1].click()`);
         await until(`${text}.includes('Relay')`, 20000);
 
         await evaluate(`document.querySelector('[data-testid="tm-open"] button').click()`);
