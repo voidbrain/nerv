@@ -8,6 +8,7 @@ import { jobResultOf } from './job-panel.ts';
 
 export interface RunningAgent {
   jobId: string;
+  /** Empty for an outside agent without a step (F-276-T01). */
   project: string;
   step: string;
   agent: string;
@@ -70,7 +71,7 @@ export function runningAgents(jobs: readonly CodingJobSummary[]): RunningAgent[]
     .sort((a, b) => a.started.localeCompare(b.started))
     .map((j) => ({
       jobId: j.jobId,
-      project: projectName(j.repoId),
+      project: j.repoId ? projectName(j.repoId) : '',
       step: j.stepId ?? '',
       agent: j.agent,
       ...(j.what ? { what: j.what } : {}),
@@ -92,8 +93,8 @@ export function jobCounts(
   };
 }
 
-/** One agent as the header strip names it: project and step, then what an outside agent is doing and its PR. */
+/** One agent as the header strip names it: project and step, or its own name without them, then what an outside agent is doing and its PR. */
 export function agentLabel(a: RunningAgent): string {
-  const name = a.step ? `${a.project} ${a.step}` : a.project;
+  const name = [a.project, a.step].filter(Boolean).join(' ') || a.agent;
   return name + (a.what ? `: ${a.what}` : '') + (a.pr ? ` (#${a.pr})` : '');
 }

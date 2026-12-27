@@ -3,6 +3,7 @@ import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { withStopped } from './stopped-request.ts';
+import { requestsBetween, savedDocument, summarized } from './outside-records.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -27,7 +28,15 @@ import {
 import { asksForSecret, hideParts, hideSecrets, redactValue, secretParts } from './chat-secrets.ts';
 import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
-import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
+import {
+  DOCUMENTS_IN,
+  namedSources,
+  namedSummary,
+  oneLine,
+  OWN_DATA,
+  outsideSentence,
+  visible,
+} from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
@@ -233,10 +242,6 @@ export class Ledger {
     const kept = JSON.stringify(this.hideArgs(sortie_id, args));
     if (this.unkept.has(actionId)) this.unkept.set(actionId, args);
     this.db.prepare('UPDATE actions SET args=? WHERE id=?').run(kept, actionId);
-  }
-  /** Whether a text of this request holds a secret, one the owner answered with included. */
-  hidesIn(sortieId: string, text: string): boolean {
-    return this.hide(sortieId, text) !== text;
   }
   hidesSecret(actionId: string): boolean {
     const row = this.db.prepare('SELECT ballot FROM actions WHERE id=?').get(actionId) as
@@ -467,24 +472,41 @@ export class Ledger {
    * Anything unknown counts as outside. `action`: the one being proposed, for a request that is sent again.
    */
   outsideText(sortieId: string, action?: Pick<Proposal, 'tool' | 'args'>, before = Number.MAX_SAFE_INTEGER): string[] {
+    return this.follow([sortieId], new Set(), { sortieId, action, before });
+  }
+  /** `asked`: the request in question; absent inside a recalled summary, whose card line names its first sources. */
+  private follow(
+    queue: string[],
+    seen: Set<string>,
+    asked?: { sortieId: string; action?: Pick<Proposal, 'tool' | 'args'>; before: number },
+  ): string[] {
     const found = new Set<string>();
-    const seen = new Set<string>();
-    const queue = [sortieId];
     for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
       if (seen.has(id)) continue;
       seen.add(id);
+      const until = id === asked?.sortieId ? asked.before : Number.MAX_SAFE_INTEGER;
       const events = this.db
         .prepare(
           "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') AND sequence<? ORDER BY sequence",
         )
-        .all(id, id === sortieId ? before : Number.MAX_SAFE_INTEGER) as { kind: string; payload: string }[];
+        .all(id, until) as { kind: string; payload: string }[];
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
         const { source = 'somewhere unknown', trust } = JSON.parse(e.payload) as { source?: string; trust?: Trust };
+        // Also one recalled as trusted: a late answer can have marked one of its requests since.
+        if (source.startsWith('memory:')) {
+          const summary = summarized(this.db, source.slice('memory:'.length));
+          if (!summary || seen.has(source)) continue;
+          seen.add(source);
+          const inside = this.follow(summary.requests, seen);
+          if (!asked) for (const name of inside) found.add(name);
+          else if (inside.length) found.add(namedSummary(summary.until, inside));
+          continue;
+        }
         if (trust === 'trusted') continue;
         if (e.kind === 'sortie.opened') {
-          const first = this.sentAgain(id, id === sortieId ? action : undefined);
-          const names = first ? this.outsideText(first.of, action, first.before) : [`a request from ${source}`];
+          const first = this.sentAgain(id, id === asked?.sortieId ? asked.action : undefined);
+          const names = first ? this.outsideText(first.of, asked?.action, first.before) : [`a request from ${source}`];
           for (const name of names) found.add(name);
         }
         if (e.kind === 'sortie.opened' || OWN_DATA.test(source)) continue;
@@ -529,7 +551,7 @@ export class Ledger {
     const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
     const documents = results
       .flatMap((r) => (r ? DOCUMENTS_IN[tool]?.(r) : undefined) ?? [])
-      .flatMap((id) => (id && this.savedDocument(id)) || [])
+      .flatMap((id) => (id && savedDocument(this.db, id)) || [])
       .filter((d) => d.requests.length || d.unknown);
     // A request it was saved or edited in may be this one: the queue visits each once.
     for (const d of documents) {
@@ -540,26 +562,9 @@ export class Ledger {
     const named = results.flatMap(namedSources);
     for (const name of named.length ? named : [tool]) found.add(name);
   }
-  /**
-   * A saved document and every request that wrote into it: the untrusted one it is marked with, and each whose edit was
-   * let through (its grant was used), so that no later edit can hide an earlier source. `unknown`: marked with none.
-   */
-  private savedDocument(id: string) {
-    const d = this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
-      { title: string; tainted: number; sortie_id: string | null } | undefined;
-    if (!d) return undefined;
-    const edits = this.db
-      .prepare(
-        "SELECT DISTINCT a.sortie_id FROM actions a JOIN grants g ON g.action_id=a.id WHERE a.tool='docs.edit' AND g.used IS NOT NULL AND json_extract(a.args,'$.id')=?",
-      )
-      .all(id) as { sortie_id: string }[];
-    const requests = edits.map((e) => e.sortie_id);
-    if (d.tainted && d.sortie_id) requests.push(d.sortie_id);
-    return { title: d.title, tainted: d.tainted === 1, requests, unknown: d.tainted === 1 && !d.sortie_id };
-  }
   /** B-585: whether a saved document holds text from outside, only the owner's private data, or neither. */
   documentText(id: string): 'outside' | 'own' | 'trusted' {
-    const d = this.savedDocument(id);
+    const d = savedDocument(this.db, id);
     if (d?.unknown || d?.requests.some((r) => this.outsideText(r).length)) return 'outside';
     return d?.tainted ? 'own' : 'trusted';
   }
@@ -578,7 +583,7 @@ export class Ledger {
       throw new Error('Invalid action.');
     return this.tx(() => {
       const sortie = this.db.prepare('SELECT * FROM sorties WHERE id=?').get(sortieId) as
-        { trust: Trust; status: string; rejects: number; spent: number } | undefined;
+        { source: string; trust: Trust; status: string; rejects: number; spent: number } | undefined;
       if (!sortie || sortie.status !== 'open') throw new Error('Sortie is not open.');
       const controls = this.db
         .prepare('SELECT stage,max_actions FROM sortie_controls WHERE sortie_id=?')
@@ -656,8 +661,8 @@ export class Ledger {
           result.reason = `A secret is hidden on this card; the action runs with it. ${result.reason}`;
       }
       // B-585: on every card of such a request, first: also the ones that asked before.
-      const source = outside.length && result.outcome === 'approval' ? outsideSentence(outside) : undefined;
-      if (source) result.reason = `${source} ${result.reason}`;
+      const source = outside.length ? outsideSentence(outside, sortie.source === 'instrumentality') : undefined;
+      if (source && result.outcome === 'approval') result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       if (result.hidden) this.unkept.set(actionId, p.args);
       result.reason = this.hide(sortieId, result.reason);
@@ -911,13 +916,11 @@ export class Ledger {
     since: string,
     until: string,
     limit = 200,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
-    const rows = this.db
-      .prepare(
-        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? AND ${NOT_TAKEN_BACK} ORDER BY sequence LIMIT ?`,
-      )
-      .all(since, until, limit) as { sortie_id: string; payload: string }[];
-    return rows.map((r) => this.exchange(r.sortie_id, r.payload));
+  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean; outside: boolean }[] {
+    return requestsBetween(this.db, since, until, limit).map((r) => ({
+      ...this.exchange(r.sortie_id, r.payload),
+      outside: this.outsideText(r.sortie_id).length > 0,
+    }));
   }
   /** Open Misato sorties whose latest wait is over: every approval it waited for is decided, and no resume has claimed it. */
   resumable(): string[] {

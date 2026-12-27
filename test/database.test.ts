@@ -22,6 +22,7 @@ import { databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } fr
 import { STANDBY_DB_FILE } from '../src/coordinator-relocation.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import {
+  schemaTables,
   suggestions,
   type DatabaseTable,
   type FoundAnywhere,
@@ -811,4 +812,102 @@ test('a name that is no plain word is put in quotes, and words in a text or rema
   assert.equal(offered('SELECT ', ' FROM "odd name"').find((s) => s.label === 'a-b')!.insert, '"a-b"');
   for (const before of ["SELECT 'pa", 'SELECT 1 -- pa', 'SELECT 1 /* pa'])
     assert.deepEqual(offered(before), [], before);
+});
+
+test('F-174-T19: schemaTables turns /tables output into diagram tables, keys and foreign keys', () => {
+  const input: DatabaseTable[] = [
+    {
+      name: 'maker',
+      kind: 'table',
+      rows: 2,
+      columns: [
+        { name: 'id', type: 'INTEGER', key: true },
+        { name: 'name', type: 'TEXT' },
+      ],
+    },
+    {
+      name: 'part',
+      kind: 'table',
+      rows: 10,
+      columns: [
+        { name: 'id', type: 'INTEGER', key: true },
+        { name: 'maker_id', type: 'INTEGER', to: 'maker.id' },
+      ],
+    },
+    {
+      name: 'tag_link',
+      kind: 'table',
+      columns: [
+        { name: 'part_id', type: 'INTEGER', key: true, to: 'part.id' },
+        { name: 'tag', type: 'TEXT', key: true },
+      ],
+    },
+    {
+      name: 'note',
+      kind: 'table',
+      columns: [
+        { name: 'maker_ref', type: 'INTEGER', to: 'maker' },
+        { name: 'other_ref', type: 'INTEGER', to: 'external.id' },
+        { name: 'loose_ref', type: 'INTEGER', to: 'ghost' },
+      ],
+    },
+    { name: 'empty', kind: 'table', columns: [] },
+  ];
+  const out = schemaTables(input);
+  assert.deepEqual(out[0], {
+    name: 'maker',
+    columns: [
+      { name: 'id', type: 'INTEGER', pk: true },
+      { name: 'name', type: 'TEXT', pk: false },
+    ],
+  });
+  assert.deepEqual(out[1], {
+    name: 'part',
+    columns: [
+      { name: 'id', type: 'INTEGER', pk: true },
+      { name: 'maker_id', type: 'INTEGER', pk: false, fk: { table: 'maker', column: 'id' } },
+    ],
+  });
+  // A composite primary key marks every column in the key, alongside any foreign key on it.
+  assert.deepEqual(out[2], {
+    name: 'tag_link',
+    columns: [
+      { name: 'part_id', type: 'INTEGER', pk: true, fk: { table: 'part', column: 'id' } },
+      { name: 'tag', type: 'TEXT', pk: true },
+    ],
+  });
+  // A foreign key without a named column omits `column`; one to an unlisted table stays intact for the stub.
+  assert.deepEqual(out[3], {
+    name: 'note',
+    columns: [
+      { name: 'maker_ref', type: 'INTEGER', pk: false, fk: { table: 'maker' } },
+      { name: 'other_ref', type: 'INTEGER', pk: false, fk: { table: 'external', column: 'id' } },
+      { name: 'loose_ref', type: 'INTEGER', pk: false, fk: { table: 'ghost' } },
+    ],
+  });
+  assert.equal(out[3]!.columns[0]!.fk!.column, undefined);
+  // A table with no columns stays in the diagram with an empty column list.
+  assert.equal(out[4]!.name, 'empty');
+  assert.equal(out[4]!.columns.length, 0);
+  const none = schemaTables([]);
+  assert.equal(none.length, 0);
+});
+
+test('F-174-T19: schemaTables keeps a dot in a table name intact when resolving foreign keys', () => {
+  const input: DatabaseTable[] = [
+    { name: 'v1.maker', kind: 'table', columns: [{ name: 'id', type: 'INTEGER', key: true }] },
+    {
+      name: 'item',
+      kind: 'table',
+      columns: [
+        { name: 'a', type: 'INTEGER', to: 'v1.maker' },
+        { name: 'b', type: 'INTEGER', to: 'v1.maker.id' },
+      ],
+    },
+  ];
+  const [, item] = schemaTables(input);
+  assert.deepEqual(item!.columns, [
+    { name: 'a', type: 'INTEGER', pk: false, fk: { table: 'v1.maker' } },
+    { name: 'b', type: 'INTEGER', pk: false, fk: { table: 'v1.maker', column: 'id' } },
+  ]);
 });

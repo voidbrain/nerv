@@ -115,7 +115,7 @@ signing and only PATH and HOME (one helper, `jobWorktreeGitEnv`, with every othe
 with `extensions.worktreeConfig` is refused, and NERV commits only when the job's HEAD is still detached at the branch
 tip NERV adopted after the run (B-392), then moves the branch from that tip to the WIP commit. B-409: git's ref store follows a `commondir` file in `GIT_DIR` even when `GIT_COMMON_DIR` is set, so while `<repo>/.git/commondir` exists every ref write through the repository's environment (`repositoryGitEnv`, and the job environments built on it) is refused by git itself (`GIT_QUARANTINE_PATH` set: "ref updates forbidden inside quarantine environment"), and the push, the push's branch delete and adoptJobCommits' branch move (`refWriteGitEnv`) refuse before git starts, so the push reaches no remote; NERV writes nothing then, and reads still ignore the file. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
-(F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
+(F-128-T01). They name `git commit --only <file>` and `git commit <file>` as refused (B-452-T06): git then writes `next-index-<pid>.lock` in the run folder, a name that changes each time, and the sandbox's write list stays as it is; the job stages only those files and commits with no file named. A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; git never goes into a repository nested in the worktree: its `status` and `diff` take `--ignore-submodules=all` and its `add` leaves those paths out, so NERV's own commit keeps the nested commit as it was. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is the registered admin folder `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`; while the job runs it stays at the start commit, B-452-T03, so git about a running job sees its commits as uncommitted files) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
 
 **Jobs beside each other (F-239-T02).** Up to `codingJobsPerRepo` jobs (default 3) run at once in one repository, each in
@@ -614,7 +614,7 @@ card. Nothing merges: the lander does, after CI and review.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
-  has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
+  has none, **Approve the PR** (`coding.approve_pr`) once it is open; that card names the PR and the commit shown (B-632). Ask for changes runs
   again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
   `coding.stop_job`.
 
@@ -639,7 +639,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
 - **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
   stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
-  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598).
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598). A job in several steps keeps its plan and handoffs the same way; the real texts stay in memory while it runs. What any job says (its output, its actions, its last words, an error) goes once through the same rule before it is kept, sent to the inbox and Telegram, or given to its queue or lane. Nothing resumes a job in several steps by itself: one that was in a step when NERV stopped, or whose next step needs a secret that is gone, is named in the inbox once at the next start, with what to do: start it again, with its secret if it had one (B-598-T03).
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
@@ -652,6 +652,27 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
 - `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
   `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before). The first page also says in `of` how many runs the question finds, how many of them run, and every run's projects and agents to choose from (F-216-T09).
+
+## Agents outside NERV's queues
+
+B-368-T04 and F-276-T01, `src/outside-agents.ts`: an agent NERV did not start (a sub-agent of a chat, Antigravity, a session
+on another machine) says itself what it does. NERV never looks for one.
+
+- **`nerv agent start`** takes `--what` and a `--name`, a `--step` or both; `beat` and `end` find it by the same. Two agents
+  on one step need names: a second one without a name is refused, and a step alone never ends an agent that has a name.
+  A name that starts again has gone on to its next work: the piece before ends then (`next`).
+- **One row a piece of work** (`outside_agent_runs`): start, last sign of life, end and how it ended, which the agent says
+  (`finished`, `failed`, `stopped`). With no beat for 30 minutes it leaves the job list and reads "not heard from since",
+  never finished; nothing is written then. A beat or an end reaches only the newest record of its name (or of its step), and
+  is refused when that one has ended: a late word never changes an older record.
+- **30 days** after its end or its last beat the night deletes it, as the detail of coding jobs (F-137-T03).
+- **Its words are text from outside:** one line, at most 200 characters, hidden characters
+  removed and secrets hidden before they are stored. A name over 60 characters, a step over 120, or either with a secret in
+  it is refused, not cut.
+- **A wrapper** runs its agent through `node tools/outside-agent.mjs --name NAME --what WORDS [--step REPO:ID] -- COMMAND`:
+  start, a beat every 10 minutes and the end follow by themselves, with the command's own exit code. A NERV that is missing,
+  slow or refuses costs one line and never the work; after a beat that failed the end is still said.
+- `nerv agent list` says the last 24 hours.
 
 ## Out of scope
 

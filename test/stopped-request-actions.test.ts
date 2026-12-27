@@ -148,3 +148,22 @@ test('F-130-T51: Misato reads it also after an answered request with ten actions
   );
   assert.match(read[5]!, /^reminders\.add → .*Invented 1"/);
 });
+
+test('F-130-T51: the oldest exchange carries five at most, from before and after it together, the newest', (t) => {
+  const b = bench(t);
+  const stopped = (days: number[]) => {
+    const id = b.ask('misheard');
+    const made = days.map((day) =>
+      String(b.run(id, 'reminders.add', { title: `Misheard ${day}`, due: DUE.replace('-01T', `-0${day}T`) }).id),
+    );
+    b.store.spear(id, 'panel');
+    return made;
+  };
+  const before = stopped([1, 2, 3, 4]);
+  b.answered('one');
+  const after = stopped([5, 6, 7]);
+  assert.deepEqual(b.context()[0]!.actions, [
+    ...before.slice(-2).map((x) => `In a request the owner stopped: reminders.add → reminder ${x}`),
+    ...after.map((x) => `Later, in a request the owner stopped: reminders.add → reminder ${x}`),
+  ]);
+});

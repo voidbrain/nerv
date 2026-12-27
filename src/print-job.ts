@@ -509,6 +509,8 @@ export interface PreparedPrint {
   label?: { parts: string; drone: string };
   /** B-497-T08: the same parts one by one, in the request's order (`part`, then `others`). */
   named?: Pick<NamedPart, 'name' | 'said'>[];
+  /** F-121-T06: the reply when they do not fit on one plate, a question that offers one plate per part. */
+  perPart?: string;
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -642,17 +644,15 @@ export function finishPrintPart(
   const label = prepared.label && { parts: flat(prepared.label.parts, 900), drone: flat(prepared.label.drone, 120) };
   const filament = flat(`${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`, 100);
   if (outcome instanceof Error) {
-    // F-121-T06: Bambu Studio cannot arrange the models on the bed (CLI_OBJECT_ARRANGE_FAILED, -21, or objects left
-    // partly outside the plate).
-    if (isPlate(request) && /arrang|return -21\b|partly inside|outside the plate|boundary/i.test(outcome.message)) {
-      return {
-        handled: true,
-        sliced: false,
-        request,
-        reply: `${plan}. Not sliced: the parts do not fit on one plate of the A1 (256 x 256 mm); ask again with fewer copies.`,
-      };
-    }
-    return { handled: true, sliced: false, request, reply: `${plan}. Not sliced: ${outcome.message}` };
+    // F-121-T06: Bambu Studio cannot arrange the models on the bed (-21), or leaves some partly outside the plate.
+    const full =
+      isPlate(request) && /arrang|return -21\b|partly inside|outside the plate|boundary/i.test(outcome.message);
+    if (full && prepared.perPart)
+      return { handled: true, needsAnswer: true, sliced: false, request, reply: flat(prepared.perPart, 3000) };
+    const why = full
+      ? 'the parts do not fit on one plate of the A1 (256 x 256 mm); ask again with fewer copies.'
+      : outcome.message;
+    return { handled: true, sliced: false, request, reply: `${plan}. Not sliced: ${why}` };
   }
   const { estimate } = outcome;
   const { prints } = request;

@@ -23,6 +23,7 @@ import { handleFilesRoute } from './files.ts';
 import { workUsageStore } from './usage-allowance.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { handleAreaRoutes } from './server-routes.ts';
+import { pageLanguage } from './server-routes-status.ts';
 import type { RouteContext, ServerOptions } from './server-route-context.ts';
 
 export async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
@@ -229,6 +230,10 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
           'Content-Security-Policy',
           `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
+        // B-633: the page's first words are in NERV's language. In a header: the service worker checks the page's bytes.
+        const language =
+          extname(file) === '.html' && (await pageLanguage(store, options.language).catch(() => undefined));
+        if (language === 'it' || language === 'en') res.setHeader('Server-Timing', `language;desc="${language}"`);
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
         res.writeHead(200);

@@ -771,14 +771,14 @@ export class TimelineView {
    */
   private readonly foldKey = computed(() =>
     // F-191-T20: the landings always, so a train that comes or goes never folds the areas the owner opened.
-    this.rowsBy() === 'area' && !this.expanded()
-      ? [...new Set([LANDINGS, ...this.stepBars().map((i) => i.group)])].sort().join('\n')
-      : '',
+    this.rowsBy() === 'area' && !this.expanded() ? [...this.groupKeys()].sort().join('\n') : '',
   );
+  private readonly groupKeys = computed(() => [...new Set([LANDINGS, ...this.stepBars().map((i) => i.group)])]);
   protected readonly collapsed = linkedSignal<string, ReadonlySet<string>>({
     source: this.foldKey,
     computation: (key) => new Set(key ? key.split('\n') : []),
   });
+  readonly foldAll = (fold: boolean): void => this.collapsed.set(new Set(fold ? this.groupKeys() : []));
 
   /** F-170-T09: the goal as a marker at its forecast landing. */
   protected readonly markers = computed<GanttMarker[]>(() => {

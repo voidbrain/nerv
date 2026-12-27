@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-632-T01",
+  "parent": "B-632",
+  "title": "The approval card of a job's PR names the PR and its commit",
+  "goal": "The approval card of a job's PR names the PR and its commit",
+  "status": "implemented",
+  "acceptance": [
+    "The card names the repository, the PR and the commit, as the other PR cards do, and NERV checks them like those.",
+    "2026-12-27, built in src/approve-pr.ts with failing tests first (test/github-approved.test.ts, test/github-actions.test.ts). A card made before the update asks for a new one. Tested with a stand-in gh; left: one approval on the real GitHub after the update.",
+    "For the live look: a base that is not updated yet runs its own older version when the action is sent to it, so update every base first. GitHub refuses an approval by the account that opened the PR: try it on a PR that another account opened."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/approve-pr.ts",
+    "src/github-actions.ts",
+    "web/src/job-panel.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2918,
+      "note": "built"
+    }
+  ]
+}

@@ -10,6 +10,8 @@ export interface Exchange {
   actions?: string[];
   source?: string;
   tainted?: boolean;
+  /** B-585-T05: it holds text from outside; such exchanges get a summary of their own. */
+  outside?: boolean;
 }
 export interface Digest {
   summary: string;

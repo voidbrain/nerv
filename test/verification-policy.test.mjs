@@ -345,43 +345,35 @@ test('B-486-T01: the Linux suite runs in parallel shards and validate merges the
   assert.doesNotMatch(validate, /continue-on-error/);
 });
 
-test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three parallel jobs and the required browser-extended check passes only when all did', () => {
+test('B-403-T03, B-369-T09: each browser group runs in one of four parallel jobs and the browser-extended check passes only when all did', () => {
   const job = (name) => {
     const start = workflow.indexOf('\n  ' + name + ':\n');
     assert.ok(start >= 0, name + ' job');
     const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
     return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
   };
-  const parts = [1, 2, 3].map((n) => job('browser-extended-' + n)),
+  const dealt = ['b c i l m v ac', 'f g h j k n aa ab', 'p q r s t u y ad', 'a d e o w x z ae'].map((part) =>
+      part.split(' ').map((group) => 'browser-workshop-' + group),
+    ),
+    parts = dealt.map((_, i) => job('browser-extended-' + (i + 1))),
     gate = job('browser-extended');
-  for (const [i, groups] of [
-    ['abcd', 'efghqrstu'],
-    ['efgh', 'abcdqrstu'],
-    ['qrstu', 'abcdefgh'],
-  ].entries()) {
-    for (const g of groups[0]) assert.match(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
-    for (const g of groups[1]) assert.doesNotMatch(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
-    assert.match(parts[i], /needs: plan\n/, 'they run in parallel, not one after the other');
-    assert.match(parts[i], /timeout-minutes: 20/);
-    assert.match(parts[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
+  for (const [i, part] of parts.entries()) {
+    const runs = [...part.matchAll(/ --only=(\S+)\n/g)].map((m) => m[1]);
+    assert.deepEqual(runs.sort(), [...(dealt[i] ?? [])].sort(), 'part ' + (i + 1));
+    assert.match(part, /needs: plan\n/, 'they run in parallel, not one after the other');
+    assert.match(part, /timeout-minutes: 20/);
+    assert.match(part, new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
   }
-  // B-369-T04: six more groups inside the same three jobs, each in one job only.
-  for (const [i, groups] of ['vw', '', 'pxyz'].entries())
-    for (const g of groups)
-      assert.deepEqual(
-        parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
-        [0, 1, 2].map((n) => (n === i ? 1 : 0)),
-        'group ' + g,
-      );
-  // B-369-T05: four more, the same way.
-  for (const [i, groups] of [['ac'], ['aa', 'ab'], ['ad']].entries())
-    for (const g of groups)
-      assert.deepEqual(
-        parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
-        [0, 1, 2].map((n) => (n === i ? 1 : 0)),
-        'group ' + g,
-      );
-  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3\]/);
+  const suite = JSON.parse(readFileSync('evals/suite.json', 'utf8'));
+  assert.deepEqual(
+    dealt.flat().sort(),
+    suite.groups
+      .map((/** @type {{ id: string }} */ group) => group.id)
+      .filter((/** @type {string} */ id) => id.startsWith('browser-workshop-'))
+      .sort(),
+    'every group of the suite is dealt once',
+  );
+  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3, browser-extended-4\]/);
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
@@ -394,22 +386,32 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three paralle
       return false;
     }
   };
-  const ok = { PLAN: 'success', PART_1: 'success', PART_2: 'success', PART_3: 'success', FRONTEND: 'true' };
+  const ok = {
+    PLAN: 'success',
+    PART_1: 'success',
+    PART_2: 'success',
+    PART_3: 'success',
+    PART_4: 'success',
+    FRONTEND: 'true',
+  };
   assert.equal(passes(ok), true);
   assert.equal(
-    passes({ ...ok, PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', FRONTEND: 'false' }),
+    passes({ ...ok, PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped', FRONTEND: 'false' }),
     true,
-    'no frontend work: all three are skipped',
+    'no frontend work: all four are skipped',
   );
   for (const bad of [
     { PART_1: 'failure' },
     { PART_2: 'failure' },
     { PART_3: 'failure' },
+    { PART_4: 'failure' },
     { PART_1: 'cancelled' },
     { PART_2: 'cancelled' },
     { PART_3: 'cancelled' },
+    { PART_4: 'cancelled' },
     { PART_2: 'skipped' },
     { PART_3: 'skipped' },
+    { PART_4: 'skipped' },
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));

@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "A Coding page window in its own browser window, for a second screen, and back",
   "goal": "A Coding page window in its own browser window, for a second screen, and back",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
     "Picture: coding-second-screen-1440.png. The owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). The built page is compared with the picture side by side",
@@ -13,7 +13,8 @@
     "A popup the browser blocks leaves the window in the page and says how to allow it. An editor with unsaved text takes the text along or stays",
     "Sign-in: the own window gets a session without a token in its address; signing out closes both. Tried in Chrome and in the installed app; what the installed app does is written down",
     "Open: what the installed app (PWA) does with window.open is not tried, and the side-by-side comparison with coding-second-screen-1440.png is not made; both are the closing review's",
-    "Found by the browser test (2026-12-27): an own window that loads again said gone and the page closed it; the page now waits up to 5 seconds for it to come back. With a sign-in kept only in memory, a window that loads again may ask to sign in"
+    "Found by the browser test (2026-12-27): an own window that loads again said gone and the page closed it; the page now waits up to 5 seconds for it to come back. With a sign-in kept only in memory, a window that loads again may ask to sign in",
+    "2026-12-27, repaired after review, failing tests first: an own window reads the stored list again before it writes and changes only its own entry, so a window opened in Coding meanwhile stays; Coding learns the new id of a terminal opened again and a changed folder, and does not write its old ones back; a page back from the browser's cache says so; \"Back to Coding\" lets go of the window; Coding's Close leaves an own window with unsaved text and its place as they are. The two writers wait for each other with the browser's locks, which a page on plain http from another address does not have: there two changes in the same moment can still lose one"
   ],
   "dependsOn": [
     "F-174-T44",
@@ -26,7 +27,6 @@
     "evals/suite.json",
     "test/own-window.browser.mjs",
     "test/own-window.test.ts",
-    "tools/source-size-ceilings.json",
     "web/src/away-window.ts",
     "web/src/compare-panel.ts",
     "web/src/own-window-host.ts",

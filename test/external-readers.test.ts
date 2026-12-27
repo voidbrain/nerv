@@ -169,11 +169,11 @@ const pinned: [
   Same<ReturnType<CodingJobs['start']>, { jobId: string; repoId: string; agent: string; state: 'running' }>,
   Same<ReturnType<CodingJobs['followUp']>, { jobId: string; runId: string; state: 'running' }>,
   Same<ReturnType<CodingJobs['stop']>, { jobId: string; stopping: string[] }>,
-  Same<ReturnType<CodingJobs['approvePr']>, { jobId: string; approved: string }>,
+  Same<Awaited<ReturnType<CodingJobs['approvePr']>>, { jobId: string; approved: string }>,
   Same<Awaited<ReturnType<CodingJobs['approvePackage']>>, { jobId: string; package: string; restartId: string }>,
   Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string; head: string }>,
-  Same<ReturnType<typeof updateBranch>, { repo: string; pr: number; head: string }>,
-  Same<ReturnType<typeof rerunFailed>, { repo: string; pr: number; reran: number[] }>,
+  Same<Awaited<ReturnType<typeof updateBranch>>, { repo: string; pr: number; head: string }>,
+  Same<Awaited<ReturnType<typeof rerunFailed>>, { repo: string; pr: number; reran: number[] }>,
   // github.land_pr and github.train_add return these four fields of the lander's row (src/executors.ts).
   Same<
     Pick<LandingRow, 'repo' | 'pr' | 'head' | 'state'>,

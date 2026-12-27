@@ -317,7 +317,7 @@ Now matching: the head row (with the owner's B-381 view tabs), the past by train
 | First screen | Q-02's next waiting band, the rail's day line and the pool's head are below the fold at 1440 × 1036; at 390 × 667 the app and Workshop heads fill the first screen | F-181-T56 |
 | Band and card heads | The running band's head is cut ("3/10 done · 7…"); cards are three lines, the mock's two | F-181-T45 |
 | Calendar (Italian) | "Week" and "Month" stay English | F-181-T13 after 🧱 Bricks:F-029-T15 |
-| Planned, picked day | Slot chips have no area colour or project icon; slot cards do not say the night's model or "1 check done" | F-181-T38 |
+| Planned, picked day | Built 2026-12-27: slot chips have the area's colour and the project's icon; a night says its runner and model, a session "1 check done". Left: a session whose checks are all done is no longer drawn, because the forecast lists open steps only | F-181-T38 |
 | What if | Kept bands drawn at the same time read "starts 6 h earlier" and more; queue heads shift by one runner | B-520 |
 | Run, Planned, Unplanned titles | 14 px through an interim rule; since 2026-12-27 through Bricks' `--bx-card-title-size` | F-181-T54 |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |

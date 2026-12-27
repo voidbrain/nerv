@@ -96,10 +96,12 @@ test('B-444-T11: another process cannot add a queue column between the look and 
 // then runs ALTER TABLE outside a transaction, so two processes opening one new database can both add the column ("duplicate
 // column name"). The look and the ALTER must be one write transaction: a second connection is then locked out between them.
 const columns: { table: string; column: string; drop?: string }[] = [
+  { table: 'coding_job_plans', column: 'hidden' },
   { table: 'delivery_channels', column: 'receipt', drop: 'DROP INDEX delivery_channels_receipt' },
   { table: 'delivery_channels', column: 'attempt_at' },
   { table: 'episodes', column: 'tainted' },
   { table: 'episodes', column: 'forgotten' },
+  { table: 'episodes', column: 'requests' },
   { table: 'events', column: 'v' },
   { table: 'push_subscriptions', column: 'device_id' },
   { table: 'terminal_open', column: 'unguarded' },

@@ -106,6 +106,21 @@ describe('F-090-T08 the service runs coding jobs, never the CLI process', () => 
         await decideApproval(store, other.approvalId!, 'reject', viaService);
         assert.equal(sent.length, 1, 'only coding jobs go to the service');
       }
+
+      // B-436-T12: one process only sends to GitHub.
+      const pr = { repo: 'nerv', pr: 7, head: 'c'.repeat(40) };
+      for (const [tool, args] of [
+        ['github.update_branch', pr],
+        ['github.rerun_failed', pr],
+        ['github.land_pr', pr],
+        ['github.train_add', pr],
+        ['coding.approve_pr', { jobId: 'job-1' }],
+      ] as const) {
+        const own = store.ledger.openSortie('owner', `An invented ${tool}`, 'trusted');
+        const { approvalId } = store.runAction(own, { tool, stage: 'production', args });
+        await decideApproval(store, approvalId!, 'approve', viaService);
+        assert.equal(sent.at(-1), `${approvalId}:approve`, tool);
+      }
     } finally {
       store.close();
     }

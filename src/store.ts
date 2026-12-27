@@ -118,6 +118,7 @@ import {
   type PackageCard,
   MIN_LEFT_USD,
   NotResumedError,
+  codingJobsSchema,
 } from './coding-job-runner.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
@@ -147,7 +148,7 @@ import { ORCHESTRATION_SCHEMA, OrchestrationStore, upgradeOrchestrationSchema } 
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
-import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
+import { MEMORY_SCHEMA, Memory, type Episode, type NewEpisode } from './memory.ts';
 import { INCIDENT_CIRCUITS_SCHEMA, IncidentCircuitStore } from './incident-circuits.ts';
 import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } from './packs.ts';
 import {
@@ -284,8 +285,8 @@ export interface DecideResult {
   unknown?: true;
   pending?: Promise<RunOutcome>;
 }
-/** What a granted executor came to. `unknown` (B-552): it ran and its result was lost, so it may have taken effect. */
-export type RunOutcome = { result: unknown } | { error: string; unknown?: true };
+/** What a granted executor came to. `unknown` (B-552): it ran and its result was lost, so it may have taken effect. `elsewhere`: src/action-line.ts. */
+export type RunOutcome = { result: unknown } | { error: string; unknown?: true; elsewhere?: true };
 /** Waits for an executor that answers later and folds its result or error into the reply (F-089-T06). */
 export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }>(
   value: T,
@@ -400,7 +401,7 @@ export class Store {
     const home = this.home;
     this.codingJobsValue = new CodingJobs({
       db: this.db,
-      hidesIn: (sortieId, text) => this.ledger.hidesIn(sortieId, text),
+      hider: (sortieId) => this.ledger.hider(sortieId),
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
@@ -1203,12 +1204,12 @@ export class Store {
         return jobs;
       });
       this.wholeJobHandoffs = new WholeJobHandoffStore(this.db);
-      // B-444-T11: the nervous child uses these as soon as it starts, so their tables are created here, before the
-      // connection waits for the disk on every commit again: created on first use, each cost a disk flush there.
+      // B-444-T11: the nervous child uses these as soon as it starts: made later, each table costs a disk flush there.
       // One write transaction: a second process opening the same database cannot add a column between look and ALTER.
       transaction(this.db, () => {
-        new EvaJobs(this.db);
+        codingJobsSchema(this.db);
         this.queues();
+        this.outsideAgents();
         // F-216-T06: after the receipts and queues it reads the older runs from.
         this.codingHistory = new CodingJobHistory(this.db);
         void this.prThreads;
@@ -1927,9 +1928,8 @@ export class Store {
     return this.sortiesController.explain(ref);
   }
   /** The scheduled outcome and episode checkpoint commit together, or neither does. */
-  saveEpisode(value: Omit<Episode, 'id' | 'created'> & { runId?: string }): Episode {
-    const { runId, ...episode } = value;
-    const now = new Date();
+  saveEpisode(value: NewEpisode & { runId?: string; also?: NewEpisode }, now = new Date()): Episode {
+    const { runId, also, ...episode } = value;
     return this.memory.saveEpisode(
       episode,
       now,
@@ -1946,6 +1946,7 @@ export class Store {
               throw new Error('Stale consolidation claim.');
           }
         : undefined,
+      also,
     );
   }
   health() {
@@ -2142,8 +2143,7 @@ export class Store {
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
   outsideAgents(): OutsideAgents {
-    this.outsideAgentStore ??= new OutsideAgents(this.db);
-    return this.outsideAgentStore;
+    return (this.outsideAgentStore ??= new OutsideAgents(this.db));
   }
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
@@ -2477,10 +2477,9 @@ export class Store {
     return { jobId: job.jobId };
   }
   /**
-   * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
-   * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
-   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
+   * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone is
+   * uncertain (locked until `nerv eva reconcile`), running queue jobs and approved grants are interrupted. B-415: one
+   * transaction: 17 commits waited for the disk 10 s on a loaded Windows runner.
    */
   recoverQueues(now = new Date()): void {
     transaction(this.db, () => {
@@ -2498,6 +2497,7 @@ export class Store {
           });
       grants.recover(now);
     });
+    this.codingJobs?.tellCutOff();
   }
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {

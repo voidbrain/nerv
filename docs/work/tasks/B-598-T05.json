@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-598-T05",
+  "parent": "B-598",
+  "title": "More forms are covered by the rules for a conversation",
+  "goal": "The rules for a conversation cover the rest of the builder's list",
+  "status": "planned",
+  "acceptance": [
+    "More forms to cover, from the review of B-598-T04 (2026-12-27); the builder has the list",
+    "Each is covered in Italian and in English, and ordinary sentences with the same words stay readable",
+    "Failing tests first, with invented values, beside those of B-598-T04; a long text still takes no time"
+  ],
+  "dependsOn": [
+    "B-598-T04"
+  ],
+  "resources": [
+    "src/chat-secrets.ts",
+    "docs/work/records/B-598.md",
+    "test/chat-secrets.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2918,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}
