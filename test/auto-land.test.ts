@@ -170,6 +170,19 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     assert.deepEqual(await pass((s) => push(s, 1, { source: 'grant:gone' })), []);
   });
 
+  // F-191-T25: the owner decides cards on the dashboard and in Telegram (docs/design/F-191-T02.md); a program can hold
+  // the admin token (api), run the command line, or be another base or a panel. Those pushes need Land.
+  it('counts only an approval of the dashboard, Telegram or a queue he saved', async () => {
+    const others = ['api', 'cli', 'peer:nerv-02', 'panel:desk', 'owner-words', 'owner-press', 'invented'];
+    const all = ['dashboard', 'telegram', ...others];
+    list(all.map((_, i) => pr(i + 1)));
+    const asked = await pass((s) => all.forEach((source, i) => push(s, i + 1, { source })));
+    assert.deepEqual(
+      asked.map((a) => all[a.pr - 1]),
+      ['dashboard', 'telegram'],
+    );
+  });
+
   it('another repository with the same PR number is not covered', async () => {
     list([pr(1)]);
     const prUrl = 'https://github.com/voidbrain/beta/pull/1';
@@ -203,10 +216,10 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
   it('is asked again just before it lands: the switch, the approval, the base and the review', async () => {
     list([pr(1)]);
     const store = new Store(databasePath(home), undefined, { home });
-    const refusal = (head = sha(1)) =>
+    const refusal = (head = sha(1), number = 1) =>
       (
         store as unknown as { autoLandRefusal(r: string, n: number, h: string): Promise<string | null> }
-      ).autoLandRefusal('alpha', 1, head);
+      ).autoLandRefusal('alpha', number, head);
     try {
       push(store, 1);
       assert.equal(await refusal(), null);
@@ -216,6 +229,8 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
       list([pr(1, { reviewDecision: 'CHANGES_REQUESTED' })]);
       assert.equal(await refusal(), 'changes requested');
       list([pr(1)]);
+      push(store, 2, { source: 'api' });
+      assert.match((await refusal(sha(2), 2))!, /approval no longer holds/);
       config({ autoLand: false });
       assert.equal(await refusal(), 'automatic landing is off');
     } finally {
