@@ -25,6 +25,7 @@ const WORDS = {
     earlier: /^steps \d+ h earlier$/,
     added: 'new',
     was: /F-001-T31[^,]*was ~\w+ \d+ \w+/,
+    wasDay: /Owner session[^,]* was ~\w+ \d+ \w+/,
     split: 'Side by side',
     plan: 'Plan',
     whatIf: 'What if',
@@ -37,6 +38,7 @@ const WORDS = {
     earlier: /^passi \d+ h prima$/,
     added: 'nuovo',
     was: /F-001-T31[^,]*era ~\w+ \d+ \w+/,
+    wasDay: /Sessione tua[^,]* era ~\w+ \d+ \w+/,
     split: 'Affiancati',
     plan: 'Piano',
     whatIf: 'E se',
@@ -76,7 +78,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const id = `F-001-T${String(i + 1).padStart(2, '0')}`;
         return step(id, { title: `Invented step ${i + 1}`, placement: i + 1 });
       });
-      // The owner's check after a late step: its session comes sooner with a second queue.
+      // The owner's check after a step of this week: its session comes sooner with a second queue.
       nodes.push(
         step('F-001-T31', {
           title: 'Invented owner check',
@@ -86,7 +88,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           agentHours: 0,
           remainingHours: 0.25,
           state: 'locked',
-          dependsOn: ['alpha:F-001-T28'],
+          dependsOn: ['alpha:F-001-T12'],
         }),
       );
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
@@ -161,7 +163,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(
               `[...document.querySelectorAll('[data-testid="rv-plan"] bx-calendar button')].map((b) => b.getAttribute('aria-label') ?? '').join()`,
             ),
-            w.was,
+            w.wasDay,
             "the calendar's own session names the old day",
           );
           await evaluate(AXE_SOURCE);

@@ -230,7 +230,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const drafts = () =>
       store
         ?.queues()
-        .nights()
+        .nightPlans()
         .find((n) => n.queue === 8)?.drafts ?? [];
     const plan = `document.querySelector('[data-testid="rv-plan"]')`;
     const card = (/** @type {number} */ n) =>

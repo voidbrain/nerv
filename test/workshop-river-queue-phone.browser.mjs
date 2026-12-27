@@ -69,17 +69,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${w.approval}.test(${river}.querySelector('.bx-rv-cols')?.textContent ?? '')`, 5000);
         assert.equal(await evaluate(`!!${line}`), false, 'the wide window has its queue heads');
         await page('Emulation.setDeviceMetricsOverride', PHONE);
-        await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+        await until(`!${river}.querySelector('.bx-rv-cols .bx-rv-head')`, 5000);
         // The queues whose tab opens on no batch.
         const empty = /** @type {string[]} */ ([]);
         const tabs = `[...${river}.querySelectorAll('.bx-rv-queue-tabs [role="tab"], bx-river [role="tab"]')].filter((e) => /^Q-/.test(e.textContent.trim()))`;
-        const names = /** @type {string[]} */ (
-          await evaluate(`[...new Set(${tabs}.map((e) => e.textContent.trim()))]`)
-        );
+        // B-441-T06: a tab also carries its queue's health ("needs you") after the name.
+        const tabName = `(e) => e.textContent.trim().match(/^Q-\\d+/)[0]`;
+        const names = /** @type {string[]} */ (await evaluate(`[...new Set(${tabs}.map(${tabName}))]`));
         for (const name of names) {
-          await evaluate(`${tabs}.find((e) => e.textContent.trim() === '${name}').click()`);
+          await evaluate(`${tabs}.find((e) => (${tabName})(e) === '${name}').click()`);
           await until(
-            `${tabs}.find((e) => e.textContent.trim() === '${name}').getAttribute('aria-selected') === 'true'`,
+            `${tabs}.find((e) => (${tabName})(e) === '${name}').getAttribute('aria-selected') === 'true'`,
             5000,
           );
           await evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');

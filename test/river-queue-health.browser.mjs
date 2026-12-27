@@ -123,6 +123,8 @@ for (const [language, words] of /** @type {const} */ ([
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        // The page on this process's clock: a wait of 25 minutes is one of today.
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
         await until(`document.documentElement.lang === '${language}'`, 10000);
@@ -679,7 +681,7 @@ for (const [language, words] of /** @type {const} */ ([
             deviceScaleFactor: 1,
             mobile: true,
           });
-          await until(`!${river}.querySelector('.bx-rv-head') && !!${line(0)}`, 10000);
+          await until(`!${river}.querySelector('.bx-rv-cols .bx-rv-head') && !!${line(0)}`, 10000);
           assert.deepEqual(await said(0), ['owner', owner], 'the same line on a phone');
           const tab = `[...${river}.querySelectorAll('[role="tab"]')].find((t) => /Q-01/.test(t.textContent))`;
           assert.ok(await evaluate(`!!${tab}.querySelector('bx-icon, svg')`), 'the tab carries the mark');

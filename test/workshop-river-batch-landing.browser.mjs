@@ -71,7 +71,16 @@ function setup(store) {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`a batch card says its steps finished apart from its landing (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
-    const fixture = await riverMock({ language, clock: CLOCK, past, setup, prs: PRS, implemented: [11, 12, 13] });
+    // No train is drawn: the landing line links GitHub; the case below opens a drawn one's panel.
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      past,
+      setup,
+      prs: PRS,
+      implemented: [11, 12, 13],
+      trains: () => [],
+    });
     const river = `document.querySelector('[data-testid="wg-river"]')`;
     const b2 = `${river}.querySelector('[data-batch-id="q2-b1"]')`;
     const panel = `document.querySelector('[data-testid="rv-landing"]')`;
@@ -170,20 +179,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the batch panel opens its train's panel (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
-    const trains = (/** @type {(min: number) => string} */ at) => [
-      {
-        repo: 'alpha',
-        number: 78,
-        members: [81],
-        checks: 'pending',
-        failed: [],
-        landed: false,
-        mergedAt: null,
-        startedAt: at(5),
-        prs: [{ number: 81, title: 'Invented PR', checks: 'passed', merged: false }],
-      },
-    ];
-    const fixture = await riverMock({ language, clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13], trains });
+    const fixture = await riverMock({ language, clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13] });
     const b2 = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q2-b1"]')`;
     const panel = `document.querySelector('[data-testid="rv-landing"]')`;
     const train = `document.querySelector('[data-testid="rv-train-panel"]')`;
@@ -217,10 +213,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`${open}.click()`);
           await until(`!!${train} && !${panel}`, 5000);
-          assert.match(await evaluate(`${train}.textContent`), /#78[^]*#81/, 'the train and its PRs');
+          assert.match(await evaluate(`${train}.textContent`), /#78[^]*#76/, 'the train and its PRs');
           await until(`${train}.contains(document.activeElement)`, 5000);
-          await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-          await until(`!${train} && document.activeElement !== document.body`, 5000);
+          await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+          // The focus goes back to the batch the train was opened from.
+          await until(`!${train} && !!${b2}?.contains(document.activeElement)`, 5000);
         }
       });
     } finally {
