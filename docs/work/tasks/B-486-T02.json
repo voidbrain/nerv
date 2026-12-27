@@ -31,7 +31,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2906,
+      "note": "opened by NERV from coding/b-486-t02-b7bc082c"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
