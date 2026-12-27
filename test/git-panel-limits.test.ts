@@ -374,6 +374,21 @@ test('an origin that is a folder in a worktree is not asked', posix, async (t) =
     await assert.rejects(gitFetch(p.folder()), refused('address'), url);
     await assert.rejects(gitPush(p.folder(), run(p.lane, 'rev-parse', 'HEAD')), GitRefused, url);
   }
-  run(p.primary, 'config', 'remote.origin.url', `file://${p.origin}`);
-  await gitFetch(p.folder());
+  // Git also looks at a few other names for an address, which may be such a folder.
+  const far = join(p.root, 'far');
+  symlinkSync(local, `${far}.git`);
+  const near = join(p.root, 'near');
+  mkdirSync(near);
+  symlinkSync(local, join(near, '.git'));
+  const own = join(p.home, 'own');
+  symlinkSync(local, own);
+  for (const url of [far, `file://${far}`, near, '~/own']) {
+    run(p.primary, 'config', 'remote.origin.url', url);
+    await assert.rejects(gitFetch(p.folder()), refused('address'), url);
+  }
+  symlinkSync(p.origin, join(p.root, 'usual.git'));
+  for (const url of [`file://${p.origin}`, join(p.root, 'usual')]) {
+    run(p.primary, 'config', 'remote.origin.url', url);
+    await gitFetch(p.folder());
+  }
 });
