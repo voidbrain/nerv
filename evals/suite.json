@@ -764,7 +764,8 @@
         "test/workshop-refresh-press.browser.mjs",
         "test/push-panel.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
-        "test/workshop-card-menu.browser.mjs"
+        "test/workshop-card-menu.browser.mjs",
+        "test/terminals-ssh.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -773,7 +774,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 18
+      "minimumTests": 20
     },
     {
       "id": "script-plans",

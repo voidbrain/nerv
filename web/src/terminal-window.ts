@@ -14,7 +14,7 @@ import {
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
-import type { AgentSays, DropAnswer } from '../../src/terminal-view.ts';
+import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
@@ -54,6 +54,26 @@ const REFUSED = [4401, 1013, 1003];
       <div class="bar" role="status">
         <span data-testid="tm-watch">{{ t().tmWatch }}</span>
         <bx-button size="sm" data-testid="tm-take" (click)="take()">{{ t().tmTake }}</bx-button>
+      </div>
+    }
+    @if (!running() && hostKey(); as k) {
+      <div class="key" role="status" data-testid="tm-key">
+        @if (k.state === 'changed') {
+          <p class="warn">{{ named(t().tmKeyChanged, k) }}</p>
+          <p>{{ t().tmKeyChangedDo }}</p>
+        } @else {
+          <p>{{ named(t().tmKeyUnknown, k) }}</p>
+          @if (k.fingerprint) {
+            <p>
+              {{ t().tmKeyShown }} <code>{{ k.type }} {{ k.fingerprint }}</code>
+            </p>
+          } @else {
+            <p>{{ t().tmKeyUnread }}</p>
+          }
+          <p>
+            {{ t().tmKeyTrust }} <code>ssh {{ k.alias }}</code>
+          </p>
+        }
       </div>
     }
     <p class="said" role="status" data-testid="tm-drop">{{ said() }}</p>
@@ -98,6 +118,20 @@ const REFUSED = [4401, 1013, 1003];
     .bar span {
       overflow-wrap: anywhere;
     }
+    .key {
+      display: grid;
+      gap: 8px;
+      padding: 0 8px 8px;
+      font-size: 12px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .key p {
+      margin: 0;
+    }
+    .warn {
+      color: var(--danger);
+    }
     .said {
       margin: 0;
       padding: 8px;
@@ -133,9 +167,11 @@ export class TerminalWindow {
   /** The terminal the owner opened just now takes the typing; one that comes back with the page does not. */
   readonly fresh = input(false);
   readonly busy = input(false);
+  /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
+  readonly hostKey = input<HostKeyTrouble>();
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
-  /** The connection ended, whatever the reason, or was made again: the list may have changed. */
+  /** The connection ended, whatever the reason, or was made again, or SSH connected: the list may have changed. */
   readonly dropped = output<void>();
   /** F-174-T05: the agent's state or line changed. */
   readonly says = output<AgentSays>();
@@ -200,6 +236,10 @@ export class TerminalWindow {
       clearTimeout(first);
       this.disconnect();
     });
+  }
+
+  protected named(text: string, { label }: HostKeyTrouble): string {
+    return text.replace('{host}', () => label);
   }
 
   private disconnect(): void {
@@ -278,9 +318,14 @@ export class TerminalWindow {
         | { inputLost: true }
         | { says: AgentSays }
         | { typed: false; line?: string }
+        | { connected: true }
         | { exit: number | null };
       if ('says' in said) {
         this.says.emit(said.says);
+        return;
+      }
+      if ('connected' in said) {
+        this.dropped.emit();
         return;
       }
       if ('rejoining' in said) {
