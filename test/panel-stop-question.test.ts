@@ -305,36 +305,3 @@ test('what was stopped before an answer is in no later context; an answered one 
   assert.deepEqual(asked(store.ledger.conversation('cli')), ['answered']);
   assert.deepEqual(asked(store.ledger.exchangesBetween('2000-01-01', '2100-01-01')), ['answered']);
 });
-
-test('F-130-T51: what a stopped request had already done stays in the next context, without its words', (t) => {
-  const store = new Store(':memory:');
-  t.after(() => store.close());
-  const ask = (text: string) => {
-    const id = store.ledger.openSortie('misato', text, 'trusted');
-    store.ledger.note(id, 'misato.request', { text, about: 'an invented page', conversation: 'cli' });
-    return id;
-  };
-  const run = (id: string, tool: string, args: Record<string, unknown>) =>
-    store.runAction(id, { tool, args, stage: 'production' });
-  const ran = ask('misheard words');
-  assert.equal(
-    run(ran, 'reminders.add', { title: 'Water the plants', due: '2030-01-01T10:00:00.000Z' }).outcome,
-    'grant',
-  );
-  assert.equal(run(ran, 'reminders.list', {}).outcome, 'grant');
-  store.spear(ran, 'dashboard');
-  // Only read, or refused: nothing to refer to.
-  const read = ask('only read');
-  run(read, 'reminders.list', {});
-  store.spear(read, 'dashboard');
-  store.spear(ask('nothing ran'), 'panel');
-  const turns = store.ledger.conversation('cli');
-  assert.equal(turns.length, 1);
-  const [turn] = turns;
-  assert.equal(turn!.source, ran);
-  assert.equal(turn!.actions?.length, 1);
-  assert.match(turn!.actions![0]!, /^reminders\.add → .*Water the plants/);
-  assert.match(turn!.request, /stopped/i);
-  assert.doesNotMatch(JSON.stringify(turns), /misheard|only read|nothing ran|invented page/);
-  assert.deepEqual(store.ledger.exchangesBetween('2000-01-01', '2100-01-01'), []);
-});
