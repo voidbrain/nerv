@@ -40,7 +40,7 @@ const WORDS = {
     agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 now$/,
     ask: 'Ask Misato',
     addRun: '+ Add a run',
-    plan: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
+    plan: '2 queues',
     legend: 'Moon: a night; face: your session. Each says kept or planned in words.',
   },
   it: {
@@ -63,7 +63,7 @@ const WORDS = {
     agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 ora$/,
     ask: 'Chiedi a Misato',
     addRun: "+ Aggiungi un'esecuzione",
-    plan: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
+    plan: '2 code',
     legend: 'Luna: una notte; volto: una tua sessione. Ognuna dice a parole se è confermata o pianificata.',
   },
 };

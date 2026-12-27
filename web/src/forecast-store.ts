@@ -474,12 +474,14 @@ type BasisWords = Record<
   string
 >;
 
-/**
- * F-170-T22: the queue count is the saved setting, not the agents running: the Timeline and the river say so in words
- * until 𖣂 NERV:F-185-T04 makes the running queues the source.
- */
-export function plannedText(queues: number, t: Record<'tlPlanned' | 'tlPlannedOne', string>): string {
-  return queues === 1 ? t.tlPlannedOne : t.tlPlanned.replace('{n}', String(queues));
+/** F-185-T21: "3 queues · 2 running now", in the Timeline and the River's Run block; the queues alone when the health was not read. */
+export function queuesText(
+  queues: number,
+  working: number | null,
+  t: Record<'queuesOne' | 'queuesMany' | 'queuesWorking', string>,
+): string {
+  const set = queues === 1 ? t.queuesOne : t.queuesMany.replace('{n}', String(queues));
+  return working === null ? set : `${set} · ${t.queuesWorking.replace('{n}', String(working))}`;
 }
 
 /** B-283: the queues and hours a day a forecast uses, and where the hours come from, in words (Timeline, Summary). */

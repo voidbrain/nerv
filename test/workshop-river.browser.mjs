@@ -49,7 +49,7 @@ const WORDS = {
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
     stackAll: 'Stack all',
-    plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
+    plannedInfo: '2 queues',
     kept: /1\/10 · 9 h left/,
     // F-181-T45 (compact-1440.png): a waiting band with nothing done says its steps, not 0/10.
     plannedBand: /\b10 steps · /,
@@ -87,7 +87,7 @@ const WORDS = {
     toNow: /Adesso$/,
     stack: 'Impila',
     stackAll: 'Impila tutto',
-    plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
+    plannedInfo: '2 code',
     kept: /1\/10 · 9 h rim\./,
     plannedBand: /\b10 passi · /,
     runningBand: 'In corso',

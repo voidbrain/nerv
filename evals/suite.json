@@ -470,6 +470,8 @@
         "test/eva-cages.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
         "test/workshop-river-past-unread.browser.mjs",
+        "test/queue-live-views.browser.mjs",
+        "test/base-accent.browser.mjs",
         "test/page-theme.browser.mjs",
         "test/eva-old-look.browser.mjs",
         "test/eva-columns.browser.mjs",
@@ -481,7 +483,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-m",

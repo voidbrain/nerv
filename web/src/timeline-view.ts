@@ -47,7 +47,7 @@ import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
 import { Session } from './session.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { basisLines, basisText, ForecastStore, perDayText, plannedText, reasonText } from './forecast-store.ts';
+import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
 import { calendarLandings } from '../../src/calendar-landings.ts';
@@ -56,6 +56,7 @@ import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
+import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
 import { queueActionLabel, QueueRows, type QueueButton } from './queue-rows.ts';
 import { MAX_QUEUES, queueName, RUNNERS, runnerModels, type Runner } from '../../src/queue-runs.ts';
 import { controlRows } from '../../src/queue-rows.ts';
@@ -630,6 +631,7 @@ export class TimelineView {
 
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);
+  private readonly health = inject(QueueHealthReading);
   /**
    * F-170-T34: the forecast plan every view reads (speed, saved settings, allowances). F-170-T25: each provider's weekly
    * allowance is the agent hours its jobs landed in the last 7 days over the share of its week used; unknown with no
@@ -774,7 +776,7 @@ export class TimelineView {
 
   /** B-283: the queues and hours a day the forecast uses, and where the hours come from (Timeline and Calendar). */
   protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
-  protected readonly planned = computed(() => plannedText(this.draft().queues, this.t()));
+  protected readonly planned = computed(() => queuesText(this.draft().queues, this.health.working(), this.t()));
 
   /** F-170-T18: the hours a day all queues run, then the basis one fact a line behind the info. */
   protected readonly perDay = computed(() => perDayText(this.speed(), this.draft(), this.t()));
@@ -1163,6 +1165,10 @@ export class TimelineView {
       void this.store.readControls();
       void this.readTrains();
     }, PR_WAIT_EVERY_MS);
+    onQueuesMoved(() => {
+      void this.store.readBatches();
+      void this.store.readControls();
+    });
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 

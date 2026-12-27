@@ -1,5 +1,6 @@
-import { signal } from '@angular/core';
+import { computed, signal, type Signal } from '@angular/core';
 import { baseVersion } from '../../src/base-version.ts';
+import { baseAccent, type Accent } from '../../src/dashboard-theme.ts';
 import { pairingBase } from '../../src/pairing-address.ts';
 
 /**
@@ -15,10 +16,12 @@ const BASE_ID = /^[A-Za-z0-9-]{2,16}$/;
 
 type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** One base of the cached list: its id, its name, whether it served this page, and its dashboard origin if announced. */
+/** One base of the cached list: its id, name and default colour, whether it served this page, and its dashboard origin if announced. */
 export interface KnownBase {
   baseId: string;
   name?: string;
+  /** F-163-T07: its dashboards' default colour. */
+  accent: Accent;
   self?: boolean;
   dashboard?: string;
 }
@@ -33,8 +36,9 @@ export interface ListedBase extends KnownBase {
 export interface BaseOffer {
   /** The base this page came from, which is off. */
   off: string;
+  offAccent: Accent;
   /** Known bases that answered as up, the remembered choice first. */
-  up: { baseId: string; name?: string; origin: string }[];
+  up: { baseId: string; name?: string; accent: Accent; origin: string }[];
 }
 
 export interface BaseSwitchDeps {
@@ -51,9 +55,13 @@ export class BaseSwitch {
   private readonly list = signal<ListedBase[]>([]);
   /** The enrolled bases of the last list this page read, for the switcher. */
   readonly listed = this.list.asReadonly();
+  /** F-163-T07: the default colour of the base that served this page, from the last list this browser kept. */
+  readonly accent: Signal<Accent>;
 
   constructor(deps: BaseSwitchDeps) {
     this.deps = deps;
+    const kept = this.known().find((b) => b.self)?.accent;
+    this.accent = computed(() => this.list().find((b) => b.self)?.accent ?? kept ?? baseAccent(''));
   }
 
   /** Whether this page may open the base: an http base only from an http page (an https page cannot ask it). */
@@ -67,7 +75,7 @@ export class BaseSwitch {
     if (base) this.go({ baseId, origin: base.dashboard! });
   }
 
-  /** Keeps the list GET /api/bases returned (ids, names and dashboard origins only), for when this base is off. */
+  /** Keeps the list GET /api/bases returned (ids, names, colours and dashboard origins only), for when this base is off. */
   remember(list: unknown): void {
     if (!Array.isArray(list)) return;
     const kept: KnownBase[] = [];
@@ -78,6 +86,7 @@ export class BaseSwitch {
       const base: KnownBase = {
         baseId: b.baseId,
         ...(typeof b.name === 'string' ? { name: b.name.slice(0, 60) } : {}),
+        accent: baseAccent(b.baseId, b.accent),
         ...(b.self === true ? { self: true } : {}),
         ...(dashboard ? { dashboard } : {}),
       };
@@ -109,6 +118,7 @@ export class BaseSwitch {
           out.push({
             baseId: b.baseId,
             ...(typeof b.name === 'string' ? { name: b.name } : {}),
+            accent: baseAccent(b.baseId, b.accent),
             ...(b.self === true ? { self: true } : {}),
             ...(dashboard ? { dashboard } : {}),
           });
@@ -159,9 +169,9 @@ export class BaseSwitch {
       candidates.map(async (b) => ((await this.alive(b.dashboard!, b.baseId)) ? b : null)),
     );
     const up = checked.flatMap((b) =>
-      b ? [{ baseId: b.baseId, ...(b.name ? { name: b.name } : {}), origin: b.dashboard! }] : [],
+      b ? [{ baseId: b.baseId, ...(b.name ? { name: b.name } : {}), accent: b.accent, origin: b.dashboard! }] : [],
     );
-    return up.length ? { off: home.baseId, up } : null;
+    return up.length ? { off: home.baseId, offAccent: home.accent, up } : null;
   }
 
   /** The owner's tap: remember the base id and open that base's own origin (its own pairing; nothing is carried over). */
