@@ -18,6 +18,7 @@ import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
+import type { WorkingAgent } from './terminal-working.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type {
   DropAnswer,
@@ -425,14 +426,14 @@ export class Terminals {
    * F-174-T51: the terminals whose agent works or may work: quiet does not say which, and of one NERV did not open (an
    * empty name) nothing is known.
    */
-  async working(): Promise<string[]> {
+  async working(): Promise<WorkingAgent[]> {
     await this.ready();
     await Promise.all(this.closing);
-    const held = [...this.entries.values()].flatMap(({ open, agent, label, status, unknown }) => {
-      if (open && unknown) return [''];
+    const held = [...this.entries.values()].flatMap(({ id, open, agent, label, status, unknown }) => {
+      if (open && unknown) return [{ id, name: '' }];
       const name = TERMINAL_AGENTS.find((a) => a.id === agent)?.name;
       const state = status?.now.read(this.now()).state;
-      return open && name && state !== 'waiting' && state !== 'ended' ? [`${name} · ${label}`] : [];
+      return open && name && state !== 'waiting' && state !== 'ended' ? [{ id, name: `${name} · ${label}` }] : [];
     });
     // Not joined again yet: what the database has as open may work.
     const away = this.rejoining
@@ -440,7 +441,7 @@ export class Terminals {
           (x) => !x.ended && !this.entries.has(x.id) && TERMINAL_AGENTS.some((a) => x.label.startsWith(`${a.name} · `)),
         )
       : [];
-    return [...held, ...away.map((x) => x.label)];
+    return [...held, ...away.map((x) => ({ id: x.id, name: x.label }))];
   }
 
   /** F-174-T03: `device` is a paired device's id, or `dashboard`. */

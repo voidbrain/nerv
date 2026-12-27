@@ -9,7 +9,7 @@ import { liveDatabase } from './node-lifecycle-execution.ts';
 import { AUTH_TIMEOUT_MS, MAX_AUTH_LINE } from './terminal-channel.ts';
 import { hostSocketPath, usesHostJob } from './terminal-launchd.ts';
 import { listOpenTerminals } from './terminal-layout.ts';
-import { agentsAllow, isYes } from './terminal-working.ts';
+import { agentsAllow, isYes, printable, type TerminalAsk } from './terminal-working.ts';
 import type { UpdateGitRunner } from './update-availability.ts';
 
 const WORDS = {
@@ -52,7 +52,7 @@ export function runningHostProtocol(socketPath: string): Promise<number | undefi
 /**
  * Whether the update may go on; else why not, in the owner's words. An update nobody can answer waits. F-174-T51: where
  * the terminals end with the service it asks about those with a working agent. Asked again with the same `allowed`, it
- * asks only about names that are new.
+ * asks only about terminals that are new.
  */
 export async function terminalsAllow(
   o: {
@@ -61,34 +61,35 @@ export async function terminalsAllow(
     git: UpdateGitRunner;
     language: 'en' | 'it';
     /** Asks the owner in the terminal the update runs in; missing where nobody can answer. */
-    ask?: (question: string) => Promise<string>;
+    ask?: TerminalAsk | undefined;
     userHome?: string;
     platform?: NodeJS.Platform;
-    /** The names he said yes to. */
+    /** The ids of the terminals he said yes to. */
     allowed?: Set<string>;
   },
   revision: string,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   if (!existsSync(databasePath(o.home))) return [];
-  if (!usesHostJob(o.home, o)) return agentsAllow({ ...o, what: 'update' })();
+  if (!usesHostJob(o.home, o)) return agentsAllow({ ...o, what: 'update' })(signal);
   const running = await runningHostProtocol(hostSocketPath(o.home));
   if (running === undefined) return [];
   const db = liveDatabase(databasePath(o.home));
-  let names: string[];
+  let open: ReturnType<typeof listOpenTerminals>;
   try {
-    names = listOpenTerminals(db).flatMap((t) => (t.ended || o.allowed?.has(t.label) ? [] : [t.label]));
+    open = listOpenTerminals(db).filter((t) => !t.ended && !o.allowed?.has(t.id));
   } finally {
     db.close();
   }
-  if (!names.length) return [];
+  if (!open.length) return [];
   const { status, out } = await o.git(['show', `${revision}:src/terminal-channel.ts`], o.source);
   // A version without that file is from before, and cannot join the host at all.
   const next = status === 0 ? /^export const TERMINAL_PROTOCOL = (\d+);$/m.exec(out)?.[1] : undefined;
   if (Number(next) === running) return [];
   const w = WORDS[o.language];
-  const cut = w.cut(names.join(', '));
-  const answer = await o.ask?.(`${cut}\n${w.ask}`);
+  const cut = w.cut(open.map((t) => printable(t.label)).join(', '));
+  const answer = await o.ask?.(`${cut}\n${w.ask}`, signal);
   if (!isYes(answer)) return [cut, w.later];
-  for (const name of names) o.allowed?.add(name);
+  for (const { id } of open) o.allowed?.add(id);
   return [];
 }

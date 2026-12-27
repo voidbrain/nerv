@@ -13,7 +13,13 @@ import { listOpenTerminals } from './terminal-layout.ts';
 import { runningHostProtocol } from './terminal-update.ts';
 
 type Lang = 'en' | 'it';
-type Ask = (question: string) => Promise<string>;
+/** Asks the owner; once `signal` ends, or he leaves with Ctrl-C or Ctrl-D, the answer is empty: a no. */
+export type TerminalAsk = (question: string, signal?: AbortSignal) => Promise<string>;
+export interface WorkingAgent {
+  id: string;
+  /** Empty for a terminal NERV did not open. */
+  name: string;
+}
 const ANSWER_MS = 10_000;
 
 const WORDS = {
@@ -37,45 +43,59 @@ const WORDS = {
   },
 } as const;
 
+/** A name as a terminal may print it: nothing in it steers the terminal or turns the line around. */
+export const printable = (name: string): string => name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '');
+
 export const isYes = (answer: string | undefined): boolean => /^\s*(y|yes|s|si|sì)\s*$/i.test(answer ?? '');
 
-/** The question in the terminal the command runs in, or none where nobody can answer. */
-export const terminalAsk = (): Ask | undefined =>
+/** The question in the terminal the command runs in, or none where nobody can answer. `before` runs ahead of each. */
+export const terminalAsk = (before = () => {}): TerminalAsk | undefined =>
   process.stdin.isTTY && process.stdout.isTTY
-    ? async (question) => {
+    ? async (question, signal) => {
+        if (signal?.aborted) return '';
+        before();
         const lines = createInterface({ input: process.stdin, output: process.stdout });
+        const close = () => lines.close();
+        const left = new Promise<string>((done) =>
+          lines.once('close', () => {
+            process.stdout.write('\n');
+            done('');
+          }),
+        );
+        lines.once('SIGINT', close);
+        signal?.addEventListener('abort', close, { once: true });
         try {
-          return await lines.question(question);
+          return await Promise.race([lines.question(question).catch(() => ''), left]);
         } finally {
+          signal?.removeEventListener('abort', close);
+          lines.removeAllListeners('close');
           lines.close();
         }
       }
     : undefined;
 
-/** The terminals the database has as open, by name; one from before they were kept has none. */
-function openTerminals(home: string): string[] {
+/** The terminals the database has as open; one from before they were kept has none. */
+function openTerminals(home: string): WorkingAgent[] {
   const path = databasePath(home);
   if (!existsSync(path)) return [];
   const db = liveDatabase(path);
   try {
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'terminal_open'").get()) return [];
-    return listOpenTerminals(db).flatMap((x) => (x.ended ? [] : [x.label]));
+    return listOpenTerminals(db).flatMap((x) => (x.ended ? [] : [{ id: x.id, name: x.label }]));
   } finally {
     db.close();
   }
 }
 
 /**
- * The terminals whose agent works or may work, by name. The running service knows; when it does not answer, every
+ * The terminals whose agent works or may work. The running service knows; when it does not answer, every
  * agent's terminal the database has as open counts, if anything can still hold it.
  */
 export async function workingAgents(
   home: string,
   language: Lang,
   options: { platform?: NodeJS.Platform; userHome?: string } = {},
-): Promise<string[]> {
-  const open = openTerminals(home);
-  if (!open.length) return [];
+): Promise<WorkingAgent[]> {
   let refused = false;
   try {
     const r = await fetch(`http://127.0.0.1:${readConfig(home).port}/api/terminals/working`, {
@@ -83,8 +103,8 @@ export async function workingAgents(
       signal: AbortSignal.timeout(ANSWER_MS),
     });
     if (r.ok) {
-      const { working } = (await r.json()) as { working: string[] };
-      return working.map((name) => name || WORDS[language].unknown);
+      const { working } = (await r.json()) as { working: WorkingAgent[] };
+      return working.map(({ id, name }) => ({ id, name: name || WORDS[language].unknown }));
     }
   } catch (e) {
     refused = (e as { cause?: { code?: string } }).cause?.code === 'ECONNREFUSED';
@@ -92,7 +112,7 @@ export async function workingAgents(
   // With no service there is no terminal, unless a host of its own still runs.
   if (refused && !(usesHostJob(home, options) && (await runningHostProtocol(hostSocketPath(home))) !== undefined))
     return [];
-  return open.filter((label) => TERMINAL_AGENTS.some((a) => label.startsWith(`${a.name} · `)));
+  return openTerminals(home).filter((x) => TERMINAL_AGENTS.some((a) => x.name.startsWith(`${a.name} · `)));
 }
 
 /**
@@ -103,26 +123,27 @@ export function agentsAllow(o: {
   home: string;
   language: Lang;
   what?: 'stop' | 'update';
-  ask?: Ask | undefined;
-  working?: () => Promise<string[]>;
-  /** The names he said yes to. */
+  ask?: TerminalAsk | undefined;
+  working?: () => Promise<WorkingAgent[]>;
+  /** The ids of the terminals he said yes to: two of one folder have the same name. */
   allowed?: Set<string>;
-}): () => Promise<string[]> {
+}): (signal?: AbortSignal) => Promise<string[]> {
   const { allowed = new Set<string>(), what = 'stop' } = o;
   const w = WORDS[o.language];
-  return async () => {
-    const names = (await (o.working ?? (() => workingAgents(o.home, o.language)))()).filter((x) => !allowed.has(x));
-    if (!names.length) return [];
-    const why = w[what](names.join(', '));
-    if (!isYes(await o.ask?.(`${why}\n${what === 'stop' ? w.askStop : w.askUpdate}`)))
+  return async (signal) => {
+    const all = await (o.working ?? (() => workingAgents(o.home, o.language)))();
+    const agents = all.filter((x) => !allowed.has(x.id));
+    if (!agents.length) return [];
+    const why = w[what](agents.map((x) => printable(x.name)).join(', '));
+    if (!isYes(await o.ask?.(`${why}\n${what === 'stop' ? w.askStop : w.askUpdate}`, signal)))
       return [why, what === 'stop' ? w.laterStop : w.laterUpdate];
-    for (const name of names) allowed.add(name);
+    for (const { id } of agents) allowed.add(id);
     return [];
   };
 }
 
 /** The same for a command that stops NERV: in the owner's language, asked in this terminal. */
-export function stopAllowed(home: string): () => Promise<string[]> {
+export function stopAllowed(home: string): (signal?: AbortSignal) => Promise<string[]> {
   let language: Lang = 'en';
   try {
     if (readConfig(home).language === 'it') language = 'it';

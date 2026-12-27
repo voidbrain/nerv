@@ -61,11 +61,12 @@ export interface ManualUpdateDeps {
   releaseOf?: (revision: string) => Promise<string | null>;
   /**
    * F-226: the outside updater drains NERV (no new coding job starts) and waits for the running jobs instead of being
-   * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped.
+   * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped;
+   * F-174-T51: `agents` asks about the terminals once more after the wait, when another agent may work.
    */
-  drain?: (stopped: () => Promise<boolean>) => Promise<Drained>;
+  drain?: (stopped: () => Promise<boolean>, agents: (signal?: AbortSignal) => Promise<string[]>) => Promise<Drained>;
   /** F-174-T72: why the open terminals keep this revision from being installed now, or nothing. */
-  terminals?: (revision: string) => Promise<string[]>;
+  terminals?: (revision: string, signal?: AbortSignal) => Promise<string[]>;
   /** The language of a drain's refusal; English by default. */
   language?: 'en' | 'it';
   /** B-555-T02: why the disk is too full for the update, asked before the stop. */
@@ -230,15 +231,28 @@ async function updateOnce(
         };
       }
     }
-    const terminals = await terminalsRefuse(deps, host, channel, targetRevision);
-    if (terminals) return terminals;
+    const terminals = (await deps.terminals?.(targetRevision)) ?? [];
+    if (terminals.length)
+      return {
+        outcome: 'refused',
+        channel,
+        revision: targetRevision,
+        reasons: terminals.slice(0, 1),
+        recovery: [
+          ...terminals.slice(1),
+          NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
+        ],
+      };
     // Refuse before stopping anything when the update would be refused for any other reason than the running service.
     let preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     // F-226: running coding jobs are waited for, not refused. The drain is taken even when none runs, so none starts
     // between this plan and the stop; any other blocker refuses first, before a wait.
     const jobs = (b: string) => b.startsWith(AGENT_JOBS_RUNNING);
     if (deps.drain && preview.blockers.every((b) => b === STOP_FIRST || jobs(b))) {
-      const drain = await deps.drain(() => observedStopped(host));
+      const drain = await deps.drain(
+        () => observedStopped(host),
+        async (signal) => (await deps.terminals?.(targetRevision, signal)) ?? [],
+      );
       if (!drain.ok)
         return {
           outcome: 'refused',
@@ -253,9 +267,6 @@ async function updateOnce(
       drained(drain.release);
       serviceStopped = drain.stopped;
       beforeStop = drain.beforeStop;
-      // F-174-T51: the wait may have been long, and another agent may work by now.
-      const late = await terminalsRefuse(deps, host, channel, targetRevision);
-      if (late) return late;
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
     const full = deps.shortOfSpace?.();
@@ -290,27 +301,6 @@ async function updateOnce(
   if (!stoppedHere || result.outcome === 'completed') return result;
   if (result.outcome === 'refused') return startAgain(deps, host, result);
   return sayStopped(host, result);
-}
-
-/** F-174-T72, F-174-T51: the open terminals keep the update from going on. */
-async function terminalsRefuse(
-  deps: ManualUpdateDeps,
-  host: ServiceHost,
-  channel: UpdateChannel,
-  revision: string,
-): Promise<ManualUpdateResult | undefined> {
-  const why = (await deps.terminals?.(revision)) ?? [];
-  if (!why.length) return undefined;
-  return {
-    outcome: 'refused',
-    channel,
-    revision,
-    reasons: why.slice(0, 1),
-    recovery: [
-      ...why.slice(1),
-      NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
-    ],
-  };
 }
 
 /**

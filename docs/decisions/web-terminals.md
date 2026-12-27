@@ -44,7 +44,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   and ask nothing; an update that could no longer show them asks as [decided there](terminal-host-job.md) ("Protocol").
   Quiet counts as working, since it does not say which; an agent that waits for its owner, or has ended, does not. A
   terminal has no time limit, so nothing waits for one. When coding jobs were waited for in between, agents that began
-  meanwhile are asked about too. Where nobody can answer (Update now, the update of the night, `--background`, a script)
+  meanwhile are asked about too. That question stands for 5 minutes, as no coding job starts meanwhile: then it is a no, and
+  `nerv update --cancel-drain` ends it at once. Where nobody can answer (Update now, the update of the night, `--background`, a script)
   it is a no: nothing is stopped, and the inbox or the command says which agents. The same goes for a service that does
   not answer: then every open agent terminal counts.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
