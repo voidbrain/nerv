@@ -39,6 +39,7 @@
     "ownerHours": 0.5,
     "ownerKind": "procedure"
   },
+  "ownerLink": "docs/acceptance/f163-t04-phone.md",
   "category": "owner-check",
   "areas": [
     "old-dashboard-migration"

@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "Write the owner's page for F-163-T04: the multi-base dashboard on the phone",
   "goal": "The owner can do F-163-T04 step by step from one page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/acceptance/f-163-t04-phone.md holds every part of F-163-T04 as a step on a named machine with its expected result: the switch offer with the base off, switching and going back, both bases' versions, and updating the serving base; it says which NERV version both bases need first",
     "F-163-T04's ownerLink names the page"
