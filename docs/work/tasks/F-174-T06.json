@@ -25,6 +25,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -53,6 +62,11 @@
     {
       "pr": 985,
       "note": "Planned"
+    },
+    {
+      "pr": 2802,
+      "note": "Owner page linked"
     }
-  ]
+  ],
+  "ownerLink": "docs/acceptance/f174-t06-terminals.md"
 }

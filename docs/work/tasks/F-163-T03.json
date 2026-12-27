@@ -4,12 +4,13 @@
   "parent": "F-163",
   "title": "\"Update this base\" button on the serving base",
   "goal": "The owner updates the base serving the dashboard from the dashboard",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner request 2026-12-02.",
     "\"Update this base\" on the base serving the dashboard starts the safe lifecycle update (rehearsal, backup, install, verify, restart) with an owner confirmation step, never a bare git pull",
     "A base that is not serving the dashboard shows no update button until the remote-update design step lands in this backlog",
-    "A committed failing test first; the update is stubbed in tests, no real service is restarted"
+    "A committed failing test first; the update is stubbed in tests, no real service is restarted",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/base-update.test.ts (the question, the confirmed revision handed to the outside updater, no update in the lists of bases) and test/base-update.browser.mjs (Cancel starts nothing, one button only, axe) pass (#2768). The browser test failed once in four runs on a busy Mac, at its second dialog. No real update was started; the owner's look on the phone is F-163-T04."
   ],
   "dependsOn": [
     "F-163-T01"
@@ -27,6 +28,22 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2768,
+      "train": 2794,
+      "commit": "d689ebd5ef130d785ac36a79c9106aa47d20a008"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -39,15 +56,25 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed; reuses the existing lifecycle update trigger and the update settings panel. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed; reuses the existing lifecycle update trigger and the update settings panel. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2768,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
+    }
   ]
 }

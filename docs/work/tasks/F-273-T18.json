@@ -8,7 +8,8 @@
   "acceptance": [
     "A fresh context on a strong model, not the page's author, reads docs/decisions/usage-levels.md and the steps T08 to T10, T12, T14 to T16; verdict on the PR",
     "It tries the attacks of F-273-T02 again on the corrected rules: many requests at once from several processes, a restored copy, a copied home, a changed clock, an unpriced tool or service, a move to a looser sandbox, a level read as a permission, a daily limit raised after a queue was saved, by hand or by the level, so that the queue spends more with no new press",
-    "Each finding is answered in the page or in an acceptance line before the step it touches starts"
+    "Each finding is answered in the page or in an acceptance line before the step it touches starts",
+    "From the last review of #2592 (its points 1 and 2), to answer here: when Ridiculous ends and the level before has no valid approval, Normal is a rise if that level was Low: use the lower of the row and the last approved level, as elsewhere. And F-273-T09 also builds paid use on Normal after a yes without waiting for F-273-T16: say the same as for High, off until F-273-T16, beyond what is possible today"
   ],
   "dependsOn": [
     "F-273-T02"
@@ -20,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,7 +44,12 @@
     "agentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2802,
+      "note": "Acceptance line added"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Voice inside Home's chat: speak, confirm, hear the reply",
   "goal": "Speaking to NERV works from the chat, with the same confirmation as before",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat approved the drawing with Speak beside Send and Read replies aloud under it. Speak listens, shows the words for a yes before anything runs, and the reply is a line of the chat; Read replies aloud speaks it and can be stopped",
     "Hands-free cooking stays (F-083-T08): a spoken cooking-session command runs with no confirmation tap; every other request keeps it; a refused draft cannot be confirmed",
@@ -14,7 +14,8 @@
     "2026-12-23, review of 5223a82b answered: the microphone and the reading aloud stop when the owner leaves Home, Speak becomes Stop while it listens, a microphone that does not start says so, and the page says that the browser may send the voice to its maker",
     "2026-12-23, the review's small point: words still on their way to be read when the owner leaves the page, stops the microphone or speaks anew are dropped: they never wait there and a cooking command does not run",
     "2026-12-24, with B-605: the chat names its conversation when the words are drafted too, so only a whole command of the cooking session open there runs with no yes; Speak silences the voice before it listens, nothing is read while it listens, and one press takes one result. A voice of the computer reads the replies; where the browser has none for the language, the page says that the text may go to its maker. After Yes, send the focus is on Speak",
-    "2026-12-26, 2026-12-26: when the voice of an answer fails, in the service or in the browser, the chat says that the answer is there but could not be read aloud (a stopped voice is no failure); tests in test/home-voice.browser.mjs, also for a yes whose request fails"
+    "2026-12-26, 2026-12-26: when the voice of an answer fails, in the service or in the browser, the chat says that the answer is there but could not be read aloud (a stopped voice is no failure); tests in test/home-voice.browser.mjs, also for a yes whose request fails",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/home-voice.browser.mjs (fake microphone; en and it, axe, phone width) passes: nothing runs before the yes, cooking needs none, a refused draft has no yes, each failure is said in the chat, a voice that fails too (#2764)."
   ],
   "dependsOn": [
     "F-130-T33"
@@ -57,6 +58,13 @@
       "pr": 2764,
       "train": 2772,
       "commit": "5401a18892b263e19e3521c0a5b071df59892e80"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
     }
   ],
   "validation": [
@@ -67,10 +75,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -85,6 +93,10 @@
     {
       "pr": 2764,
       "note": "implemented"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [
