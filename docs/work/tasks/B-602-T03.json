@@ -4,7 +4,7 @@
   "parent": "B-602",
   "title": "A queue on opencode-local stops after its N jobs",
   "goal": "A queue on opencode-local that is limited to N jobs starts N jobs and then waits for a Save, as the other runners do; it keeps asking with a card for each batch.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a queue on opencode-local limited to 1 job, its batch card approved with several open steps, starts one job, then says that its jobs are used up and makes no other card until the owner saves it again.",
     "The same for a run with an end time: past it no job starts and no card is made (from reading the code it is ignored too; the test confirms it).",
@@ -34,10 +34,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27 on coding/job-b-602-t03-510166cf: test/queue-opencode-jobs.test.ts; queue_runs marks the Save, runJobsLeft counts the steps started since; the supervisor stops at the limit and at the end; a retry of a started step on a used-up queue waits for a Save.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [],
