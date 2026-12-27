@@ -57,6 +57,7 @@ import {
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
 import { plantedInstruction } from './attack-alerts.ts';
+import { sortieStory } from './sortie-story.ts';
 
 export interface StoreSortiesHost {
   readonly store: Store;
@@ -1537,7 +1538,8 @@ export class StoreSorties {
   }
 
   sortie(id: string) {
-    return this.host.ledger.sortie(id) ?? null;
+    const found = this.host.ledger.sortie(id);
+    return found ? { ...found, story: sortieStory(this.host.db, id) } : null;
   }
 
   closedSince(since: string) {

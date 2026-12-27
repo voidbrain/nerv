@@ -36,8 +36,8 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
 | Spear this sortie, its question and what it did | There |
-| Started by, Advised by, planning rounds, timings, durations, reply, why there are no actions | Step: F-130-T41 |
-| Inspect on another base, forwarded and answered | Step: F-130-T41 |
+| Started by, Advised by, planning rounds, timings, durations, reply, why there are no actions | There (F-130-T41) |
+| Inspect on another base, forwarded and answered | There (F-130-T41) |
 | Sephirot, the MAGI at its heart, the timeline | Step: F-130-T07 |
 
 ## Coming up

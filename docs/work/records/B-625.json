@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-625",
+  "kind": "bug",
+  "title": "Home: a waiting card whose only field has no name fails axe",
+  "priority": "P3",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

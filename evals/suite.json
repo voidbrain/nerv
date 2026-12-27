@@ -399,6 +399,8 @@
         "test/sorties-panel.browser.mjs",
         "test/sortie-flow.browser.mjs",
         "test/sortie-spear.browser.mjs",
+        "test/sortie-plan.browser.mjs",
+        "test/fit-window.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs"
       ],
