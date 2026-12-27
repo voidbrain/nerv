@@ -1,9 +1,8 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   BxButton,
   BxFileTree,
   BxMenu,
-  type FileTreeDrag,
   type FileTreeEntry,
   type FileTreeMenuRequest,
   truncateMiddle,
@@ -28,8 +27,6 @@ const top = (p: FilePlace): string => (p.group ? `${p.group}/${p.label}` : p.lab
 
 /** F-174-T26: the label of the saved SSH host a place is on; undefined on this Mac. */
 export const hostOf = (place: string): string | undefined => (place.startsWith('ssh:') ? place.slice(4) : undefined);
-/** F-174-T85: the kind of data a dragged file carries: what the base is asked for its path (`Terminals.dropped`). */
-export const TREE_FILE = 'application/x-nerv-file';
 /** A name as the tree cuts it, with what stands after it. */
 const MAX_NAME = 32;
 const MAX_ROW = 72;
@@ -37,8 +34,7 @@ const MAX_ROW = 72;
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
  * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
- * under the tree or from the folder's menu. F-174-T85: a file dragged onto a terminal pastes its path, as its menu does.
- * F-174-T86: the menu of a SQLite file opens it as a database too.
+ * under the tree or from the folder's menu. F-174-T86: a SQLite file has a menu too, to open it as a database.
  */
 @Component({
   selector: 'nerv-files-window',
@@ -52,10 +48,9 @@ const MAX_ROW = 72;
         [maxName]="wide() ? maxRow : maxName"
         [expanded]="expanded()"
         (expandedChange)="expand($event)"
-        [selected]="marked()"
+        [selected]="picked()"
         (selectedChange)="pick($event)"
         (opened)="read($event)"
-        [dragData]="dragged"
         (menuRequest)="showMenu($event)"
       />
     </div>
@@ -67,12 +62,11 @@ const MAX_ROW = 72;
     </div>
     <bx-menu
       data-testid="fw-menu"
-      [label]="menuOf()"
-      [items]="items()"
+      [label]="file()?.name ?? here()?.name ?? ''"
+      [items]="file() ? [{ value: 'database', label: t().fwOpenDatabase }] : [{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
       [point]="point()"
-      [open]="menu()"
-      (openChange)="menuTurns($event)"
-      (chosen)="choose($event)"
+      [(open)]="menu"
+      (chosen)="file() ? database.emit({ place: file()!.place, path: file()!.path }) : openHere()"
     />
   `,
   styles: `
@@ -125,58 +119,21 @@ export class FilesWindow {
   readonly database = output<FileAt>();
   /** No terminal opens now. */
   readonly shut = input(false);
-  /** A file whose path goes into the terminal used last, as `TREE_FILE` says it. */
-  readonly paste = output<string>();
-  /** There is a terminal for it. */
-  readonly pastes = input(false);
   readonly shown = input<FileAt | null>(null);
   /** F-174-T31: the folder opened last in this window, open again when it comes back. */
   readonly folder = input<FileAt | null>(null);
   readonly folderChange = output<FileAt | null>();
   /** The folder the owner was on last: the button and the menu are for it. */
   protected readonly here = signal<(FileAt & { name: string }) | null>(null);
+  /** The file the menu is for; null when it is for the folder. */
+  protected readonly file = signal<(FileAt & { name: string }) | null>(null);
   protected readonly menu = signal(false);
-  protected readonly menuOf = signal('');
-  /** The file the menu is for, as `TREE_FILE` says it; none for a folder. */
-  private readonly file = signal('');
-  /** The same file when it can be opened as a database. */
-  private readonly sqlite = signal<FileAt | null>(null);
-  protected readonly items = computed(() => {
-    const t = this.t();
-    if (!this.file()) return [{ value: 'terminal', label: t.fwHere, disabled: this.shut() }];
-    return [
-      ...(this.sqlite() ? [{ value: 'database', label: t.fwOpenDatabase }] : []),
-      { value: 'paste', label: t.fwPaste, disabled: !this.pastes() },
-    ];
-  });
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
   /** What each opened folder holds, or the error that came instead, by its path in the tree. */
   private readonly listed = signal<Record<string, FileListing | { failed: unknown }>>({});
-
-  /** Each file by its path in the tree: where it is on this Mac, or its whole path on another computer. */
-  private readonly files = computed(
-    () =>
-      new Map(
-        Object.entries(this.listed()).flatMap(([folder, read]) =>
-          'failed' in read
-            ? []
-            : read.entries
-                .filter((e) => e.kind === 'file')
-                .map((e) => {
-                  const path = `${folder}/${e.name}`;
-                  const there = read.at && `${read.at === '/' ? '' : read.at}/${e.name}`;
-                  return [path, JSON.stringify(there ? { path: there } : this.at(path))] as const;
-                }),
-        ),
-      ),
-  );
-  protected readonly dragged = ({ path }: FileTreeEntry): FileTreeDrag | null => {
-    const text = this.files().get(path);
-    return text ? { type: TREE_FILE, text } : null;
-  };
 
   protected readonly tree = computed<FileTreeEntry[]>(() => {
     const of = (group?: FilePlace['group']) =>
@@ -195,10 +152,6 @@ export class FilesWindow {
     const place = this.places().find((p) => p.id === file?.place);
     return file && place ? `${top(place)}/${file.path}` : '';
   });
-  /** The row the tree marks: the picked file's, or the one whose menu is open. */
-  protected readonly marked = linkedSignal(() => this.picked());
-  /** A file just marked, which opens unless it was for its menu. */
-  private picking = '';
 
   constructor() {
     void this.start();
@@ -315,10 +268,11 @@ export class FilesWindow {
     const entry = this.entryAt(path);
     return at && !hostOf(at.place) && entry?.kind === 'folder' ? { ...at, name: entry.name } : null;
   }
-  /** The place of a file of the tree that is named as a SQLite file and is on this Mac. */
-  private databaseAt(path: string): FileAt | null {
+  /** The file at a path of the tree when it is named as a SQLite file and is on this Mac. */
+  private databaseAt(path: string): (FileAt & { name: string }) | null {
     const at = this.at(path);
-    return at && !hostOf(at.place) && DATABASE_NAME.test(path) ? at : null;
+    if (!at || hostOf(at.place) || this.entryAt(path)?.kind !== 'file' || !DATABASE_NAME.test(path)) return null;
+    return { ...at, name: path.slice(path.lastIndexOf('/') + 1) };
   }
   private entryAt(path: string, entries: readonly FileTreeEntry[] = this.tree()): FileTreeEntry | undefined {
     const e = entries.find((x) => path === x.path || path.startsWith(`${x.path}/`));
@@ -331,40 +285,22 @@ export class FilesWindow {
   }
   protected showMenu({ path, point }: FileTreeMenuRequest): void {
     const folder = this.folderAt(path);
-    const file = this.files().get(path);
+    const file = folder ? null : this.databaseAt(path);
     if (!folder && !file) return;
     if (folder) this.here.set(folder);
-    this.picking = '';
-    this.file.set(file ?? '');
-    this.sqlite.set(file ? this.databaseAt(path) : null);
-    this.menuOf.set(folder?.name ?? path.slice(path.lastIndexOf('/') + 1));
+    this.file.set(file);
     this.point.set(point);
     this.menu.set(true);
-  }
-  protected choose(what: string): void {
-    const sqlite = this.sqlite();
-    if (what === 'paste') this.paste.emit(this.file());
-    else if (what === 'database' && sqlite) this.database.emit(sqlite);
-    else this.openHere();
   }
   protected openHere(): void {
     const here = this.here();
     if (here) this.terminal.emit({ place: here.place, path: here.path });
   }
-  /** Once the menu is closed a press on the same row must count again. */
-  protected menuTurns(open: boolean): void {
-    this.menu.set(open);
-    if (!open) this.marked.set(this.picked());
-  }
   protected pick(path: string): void {
-    this.marked.set(path);
     const at = this.at(path);
-    // Asking for a row's menu selects it first, a folder's too.
+    // Asking for a row's menu selects it, a folder's too.
     if (!at?.path || path.endsWith('/') || this.entryAt(path)?.kind === 'folder') return;
-    this.picking = path;
-    queueMicrotask(() => {
-      if (this.picking === path) this.open.emit(at);
-    });
+    this.open.emit(at);
   }
 }
 
