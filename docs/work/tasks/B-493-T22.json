@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-493-T22",
+  "parent": "B-493",
+  "title": "Owner: review docs/decisions/coding-jobs.md",
+  "goal": "Owner: review docs/decisions/coding-jobs.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/coding-jobs.md, written by B-493-T14 on branch coding/b-493-t14-3d91e539, and answers ok, changes or no in chat; the answer and its date go in B-493's Notes."
+  ],
+  "dependsOn": [
+    "B-493-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/decisions/coding-jobs.md"
+}
