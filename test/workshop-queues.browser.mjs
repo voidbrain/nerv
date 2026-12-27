@@ -166,6 +166,8 @@ test(
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
           await until(`document.querySelectorAll('[data-testid="wg-queue"]').length === 2`, 30000);
+          // The page takes NERV's language from a read of its own, which can end after the cards are drawn.
+          await until(`document.documentElement.lang === 'it'`, 10000);
           assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Q-02');
           assert.match(
             await evaluate(`document.querySelector('[data-testid="wg-filter-queue"]').parentElement.textContent`),
