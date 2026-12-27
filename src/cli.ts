@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
@@ -937,6 +938,11 @@ try {
             databases: {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),
+            },
+            // F-174-T16: git in the projects and their worktrees; never in an install.
+            git: {
+              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
+              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
             },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
