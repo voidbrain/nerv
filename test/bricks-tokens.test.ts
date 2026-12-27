@@ -22,7 +22,7 @@ function colourTokens(): { semantic: Set<string>; all: Set<string> } {
   const semantic = new Set(declared(base).flatMap(([n, v]) => (COLOUR.test(v) || v.includes('--bx-hue') ? [n] : [])));
   const all = new Set([...semantic, '--bx-brand-bg', '--bx-brand-fg']);
   const parts = declared(bare(readFileSync(BRICKS + 'tokens.css', 'utf8')));
-  for (let before = 0; before !== all.size; ) {
+  for (let before = 0; before !== all.size;) {
     before = all.size;
     for (const [n, v] of parts)
       if (COLOUR.test(v) || [...v.matchAll(/var\((--bx-[\w-]+)/g)].some((m) => all.has(m[1]!))) all.add(n);

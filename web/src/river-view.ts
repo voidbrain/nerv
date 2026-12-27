@@ -573,26 +573,6 @@ interface ServedBatch extends ServedLane {
     .rv-tools {
       font-size: 0.85rem;
       color: var(--text);
-      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
-         Bricks resolve its component tokens (the plan's selects) from these instead of its light base. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      /* The arrows of the landing board and the areas' colours, on the workspace's series tokens. */
-      --bx-series-blue: var(--blue);
-      --bx-series-green: var(--green);
-      --bx-series-orange: var(--orange);
-      --bx-series-violet: var(--eva01);
     }
     @media (min-width: 900px) {
       /* 320 px, as drawn, and 2 px less between: at 1440 px the River keeps four queues with every line on. */
@@ -647,13 +627,10 @@ interface ServedBatch extends ServedLane {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* The column's four Bricks cards on the workspace tokens; Run, Planned and Unplanned are quiet cards. */
+    /* The column's four Bricks cards; Run, Planned and Unplanned are quiet cards. */
     .rv-plan {
-      --bx-card-bg: var(--panel);
-      --bx-card-border: var(--border);
       --bx-card-padding: var(--bx-space-3);
       --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
-      --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
       /* The mock draws these titles a step larger than a quiet card's 12 px. */
       --bx-card-title-size: var(--bx-font-size-md);
@@ -875,7 +852,6 @@ interface ServedBatch extends ServedLane {
     @media (max-width: 899px) {
       .rv-tools {
         --bx-toolbar-gap: var(--bx-space-1);
-        --bx-toolbar-separator: transparent;
       }
       .rv-tools bx-toolbar,
       .rv-tools bx-toolbar-group {

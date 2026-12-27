@@ -59,19 +59,6 @@ const EVERY_MS = 15_000;
   styles: `
     :host {
       display: contents;
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-surface-raised: var(--panel2);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
     }
     .head {
       display: flex;

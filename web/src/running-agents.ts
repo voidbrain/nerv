@@ -67,9 +67,6 @@ const EVERY_MS = 30_000;
       font-size: 12px;
       min-width: 0;
       overflow-wrap: anywhere;
-      --bx-text: var(--bar-fg, var(--text));
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
     }
     /* On its own ground, so it reads on Eva's band too. */
     .stuck {

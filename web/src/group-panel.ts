@@ -59,19 +59,6 @@ import { workingShort } from './working-words.ts';
       display: grid;
       grid-template-rows: minmax(0, 1fr) auto;
       min-block-size: 0;
-      /* bx-group-panel reads the Bricks tokens: map them to the workspace's, as the river does. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
     }
     .gp-panel {
       min-block-size: 0;

@@ -42,11 +42,6 @@ const EVERY_MS = 30_000;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      --bx-text: var(--bar-fg, var(--text));
-      --bx-text-muted: var(--bar-fg, var(--text));
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-surface-raised: var(--panel2);
     }
     .said {
       font-size: 12px;

@@ -278,23 +278,6 @@ const AGAIN_MS = 3000;
   `,
   styles: `
     :host {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-info: var(--accent);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-disclosure-fg: var(--text);
       --bx-log-max-height: 360px;
       display: block;
       container-type: inline-size;

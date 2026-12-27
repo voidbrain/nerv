@@ -42,7 +42,6 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
       height: 100%;
       min-height: 0;
       background: var(--panel);
-      --bx-listbox-active: var(--accent);
     }
     .tree {
       flex: 1;
