@@ -321,7 +321,7 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
   it('waits while the repository is at its limit of open PRs, has too many drafts, or gh does not answer', async () => {
     const w = world();
     const many = (n: number, isDraft = false) =>
-      Array.from({ length: n }, (_, i) => ({ number: i + 1, isDraft, headRefName: `coding/x-${i}` }));
+      Array.from({ length: n }, (_, i) => ({ number: i + 21, isDraft, headRefName: `coding/x-${i}` }));
     w.prs.push(...many(10));
     w.finish({ [A]: 7 });
     await w.pass();
