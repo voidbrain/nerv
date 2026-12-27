@@ -137,6 +137,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             };
             await subPage('Page.enable');
             await subPage('Runtime.enable');
+            // It is not in front here; without this its keys go nowhere.
+            await subPage('Emulation.setFocusEmulationEnabled', { enabled: true });
             await subPage('Emulation.setEmulatedMedia', {
               features: [{ name: 'prefers-color-scheme', value: 'dark' }],
             });

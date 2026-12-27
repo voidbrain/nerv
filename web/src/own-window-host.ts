@@ -17,6 +17,9 @@ import { Session } from './session.ts';
 
 /** How long Bring back waits for the own window's gone notice before restoring the place by itself. */
 const BRING_BACK_WAIT_MS = 150;
+/** How long a window that said gone, but is still there, may take to load again, and how often to look. */
+const RELOAD_WAIT_MS = 5000;
+const RELOAD_LOOK_MS = 100;
 /** Backup poll for popups closed by the OS without firing pagehide; runs only while this tab holds open popups. */
 const CLOSED_POLL_MS = 1000;
 
@@ -163,11 +166,10 @@ export class OwnWindowHost {
       this.handoff.revokeWindow(message.id);
       this.state.update((s) => applyChannelToPage(s, message));
     } else if (message.kind === 'gone') {
-      this.cancelReturn(message.id);
-      const ref = this.refs.get(message.id);
-      if (ref && !ref.closed) ref.close();
-      this.dropRef(message.id);
-      this.state.update((s) => applyChannelToPage(s, message));
+      // Bring back's own wait closes the window and restores the place.
+      if (this.returning.has(message.id)) return;
+      if (this.refs.has(message.id)) this.awaitReload(message.id);
+      else this.state.update((s) => applyChannelToPage(s, message));
     } else if (message.kind === 'stay') {
       this.cancelReturn(message.id);
       this.state.update((s) => applyChannelToPage(s, message));
@@ -177,6 +179,19 @@ export class OwnWindowHost {
       this.state.update((s) => applyChannelToPage(s, message));
       this.closedWindow.set({ id: message.id, seq: ++this.closedSeq });
     }
+  }
+
+  /** A window that says gone may only be loading again: its place comes back when it is closed or stays silent. */
+  private awaitReload(id: string): void {
+    const until = Date.now() + RELOAD_WAIT_MS;
+    const look = () => {
+      if (this.refs.get(id)?.closed !== false) {
+        this.dropRef(id);
+        this.finishReturn(id);
+      } else if (Date.now() >= until) this.finishReturn(id);
+      else this.returning.set(id, setTimeout(look, RELOAD_LOOK_MS));
+    };
+    this.returning.set(id, setTimeout(look, RELOAD_LOOK_MS));
   }
 
   private onLocalSignOut(): void {
