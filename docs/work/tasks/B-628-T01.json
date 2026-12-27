@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-628-T01",
+  "parent": "B-628",
+  "title": "A failed worktree sweep says why, in the log and in the queues' disk notice",
+  "goal": "A failed worktree sweep says why, in the log and in the queues' disk notice",
+  "status": "implemented",
+  "acceptance": [
+    "The service log line and the queues' disk notice name the exit code, the signal or the error of a failed sweep, in English and Italian, with no path outside the project folders and no secret."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/disk-guard.ts",
+    "src/queue-sweeps.ts",
+    "src/queue-supervisor.ts",
+    "test/worktree-sweep-why.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

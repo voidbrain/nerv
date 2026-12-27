@@ -2,9 +2,10 @@
  * B-440-T01: the two real calls behind the queue supervisor's disk guard: the free space of a volume and the worktree
  * sweep of a coding repository (the repository's own tools/worktree-sweep.mjs, with --apply).
  */
-import { execFile } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, statfsSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFile, type ExecFileException } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, realpathSync, statfsSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { redactOutput } from './coding-job-output.ts';
 import { databasePath } from './config.ts';
 
 /** GB of free space (available to this user) on the volume that holds `path`. */
@@ -41,7 +42,48 @@ export function shortOfSpace(home: string, source: string, free = () => freeGB(s
   }
 }
 
-/** Runs `node tools/worktree-sweep.mjs --apply` in the repository; a repository without the tool is left alone. */
+const SWEEP_MINUTES = 30;
+const MAX_WHY = 200;
+const ELSEWHERE = 'another folder';
+
+/** What `text` says without a secret, a sign-in in an address, and without a path outside the repository's folder and its worktrees. */
+function withoutPaths(text: string, localPath: string): string {
+  let out = redactOutput(text)
+    .replaceAll('file://', '')
+    .replace(/\/\/[^/\s@]+@/g, '//');
+  // A JavaScript error writes a Windows path with each backslash doubled.
+  for (const root of new Set([localPath, realpathSync(localPath)].flatMap((p) => [p, p.replaceAll('\\', '\\\\')])))
+    for (const after of ['.worktrees', '/', '\\']) out = out.replaceAll(root + after, basename(localPath) + after);
+  return (
+    out
+      .replace(/(['"`])(?:\/|[A-Za-z]:[\\/]).*?\1/g, `$1${ELSEWHERE}$1`)
+      // Without quotes nothing says where a path with spaces ends.
+      .replace(/(?<![\w.:/\\-])(?:\/|[A-Za-z]:[\\/])\S.*$/, ELSEWHERE)
+  );
+}
+
+/** B-628: why a sweep failed: how it ended, and the error it wrote (a trace ends with lines that say nothing). */
+function sweepFailure(error: ExecFileException, stderr: string, localPath: string): string {
+  const lines = stderr.split('\n').map((l) => l.trim());
+  const line =
+    lines.findLast((l) => /^\w*Error(?: \[\w+\])?: /.test(l)) ??
+    lines.findLast((l) => l && !/^Node\.js v\d/.test(l)) ??
+    '';
+  const end = error.killed
+    ? `stopped after ${SWEEP_MINUTES} minutes`
+    : error.signal
+      ? `ended by ${error.signal}`
+      : typeof error.code === 'number'
+        ? `exit code ${error.code}`
+        : `not run (${error.code})`;
+  const said = withoutPaths(line, localPath);
+  return end + (said && `: ${said.length > MAX_WHY ? `${said.slice(0, MAX_WHY - 1)}…` : said}`);
+}
+
+/**
+ * Runs `node tools/worktree-sweep.mjs --apply` in the repository; a repository without the tool is left alone. A sweep
+ * that fails rejects with why.
+ */
 export function sweepRepo(localPath: string): Promise<void> {
   const tool = join(localPath, 'tools', 'worktree-sweep.mjs');
   if (!existsSync(tool)) return Promise.resolve();
@@ -49,8 +91,8 @@ export function sweepRepo(localPath: string): Promise<void> {
     execFile(
       process.execPath,
       [tool, '--apply'],
-      { cwd: localPath, timeout: 30 * 60_000, maxBuffer: 16 * 1024 * 1024 },
-      (error) => (error ? reject(error) : resolve()),
+      { cwd: localPath, timeout: SWEEP_MINUTES * 60_000, maxBuffer: 16 * 1024 * 1024 },
+      (error, _stdout, stderr) => (error ? reject(new Error(sweepFailure(error, stderr, localPath))) : resolve()),
     );
   });
 }

@@ -62,6 +62,7 @@ import {
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
@@ -568,8 +569,7 @@ export class QueueSupervisor {
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
   private diskStill: number | null = null;
   private diskStillSaid = false;
-  /** B-440-T01: the repositories a sweep is running in now, with that sweep. */
-  private readonly sweeping = new Map<string, Promise<void>>();
+  private readonly sweeps: Sweeps;
   /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
   private diskSpell = 0;
   /** B-482 review of #2169: when the owner last got the late sweep's digest (this service run). */
@@ -584,6 +584,7 @@ export class QueueSupervisor {
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
     this.weeks = new WeekNotices(deps.db);
+    this.sweeps = new Sweeps({ repos: () => deps.repos(), sweep: deps.sweep });
   }
 
   /** F-272-T05: a subscription's week at 80%: one ordinary notice, held in quiet hours, said again if the inbox refused it. */
@@ -752,7 +753,7 @@ export class QueueSupervisor {
       // B-440-T01: a batch whose steps are all done frees its worktrees' installs, once.
       if (!running && !b.steps.some((s) => s.state === 'open') && this.sweptBatch.get(queue) !== b.batch) {
         this.sweptBatch.set(queue, b.batch);
-        this.sweepAll();
+        this.sweeps.all();
       }
       // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
       if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count, graph);
@@ -795,7 +796,7 @@ export class QueueSupervisor {
       }
       // B-440-T01: a low disk starts nothing new (a running job finishes).
       if (lowGB !== null) {
-        st.wait = this.words.disk(lowGB.toFixed(1));
+        st.wait = this.words.disk(lowGB.toFixed(1)) + this.sweeps.why(this.deps.language());
         st.causes = ['disk'];
         continue;
       }
@@ -1246,7 +1247,8 @@ export class QueueSupervisor {
       const spell = ++this.diskSpell;
       // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
       // Review of #2024: a sweep still running from an earlier spell is waited for, and only this spell's line is said.
-      void this.sweepAll()
+      void this.sweeps
+        .all()
         .then(() => {
           if (spell !== this.diskSpell) return;
           const after = this.deps.freeGB?.();
@@ -1270,7 +1272,8 @@ export class QueueSupervisor {
         // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
         if (still) {
           this.diskStillSaid = true;
-          this.say(this.words.diskStill(free.toFixed(1)), 'important', () => (this.diskStillSaid = false));
+          const why = this.sweeps.sentences(this.deps.language());
+          this.say(this.words.diskStill(free.toFixed(1)) + why, 'important', () => (this.diskStillSaid = false));
         } else this.say(this.words.diskCard(free.toFixed(1)), 'info', () => (this.diskSaid = false));
       }
     }
@@ -1293,7 +1296,7 @@ export class QueueSupervisor {
     if (this.nightlyDay === undefined) this.nightlyDay = due ? day : '';
     else if (due && this.nightlyDay !== day) {
       this.nightlyDay = day;
-      this.sweepAll();
+      this.sweeps.all();
     }
   }
 
@@ -1441,29 +1444,6 @@ export class QueueSupervisor {
           `Lander start for ${wait.repo} failed: ${error instanceof Error ? error.message : String(error)}`,
         ),
       );
-  }
-
-  /**
-   * B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). Review of #2024:
-   * a repository already being swept is not swept again, and the promise waits for that sweep too.
-   */
-  private sweepAll(): Promise<void> {
-    const sweep = this.deps.sweep;
-    if (!sweep) return Promise.resolve();
-    const all: Promise<void>[] = [];
-    for (const repo of this.deps.repos()) {
-      const running = this.sweeping.get(repo);
-      if (running) {
-        all.push(running);
-        continue;
-      }
-      const run = sweep(repo)
-        .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
-        .finally(() => this.sweeping.delete(repo));
-      this.sweeping.set(repo, run);
-      all.push(run);
-    }
-    return Promise.all(all).then(() => undefined);
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
