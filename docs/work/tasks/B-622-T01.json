@@ -4,9 +4,10 @@
   "parent": "B-622",
   "title": "A paused or stopped queue completes its finished steps and closes a batch with none left",
   "goal": "A paused or stopped queue completes its finished steps and closes a batch with none left",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Failing tests first (test/queue-old-batch.test.ts): a paused and a stopped queue mark the steps finished outside them done and close the batch, freeze and start nothing; with work left only the finished ones are marked, and Resume starts the rest; an open PR on a finished step still holds it"
+    "Failing tests first (test/queue-old-batch.test.ts): a paused and a stopped queue mark the steps finished outside them done and close the batch, freeze and start nothing; with work left only the finished ones are marked, and Resume starts the rest; an open PR on a finished step still holds it",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/queue-old-batch.test.ts passes: a paused and a stopped queue complete the finished steps and close the batch, start nothing, wait for Resume while a step is left, and an open PR still holds a finished step."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,8 +35,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",

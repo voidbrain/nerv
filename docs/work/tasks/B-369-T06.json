@@ -4,11 +4,12 @@
   "parent": "B-369",
   "title": "The River fixture runs its queue commands in one process",
   "goal": "River browser tests do not pay for five starts of the CLI each",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Every command still goes through src/cli.ts, and one test starts the real CLI for each command and finds the same batches",
     "On three files, before and after, at least a third of the starts' time is saved; no test, language or assertion is dropped",
-    "2026-12-27, implemented: one process loads src/cli.ts anew for each of the five commands every fixture has. A test's extra batches keep a start each: with three or more of them in the same list (an argument over about 1,000 characters) the process was killed at once on the owner's Mac, by what is not known. Measured on the Mac at load 31 to 45, before and after: workshop-river-carried 15.3 to 7.4 s, -tabs 33.3 to 14.2 s, -panels 32.8 to 16.7 s; together 81.4 to 38.2 s, and 66 to 25 s of processor time. The five starts alone, five times each way: median 5.6 to 0.9 s. Estimated for CI, with about 90 such tests: 4 to 5 runner minutes less for each full run. Still to see: the groups' times in CI"
+    "2026-12-27, implemented: one process loads src/cli.ts anew for each of the five commands every fixture has. A test's extra batches keep a start each: with three or more of them in the same list (an argument over about 1,000 characters) the process was killed at once on the owner's Mac, by what is not known. Measured on the Mac at load 31 to 45, before and after: workshop-river-carried 15.3 to 7.4 s, -tabs 33.3 to 14.2 s, -panels 32.8 to 16.7 s; together 81.4 to 38.2 s, and 66 to 25 s of processor time. The five starts alone, five times each way: median 5.6 to 0.9 s. Estimated for CI, with about 90 such tests: 4 to 5 runner minutes less for each full run. Still to see: the groups' times in CI",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/queue-commands.test.mjs passes: the five commands go through src/cli.ts in one process and leave the same batches as five starts of the real CLI. In 18 full CI runs with it the browser groups' steps take 2592 s together (median), 2735 s in the 39 before; the four new groups of B-369-T05 are in those runs too."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

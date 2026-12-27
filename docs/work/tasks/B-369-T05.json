@@ -8,7 +8,8 @@
   "acceptance": [
     "By each file's times in nine CI runs, no group passes 110 s in the slowest of them; the limit stays and every test still runs once",
     "The slowest browser file does not wait 32 s for a timer in each language",
-    "2026-12-27, implemented: 28 files moved and four more groups (AA to AD) in the same three jobs. Group F had passed the 150 s limit on #2799 (154.5 s), E took 142 s and U 133 s on others. Planned on the slowest of nine CI runs of 2026-12-27, the fullest group takes 107 s. Still to see: the groups' times in CI"
+    "2026-12-27, implemented: 28 files moved and four more groups (AA to AD) in the same three jobs. Group F had passed the 150 s limit on #2799 (154.5 s), E took 142 s and U 133 s on others. Planned on the slowest of nine CI runs of 2026-12-27, the fullest group takes 107 s. Still to see: the groups' times in CI",
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: the goal is not met yet. In 18 full CI runs with the new groups nine passed 110 s at least once: G up to 131 s, I 124, E 120, C 119, J 115, L 114, D and X 112, A 111. All stay under the 150 s limit."
   ],
   "dependsOn": [],
   "resources": [

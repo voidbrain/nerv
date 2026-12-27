@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 149 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 154 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -21927,6 +21927,186 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-23 |
 | Verification | Pending |
 | Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-528
+
+**The River lists every past batch under Not in a train while the trains are not read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | Live check of F-181-T59, 2026-12-22 at main c71adde12: until /api/landing-zone answers, the River puts every past batch under "Not in a train", which is false. The first read after a service restart took longer than 9 s, a cached one 2.5 s. Cause, confirmed in the code: web/src/river-view.ts starts its landing list empty and leaves it empty when the read fails, so riverPast cannot tell "no trains" from "not read". B-511 (a step without its PR) is another cause. |
+| **Reproduce** | Open the Workshop's Batch river with /api/landing-zone delayed, or failing: every past batch is under "Not in a train". |
+| **Check** | A failing browser test first: with the read pending the past says the trains are being read, with the read failed it says they could not be read, and "Not in a train" shows only after an answer; en and it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-22: opened; first step B-528-T01. 2026-12-27: B-528-T01 implemented on branch coding/b-528-t01-fafc3d7f, 0 h left. The River keeps whether the trains were read (pending, read, failed) and passes it as Bricks' `pastLoose` label: "Reading the trains…", "The trains could not be read", and "Not in a train" only after an answer (en, it). The browser test is test/workshop-river-past-unread.browser.mjs, committed first; browser tests run in CI only, so it has not run here.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Test: test/workshop-river-past-unread.browser.mjs |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-529
+
+**A River band's note says the same wait twice**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | Live check of F-181-T59, 2026-12-22 at main c71adde12: the note of Q-03·31 read "waits for you to reconcile (nerv eva reconcile) · waits for you to reconcile (nerv eva reconcile)". Suspected cause, not confirmed: web/src/river-view.ts note() joins the queue health's wait (queueHealthWait) and the batch note, and the queue supervisor writes the same words in both. |
+| **Reproduce** | A running batch whose queue health wait and batch note carry the same words (a job left uncertain, so the queue waits for nerv eva reconcile): read the note line under the band's head. |
+| **Check** | A failing test first with equal health wait and batch note: the band says it once; two different texts both stay. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-22: opened; first step B-529-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Test: test/river-note-once.test.ts |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-533
+
+**No check refuses a printer serial number or a home-network address in public files**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | AGENTS.md (Privacy) forbids personal data in Git and asks for invented test data, but nothing checks device details: an error message copied into a record can carry a printer's serial number or its address on the home network. A record was corrected on 2026-12-22. |
+| **Reproduce** | Write a line with a printer serial number or a private LAN address in a file under docs/ and run npm run check:fast: it passes. |
+| **Check** | The pull request checks refuse a printer serial number and a private LAN address in docs/ and test/, name the file and line without printing the value, and accept invented examples. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-22: opened; first step B-533-T01. 2026-12-26: B-533-T01 implemented on branch coding/b-533-t01-0ef15fde. Test: test/check-device-details.test.mjs.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Test: test/check-device-details.test.mjs |
+| Reviewed | 2026-12-26 |
+
+</details>
+
+---
+
+### B-622
+
+**A paused or stopped queue never completes the steps already finished, so it keeps them open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | Queue 5 was paused on 2026-12-23 with two open steps that were finished elsewhere (one closed, one implemented). The pass that completes such steps (B-602-T02) runs only for a queue that is not paused or stopped, so the batch stayed open and held them. Owner 2026-12-26: "when i pause a queue it should complete or handover the finished step". |
+| **Reproduce** | Freeze a batch, finish its steps outside the queue, pause the queue: the steps stay open at every pass. |
+| **Check** | Failing tests first (test/queue-old-batch.test.ts): a paused and a stopped queue mark the steps finished outside them done and close the batch, freeze and start nothing; with work left only the finished ones are marked, and Resume starts the rest; an open PR on a finished step still holds it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-26: opened; first step B-622-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | Test: test/queue-old-batch.test.ts |
+| Reviewed | 2026-12-26 |
+
+</details>
+
+---
+
+### B-612
+
+**A lower number of queues hides a queue that still has a running job or holds steps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | The owner (2026-12-24): a change must not leave queues that are hidden but still there. When he lowers the number of queues, the River draws no column for a queue above it, while that queue still has its running job and its batch, whose open steps no other queue may take. |
+| **Reproduce** | Two queues on Claude, the second with a batch of two steps. Save one queue while the second one's job runs. |
+| **Check** | `test/b612-hidden-queue.test.ts` passes: a queue above the number stays on the River while it has something. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-24: opened; first step B-612-T01. Tried with a test: a lower number ends the queue's approval, its running job goes on to its end, and the queue starts nothing more. Read in the code: its saved run, a waiting start card of its own and its Go on anyway end too, and a higher number later needs a Save before it starts anything. F-273-T07 has the same rule for the usage levels, F-185-T43 for a queue the owner removes. 2026-12-24: a job of such a queue stopped by the usage limit is recorded for one resume that does not look at the number of queues. Tried: today NERV refuses that resume for every coding job, because the job's worktree is not on its branch (HEAD is detached since B-392) and the resume checks the branch. Once that is repaired, the resume must not run for a queue above the number (F-268-T13 is the same for a queue past its end). 2026-12-24: B-612-T01 built: such a queue keeps its lane, with the reason, until no step of its batch is open. Removing what is left is B-612-T02. The review of #2645 found a stopped queue and one whose PRs still land hidden, and the later queue under a second name: built in the same step. The Queues section is B-612-T03, the Timeline B-612-T04.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Test: test/b612-hidden-queue.test.ts, test/queue-runs.test.ts, test/queue-controls.test.ts |
+| Reviewed | 2026-12-24 |
 
 </details>
 

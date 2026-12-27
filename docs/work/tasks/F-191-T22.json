@@ -4,12 +4,13 @@
   "parent": "F-191",
   "title": "Automatic landing also counts time-outs and failed starts as tries",
   "goal": "A PR that automatic landing cannot land is asked for three times at most, whatever ended the runs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Read in #2758 at e0a77c5c2: triedOut (src/queue-land.ts) counts only rows with an exit code. A run stopped at its time limit (6 h) and a lander that could not start end through Lander.fail (src/lander.ts), which writes none, so automatic landing asks for the same head again at its next pass, every 5 minutes, without end",
     "A failing test first: three runs of one head that ended by time limit, by a failed start, or by a mix with exit codes are three tries, and the next pass asks for nothing. A row that waited because another lander holds the repository (exit 10) is not a try. A new head starts at zero",
     "The owner's own Land still works after the three tries",
-    "2026-12-27, implemented: a run over the time limit has code 124, one that could not start 127, one ended by a signal 137, and each is a try; a wait for another lander (exit 10) and a PR kept out before a run are not. A new head starts at zero and Land still works (test/auto-land-tries.test.ts)"
+    "2026-12-27, implemented: a run over the time limit has code 124, one that could not start 127, one ended by a signal 137, and each is a try; a wait for another lander (exit 10) and a PR kept out before a run are not. A new head starts at zero and Land still works (test/auto-land-tries.test.ts)",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/auto-land-tries.test.ts passes: three runs ended by the time limit, a failed start, a signal or an exit code are three tries; a wait for another lander is none; a new head starts at zero and Land still works."
   ],
   "dependsOn": [
     "F-191-T11"
@@ -30,7 +31,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Reviewed 2026-12-27 after implementing; was 0.5 h agent. Not a measurement.",
+    "basis": "Reviewed 2026-12-27 after implementing; was 0.5 h agent. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
