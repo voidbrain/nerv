@@ -2516,10 +2516,11 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
+    /* In the strip under a card's words, beside its buttons; on a list row, on its top edge between two rows (B-634). */
     .wg-role {
       position: absolute;
-      top: -8px;
-      right: 8px;
+      bottom: 6px;
+      left: 8px;
       z-index: 2;
       padding: 0 6px;
       border-radius: 9px;
@@ -2528,6 +2529,10 @@ function readRiverLines(): boolean {
       color: var(--text);
       font-size: 11px;
       font-weight: 700;
+    }
+    .wg-row .wg-role {
+      inset: -6px 8px auto auto;
+      line-height: 12px;
     }
     .wg-tree-card .wg-role {
       position: static;

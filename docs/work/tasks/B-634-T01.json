@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-634-T01",
+  "parent": "B-634",
+  "title": "The tags stand where a card has no words",
+  "goal": "The tags stand where a card has no words",
+  "status": "implemented",
+  "acceptance": [
+    "In the Graph, Kanban and List, at 1440 and 390 px, a tag covers no word of any card and shows whole, also under a card that stands close above it",
+    "2026-12-27, implemented: on a card the tag stands in the strip under the words, beside the buttons; on a list row on its top edge, lower and smaller. The check failed first (test/workshop-highlight.browser.mjs)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-highlight.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
