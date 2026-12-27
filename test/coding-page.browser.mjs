@@ -222,7 +222,6 @@ test('F-276-T01: an outside agent without a step is listed by its name', { timeo
   const agents = store.outsideAgents();
   agents.start(null, 'reads the logs', null, undefined, 'Reader');
   agents.start('beta:F-002-T01', 'reviews the plan', 7, undefined, 'Reviewer');
-  Object.assign(store, { codingJobList: async () => agents.running() });
   const token = 'k'.repeat(32);
   const server = makeServer(store, token, { webRoot: resolve('dist/web/browser'), language: 'en', timeZone: 'UTC' });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
