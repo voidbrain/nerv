@@ -535,7 +535,7 @@ process.on('message', (value: unknown) => {
         );
       case 'sorties.finish': {
         const id = params.sortieId as string;
-        if (params.reply)
+        if (params.reply && store.sortie(id)?.status !== 'revoked')
           store.ledger.reply(
             id,
             params.reply as string,

@@ -1,3 +1,5 @@
+import { toolDocs } from './executors.ts';
+import type { ProcessClient } from './process-client.ts';
 import type { ChatReply } from './runtime-api.ts';
 import type { WatchWork } from './watch.ts';
 
@@ -58,6 +60,23 @@ export async function openedFor(
   return stoppedReply(stop, sortieId);
 }
 
+/** B-542: the reason recorded when an action was sent and its answer never came; the repeat check matches it. */
+export const GATE_UNKNOWN =
+  'No answer came back: this action may have run. Do not propose it again; tell the owner it may be done and to check.';
+
+/** F-130-T50: what a stopped request says in place of an answer: a stop undoes nothing, so what it did is named. */
+function stoppedText(steps: ChatReply['steps']): string {
+  const named = (which: (step: ChatReply['steps'][number]) => boolean) =>
+    [...new Set(steps.filter(which).flatMap((s) => (s.tool ? [s.tool] : [])))]
+      .filter((tool) => toolDocs.find((d) => d.name === tool)?.effect !== 'read')
+      .join(', ');
+  const ran = named((s) => s.outcome === 'grant' && !s.error);
+  const maybe = named((s) => s.reason === GATE_UNKNOWN);
+  return ['Stopped before it was answered.', ran && `Already ran: ${ran}.`, maybe && `May have run: ${maybe}.`]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /** The end of a request whose sortie was speared by who stopped it; undefined while it goes on. */
 export const stoppedReply = (
   stop: ChatStop | undefined,
@@ -65,4 +84,15 @@ export const stoppedReply = (
   steps: ChatReply['steps'] = [],
   waiting: ChatReply['waiting'] = [],
 ): ChatReply | undefined =>
-  stop?.signal.aborted ? { sortieId, error: 'Stopped before it was answered.', steps, waiting } : undefined;
+  stop?.signal.aborted ? { sortieId, error: stoppedText(steps), steps, waiting } : undefined;
+
+/** F-130-T50: the same for a stop from anywhere: the dashboard, Telegram, or the command line in its own process. */
+export async function spearedReply(
+  nervous: Pick<ProcessClient, 'call'>,
+  sortieId: string,
+  steps: ChatReply['steps'] = [],
+  waiting: ChatReply['waiting'] = [],
+): Promise<ChatReply | undefined> {
+  const now = (await nervous.call('sorties.get', { id: sortieId }).catch(() => null)) as { status?: string } | null;
+  return now?.status === 'revoked' ? { sortieId, error: stoppedText(steps), steps, waiting } : undefined;
+}
