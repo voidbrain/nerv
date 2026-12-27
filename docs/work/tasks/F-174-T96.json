@@ -4,9 +4,10 @@
   "parent": "F-174",
   "title": "Coding page: Back still knows the earlier page after Go on editing",
   "goal": "Coding page: Back still knows the earlier page after Go on editing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The coordinator, 2026-12-27, from the review of F-174-T94 (#2899): after the browser's Back and Go on editing, the entry of the earlier page became /coding, so the next Back skipped that page. Now Back and Forward keep every page they knew. No other page's Back or Forward changes. Failing test first in test/file-editor.browser.mjs; test/page-history.browser.mjs walks the other pages and passes before and after."
+    "The coordinator, 2026-12-27, from the review of F-174-T94 (#2899): after the browser's Back and Go on editing, the entry of the earlier page became /coding, so the next Back skipped that page. Now Back and Forward keep every page they knew. No other page's Back or Forward changes. Failing test first in test/file-editor.browser.mjs; test/page-history.browser.mjs walks the other pages and passes before and after.",
+    "2026-12-27, built on top of #2899: the router's canceledNavigationResolution is 'computed' (web/src/app.ts), so a refused Back goes forward again and writes over nothing. test/file-editor.browser.mjs failed first at the next Back, in both languages, and passes. test/page-history.browser.mjs (links, a filter in the address, a reload, a fresh load, an unknown address, two Forwards at once) passes with and without the change; the jobs list, Misato and voice tests, which also go Back, pass with it. The Coding page is the only one that can refuse to be left"
   ],
   "dependsOn": [
     "F-174-T94"
@@ -14,7 +15,8 @@
   "resources": [
     "web/src/app.ts",
     "test/file-editor.browser.mjs",
-    "test/page-history.browser.mjs"
+    "test/page-history.browser.mjs",
+    "evals/suite.json"
   ],
   "capabilities": [
     "bounded-edit"
