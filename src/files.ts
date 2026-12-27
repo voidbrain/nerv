@@ -15,6 +15,7 @@ import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import type { FileListing, FilePlace, FileRead } from './files-view.ts';
+import { isRemote, type RemoteFiles } from './remote-files.ts';
 
 export interface FileRoots {
   home: string;
@@ -47,6 +48,13 @@ const WHY = {
   hidden: [403, 'This file has secrets hidden, so it is not edited here.'],
   changed: [409, 'The file changed on disk since it was opened.'],
   'too-big': [413, 'This is too long to save here.'],
+  // F-174-T26, on another computer. Not 502 or 504: the page takes those for NERV itself being away.
+  'link': [409, 'This is a link: NERV follows none on another computer.'],
+  'listing': [409, 'A name in this folder there is not plain, so NERV opens no file in it.'],
+  'host-key': [503, 'The key of that computer is not trusted: open a terminal on it to see how to check it.'],
+  'host-sign-in': [503, 'That computer did not take your sign-in.'],
+  'host-unread': [503, 'That computer does not let this be read.'],
+  'host-silent': [503, 'That computer does not answer.'],
 } as const;
 
 export class FilesRefused extends Error {
@@ -66,7 +74,7 @@ const refusal = (e: unknown): FilesRefused => {
 };
 
 /** The disks here do not tell capitals apart, so no comparison does. */
-const inside = (path: string, folder: string): boolean =>
+export const inside = (path: string, folder: string): boolean =>
   (path + sep).toLowerCase().startsWith((folder + sep).toLowerCase());
 const names = (path: string, folder: string): string[] =>
   relative(folder.toLowerCase(), path.toLowerCase()).split(sep).filter(Boolean);
@@ -183,6 +191,16 @@ async function resolved(
   return { path: found, k };
 }
 
+/** F-174-T66: the real path of a folder the tree may show, for a terminal to open in. */
+export async function locate(roots: FileRoots, asked: Asked): Promise<string> {
+  const { path } = await resolved(roots, asked, 'folder');
+  if (!(await stat(path)).isDirectory()) throw new FilesRefused('gone');
+  return path;
+}
+
+/** Names as a person counts them. */
+export const byName = new Intl.Collator('en', { numeric: true }).compare;
+
 /** One folder's entries, folders first. What is not shown is left out. */
 export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
   const { path, k } = await resolved(roots, asked, 'folder');
@@ -208,8 +226,7 @@ export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileLi
     const kind = kinds[i]?.isDirectory() ? ('folder' as const) : kinds[i]?.isFile() ? ('file' as const) : undefined;
     return kind && !(kind === 'file' && holdsKeys(name)) ? [{ name, kind }] : [];
   });
-  const order = new Intl.Collator('en', { numeric: true });
-  entries.sort((a, b) => (a.kind === b.kind ? order.compare(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
+  entries.sort((a, b) => (a.kind === b.kind ? byName(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
   return { entries, more };
 }
 
@@ -331,7 +348,8 @@ export async function writeShownFile(
   }
 }
 
-function readable(bytes: Buffer): string | undefined {
+/** The text of a file; undefined when it is none. */
+export function readable(bytes: Buffer): string | undefined {
   if (bytes.includes(0)) return undefined;
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -355,9 +373,12 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
+/** `folder` asks only where it is (`locate`). */
+type Look = 'list' | 'read' | 'folder' | 'write';
+
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
-  what: 'list' | 'read' | 'write',
+  what: Look,
   roots: FileRoots,
   input: Record<string, unknown>,
   { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
@@ -419,19 +440,23 @@ export async function handleFilesRoute(
   may: () => boolean,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
+  remote?: RemoteFiles,
 ): Promise<void> {
   const input = async () => {
     const value = await readBody(req);
     if (!may()) throw new FilesRefused('off');
     return value;
   };
+  const look = async (what: 'list' | 'read') => {
+    const value = await input();
+    return remote && isRemote(value.place) ? remote.look(what, value) : filesApart(what, roots, value);
+  };
   try {
     if (!may()) throw new FilesRefused('off');
-    if (path === '/api/files' && req.method === 'GET') reply(200, { places: filePlaces(roots) });
-    else if (path === '/api/files/list' && req.method === 'POST')
-      reply(200, await filesApart('list', roots, await input()));
-    else if (path === '/api/files/read' && req.method === 'POST')
-      reply(200, await filesApart('read', roots, await input()));
+    if (path === '/api/files' && req.method === 'GET')
+      reply(200, { places: [...filePlaces(roots), ...(remote?.places() ?? [])] });
+    else if (path === '/api/files/list' && req.method === 'POST') reply(200, await look('list'));
+    else if (path === '/api/files/read' && req.method === 'POST') reply(200, await look('read'));
     else if (path === '/api/files/write' && req.method === 'POST')
       reply(200, await filesApart('write', roots, await input()));
     else reply(404, { error: 'Unknown operation.' });
@@ -441,22 +466,19 @@ export async function handleFilesRoute(
   }
 }
 
-answerApart<{
-  what: 'list' | 'read' | 'write';
-  roots: FileRoots;
-  asked: Asked;
-  text?: string;
-  before?: string;
-}>(CHILD_FLAG, async ({ what, roots, asked, text, before }) => {
-  try {
-    const work =
-      what === 'list'
-        ? listFolder(roots, asked)
-        : what === 'write'
-          ? writeShownFile(roots, asked, text ?? '', before ?? '')
-          : readShownFile(roots, asked);
-    return { done: await within<object>(READ_MS, work) };
-  } catch (e) {
-    return { refused: refusal(e).code };
-  }
-});
+const look = (what: Look, roots: FileRoots, asked: Asked, text = '', before = ''): Promise<object | string> => {
+  if (what === 'list') return listFolder(roots, asked);
+  if (what === 'write') return writeShownFile(roots, asked, text, before);
+  return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked);
+};
+
+answerApart<{ what: Look; roots: FileRoots; asked: Asked; text?: string; before?: string }>(
+  CHILD_FLAG,
+  async ({ what, roots, asked, text, before }) => {
+    try {
+      return { done: await within(READ_MS, look(what, roots, asked, text, before)) };
+    } catch (e) {
+      return { refused: refusal(e).code };
+    }
+  },
+);

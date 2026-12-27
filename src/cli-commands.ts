@@ -27,6 +27,7 @@ import {
 } from './gmail-auth.ts';
 import { allowanceReadings } from './agy-usage.ts';
 import { sessionLimits, sessionLimitsText } from './window-hold.ts';
+import { pauseSession, type HandoffNote } from './session-pause.ts';
 import { runResumeEngineTick, type CreateResumeIntentInput, type ResumeIntentStatus } from './resume-intent.ts';
 import { ClaudeCodeResumeAdapter } from './claude-resume-adapter.ts';
 import { stopWithCommand } from './headless-resume.ts';
@@ -614,9 +615,32 @@ export async function tryRunCliCommand(
           ...(prompt ? { prompt } : {}),
         });
         console.log(JSON.stringify(recorded, null, 2));
+      } else if (sub === 'pause' && args[1] && args[2] && args[3] && args[4]) {
+        // F-272-T03: the reset comes from the reading; the note (a JSON file) is kept in NERV's data, never in Git.
+        const note = JSON.parse(readFileSync(resolve(args[4]), 'utf8')) as HandoffNote;
+        const paused = pauseSession({
+          home,
+          sessionLimits: store.sessionLimits,
+          limits: sessionLimits(allowanceReadings(home), Date.now()),
+          note,
+          sessionId: args[1],
+          repoPath: resolve(args[2]),
+          branch: args[3],
+        });
+        console.log(
+          JSON.stringify(
+            {
+              wakeAt: new Date(paused.wakeAt).toISOString(),
+              note: paused.notePath,
+              existing: paused.record.existing === true,
+            },
+            null,
+            2,
+          ),
+        );
       } else {
         throw new Error(
-          'Usage: session-limit read | list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]',
+          'Usage: session-limit read | list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT] | pause SESSION REPO BRANCH NOTE.json',
         );
       }
     } finally {

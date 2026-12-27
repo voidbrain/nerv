@@ -533,6 +533,88 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
     }
   });
 
+  it('B-614-T04 start times written down for the next start are printed and read in UTC', async () => {
+    const { home, bin } = setup(null);
+    const store = open(home);
+    const [sessionPid, reusedPid, deadOwner] = [5_000_001, 5_000_002, 5_000_009];
+    const firstHour = Date.UTC(2026, 9, 25, 0, 30, 0);
+    const ownerAt = Date.UTC(2026, 9, 25, 0, 29, 0);
+    const tableFile = join(bin, 'table');
+    const writeTable = (rows: string[]) => writeFileSync(tableFile, rows.length ? `${rows.join('\n')}\n` : '');
+    // Under UTC the two processes are an hour apart; in local time during fall-back both print 02:30.
+    const ps = join(bin, 'invented-ps');
+    writeFileSync(
+      ps,
+      `#!/bin/sh\n[ "$LC_ALL" = C ] || exit 1\nif [ "$TZ" = UTC ]; then exec cat '${tableFile}'; fi\n` +
+        `printf '%s\\n' '${sessionPid} 1 ${sessionPid} Sun Oct 25 02:30:00 2026' ` +
+        `'${reusedPid} 1 ${reusedPid} Sun Oct 25 02:30:00 2026'\n`,
+      { mode: 0o755 },
+    );
+    writeTable([
+      `${process.pid} 1 ${process.pid} Sun Oct 25 00:29:00 2026`,
+      `${sessionPid} ${process.pid} ${sessionPid} Sun Oct 25 00:30:00 2026`,
+    ]);
+    const noted: { processes: readonly KnownProcess[]; self?: KnownProcess } = { processes: [] };
+    const tracker = new DescendantTracker(sessionPid, ps, () => true, {
+      intervalMs: 60_000,
+      onChange: (processes, self) => Object.assign(noted, { processes, self }),
+    });
+    const sent: [number, string][] = [];
+    const kill = mock.method(process, 'kill', (pid: number, signal: string) => {
+      sent.push([pid, signal]);
+      writeTable([`${reusedPid} 1 ${reusedPid} Sun Oct 25 01:30:00 2026`]);
+      return true;
+    });
+    try {
+      await tracker.sample();
+      tracker.stop();
+      assert.deepEqual(noted.processes, [[sessionPid, firstHour]]);
+      assert.deepEqual(noted.self, [process.pid, ownerAt]);
+      const { id } = store.resumeIntents.create({
+        targetKind: 'cli-job',
+        targetId: 'sess-0614',
+        targetFingerprint: 'invented',
+        permissionScope: {
+          allowedAction: 'resume-named-job',
+          targetId: 'sess-0614',
+          allowSecurityPrompts: false,
+          allowLimitBypass: false,
+          modelOverrideBlocked: true,
+          grantedBy: 'owner',
+        },
+        resetAt: Date.now() - 1000,
+        expiresAt: Date.now() + 3_600_000,
+      });
+      store.resumeIntents.claimLease(id, 'cli', 60_000);
+      store.resumeIntents.noteRun({
+        intentId: id,
+        pid: sessionPid,
+        processes: [...noted.processes, [reusedPid, firstHour]],
+        owner: [deadOwner, noted.self![1]],
+      });
+      // At the next start: sessionPid has the recorded UTC start, reusedPid started an hour later.
+      writeTable([
+        `${sessionPid} 1 ${sessionPid} Sun Oct 25 00:30:00 2026`,
+        `${reusedPid} 1 ${reusedPid} Sun Oct 25 01:30:00 2026`,
+      ]);
+      const messages: string[] = [];
+      await runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+        owner: 'test',
+        psPath: ps,
+        notify: (message) => String(messages.push(message)),
+      });
+      assert.deepEqual(sent, [[sessionPid, 'SIGTERM']]);
+      assert.equal(store.resumeIntents.runs().length, 0);
+      assert.equal(store.resumeIntents.get(id)!.status, 'failed');
+      assert.equal(messages.length, 1);
+      assert.match(messages[0]!, /worked on after NERV had been killed/);
+    } finally {
+      tracker.stop();
+      kill.mock.restore();
+      store.close();
+    }
+  });
+
   // The words are those of the installed Claude Code 2.1.358.
   it("B-608-T04 knows Claude Code's own words for a limit, and what only sounds like one", () => {
     for (const words of [

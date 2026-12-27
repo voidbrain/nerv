@@ -96,7 +96,7 @@ for (const [language, words] of /** @type {const} */ ([
 
           // The chip sits in the panel head and reads every project while the filter is off.
           assert.equal(await evaluate(`!!${chip}.closest('.view-tabs-wrap')`), true, 'the chip is in the panel head');
-          assert.equal(await evaluate(chipText), words.all);
+          await until(`${chipText} === ${JSON.stringify(words.all)}`, 10000);
 
           // It opens the toggles; Beta off leaves the view and the chip counts it.
           await evaluate(`${chipButton}.click()`);

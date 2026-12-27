@@ -363,6 +363,67 @@ describe(
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
       assert.deepEqual(m.sent, []);
     });
+
+    for (const [what, pid, utc, local, signalled] of [
+      ['before its end is ended', STARTED, 'Sun Oct 25 00:30:00 2026', 'Sun Oct 25 02:30:00 2026', true],
+      ['after its end is left alone', FOREIGN, 'Sun Oct 25 01:30:00 2026', 'Sun Oct 25 00:30:00 2026', false],
+    ] as const)
+      it(`B-614-T04: start times are compared in UTC when summer time ends: ${what}`, async () => {
+        // 2026-10-25 01:00 UTC: the hour 02:00-03:00 comes twice in Europe/Rome (00:30 UTC and 01:30 UTC).
+        const ended = Date.UTC(2026, 9, 25, 1, 0, 0);
+        const m = machine(
+          [],
+          '[ "$LC_ALL" = C ] || exit 1\n' +
+            `[ "$TZ" = UTC ] && t='${utc}' || t='${local}'\n` +
+            `echo "${pid} 1 ${AGENT} $t"\nexit 0`,
+        );
+        m.agent.exitCode = 0;
+        await endAgent(m.child, 300, m.ps, () => ended);
+        if (signalled) {
+          assert.ok(m.sent.some(([p, signal]) => p === pid && signal === 'SIGTERM'));
+          assert.ok(m.sent.some(([p, signal]) => p === pid && signal === 'SIGKILL'));
+          assert.deepEqual([...new Set(m.sent.map(([p]) => p))], [pid]);
+        } else assert.equal(m.sent.length, 0);
+      });
+
+    it("B-614-T04: an agent ending during the first look is known as NERV's child", async () => {
+      const marker = mkdtempSync(join(tmpdir(), 'nerv-b614-first-'));
+      dirs.push(marker);
+      const seen = join(marker, 'seen');
+      // After the first look, the agent is gone and what it started has init as its parent.
+      const after = `${STARTED} 1 ${STARTED} ${EARLY}\\n${FOREIGN} 1 ${FOREIGN} ${EARLY}\\n`;
+      const m = machine(
+        [
+          [AGENT, process.pid, AGENT, EARLY],
+          [STARTED, AGENT, STARTED, EARLY],
+          [FOREIGN, 1, FOREIGN, EARLY],
+        ],
+        `if [ -f '${seen}' ]; then printf '${after}'; exit 0; fi\n: > '${seen}'`,
+      );
+      let endedAt: number | undefined = undefined;
+      const stop = endAgent(m.child, 300, m.ps, () => endedAt);
+      m.agent.exitCode = 0;
+      endedAt = at(EARLY) + 60_000;
+      await stop;
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGTERM'));
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.deepEqual([...new Set(m.sent.map(([pid]) => pid))], [STARTED]);
+    });
+
+    for (const [label, root, end] of [
+      ["not NERV's child", [AGENT, 1, AGENT, EARLY], at(EARLY) + 60_000],
+      ['started after its end', [AGENT, process.pid, AGENT, LATE], at(EARLY) + 60_000],
+      ['end time unknown', [AGENT, process.pid, AGENT, EARLY], undefined],
+    ] as [string, Row, number | undefined][])
+      it(`B-614-T04: an ended agent in the first look is not taken (${label})`, async () => {
+        const m = machine([root, [FOREIGN, AGENT, FOREIGN, root[3]]]);
+        let endedAt: number | undefined = undefined;
+        const stop = endAgent(m.child, 300, m.ps, () => endedAt);
+        m.agent.exitCode = 0;
+        endedAt = end;
+        await stop;
+        assert.equal(m.sent.length, 0);
+      });
   },
 );
 
