@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "Coding page: the This Mac badge on the active window is readable in light mode",
   "goal": "The badge reads well in both modes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Measured 2026-12-27 in Chrome by test/open-database.browser.mjs (F-174-T86): on the title bar of the active window in the Simple theme's light mode the badge This Mac has a contrast of 4.34 to 1, under the 4.5 of WCAG 2.2 AA; in dark it passes",
     "At least 4.5 to 1 in light and dark, in Bricks first if its title bar or badge is the cause; the exception for it in test/open-database.browser.mjs goes",
-    "2026-12-27, implemented by 🧱 Bricks next-e521e34, which gives the badge its contrast: test/open-database.browser.mjs measures the badge on the active window at 4.5 to 1 or more in light and dark, in English and Italian, with no exception any more"
+    "2026-12-27, implemented by 🧱 Bricks next-e521e34, which gives the badge its contrast: test/open-database.browser.mjs measures the badge on the active window at 4.5 to 1 or more in light and dark, in English and Italian, with no exception any more",
+    "2026-12-27, closed by an agent that did not build it (F-247-T03), on main 759314f21: the badge on the active window reads well in light and dark; its test measures 4.5 to 1 or more. Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
   ],
   "dependsOn": [
     "F-174-T25"
@@ -29,7 +30,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -38,6 +39,10 @@
     {
       "pr": 2903,
       "note": "built"
+    },
+    {
+      "pr": 2923,
+      "note": "joined"
     }
   ],
   "areas": [
