@@ -105,9 +105,16 @@ describe('B-445 ShippedReader bounds a freeze', () => {
       assert.equal(filesUnread('alpha:B-001-T02', sources), undefined);
     });
 
-    it('still holds what sorts after the cut when the pages fail, or give fewer files than it changes', async () => {
-      for (const pages of [() => Promise.reject(new Error('invented: 502')), async () => first.join('\n')]) {
-        const reader = new ShippedReader((args) => (args[0] === 'pr' ? Promise.resolve(list) : pages()));
+    it('still holds what sorts after the cut when the pages fail, come late, or give fewer files than it changes', async () => {
+      const failing: (() => Promise<string>)[] = [
+        () => Promise.reject(new Error('invented: 502')),
+        () => new Promise(() => {}),
+        async () => first.join('\n'),
+      ];
+      for (const pages of failing) {
+        const reader = new ShippedReader((args) => (args[0] === 'pr' ? Promise.resolve(list) : pages()), {
+          deadlineMs: 200,
+        });
         const { sources, unread } = await reader.readOpen(['alpha']);
         assert.deepEqual(unread, []);
         assert.equal(filesUnread('alpha:B-001-T02', sources)?.ref, 'PR #7');
