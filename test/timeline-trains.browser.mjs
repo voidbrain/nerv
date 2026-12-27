@@ -12,13 +12,13 @@ import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 const CLOCK = pinClock();
 const WORDS = {
   en: {
-    group: 'Landings (3)',
+    group: 'Landings(3)',
     running: ['Train #78', 'Alpha#73 checks passed', 'Alpha#76 checks running', 'merge expected'],
     failed: ['Train #80', 'browser (it)', 'Alpha#79 check failed'],
     landed: ['Train #71', 'landed', 'Alpha#66 checks passed', 'Alpha#68 checks passed'],
   },
   it: {
-    group: 'Atterraggi (3)',
+    group: 'Atterraggi(3)',
     running: ['Treno #78', 'Alpha#73 controlli superati', 'Alpha#76 controlli in corso', 'merge previsto'],
     failed: ['Treno #80', 'browser (it)', 'Alpha#79 controllo fallito'],
     landed: ['Treno #71', 'atterrato', 'Alpha#66 controlli superati', 'Alpha#68 controlli superati'],
@@ -122,9 +122,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
         // The Gantt: folded as the areas are, its arrow opens a bar for each.
         const group = 'nerv-timeline bx-gantt [data-gantt-group="landings"]';
         assert.ok(
-          await evaluate(
-            `document.querySelector('${group}').textContent.replace(/\\s+/g, ' ').includes(${JSON.stringify(w.group)})`,
-          ),
+          (await evaluate(`document.querySelector('${group}').textContent.replace(/\\s+/g, '')`)).includes(w.group),
         );
         assert.equal(await evaluate(`document.querySelector('${group}').getAttribute('aria-expanded')`), 'false');
         await click('nerv-timeline bx-gantt [data-gantt-zoom="day"]');

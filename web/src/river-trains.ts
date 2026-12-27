@@ -1,7 +1,9 @@
-import type { RiverTrain, TrainPanelLabels } from '@voidbrain/bricks/components';
+import type { RiverBatch, RiverTrain, TrainPanelLabels } from '@voidbrain/bricks/components';
+import type { RiverPastBatch } from '../../src/batch-river.ts';
 import { dayLabel, formatDate, nearWhen } from '../../src/dates.ts';
 import { isoDay } from '../../src/forecast.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
+import { queueName } from '../../src/queue-runs.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { messages } from './i18n';
 
@@ -80,6 +82,27 @@ export function riverTrain(
     ...(x.reruns ? { reruns: x.reruns } : {}),
     ...(expected ? { expectedMerge: expected } : {}),
     ...(!x.landed && x.startedAt ? { started: time(x.startedAt) } : {}),
+  };
+}
+
+/** A queue's name on one line. */
+export function laneName(queue: number, t: Messages): string {
+  return t.rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
+}
+
+/** F-181-T31: a past batch as bx-river and bx-train-panel (F-191-T20) name it, under the train that carried it. */
+export function pastBand(b: RiverPastBatch, t: Messages): RiverBatch {
+  return {
+    id: b.id,
+    label: `${queueName(b.queue)}·${b.batch}`,
+    queue: laneName(b.queue, t),
+    zone: 'past',
+    status: 'done',
+    done: b.done,
+    total: b.total,
+    hoursLeft: 0,
+    steps: [],
+    ...(b.train ? { train: b.train } : {}),
   };
 }
 
