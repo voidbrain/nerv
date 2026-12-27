@@ -2,7 +2,7 @@
  * F-011-T08: the panel link, for a small screen on the home Wi-Fi (docs/decisions/native-approvals.md, "Panels"). The
  * only listener of NERV that opens on the network, and only while config has `panel`. It is its own server and not more
  * routes of `makeServer`: it knows a panel's key and nothing else (no admin token, session, companion, page or socket),
- * and answers the six operations below. Its answers are short plain text without secrets or folders of this machine.
+ * and answers the operations below. Its answers are short plain text without secrets or folders of this machine.
  */
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage } from 'node:http';
@@ -20,6 +20,7 @@ import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { PrinterReading } from './printer-status.ts';
 import { PrinterWatch } from './printer-watch.ts';
+import type { QueueHealth } from './queue-idle.ts';
 import type { StoreApi } from './runtime-api.ts';
 import { body } from './server.ts';
 import { workUsageStore, type UsageView } from './usage-allowance.ts';
@@ -33,7 +34,9 @@ const MINUTE = 60_000;
 /** F-011-T12: Misato's local model may take minutes; a question counts as running this long, and its answer is kept as long again. */
 const KEEP = 10 * MINUTE;
 /** Per panel and minute; wrong keys count per address. */
-const LIMITS = { read: 60, decide: 10, ask: 6, 'wrong key': 10 };
+const LIMITS = { read: 60, decide: 10, ask: 6, queue: 10, 'wrong key': 10 };
+/** F-011-T09: a new key needs the owner at this computer, so a panel says this long before that its own ends. */
+const KEY_SOON_S = 5 * 86_400;
 
 export interface PanelOptions {
   auth: NativeAuth;
@@ -42,6 +45,8 @@ export interface PanelOptions {
   /** NERV's data home: its path never leaves in an answer. */
   home: string;
   onAttack?: (detail: string) => void;
+  /** Told each queue a panel paused, stopped or resumed. */
+  onControl?: (detail: string) => void;
   /** The work-usage store with the agents' allowances. */
   usageStore?: string;
   /** Reads the printer once, however long that takes; without it the panel gets no printer. */
@@ -132,6 +137,31 @@ function panelCard(a: Approval, panel: PanelClient, options: PanelOptions, now: 
     canDecide: panel.scopes.includes('decide') && title.whole && text.whole && !dashboardOnly(a.card),
     expiresInS: Number.isFinite(ends) ? Math.max(0, Math.floor((ends - now) / 1000)) : null,
   };
+}
+
+/** F-011-T09: what a queue takes after the owner's control on it, and the scope each needs; Remove stays the page's. */
+const QUEUE_SCOPES = { pause: 'queues', stop: 'queues', resume: 'resume' } as const;
+type PanelQueueAction = keyof typeof QUEUE_SCOPES;
+const TAKES: Record<'none' | 'paused' | 'stopped', PanelQueueAction[]> = {
+  none: ['pause', 'stop'],
+  paused: ['stop', 'resume'],
+  stopped: ['resume'],
+};
+const queueState = (state: QueueHealth['state']): 'running' | 'waiting' | 'stopped' =>
+  state === 'working' ? 'running' : state === 'paused' || state === 'stopped' ? 'stopped' : 'waiting';
+
+/** The queues by number, without what they work on; null when NERV does not know them, as before its first look. */
+function panelQueues(store: StoreApi, panel: PanelClient) {
+  const health = store.queueHealth?.() ?? [];
+  if (!health.length || !store.queueControls) return null;
+  const controls = store.queueControls();
+  return health.flatMap(({ queue, state }) => {
+    const own = controls.find((c) => c.queue === queue);
+    if (own?.removed) return [];
+    const control = own?.control ?? null;
+    const can = TAKES[control ?? 'none'].filter((action) => panel.scopes.includes(QUEUE_SCOPES[action]));
+    return [{ queue, state: queueState(state), control, can }];
+  });
 }
 
 interface Asked {
@@ -233,8 +263,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     try {
       const approvals = (await allApprovals(store)).length;
       const queues = { running: 0, waiting: 0, stopped: 0 };
-      for (const { state } of store.queueHealth?.() ?? [])
-        queues[state === 'working' ? 'running' : state === 'paused' || state === 'stopped' ? 'stopped' : 'waiting']++;
+      for (const { state } of store.queueHealth?.() ?? []) queues[queueState(state)]++;
       last = { at: Date.now(), approvals, queues };
     } catch (e) {
       // NERV is busy: the last reading, whose age says so.
@@ -294,6 +323,24 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     const done = await within(deciding, waitMs).catch(() => undefined);
     if (done ? done.decision === decision : await recorded(card, decision, source)) return { ok: true };
     throw done || !(await shown()) ? changed : new Refusal(503, 'NERV is busy. Look at the card again.');
+  };
+
+  /** `control` is what the panel showed: a queue the owner paused, stopped or resumed since is left as it is. */
+  const control = async (queue: number, panel: PanelClient, b: Record<string, unknown>) => {
+    const { action, control: shown } = b;
+    if (
+      Object.keys(b).sort().join() !== 'action,control' ||
+      (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+      (shown !== null && shown !== 'paused' && shown !== 'stopped')
+    )
+      throw new Refusal(400, 'Give action (pause, stop or resume) and control as shown: null, paused or stopped.');
+    if (!panel.scopes.includes(QUEUE_SCOPES[action])) throw new Refusal(403, 'This panel may not do that.');
+    const now = panelQueues(store, panel)?.find((q) => q.queue === queue);
+    if (!store.queueControl || !now || now.control !== shown || !now.can.includes(action))
+      throw new Refusal(409, 'This queue changed. Look at it again.');
+    await store.queueControl(queue, action);
+    options.onControl?.(`${panel.id}: ${action} of queue ${queue}`);
+    return { ok: true };
   };
 
   const ask = async (panel: PanelClient, b: Record<string, unknown>): Promise<[number, object]> => {
@@ -389,13 +436,25 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       if (!options.auth.panel(token)) throw new Refusal(401, 'Pair this panel again.');
       return value;
     };
-    const allow = (scope: 'read' | 'decide' | 'ask') => {
-      if (!panel.scopes.includes(scope)) throw new Refusal(403, 'This panel may not do that.');
+    const allow = (scope: 'read' | 'decide' | 'ask' | 'queue') => {
+      // Which of the two queue scopes a request needs, its action says.
+      const has = scope === 'queue' ? ['queues', 'resume'] : [scope];
+      if (!panel.scopes.some((s) => has.includes(s))) throw new Refusal(403, 'This panel may not do that.');
       if (over(panel.id, scope)) throw new Refusal(429, 'Too many requests. Wait a minute.');
     };
     if (route === 'GET /api/panel') {
       allow('read');
-      return [200, await status()];
+      const endsInS = Math.max(0, Math.floor((panel.expires - Date.now()) / 1000));
+      return [200, { ...(await status()), key: { endsInS, soon: endsInS <= KEY_SOON_S } }];
+    }
+    if (route === 'GET /api/panel/queues') {
+      allow('read');
+      return [200, { queues: panelQueues(store, panel) }];
+    }
+    const queue = /^POST \/api\/panel\/queues\/([1-8])$/.exec(route)?.[1];
+    if (queue) {
+      allow('queue');
+      return [200, await control(Number(queue), panel, await sent())];
     }
     if (route === 'GET /api/panel/approvals') {
       allow('read');

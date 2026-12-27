@@ -382,7 +382,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'native-init', about: 'Set up TLS for the native companion' },
       {
         name: 'pair',
-        args: '[label] | --panel NAME [--read-only] [--host ADDRESS]',
+        args: '[label] | --panel NAME [--read-only | --queues --resume] [--host ADDRESS]',
         about: 'Pair a native companion, or a panel on the home Wi-Fi',
       },
       { name: 'clients', about: 'Paired companions and panels' },

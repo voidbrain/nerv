@@ -4,17 +4,23 @@
   "parent": "F-011",
   "title": "The panel link: pausing a queue, the printer's progress and a notice before the key ends",
   "goal": "The panel shows and does what the first version leaves out, each behind a check NERV already has or the owner accepts",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Pause, stop and resume of a queue from a panel, a panel may do all three (owner, 2026-12-24); Resume starts work and needs an owner session today (F-268-T03), so it gets its own scope, given at the invitation",
     "Percent and minutes of the print, from a reading NERV keeps; today it reads the printer only when asked, through the gate (done apart in F-011-T15)",
-    "A panel's key ends after 30 days and a renewal needs a new invitation: kept as it is (owner, 2026-12-24); the panel says in time that the end is near"
+    "A panel's key ends after 30 days and a renewal needs a new invitation: kept as it is (owner, 2026-12-24); the panel says in time that the end is near",
+    "2026-12-27, built, not yet read by anyone else. Queues: `nerv pair --panel NAME --queues` gives Pause and Stop, `--resume` gives Resume, both only when asked for by name; a panel paired before has neither. GET /api/panel/queues lists each queue with its state, the owner's control and what this panel may do, or null when NERV does not know its queues; POST /api/panel/queues/<n> changes nothing when the queue changed since the panel read it, and never does Remove, all queues at once or a removed queue. Key: GET /api/panel says when it ends, and `soon` in the last five days. Tests: test/panel-server.test.ts (four new, real TLS, a stand-in for the queue store) and test/panel-process-alone.integration.ts (the invitation through the real command). The text is in docs/decisions/native-approvals.md, Panels.",
+    "2026-12-27, the printer part read, not changed: a base that does not answer is unknown, never off (src/printer-watch.ts). Left: a printer that does not answer its own base is shown as off, and NERV cannot know that; its own words elsewhere say 'it is off or not on the network'. Another word also needs the panel's own program, which is not in this repository. Also left: the counts of GET /api/panel say 0 queues in the moment after a start, before NERV's first look at them.",
+    "2026-12-27, not tried: a real panel. Its own program must show the buttons and the notice before the owner sees either. The claim was refused only because the step was planned; built by the coordinator's assignment, with no queue job, claim or open pull request holding it."
   ],
   "dependsOn": [
     "F-011-T08"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/panel-server.ts",
+    "src/native-auth.ts",
+    "src/cli.ts",
+    "docs/decisions/native-approvals.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -34,7 +40,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2869,
+      "note": "built"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
