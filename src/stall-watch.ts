@@ -80,8 +80,8 @@ export class StallLedger {
   quietSeen = false;
   /** B-454-T02: said stalls that cleared, with when they were said, kept for the window. */
   private readonly saidGone = new Map<string, { raised: number; said: string[] }>();
-  /** B-441-T19: stalls whose moving-again notice went out, with the notice time they were said at; in memory. */
-  private readonly movedTold = new Map<string, number>();
+  /** B-441-T19: the last stall notice that a moving-again notice answered, by stall; in memory. */
+  private readonly answered = new Map<string, string | null>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(STALL_NOTICES_SCHEMA);
@@ -131,15 +131,14 @@ export class StallLedger {
         this.saidGone.delete(key);
       }
     }
-    // B-441-T19: a stall kept as said again inside the window keeps its notice time; it was already told moving again.
-    const told = gone.filter((r) => {
-      if (r.raised === null) return false;
-      const was = this.movedTold.get(r.key);
-      return !(was === Date.parse(r.raised) && now.getTime() - was < BATCH_MS);
-    });
-    for (const [key, at] of this.movedTold) if (now.getTime() - at >= BATCH_MS) this.movedTold.delete(key);
-    for (const r of told) this.movedTold.set(r.key, Date.parse(r.raised!));
-    return told;
+    return gone.filter((r) => r.raised !== null);
+  }
+
+  /** B-441-T19: whether this said stall's end is still to be told; one stall notice gets one moving-again notice. */
+  tellsMoving({ key, raised }: StallRow): boolean {
+    if (this.answered.get(key) === raised) return false;
+    this.answered.set(key, raised);
+    return true;
   }
 
   /** Every stall kept, oldest first: Your turn lists those said. */
@@ -211,7 +210,9 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const speaks = (kind: StallKind) => !quiet || (covered && MOVES_AGAIN.has(kind));
   if (quiet) c.ledger.quietSeen = true;
   // A stall cleared by the stuck card is not moving: the card says why.
-  const moved = gone.filter((r) => MOVES_AGAIN.has(r.kind) && speaks(r.kind) && !(stuck && r.kind === 'idle'));
+  const moved = gone.filter(
+    (r) => MOVES_AGAIN.has(r.kind) && speaks(r.kind) && !(stuck && r.kind === 'idle') && c.ledger.tellsMoving(r),
+  );
   if (moved.length)
     await c
       .notify(
