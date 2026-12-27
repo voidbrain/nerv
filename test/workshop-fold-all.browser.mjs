@@ -122,7 +122,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('wg-view-tree');
         await until(`${count('[data-testid="wg-tree-group"]')} === 1 && ${count(ROW)} === 0`, 5000);
         await press('wg-expand-all');
-        await until(`${count(ROW)} === 12`, 5000);
+        // The Tree lists the done step too, in its record's "done" group.
+        await until(`${count(ROW)} === 13`, 5000);
         await press('wg-collapse-all');
         await until(`${count(ROW)} === 0 && ${count('[data-testid="wg-tree-group"]')} === 1`, 5000);
 
