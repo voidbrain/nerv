@@ -18,8 +18,8 @@ const AXE = axeRun('[data-testid="li-search"]');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { rows: ['Records (1)', 'Steps (1)', 'Areas (1)', 'Ideas (1)'], projects: 'Projects' }],
-  ['it', { rows: ['Record (1)', 'Passi (1)', 'Aree (1)', 'Idee (1)'], projects: 'Progetti' }],
+  ['en', { rows: ['Records (1)', 'Steps (1)', 'Areas (1)', 'Ideas (1)'], projects: 'Projects', ready: 'Available' }],
+  ['it', { rows: ['Record (1)', 'Passi (1)', 'Aree (1)', 'Idee (1)'], projects: 'Progetti', ready: 'Disponibile' }],
 ])) {
   test(
     `the search popover lists results by kind and opens each on its page (${language})`,
@@ -90,7 +90,7 @@ for (const [language, words] of /** @type {const} */ ([
           state: 'ready',
           hits: [
             hit('alpha:F-001', 'record', 'Invented shed record'),
-            hit('beta:F-010-T01', 'step', 'Check the shed lights'),
+            hit('beta:F-010-T01', 'step', 'Check the shed lights', { state: 'ready', remainingHours: 2 }),
             hit('alpha:core', 'area', 'Garden core'),
             hit('alpha:ideas/shed-plan.md', 'idea', 'Invented shed plan', { records: [] }),
           ],
@@ -129,6 +129,15 @@ for (const [language, words] of /** @type {const} */ ([
           assert.deepEqual(await evaluate(rows), words.rows);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the popover open');
+          // The step is Bricks' step card, a row that is no button, with its state in words and its hours; the record,
+          // the area and the idea stay text.
+          const cards = `[...document.querySelectorAll('[data-testid="li-search"] [role="option"] bx-step-card')]`;
+          assert.equal(await evaluate(`${cards}.length`), 1);
+          const row = await evaluate(`${cards}[0].textContent.replace(/\\s+/g, ' ')`);
+          for (const part of ['Beta', 'beta:F-010-T01', 'Check the shed lights', words.ready, '2 h'])
+            assert.ok(row.includes(part), `${part} in ${row}`);
+          assert.equal(await evaluate(`${cards}[0].querySelector('mark')?.textContent`), 'shed');
+          assert.equal(await evaluate(`!!${cards}[0].querySelector('button')`), false);
 
           // A project toggled off leaves the popover and the views; on again, it comes back.
           await evaluate(`${beta}.click()`);

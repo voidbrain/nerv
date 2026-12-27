@@ -145,6 +145,8 @@ for (const [language, words] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]')`, 30000);
+        // The page takes NERV's language from a read of its own, which can end after the cards are drawn.
+        await until(`document.documentElement.lang === '${language}'`, 10000);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').click()`);
         await until(`${labels(12)}.length === 3`, 10000);
         // A green PR: Land, Add to train, Update from main; its live region is polite.

@@ -157,7 +157,10 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       const gate = await evaluate(`${outside}[0].textContent.replace(/\\s+/g, ' ').trim()`);
       for (const part of ['Gamma', 'gamma:B-004-T01', 'Step', 'Paint the gate', 'gate', '1.5 h', 'Blocked'])
         assert.ok(gate.includes(part), `${part} in "${gate}"`);
-      assert.equal(await evaluate(`${outside}[0].querySelector('.title mark')?.textContent`), 'Paint');
+      assert.equal(
+        await evaluate(`${outside}[0].querySelector('bx-step-card .bx-sc-title mark')?.textContent`),
+        'Paint',
+      );
       await evaluate(AXE_SOURCE);
       await closeSearch(evaluate, until);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe while searching');
