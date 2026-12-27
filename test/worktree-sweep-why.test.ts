@@ -34,7 +34,7 @@ describe('B-628 sweepRepo says why a sweep failed', () => {
     );
     const said = await why(repo);
     assert.match(said, /^exit code 1: Error: ENOENT: no such file or directory, stat '/);
-    assert.ok(said.replaceAll('\\\\', '/').endsWith(`stat 'relay.worktrees/b/node_modules'`), said);
+    assert.ok(said.replace(/\\+/g, '/').endsWith(`stat 'relay.worktrees/b/node_modules'`), said);
   });
 
   it('takes the last line of what a tool writes itself', async (t) => {
