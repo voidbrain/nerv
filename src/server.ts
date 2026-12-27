@@ -2160,11 +2160,8 @@ export function makeServer(
           (before !== null && !/^[1-9]\d{0,14}$/.test(before))
         )
           throw new Error('Conversation is required, and before is a cursor of an earlier page.');
-        if (!store.chatOlder) {
-          reply(503, { error: 'Agent loop unavailable.' });
-          return;
-        }
-        reply(200, await store.chatOlder(conversation, before === null ? undefined : Number(before)));
+        const page = await store.chatOlder?.(conversation, before === null ? undefined : Number(before));
+        reply(200, page ?? { events: [], next: null });
       } else if (req.method === 'POST' && path === '/api/chat') {
         // Admin only: a request to Misato, who plans and proposes actions through the gate.
         if (!store.chat) {
