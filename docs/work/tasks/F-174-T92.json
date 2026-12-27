@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T92",
+  "parent": "F-174",
+  "title": "Coding windows open where the owner works, and the folder list is short and searchable",
+  "goal": "A new Git, Files, Database or Compare window starts in the folder of the last active window, and the folder lists put what is in use first and are searched by typing",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27, on three windows that each showed another worktree: \"nice panels are not forced to point same project. but is it useful?\" The freedom stays; only the start changes, no window is linked to another",
+    "A new Git, Files, Database or Compare window opens on the folder of the last active window, a terminal's included; with none, on the last folder used. A saved window keeps its own, and an open one does not change when another gets the focus",
+    "The folder lists put first the folders open in other windows, then those of working jobs, then the recently used ones, then the rest; merged, clean worktrees come last; main checkouts are named as such; typing searches the list",
+    "A Database window whose folder has no database offers the databases of the other open folders and Open a database",
+    "Failing tests first; English and Italian, by keyboard, at 390 px"
+  ],
+  "dependsOn": [
+    "F-174-T86"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
