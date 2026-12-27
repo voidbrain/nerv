@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redactValue } from './chat-secrets.ts';
+import { checkSession, inJobWorktree, JOB_WORKTREE_REFUSED } from './headless-resume.ts';
 import type { SessionPause, SessionPauses } from './session-pauses.ts';
 import type { SessionLimit } from './window-hold.ts';
 
@@ -105,8 +106,10 @@ export const pauseText = (paused: PauseResult): string =>
     2,
   );
 
-/** Records the pause once and keeps its note; refuses before anything is written when the note or the reading is not fit. */
+/** Records the pause once and keeps its note; refuses before anything is written when the session, the note or the reading is not fit. */
 export function pauseSession(input: PauseInput): PauseResult {
+  checkSession(input);
+  if (inJobWorktree(input.repoPath)) throw new Error(`Not paused: ${JOB_WORKTREE_REFUSED}.`);
   const problems = noteProblems(input.note);
   if (problems.length) throw new Error(`Not paused: ${problems.join(' ')}`);
   const reading = input.limits.find((l) => l.provider === 'claude' && l.window === 'five-hour');
@@ -121,7 +124,7 @@ export function pauseSession(input: PauseInput): PauseResult {
   chmodSync(notePath, 0o600);
   // F-272-T04: the pause waits for its own window to take it; NERV resumes nothing.
   const { pause, existing } = input.sessionPauses.pause(
-    { sessionId: input.sessionId, repoPath: input.repoPath, branch: input.branch, resetAt, notePath },
+    { sessionId: input.sessionId, repoPath: input.repoPath, branch: input.branch.trim(), resetAt, notePath },
     input.now,
   );
   return { pause, ...(existing ? { existing } : {}), wakeAt: pause.wakeAt, notePath };

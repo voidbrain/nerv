@@ -82,6 +82,10 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   'peer_approvals_used.token',
   'kaji_outbox_approvals.approval',
   'session_limit_targets.session_id',
+  'session_pauses.session_id',
+  // The session's ID again: the note's file name, and the session that took the pause.
+  'session_pauses.note_path',
+  'session_pauses.taken_by',
   'root_migrations.nonce',
   'root_migration_resource.nonce',
   'resource.nonce',

@@ -1,12 +1,12 @@
 import type { NoticeLevel } from './notice-levels.ts';
 import { createHash } from 'node:crypto';
-import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   computeHeadlessResumeFingerprint,
   createHeadlessResumeDeps,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
+  checkSession,
   inJobWorktree,
   JOB_WORKTREE_REFUSED,
   saysOnlyLimit,
@@ -132,7 +132,6 @@ export const promptHash = (prompt: string): string => createHash('sha256').updat
 
 const runIds = (kept: string | null): string[] => (kept ? (JSON.parse(kept) as string[]) : []);
 
-const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_MS = 7 * DEFAULT_WINDOW_MS;
 /** How long what a killed NERV left running has to end by itself. */
@@ -157,12 +156,7 @@ export class SessionLimitResumes {
   record(input: SessionLimitInput, now = Date.now()): SessionLimitRecord {
     const agent = input.agent ?? 'claude';
     if (agent !== 'claude') throw new Error(`Unsupported coding agent "${agent}"; only claude resumes headless.`);
-    if (typeof input.sessionId !== 'string' || !SAFE_SESSION_ID.test(input.sessionId))
-      throw new Error('Invalid session ID.');
-    if (typeof input.repoPath !== 'string' || !isAbsolute(input.repoPath))
-      throw new Error('The repository path must be absolute.');
-    if (typeof input.branch !== 'string' || !input.branch.trim() || input.branch.length > 255)
-      throw new Error('A branch name is required.');
+    checkSession(input);
     if (!input.job && inJobWorktree(input.repoPath)) throw new Error(`Not recorded: ${JOB_WORKTREE_REFUSED}.`);
     if (!Number.isFinite(input.resetAt)) throw new Error('The reset time must be a valid time.');
     const windowMs = input.windowMs ?? DEFAULT_WINDOW_MS;

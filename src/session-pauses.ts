@@ -149,11 +149,11 @@ export class SessionPauses {
     });
   }
 
-  /** Still over the limit on waking: the pause moves to the new reset, counted from nothing. */
+  /** Still over the five hours on waking: the pause moves to the new reset, counted from nothing; also one the owner answered. */
   moveTo(sessionId: string, resetAt: number): boolean {
     const run = this.db
       .prepare(
-        "UPDATE session_pauses SET reset_at=?, awake_ms=0, last_look=NULL, told=0 WHERE session_id=? AND status='waiting'",
+        "UPDATE session_pauses SET reset_at=?, status='waiting', awake_ms=0, last_look=NULL, told=0 WHERE session_id=? AND status IN ('waiting','weekly')",
       )
       .run(resetAt, sessionId);
     return run.changes > 0;
@@ -178,24 +178,41 @@ export class SessionPauses {
   /**
    * One look, every minute while NERV runs. Awake minutes after the reset are counted; a look long after the last one
    * (a sleep, a stopped NERV) starts the count again. At 15 minutes with the pause not taken, one message, written and
-   * marked in one transaction, so a second look or a restart never repeats it.
+   * marked in one transaction, so a second look or a restart never repeats it. An inbox that fails keeps the count, and
+   * the next look tries again.
    */
   look(now: number, notify: (message: string) => string): void {
-    const rows = this.db.prepare("SELECT * FROM session_pauses WHERE status='waiting'").all() as unknown as Row[];
-    for (const r of rows) {
-      if (now < r.reset_at) continue;
-      const from = Math.max(r.last_look ?? r.reset_at, r.reset_at);
-      const awake = r.last_look !== null && now - r.last_look <= LOOK_GAP_MS ? r.awake_ms + (now - from) : 0;
-      transaction(this.db, () => {
-        const tell = awake >= NOT_TAKEN_MS && r.told === 0;
-        const fresh = this.row(r.session_id);
-        if (!fresh || fresh.status !== 'waiting') return;
-        this.db
-          .prepare('UPDATE session_pauses SET awake_ms=?, last_look=?, told=? WHERE session_id=?')
-          .run(awake, now, tell ? 1 : r.told, r.session_id);
-        if (tell) notify(notTakenMessage(SessionPauses.view(fresh)));
-      });
+    const rows = this.db.prepare("SELECT session_id FROM session_pauses WHERE status='waiting'").all();
+    for (const { session_id } of rows as unknown as Pick<Row, 'session_id'>[]) {
+      const awake = this.count(session_id, now);
+      if (awake < NOT_TAKEN_MS) continue;
+      try {
+        transaction(this.db, () => {
+          const r = this.row(session_id);
+          if (!r || r.status !== 'waiting' || r.told || now < r.reset_at) return;
+          this.db.prepare('UPDATE session_pauses SET told=1 WHERE session_id=?').run(session_id);
+          notify(notTakenMessage(SessionPauses.view(r)));
+        });
+      } catch (e) {
+        console.error(`The message of a paused session was not written: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
+  }
+
+  /** Counts this look of a waiting pause and gives its awake time after the reset. */
+  private count(sessionId: string, now: number): number {
+    return transaction(this.db, () => {
+      const r = this.row(sessionId);
+      if (!r || r.status !== 'waiting' || now < r.reset_at) return 0;
+      const awake =
+        r.last_look !== null && now - r.last_look <= LOOK_GAP_MS
+          ? r.awake_ms + (now - Math.max(r.last_look, r.reset_at))
+          : 0;
+      this.db
+        .prepare('UPDATE session_pauses SET awake_ms=?, last_look=? WHERE session_id=?')
+        .run(awake, now, sessionId);
+      return awake;
+    });
   }
 }
 
@@ -242,8 +259,8 @@ export type WakeResult = TakeResult | { kind: 'moved'; wakeAt: number } | { kind
 
 /**
  * What a paused session does on waking, or when the owner writes in its window: reads the limits first. The week at its
- * stop: the pause becomes a weekly one. The five hours still over: it moves to the new reset. Otherwise it takes the
- * pause. When NERV does not answer, the session does not go on.
+ * stop: the pause becomes a weekly one, unless the owner has answered. The five hours still over: it moves to the new
+ * reset. Otherwise it takes the pause. When NERV does not answer, the session does not go on.
  */
 export function wakeSession(
   pauses: SessionPauses,
@@ -258,16 +275,19 @@ export function wakeSession(
     // The session that took it already has nothing more to do, whatever the limits say.
     if (mine?.status === 'taken' && mine.takenBy === taker) return { kind: 'yours' };
     const claude = limits.filter((l) => l.provider === 'claude');
-    if (mine?.status === 'waiting' && claude.some((l) => l.window === 'week' && l.say === 'stop')) {
+    if (
+      mine?.status === 'waiting' &&
+      !options.ownerAnswered &&
+      claude.some((l) => l.window === 'week' && l.say === 'stop')
+    ) {
       pauses.makeWeekly(sessionId);
       return { kind: 'weekly' };
     }
     const five = claude.find((l) => l.window === 'five-hour');
     const resetsAt = five?.resetsAt ? Date.parse(five.resetsAt) : NaN;
-    if (mine?.status === 'waiting' && five?.say === 'stop' && Number.isFinite(resetsAt)) {
-      pauses.moveTo(sessionId, resetsAt);
+    const mayGoOn = mine?.status === 'waiting' || options.ownerAnswered;
+    if (mayGoOn && five?.say === 'stop' && Number.isFinite(resetsAt) && pauses.moveTo(sessionId, resetsAt))
       return { kind: 'moved', wakeAt: resetsAt + WAKE_AFTER_RESET_MS };
-    }
     return pauses.take(sessionId, taker, now, options);
   } catch (e) {
     return { kind: 'unreachable', reason: e instanceof Error ? e.message : String(e) };
