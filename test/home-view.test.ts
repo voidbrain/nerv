@@ -6,6 +6,7 @@ import {
   expiryLine,
   messageRow,
   messageWhen,
+  reminderIn,
   reminderWhen,
   stateLine,
 } from '../src/home-view.ts';
@@ -195,4 +196,15 @@ test('F-130-T33: a message says when it came, and a long one shows its first lin
   assert.deepEqual(messageRow('Good morning.\nOne reminder.'), { text: 'Good morning.', more: true });
   const long = messageRow('y'.repeat(400));
   assert.ok(long.more && long.text.length === 160 && long.text.endsWith('…'));
+});
+
+test('F-130-T39: a reminder says how far away it is, in minutes, hours then days', () => {
+  const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+  const min = 60_000;
+  assert.equal(reminderIn(at(5 * min), NOW, 'en'), 'in 5 min');
+  assert.equal(reminderIn(at(5 * min), NOW, 'it'), 'tra 5 min');
+  assert.equal(reminderIn(at(30_000), NOW, 'en'), 'in less than a minute');
+  assert.equal(reminderIn(at(-min), NOW, 'en'), 'in less than a minute');
+  assert.equal(reminderIn(at(3 * 60 * min), NOW, 'en'), 'in 3 h');
+  assert.equal(reminderIn(at(3 * 24 * 60 * min), NOW, 'it'), 'tra 3 g');
 });
