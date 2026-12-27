@@ -4,14 +4,15 @@
   "parent": "F-178",
   "title": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
   "goal": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"how many panels, cards, task cards, queues ui, trains ui, blocks, dialogs, do we have in nerv? are they all bricks? are they really different?\". Count on origin/main that day: 44 Angular components in web/src, 26 with no Bricks part; 20 panels on NERV's own nerv-panel frame, 11 of them with no Bricks part; a step drawn at least seven ways (Workshop graph, Kanban, Tree and List on NERV's own stage in work-graph.ts, 4,149 lines; Your turn; Now lane and Done; river rows; calendar items; Gantt bars; search results) while bricks bx-step-card is used nowhere; side panels drawn three ways (task panel, river panel, the planned calendar card); no trains UI",
     "docs/design/ui-families.md: each piece with its page, what it shows and its code; grouped into families (a step: full, row and gene sizes; a group of steps: batch, session, night, Kanban column, Your turn group; a panel shell; a side panel or dialog; a table; a chart); for each family the one Bricks part, what differs only by size or data, and what is truly different with the reason; the owner picks the merges",
     "Each merge the owner picks becomes a step with an estimate in this record in the same change",
     "2026-12-10 (queue 1, batch 12): docs/design/ui-families.md lists every piece on origin/main by family (a step in its sizes, a group of steps, a panel shell, a side panel or dialog, a table and a chart, blocks inside panels), with its page, what it shows, its code and the Bricks part it uses today, and for each family what differs only by size or data and what is truly different. Two merges are already steps: one step card (F-178-T07) and one panel shell (F-178-T08). Owner question: which of merges 3 (one Bricks step-group part for session, night, Your turn group, area and record), 4 (a Bricks side-panel part for the task panel and the river side panel) and 5 (problem lines, empty states, health rows and needs cards onto bx-alert, bx-empty-state, bx-status-row, bx-approval-card) to adopt? Each one picked becomes a step with an estimate in F-178 (Bricks first).",
     "2026-12-12 (closing sweep #1536): kept implemented: its acceptance asks the owner to pick which families merge, and no pick is recorded",
-    "2026-12-26, verified on main, kept implemented. Left: Read the end of docs/design/ui-families.md and say which of merges 3, 4 and 5 to adopt; each one picked becomes a step."
+    "2026-12-26, verified on main, kept implemented. Left: Read the end of docs/design/ui-families.md and say which of merges 3, 4 and 5 to adopt; each one picked becomes a step.",
+    "2026-12-27, verified on main by a reader who did not build it, closed: docs/design/ui-families.md lists the panels, cards, step cards, groups, blocks and dialogs of main on 2026-12-10 by family, each with its page, code and Bricks part, and what is truly different; its component files were compared with main of that day, and what it does not name are page frames, header lines and controls (the simple page, the overlay, running agents, usage rings, combobox, language control) and the note field inside the task panel. Merges 1 and 2 are F-178-T13 to T17 and F-178-T08. The owner's pick of merges 3, 4 and 5 moved word for word to F-178-T23."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },

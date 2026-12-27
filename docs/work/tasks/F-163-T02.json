@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "Per-base version on the dashboard",
   "goal": "The owner sees which build each base runs",
-  "status": "implemented",
+  "status": "closed",
   "history": [
     {
       "date": "2026-12-26",
@@ -15,7 +15,8 @@
     "Owner request 2026-12-02.",
     "The status of every known base includes its version (the same value the service reports about itself)",
     "The dashboard shows the version next to each base in the switcher and on the base cards, plain and Eva voices, Italian and English",
-    "A committed failing test first; invented versions"
+    "A committed failing test first; invented versions",
+    "2026-12-27, verified on main by a reader who did not build it, closed: src/base-version.ts, src/runtime-bases.ts, web/src/base-switcher.ts; test/base-versions.test.ts (a peer's version as heard, checked, kept while it is off; the cards in English and Italian), test/base-switcher.browser.mjs (the version beside each base) and test/bases-panel.browser.mjs (the cards, plain and Eva, English and Italian). The owner's look on the phone is F-163-T04, whose page is written in F-163-T09."
   ],
   "dependsOn": [
     "F-163-T01"
@@ -47,8 +48,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-02 at agent speed; the per-base status already flows through the Kaji link diagnostics. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "basis": "Estimated 2026-12-02 at agent speed; the per-base status already flows through the Kaji link diagnostics. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5

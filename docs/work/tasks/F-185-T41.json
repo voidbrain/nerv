@@ -12,7 +12,8 @@
     "2026-12-21 (queue 1, batch 209): implemented in test/queue-draft-cap.test.ts (failing first, own commit) and src/queues.ts (DRAFT_PR_CAP, prWait), src/open-prs.ts (gh isDraft), queue text, supervisor stuck card and river/Timeline words. Assumptions, cheap to undo: the third test line's '19 ready + 15 drafts starts' contradicts the cap of 10 drafts, so the test uses 9 drafts; '20 ready waits' contradicts the T11 rule (waits above the limit, as the 21-ready example says), so 21 ready waits and 20 still starts. Draft wait does not trigger the lander. Owner may correct either reading",
     "2026-12-21: ready. Every NERV queue sat idle from 12:05-13:15 on the PR cap while drafts were counted (NERV 22 open: 16 ready, 6 drafts; Bricks 24: 18 ready, 6 drafts); #2280 builds it. Records PR #2304.",
     "2026-12-22, kept implemented (closing sweep #2390): left: built (#2280); the owner confirms the two readings the job took: 20 ready PRs still start a step and 21 wait, and 10 drafts always wait (so 19 ready + 15 drafts waits).",
-    "2026-12-26, verified on main, kept implemented. Left: No test covers the draft wait on the stuck card; the owner also has to confirm that 20 ready PRs still start a step, and that 10 drafts always wait (so 19 ready + 15 drafts waits)."
+    "2026-12-26, verified on main, kept implemented. Left: No test covers the draft wait on the stuck card; the owner also has to confirm that 20 ready PRs still start a step, and that 10 drafts always wait (so 19 ready + 15 drafts waits).",
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. test/queue-draft-cap.test.ts passes (6 tests). Left: a test of the draft wait on the stuck card; and the owner's yes to the two readings: 20 ready PRs still start a step and 21 wait, and 10 drafts always wait (so 19 ready and 15 drafts wait)."
   ],
   "dependsOn": [],
   "resources": [
