@@ -24,8 +24,8 @@ function resolvePhotoOwner(s: PhotoStoreHost, kind: PhotoOwnerKind, id: string):
 }
 
 /** The language NERV speaks now: the saved one, else the one it started with. */
-export const pageLanguage = async (store: StoreApi, started?: 'it' | 'en'): Promise<'it' | 'en'> =>
-  store.languageSettings ? (await store.languageSettings()).language : (started ?? 'en');
+export const pageLanguage = async (store: StoreApi, started = 'en'): Promise<string> =>
+  store.languageSettings ? (await store.languageSettings()).language : started;
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {

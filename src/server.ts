@@ -233,7 +233,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // B-633: the page's first words are in NERV's language. In a header: the service worker checks the page's bytes.
         const language =
           extname(file) === '.html' && (await pageLanguage(store, options.language).catch(() => undefined));
-        if (language) res.setHeader('Server-Timing', `language;desc="${language}"`);
+        if (language === 'it' || language === 'en') res.setHeader('Server-Timing', `language;desc="${language}"`);
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
         res.writeHead(200);
