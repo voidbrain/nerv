@@ -100,10 +100,12 @@ export function queueTerms(
 
 /**
  * B-602: the jobs a queue limited to N may still start; null with no limit. A queue on opencode-local runs on no Save's
- * grant, each batch on a card of its own: its limit is the size of a batch.
+ * grant, each batch on a card of its own (B-447-T06): B-602-T03 counts the steps it started since its Save.
  */
 export function jobsLeft(terms: Pick<QueueTerms, 'runner' | 'steps'>, grants: QueueGrants, queue: number, now: Date) {
-  return terms.runner === 'opencode-local' ? terms.steps : (grants.jobLimit(queue, terms.steps, now)?.left ?? null);
+  return terms.runner === 'opencode-local'
+    ? grants.runJobsLeft(queue, terms.steps)
+    : (grants.jobLimit(queue, terms.steps, now)?.left ?? null);
 }
 
 /** The queues that run after a Save and did not run, or ran otherwise, before it. */

@@ -1015,15 +1015,17 @@ export function makeServer(
               config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
               config?.models?.local?.model,
             );
-            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card.
+            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card, and
+            // its limit counts the steps started since its Save (B-602-T03).
             const counted = terms.runner !== 'opencode-local';
+            const ownLeft = grants && !counted ? grants.runJobsLeft(b.queue, terms.steps) : null;
             const limit = !grants
               ? null
               : counted
                 ? grants.jobLimit(b.queue, terms.steps, now)
-                : terms.steps === null
+                : ownLeft === null
                   ? null
-                  : { left: terms.steps, started: [] };
+                  : { left: ownLeft, started: [] };
             // The limit binds the jobs of the queue's own approval: a batch started on a card of its own, or run by an
             // agent outside NERV, runs whole while it is on its lane.
             const open = b.steps.some((s) => s.state === 'open');
