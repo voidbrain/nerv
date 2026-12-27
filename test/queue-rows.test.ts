@@ -18,9 +18,9 @@ describe('F-221-T03 queue rows', () => {
       health(5, { state: 'waiting' }),
       health(6, { state: 'waiting', noEnd: 'drain' }),
     ]);
-    assert.deepEqual(shownQueues({}, null), [1]);
-    assert.deepEqual(shownQueues({ queues: 2, nights: [night] } as never, null), [1, 2, 7]);
-    assert.deepEqual(shownQueues({ queues: 2 }, above), [1, 2, 4, 6]);
+    assert.deepEqual(shownQueues({}, null, null), [1]);
+    assert.deepEqual(shownQueues({ queues: 2, nights: [night] } as never, null, null), [1, 2, 7]);
+    assert.deepEqual(shownQueues({ queues: 2 }, above, []), [1, 2, 4, 6]);
   });
 
   it('says each state from the control first, then the health', () => {
@@ -72,6 +72,23 @@ describe('F-221-T03 queue rows', () => {
       controlRows({ queues: 1 }, control ? [{ queue: 3, control }] : [], above).at(-1)!;
     assert.deepEqual([row(null).queue, row(null).hold, row(null).stop], [3, null, true]);
     assert.deepEqual([row('paused').hold, row('paused').stop], ['resume', true]);
+  });
+
+  it('F-185-T43: a removed queue has no row and does not count as held; one only stopped has its row', () => {
+    const saved = { queues: 3, nights: [night] } as never;
+    const removed = (queue: number) => ({ queue, control: 'stopped' as const, removed: true as const });
+    const controls = [removed(2), { queue: 3, control: 'stopped' as const }, removed(4), removed(7)];
+    const above = new Map([health(4, { state: 'stopped', noEnd: 'drain' })]);
+    assert.deepEqual(shownQueues(saved, above, controls), [1, 3]);
+    assert.deepEqual(
+      controlRows(saved, controls, above).map((r) => [r.queue, r.state]),
+      [
+        [1, 'unknown'],
+        [3, 'stopped'],
+      ],
+    );
+    const left = [removed(2)];
+    assert.equal(allHeld(shownQueues({ queues: 2 }, null, left), left), 'none');
   });
 
   it('Pause all becomes Resume all once every queue shown is held', () => {
