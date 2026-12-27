@@ -3,6 +3,7 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseUse } from './database-ledger.ts';
+import type { FileSave } from './events.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
@@ -879,6 +880,10 @@ export class Runtime implements StoreApi {
   /** F-174-T18: one look at a database, for the ledger (src/database-ledger.ts). */
   recordDatabaseUse(use: DatabaseUse): Promise<string> {
     return this.nervous.call('database.used', { ...use }) as Promise<string>;
+  }
+  /** F-174-T15: a file saved in the Coding page's file window. */
+  recordFileSave(save: FileSave): Promise<string> {
+    return this.nervous.call('file.saved', { ...save }) as Promise<string>;
   }
   /** F-174-T16: what the Git window does, through the gate before and written down after. */
   recordGitStart(use: GitUse): Promise<GitUseStarted> {

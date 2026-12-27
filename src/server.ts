@@ -70,7 +70,9 @@ import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { parseGoOn } from './window-hold.ts';
 import { handleDatabaseRoute, type Databases } from './database.ts';
+import type { FileSave } from './events.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
+import type { Recorder } from './joined-record.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
 import { workUsageStore } from './usage-allowance.ts';
@@ -166,6 +168,8 @@ export function makeServer(
     sshConfig?: string;
     /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
     files?: () => FileRoots;
+    /** F-174-T15: the ledger of what is saved there; without it nothing is. */
+    fileSaves?: Recorder<FileSave>;
     /** F-174-T18: the SQLite databases the Coding page may read. */
     databases?: Databases;
     /** F-174-T16: the projects of the Coding page's Git window, and the ledger of what it does there. */
@@ -564,8 +568,9 @@ export function makeServer(
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
-        const may = () => ownSignIn() !== undefined && terminalsOn();
-        await handleFilesRoute(options.files(), req, path, may, body, reply, options.terminals?.remote);
+        const who = () => (terminalsOn() ? ownSignIn() : undefined);
+        const { terminals, fileSaves } = options;
+        await handleFilesRoute(options.files(), req, path, who, body, reply, terminals?.remote, fileSaves);
       } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);

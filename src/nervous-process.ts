@@ -34,6 +34,8 @@ import {
 } from './terminal-ledger.ts';
 import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
 import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
+import type { FileSave } from './events.ts';
+import { recordFileSave } from './file-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -773,6 +775,8 @@ process.on('message', (value: unknown) => {
         return {};
       case 'database.used':
         return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
+      case 'file.saved':
+        return recordFileSave(store.ledger, params as unknown as FileSave);
       case 'git.start':
         return recordGitStart(store.ledger, params as unknown as GitUse);
       case 'git.end':

@@ -1,13 +1,11 @@
 /** F-174-T13: what the base tells the Coding page about folders and files (src/files.ts). */
+import type { CodingJobSummary } from './coding-job-output.ts';
+
 export interface FilePlace {
   id: string;
   label: string;
   /** Repositories and worktrees stand together under one heading, and so do the saved SSH hosts (F-174-T26). */
   group?: 'projects' | 'hosts';
-  /** F-174-T15: a primary checkout or an install folder: shown, never edited. */
-  readOnly?: true;
-  /** F-174-T15: a coding job's worktree, which the job may be changing: editing it warns first. */
-  job?: true;
 }
 export interface FileListing {
   /** On another computer also a file's size, the day of the last change (2026-12-27), and links, which do not open. */
@@ -17,6 +15,21 @@ export interface FileListing {
   /** The folder's whole path on another computer. */
   at?: string;
 }
-export type FileRead = { name: string } & (
-  { text: string; hidden: boolean } | { missing: 'binary' | 'large'; size?: number }
-);
+/** F-174-T15: why a file of a project is shown and not edited. */
+export type FileLocked = 'read-only' | 'packages' | 'protected' | 'line-ends';
+export interface FileShown {
+  text: string;
+  hidden: boolean;
+  /** F-174-T15: names the bytes that were read, for the save. Only a file that can be edited here has it. */
+  version?: string;
+  locked?: FileLocked;
+  /** Tools on this Mac or on GitHub run by themselves what stands in it. */
+  tools?: true;
+}
+export type FileRead = { name: string } & (FileShown | { missing: 'binary' | 'large'; size?: number });
+
+/** F-174-T15: whether a coding job runs in this place's folder now (`<repo>.worktrees/job-<job>`). */
+export const jobWorksIn = (
+  jobs: readonly Pick<CodingJobSummary, 'repoId' | 'worktreeJob' | 'state'>[],
+  place: string,
+): boolean => jobs.some((j) => j.state === 'running' && place === `project:${j.repoId}/job-${j.worktreeJob}`);

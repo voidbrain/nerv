@@ -1,18 +1,35 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
-import type { FilePlace, FileRead } from '../../src/files-view.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import { jobWorksIn, type FileRead } from '../../src/files-view.ts';
 import { CODE_THEME } from './code-theme.ts';
 import { filesProblem, hostOf } from './files-window.ts';
 import { Language } from './language.ts';
-import { RequestError, Session } from './session.ts';
+import { notReached, RequestError, Session } from './session.ts';
+
+type WordKey = 'jcHiddenHere' | Extract<keyof ReturnType<Language['t']>, `fe${string}`>;
+/** Why a file is not edited here, or was not saved, by the base's word for it. */
+const WHY: Partial<Record<string, WordKey>> = {
+  'read-only': 'feReadOnly',
+  'packages': 'fePackages',
+  'protected': 'feProtected',
+  'line-ends': 'feLineEnds',
+  'hidden': 'jcHiddenHere',
+  'not-text': 'feNotText',
+  'too-big': 'feTooBig',
+  'saving': 'feSaving',
+  'unsaved': 'feUnsaved',
+  'silent': 'feMaybe',
+};
 
 /**
  * F-174-T13: one file of the Files window in its own window, read-only. F-174-T15: in a repository's worktree it is edited
- * and saved; a primary checkout, a file with secrets hidden and a place outside the projects stay read-only.
+ * and saved. The base says which files can be (src/files.ts).
  */
 @Component({
   selector: 'nerv-file-window',
+  host: { '(window:beforeunload)': 'unsaved() && $event.preventDefault()' },
   imports: [BxBadge, BxButton, BxCodeView],
   template: `
     <div class="bar">
@@ -21,7 +38,7 @@ import { RequestError, Session } from './session.ts';
       }
       <span class="path" data-testid="fv-path" [title]="path()">{{ path() }}</span>
       @if (editing()) {
-        <bx-button size="sm" variant="primary" data-testid="fv-save" [disabled]="saving() || draft() === start()" (pressed)="save(false)">{{ t().feSave }}</bx-button>
+        <bx-button size="sm" variant="primary" data-testid="fv-save" [disabled]="saving() || !unsaved()" (pressed)="save(false)">{{ t().feSave }}</bx-button>
         <bx-button size="sm" variant="secondary" data-testid="fv-cancel" [disabled]="saving()" (pressed)="stop()">{{ t().feCancel }}</bx-button>
       } @else if (canEdit()) {
         <bx-button size="sm" variant="secondary" data-testid="fv-edit" (pressed)="edit()">{{ t().feEdit }}</bx-button>
@@ -29,6 +46,16 @@ import { RequestError, Session } from './session.ts';
     </div>
     @if (note()) {
       <p class="note" role="status" data-testid="fv-note">{{ note() }}</p>
+    }
+    @if (text()?.tools && !text()?.locked) {
+      <p class="note" data-testid="fv-tools">{{ t().feTools }}</p>
+    }
+    @if (leaving()) {
+      <p class="note" role="alert" data-testid="fv-leave">{{ t().feLeave }}</p>
+      <div class="bar">
+        <bx-button size="sm" variant="primary" data-testid="fv-stay" (pressed)="leaving.set(null)">{{ t().feStay }}</bx-button>
+        <bx-button size="sm" variant="secondary" data-testid="fv-drop" (pressed)="drop()">{{ t().feDrop }}</bx-button>
+      </div>
     }
     @if (asking()) {
       <p class="note" role="alert" data-testid="fv-job">{{ t().feJob }}</p>
@@ -40,13 +67,13 @@ import { RequestError, Session } from './session.ts';
     @if (conflict()) {
       <p class="note" role="alert" data-testid="fv-changed">{{ t().feChanged }}</p>
       <div class="bar">
-        <bx-button size="sm" variant="primary" data-testid="fv-overwrite" (pressed)="save(true)">{{ t().feOverwrite }}</bx-button>
-        <bx-button size="sm" variant="secondary" data-testid="fv-reload" (pressed)="reload()">{{ t().feReload }}</bx-button>
+        <bx-button size="sm" variant="primary" data-testid="fv-overwrite" [disabled]="saving()" (pressed)="save(true)">{{ t().feOverwrite }}</bx-button>
+        <bx-button size="sm" variant="secondary" data-testid="fv-reload" [disabled]="saving()" (pressed)="reload()">{{ t().feReload }}</bx-button>
       </div>
     }
     @if (text(); as x) {
       @if (editing()) {
-        <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="true" (codeChange)="draft.set($event)" />
+        <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" (codeChange)="draft.set($event)" />
       } @else {
         <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" />
       }
@@ -98,35 +125,39 @@ export class FileWindow {
   protected readonly t = inject(Language).t;
   readonly place = input.required<string>();
   readonly path = input.required<string>();
+  /** The window it stands in, which asks here before it takes the file away. */
+  readonly window = input('');
   private readonly read = signal<FileRead | null>(null);
   private readonly problem = signal<unknown>(null);
-  private readonly places = signal<FilePlace[]>([]);
+  private readonly notSaved = signal<unknown>(null);
   protected readonly editing = signal(false);
   protected readonly asking = signal(false);
   protected readonly conflict = signal(false);
   protected readonly saving = signal(false);
-  /** The text when the editor opened, which the editor starts from and the base compares against. */
+  /** What waits until the owner says whether the changes may go. */
+  protected readonly leaving = signal<(() => void) | null>(null);
+  /** The text when the editor opened, which the editor starts from. */
   protected readonly start = signal('');
   protected readonly draft = signal('');
   private readonly saved = signal(false);
-  private readonly where = computed(() => this.places().find((p) => p.id === this.place()));
+  readonly unsaved = computed(() => this.editing() && this.draft() !== this.start());
+  /** Goes up with each file shown, so an answer about the one before it is not taken for this one's. */
+  private turn = 0;
   protected readonly text = computed(() => {
     const r = this.read();
     return r && 'text' in r ? r : null;
   });
-  protected readonly canEdit = computed(() => {
-    const x = this.text();
-    return !!x && !x.hidden && !!this.where() && !this.where()!.readOnly;
-  });
+  protected readonly canEdit = computed(() => !!this.text()?.version);
   protected readonly note = computed(() => {
     const t = this.t();
     const r = this.read();
     if (this.problem()) return filesProblem(this.problem(), t, { place: this.place(), path: this.path() });
     if (!r) return t.jcReading;
+    if (this.notSaved()) return this.why(this.notSaved());
     if ('text' in r) {
       if (r.hidden) return t.jcHiddenHere;
       if (this.saved()) return t.feSaved;
-      return this.where()?.readOnly ? t.feReadOnly : '';
+      return r.locked ? t[WHY[r.locked]!] : '';
     }
     if (r.missing === 'binary') return t.fwBinary;
     return hostOf(this.place()) ? t.fwLargeThere : t.fwLarge;
@@ -136,33 +167,40 @@ export class FileWindow {
     effect((clean) => {
       this.place();
       this.path();
-      let here = true;
-      clean(() => (here = false));
-      this.editing.set(false);
+      clean(() => this.turn++);
       this.asking.set(false);
-      this.conflict.set(false);
       this.saved.set(false);
-      this.read.set(null);
-      this.problem.set(null);
-      this.load(() => here);
+      this.reload();
     });
-    this.session.request('files').then(
-      (r) => this.places.set((r as { places: FilePlace[] }).places),
-      () => undefined,
-    );
   }
 
-  private load(live: () => boolean): void {
-    const body = JSON.stringify({ place: this.place(), path: this.path() });
-    this.session.request('files/read', { method: 'POST', body }).then(
-      (r) => live() && this.read.set(r as FileRead),
-      (e: unknown) => live() && this.problem.set(e),
-    );
+  private get at() {
+    return { place: this.place(), path: this.path() };
+  }
+  private why(e: unknown): string {
+    const t = this.t();
+    if (!(e instanceof RequestError)) return t.feUnsaved;
+    const key = notReached(e.status) ? 'feMaybe' : WHY[e.code ?? ''];
+    return key ? t[key] : filesProblem(e, t, this.at);
+  }
+  private post(what: 'read' | 'write', body: object): Promise<FileRead> {
+    return this.session.request(`files/${what}`, { method: 'POST', body: JSON.stringify(body) }) as Promise<FileRead>;
   }
 
-  protected edit(): void {
-    if (this.where()?.job) this.asking.set(true);
-    else this.begin();
+  protected async edit(): Promise<void> {
+    const { turn } = this;
+    if (/\/job-[^/]+$/.test(this.place()) && (await this.jobRuns())) {
+      if (turn === this.turn) this.asking.set(true);
+    } else if (turn === this.turn) this.begin();
+  }
+  /** Asked at each press, since a job starts and ends while the file is open. One that nobody could tell of may run. */
+  private async jobRuns(): Promise<boolean> {
+    try {
+      const { jobs } = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
+      return jobWorksIn(jobs, this.place());
+    } catch {
+      return true;
+    }
   }
 
   protected begin(): void {
@@ -170,6 +208,7 @@ export class FileWindow {
     if (!x) return;
     this.asking.set(false);
     this.saved.set(false);
+    this.notSaved.set(null);
     this.start.set(x.text);
     this.draft.set(x.text);
     this.editing.set(true);
@@ -178,36 +217,58 @@ export class FileWindow {
   protected stop(): void {
     this.editing.set(false);
     this.conflict.set(false);
+    this.leaving.set(null);
+    this.notSaved.set(null);
+  }
+
+  /** Does `then` at once, or once the owner lets the unsaved changes go. */
+  leave(then: () => void): void {
+    if (this.unsaved()) this.leaving.set(then);
+    else then();
+  }
+  protected drop(): void {
+    const then = this.leaving();
+    this.stop();
+    then?.();
   }
 
   /** Reads the file again, and leaves the editor: what is on disk now is what is shown. */
   protected reload(): void {
+    const { turn } = this;
     this.stop();
     this.read.set(null);
-    this.load(() => true);
+    this.problem.set(null);
+    this.post('read', this.at).then(
+      (r) => turn === this.turn && this.read.set(r),
+      (e: unknown) => turn === this.turn && this.problem.set(e),
+    );
   }
 
-  /** `over`: the file changed on disk and the owner chose to write over it, so what is there now is what it is saved over. */
+  /** `over`: the file changed on disk and the owner chose to write over it: over what is there now, and nothing later. */
   protected async save(over: boolean): Promise<void> {
+    const { turn, at } = this;
     this.saving.set(true);
-    this.problem.set(null);
+    this.notSaved.set(null);
+    this.conflict.set(false);
     try {
-      let before = this.start();
+      let version = this.text()!.version;
       if (over) {
-        const body = JSON.stringify({ place: this.place(), path: this.path() });
-        const now = (await this.session.request('files/read', { method: 'POST', body })) as FileRead;
-        if (!('text' in now) || now.hidden) throw new RequestError(403, '');
-        before = now.text;
+        const now = await this.post('read', at);
+        if (!('text' in now) || !now.version) {
+          const code = 'text' in now ? (now.locked ?? 'hidden') : 'unsaved';
+          throw new RequestError(403, '', false, false, code);
+        }
+        version = now.version;
       }
-      const body = JSON.stringify({ place: this.place(), path: this.path(), text: this.draft(), before });
-      await this.session.request('files/write', { method: 'POST', body });
-      this.read.set({ name: this.text()!.name, text: this.draft(), hidden: false });
-      this.conflict.set(false);
-      this.editing.set(false);
+      const saved = await this.post('write', { ...at, text: this.draft(), version });
+      if (turn !== this.turn) return;
+      this.stop();
+      this.read.set(saved);
       this.saved.set(true);
     } catch (e) {
-      if (e instanceof RequestError && e.status === 409) this.conflict.set(true);
-      else this.problem.set(e);
+      if (turn !== this.turn) return;
+      if (e instanceof RequestError && e.code === 'changed') this.conflict.set(true);
+      else this.notSaved.set(e);
     } finally {
       this.saving.set(false);
     }

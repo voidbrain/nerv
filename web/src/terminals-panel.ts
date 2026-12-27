@@ -12,6 +12,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import {
   BxBadge,
@@ -275,7 +276,7 @@ const OLDER_EVERY_MS = 10_000;
                     size="sm"
                     data-testid="tm-close"
                     [label]="t().tmClose + ' · ' + title(w)"
-                    (pressed)="close(w.id)"
+                    (pressed)="closes(w.id)"
                   />
                 </ng-template>
                 <ng-template
@@ -295,7 +296,7 @@ const OLDER_EVERY_MS = 10_000;
                       (terminal)="openAt($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -935,9 +936,11 @@ export class TerminalsPanel {
   protected file({ place, path }: FileAt, tree: string): void {
     this.showWindows(false);
     const id = fileWindowOf(tree);
-    if (this.windows().some((w) => w.id === id))
-      this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
-    else this.put({ id, show: 'file', folder: place, path }, tree);
+    const before = this.windows().find((w) => w.id === id);
+    if (before) {
+      const show = () => this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
+      if (before.folder !== place || before.path !== path) this.leaves(id, show);
+    } else this.put({ id, show: 'file', folder: place, path }, tree);
     this.bring(id);
   }
   /** F-174-T18: shows the Database window, a new one or the one that is there. */
@@ -983,6 +986,20 @@ export class TerminalsPanel {
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
   }
 
+  private readonly editors = viewChildren(FileWindow);
+  /** F-174-T15: does `then` once no unsaved text would go with the file in this window. */
+  private leaves(id: string, then: () => void): void {
+    const editor = this.editors().find((f) => f.window() === id);
+    if (editor) editor.leave(then);
+    else then();
+  }
+  private holdsText(id: string): boolean {
+    return this.editors().some((f) => f.window() === id && f.unsaved());
+  }
+  protected closes(id: string): void {
+    this.leaves(id, () => void this.close(id));
+  }
+
   protected async close(id: string): Promise<void> {
     if (this.runs(id)) {
       this.closing.add(id);
@@ -1024,7 +1041,7 @@ export class TerminalsPanel {
   ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
-      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);
+      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show && !this.holdsText(x.id));
       all = all.filter((x) => x !== closed);
     }
     const windows = onScreen(all);

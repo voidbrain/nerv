@@ -111,8 +111,11 @@ test(
     m.put('shut/a.txt', 'old\n');
     const { version } = await m.read('shut/a.txt');
     chmodSync(join(m.fix, 'shut'), 0o555);
-    t.after(() => chmodSync(join(m.fix, 'shut'), 0o755));
-    await assert.rejects(m.write('shut/a.txt', 'new\n', version!), refused('protected'));
+    const writing = m.write('shut/a.txt', 'new\n', version!);
+    await assert.rejects(
+      writing.finally(() => chmodSync(join(m.fix, 'shut'), 0o755)),
+      refused('protected'),
+    );
     assert.equal(m.bytes('shut/a.txt').toString(), 'old\n');
     chmodSync(m.put('locked.txt'), 0o444);
     assert.equal((await m.read('locked.txt')).locked, 'protected');

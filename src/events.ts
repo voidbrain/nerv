@@ -31,6 +31,18 @@ export interface EvaInstanceRef {
   evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
   pilot: string | null;
 }
+/** F-174-T15: the project, the path in it and the new length in bytes; never the text. */
+export interface FileSaved {
+  label: string;
+  path: string;
+  size: number;
+  device: string;
+  ok: boolean;
+}
+export interface FileSave extends FileSaved {
+  /** The sortie of an earlier save in the same project, which this one joins. */
+  sortieId?: string;
+}
 interface DatabaseLook {
   label: string;
   device: string;
@@ -160,6 +172,8 @@ export interface EventPayloads {
   /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
   'db.connect': DatabaseLook;
   'db.query': DatabaseLook;
+  /** F-174-T15: a file was saved in the Coding page's file window; `ok` is false when NERV does not know that it was. */
+  'file.save': FileSaved;
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -218,6 +232,7 @@ export const EVENT_KINDS = [
   'terminal.unknown',
   'db.connect',
   'db.query',
+  'file.save',
   'sortie.done',
   'sortie.retried',
   'owner.press',

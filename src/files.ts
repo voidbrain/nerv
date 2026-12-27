@@ -1,5 +1,5 @@
 /**
- * F-174-T13: the folders and files the Coding page shows, read-only. What may be shown is decided here, on the real path
+ * F-174-T13: the folders and files the Coding page shows and, in a worktree, saves (F-174-T15). What may be shown is decided here, on the real path
  * with every link resolved, never on the page:
  * - in a repository or a worktree everything but what git and tools keep keys in (`keepsSignIns`);
  * - elsewhere under the owner's home nothing hidden (a name with a dot in front: keys, NERV's data, the sign-ins of
@@ -8,13 +8,16 @@
  * - in no place a file whose name says that it holds keys or passwords (`holdsKeys`).
  * What is closed is left out of its folder, and asking for it is refused.
  */
+import { createHash } from 'node:crypto';
 import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
-import { open, opendir, readdir, readlink, realpath, stat, type FileHandle } from 'node:fs/promises';
+import { open, opendir, readdir, readlink, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
-import { basename, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
-import type { FileListing, FilePlace, FileRead } from './files-view.ts';
+import type { FileSave } from './events.ts';
+import type { FileListing, FileLocked, FilePlace, FileRead, FileShown } from './files-view.ts';
+import { recorded, type Recorder } from './joined-record.ts';
 import { isRemote, type RemoteFiles } from './remote-files.ts';
 
 export interface FileRoots {
@@ -47,7 +50,13 @@ const WHY = {
   'read-only': [403, 'This is shown, not edited.'],
   hidden: [403, 'This file has secrets hidden, so it is not edited here.'],
   changed: [409, 'The file changed on disk since it was opened.'],
+  packages: [403, 'This is an installed package, so it is not edited here.'],
+  protected: [403, 'This file is protected or has a second name, so it is not edited here.'],
+  'line-ends': [403, 'This file has more than one kind of line end, so it is not edited here.'],
+  'not-text': [400, 'This text holds a character that no text file can keep.'],
   'too-big': [413, 'This is too long to save here.'],
+  saving: [409, 'Another save of this file has not ended yet.'],
+  unsaved: [503, 'This could not be saved; the file is as it was.'],
   // F-174-T26, on another computer. Not 502 or 504: the page takes those for NERV itself being away.
   'link': [409, 'This is a link: NERV follows none on another computer.'],
   'listing': [409, 'A name in this folder there is not plain, so NERV opens no file in it.'],
@@ -152,13 +161,7 @@ function shown(path: string, k: Known): boolean {
 
 /** The top of the tree. Nothing is read here: a look at Desktop alone can make macOS ask the owner. */
 export const filePlaces = (roots: FileRoots): FilePlace[] => [
-  ...roots.projects.map(({ id, label, path, readOnly }) => ({
-    id: `project:${id}`,
-    label,
-    group: 'projects' as const,
-    ...(readOnly && { readOnly }),
-    ...(!readOnly && basename(path).startsWith('job-') && { job: true as const }),
-  })),
+  ...roots.projects.map(({ id, label }) => ({ id: `project:${id}`, label, group: 'projects' as const })),
   { id: 'desktop', label: 'Desktop' },
   { id: 'downloads', label: 'Downloads' },
   { id: 'documents', label: 'Documents' },
@@ -264,9 +267,9 @@ export async function filesOfProject(
 }
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */
-async function openReal(path: string, mode: number = constants.O_RDONLY): Promise<FileHandle> {
+async function openReal(path: string, flags: number = constants.O_RDONLY, mode?: number): Promise<FileHandle> {
   const noLinks = process.platform === 'darwin' ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
-  const file = await open(path, mode | (constants.O_NONBLOCK ?? 0) | noLinks);
+  const file = await open(path, flags | (constants.O_NONBLOCK ?? 0) | noLinks, mode);
   if (process.platform !== 'linux' || (await readlink(`/proc/self/fd/${file.fd}`)) === path) return file;
   await file.close();
   throw new FilesRefused('gone');
@@ -288,6 +291,16 @@ async function openFolder(path: string): Promise<Dir> {
   }
 }
 
+/** An open file's facts and its first MAX_TEXT bytes. */
+async function contents(file: FileHandle): Promise<{ info: Stats; bytes: Buffer }> {
+  const info = await file.stat();
+  const size = info.isFile() ? Math.min(info.size, MAX_TEXT) : 0;
+  const bytes = Buffer.alloc(size);
+  let read = 0;
+  for (let n = -1; n !== 0 && read < size; read += n) n = (await file.read(bytes, read, size - read, read)).bytesRead;
+  return { info, bytes: bytes.subarray(0, read) };
+}
+
 /** A file's text with its secrets hidden, or why there is none. */
 export async function readShownFile(roots: FileRoots, asked: Asked): Promise<FileRead> {
   const { path, k } = await resolved(roots, asked, 'file');
@@ -295,58 +308,140 @@ export async function readShownFile(roots: FileRoots, asked: Asked): Promise<Fil
   if (!(await stat(path)).isFile()) return { name, missing: 'binary' };
   const file = await openReal(path);
   try {
-    const info = await file.stat();
+    const { info, bytes } = await contents(file);
     if (!info.isFile()) return { name, missing: 'binary' };
     // The same file may have a name in a closed folder too; in a repository package managers link files so.
     if (info.nlink > 1 && !projectOf(path, k)) throw new FilesRefused('not-shown');
     const { size } = info;
     if (size > MAX_TEXT) return { name, missing: 'large', size };
-    const bytes = Buffer.alloc(size);
-    let read = 0;
-    for (let n = -1; n !== 0 && read < size; read += n) n = (await file.read(bytes, read, size - read, read)).bytesRead;
-    const text = readable(bytes.subarray(0, read));
-    return text === undefined ? { name, missing: 'binary', size } : { name, ...redactFile(text) };
+    const text = readable(bytes);
+    if (text === undefined) return { name, missing: 'binary', size };
+    if (!asked.place.startsWith('project:')) return { name, ...redactFile(text) };
+    const project = await ownerOf(roots, path);
+    return { name, ...asEdited(path, project, bytes, text, lockOf(path, project, info, text)) };
   } finally {
     await file.close();
   }
 }
 
 /**
- * F-174-T15: saves the text of a file of a repository or worktree (never a primary checkout) in place. `before` is the
- * text as it was opened: a file that differs now is not overwritten, and one with secrets hidden is not edited, since
- * what the page holds is not what the file holds.
+ * F-174-T15: the innermost project a path is in, whichever place it was asked from. Each counts as it is written and as
+ * it really is, one in a hidden folder too: here one too many only closes a file.
  */
-export async function writeShownFile(
-  roots: FileRoots,
-  asked: Asked,
-  text: string,
-  before: string,
-): Promise<{ saved: true }> {
-  const project = roots.projects.find((p) => `project:${p.id}` === asked.place);
-  if (!project || project.readOnly) throw new FilesRefused('read-only');
-  const path = await shownFile(roots, asked);
-  const out = Buffer.from(text);
-  if (out.length > MAX_TEXT) throw new FilesRefused('too-big');
-  const file = await openReal(path, constants.O_RDWR);
-  try {
-    const info = await file.stat();
-    if (!info.isFile() || info.nlink > 1) throw new FilesRefused('read-only');
-    if (info.size > MAX_TEXT) throw new FilesRefused('too-big');
-    const bytes = Buffer.alloc(info.size);
-    let read = 0;
-    for (let n = -1; n !== 0 && read < info.size; read += n)
-      n = (await file.read(bytes, read, info.size - read, read)).bytesRead;
-    const current = readable(bytes.subarray(0, read));
-    if (current === undefined) throw new FilesRefused('read-only');
-    if (redactFile(current).hidden) throw new FilesRefused('hidden');
-    if (current !== before) throw new FilesRefused('changed');
-    await file.truncate(0);
-    await file.write(out, 0, out.length, 0);
-    return { saved: true };
-  } finally {
-    await file.close();
-  }
+async function ownerOf(roots: FileRoots, path: string): Promise<{ path: string; readOnly: boolean }> {
+  const all = await Promise.all(
+    roots.projects.map(async (p) => {
+      const real = await within(LINK_MS, realpath(p.path)).catch(() => p.path);
+      return [p.path, real].map((x) => ({ path: x, readOnly: !!p.readOnly }));
+    }),
+  );
+  const around = all.flat().filter((p) => inside(path, p.path));
+  const top = Math.max(...around.map((p) => p.path.length));
+  const inner = around.filter((p) => p.path.length === top);
+  return { path: inner[0]?.path ?? path, readOnly: inner.some((p) => p.readOnly) };
 }
+
+/** Why a file of a project is not edited here. */
+function lockOf(
+  path: string,
+  project: { path: string; readOnly: boolean },
+  info: Stats,
+  text: string,
+): FileLocked | undefined {
+  if (project.readOnly) return 'read-only';
+  // The next install writes over them, and other projects may share them.
+  if (names(path, project.path).includes('node_modules')) return 'packages';
+  // A second name would keep the old text, since a save puts a new file in place of this one.
+  if (info.nlink > 1 || !(info.mode & 0o200)) return 'protected';
+  // The editor knows one kind of line end for a file, and would change the others.
+  if (/\r(?!\n)/.test(text) || (text.includes('\r\n') && /(?<!\r)\n/.test(text))) return 'line-ends';
+  return undefined;
+}
+
+const versionOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
+/** Hooks, an agent's settings and workflows: what stands in them runs by itself. */
+const STEERS_TOOLS = /(?:^|\/)(?:\.husky|\.claude|\.github\/workflows)\//;
+
+function asEdited(
+  path: string,
+  project: { path: string },
+  bytes: Buffer,
+  text: string,
+  locked: FileLocked | undefined,
+): FileShown {
+  const shown = redactFile(text);
+  return {
+    ...shown,
+    ...(locked ? { locked } : !shown.hidden && { version: versionOf(bytes) }),
+    ...(STEERS_TOOLS.test(names(path, project.path).join('/')) && { tools: true as const }),
+  };
+}
+
+const MARK = Buffer.from([0xef, 0xbb, 0xbf]);
+/** A save ends or is killed long before this (READ_MS and the start of its process): what is left of it is in no use. */
+const LEFT_OVER_MS = 10_000;
+
+/**
+ * F-174-T15: saves the text of a file of a worktree. `version` names the bytes the page read: a file that differs now is
+ * not written over, and one with secrets hidden is not edited, since the page does not hold what the file holds. The new
+ * text goes into a file beside it, which then takes its name: killed at any moment, the old text or the new one is there.
+ */
+export async function writeShownFile(roots: FileRoots, asked: Asked, text: string, version: string): Promise<FileRead> {
+  if (!asked.place.startsWith('project:')) throw new FilesRefused('read-only');
+  // UTF-8 has no half of a pair, and a NUL would make it no text.
+  if (/[\0\p{Surrogate}]/u.test(text)) throw new FilesRefused('not-text');
+  const path = await shownFile(roots, asked);
+  const project = await ownerOf(roots, path);
+  const now = async () => {
+    const file = await openReal(path);
+    try {
+      return await contents(file);
+    } finally {
+      await file.close();
+    }
+  };
+  const { info, bytes } = await now();
+  if (info.size > MAX_TEXT) throw new FilesRefused('too-big');
+  const current = info.isFile() ? readable(bytes) : undefined;
+  if (current === undefined) throw new FilesRefused('read-only');
+  const locked = lockOf(path, project, info, current);
+  if (locked) throw new FilesRefused(locked);
+  if (redactFile(current).hidden) throw new FilesRefused('hidden');
+  if (versionOf(bytes) !== version) throw new FilesRefused('changed');
+  // The page is given the text without its byte order mark.
+  const out = Buffer.concat([bytes.subarray(0, 3).equals(MARK) ? MARK : Buffer.alloc(0), Buffer.from(text)]);
+  if (out.length > MAX_TEXT) throw new FilesRefused('too-big');
+
+  // One name for each file, so two saves of it never cross.
+  const beside = join(dirname(path), `.nerv-save-${versionOf(Buffer.from(basename(path))).slice(0, 16)}`);
+  const left = await stat(beside).catch(() => undefined);
+  if (left && Date.now() - left.mtimeMs > LEFT_OVER_MS) await unlink(beside).catch(() => {});
+  const file = await openReal(beside, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600).catch((e) => {
+    throw unsaved(e);
+  });
+  try {
+    try {
+      await file.chmod(info.mode & 0o7777);
+      await file.writeFile(out);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    const again = await now();
+    if (again.info.ino !== info.ino || versionOf(again.bytes) !== version) throw new FilesRefused('changed');
+    await rename(beside, path);
+  } catch (e) {
+    await unlink(beside).catch(() => {});
+    throw unsaved(e);
+  }
+  return { name: basename(path), ...asEdited(path, project, out, text, undefined) };
+}
+const unsaved = (e: unknown): FilesRefused => {
+  if (e instanceof FilesRefused) return e;
+  const code = (e as NodeJS.ErrnoException).code ?? '';
+  if (code === 'EEXIST') return new FilesRefused('saving');
+  return new FilesRefused(['EPERM', 'EACCES', 'EROFS'].includes(code) ? 'protected' : 'unsaved');
+};
 
 /** The text of a file; undefined when it is none. */
 export function readable(bytes: Buffer): string | undefined {
@@ -383,13 +478,13 @@ export async function filesApart(
   input: Record<string, unknown>,
   { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
 ): Promise<unknown> {
-  if (what === 'write' && (typeof input.text !== 'string' || typeof input.before !== 'string'))
+  if (what === 'write' && (typeof input.text !== 'string' || typeof input.version !== 'string'))
     throw new FilesRefused('not-shown');
   const request = {
     what,
     roots,
     asked: asked(input),
-    ...(what === 'write' && { text: input.text as string, before: input.before as string }),
+    ...(what === 'write' && { text: input.text as string, version: input.version as string }),
   };
   // Refused before a process starts.
   placePath(roots, request.asked.place);
@@ -429,22 +524,26 @@ export async function filesApart(
   return result;
 }
 
+/** The longest text, where JSON takes six bytes for one, and where it goes. */
+const WRITE_LIMIT = 6 * MAX_TEXT + 32_768;
+
 /**
- * `/api/files`: the places; `/list` and `/read` take theirs in the body, since addresses of refused requests are kept.
- * `may` is asked again once the request has fully arrived: the sign-in or the terminals may have ended meanwhile.
+ * `/api/files`: the places; `/list`, `/read` and `/write` take theirs in the body, since addresses of refused requests are
+ * kept. `who` is asked again once the request has fully arrived: the sign-in or the terminals may have ended meanwhile.
  */
 export async function handleFilesRoute(
   roots: FileRoots,
   req: IncomingMessage,
   path: string,
-  may: () => boolean,
-  readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
+  who: () => { device: string } | undefined,
+  readBody: (req: IncomingMessage, limit?: number) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
   remote?: RemoteFiles,
+  saves?: Recorder<FileSave>,
 ): Promise<void> {
-  const input = async () => {
-    const value = await readBody(req);
-    if (!may()) throw new FilesRefused('off');
+  const input = async (limit?: number) => {
+    const value = await readBody(req, limit);
+    if (!who()) throw new FilesRefused('off');
     return value;
   };
   const look = async (what: 'list' | 'read') => {
@@ -452,31 +551,45 @@ export async function handleFilesRoute(
     return remote && isRemote(value.place) ? remote.look(what, value) : filesApart(what, roots, value);
   };
   try {
-    if (!may()) throw new FilesRefused('off');
+    if (!who()) throw new FilesRefused('off');
     if (path === '/api/files' && req.method === 'GET')
       reply(200, { places: [...filePlaces(roots), ...(remote?.places() ?? [])] });
     else if (path === '/api/files/list' && req.method === 'POST') reply(200, await look('list'));
     else if (path === '/api/files/read' && req.method === 'POST') reply(200, await look('read'));
-    else if (path === '/api/files/write' && req.method === 'POST')
-      reply(200, await filesApart('write', roots, await input()));
-    else reply(404, { error: 'Unknown operation.' });
+    else if (path === '/api/files/write' && req.method === 'POST' && saves) {
+      const value = await input(WRITE_LIMIT);
+      const device = who()!.device;
+      const label = roots.projects.find((p) => `project:${p.id}` === value.place)?.label.slice(0, 200) ?? 'NERV';
+      const note = (ok: boolean) =>
+        recorded(saves, { label, path: String(value.path), size: Buffer.byteLength(String(value.text)), device, ok })
+          // The file is saved either way, and the page must hear that.
+          .catch((e: Error) => console.error(`A saved file is not in the ledger: ${e.message}`));
+      try {
+        const saved = await filesApart('write', roots, value);
+        await note(true);
+        reply(200, saved);
+      } catch (e) {
+        if (e instanceof FilesRefused && e.code === 'silent') await note(false);
+        throw e;
+      }
+    } else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;
     reply(e.status, { error: e.message, code: e.code });
   }
 }
 
-const look = (what: Look, roots: FileRoots, asked: Asked, text = '', before = ''): Promise<object | string> => {
+const look = (what: Look, roots: FileRoots, asked: Asked, text = '', version = ''): Promise<object | string> => {
   if (what === 'list') return listFolder(roots, asked);
-  if (what === 'write') return writeShownFile(roots, asked, text, before);
+  if (what === 'write') return writeShownFile(roots, asked, text, version);
   return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked);
 };
 
-answerApart<{ what: Look; roots: FileRoots; asked: Asked; text?: string; before?: string }>(
+answerApart<{ what: Look; roots: FileRoots; asked: Asked; text?: string; version?: string }>(
   CHILD_FLAG,
-  async ({ what, roots, asked, text, before }) => {
+  async ({ what, roots, asked, text, version }) => {
     try {
-      return { done: await within(READ_MS, look(what, roots, asked, text, before)) };
+      return { done: await within(READ_MS, look(what, roots, asked, text, version)) };
     } catch (e) {
       return { refused: refusal(e).code };
     }

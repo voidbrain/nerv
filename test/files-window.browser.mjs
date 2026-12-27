@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { recordFileSave } from '../src/file-ledger.ts';
 import { filesApart } from '../src/files.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -111,6 +112,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       timeZone: 'Europe/Rome',
       terminals,
       files,
+      fileSaves: { record: async (use) => recordFileSave(store.ledger, use) },
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
@@ -223,8 +225,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${readmes}[0].click()`);
         await until(`!!document.querySelector('[data-testid="fv-edit"] button')`, 20000);
         await evaluate(`document.querySelector('[data-testid="fv-edit"] button').click()`);
-        await until(`!!document.querySelector('[data-testid="fv-editor"] .monaco-editor textarea')`, 20000);
-        await evaluate(`document.querySelector('[data-testid="fv-editor"] .monaco-editor textarea').focus()`);
+        // Where Chrome has EditContext, Monaco takes the typing there, and its only textarea is not the one to type in.
+        const typing = `document.querySelector('[data-testid="fv-editor"] :is(.native-edit-context, textarea.inputarea)')`;
+        await until(`!!${typing}`, 20000);
+        await evaluate(`${typing}.focus()`);
         await page('Input.insertText', { text: 'edited ' });
         await until(`!document.querySelector('[data-testid="fv-save"] button').disabled`, 10000);
         await evaluate(`document.querySelector('[data-testid="fv-save"] button').click()`);

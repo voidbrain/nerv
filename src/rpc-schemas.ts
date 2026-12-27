@@ -1298,6 +1298,20 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T15: a file saved on the Coding page; its text is no field here.
+  'file.saved': {
+    type: 'object',
+    required: ['label', 'path', 'size', 'device', 'ok'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      path: { type: 'string', minLength: 1, maxLength: 4096 },
+      size: { type: 'integer', minimum: 0 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      ok: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   // F-174-T16: what the Git window is about to do, and how it ended.
   'git.start': {
     type: 'object',
