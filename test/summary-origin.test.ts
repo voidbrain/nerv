@@ -189,7 +189,9 @@ test('B-585-T07: past its year a summary has no words, and what recalled it asks
       const asked = exchange(store, 'What did I say?', day(2));
       store.ledger.intake(asked, `memory:${first}`, 'tainted', day(2));
       const later = summary(store, 2, 'He asked about it.', 1, [asked]).id;
-      store.db.prepare('UPDATE episodes SET created=? WHERE id=?').run(day(1).toISOString(), first);
+      const written = store.db.prepare('UPDATE episodes SET created=? WHERE id=?');
+      written.run(day(1).toISOString(), first);
+      written.run(day(100).toISOString(), later);
       lines.push({ asked, later });
     }
     // One of an older version, without its requests: it goes by those of its period, also once its words are gone.
