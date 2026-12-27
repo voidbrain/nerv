@@ -216,3 +216,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+test('F-276-T01: an outside agent without a step is listed by its name', { timeout: 120000 }, async () => {
+  const store = new Store(':memory:');
+  const agents = store.outsideAgents();
+  agents.start(null, 'reads the logs', null, undefined, 'Reader');
+  agents.start('beta:F-002-T01', 'reviews the plan', 7, undefined, 'Reviewer');
+  const token = 'k'.repeat(32);
+  const server = makeServer(store, token, { webRoot: resolve('dist/web/browser'), language: 'en', timeZone: 'UTC' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+  try {
+    await browser(async ({ page, evaluate, until, errors }) => {
+      const login = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+      const text = (/** @type {string} */ part) =>
+        `[...document.querySelectorAll('nerv-coding-jobs-card li[data-job] ${part}')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`;
+      await until(`${text('.title')}.length === 2`, 30000);
+      const [titles, whats] = [await evaluate(text('.title')), await evaluate(text('.what'))];
+      assert.deepEqual(titles.toSorted(), ['Beta F-002-T01', 'Reader']);
+      assert.deepEqual(whats.toSorted(), ['reads the logs', 'reviews the plan · #7']);
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+  }
+});
