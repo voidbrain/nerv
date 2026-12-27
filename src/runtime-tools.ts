@@ -1,6 +1,4 @@
 import { ownServers } from './own-servers.ts';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
@@ -44,74 +42,15 @@ import {
 } from './live-index.ts';
 import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
-import { monthStart, type CloudSpend } from './cloud-budget.ts';
-import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
-import type { PromptMetrics } from './prompt-samples.ts';
-import { RpcFault, type Method, type ModelCall } from './rpc.ts';
+import { RpcFault } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
 import { filesUnread, ShippedReader } from './shipped-work.ts';
 
-export async function callModelWithUsage(options: {
-  home?: string;
-  nervous: ProcessClient;
-  brain: ProcessClient;
-  method: Method;
-  params: Record<string, unknown>;
-  timeoutMs: number;
-  /** F-216-T13: for a caller that follows its call. */
-  model?: ModelCall;
-  onPromptMetrics?: (metrics: PromptMetrics) => void;
-  /** F-211-T03: what the route reported for this call (tokens among it), for the step that logs it. */
-  onUsage?: (observation: UsageObservation | null) => void;
-}): Promise<unknown> {
-  const id = (await options.nervous.call('usage.begin', { operation: options.method })) as string;
-  // F-156: the month's estimated cloud spend goes with the call; the brain refuses a cloud call over the limit.
-  const cloudSpend = (await options.nervous.call('usage.cloudSpend', { since: monthStart(new Date()) })) as CloudSpend;
-  // F-090-T14: local model slots held by coding jobs (OpenCode talks to Ollama directly), counted by the brain.
-  const codingLeases = (await options.nervous.call('coding.modelLeases', {}).catch(() => ({}))) as Record<
-    string,
-    number
-  >;
-  const reply = (await options.brain.call(
-    options.method,
-    { ...options.params, cloudSpend, codingLeases },
-    options.timeoutMs,
-    options.model,
-  )) as {
-    value?: unknown;
-    failure?: string;
-    accounting?: UsageObservation | null;
-  };
-  if (!('accounting' in reply)) return reply;
-  const promptMetrics = (reply.value as { promptMetrics?: PromptMetrics } | undefined)?.promptMetrics;
-  if (promptMetrics && options.onPromptMetrics) {
-    try {
-      options.onPromptMetrics(promptMetrics);
-    } catch {
-      /* Prompt size sampling is best-effort and never blocks planning. */
-    }
-  }
-  let prices: Price[] = [];
-  if (options.home) {
-    try {
-      prices = parsePrices(JSON.parse(readFileSync(join(options.home, 'model-prices.json'), 'utf8')));
-    } catch {
-      /* Missing/invalid rates leave cost unavailable. */
-    }
-  }
-  await options.nervous.call('usage.finish', {
-    id,
-    observation: reply.accounting ?? null,
-    prices: prices.filter((p) => p.route === reply.accounting?.route && p.model === reply.accounting.returnedModel),
-  });
-  options.onUsage?.(reply.accounting ?? null);
-  if (reply.failure) throw new RpcFault(-32010, reply.failure);
-  return reply.value;
-}
+export { callModelWithUsage } from './model-call-usage.ts';
 
 export async function loadExternalTools(options: {
   home?: string;
@@ -517,7 +456,7 @@ export async function readQueuePreview(
   }
   const title = new Map(nodes.map((n) => [n.id, n.title]));
   const queues = [...batches].map(([queue, batch]) => {
-    const next = nextInQueue(queue, nodes, { batches, running: new Map() });
+    const next = nextInQueue(queue, nodes, { batches });
     return {
       queue,
       batch: batch.map((id) => ({ id, title: title.get(id) ?? id })),

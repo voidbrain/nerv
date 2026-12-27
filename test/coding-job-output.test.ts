@@ -944,3 +944,243 @@ describe('B-565-T03 a lone first line of a key', () => {
       }
     });
 });
+
+// F-216-T18 review: Basic auth header in quotes, JSON "pass", and YAML block passwords.
+// Every invented secret is assembled in pieces, never written whole.
+describe('F-216-T18 review: Basic auth, JSON pass, and YAML block secrets', () => {
+  const b64 = 'aW52' + 'ZW50' + 'ZWQ6' + 'c2Vj' + 'cmV0';
+  const shortB64 = 'YT' + 'o=';
+  const authWord = 'Auth' + 'orization';
+  const basicWord = 'Bas' + 'ic ';
+  const passVal = 'inv' + 'ented-' + 'pass-' + '91';
+  const yamlLine1 = 'inv' + 'ented-' + 'yaml-' + 'one';
+  const yamlLine2 = 'inv' + 'ented-' + 'yaml-' + 'two';
+
+  const chunked = (whole: string, size: number) => {
+    const out = new JobOutput();
+    for (let i = 0; i < whole.length; i += size) out.append(whole.slice(i, i + size));
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('hides quoted and unquoted Authorization Basic headers and leaves code expressions alone', () => {
+    for (const [line, expected] of [
+      [`headers: { ${authWord}: '${basicWord}${b64}' }`, `headers: { ${authWord}: '${basicWord}[redacted]' }`],
+      [`"${authWord}": "${basicWord}${b64}"`, `"${authWord}": "${basicWord}[redacted]"`],
+      [`${authWord}: ${basicWord}${b64}`, `${authWord}: ${basicWord}[redacted]`],
+      [`${authWord}: '${basicWord}${shortB64}'`, `${authWord}: '${basicWord}[redacted]'`],
+    ] as const) {
+      assert.equal(redactOutput(line), expected, line);
+      assert.equal(redactOutput(expected), expected, 'idempotent');
+      const file = redactFile(`before\n${line}\nafter\n`);
+      assert.equal(file.hidden, true);
+      assert.equal(file.text, `before\n${expected}\nafter\n`);
+      const diff = redactDiff(asDiff(`${line}\n`));
+      assert.equal(diff.hidden, 1);
+      assert.equal(diff.text, asDiff(`${expected}\n`));
+      for (const size of [1, 7, 19]) assert.equal(chunked(`${line}\n`, size), `${expected}\n`, `chunks of ${size}`);
+    }
+    const expr = `const h = { ${authWord}: '${basicWord}' + encoded };\n`;
+    assert.deepEqual(redactFile(expr), { text: expr, hidden: false });
+  });
+
+  it('hides JSON "pass" values (plain, nested, escaped quote, cut) and leaves ordinary keys alone', () => {
+    const plain = `{"pa` + `ss": "${passVal}", "user": "alice"}`;
+    assert.equal(redactOutput(plain), '{"pass": "[redacted]", "user": "alice"}');
+    assert.equal(redactFile(plain).hidden, true);
+    assert.equal(redactDiff(asDiff(`${plain}\n`)).text, asDiff('{"pass": "[redacted]", "user": "alice"}\n'));
+
+    const upper = `{"PA` + `SS": "${passVal}"}`;
+    assert.equal(redactOutput(upper), '{"PASS": "[redacted]"}');
+
+    const dbPass = `{"db_pa` + `ss": "${passVal}"}`;
+    assert.equal(redactOutput(dbPass), '{"db_pass": "[redacted]"}');
+
+    const escaped = JSON.stringify({ ['pa' + 'ss']: `a"${passVal}`, ok: 'shown' });
+    assert.equal(redactOutput(escaped), '{"pass":"[redacted]","ok":"shown"}');
+
+    const nested = JSON.stringify(JSON.stringify({ ['pa' + 'ss']: `a"${passVal}`, ok: 'shown' }));
+    assert.doesNotMatch(redactOutput(nested), /ented-pass/);
+    assert.match(redactOutput(nested), /shown/);
+
+    const cut = `{"pa` + `ss": "${passVal}`;
+    assert.equal(redactOutput(cut), '{"pass": "[redacted]');
+
+    for (const size of [1, 5, 13])
+      assert.equal(chunked(`${plain}\n`, size), '{"pass": "[redacted]", "user": "alice"}\n', `chunks of ${size}`);
+
+    const safe = '{"passed": "true", "bypass": "yes", "compass": "north", "passport": "none", "pass": ""}\n';
+    assert.deepEqual(redactFile(safe), { text: safe, hidden: false });
+  });
+
+  it('hides YAML block scalar passwords across indented lines in output, files, diffs, and chunks', () => {
+    const cases: [name: string, text: string, expected: string][] = [
+      [
+        'literal block',
+        `password: |\n  ${yamlLine1}\n  ${yamlLine2}\nhost: db.invalid\n`,
+        'password: |\n  [redacted]\n  [redacted]\nhost: db.invalid\n',
+      ],
+      [
+        'indented with chomping, comment, and blank line',
+        `db:\n  password: |- # note\n    ${yamlLine1}\n\n    ${yamlLine2}\n  user: alice\n`,
+        'db:\n  password: |- # note\n    [redacted]\n\n    [redacted]\n  user: alice\n',
+      ],
+      [
+        'folded block',
+        `db:\n  password: >\n    ${yamlLine1}\n    ${yamlLine2}\n  port: 5432\n`,
+        'db:\n  password: >\n    [redacted]\n    [redacted]\n  port: 5432\n',
+      ],
+      [
+        'list item with sibling key',
+        `items:\n  - password: |\n      ${yamlLine1}\n    host: db.invalid\n`,
+        'items:\n  - password: |\n      [redacted]\n    host: db.invalid\n',
+      ],
+      [
+        'CRLF block',
+        `password: |\r\n  ${yamlLine1}\r\nhost: db.invalid\r\n`,
+        'password: |\r\n  [redacted]\r\nhost: db.invalid\r\n',
+      ],
+    ];
+    for (const [name, text, expected] of cases) {
+      assert.equal(redactOutput(text), expected, `${name}: redactOutput`);
+      assert.equal(redactOutput(expected), expected, `${name}: idempotent`);
+      const file = redactFile(text);
+      assert.equal(file.hidden, true, `${name}: redactFile hidden`);
+      assert.equal(file.text, expected, `${name}: redactFile`);
+      const diff = redactDiff(asDiff(text));
+      assert.ok(diff.hidden >= 1, `${name}: redactDiff hidden`);
+      assert.equal(diff.text, asDiff(expected), `${name}: redactDiff`);
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), expected, `${name}: chunks of ${size}`);
+    }
+  });
+
+  it('hides YAML block values for prefixed, camelCase, and quoted secret keys and leaves ordinary words alone', () => {
+    const oldVal = 'inv' + 'ented-' + 'old-' + '42';
+    const newVal = 'inv' + 'ented-' + 'new-' + '99';
+    const asEditDiff = (removed: string, added: string) => {
+      const oldLines = removed.replace(/\n$/, '').split('\n');
+      const newLines = added.replace(/\n$/, '').split('\n');
+      return [
+        '--- a/config.yaml',
+        '+++ b/config.yaml',
+        `@@ -1,${oldLines.length} +1,${newLines.length} @@`,
+        ...oldLines.map((l) => `-${l}`),
+        ...newLines.map((l) => `+${l}`),
+        '',
+      ].join('\n');
+    };
+    const asBodyDiff = (header: string, removed: string, added: string, tail: string) =>
+      [
+        '--- a/config.yaml',
+        '+++ b/config.yaml',
+        '@@ -1,3 +1,3 @@',
+        ` ${header}`,
+        `-  ${removed}`,
+        `+  ${added}`,
+        ` ${tail}`,
+        '',
+      ].join('\n');
+
+    for (const header of [
+      'password: |',
+      'DB_PASSWORD: |',
+      'db-password: |',
+      'client_secret: |',
+      'clientSecret: |',
+      'private_key: >-',
+      '"password": |',
+      "'DB_PASSWORD': |-",
+      '"client_secret": |',
+      'dbPass: |',
+      'db-pass: |',
+      'authToken: |',
+      'api-key: |',
+      'privateKey: >-',
+      'tls.password: |',
+      'spring.datasource.password: |',
+      'PASSWORD_OLD: |',
+      'DBPassword: |',
+      'APIToken: |',
+      'authtoken: |',
+      'pass: |',
+      'pwd: |',
+      'passwords: |',
+      'credentials: |',
+      'signing_key: |',
+      'password: !!str |',
+      'password: &shared |-',
+    ]) {
+      const text = `${header}\n  ${yamlLine1}\n  ${yamlLine2}\nhost: db.invalid\n`;
+      const expected = `${header}\n  [redacted]\n  [redacted]\nhost: db.invalid\n`;
+      assert.equal(redactOutput(text), expected, `${header}: redactOutput`);
+      assert.equal(redactOutput(expected), expected, `${header}: idempotent`);
+      const file = redactFile(text);
+      assert.equal(file.hidden, true, `${header}: redactFile hidden`);
+      assert.equal(file.text, expected, `${header}: redactFile`);
+
+      const editDiff = asEditDiff(
+        `${header}\n  ${oldVal}\nhost: db.invalid\n`,
+        `${header}\n  ${newVal}\nhost: db.invalid\n`,
+      );
+      const editExpected = asEditDiff(
+        `${header}\n  [redacted]\nhost: db.invalid\n`,
+        `${header}\n  [redacted]\nhost: db.invalid\n`,
+      );
+      const editResult = redactDiff(editDiff);
+      assert.equal(editResult.hidden, 2, `${header}: redactDiff (+/-) hidden`);
+      assert.equal(editResult.text, editExpected, `${header}: redactDiff (+/-)`);
+
+      const bodyDiff = asBodyDiff(header, oldVal, newVal, 'host: db.invalid');
+      const bodyExpected = asBodyDiff(header, '[redacted]', '[redacted]', 'host: db.invalid');
+      const bodyResult = redactDiff(bodyDiff);
+      assert.equal(bodyResult.hidden, 2, `${header}: redactDiff shared header hidden`);
+      assert.equal(bodyResult.text, bodyExpected, `${header}: redactDiff shared header`);
+
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), expected, `${header}: chunks of ${size}`);
+
+      // Deep in a long block the key stands only at the end of the hunk's first line.
+      const deep = (value: string) =>
+        ['@@ -40,2 +40,3 @@ ' + header, '   ' + value, '+  ' + value, ' host: db.invalid', ''].join('\n');
+      assert.equal(redactDiff(deep(oldVal)).text, deep('[redacted]'), `${header}: named by the hunk's first line`);
+    }
+
+    for (const header of [
+      'passage: |',
+      'tokens_used: |',
+      'keyboard: |',
+      'description: |',
+      'bypass: |',
+      'compass: |',
+      'monkey: |',
+    ]) {
+      const text = `${header}\n  plain line one\n  plain line two\nhost: db.invalid\n`;
+      assert.equal(redactOutput(text), text, `${header}: redactOutput untouched`);
+      assert.deepEqual(redactFile(text), { text, hidden: false }, `${header}: redactFile untouched`);
+      const editDiff = asEditDiff(
+        `${header}\n  old plain text\nhost: db.invalid\n`,
+        `${header}\n  new plain text\nhost: db.invalid\n`,
+      );
+      assert.deepEqual(redactDiff(editDiff), { text: editDiff, hidden: 0 }, `${header}: redactDiff untouched`);
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), text, `${header}: chunks untouched`);
+    }
+  });
+
+  it('stays fast on repeated Basic headers, JSON pass keys, and YAML block headers', () => {
+    for (const piece of [
+      `${authWord}: '`,
+      '"pa' + 'ss": ',
+      'password: |\n',
+      '  password: |\n',
+      'a_',
+      'DB_PASSWORD_',
+      'clientSecret',
+      ' ',
+    ]) {
+      const started = performance.now();
+      const text = piece.repeat(Math.ceil((128 * 1024) / piece.length));
+      redactOutput(text);
+      redactFile(text);
+      assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);
+    }
+  });
+});

@@ -7,10 +7,12 @@ import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
+import type { ReviewClass } from './review-class.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
@@ -54,6 +56,20 @@ export interface OwnLanding {
   state: string;
   requested: string;
   updated: string;
+}
+
+/** F-191-T13: NERV's landings waiting or running; none before the table. */
+export function readOwnLandings(db: DatabaseSync | null): OwnLanding[] {
+  if (!db) return [];
+  try {
+    return db
+      .prepare(
+        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
+      )
+      .all() as unknown as OwnLanding[];
+  } catch {
+    return [];
+  }
 }
 
 export interface LandingMemberView {
@@ -293,16 +309,19 @@ export class LandingZoneReader {
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
   private readonly own: () => OwnLanding[];
+  private readonly classOf: (repo: string, pr: number) => ReviewClass | undefined;
   constructor(
     run: (args: string[]) => string | Promise<string> = ghListAsync,
     now: () => number = Date.now,
     held: (repo: string) => LanderHold | null = heldLanding,
     own: () => OwnLanding[] = () => [],
+    classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
   ) {
     this.run = run;
     this.now = now;
     this.held = held;
     this.own = own;
+    this.classOf = classOf;
   }
 
   /**
@@ -362,7 +381,7 @@ export class LandingZoneReader {
       state: 'ready',
       landers: [...held].flatMap(([repo, h]) => (h ? [{ repo, prs: h.prs }] : [])),
       prs: fresh.lists.flatMap(([repo, list]) =>
-        prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])]),
+        prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])], this.classOf),
       ),
       trains: fresh.lists.flatMap(([repo, list, runs]) => {
         const rows = new Map(

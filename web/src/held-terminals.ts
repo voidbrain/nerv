@@ -4,8 +4,8 @@ import type { TerminalList, TerminalView } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 
 /**
- * F-174-T72: the terminals that go on but cannot be shown: those of a terminal host from before an update, and those that
- * NERV did not open. Each is named, with Close only.
+ * F-174-T72: the terminals that go on but cannot be shown: those of a terminal host from before an update, those
+ * without the guard when this page is not on their Mac (F-174-T73), and those that NERV did not open. Each is named, with Close only.
  */
 @Component({
   selector: 'nerv-held-terminals',
@@ -65,7 +65,13 @@ export class HeldTerminals {
     const name = (x: TerminalView) => x.label.replace(/~$/, () => this.t().tmHome);
     const unknown = terminals.filter((x) => x.unknown);
     const older = terminals.filter((x) => x.otherProtocol && !x.unknown);
+    const elsewhere = terminals.filter((x) => x.elsewhere && !held({ ...x, elsewhere: undefined }));
     return [
+      {
+        id: 'elsewhere',
+        why: this.t().tmElsewhere,
+        terminals: elsewhere.map((x) => ({ id: x.id, name: name(x) })),
+      },
       { id: 'older', why: this.t().tmOlder, terminals: older.map((x) => ({ id: x.id, name: name(x) })) },
       {
         id: 'unknown',
@@ -77,4 +83,4 @@ export class HeldTerminals {
 }
 
 /** Whether a terminal goes on without a window. */
-export const held = (x: TerminalView): boolean => Boolean(x.unknown || x.otherProtocol);
+export const held = (x: TerminalView): boolean => Boolean(x.unknown || x.otherProtocol || x.elsewhere);

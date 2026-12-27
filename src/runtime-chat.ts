@@ -1,3 +1,4 @@
+import { openedFor, spearedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -85,23 +86,7 @@ export interface RuntimeChatHost {
   /** F-143-T03: reads Hobo's places through the owner's read grant. */
   toolsProcess?(): ProcessClient;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
-  loop(
-    sortieId: string,
-    request: string,
-    steps: Step[],
-    context: Turn[],
-    opts?: {
-      answering?: boolean;
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      skillRequest?: string;
-      said?: string[];
-      asked?: string;
-      about?: string;
-      alone?: string;
-    },
-  ): Promise<ChatReply>;
+  loop(sortieId: string, request: string, steps: Step[], context: Turn[], opts?: LoopOptions): Promise<ChatReply>;
   /** F-087-T16: pauses the print on the owner's own words, without a card. */
   pausePrinter(words: string, conversation?: string, id?: string): Promise<PausedPrinter & { control: PrinterControl }>;
 }
@@ -134,20 +119,7 @@ export class RuntimeChat {
     return (this.host.packRegistry ?? builtinPackRegistry).handsFree(message, conversation ?? 'cli', packs);
   }
 
-  chat(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      /** F-087-T16: someone else wrote the text (a forwarded message). */
-      quoted?: boolean;
-      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
-      about?: string;
-    },
-  ): Promise<ChatReply> {
+  chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
     if (readCommand(message)) return this.chatOnce(message, conversation);
     // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
     const key = conversation ?? 'cli';
@@ -179,14 +151,15 @@ export class RuntimeChat {
       }
       return reply;
     }
+    const signal = options?.stop?.signal ?? options?.signal;
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
       conversation: key,
       title: cutText(message, 500),
-      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal } : {}),
       ...(options?.onQueued ? { onQueued: options.onQueued } : {}),
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
-      run: () => this.chatOnce(message, conversation, options?.about),
+      run: () => this.chatOnce(message, conversation, options?.about, options?.stop),
     });
   }
 
@@ -232,9 +205,9 @@ export class RuntimeChat {
   }
 
   /** B-436-T10: a request NERV was too busy to start is answered as that, and nothing of it stays open. */
-  async chatOnce(message: string, conversation?: string, about?: string): Promise<ChatReply> {
+  async chatOnce(message: string, conversation?: string, about?: string, stop?: ChatStop): Promise<ChatReply> {
     try {
-      return await this.answerOnce(message, conversation, about);
+      return await this.answerOnce(message, conversation, about, stop);
     } catch (e) {
       if (e instanceof NotStarted) return { sortieId: '', error: e.message, steps: [], waiting: [] };
       throw e;
@@ -267,7 +240,13 @@ export class RuntimeChat {
   }
 
   /** `about` goes to Misato's planner with the words; every fixed phrase, the ledger's text and an answer are the words alone. */
-  private async answerOnce(message: string, conversation?: string, about?: string): Promise<ChatReply> {
+  private async answerOnce(
+    message: string,
+    conversation?: string,
+    about?: string,
+    stop?: ChatStop,
+  ): Promise<ChatReply> {
+    const spear = (params: { id: string; reason: string }) => this.host.nervous.call('sorties.spear', params);
     // The owner's "aspetta"/"wait" for an announced update is answered here; with nothing scheduled it is ordinary chat.
     const postponed = this.host.updatePostpone?.(message);
     if (postponed?.postponed && postponed.reply)
@@ -503,6 +482,8 @@ export class RuntimeChat {
           steps: [],
           waiting: [],
         };
+      const stopped = await openedFor(stop, question.sortieId, spear);
+      if (stopped) return stopped;
       const history = await this.clarificationHistory(question.sortieId);
       return this.host.loop(question.sortieId, message, history.steps, history.context, {
         answering: true,
@@ -512,6 +493,7 @@ export class RuntimeChat {
         skillRequest: history.original,
         said: history.said,
         asked: question.text,
+        ...(stop ? { stop } : {}),
         ...(history.secretGone ? { secretGone: true } : {}),
         ...(await this.alone()),
       });
@@ -573,6 +555,7 @@ export class RuntimeChat {
           async (base) => {
             forwardedAt = performance.now();
             forwarded = question?.sortieId ?? (await this.open(message));
+            stop?.opened(forwarded);
             if (!question)
               await this.note(forwarded, 'misato.request', {
                 text: message,
@@ -597,6 +580,9 @@ export class RuntimeChat {
         sortieId: far.sortieId,
         ...(transferMs !== undefined ? { transferMs } : {}),
       });
+      // Stopped meanwhile: the other base's answer is not written or shown here.
+      const stopped = await spearedReply(this.host.nervous, forwarded, far.steps);
+      if (stopped) return stopped;
       // B-021: an answer the main base turned away outright never reached its Misato: the question still waits here.
       if (question && far.refused) return { ...far, sortieId: forwarded };
       // B-021: once sent, the answer is the main base's. A late or failed reply (it may have taken the answer and moved
@@ -632,6 +618,8 @@ export class RuntimeChat {
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
     const alone = await (forwarded ? this.alone() : this.first(message, this.alone()));
     const sortieId = forwarded ?? (await this.open(message));
+    const stopped = await openedFor(stop, sortieId, spear);
+    if (stopped) return stopped;
     if (!forwarded)
       await this.first(
         message,
@@ -663,6 +651,7 @@ export class RuntimeChat {
       ...(about ? { about } : {}),
       ...(secretGone ? { secretGone } : {}),
       ...alone,
+      ...(stop ? { stop } : {}),
     });
   }
 

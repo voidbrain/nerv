@@ -212,7 +212,13 @@ export class QueuesPanel {
   protected async generate(): Promise<void> {
     if (!(await this.positionsDraft.ready())) return;
     const positions = this.positionsDraft.positions();
-    const g = generateQueue(this.nodes(), { queues: positions.queues ?? [], parked: positions.parked ?? [] });
+    await this.store.readBatches();
+    const jobsPerRepo = this.store.jobsPerRepo();
+    const g = generateQueue(this.nodes(), {
+      queues: positions.queues ?? [],
+      parked: positions.parked ?? [],
+      ...(jobsPerRepo === undefined ? {} : { jobsPerRepo }),
+    });
     this.generated.set(g);
     if (g.steps.length)
       await this.positionsDraft.save({ positions: { ...positions, queues: [...(positions.queues ?? []), g.steps] } });

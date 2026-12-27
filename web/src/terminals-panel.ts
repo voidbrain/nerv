@@ -12,13 +12,13 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import {
   BxBadge,
   BxButton,
   BxIconButton,
-  BxMeter,
-  BxSelect,
+  BxCombobox,
   BxWindow,
   BxWindowLayout,
   WINDOW_PRESETS,
@@ -28,6 +28,7 @@ import {
   type WindowRect,
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
+import { placeOfWindow, projectOf, startPlace, used, type Place } from '../../src/folder-order.ts';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import {
   DATABASE_ID,
@@ -43,6 +44,7 @@ import {
   placed,
   withAway,
 } from '../../src/terminal-windows.ts';
+import { AgentSaysLine, AgentState } from './agent-says.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
@@ -50,10 +52,14 @@ import { GitWindow, NO_PROJECT } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, hostOf, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
+import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { readRecent, saveRecent } from './recent-folders.ts';
 import { TerminalOpener } from './terminal-opener.ts';
-import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
+import { agentUse, type AgentUse } from './terminal-use.ts';
+import { macQuestion } from './terminal-ticket.ts';
+import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
 import {
@@ -91,6 +97,8 @@ interface Opens {
   host?: string | undefined;
   within?: string | undefined;
   conversation?: string | undefined;
+  /** F-174-T73: without the guard. */
+  unguarded?: true;
 }
 
 /**
@@ -105,8 +113,10 @@ interface Opens {
     BxBadge,
     BxButton,
     BxIconButton,
-    BxMeter,
-    BxSelect,
+    BxCombobox,
+    AgentSaysLine,
+    AgentState,
+    TerminalUnguard,
     BxWindow,
     BxWindowLayout,
     CompareButton,
@@ -127,12 +137,17 @@ interface Opens {
         }
         <div class="row opens">
           @if (on() !== null) {
-            <bx-select
+            <bx-combobox
+              class="folder"
               data-testid="tm-folder"
               [ariaLabel]="t().tmFolder"
+              [listboxLabel]="t().tmFolder"
+              [placeholder]="t().foFind"
+              [emptyText]="t().foEmpty"
+              [sortable]="false"
               [options]="folders()"
               [value]="folder()"
-              (valueChange)="picked.set($event)"
+              (valueChange)="pickFolder($event)"
             />
             <bx-button
               class="plus"
@@ -168,9 +183,31 @@ interface Opens {
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
               <bx-button size="sm" data-testid="tm-database" (click)="database()">{{ t().dbTitle }}</bx-button>
               <bx-button size="sm" data-testid="tm-git" (click)="git()">{{ t().gitTitle }}</bx-button>
+              @if (list()?.mayUnguard) {
+                <bx-button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="tm-unguard"
+                  controls="tm-unguard-ask"
+                  [expanded]="unguarding()"
+                  [disabled]="shut() || !folder()"
+                  (click)="unguarding.set(!unguarding())"
+                  >{{ t().tmUnguard }}</bx-button
+                >
+              }
             </div>
           }
           <nerv-compare-button />
+        </div>
+        <div id="tm-unguard-ask" role="group" [attr.aria-label]="t().tmUnguardOpen" [hidden]="!asksUnguard()">
+          @if (asksUnguard()) {
+            <nerv-terminal-unguard
+              [folder]="name(folder())"
+              [shut]="shut()"
+              (opens)="launchUnguarded()"
+              (cancels)="unguarding.set(false)"
+            />
+          }
         </div>
         @if (list() || note()) {
           @if (list()?.off; as off) {
@@ -230,9 +267,11 @@ interface Opens {
           <div
             class="area"
             id="tm-windows"
+            (focusin)="entered($event)"
             [style.--area-top.px]="narrow() ? null : areaTop()"
             [style.width.px]="windowsHidden() ? frozenWidth() : null"
             [attr.inert]="windowsHidden() ? '' : null"
+            (focusin)="stands($event)"
           >
             <bx-window-layout
               [label]="t().tmTitle"
@@ -249,15 +288,7 @@ interface Opens {
               @for (w of windows(); track w.id) {
                 <ng-template #badge>
                   @if (told(w.id); as s) {
-                    @if (s.state === 'quiet') {
-                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                        quiet(s.since)
-                      }}</bx-badge>
-                    } @else {
-                      <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
-                        s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
-                      }}</bx-badge>
-                    }
+                    <nerv-agent-state [says]="s" [now]="now()" />
                   } @else if (!w.show) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
                       stateWord(w.id)
@@ -274,7 +305,11 @@ interface Opens {
                   @if (!isThere(w)) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-here">{{ t().tmHere }}</bx-badge>
                   }
-                  @if (!w.show && readOnly(w.folder)) {
+                  @if (unguarded(w.id)) {
+                    <bx-badge appearance="outline" tone="warn" data-testid="tm-unguarded">{{
+                      t().tmUnguarded
+                    }}</bx-badge>
+                  } @else if (!w.show && readOnly(w.folder)) {
                     <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
                   }
                 </ng-template>
@@ -284,7 +319,7 @@ interface Opens {
                     size="sm"
                     data-testid="tm-close"
                     [label]="t().tmClose + ' · ' + title(w)"
-                    (pressed)="close(w.id)"
+                    (pressed)="closes(w.id)"
                   />
                 </ng-template>
                 <ng-template
@@ -302,10 +337,12 @@ interface Opens {
                       [shut]="shut()"
                       (open)="file($event, w.id)"
                       (terminal)="openAt($event)"
+                      [pastes]="!!pastesIn()"
+                      (paste)="pasteFile($event)"
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" (database)="opensDatabase($event)" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (asks)="bring(w.id)" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -315,9 +352,11 @@ interface Opens {
                       [terminal]="w.id"
                       [label]="title(w)"
                       [running]="runs(w.id)"
-                      [fresh]="fresh() === w.id"
+                      [(fresh)]="fresh"
                       [busy]="shut()"
                       [hostKey]="hostKey(w.id)"
+                      [file]="given()?.id === w.id ? given()!.file : ''"
+                      (filed)="given.set(null)"
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
@@ -325,26 +364,12 @@ interface Opens {
                       (reopen)="reopen(w)"
                       (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
+                      [unguarded]="unguarded(w.id)"
+                      [key]="keys()[w.id]"
+                      (confirmed)="keep(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
-                        @let u = usage(w.agent);
-                        @if (s.line || u) {
-                          <div class="says">
-                            <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
-                            @if (u) {
-                              <bx-meter
-                                data-testid="tm-usage"
-                                [title]="u.title"
-                                [label]="u.label"
-                                [value]="u.used"
-                                [valueText]="u.text"
-                                [tone]="u.tone"
-                              />
-                              <!-- The meter says it to a screen reader. -->
-                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
-                            }
-                          </div>
-                        }
+                        <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
                       }
                     </nerv-terminal-window>
                   }
@@ -389,6 +414,10 @@ interface Opens {
     .plus {
       display: none;
     }
+    .folder {
+      flex: 1 1 120px;
+      min-width: 0;
+    }
     /* It opens no terminal, so it stands apart from the buttons that do. */
     .launch + nerv-compare-button {
       margin-inline-start: auto;
@@ -400,32 +429,6 @@ interface Opens {
       margin: 0;
       font-size: 12px;
       color: var(--muted);
-    }
-    .says {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-    }
-    .last {
-      flex: 1 1 128px;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .use {
-      white-space: nowrap;
-    }
-    .full {
-      color: var(--danger);
-    }
-    .says bx-meter {
-      flex: 0 1 96px;
     }
     .moved {
       color: var(--warn);
@@ -462,14 +465,21 @@ interface Opens {
       height: auto;
       margin-bottom: 72px;
     }
+    /* Room for an open folder list while the window has little else in it. */
+    .area-slot.narrow :is(nerv-git-window, nerv-database-window) {
+      min-block-size: 280px;
+    }
     /* The launch buttons take a second line among themselves; the button to compare stays in the first. */
     @container terminals (min-width: 720px) {
       .opens {
         flex-wrap: nowrap;
         align-items: flex-start;
       }
-      .opens > :not(.launch) {
+      .opens > :not(.launch, .folder) {
         flex: none;
+      }
+      .opens > .folder {
+        flex: 0 0 240px;
       }
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
@@ -531,13 +541,18 @@ export class TerminalsPanel {
   protected readonly says = signal<Record<string, AgentSays>>({});
   private readonly reading = inject(UsageReading).view;
   /** For "quiet for 2 min"; moves while an agent's window is here. */
-  private readonly now = signal(Date.now());
+  protected readonly now = signal(Date.now());
   protected readonly picked = signal('');
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
   protected readonly more = signal(false);
   /** On a phone the launch buttons stand behind a "+". */
   protected readonly plus = signal(false);
+  /** F-174-T73: the owner is asked whether to open one without the guard. Never kept: each one is asked for anew. */
+  protected readonly unguarding = signal(false);
+  protected readonly asksUnguard = computed(() => this.unguarding() && this.list()?.mayUnguard === true);
+  /** The owner's yes for each one without the guard, in this page alone: a reload asks again. */
+  protected readonly keys = signal<Readonly<Record<string, string>>>({});
   private readonly hidden = signal(readWindowsHidden());
   /** The compare window is open: it stands in the page, where the windows would cover it. Not kept. */
   private readonly aside = signal(false);
@@ -555,15 +570,29 @@ export class TerminalsPanel {
   );
   protected readonly busy = signal(false);
   protected readonly note = signal('');
+  private readonly opener = inject(TerminalOpener);
   protected readonly folders = computed(() =>
-    (this.list()?.folders ?? []).map((f) => ({
-      value: f.id,
-      label: this.name(f.id) + (f.readOnly ? ` · ${this.t().tmReadOnly}` : ''),
-    })),
+    folderOptions(
+      (this.list()?.folders ?? []).map(({ id }) => ({ id, label: this.name(id) })),
+      this.opener,
+      this.t(),
+      '',
+      (id) => (this.readOnly(id) ? this.t().tmReadOnly : ''),
+    ),
   );
-  protected readonly folder = computed(
-    () => this.picked() || (this.list()?.folders.find((f) => !f.readOnly)?.id ?? ''),
-  );
+  /** F-174-T92: the last places used on this device, for a page without windows. */
+  private readonly recent = signal<readonly string[]>(readRecent());
+  /** What the owner did last: picked a folder above, or worked in a window. */
+  private last: 'folder' | 'window' | undefined;
+  /** The window the owner worked in last; under the tabs of a narrow page it is the one shown. */
+  private active = '';
+  /** Used last when the page opened: what is used since does not move the picker above. */
+  private readonly before = this.recent().map(projectOf);
+  protected readonly folder = computed(() => {
+    const free = (this.list()?.folders ?? []).filter((f) => !f.readOnly);
+    const used = this.before.find((id) => free.some((f) => f.id === id));
+    return this.picked() || (used ?? (free.find((f) => !f.done) ?? free[0])?.id ?? '');
+  });
   protected readonly full = computed(() => (this.list()?.terminals.length ?? 0) >= (this.list()?.max ?? 0));
   /** F-174-T72: why nothing opens for now, where the terminals named below do not say it already. */
   protected readonly waits = computed(() => {
@@ -635,10 +664,24 @@ export class TerminalsPanel {
         this.aside.set(open);
       });
     });
-    const opener = inject(TerminalOpener);
+    const opener = this.opener;
+    compare.start = () => projectOf(this.start(true)?.place ?? '');
+    effect(() => {
+      const folders = this.list()?.folders ?? [];
+      const ids = (of: typeof folders) => of.map((f) => f.id);
+      opener.mains.set(new Set(ids(folders.filter((f) => f.readOnly && !f.id.startsWith('install/')))));
+      opener.use.set({
+        open: this.windows().flatMap((w) => projectOf(placeOfWindow(w)?.place ?? '') || []),
+        working: opener.working(),
+        recent: this.recent().map((place) => projectOf(place) || place),
+        done: ids(folders.filter((f) => f.done)),
+      });
+    });
+    opener.mounted.set(true);
     effect(() => {
       opener.jobs();
       if (this.session.token()) untracked(() => void this.load());
+      else this.recent.set([]);
     });
     effect(() => {
       const off = this.on() === null || this.shut();
@@ -649,6 +692,12 @@ export class TerminalsPanel {
       if (!folder) return;
       opener.asked.set('');
       untracked(() => void this.open({ folder }));
+    });
+    effect(() => {
+      const ask = opener.file();
+      if (!ask) return;
+      opener.file.set(null);
+      untracked(() => this.file(ask, FILES_IDS[0]!));
     });
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
@@ -667,6 +716,7 @@ export class TerminalsPanel {
     });
     inject(DestroyRef).onDestroy(() => {
       sized?.disconnect();
+      opener.mounted.set(false);
       opener.folders.set(new Set());
       if (this.saving) void this.save();
     });
@@ -784,6 +834,12 @@ export class TerminalsPanel {
   protected readOnly(folder: string): boolean {
     return this.list()?.folders.find((f) => f.id === folder)?.readOnly === true;
   }
+  protected unguarded(id: string): boolean {
+    return this.list()?.terminals.find((x) => x.id === id)?.unguarded === true;
+  }
+  protected keep(id: string, key: string): void {
+    this.keys.update((all) => ({ ...all, [id]: key }));
+  }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
@@ -805,12 +861,6 @@ export class TerminalsPanel {
   protected hear(id: string, says: AgentSays): void {
     this.now.set(Date.now());
     this.says.update((all) => ({ ...all, [id]: says }));
-  }
-  /** "quiet" in its first minute, then with the time. */
-  protected quiet(since = this.now()): string {
-    const minutes = Math.floor((this.now() - since) / 60_000);
-    if (minutes < 1) return this.t().tmStateQuiet;
-    return this.t().tmStateQuietFor.replace('{time}', spanText(minutes));
   }
   protected usage(agent?: string): AgentUse | undefined {
     return agentUse(this.reading(), agent, this.now(), this.lang());
@@ -873,11 +923,18 @@ export class TerminalsPanel {
 
   protected launch(agent?: string): Promise<void> {
     this.plus.set(false);
+    this.unguarding.set(false);
     return this.open({ folder: this.folder(), agent });
+  }
+  protected launchUnguarded(): Promise<void> {
+    this.plus.set(false);
+    this.unguarding.set(false);
+    return this.open({ folder: this.folder(), unguarded: true });
   }
   /** F-174-T25: a new terminal on a saved computer, from the page's own buttons. */
   protected launchOn(host: string): Promise<void> {
     this.plus.set(false);
+    this.unguarding.set(false);
     return this.open({ folder: 'home', host });
   }
   /** F-174-T51: what the window of an agent offers once its terminal ended, or its conversation was not found. */
@@ -917,6 +974,24 @@ export class TerminalsPanel {
     const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
     return this.open({ folder, within });
   }
+  /** F-174-T85: the terminal the owner was in last, or the newest one: the menu of a file pastes there. */
+  private readonly stood = signal('');
+  protected readonly pastesIn = computed(() => {
+    const open = this.windows().filter((w) => !w.show && this.runs(w.id));
+    return (open.find((w) => w.id === this.stood()) ?? open.at(-1))?.id;
+  });
+  /** The file on its way to a terminal, which may have to connect first. */
+  protected readonly given = signal<{ id: string; file: string } | null>(null);
+  protected stands(event: Event): void {
+    const frame = (event.target as Element).closest('nerv-terminal-window')?.closest('[data-window-id]');
+    if (frame) this.stood.set(frame.getAttribute('data-window-id')!);
+  }
+  protected pasteFile(file: string): void {
+    const id = this.pastesIn();
+    if (!id) return;
+    this.given.set({ id, file });
+    this.bring(id);
+  }
   /**
    * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`
    * the way from `folder` to the one it opens in; with `conversation` the agent continues that one.
@@ -926,7 +1001,9 @@ export class TerminalsPanel {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
-      const { id, waits, conversation } = (await this.session.request('terminals', {
+      const asks = what.unguarded && (await macQuestion(this.session, { folder }));
+      if (asks) this.note.set(this.t().tmConfirmNow.replace('{code}', asks.code));
+      const { id, waits, conversation, key } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
         body: JSON.stringify(
@@ -937,10 +1014,12 @@ export class TerminalsPanel {
                 ...(agent && { agent }),
                 ...(what.conversation && { conversation: what.conversation }),
                 ...(within && { within }),
+                ...(asks && { unguarded: true, question: asks.question }),
                 ...this.size,
               },
         ),
-      })) as { id: string; waits: boolean; conversation?: string };
+      })) as { id: string; waits: boolean; conversation?: string; key?: string };
+      if (key) this.keep(id, key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.showWindows(false);
@@ -963,14 +1042,48 @@ export class TerminalsPanel {
     }
   }
 
+  protected pickFolder(folder: string): void {
+    this.picked.set(folder);
+    this.last = 'folder';
+    this.uses(placeOfWindow({ folder } as SavedWindow));
+  }
+  /** Something in the windows took the focus. */
+  protected entered(event: Event): void {
+    this.last = 'window';
+    const id = (event.target as Element).closest<HTMLElement>('.bx-wl-window')?.dataset.windowId;
+    if (!id) return;
+    this.active = id;
+    this.uses(this.placeOf(id));
+  }
+  private placeOf(id: string | undefined): Place | null {
+    const w = this.windows().find((x) => x.id === id);
+    return w ? placeOfWindow(w) : null;
+  }
+  private uses(at: Place | null): void {
+    if (!at || at.place === this.recent()[0]) return;
+    this.recent.update((all) => used(all, at.place));
+    saveRecent(this.recent());
+  }
+  /** F-174-T92: where a new window starts; the Git and the Database window and the comparison only know projects. */
+  private start(projectsOnly = false): Place | null {
+    const tabs = [...this.host.querySelectorAll('#tm-windows [role=tablist] > [role=tab]')];
+    const tab = this.narrow() ? tabs.findIndex((x) => x.getAttribute('aria-selected') === 'true') : -1;
+    const window = this.last === 'window' ? this.placeOf(tab < 0 ? this.active : this.windows()[tab]?.id) : null;
+    const last = this.last === 'folder' ? placeOfWindow({ folder: this.picked() } as SavedWindow) : window;
+    const there = (project: string) => this.list()?.folders.some((f) => f.id === project) === true;
+    const at = startPlace(last, this.recent(), there, projectsOnly);
+    this.uses(at);
+    return at;
+  }
+
   /** F-174-T31: opens one more Files window. */
   protected files(): void {
     this.plus.set(false);
-    this.showWindows(false);
     const id = FILES_IDS.find((x) => !this.windows().some((w) => w.id === x));
     this.note.set(id ? '' : this.t().fwFull.replace('{n}', String(MAX_FILES)));
     if (!id) return;
-    this.put({ id, show: 'files', folder: NO_FOLDER });
+    const at = this.start();
+    this.put({ id, show: 'files', folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) });
     this.bring(id);
   }
   /** The folder opened last in a Files window. */
@@ -985,6 +1098,7 @@ export class TerminalsPanel {
         return { ...rest, folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) };
       }),
     );
+    this.uses(this.placeOf(id));
   }
   /** The file picked in the Files window `tree`, while its window is there. */
   protected shownFile(tree: string): FileAt | null {
@@ -993,19 +1107,19 @@ export class TerminalsPanel {
   }
   /** Shows a file in the file window of the Files window it was picked in. */
   protected file({ place, path }: FileAt, tree: string): void {
-    this.showWindows(false);
     const id = fileWindowOf(tree);
-    if (this.windows().some((w) => w.id === id))
-      this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
-    else this.put({ id, show: 'file', folder: place, path }, tree);
+    const before = this.windows().find((w) => w.id === id);
+    if (before) {
+      const show = () => this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
+      if (before.folder !== place || before.path !== path) this.leaves(id, show);
+    } else this.put({ id, show: 'file', folder: place, path }, tree);
     this.bring(id);
   }
   /** F-174-T18: shows the Database window, a new one or the one that is there. */
   protected database(): void {
     this.plus.set(false);
-    this.showWindows(false);
     if (!this.windows().some((w) => w.id === DATABASE_ID))
-      this.put({ id: DATABASE_ID, show: 'database', folder: NO_PLACE });
+      this.put({ id: DATABASE_ID, show: 'database', folder: this.start(true)?.place ?? NO_PLACE });
     this.bring(DATABASE_ID);
   }
   /** F-174-T86: shows a file of the Files window there. */
@@ -1024,16 +1138,13 @@ export class TerminalsPanel {
         return { ...rest, folder: place, ...(path && { path }) };
       }),
     );
+    this.uses(this.placeOf(DATABASE_ID));
   }
-  /** F-174-T16: shows the Git window, for the folder picked above when it is a project's. */
+  /** F-174-T16: shows the Git window, a new one or the one that is there. */
   protected git(): void {
     this.plus.set(false);
-    this.showWindows(false);
-    const folder = this.folder();
-    const project = folder && folder !== 'home' && !folder.startsWith('install/') ? folder : undefined;
     if (!this.windows().some((w) => w.id === GIT_ID))
-      this.put({ id: GIT_ID, show: 'git', folder: project ?? NO_PROJECT });
-    else if (project) this.picksProject(project);
+      this.put({ id: GIT_ID, show: 'git', folder: projectOf(this.start(true)?.place ?? '') || NO_PROJECT });
     this.bring(GIT_ID);
   }
   /** The commit message typed there, while the page is open; it belongs to one project. */
@@ -1042,10 +1153,26 @@ export class TerminalsPanel {
     if (this.windows().some((w) => w.id === GIT_ID && w.folder === folder)) return;
     this.commitMessage.set('');
     this.change(this.windows().map((w) => (w.id === GIT_ID ? { ...w, folder } : w)));
+    this.uses(this.placeOf(GIT_ID));
   }
-  /** A window that was only just added is drawn first. */
-  private bring(id: string): void {
+  /** Shows a window before the others; one that was only just added is drawn first. */
+  protected bring(id: string): void {
+    this.showWindows(false);
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
+  }
+
+  private readonly editors = viewChildren(FileWindow);
+  /** F-174-T15: does `then` once no unsaved text would go with the file in this window. */
+  private leaves(id: string, then: () => void): void {
+    const editor = this.editors().find((f) => f.window() === id);
+    if (editor) editor.leave(then);
+    else then();
+  }
+  private holdsText(id: string): boolean {
+    return this.editors().some((f) => f.window() === id && f.unsaved());
+  }
+  protected closes(id: string): void {
+    this.leaves(id, () => void this.close(id));
   }
 
   /** Ends a terminal; false when the base did not. */
@@ -1099,7 +1226,7 @@ export class TerminalsPanel {
   ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
-      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);
+      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show && !this.holdsText(x.id));
       all = all.filter((x) => x !== closed);
     }
     const windows = onScreen(all);

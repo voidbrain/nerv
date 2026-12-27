@@ -32,22 +32,24 @@ import {
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
-import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
-import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
+import { recordOwnerUse } from './owner-records.ts';
+import { gitCall } from './git-calls.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
+import { watchThisProcess } from './held-watch.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
-import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
+import { MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
 import { ownServers } from './own-servers.ts';
 import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
+import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
@@ -159,9 +161,10 @@ const schedule = () => {
 };
 await step('first scheduler tick');
 schedule();
+const { dispatch, run: timed } = watchThisProcess((line) => console.error(line));
 const timer = setInterval(() => {
   try {
-    schedule();
+    timed('the scheduler', schedule);
   } catch {
     console.error('Nervous scheduler tick failed.');
   }
@@ -255,7 +258,7 @@ process.on('message', (value: unknown) => {
     stop();
     return;
   }
-  void dispatchRpc(value, (method, params) => {
+  void dispatch(value, (method, params) => {
     switch (method) {
       case 'instrumentality.claim':
         return store.instrumentality.claim(params.slot as string, params.now as string);
@@ -283,7 +286,7 @@ process.on('message', (value: unknown) => {
         return true;
       case 'lanes.next':
         // F-223-T06: the lane starter's next starts (expired lanes stop here).
-        return store.laneStarts();
+        return store.prepareLaneStarts().then(() => store.laneStarts());
       case 'lanes.propose':
         // F-223-T05: a pending lane; its card is proposed by the coordinator through the gate.
         return store
@@ -308,8 +311,10 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'coding.actions':
         return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
+      case 'coding.runInfo':
+        return store.codingRunInfo(params.jobId as string) ?? null;
       case 'queue.startStep':
-        return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+        return store.queueStartPrepared(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
@@ -535,7 +540,7 @@ process.on('message', (value: unknown) => {
         );
       case 'sorties.finish': {
         const id = params.sortieId as string;
-        if (params.reply)
+        if (params.reply && store.sortie(id)?.status !== 'revoked')
           store.ledger.reply(
             id,
             params.reply as string,
@@ -718,8 +723,6 @@ process.on('message', (value: unknown) => {
           })),
         ];
       }
-      case 'misato.question':
-        return store.ledger.question(params.conversation as string);
       case 'misato.ask':
         return store.ledger.ask(
           params.sortieId as string,
@@ -732,10 +735,11 @@ process.on('message', (value: unknown) => {
         );
       case 'misato.answer':
         return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);
+      case 'misato.question':
       case 'misato.context':
-        return store.ledger.conversation(params.conversation as string);
+      case 'misato.older':
       case 'misato.said':
-        return store.ledger.said(params.sortieId as string, params.after as number | undefined);
+        return readConversation(store.ledger, method, params);
       case 'misato.claim':
         return store.claimResume(params.sortieId as string);
       case 'worker.refuseApproval':
@@ -774,12 +778,13 @@ process.on('message', (value: unknown) => {
         recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
         return {};
       case 'database.used':
-        return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
+      case 'file.saved':
+        return recordOwnerUse(store.ledger, method, params);
       case 'git.start':
-        return recordGitStart(store.ledger, params as unknown as GitUse);
       case 'git.end':
-        recordGitEnd(store.ledger, params as unknown as GitUseEnd);
-        return {};
+      case 'gitSettings.open':
+      case 'gitSettings.answer':
+        return gitCall(store, method, params);
       case 'terminal.openList':
         return listOpenTerminals(store.db);
       case 'terminal.openSave':
@@ -849,9 +854,7 @@ process.on('message', (value: unknown) => {
         else process.send?.(reply);
       }
     })
-    .catch(() => {
-      console.error('Nervous IPC failed.');
-    });
+    .catch(() => console.error('Nervous IPC failed.'));
 });
 let stopped = false;
 function stop() {

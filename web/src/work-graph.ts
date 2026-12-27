@@ -212,7 +212,7 @@ interface LayoutChoice {
   /** F-198-T03: what the Treemap and the Tree start from: projects (the default) or macro-areas. */
   group: WorkGroup;
 }
-const LAYOUT_KEY = 'nerv.workshop.layout';
+export const LAYOUT_KEY = 'nerv.workshop.layout';
 /** F-164-T99: how long a touch holds a card before its menu opens. */
 const LONG_PRESS_MS = 500;
 /** F-185-T28: where the coding pack is run (Docker runners, an owner-approved budget); the menu links it. */
@@ -230,7 +230,7 @@ function readHighlight(): HighlightMode {
   }
 }
 
-function readLayoutChoice(): LayoutChoice {
+export function readLayoutChoice(): LayoutChoice {
   const fallback: LayoutChoice = {
     kind: 'tree',
     rows: 'area',
@@ -263,7 +263,7 @@ const RIVER_LINES_KEY = 'nerv.workshop.river-dependency-lines';
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 2;
 const ZOOM_STEP = 1.25;
-const VERIFY_KEY = 'nerv.workshop.hideVerify';
+export const VERIFY_KEY = 'nerv.workshop.hideVerify';
 /** F-164-T60: the categories hidden from the graph, remembered on this device. */
 const CATEGORIES_KEY = 'nerv.workshop.hideCategories';
 function readCategories(): StepCategory[] {
@@ -284,8 +284,8 @@ function readHideVerify(): boolean {
 }
 
 /** F-164-T06: the matrix columns and lanes folded into recaps, remembered on this device. */
-const FOLD_KEY = 'nerv.workshop.folded';
-function readFolded(): { cols: string[]; rows: string[] } {
+export const FOLD_KEY = 'nerv.workshop.folded';
+export function readFolded(): { cols: string[]; rows: string[] } {
   try {
     const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? 'null') as { cols?: unknown; rows?: unknown } | null;
     const list = (x: unknown) => (Array.isArray(x) ? x.filter((k): k is string => typeof k === 'string') : []);

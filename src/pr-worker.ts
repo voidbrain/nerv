@@ -1,6 +1,8 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
+import { keepsSharedConfigIn, sharedConfigHomes } from './shared-git-config.ts';
 import { OutcomeUnknown, PR_LIMITS, type ActionLine } from './executors.ts';
+import { StartedElsewhere } from './action-line.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -50,6 +52,8 @@ interface PrWorkerInput {
   readonly nervPrWorker: true;
   readonly tool: keyof Openers;
   readonly options: unknown;
+  /** Where the shared config of before the running jobs is kept (F-239-T02): this thread has none of its own. */
+  readonly homes: readonly string[];
 }
 type PrWorkerReply = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly error: string };
 
@@ -80,6 +84,7 @@ export function openPr<K extends keyof Openers, T>(
       try {
         return line ? line.leave() : true;
       } catch (e) {
+        if (e instanceof StartedElsewhere) fail(e);
         console.error(`${tool}: ${e instanceof Error ? e.message : String(e)}`);
         return false;
       }
@@ -125,7 +130,7 @@ function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
     tool,
     new Worker(new URL('./pr-worker.ts', import.meta.url), {
       execArgv: [],
-      workerData: { nervPrWorker: true, tool, options } satisfies PrWorkerInput,
+      workerData: { nervPrWorker: true, tool, options, homes: sharedConfigHomes() } satisfies PrWorkerInput,
     }),
   );
 }
@@ -147,7 +152,8 @@ export function workerAnswer(tool: string, worker: Worker): Promise<unknown> {
 }
 
 if (!isMainThread && (workerData as Partial<PrWorkerInput> | null)?.nervPrWorker === true) {
-  const { tool, options } = workerData as PrWorkerInput;
+  const { tool, options, homes } = workerData as PrWorkerInput;
+  for (const home of homes) keepsSharedConfigIn(home);
   let reply: PrWorkerReply;
   try {
     reply = { ok: true, result: (OPENERS[tool] as (o: unknown) => unknown)(options) };

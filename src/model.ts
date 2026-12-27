@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
 import { claudeModels, claudeShaped, effortRefusal, listedModel } from './runner-models.ts';
 import type { UsageObservation } from './model-usage.ts';
-import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
+import { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-privacy.ts';
 import {
   completeAnthropicCompatible,
   completeOllamaNative,
@@ -138,10 +138,8 @@ export interface Ask {
   systemCacheChars?: number;
   privacy: Privacy;
   route?: RouteName;
-  /**
-   * B-136: a JSON schema the reply must follow. An OpenAI-compatible route (Ollama) sends it as `response_format`, so
-   * the model decodes only JSON of that shape; other routes ignore it, and the reply is still parsed strictly.
-   */
+  category?: CloudCategory;
+  /** B-136: JSON schema sent as `response_format` on OpenAI-compatible routes; replies are always parsed strictly. */
   schema?: { name: string; schema: Record<string, unknown> };
   /** F-216-T13: false asks a local model to answer without thinking first, which takes it several times as long. */
   think?: false;

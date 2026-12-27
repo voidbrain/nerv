@@ -74,11 +74,12 @@ async function runUpdateGitOnce(
   args: string[],
   cwd: string,
   timeoutMs: number,
+  base: NodeJS.ProcessEnv,
 ): Promise<{ status: number; out: string; err: string }> {
   if (isRemoteGitArgs(args)) {
     const r = await runRemoteGitAsync(['-C', cwd, ...args], {
       timeoutMs,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: { ...base, GIT_TERMINAL_PROMPT: '0' },
       captureLimit: 4096,
     });
     if (r.timedOut) return { status: 1, out: r.out.trim(), err: gitTimeoutMessage(args, timeoutMs) };
@@ -88,7 +89,7 @@ async function runUpdateGitOnce(
   return await new Promise((resolve) => {
     const child = spawn('git', ['-C', cwd, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: { ...base, GIT_TERMINAL_PROMPT: '0' },
     });
     let out = '';
     let err = '';
@@ -123,10 +124,10 @@ async function runUpdateGitOnce(
 export async function runUpdateGit(
   args: string[],
   cwd: string,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ status: number; out: string; err: string }> {
   const timeoutMs = options.timeoutMs ?? updateGitTimeoutMs(args);
-  return retryFetchOnce((a, c) => runUpdateGitOnce(a, c, timeoutMs))(args, cwd);
+  return retryFetchOnce((a, c) => runUpdateGitOnce(a, c, timeoutMs, options.env ?? process.env))(args, cwd);
 }
 
 export async function checkUpdateAvailability(

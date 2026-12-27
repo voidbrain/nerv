@@ -6,21 +6,26 @@
  * joins it again (docs/decisions/terminal-host-job.md).
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
-import { scrubAgentEnv } from './coding-agents.ts';
-import { FilesRefused, inside } from './files.ts';
+import { inside } from './file-names.ts';
+import { FilesRefused } from './files.ts';
+import type { OwnerQuestion } from './owner-confirm.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
 import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
-import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
+import { loginShell, terminalEnv } from './terminal-env.ts';
+import type { Guard } from './terminal-guard.ts';
+import { listed } from './terminal-listed.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
+import { TerminalRefused } from './terminal-refused.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
+import { asksUnguarded, mayShow, newKey, onlyHere, OwnerAtMac, type AskingPage } from './terminal-unguarded.ts';
 import type { WorkingAgent } from './terminal-working.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type {
@@ -32,6 +37,7 @@ import type {
   TerminalView,
 } from './terminal-view.ts';
 
+export { terminalEnv, TerminalRefused };
 export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
 /** What a reload sees again, in memory only. */
@@ -139,6 +145,8 @@ interface Entry extends TerminalView {
   path: string;
   device: string;
   sortieId: string;
+  /** F-174-T73: without the guard: what a page shows after the owner's yes at the Mac. Never kept, never listed. */
+  key?: string;
   open: boolean;
   /** Whether a page has shown it yet. */
   joined: boolean;
@@ -193,31 +201,6 @@ interface Entry extends TerminalView {
 
 const OTHER_HOST =
   'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
-
-export class TerminalRefused extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-/** The agents' own folders, beside what a coding job gets; NERV's secrets and variables never pass. */
-const AGENT_CONFIG = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'];
-/** agy's shared server may run outside the guard; it listens on a changing port, so the profile cannot name it. */
-const NO_AGY_SERVER = { AGY_ENABLE_SHARED_SERVER: '0' };
-export function terminalEnv(env: NodeJS.ProcessEnv): Record<string, string> {
-  const out = scrubAgentEnv(env);
-  for (const key of AGENT_CONFIG) if (typeof env[key] === 'string') out[key] = env[key];
-  return { ...out, ...GUARDED_GIT, ...NO_AGY_SERVER, TERM: 'xterm-256color' };
-}
-
-const loginShell = (env: Record<string, string>): string =>
-  env.SHELL && isAbsolute(env.SHELL) && existsSync(env.SHELL)
-    ? env.SHELL
-    : process.platform === 'darwin'
-      ? '/bin/zsh'
-      : '/bin/sh';
 
 const real = (path: string): string | undefined => {
   try {
@@ -318,6 +301,8 @@ export class Terminals {
   private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
     folders: () => TerminalFolder[];
+    /** F-174-T92: the worktrees whose work is over, which stand last in the page's lists. */
+    finished?: () => ReadonlySet<string>;
     record: {
       open(x: TerminalOpening): Promise<string>;
       close(x: TerminalEnd): Promise<void>;
@@ -345,8 +330,12 @@ export class Terminals {
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
     /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
     sshHosts?: () => readonly SshHost[];
-    /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
-    find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
+    /** F-174-T73: the yes of the person at this Mac (src/owner-confirm.ts); without it none opens without the guard. */
+    confirm?: (question: OwnerQuestion) => Promise<boolean>;
+    /** F-174-T66: the real path of what the Files window may show (src/files.ts); without it nothing is taken. */
+    find?: (asked: { place: unknown; path: unknown }, what: 'folder' | 'file') => Promise<string>;
+    /** F-174-T89: one line on the coding job whose folder this is, shown above the shell's first output. */
+    about?: (folder: string) => Promise<string | undefined>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -363,9 +352,12 @@ export class Terminals {
 
   /** F-174-T26: the folders and files of the saved hosts, behind the same guard and sign-in as a terminal there. */
   readonly remote: RemoteFiles;
+  /** F-174-T73: asks the person at this Mac. */
+  private readonly owner: OwnerAtMac;
 
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
+    this.owner = new OwnerAtMac(deps.confirm, () => this.now());
     const env = deps.env ?? process.env;
     this.remote = new RemoteFiles({
       hosts: () => deps.sshHosts?.() ?? [],
@@ -415,49 +407,20 @@ export class Terminals {
     if (this.deps.lasting) await this.join();
   }
 
-  /** Waits for the terminals that just ended, so what they moved is in it. */
-  async list(): Promise<TerminalList> {
+  /** Waits for the terminals that just ended, so what they moved is in it. `here`: for a page on this Mac (F-174-T73). */
+  async list(here = false): Promise<TerminalList> {
     await Promise.all(this.closing);
+    const folders = this.deps.folders();
+    const done = this.deps.finished?.();
     return {
       off: this.off(),
-      terminals: [...this.entries.values()]
-        .filter((e) => e.open)
-        .map(
-          ({
-            id,
-            folder,
-            within,
-            label,
-            started,
-            agent,
-            conversation,
-            gone,
-            host,
-            ssh,
-            status,
-            unknown,
-            otherProtocol,
-          }) => ({
-            id,
-            folder,
-            ...(within && { within }),
-            label,
-            started,
-            ...(agent && { agent }),
-            ...(conversation && { conversation }),
-            ...(gone && { gone }),
-            ...(host && { host }),
-            ...(ssh && { connecting: true as const }),
-            ...(status && { says: status.now.read(this.now()) }),
-            ...(unknown && { unknown }),
-            ...(otherProtocol && { otherProtocol }),
-          }),
-        ),
-      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
+      terminals: [...this.entries.values()].filter((e) => e.open).map((entry) => listed(entry, here, this.now())),
+      folders: folders.map(({ id, label, readOnly, repo }) => ({
         id,
         label,
         ...(readOnly && { readOnly }),
         ...(repo && { worktree: true }),
+        ...(done?.has(id) && { done: true }),
       })),
       agents: TERMINAL_AGENTS.map((a) => ({
         id: a.id,
@@ -469,6 +432,7 @@ export class Terminals {
       hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
       ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
       mainMoved: [...this.mainMoved],
+      ...(here && !this.off() && this.deps.confirm && { mayUnguard: true as const }),
       max: MAX_TERMINALS,
       ...(this.rejoining && { rejoining: true as const }),
       ...(this.protocolMismatch && { protocolMismatch: true as const }),
@@ -509,17 +473,26 @@ export class Terminals {
 
   /**
    * Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell
-   * runs. F-174-T51: with `conversation` the agent continues that one.
+   * runs. F-174-T51: with `conversation` the agent continues that one. F-174-T73: `unguarded` opens a plain one without
+   * the guard (src/terminal-unguarded.ts); its `key` lets the page that asked show it.
    */
   async open(
     input: Record<string, unknown>,
     device: string,
-  ): Promise<{ id: string; waits: boolean; conversation?: string }> {
+    page?: AskingPage,
+  ): Promise<{ id: string; waits: boolean; conversation?: string; key?: string }> {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
+    const unguarded = asksUnguarded(input, !!page);
     // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
     const remote = 'host' in input;
     // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
-    const takes = remote ? ['host'] : 'within' in input ? ['folder', 'within'] : ['folder', 'agent', 'conversation'];
+    const takes = unguarded
+      ? ['folder', 'unguarded', 'question']
+      : remote
+        ? ['host']
+        : 'within' in input
+          ? ['folder', 'within']
+          : ['folder', 'agent', 'conversation'];
     if (Object.keys(input).some((k) => ![...takes, 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
@@ -552,7 +525,11 @@ export class Terminals {
       throw new TerminalRefused(400, 'Codex opens only in a worktree of a listed repository.');
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
-    const env = terminalEnv(this.deps.env ?? process.env);
+    if (unguarded) {
+      await this.owner.ask(input.question, 'open', place.id, place.label, page!);
+      if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
+    }
+    const env = terminalEnv(this.deps.env ?? process.env, unguarded);
     let command: string[];
     try {
       if (saved) {
@@ -562,7 +539,7 @@ export class Terminals {
         command = guard(sshCommand(saved.alias));
       } else {
         const shell = [loginShell(env), '-l'];
-        command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : guard(shell);
+        command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : unguarded ? shell : guard(shell);
       }
     } catch {
       throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
@@ -578,6 +555,7 @@ export class Terminals {
       label: saved?.label ?? place.label,
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
+      ...(unguarded && { unguarded, key: newKey() }),
       ...(conversation && { conversation }),
       ...(look && { seeks: { look, left: MAX_SEEK } }),
       path: place.path,
@@ -598,7 +576,8 @@ export class Terminals {
     const label = agent ? `${agent.name} · ${place.label}` : (saved?.label ?? place.label);
     this.entries.set(id, entry);
     try {
-      if (this.deps.mains) entry.mains = await this.deps.mains.mains();
+      // Without the guard `main` may move: a pull in a primary checkout is what it is for.
+      if (this.deps.mains && !unguarded) entry.mains = await this.deps.mains.mains();
       if (agent) {
         const used = (await this.deps.commands?.used()) ?? [];
         entry.toType = {
@@ -608,7 +587,16 @@ export class Terminals {
           shell: new PasteMode(),
         };
       }
-      entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
+      // Part of what is shown, never sent to the shell; without an answer the terminal opens as ever.
+      const about =
+        agent || saved || 'within' in place ? undefined : await this.deps.about?.(place.id).catch(() => undefined);
+      if (about) this.appendKept(entry, Buffer.from(`${about}\r\n`));
+      entry.sortieId = await this.deps.record.open({
+        folder: place.path,
+        label,
+        device,
+        ...(unguarded && { unguarded }),
+      });
     } catch (e) {
       this.entries.delete(id);
       throw new TerminalRefused(403, e instanceof Error ? e.message : 'The terminal was refused.');
@@ -623,6 +611,7 @@ export class Terminals {
       started: entry.started,
       mains: mainsRecord,
       label,
+      ...(unguarded && { unguarded }),
     };
     if (this.deps.open) {
       try {
@@ -656,14 +645,35 @@ export class Terminals {
     this.host ??= this.deps.startHost((e) => this.heard(e));
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
-    return { id, waits, ...(conversation && { conversation }) };
+    return { id, waits, ...(conversation && { conversation }), ...(entry.key && { key: entry.key }) };
   }
 
-  /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
-  private async find(place: unknown, path: unknown): Promise<string> {
+  /** F-174-T73: the digits this page shows while the Mac asks about opening a `folder`, or showing a `terminal`. */
+  question(input: Record<string, unknown>, page?: AskingPage): { question: string; code: string } {
+    onlyHere(page);
+    const { folder, terminal } = input;
+    const opens = 'folder' in input;
+    const found = opens
+      ? this.deps.folders().find((f) => f.id === folder)
+      : [...this.entries.values()].find((e) => e.id === terminal && e.open && e.unguarded);
+    if (Object.keys(input).length !== 1 || !found) throw new TerminalRefused(400, 'Send a folder or a terminal.');
+    return this.owner.question(opens ? 'open' : 'show', found.id, page);
+  }
+
+  /** F-174-T73: the key for a page that did not open this terminal without the guard itself, or before a restart. */
+  async confirm(id: string, input: Record<string, unknown>, page?: AskingPage): Promise<{ key: string }> {
+    onlyHere(page);
+    const entry = this.entries.get(id);
+    if (!entry?.open || !entry.unguarded) throw new TerminalRefused(404, 'No such terminal.');
+    await this.owner.ask(input.question, 'show', id, entry.label, page);
+    return { key: (entry.key ??= newKey()) };
+  }
+
+  /** The real path of what the page names in the Files window. What that may not show is opened and pasted nowhere. */
+  private async find(place: unknown, path: unknown, what: 'folder' | 'file'): Promise<string> {
     if (!this.deps.find) throw new TerminalRefused(404, 'This base shows no files.');
     try {
-      return await this.deps.find({ place, path });
+      return await this.deps.find({ place, path }, what);
     } catch (e) {
       if (!(e instanceof FilesRefused)) throw e;
       // The page reads a 403 as "sign in".
@@ -679,7 +689,7 @@ export class Terminals {
     folder: unknown,
     within: unknown,
   ): Promise<(TerminalFolder & { within?: string }) | undefined> {
-    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within, 'folder');
     if (path.length > MAX_FOLDER)
       throw new TerminalRefused(
         400,
@@ -694,8 +704,8 @@ export class Terminals {
     return { ...around, path, ...(rest && { within: rest, label: shortLabel(`${around.label}/${rest}`) }) };
   }
 
-  /** A one-time ticket for one terminal's socket, tied to the session that asked. */
-  ticket(id: string, session: string): { ticket: string; expiresInMs: number } {
+  /** A one-time ticket for one terminal's socket, tied to the session that asked; one without the guard takes its key. */
+  ticket(id: string, session: string, here = false, key?: unknown): { ticket: string; expiresInMs: number } {
     const entry = this.entries.get(id);
     // At a start whose host has not answered yet, a terminal the database has as open is not gone.
     if (!entry && this.rejoining && this.knownOpen.has(id) && !this.knownOpen.get(id)!.ended)
@@ -708,6 +718,7 @@ export class Terminals {
           ? 'NERV did not open this terminal, so it is not shown. You can close it.'
           : 'This terminal is from before the update and cannot be shown. You can close it.',
       );
+    if (entry.unguarded) mayShow(here, entry.key, key);
     this.dropTickets();
     if (this.tickets.length >= MAX_TICKETS) this.tickets.shift();
     const ticket = randomBytes(32).toString('base64url');
@@ -720,13 +731,14 @@ export class Terminals {
   }
 
   /** Uses a ticket up: the terminal and session it was made for, or undefined. */
-  take(ticket: string): { id: string; session: string } | undefined {
+  take(ticket: string, here = false): { id: string; session: string } | undefined {
     this.dropTickets();
     const hash = digest(ticket);
     const found = this.tickets.find((t) => timingSafeEqual(t.hash, hash));
     if (!found) return undefined;
     this.tickets = this.tickets.filter((t) => t !== found);
-    return this.entries.get(found.id)?.open ? { id: found.id, session: found.session } : undefined;
+    const entry = this.entries.get(found.id);
+    return entry?.open && (here || !entry.unguarded) ? { id: found.id, session: found.session } : undefined;
   }
 
   /** Joins a page to a terminal: what is kept first, then live. `valid` says whether its session still stands. */
@@ -861,10 +873,13 @@ export class Terminals {
   }
 
   /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
-  async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
+  async dropped(id: string, input: Record<string, unknown>, here = false): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
-    const there = readRemotePath(input);
+    if (entry.unguarded) onlyHere(here);
+    // F-174-T85: a file of the Files window, whose place the page knows.
+    const ofTree = Object.keys(input).sort().join() === 'path,place';
+    const there = ofTree ? await this.find(input.place, input.path, 'file') : readRemotePath(input);
     if (there !== undefined) {
       const quoted = quotePath(there, loginShell(terminalEnv(this.deps.env ?? process.env)));
       const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
@@ -1134,6 +1149,7 @@ export class Terminals {
       ...(agent && note?.conversation && { conversation: note.conversation }),
       ...(status && { status }),
       ...(!known && { unknown: true as const }),
+      ...(known?.unguarded && { unguarded: true as const }),
       ...(otherProtocol && { otherProtocol: true as const }),
       path: known?.folder ?? '',
       device: known?.device ?? '',

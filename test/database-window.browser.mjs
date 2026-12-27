@@ -12,27 +12,29 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import { Terminals } from '../src/terminals.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, pickByTyping } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: {
+    main: 'relay · main checkout',
     title: 'Database',
     data: "NERV's own data",
     readOnly: 'read-only',
     range: 'Rows 1 to 100 of 250',
     next: 'Rows 101 to 200 of 250',
-    write: 'This window only reads: the statement was not run.',
+    write: 'This database belongs to a main checkout, where nothing is written. Open it in a worktree.',
     wrong: 'no such column: nope',
     found: '2 rows',
   },
   it: {
+    main: 'relay · checkout principale',
     title: 'Database',
     data: 'Dati di NERV',
     readOnly: 'sola lettura',
     range: 'Righe da 1 a 100 di 250',
     next: 'Righe da 101 a 200 di 250',
-    write: 'Questa finestra legge soltanto: l’istruzione non è stata eseguita.',
+    write: 'Questo database è di un checkout principale, dove non si scrive. Aprilo in un worktree.',
     wrong: 'no such column: nope',
     found: '2 righe',
   },
@@ -96,7 +98,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const words = WORDS[language];
     try {
-      await browser(async ({ page, evaluate, until, errors }) => {
+      await browser(async (on) => {
+        const { page, evaluate, until, errors } = on;
         const picture = async (/** @type {string} */ name) => {
           if (!PICTURES) return;
           const { data: png } = await page('Page.captureScreenshot', { format: 'png' });
@@ -117,22 +120,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `[...(${at(id)}?.querySelectorAll('tbody tr') ?? [])].map((r) => r.children[${n - 1}].textContent.trim())`;
         await press('tm-database');
         await until(`!!${at('db-place')}`, 10000);
-        const choose = async (/** @type {string} */ id, /** @type {string} */ value) => {
-          const select = `${at(id)}.querySelector('select')`;
-          await until(`[...(${select}?.options ?? [])].some((o) => o.value === ${JSON.stringify(value)})`, 10000);
-          await evaluate(
-            `(() => { const s = ${select}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
-          );
-        };
         // The page takes NERV's language from the feed a moment after it draws.
-        await until(
-          `[...${at('db-place')}.querySelectorAll('option')].some((o) => o.textContent.trim() === ${JSON.stringify(words.data)})`,
-          10000,
-        );
+        await until(`${text('db-badge')} === ${JSON.stringify(words.readOnly)}`, 10000);
         assert.equal(await evaluate(text('db-badge')), words.readOnly);
-        await choose('db-place', 'nerv');
+        await pickByTyping(on, 'db-place', words.data, words.data);
         await until(`${cells('db-tables', 1)}.join() === 'note'`, 10000);
-        await choose('db-place', 'project:relay');
+        await pickByTyping(on, 'db-place', 'relay', words.main);
         await until(`${cells('db-tables', 1)}.join() === 'heavy,maker,part'`, 10000);
         const titles = `[...document.querySelectorAll('.bx-wl-title .bx-wl-name')].map((x) => x.textContent.trim())`;
         assert.deepEqual(await evaluate(titles), [`${words.title} · parts.db`]);

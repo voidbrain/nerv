@@ -83,6 +83,29 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['approve', '.apcard .btn.primary', '.nd-btn.nd-primary', PART],
   ['edit', '.apcard .btn[data-d=edit]', '.nd-acts .nd-btn:not(.nd-primary, .nd-danger)', PART],
   ['reject', '.apcard .btn.danger', '.nd-btn.nd-danger', PART],
+  ['log', '#log', 'nerv-comms-panel bx-message-log', ['padding', 'height', 'background-color', 'line-height']],
+  [
+    'trace line',
+    '#log .msg',
+    'nerv-comms-panel bx-message',
+    [...TEXT, 'line-height', 'padding', 'column-gap', 'border'],
+  ],
+  ['trace time', '#log .ts', 'nerv-comms-panel bx-message time', [...TEXT, 'margin-right', 'display']],
+  [
+    'trace speaker',
+    '#log .who',
+    'nerv-comms-panel .bx-message-who',
+    [...TEXT, 'font-weight', 'margin-right', 'display'],
+  ],
+  [
+    'trace portrait',
+    '#log .av',
+    'nerv-comms-panel bx-message nerv-pixel-mark',
+    ['width', 'height', 'background-color', 'border-width'],
+  ],
+  ['trace filter', '#p-comms [data-lf=chat]', '#comms .panel-head [data-filter=chat]', PART],
+  ['trace filter, chosen', '#p-comms [data-lf=all]', '#comms .panel-head [data-filter=all]', PART],
+  ['field portrait', '.chat .av', 'nerv-comms-panel bx-composer nerv-pixel-mark', ['width', 'height']],
   ['chat field', '.chat input', 'nerv-comms-panel bx-composer input', PART],
   ['send', '.chat button[type=submit]', 'nerv-comms-panel bx-composer bx-button button', PART],
   ['mark as read', '#btn-seen', 'nerv-away-panel bx-button button', ['font-size', 'padding']],
@@ -127,6 +150,17 @@ const HEADER = (header, name, title) => `(() => {
   const text = (s) => document.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim();
   return { height: Math.round(document.querySelector('${header}').getBoundingClientRect().height), name: text('${name}')?.replace(/ /g, ''), title: text('${title}')?.replace(/ /g, '') };
 })()`;
+
+/** B-405-T03: the LIVE line and Comms' title as they read, the time left out. @param {string} live @param {string} title */
+const COMMS = (live, title) => `[...document.querySelectorAll('${live}, ${title}')]
+  .map((e) => e.innerText.replace(/\\s+/g, ' ').trim().toLowerCase().replace(/\\d\\d:\\d\\d:\\d\\d/, 'TIME'))`;
+/** Each line of the trace: its portrait, and whether time, speaker and words start on one row, a long line under them. */
+const ROWS = `[...document.querySelectorAll('nerv-comms-panel bx-message')].map((m) => {
+  const top = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].filter((b) => b.width > 1); };
+  const words = top(m.querySelector('.bx-message-body')), main = m.querySelector('.bx-message-main').getBoundingClientRect();
+  const firsts = [top(m.querySelector('time'))[0], top(m.querySelector('.bx-message-who'))[0], words[0]].map((b) => b.top);
+  return !!m.querySelector('nerv-pixel-mark') && Math.max(...firsts) - Math.min(...firsts) < 3 && words.slice(1).every((b) => Math.abs(b.left - main.left) < 2 || b.top - words[0].top < 3);
+})`;
 
 /** What the panels say, as the old page says it. */
 const WORDS = `(async () => {
@@ -200,6 +234,8 @@ test(
       stage: 'prototype',
     });
     const token = 'e'.repeat(32);
+    // Read, and none: while the bases are not read, /full does not say that there is no other one, as the old page does.
+    Object.assign(store, { bases: async () => [] });
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
@@ -248,6 +284,10 @@ test(
           );
           const old = [];
           for (const [, sel, , props] of PAIRS) old.push(await styles(sel, props));
+          await until(`document.querySelectorAll('#log .msg').length > 1`, 10000);
+          const oldComms = await evaluate(
+            COMMS('aside.banner > div:first-of-type', '#p-comms > .hdr > span:first-child'),
+          );
           const oldHead = await evaluate(HEADER('header.top', '.brand-block', '.brand > div:last-child'));
           const tiles = await evaluate(
             `[...document.querySelectorAll('.questions .qt')].map((e) => e.textContent.trim())`,
@@ -257,6 +297,14 @@ test(
           await until(`document.querySelector('.mseat[data-v=approve]') !== null`, 10000);
           oldScripts.push((await evaluate(SCRIPTS)).found);
           await open(look);
+          await until(`document.querySelectorAll('nerv-comms-panel bx-message').length > 1`, 10000);
+          assert.deepEqual(
+            await evaluate(COMMS('.eva-live .live', '#dash-comms')),
+            oldComms,
+            `${mode}: LIVE and Comms`,
+          );
+          const rows = await evaluate(ROWS);
+          assert.ok(rows.length > 1 && rows.every(Boolean), `${mode}: each trace line on one row: ${rows}`);
           const newHead = await evaluate(HEADER('.dash-head', '.dash-brand', '.dash-title'));
           assert.deepEqual([newHead.name, newHead.title], [oldHead.name, oldHead.title], `${mode}: the header's words`);
           assert.deepEqual(

@@ -62,6 +62,8 @@ export const HELP_GROUPS: HelpGroup[] = [
           'session-limit read (free, slow or stop for the 5 hours and the week, with the reset and the age of the reading)',
           'session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]',
           'session-limit pause SESSION REPO BRANCH NOTE.json (keeps the handoff note in NERV data, takes the reset from the reading, prints the wake-up time)',
+          'session-limit wake SESSION TAKER [--owner-answered] (a paused session reads the limits, then takes its pause; exit code 1: it does not go on)',
+          'session-limit cancel SESSION (cancels a pause nobody has taken)',
         ],
       },
     ],

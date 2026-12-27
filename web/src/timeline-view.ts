@@ -37,7 +37,8 @@ import {
   SESSION_HOUR,
   type ForecastSettings,
 } from '../../src/forecast.ts';
-import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { runningStepIds, type WorkGraphGoal, type WorkGraphNode } from '../../src/live-index.ts';
+import { stepState } from '../../src/step-state.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
@@ -45,7 +46,8 @@ import { idleOverQueues, queueOverNumber, riverPast, servedLanes } from '../../s
 import { batchBudgetText, prWaitText } from '../../src/queues.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
-import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
+import { timelineBars } from '../../src/timeline-rows.ts';
+import { keepTimelineView, readTimelineView, TIMELINE_ROWS_WORDS, TimelineRowsPick } from './timeline-rows-pick.ts';
 import { Session } from './session.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
@@ -85,19 +87,6 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
   return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
 }
 
-const VIEW_KEY = 'nerv.timeline.view';
-const ZOOMS: readonly GanttZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
-/** F-170-T12: the saved zoom and rows; month and areas when none. */
-function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
-  try {
-    const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as { zoom?: unknown; rows?: unknown } | null;
-    const zoom = ZOOMS.find((z) => z === v?.zoom) ?? 'month';
-    return { zoom, rows: readTimelineRows(v?.rows) };
-  } catch {
-    return { zoom: 'month', rows: 'area' };
-  }
-}
-
 @Component({
   selector: 'nerv-timeline',
   imports: [
@@ -111,6 +100,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     NgTemplateOutlet,
     QueueForm,
     QueueRows,
+    TimelineRowsPick,
   ],
   template: `
     <div class="tl" data-testid="wg-timeline">
@@ -135,14 +125,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             [value]="draft().hoursPerDay"
             (change)="set('hoursPerDay', $event)"
         /></label>
-        <label
-          >{{ t().wgMatrixRows }}
-          <select data-testid="tl-rows" [value]="rowsBy()" (change)="onRows($event)">
-            <option value="step" [selected]="rowsBy() === 'step'">{{ t().tlRowsStep }}</option>
-            <option value="queue" [selected]="rowsBy() === 'queue'">{{ t().tlRowsQueue }}</option>
-            <option value="area" [selected]="rowsBy() === 'area'">{{ t().tlRowsArea }}</option>
-          </select></label
-        >
+        <nerv-timeline-rows-pick [(rows)]="rowsBy" [(order)]="rowsOrder" />
       </p>
       <!-- The result only (hours a day, the last landing and what sets it); the basis behind the info. -->
       <p class="tl-sum" role="status" data-testid="tl-summary">
@@ -616,22 +599,14 @@ export class TimelineView {
   protected readonly t = this.lang.t;
   /** F-170-T09: the locale bx-gantt writes a folded area's end date in. */
   protected readonly locale = computed(() => (this.lang.lang() === 'it' ? 'it-IT' : 'en-GB'));
-  /** F-170-T12: the zoom and the rows, kept on this device like the Workshop's other view settings. */
-  private readonly kept = readKept();
+  /** F-170-T12: the zoom, the rows and their order, kept on this device like the Workshop's other view settings. */
+  private readonly kept = readTimelineView();
   protected readonly zoom = signal<GanttZoom>(this.kept.zoom);
-  /** F-170-T12: the Day view opens on today; Previous, Today and Next move it a day. */
-  protected readonly from = signal<string | null>(this.kept.zoom === 'day' ? isoDay(Date.now()) : null);
+  /** F-170-T37: every zoom opens on today; Previous, a scroll to the left and All show the past. */
+  protected readonly from = signal<string | null>(isoDay(Date.now()));
   protected onZoom(z: GanttZoom): void {
     this.zoom.set(z);
-    this.from.set(z === 'day' ? isoDay(Date.now()) : null);
-    this.keep();
-  }
-  private keep(): void {
-    try {
-      localStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: this.zoom(), rows: this.rowsBy() }));
-    } catch {
-      // storage off: the choice holds for this visit
-    }
+    this.from.set(isoDay(Date.now()));
   }
   protected readonly navLabels = computed(() => ({
     previous: this.t().tlNavPrev,
@@ -714,6 +689,11 @@ export class TimelineView {
   protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
   protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
 
+  /** F-170-T37: the steps a job or a claim works on now. */
+  private readonly running = computed(() => {
+    const jobs = runningStepIds(this.jobs());
+    return new Set(this.nodes().flatMap((n) => (stepState(n, jobs) === 'progress' ? [n.id] : [])));
+  });
   /** F-170-T11: the bars: project icon and step ID on the left, the title on the bar, the rest in its details. */
   private readonly stepBars = computed<GanttItem[]>(() => {
     const t = this.t();
@@ -723,6 +703,8 @@ export class TimelineView {
       forecast: this.changed() ? this.whatIf() : this.current(),
       nodes: this.nodes(),
       rows: this.rowsBy(),
+      order: this.rowsOrder(),
+      running: this.running(),
       areaTokens: this.areaColours(),
       words: {
         steps: t.tlSteps,
@@ -735,6 +717,7 @@ export class TimelineView {
         atLeast: t.tlAtLeast,
         toVerify: t.tlToVerifyN,
         closed: t.tlAreaClosed,
+        closedAreas: TIMELINE_ROWS_WORDS[lang].closedAreas,
         critical: t.wgSlackCritical,
       },
       areaTitle: (repo, area) => areas.find((a) => a.repo === repo && a.id === area)?.title ?? area,
@@ -779,19 +762,16 @@ export class TimelineView {
   /** F-170-T36: each area's colour as the cards and the areas legend draw it (B-213); bx-gantt keeps the pattern. */
   private readonly areaColours = computed(() => areaTokens(this.allNodes()));
 
-  /** F-170-T11: rows by step, by batch (queue) or by area (the default). */
-  protected readonly rowsBy = signal<TimelineRows>(this.kept.rows);
-  protected onRows(e: Event): void {
-    this.rowsBy.set(readTimelineRows((e.target as HTMLSelectElement).value));
-    this.keep();
-  }
+  /** F-170-T11: rows by step, by batch (queue) or by area (the default); F-170-T37: and their order. */
+  protected readonly rowsBy = signal(this.kept.rows);
+  protected readonly rowsOrder = signal(this.kept.order);
   /**
    * F-170-T11 (owner 2026-12-07, "compact all areas"): by area every area starts folded to its summary bar; the
    * Workshop's Expand all and Collapse all open and close them all, and an area's arrow opens it alone.
    */
   private readonly foldKey = computed(() =>
     // F-191-T20: the landings always, so a train that comes or goes never folds the areas the owner opened.
-    this.rowsBy() === 'area' && !this.expanded() ? this.groupKeys().join('\n') : '',
+    this.rowsBy() === 'area' && !this.expanded() ? [...this.groupKeys()].sort().join('\n') : '',
   );
   private readonly groupKeys = computed(() => [...new Set([LANDINGS, ...this.stepBars().map((i) => i.group)])]);
   protected readonly collapsed = linkedSignal<string, ReadonlySet<string>>({
@@ -1222,6 +1202,7 @@ export class TimelineView {
   });
 
   constructor() {
+    effect(() => keepTimelineView({ zoom: this.zoom(), rows: this.rowsBy(), order: this.rowsOrder() }));
     effect(() => {
       this.store.baselinesSaved();
       void this.readBaselines();

@@ -2,18 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCdpPageReader } from '../src/browser-cdp-driver.ts';
 import { DIYFPV_BUILDER_ORIGIN, parseDiyfpvBuild } from '../src/diyfpv-build.ts';
+import { testChrome } from '../tools/test-chrome.mjs';
 
-const chrome =
-  process.env.CHROME_BIN ||
-  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(
-    existsSync,
-  );
+const chrome = testChrome();
 
 // An invented, client-rendered build page: the tables appear after the shell loads, as on a script-built site.
 const FIXTURE = `<!doctype html><html><head><title>Sample build</title></head><body><div id="app">Loading…</div>

@@ -30,6 +30,8 @@ const WORDS = {
     noneOf: (f: string) => `No ${f} sorties right now.`,
     showAll: 'Show all',
     brief: 'the brief',
+    terminal: 'terminal',
+    panel: 'panel',
     from: (base: string) => `from ${base}`,
     patterns: { green: 'ran without a card', orange: 'asked the MAGI', blue: 'needed you' },
     searched: (q: string, found: string) => `“${q}” from the search in Sorties: ${found} here.`,
@@ -110,6 +112,8 @@ const WORDS = {
     noneOf: (f: string) => `Nessuna sortita tra quelle ${f} adesso.`,
     showAll: 'Mostra tutte',
     brief: 'il brief',
+    terminal: 'terminale',
+    panel: 'pannello',
     from: (base: string) => `da ${base}`,
     patterns: { green: 'eseguita senza scheda', orange: 'ha chiesto ai MAGI', blue: 'serviva a te' },
     searched: (q: string, found: string) => `“${q}” dalla ricerca in Sortite: ${found} qui.`,
@@ -223,9 +227,11 @@ export function searchNote(q: string, found: number, language: DateLanguage): st
   return w.searched(q.trim(), `${found} ${w.match(found)}`);
 }
 
-/** F-130-T42: where a sortie came from; nothing for this base's own chat. */
+/** F-130-T42: where a sortie came from; under Eva, as on the old page, this base's own channels too (B-405-T03). */
 export function originLabel(origin: string | undefined, language: DateLanguage, eva: boolean): string {
   if (origin === 'telegram') return 'Telegram';
+  if (origin === 'page') return eva ? 'dashboard' : '';
+  if (origin === 'terminal' || origin === 'panel') return eva ? WORDS[language][origin] : '';
   if (origin === 'brief') return eva ? 'Hyuga' : WORDS[language].brief;
   return origin?.startsWith('base:') ? WORDS[language].from(origin.slice(5)) : '';
 }
@@ -474,4 +480,9 @@ export function spearText(d: FeedSortieDetail, result: Speared, language: DateLa
     far ? w.remote(far) : '',
   ].filter(Boolean);
   return [w.done(w.withdrawn(result.revoked, result.stoodDown)), ...(parts.length ? parts : [w.nothing])].join(' ');
+}
+
+/** B-405-T03: what a sortie cost, as the old page wrote it; nothing where the ledger has no cost. */
+export function sortieCost(spent: number | undefined): string {
+  return spent ? `$${spent.toFixed(3)}` : '';
 }

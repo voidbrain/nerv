@@ -4,6 +4,7 @@
  * (code), and commits touching .solution.json (the project list it reads from its own checkout). Docs and records never
  * count: the index reads those from its fetched clones at the latest commit.
  */
+import { besideJobsGitEnv } from './coding-job.ts';
 import { runUpdateGit, type UpdateGitRunner } from './update-availability.ts';
 
 export interface CoordinatorLiveness {
@@ -28,7 +29,10 @@ export async function checkCoordinatorLiveness(
   checkout: string,
   options: { fetch?: boolean; git?: UpdateGitRunner; now?: Date } = {},
 ): Promise<CoordinatorLiveness> {
-  const git = options.git ?? ((args: string[], cwd: string) => runUpdateGit(args, cwd, { timeoutMs: FETCH_BUDGET_MS }));
+  const git =
+    options.git ??
+    ((args: string[], cwd: string) =>
+      runUpdateGit(args, cwd, { timeoutMs: FETCH_BUDGET_MS, env: besideJobsGitEnv(cwd, process.env) }));
   const base = {
     checkout,
     runningRevision: null,

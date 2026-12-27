@@ -26,15 +26,14 @@ import {
 import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   CodingAgentError,
-  gitCommandEnv,
   jobGitDirs,
   lendJobGitFolder,
   NO_CODING_ON_WINDOWS,
-  toolDirs,
   type CodingJobAgentOutput,
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
+import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
@@ -827,6 +826,7 @@ export function createAgentRunner(
           return {
             testPassed: result.ok,
             testSummary: shown(result.text),
+            report: redactOutput(read ? read.final(result.text) : result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),

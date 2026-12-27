@@ -7,7 +7,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief, jobBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
-import { activeDrain, EvaDrainingError, EvaLockedError, lockHolder } from './eva-jobs.ts';
+import { activeDrain, EvaDrainingError, EvaLockedError, lockHolders } from './eva-jobs.ts';
+import type { JobWait } from './job-rules.ts';
 import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
 import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
@@ -190,23 +191,26 @@ export interface StartStepParams {
 }
 
 /**
- * What `queue.startStep` did: the job it started, why the start failed (the job row says it too), or `held`: another job
- * has the repository (B-516-T05), or a finished job's Open PR card has the step (B-516-T07); it waits, with no job row.
+ * What `queue.startStep` did: the job it started, why the start failed (the job row says it too), or `held`: the jobs
+ * that run in the repository hold it back (B-516-T05; F-239-T02: `wait` says how), or a finished job's Open PR card has
+ * the step (B-516-T07); it waits, with no job row.
  */
 export type StartStepReply =
-  { state: 'running'; jobId: string } | { state: 'failed'; reason: string } | { state: 'held' };
+  { state: 'running'; jobId: string } | { state: 'failed'; reason: string } | { state: 'held'; wait?: JobWait };
 
 /**
  * `queue.startStep` (item 5), in the nervous process: in one transaction it re-checks the grant (approved, this card,
  * the queue within the count, the same frozen batch, the step open and not tried under this card, no job of the queue
  * running) and writes the running row; then it starts the step with the card's runner and prompt on the card's sortie.
- * A refusal throws and writes nothing; a start that throws leaves a failed row with the reason; a repository another job
- * holds, or a step whose finished job's Open PR card waits, leaves no row (`held`).
+ * A refusal throws and writes nothing; a start that throws leaves a failed row with the reason; a step that the
+ * jobs of its repository hold back, or one whose finished job's Open PR card waits, leaves no row (`held`).
  */
 export function startQueueStep(
   deps: Stores & {
     db: DatabaseSync;
     start: (input: CodingJobStart, sortieId: string) => { jobId: string };
+    /** F-239-T02: why the step does not start beside the jobs of its repository (absent: any job holds it). */
+    wait?: (repo: string, step: string) => JobWait | null;
     /** B-614: the jobs stopped at their usage limit. */
     limited?: {
       /** What its session was told (`promptHash`). */
@@ -220,6 +224,11 @@ export function startQueueStep(
   params: StartStepParams,
 ): StartStepReply {
   const { queue, batch, step, approval } = params;
+  const waitFor = (repo: string): JobWait | null => {
+    if (deps.wait) return deps.wait(repo, step.slice(step.indexOf(':') + 1));
+    const running = lockHolders(deps.db, `coding:${repo}`).length;
+    return running ? { cause: 'repo-held', repo, running, limit: 1 } : null;
+  };
   const claimed = transaction(deps.db, () => {
     // F-164-T93: the owner's Pause or Stop wins over whatever the supervisor read before calling.
     if (deps.queues.control(queue)) throw new Error(`${queueName(queue)} is paused or stopped: nothing starts.`);
@@ -265,8 +274,9 @@ export function startQueueStep(
     if (limited?.resetAt && Date.parse(limited.resetAt) > Date.now())
       throw new Error(`${step} waits for its usage limit's reset.`);
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
-    if (lockHolder(deps.db, `coding:${entry.repo}`)) return null;
-    // B-516-T07: or just between a job's end and its Open PR card, both written by this process: the card is here now.
+    const wait = waitFor(entry.repo);
+    if (wait) return { wait };
+    // B-516-T07: or read the cards just before a job wrote its Open PR card and let the repository go: the card is here now.
     if (waitingJobCards(deps.db, new Date()).has(step)) return null;
     if (limited) {
       deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
@@ -285,7 +295,12 @@ export function startQueueStep(
     return { claim, card, entry, agent, sortieId: row.sortieId };
   });
   if (!claimed) return { state: 'held' };
+  if ('wait' in claimed) return { state: 'held', wait: claimed.wait };
   const { claim, card, entry, agent, sortieId } = claimed;
+  const held = (repo: string): StartStepReply => {
+    const wait = waitFor(repo);
+    return { state: 'held', ...(wait ? { wait } : {}) };
+  };
   if ('limited' in claimed)
     try {
       deps.limited!.resume(claim, stepPrompt(card, entry));
@@ -293,7 +308,7 @@ export function startQueueStep(
     } catch (e) {
       if (e instanceof EvaLockedError || e instanceof EvaDrainingError) {
         deps.grants.limitedAgain(claimed.limited!);
-        return { state: 'held' };
+        return held(entry.repo);
       }
       const reason = e instanceof Error ? e.message : String(e);
       deps.grants.endJob(claim, 'failed', reason, new Date(), { cause: 'not-resumed' });
@@ -316,7 +331,7 @@ export function startQueueStep(
   } catch (e) {
     if (e instanceof EvaLockedError) {
       deps.grants.dropClaim(claim);
-      return { state: 'held' };
+      return held(entry.repo);
     }
     const reason = e instanceof Error ? e.message : String(e);
     deps.grants.endJob(claim, 'failed', reason);

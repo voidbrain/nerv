@@ -66,6 +66,12 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   From the Files window (F-174-T66) also any folder its tree may show: the page names a listed folder and the way from
   there, the base finds the real path by the rules of `src/files.ts` and refuses the rest, and the same guard holds. A
   folder inside a primary checkout is marked read-only, however it was reached. No agent's button opens there.
+- **The first line in a job's folder** (F-174-T89). A plain terminal in a coding job's worktree starts with one line in
+  the owner's language: the step, whether the agent still works or how its newest run ended, the PR NERV has for it, and
+  that `claude` starts Claude there, when it is installed. NERV puts it before the shell's output in what the page is
+  sent, so the shell never gets it: it is not run and not in the history. It holds only what NERV recorded, without control
+  characters, and tells how things stood at the opening. A page that connects again sees it in its place, once; after
+  a restart of NERV, whose kept output comes from the terminal host, it is gone.
 - **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
   primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
   writable. It stops mistakes; it is not a wall against a program that asks another app to write or read. Without it NERV
@@ -128,6 +134,33 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     whatever project settings that job left there.
   - NERV passes no key to that shell, but a key that the owner's own shell start-up files export does reach the agent,
     as in any terminal: "only the subscription" holds only without one.
+- **Without the guard** (F-174-T73, answer 8), for work on NERV itself. A second choice beside the launch buttons, behind
+  a question that says what it means; never the first, never remembered, and Reopen gives a guarded one. `nerv` commands,
+  `git pull` in the primary checkouts, `sudo`, Claude's agent view and `--bg` work there.
+  - A plain shell only: the launch buttons' commands are made for the guard (Codex's switches its own sandbox off).
+  - **The person at the Mac says yes to each opening.** A sign-in on the page alone is not enough. The service asks (`src/owner-confirm.ts`), never the page, with the dialog of macOS itself (LocalAuthentication:
+    Touch ID, an Apple Watch that is set up for it, or the Mac's password), which no program can answer; NERV never sees
+    what is typed. It runs with `osascript`, which every Mac has, so nothing is installed. No yes: the screen is locked,
+    another user is in front, or a minute goes by. One question at a time, and the dialog and the page show the same four
+    digits, so a question that is not of the owner's page is seen as such. The service makes them, new for each question,
+    and the question counts once, for the sign-in that asked. After one without a yes the next waits ten seconds. A page
+    that signed out or left before the yes gets nothing. A base that is no Mac opens none.
+  - The yes counts for the page that asked, in its memory only: a reload, another tab or a restart of NERV asks again
+    before the terminal is shown, and only when the owner presses for it. "Open a terminal here", the saved SSH hosts and
+    the launch buttons stay guarded: one without the guard opens in a listed folder only.
+  - It reaches NERV's program and data, keys and ledger included; the page says so before it opens.
+  - The service lets it open, be shown and be typed in only for a dashboard session on the Mac itself: the connection
+    comes from the loopback address, under a loopback name, from this base's own page, with no header that a proxy adds
+    (`tailscale serve` passes every client on from 127.0.0.1). Checked at the opening, at the ticket and at the socket.
+    A paired device, a page under the tailnet name, the admin token, a coding job and a model are refused. Elsewhere it is
+    named with Close only.
+  - Its window says so all the time, in words. The ledger's `terminal.open` has `unguarded`. The mark is kept in SQLite,
+    not taken from the terminal host's note, so it stands after a restart of NERV.
+  - `main` is not compared after it: moving it is what it is for.
+  - **Known limits.** Someone who can already run programs as the owner outside the guard needs no terminal. The dialog
+    names `osascript`, not NERV. A guarded terminal can write `~/.zshrc`, and the shell without the guard reads it at its
+    start: look at it first when something odd ran in a guarded one. A port passed on by `ssh -L` looks like the Mac itself, and needs a login on it. A version of
+    NERV from before this one, put back by a rollback, does not know the mark: close these terminals first.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.
@@ -185,8 +218,7 @@ A browser never gives a page the absolute path of a file dropped from Finder: it
 So, by source:
 
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
-  it quoted. No question. No file can be dragged out of the tree yet: 🧱 Bricks' `bx-file-tree` has no
-  drag, so this comes with F-174-T85.
+  it quoted. No question. The file's menu does the same without a mouse, in the terminal used last (F-174-T85).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
   Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
@@ -272,3 +304,5 @@ a reload).
    in every terminal (F-174-T29).
 7. **Codex**, whose own sandbox cannot start inside another. 2026-12-22 in chat: "1a": the window of the Codex button
    runs with Codex's own sandbox off, inside a tighter guard (F-174-T29).
+8. **A terminal without the guard** (F-174-T73). 2026-12-25 in chat, on the protected folders: "we did to avoid
+   unintentional actions but this must not block working and migration"; on Claude's agent view and `--bg`: "can raise".

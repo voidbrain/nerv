@@ -1,3 +1,4 @@
+import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
@@ -6,9 +7,8 @@ import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
 import type { QueueHealth } from './queue-idle.ts';
-import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
-import type { HealthMetricsSnapshot, HealthThresholds } from './health-samples.ts';
+import type { HealthMetricsSnapshot, HealthSampleStore, HealthThresholds } from './health-samples.ts';
 import type { EvaInstancesSnapshot } from './eva-pool.ts';
 import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.ts';
 import type { BaseEntry } from './kaji.ts';
@@ -31,6 +31,7 @@ import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
+import type { ChatHistoryApi } from './older-messages.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
@@ -234,7 +235,7 @@ export interface OwnerAction {
 
 export type ActReply = ActResult & { casperError?: string };
 
-export interface StoreApi {
+export interface StoreApi extends ChatHistoryApi {
   /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
@@ -302,6 +303,7 @@ export interface StoreApi {
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
   /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
   sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
+  gitSettings?: import('./git-settings.ts').GitSettingsApi | undefined;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
@@ -510,24 +512,9 @@ export interface StoreApi {
     jobs?: number;
     until?: string;
   }): Promise<ActReply>;
-  chat?(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
-      quoted?: boolean;
-      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
-      about?: string;
-    },
-  ): Promise<ChatReply>;
+  chat?(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply>;
   /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
   handsFree?(message: string, conversation?: string): boolean;
-  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
-  chatHistory?(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];
@@ -596,6 +583,12 @@ export interface StoreApi {
     jobId: string,
     input: unknown,
   ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
+  /** F-216-T15: resolves untrusted failure paths against the job's own commit into safe link targets. */
+  codingJobPlaces?(
+    jobId: string,
+    paths: readonly string[],
+    options: { filesReady: boolean; filePlaces?: readonly string[] },
+  ): Promise<import('./failure-links.ts').ResolvedFailurePlaces | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
@@ -636,7 +629,8 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
+  /** `takenBack` (F-011-T18): the request itself was wrong, which says nothing about a pilot who advised on it. */
+  spear?(id: string, reason: string, takenBack?: boolean): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;

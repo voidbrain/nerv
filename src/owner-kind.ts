@@ -26,6 +26,18 @@ export function ownerKindWord(
         : null;
 }
 
+/** F-178-T10: a kind's face with its word, "🧑‍🔧 to do"; null for a kind without one. */
+export function ownerFaceWord(kind: string | null, words: Parameters<typeof ownerKindWord>[1]): string | null {
+  const word = ownerKindWord(kind, words);
+  return word && `${ownerFace(kind)} ${word}`;
+}
+
+/** F-178-T12: what the River's marks take (🧱 Bricks:F-074-T01): the kind they draw, or only that the step is the owner's. */
+export function ownerMark(s: { owner: boolean; ownerKind: string | null }): boolean | 'do' | 'decide' {
+  if (!s.owner) return false;
+  return s.ownerKind === 'procedure' ? 'do' : s.ownerKind === 'decision' ? 'decide' : true;
+}
+
 /**
  * The open owner steps of an area ("repo:area") by kind: a procedure counts to do, a decision to decide, an old
  * `both` step in each. Done steps and steps waiting for verification have nothing left for the owner.

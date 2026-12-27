@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-629-T01",
+  "parent": "B-629",
+  "title": "Remember the Backlog view's project on the device",
+  "goal": "Remember the Backlog view's project on the device",
+  "status": "implemented",
+  "acceptance": [
+    "The picked project, or All projects, is remembered on the device and shown when the Backlog view opens again; with none remembered the first project is shown; a remembered project that is not in the list right now shows the first one and is not forgotten.",
+    "2026-12-27, built by Antigravity, reviewed by Claude: web/src/backlog-view.ts, key nerv.workshop.backlogProject, written only by a pick; test/workshop-backlog.browser.mjs in en and it, committed failing first. Left: on the live page, the owner's pick is still there after a reload."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2903,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

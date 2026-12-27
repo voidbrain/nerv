@@ -29,6 +29,8 @@ export interface BoardLander {
 export interface BoardWords extends PrStateWords {
   rvPrWaitsTrain: string;
   rvPrReview: string;
+  rvPrApproved: string;
+  rvPrOutdated: string;
   rvPrChanges: string;
   rvPrUnread: string;
   rvLbNoTrainChecks: string;
@@ -39,6 +41,8 @@ export interface BoardWords extends PrStateWords {
 
 /** The statuses that keep a PR from landing; one this page does not know is not a failure. */
 const BROKEN: ReadonlySet<string> = new Set(['failed', 'conflict', 'closed', 'fork']);
+
+const REVIEWED = { needed: 'rvPrReview', approved: 'rvPrApproved', outdated: 'rvPrOutdated' } as const;
 
 const distinct = (queues: number[]) => [...new Set(queues)].sort((a, b) => a - b);
 
@@ -99,11 +103,16 @@ export function landingBoard(
         const title = titles.get(number) ?? null;
         if (!p) return { number, title, why: words.rvPrUnread, state: 'waiting' as const };
         if (p.sentBack) return { number, title, why: words.rvPrChanges, state: 'sent-back' as const };
+        // F-241-T03: its review, beside checks that still run.
+        const review = p.reviewed && words[REVIEWED[p.reviewed]];
         if (p.status !== 'green')
           return {
             number,
             title,
-            why: prStateText(p, words) ?? words.rvPrUnread,
+            why: [
+              prStateText(p, words) ?? words.rvPrUnread,
+              ...(review && p.status === 'pending' ? [review] : []),
+            ].join(' · '),
             state:
               p.status === 'pending' && p.checks.total
                 ? ('running' as const)
@@ -116,7 +125,7 @@ export function landingBoard(
         return {
           number,
           title,
-          why: p.review === 'required' ? words.rvPrReview : words.rvPrWaitsTrain,
+          why: review ?? (p.review === 'required' ? words.rvPrReview : words.rvPrWaitsTrain),
           state: 'waiting' as const,
         };
       }),

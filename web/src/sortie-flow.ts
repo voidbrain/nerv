@@ -176,6 +176,8 @@ export class SortieFlow {
   private readonly theme = inject(ThemeService);
   /** The picked sortie's id, or none. */
   readonly sortie = input<string | null>(null);
+  /** F-130-T49: the page picked it, not the owner: no replay and no scrolling to it. */
+  readonly quiet = input(false);
   private readonly detail = signal<FlowDetail | null>(null, { equal: sameValue });
   private readonly consultant = signal(false);
   protected readonly failure = signal('');
@@ -284,7 +286,7 @@ export class SortieFlow {
     // A sortie just picked plays its way stage by stage, once, then shows as it is; not with reduced motion.
     const ready = computed(() => this.picked() !== null && this.sortie());
     effect((stop) => {
-      if (!ready()) return;
+      if (!ready() || untracked(this.quiet)) return;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (still) return host.scrollIntoView({ block: 'nearest' }); // into sight, as on the old page
       this.frame.set(0);

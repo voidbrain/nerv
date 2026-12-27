@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "F-275-T02",
+  "parent": "F-275",
+  "title": "What if this step takes longer: a slider that shows which closing dates move",
+  "goal": "The owner sees what a late step costs before it is late",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat, after the same preview as F-275-T01: \"ok plan\"",
+    "The picked step's panel has \"If it takes longer\", from on time to a bound that suits the step's hours; the cards of its chain and the areas in the sentence show the new date and by how much it moved, in words and not by colour alone",
+    "The dates come from the same forecast run again with the longer step; nothing is saved, no order, estimate or queue changes, and clearing the step brings every date back",
+    "An area outside the chain whose date moves because the queues are busy longer is named apart: it does not wait for the step, it waits for its turn",
+    "The run on the live graph's size is measured in the test's own invented graph of 1,700 steps; the slider stays usable while it runs, and an older run never overwrites a newer one",
+    "Unit tests for the longer step (room left, none left, through another project, owner's sessions); browser tests committed failing first, in en and it, with the keyboard, axe, 390 px"
+  ],
+  "dependsOn": [
+    "F-275-T01"
+  ],
+  "resources": [
+    "src/forecast.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 4
+  },
+  "category": "code",
+  "relates": [
+    {
+      "step": "F-170-T25",
+      "kind": "distinct",
+      "why": "F-170-T25 asks what another provider or plan would change; this step asks what one late step changes"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2909,
+      "note": "recorded"
+    }
+  ]
+}

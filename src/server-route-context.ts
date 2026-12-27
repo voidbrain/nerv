@@ -9,8 +9,10 @@ import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts
 import type { UpdateControl } from './server-update.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import type { Databases } from './database.ts';
+import type { FileSave } from './files-view.ts';
 import type { FileRoots } from './files.ts';
 import type { GitApi } from './git-routes.ts';
+import type { Recorder } from './joined-record.ts';
 import type { IncomingMessage, RequestListener } from 'node:http';
 import type { StoreApi } from './runtime.ts';
 import type { SessionBook } from './session-book.ts';
@@ -67,6 +69,8 @@ export type ServerOptions = {
   sshConfig?: string;
   /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
   files?: () => FileRoots;
+  /** F-174-T15: the ledger of what is saved there; without it nothing is. */
+  fileSaves?: Recorder<FileSave>;
   /** F-174-T18: the SQLite databases the Coding page may read. */
   databases?: Databases;
   /** F-174-T16: the projects of the Coding page's Git window, and the ledger of what it does there. */
@@ -88,6 +92,8 @@ export interface RouteContext {
   host: string | undefined;
   reply: (status: number, value: unknown) => void;
   body: (req: IncomingMessage, limit?: number) => Promise<Record<string, unknown>>;
+  /** This sign-in may open the Files window now: it is on, and the owner's own page or phone asks. */
+  filesReady: () => boolean;
   /** The admin token itself, not a session or a device. */
   root: boolean;
   admin: boolean;
@@ -96,6 +102,8 @@ export interface RouteContext {
   devices: DeviceBook;
   pairing: PairingCodes;
   loginCodes: Map<string, number>;
+  /** The owner's own sign-in, the dashboard or a paired device; none for the admin token that programs hold. */
+  ownSignIn: () => { bearer: string; device: string; deviceId: string } | undefined;
   dropExpired: () => void;
   codeTtl: number;
   sessionTtl: number;

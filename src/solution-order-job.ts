@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { branchHead, gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { besideJobsGitEnv, branchHead, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
 import { runRemoteGitSync } from './remote-git.ts';
 import {
   isStaleOrderMessage,
@@ -140,19 +140,19 @@ export interface ReorderPrResult {
 
 const FETCH_TIMEOUT_MS = 60_000;
 
-const git = (args: string[]) =>
+const git = (args: ['-C', string, ...string[]]) =>
   execFileSync('git', args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: FETCH_TIMEOUT_MS,
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(args[1]),
   });
 
 const fetchOrigin = (checkout: string, branch: string, timeoutMs = FETCH_TIMEOUT_MS) =>
   runRemoteGitSync(['-C', checkout, 'fetch', '-q', 'origin', branch], {
     encoding: 'utf8',
     timeoutMs,
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(checkout),
   });
 
 /**
@@ -390,7 +390,7 @@ function extractFromOrigin(src: string, branch: string, paths: string[], dir: st
       tar = execFileSync('git', ['-C', src, 'archive', `origin/${branch}`, path], {
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(src),
       });
     } catch {
       continue; // not on origin: the job reports what it misses

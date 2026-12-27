@@ -16,6 +16,18 @@ export async function handleChatRoutes(c: RouteContext): Promise<boolean> {
     if ([...url.searchParams.keys()].length !== 1 || !validChatConversation(conversation))
       throw new Error('Conversation is required: a short lowercase name or dashboard:<id>.');
     reply(200, { exchanges: (await store.chatHistory?.(conversation)) ?? [] });
+  } else if (req.method === 'GET' && path === '/api/chat/history') {
+    // F-250-T03: admin only, as the chat: what was said in every conversation, a page before the cursor `before`.
+    const conversation = url.searchParams.get('conversation');
+    const before = url.searchParams.get('before');
+    if (
+      [...url.searchParams.keys()].length !== (before === null ? 1 : 2) ||
+      !validChatConversation(conversation) ||
+      (before !== null && !/^[1-9]\d{0,14}$/.test(before))
+    )
+      throw new Error('Conversation is required, and before is a cursor of an earlier page.');
+    const page = await store.chatOlder?.(conversation, before === null ? undefined : Number(before));
+    reply(200, page ?? { events: [], next: null });
   } else if (req.method === 'POST' && path === '/api/chat') {
     // Admin only: a request to Misato, who plans and proposes actions through the gate.
     if (!store.chat) {

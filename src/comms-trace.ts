@@ -207,7 +207,12 @@ export function traceLines(events: readonly TraceEvent[], language: CommsLanguag
 }
 
 /** The lines a filter shows, newest TRACE_SHOWN: This sortie keeps the picked sortie and the chat, Chat only the chat. */
-export function filterTrace<L extends TraceLine>(lines: readonly L[], filter: TraceFilter, picked: string): L[] {
+export function filterTrace<L extends TraceLine>(
+  lines: readonly L[],
+  filter: TraceFilter,
+  picked: string,
+  shown = TRACE_SHOWN,
+): L[] {
   const chat = (l: TraceLine) => l.who === 'you' || l.chat;
   return lines
     .filter(
@@ -216,7 +221,7 @@ export function filterTrace<L extends TraceLine>(lines: readonly L[], filter: Tr
         (filter === 'sortie' && ((picked && l.sortie === picked) || chat(l))) ||
         (filter === 'chat' && chat(l)),
     )
-    .slice(-TRACE_SHOWN);
+    .slice(-shown);
 }
 
 /** The speaker's name for a trace line: the crew in the page's language, an EVA by its class. */

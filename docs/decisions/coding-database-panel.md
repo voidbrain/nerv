@@ -1,14 +1,15 @@
 # A database panel on the Coding page (F-174-T17)
 
 Status: **approved** (owner 2026-12-19, "ok" to every recommended answer: [F-174-T17](../design/F-174-T17.md)). Built:
-SQLite, read-only (F-174-T18, 2026-12-27; "As built" below). Owner in chat, 2026-12-15, on the Coding page: "db connect,
-query, view tables, visual (tables, lines)". "Visual" is the schema diagram: tables as boxes, foreign keys as lines.
+SQLite, read-only until "Allow writes" (F-174-T18 and F-174-T82, 2026-12-27; "As built" below). Owner in chat,
+2026-12-15, on the Coding page: "db connect, query, view tables, visual (tables, lines)". "Visual" is the schema diagram:
+tables as boxes, foreign keys as lines.
 Query results are a table; no charts.
 
 **As built** (F-174-T18: `src/database.ts`, `web/src/database-window.ts`): one Database window; two pickers name a place
 (NERV's own data, a repository or a worktree) and one of the SQLite files found there, and the window keeps them for each
 device, in the place of a saved list of connections. Tables, rows and queries as in sections 1 and 3, with 1,000 rows, 5 MB
-and 10 seconds for a query. Nothing writes, with no switch for it:
+and 10 seconds for a query. Reading cannot write:
 
 - the file is opened read-only, and SQLite asks NERV about each step of a statement (its authorizer): only reading passes.
   Tried 2026-12-27: with read-only alone `VACUUM INTO` wrote a new file and `ATTACH` opened another database;
@@ -29,7 +30,7 @@ In those two, and in a copy of one or of the sign-ins' file anywhere, a column w
 `push_vapid.private_key`): SQLite's authorizer refuses the statement, also through a view, `SELECT *` or a subquery. It says
 nothing of a join by equal names, and a `FULL JOIN … USING` showed the value (tried 2026-12-27), so `USING` and `NATURAL`
 are refused there. A test repeats this against SQLite itself, so another version is looked at again. A copy is known by its
-tables (`OWN_TABLES`).
+tables (`OWN_TABLES`); one of NERV's own names is enough.
 
 What the list does not cover: a test finds only new columns whose names sound like a key, so one with an ordinary name, as
 `kaji_outbox_approvals.approval`, needs a decision by hand; and free text (`events.payload`, `actions.args`, the logs of
@@ -38,8 +39,30 @@ runs) is shown as it is.
 A question runs in a process of its own, which is ended at the limit or when the window closes. The other rows are shown as
 they are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
 `db.connect` and `db.query`, one sortie for each database and device. Not built: saved
-connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81), writes (F-174-T82)
+connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81)
 and the diagram (F-174-T19).
+
+**Writes** (F-174-T82: `src/database-write.ts`, `web/src/database-write-card.ts`), for any database but NERV's own and
+copies of them, where a rename or a DROP would open what is closed (`isOwn`, asked again inside the write's transaction),
+and but those of a main checkout or of the folder NERV runs from, decided by the innermost project around the file's
+real path. Only the dashboard on this Mac writes; a paired phone reads. The window says which of these it is:
+
+- "Allow writes" is off in each new window. The base gives the switch to one sign-in for one database, keeps it in memory,
+  and ends it when the window closes or shows another database, when the sign-in ends, after 30 minutes without use, and
+  with a restart;
+- a statement that writes then gets a card: the statement, the database, what SQLite says it does (triggers and foreign
+  keys included) and how many rows would change. For that the statement is tried on a copy in memory, so the file is not
+  touched; above 64 MB, or when that takes over 10 seconds, the card says that the rows are not known. It also says that
+  REPLACE can delete rows that are there, which no count has, and how many acts beyond twenty it leaves out;
+- the click runs the statement that the base kept with the card, once. A newer card, another statement, another file under
+  the same name, another number of rows or other acts, as from a trigger that came since, ends the card, and nothing is
+  written. The same count with other content is not seen: the statement runs on the rows that are there at the click. In the page a card is gone for good once
+  the text changes;
+- PRAGMA, ATTACH, VACUUM, transactions, temporary and new virtual tables never run here. SQLite has no TRUNCATE; DROP and
+  ALTER are named on the card in red;
+- a write has 30 seconds and goes on when the window closes. One that is ended is undone at once. The ledger has
+  `db.write` with the database, the device, the time and the number of rows, once before the write and once after it; what
+  the ledger does not take before is not written. A statement has at most 20,000 characters.
 
 ## 1. What the panel does
 

@@ -43,6 +43,8 @@ it(
         port: 4317,
         language: 'en',
         timeZone: 'Europe/Rome',
+        // F-239-T02: the race is for the last place, here the only one; three at once are in jobs-per-repo.test.ts.
+        codingJobsPerRepo: 1,
         codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
       }),
     );

@@ -1,6 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { onStopSignal } from './stop-signals.ts';
 import { DescendantTracker, endAgent, endWithin, type KnownProcess, SLOW_PS_MS } from './process-tree.ts';
 import type {
@@ -94,6 +94,18 @@ export function inJobWorktree(path: string): boolean {
     return within(resolve(path));
   }
 }
+
+const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
+/** Throws unless a session can be kept: its ID (also a file's name), its absolute folder and its branch. */
+export function checkSession(session: { sessionId: string; repoPath: string; branch: string }): void {
+  if (typeof session.sessionId !== 'string' || !SAFE_SESSION_ID.test(session.sessionId))
+    throw new Error('Invalid session ID.');
+  if (typeof session.repoPath !== 'string' || !isAbsolute(session.repoPath))
+    throw new Error('The repository path must be absolute.');
+  if (typeof session.branch !== 'string' || !session.branch.trim() || session.branch.length > 255)
+    throw new Error('A branch name is required.');
+}
+
 export const JOB_WORKTREE_REFUSED =
   'the folder is a coding job’s worktree, where only the job itself goes on; ask for changes on its page';
 

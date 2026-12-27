@@ -1,8 +1,9 @@
 import type { Tool, Trust } from './policy.ts';
+import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
-import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
+import { askToLand, parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
@@ -319,7 +320,7 @@ export const builtinTools: Tool[] = [
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
-  // job's own worktree and branch) and approve the job's PR (gh pr review --approve). No tool merges: merge-when-green.
+  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). No tool merges: merge-when-green.
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
@@ -355,6 +356,8 @@ const text = (args: Record<string, unknown>, key: string) => {
   if (typeof v !== 'string') throw new Error(`Argument ${key} must be a string.`);
   return v;
 };
+const texts = <K extends string>(args: Record<string, unknown>, ...keys: K[]) =>
+  Object.fromEntries(keys.map((k) => [k, text(args, k)])) as Record<K, string>;
 /** B-143: reminder defaults with `now` at the sortie's request time, when the ledger has it. */
 const requestDefaults = <T extends object>(defaults: T, sortie: { created?: string } | null | undefined) =>
   sortie?.created && Number.isFinite(Date.parse(sortie.created))
@@ -859,8 +862,9 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about: "Approves a coding job's open PR with the owner's gh login after approval. Never merges.",
-    args: '{"jobId": string}',
+    about:
+      "Approves a coding job's open PR, at the commit on the card, with the owner's gh login after approval. Never merges.",
+    args: '{"jobId": string, "repo": string, "pr": number, "head": string (40-character commit)}',
   },
   {
     name: 'bambu.handoff',
@@ -1132,8 +1136,8 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
-/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
-export class OutcomeUnknown extends Error {}
+export { GITHUB_LIMITS, OutcomeUnknown, type ActionLine };
+const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
@@ -1165,6 +1169,11 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'solution.notes_pr': PR_WORKER_MS,
   'solution.runner_pr': PR_WORKER_MS,
   'solution.new_record_pr': PR_WORKER_MS,
+  'github.update_branch': GITHUB_MS,
+  'github.rerun_failed': GITHUB_MS,
+  'github.land_pr': GITHUB_MS,
+  'github.train_add': GITHUB_MS,
+  'coding.approve_pr': GITHUB_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1178,14 +1187,6 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (tool === undefined) return Math.max(...Object.values(LATE_EXECUTOR_MS)) + 30_000;
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
-}
-export interface ActionLine {
-  /** It waits, at most this long: stopping it now means that it never happened. */
-  wait(ms: number): void;
-  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
-  leave(): boolean;
-  /** What it came to after its time was over and its outcome was called unknown. */
-  late(outcome: { result: unknown } | { error: string }): void;
 }
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
@@ -1845,19 +1846,16 @@ function executeRaw(
       return desktop.replay(home, bound, context.ownerApproved === true);
     }
     case 'coding.push_pr': {
-      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote', 'head']);
+      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'draft', 'diffSummary', 'remote', 'head']);
       text(args, 'diffSummary');
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
       const request = {
-        worktreePath: text(args, 'worktreePath'),
-        branch: text(args, 'branch'),
-        baseBranch: text(args, 'baseBranch'),
-        title: text(args, 'title'),
-        head: text(args, 'head'),
+        ...texts(args, 'worktreePath', 'branch', 'baseBranch', 'title', 'head'),
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
+        ...(args.draft === true ? { draft: true } : {}),
       };
       return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
         if (backend.stopping?.()) return pushed;
@@ -1963,15 +1961,7 @@ function executeRaw(
       );
     }
     case 'github.update_branch':
-    case 'github.rerun_failed': {
-      const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
-      const target = parsePrTarget(
-        args,
-        repos.map((r) => r.id),
-      );
-      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
-      return tool === 'github.update_branch' ? updateBranch(target, base) : rerunFailed(target, base);
-    }
+    case 'github.rerun_failed':
     case 'github.land_pr':
     case 'github.train_add': {
       const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
@@ -1979,19 +1969,15 @@ function executeRaw(
         args,
         repos.map((r) => r.id),
       );
+      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
+      if (tool === 'github.update_branch') return updateBranch(target, base, context.line);
+      if (tool === 'github.rerun_failed') return rerunFailed(target, base, context.line);
       if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
-      // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
-      readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
-      const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
-      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state } satisfies Pick<
-        import('./lander.ts').LandingRow,
-        'repo' | 'pr' | 'head' | 'state'
-      >;
+      return askToLand(backend.lander, target, base, tool === 'github.land_pr' ? 'one' : 'train', context.line);
     }
     case 'coding.approve_pr': {
-      only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.approvePr(text(args, 'jobId'));
+      return backend.codingJobs.approvePr(args, context.line);
     }
     case 'queue.start_batch': {
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');

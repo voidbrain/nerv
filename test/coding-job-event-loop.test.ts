@@ -3,7 +3,7 @@
 // measured, since a busy machine makes a timer late too: a faked git asks this process and goes on when it answers, which
 // a process blocked on that git never does. Invented data only.
 import assert from 'node:assert/strict';
-import childProcess, { execFileSync } from 'node:child_process';
+import childProcess, { execFile, execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -17,7 +17,14 @@ import {
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { promisify } from 'node:util';
+import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
+import { batchBrief } from '../src/batch-brief.ts';
+import { databasePath } from '../src/config.ts';
+import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
+import { Store } from '../src/store.ts';
 import {
   adoptJobCommits,
   runCodingJobInWorktree,
@@ -188,5 +195,137 @@ describe(
         assert.deepEqual(blocking, [], 'no child process blocks the event loop');
         assert.equal(unanswered, '');
       });
+
+    it('B-564-T03: from a job’s end to its Open PR card this process answers, and the card comes before the repository is free', async () => {
+      const repoPath = makeRepo();
+      mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+      writeFileSync(
+        join(repoPath, 'docs/work/tasks/F-001-T01.json'),
+        JSON.stringify({ id: 'F-001-T01', title: 'Failing test first: an invented step' }),
+      );
+      execFileSync('git', ['-C', repoPath, 'add', '.']);
+      execFileSync('git', ['-C', repoPath, 'commit', '-qm', 'an invented step']);
+      const db = new DatabaseSync(':memory:');
+      const held = () => db.prepare("SELECT 1 FROM eva_jobs WHERE state = 'running'").all().length;
+      const cards: { proposal: CodingPrProposal; held: number }[] = [];
+      let reached = () => {};
+      const atAgent = new Promise<void>((done) => (reached = done));
+      let finish = () => {};
+      const told = new Promise<void>((done) => (finish = done));
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        runnerFor: () => async (worktree) => {
+          reached();
+          await told;
+          const git = (...args: string[]) =>
+            promisify(childProcess.execFile)('git', [
+              ...['-C', worktree, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t'],
+              ...args,
+            ]);
+          for (const [dir, file] of [
+            ['test', 'a.test.ts'],
+            ['docs/design', 'F-001.md'],
+            ['src', 'a.ts'],
+          ] as const) {
+            mkdirSync(join(worktree, dir), { recursive: true });
+            writeFileSync(join(worktree, dir, file), '// invented\n');
+            await git('add', '.');
+            await git('commit', '-qm', `add ${file}`);
+          }
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+        notify: () => {},
+        proposePr: (proposal) => cards.push({ proposal, held: held() }),
+      });
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'x', stepId: 'F-001-T01' }, 's1');
+      await Promise.race([atAgent, jobs.settled(jobId)]);
+      const { unanswered, blocking } = await askingGit(async () => {
+        finish();
+        await jobs.settled(jobId);
+      });
+      assert.equal(cards.length, 1, 'one Open PR card');
+      const { args } = cards[0]!.proposal;
+      assert.match(args.diffSummary, /src\/a\.ts/);
+      assert.match(args.diffSummary, /docs\/work\/tasks\/F-001-T02\.json/, 'the owner’s check is on the branch');
+      const tip = execFileSync('git', ['-C', repoPath, 'rev-parse', args.branch], { encoding: 'utf8' }).trim();
+      assert.equal(args.head, tip);
+      assert.deepEqual(blocking, [], 'no child process blocks the event loop');
+      assert.equal(unanswered, '');
+      assert.deepEqual([cards[0]!.held, held()], [1, 0], 'the job keeps the repository until its card exists');
+      db.close();
+    });
+
+    // B-436-T11: before B-564-T03 two jobs that ended together ran 32 git calls one after the other, with no answer in
+    // between; after it each job's start still asked `ps` for the start time of this very process.
+    it('B-436-T11: two queues whose jobs end with commits: this process answers while each git call runs', async () => {
+      const repos = ['alpha', 'beta'].map((id) => ({ id, localPath: makeRepo(), defaultBranch: 'main' }));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-b436t11-'));
+      dirs.push(home);
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome', codingRepos: repos }),
+      );
+      const store = new Store(databasePath(home), undefined, { home });
+      try {
+        const git = promisify(execFile);
+        for (const { localPath } of repos) {
+          mkdirSync(join(localPath, 'docs/work/tasks'), { recursive: true });
+          const task = { id: 'F-001-T01', title: 'Failing test first: an invented step', resources: ['index.ts'] };
+          writeFileSync(join(localPath, 'docs/work/tasks/F-001-T01.json'), JSON.stringify(task));
+          execFileSync('git', ['-C', localPath, 'add', '.']);
+          execFileSync('git', ['-C', localPath, 'commit', '-qm', 'a step']);
+        }
+        store.codingAgentRunner = () => async (worktree) => {
+          for (const file of ['index.test.ts', 'index.ts']) {
+            writeFileSync(join(worktree, file), 'export const value = 2;\n');
+            await git('git', ['-C', worktree, 'add', '.']);
+            await git('git', ['-C', worktree, 'commit', '-qm', `change ${file}`]);
+          }
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        };
+        store.forecastSettings().save({ queues: 2 });
+        const { unanswered, blocking } = await askingGit(async () => {
+          await Promise.all(repos.map(({ id }, i) => startStep(store, i + 1, id)));
+          const running = () => (store.codingJobs?.list() ?? []).filter((j) => j.state === 'running').length;
+          for (const until = Date.now() + 60_000; running(); await new Promise((r) => setTimeout(r, 50)))
+            assert.ok(Date.now() < until, 'both jobs end');
+          // Each end proposes its Open PR card last.
+          for (const until = Date.now() + 30_000; cards(store) < 2; await new Promise((r) => setTimeout(r, 50)))
+            assert.ok(Date.now() < until, 'both jobs propose their Open PR card');
+        });
+        // The process's own start time, which each job's receipt names, is read once.
+        assert.ok(blocking.length <= 1, `what blocks the event loop: ${blocking.join('; ')}`);
+        assert.equal(unanswered, '');
+      } finally {
+        store.close();
+      }
+    });
   },
 );
+
+/** The Open PR cards the finished jobs left. */
+const cards = (store: Store) =>
+  store.approvals(20).filter((a) => a.card.tool === 'coding.push_pr' || a.card.args.tool === 'coding.push_pr').length;
+
+/** An approved batch of one step in queue `queue`, started as the service starts it. */
+async function startStep(store: Store, queue: number, repo: string) {
+  const step = `${repo}:F-001-T01`;
+  const q = store.queues();
+  const b = q.freeze(queue, [step]);
+  const card: StartBatchCard = {
+    queue,
+    batch: b.batch,
+    frozen: b.frozen,
+    template: QUEUE_PROMPT,
+    brief: batchBrief(b),
+    steps: [{ step, repo, runner: 'claude', model: 'default' }],
+  };
+  const grant = q.grants.propose(queue, b.batch, b.frozen, card.steps)!;
+  const sortieId = store.ledger.openSortie('owner', `Queue ${queue}`, 'trusted');
+  const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
+  q.grants.setApproval(queue, b.batch, grant.round, res.approvalId!);
+  assert.equal(store.decide(res.approvalId!, 'approve', 'owner').error, undefined);
+  const started = await store.queueStartStep({ queue, batch: b.batch, step, approval: res.approvalId! });
+  assert.equal(started.state, 'running');
+}

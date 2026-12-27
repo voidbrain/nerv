@@ -3,14 +3,17 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { codingJobArgs } from './coding-job-start.ts';
-import { freshDefaultRef, gitCommandEnv, NO_CODING_ON_WINDOWS } from './coding-job.ts';
+import { besideJobsGitEnv, freshDefaultRef, NO_CODING_ON_WINDOWS } from './coding-job.ts';
+import { WINDOWS_REASON } from './lane-notice.ts';
+export { laneNotice } from './lane-notice.ts';
 import { isLocalModel } from './coding-agents.ts';
+import { recordOf } from './job-rules.ts';
 import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
 
 /**
  * F-223-T03: a lane (docs/decisions/lane-approval.md). One owner approval covers a frozen, ordered list of claude-sdk
- * coding-job starts over one or several repositories, one job per repository at a time, on one model, inside a dollar
- * cap and an expiry. F-223-T07: a lane may instead run opencode jobs on one local model, with no dollar meter, capped by
+ * coding-job starts over one or several repositories, up to `codingJobsPerRepo` in each at a time, on one model, inside
+ * a dollar cap and an expiry. F-223-T07: a lane may instead run opencode jobs on one local model, with no dollar meter, capped by
  * a job count and its expiry. Only the lane starter's own `coding.start_job` proposals are covered; each is still its own ledger
  * action, granted with "covered by lane <id>". Anything that does not match gives the owner's usual per-job card.
  */
@@ -87,13 +90,14 @@ export async function stepSnapshot(
   repoPath: string,
   defaultBranch: string,
   steps: readonly string[],
+  dataDir?: string,
 ): Promise<{ commit: string; blobs: Record<string, Record<string, string | null>> }> {
-  const ref = await freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS);
+  const ref = await freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS, dataDir);
   const git = async (...a: string[]) =>
     (
       await promisify(execFile)('git', ['-C', repoPath, ...a], {
         encoding: 'utf8',
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(repoPath),
         timeout: GIT_TIMEOUT_MS,
       })
     ).stdout.trim();
@@ -157,6 +161,8 @@ export interface LaneCoverInput {
   snapshot?: { commit: string; blobs: Record<string, string | null> };
   /** The lane's spend so far (settled plus held reservations), all days. */
   laneUsedUsd: number;
+  /** F-239-T02: how many jobs may run in one repository at once (absent: 1). */
+  perRepo?: number;
   /** The day cap left and the per-job cap. */
   dayLeftUsd: number;
   jobUsd: number;
@@ -432,13 +438,17 @@ export class Lanes {
   }
 
   /**
-   * F-223-T06: the next start of each repository of each active lane whose previous lane job has ended. Expired lanes
-   * stop here; a lane whose every ref has started is done. `busy` names repositories another job holds.
+   * F-223-T06: the next start of each repository of each active lane. Expired lanes stop here; a lane whose every ref has
+   * started is done. `busy`: the jobs of the repository hold that step back. F-239-T02: beside jobs of its own in the
+   * repository a lane starts one more while there are fewer than `perRepo`, none is of the step's record, and its money
+   * has room for a whole job after the `starting` ones (`room`): one with only what is left would stop at its cap, and the lane with it.
    */
   next(
     now = new Date(),
-    busy: (repo: string) => boolean = () => false,
+    busy: (repo: string, step: string) => boolean = () => false,
     running: (jobId: string) => boolean = () => true,
+    perRepo = 1,
+    room: (lane: Lane, starting: number) => boolean = () => true,
   ): LaneStart[] {
     this.recover(now, running);
     const starts: LaneStart[] = [];
@@ -454,9 +464,10 @@ export class Lanes {
         continue;
       }
       for (const repo of [...new Set(lane.refs.map((r) => r.repo))]) {
-        if (lane.refs.some((r) => r.repo === repo && r.state === 'started') || busy(repo)) continue;
         const ref = lane.refs.find((r) => r.repo === repo && r.state === 'pending');
-        if (ref)
+        if (!ref || besideOwn(lane, ref, perRepo) || busy(repo, ref.step)) continue;
+        const starting = starts.filter((s) => s.laneId === lane.id).length;
+        if (lane.refs.every((r) => r.repo !== repo || r.state !== 'started') || room(lane, starting))
           starts.push({ laneId: lane.id, repoId: repo, stepId: ref.step, runner: lane.runner, model: lane.model });
       }
     }
@@ -484,8 +495,7 @@ export class Lanes {
     if (!ref) return miss(`${repo}:${step} is not one of its steps.`);
     const next = lane.refs.find((r) => r.repo === repo && r.state === 'pending');
     if (ref !== next) return miss(`${repo}:${step} is not the lane's next step in ${repo}.`);
-    if (lane.refs.some((r) => r.repo === repo && r.state === 'started'))
-      return miss(`a job of the lane is still running in ${repo}.`);
+    if (besideOwn(lane, ref, input.perRepo ?? 1)) return miss(`a job of the lane is still running in ${repo}.`);
     // From here the miss is about the lane's own next step: the lane stops and the step comes back as a card.
     const stopWith = (reason: string): LaneCover => {
       ref.state = 'carded';
@@ -588,6 +598,12 @@ export class Lanes {
   }
 }
 
+/** F-239-T02: whether the lane's own running jobs in the step's repository leave no place for it. */
+const besideOwn = (lane: Lane, ref: Lane['refs'][number], perRepo: number): boolean => {
+  const own = lane.refs.filter((r) => r.repo === ref.repo && r.state === 'started');
+  return own.length >= perRepo || own.some((r) => recordOf(r.step) === recordOf(ref.step));
+};
+
 const iso = (d: Date) => d.toISOString();
 
 /** The lane.approve card's arguments: what the owner sees and approves. */
@@ -609,40 +625,4 @@ export function laneLine(lane: Lane, spentUsd: number): string {
       : `$${spentUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)}`) +
     ` · ${lane.model} · until ${lane.expires ?? lane.until}\n  ${refs}`
   );
-}
-
-const WINDOWS_REASON = NO_CODING_ON_WINDOWS.replace('setup: ', '');
-
-/** The reasons a lane stops by itself (`live()`, `ended()`, `cover()`, `refused()`), in Italian; any other reason stays as it is. */
-const ITALIAN_REASONS: [RegExp, string][] = [
-  [/^it expired$/, 'è scaduta'],
-  [/^its job count \((\d+)\) is reached$/, 'ha raggiunto il numero di job ($1)'],
-  [/^two failed jobs in a row \((.*)\)$/, 'due job falliti di fila ($1)'],
-  [/^its cap is reached \((\S+) of (\S+), (\S+) left today\)$/, 'ha raggiunto il tetto ($1 di $2, $3 rimasti oggi)'],
-  [new RegExp(`^${WINDOWS_REASON}$`), 'i job di codice girano su basi macOS e Linux, non Windows'],
-  [/^its cap is reached \(the runner refused the job\)$/, 'ha raggiunto il tetto (il runner ha rifiutato il job)'],
-];
-
-/**
- * F-223-T10: the owner's notice for a lane that stopped or finished by itself, naming the steps it did not reach
- * (owner 2026-12-14, "1 yes": a job count below the step count leaves steps that never run).
- */
-export function laneNotice(lane: Lane, language: 'en' | 'it'): string {
-  const unreached = lane.refs
-    .filter((r) => r.state === 'pending' || r.state === 'carded')
-    .map((r) => `${r.repo}:${r.step}`);
-  const it = language === 'it';
-  if (lane.state === 'done')
-    return it
-      ? `La lane ${lane.id} è finita: ogni passo è partito e terminato.`
-      : `Lane ${lane.id} is done: every step has started and ended.`;
-  // A reason from cover() ends with its own full stop.
-  const reason = (lane.stopReason ?? '').replace(/\.$/, '');
-  const why = it ? ITALIAN_REASONS.reduce((r, [re, to]) => r.replace(re, to), reason) : reason;
-  const rest = unreached.length
-    ? it
-      ? ` Passi non raggiunti: ${unreached.join(', ')}. Ripartono solo con una nuova lane o con la loro card.`
-      : ` Not reached: ${unreached.join(', ')}. They run only in a new lane or with their own card.`
-    : '';
-  return it ? `La lane ${lane.id} si è fermata: ${why}.${rest}` : `Lane ${lane.id} stopped: ${why}.${rest}`;
 }

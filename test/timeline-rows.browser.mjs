@@ -59,7 +59,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const gantt = 'nerv-timeline bx-gantt';
     const rows = (value) =>
-      `(() => { const s = ${q('[data-testid="tl-rows"]')}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
+      `(() => { const s = ${q('[data-testid="tl-rows"] select')}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
     const open = async (evaluate, until, page) => {
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
@@ -75,7 +75,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await open(evaluate, until, page);
         // The rows switch: Steps, Batches, Areas, in the page's words.
         assert.deepEqual(
-          await evaluate(`[...${q('[data-testid="tl-rows"]')}.options].map((o) => o.textContent.trim())`),
+          await evaluate(`[...${q('[data-testid="tl-rows"] select')}.options].map((o) => o.textContent.trim())`),
           words.rows,
         );
         // Areas start folded: one summary bar per area, its colour swatch, no step rows.
@@ -131,7 +131,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // Kept on the device: after a reload the rows are Batches and the zoom Day.
         await open(evaluate, until, page);
-        await until(`${q('[data-testid="tl-rows"]')}.value === 'queue'`, 5000);
+        await until(`${q('[data-testid="tl-rows"] select')}.value === 'queue'`, 5000);
         assert.equal(await evaluate(`${q(`${gantt} [data-gantt-zoom="day"]`)}.getAttribute('aria-pressed')`), 'true');
 
         await evaluate(AXE_SOURCE);

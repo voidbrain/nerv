@@ -271,6 +271,48 @@ test('typed bytes reach the shell, output reaches the page, and a reload sees th
   assert.ok(!two.out().includes('caff'), 'older output is gone');
 });
 
+test('F-174-T89: a terminal in a job folder starts with one line on the job, shown and never typed', async (t) => {
+  let asks: string[] = [];
+  let line: string | undefined | Error = 'Relay F-900-T02. The agent has finished.';
+  const b = await base(t, {
+    folders: () => ['home', 'relay/job-one'].map((id) => ({ id, label: id, path: tmpdir() })),
+    hasProgram: () => true,
+    about: async (folder) => {
+      asks.push(folder);
+      if (line instanceof Error) throw line;
+      return line;
+    },
+  });
+  const open = async (value: object) => (await b.call('POST', '/api/terminals', b.session, value)).body.id;
+  const id = await open({ folder: 'relay/job-one' });
+  b.host.say({ type: 'data', id, data: Buffer.from('% ') });
+  const first = await joined(b, id);
+  const shown = 'Relay F-900-T02. The agent has finished.\r\n% ';
+  await until(() => first.out() === shown);
+  first.client.send(Buffer.from('ls'));
+  await until(() => first.out() === shown + 'ls');
+  first.client.close();
+  const again = await joined(b, id);
+  await until(() => again.out() === shown + 'ls');
+  assert.deepEqual(
+    b.host.asked.filter((m) => m.type === 'input').map((m) => String(m.data)),
+    ['ls'],
+    'the shell gets only what the owner typed',
+  );
+  assert.deepEqual(asks, ['relay/job-one'], 'asked once, not at a reconnect');
+
+  asks = [];
+  await open({ folder: 'relay/job-one', agent: 'claude' });
+  assert.deepEqual(asks, [], "an agent's own window has none");
+  for (const none of [undefined, new Error('No answer.')]) {
+    line = none;
+    const plain = await open({ folder: 'home' });
+    b.host.say({ type: 'data', id: plain, data: Buffer.from('% ') });
+    const page = await joined(b, plain);
+    await until(() => page.out() === '% ');
+  }
+});
+
 test('a malformed frame closes the socket, not the terminal', async (t) => {
   const b = await base(t);
   const id = await b.open();
@@ -1307,9 +1349,9 @@ async function withFiles(t: TestContext) {
   const b = await base(t, {
     env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' },
     folders,
-    find: (asked) =>
+    find: (asked, what) =>
       filesApart(
-        'folder',
+        what,
         { home, projects: folders().slice(1), denied: [join(home, 'nerv-app')] },
         asked,
       ) as Promise<string>,
@@ -1414,4 +1456,28 @@ test('F-174-T66: a terminal opens in any folder the tree may show, inside the gu
   assert.deepEqual((await b.call('GET', '/api/terminals/layout', b.session)).body.windows, [window]);
   for (const odd of [{ within: '' }, { within: 1 }, { host: 'NERV-02' }, { show: 'files' }])
     assert.equal((await save({ ...window, ...odd })).status, 400, JSON.stringify(odd));
+});
+
+test('F-174-T85: a file of the tree answers its quoted path, when the tree may show it', noTerminal, async (t) => {
+  const b = await withFiles(t);
+  const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', within: 'Desktop/parts' })).body;
+  const drop = (value: object) => b.call('POST', `/api/terminals/${id}/drop`, b.session, value);
+  writeFileSync(join(b.home, "Desktop/it's.stl"), 'invented');
+  writeFileSync(join(b.home, 'code/relay/.env'), 'KEY=invented');
+  writeFileSync(join(b.home, 'Desktop/x\x1b[201~y'), 'invented');
+  const there = `${b.home}/Desktop/it's.stl`;
+  assert.deepEqual((await drop({ place: 'desktop', path: "it's.stl" })).body.found, [
+    { label: there, text: `'${b.home}/Desktop/it'\\''s.stl' ` },
+  ]);
+  const unsafe = (await drop({ place: 'desktop', path: 'x\x1b[201~y' })).body;
+  assert.deepEqual([unsafe.found, unsafe.unsafe], [[], true]);
+  for (const [place, path, status] of [
+    ['project:relay', '.env', 400],
+    ['home', '.ssh/key', 400],
+    ['home', '../x', 400],
+    ['none', 'x', 404],
+    ['desktop', 'parts', 404],
+    ['desktop', 7, 400],
+  ] as const)
+    assert.equal((await drop({ place, path })).status, status, `${place} ${path}`);
 });

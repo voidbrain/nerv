@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-174-T91",
+  "parent": "F-174",
+  "title": "The ordinary guard keeps more of the owner's app data closed",
+  "goal": "A guarded terminal reads no data of the owner's other apps that no work there needs",
+  "status": "planned",
+  "acceptance": [
+    "The guard's profile closes the app folders that the review of F-174-T73 named; a failing test first",
+    "claude, gh and a browser opened from a guarded terminal still work, each tried in a real one"
+  ],
+  "dependsOn": [
+    "F-174-T73"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2905,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

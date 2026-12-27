@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { FinishedFolders, finishedFolders } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -14,7 +15,7 @@ import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
-import { startSnapshots } from './snapshots.ts';
+import { startNightlyStore } from './nightly-store.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -129,11 +130,16 @@ import {
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { lastingNode, launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { hasProgram } from './terminal-agents.ts';
+import { terminalFirstLine } from './terminal-first-line.ts';
 import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
+import { ownerRecords } from './owner-records.ts';
+import { confirmAtMac } from './owner-confirm.ts';
+import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -149,6 +155,9 @@ import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import { OLLAMA_URL } from './model-setup.ts';
 import { setupAtInit } from './model-setup-store.ts';
+
+/** The CLI runs no agent by itself: the job ends saying so. */
+const noRunner = (testSummary: string) => async () => ({ testPassed: false, testSummary, tokens: 0, costUsd: 0 });
 const [command, ...args] = process.argv.slice(2);
 /** --base NERV-02 --name "Tabgha" (both, or neither). */
 function baseFlags(list: string[]): Base | undefined {
@@ -644,9 +653,7 @@ try {
                   headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
                   body: JSON.stringify({ decision }),
                 }).catch(() => {
-                  throw new Error(
-                    'A coding job runs in the service: start NERV Agency (serve or service start) first.',
-                  );
+                  throw new Error('This action runs in the service: start NERV Agency (serve or service start) first.');
                 });
                 const value = (await response.json()) as { error?: string };
                 if (!response.ok) throw new Error(value.error ?? 'Decision failed.');
@@ -831,28 +838,15 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
-        startSnapshots(
+        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
+        // and F-137-T03: what is past its limit goes.
+        startNightlyStore({
           home,
-          () => databasePath(home),
-          () => live().timeZone,
-          undefined,
-          undefined,
-          () => live().backup,
-          // F-062-T06: copies to peers go over the Kaji line once it is up; before that they wait.
-          (peer, date, copy) =>
-            kaji
-              ? kaji.sendBackup(peer, date, copy)
-              : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
-          undefined,
-          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
-          (message, level) =>
-            void runtime
-              .notice(message, { level })
-              .catch((error) =>
-                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
-              ),
-        );
+          path: () => databasePath(home),
+          settings: live,
+          kaji: () => kaji,
+          notice: (message, options) => runtime.notice(message, options),
+        });
         runtime.startInstrumentality(() => {
           const c = live();
           return { ...(c.instrumentality ? { mode: c.instrumentality } : {}), timeZone: c.timeZone };
@@ -882,6 +876,7 @@ try {
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
+          const records = ownerRecords(runtime.nervous);
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
@@ -892,28 +887,22 @@ try {
             projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
             denied: [home, installFolder(homedir())],
           });
+          const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
+          const finished = new FinishedFolders(() => finishedFolders(gitPlaces()));
           terminals = new Terminals({
             folders,
-            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
-            record: {
-              open: (opening) => runtime.recordTerminalOpen(opening),
-              close: (end) => runtime.recordTerminalClosed(end),
-              unknown: (info) => runtime.recordTerminalUnknown(info),
-            },
-            open: {
-              list: () => runtime.openTerminals(),
-              save: (entry) => runtime.saveOpenTerminal(entry),
-              forget: (id) => runtime.forgetOpenTerminal(id),
-            },
-            layouts: {
-              read: (device) => runtime.terminalLayout(device),
-              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
-            },
+            finished: () => finished.now(),
+            find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
+            ...terminalCalls(runtime),
+            about: (folder) =>
+              terminalFirstLine(folder, {
+                runs: async (q, project) => (await runtime.codingRuns({ q, project })).runs,
+                language: () => runtime.language(),
+                hasClaude: () => hasProgram('claude'),
+              }),
             sshHosts: () => runtime.sshHosts().list(),
-            commands: {
-              used: () => runtime.terminalCommandsUsed(),
-              use: (line) => runtime.terminalCommandUsed(line),
-            },
+            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
+            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),
@@ -940,16 +929,11 @@ try {
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
             files: fileRoots,
-            // F-174-T18: read-only, NERV's own databases too (owner 2026-12-19).
-            databases: {
-              roots: () => ({ ...fileRoots(), data: home }),
-              record: (use) => runtime.recordDatabaseUse(use),
-            },
+            fileSaves: { record: records.file },
+            // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
+            databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
             // F-174-T16: git in the projects and their worktrees; never in an install.
-            git: {
-              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
-              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
-            },
+            git: { folders: gitPlaces, record: records.git },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).
@@ -1506,12 +1490,8 @@ try {
                 maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
-            : async () => ({
-                testPassed: false,
-                testSummary: 'No live coding-agent runner bound in CLI (use --agent).',
-                tokens: 0,
-                costUsd: 0,
-              }),
+            : noRunner('No live coding-agent runner bound in CLI (use --agent).'),
+          { dataDir: home },
         );
         console.log(JSON.stringify(res, null, 2));
         break;
@@ -1524,12 +1504,8 @@ try {
         const res = await runHarnessJobInWorktree(
           { repoId: args[0], jobId: args[1], templateRepo: args[2], templateTag: args[3] },
           allowlist,
-          async () => ({
-            testPassed: false,
-            testSummary: 'No live coding-agent runner bound in CLI.',
-            tokens: 0,
-            costUsd: 0,
-          }),
+          noRunner('No live coding-agent runner bound in CLI.'),
+          { dataDir: home },
         );
         const proposal = buildHarnessPushProposal(res, { baseBranch: 'main' });
         console.log(JSON.stringify({ result: res, proposal }, null, 2));

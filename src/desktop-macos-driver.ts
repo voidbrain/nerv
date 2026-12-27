@@ -24,8 +24,8 @@ export interface HelperResult {
   readonly stderr: string;
 }
 
-/** Runs `osascript -l JavaScript <helper> <command> <json>`; replaceable in tests. */
-export type MacHelperRunner = (args: readonly string[]) => HelperResult | Promise<HelperResult>;
+/** Runs `osascript -l JavaScript <helper> <command> <json>`, or with the JSON as its input; replaceable in tests. */
+export type MacHelperRunner = (args: readonly string[], input?: string) => HelperResult | Promise<HelperResult>;
 
 export interface MacDesktopDriverOptions {
   readonly helperPath?: string;
@@ -57,16 +57,17 @@ function helperError(result: HelperResult): string {
 /**
  * Calls one command of a JXA helper (`osascript -l JavaScript <helper> <command> <json>`) and parses its JSON
  * answer; arguments travel as JSON data, never as script text. Shared by the desktop and app-workflow helpers.
+ * With `viaInput` the JSON goes to the helper's standard input, not on its command line.
  * B-436-T09: never synchronous: a helper takes seconds on a busy Mac, and the nervous process answers meanwhile.
  */
 export function macHelperCaller(
   label: string,
   helper: string,
-  options: Omit<MacDesktopDriverOptions, 'helperPath'> = {},
+  options: Omit<MacDesktopDriverOptions, 'helperPath'> & { readonly viaInput?: boolean } = {},
 ): (command: string, args?: Record<string, unknown>) => Promise<unknown> {
   const runner: MacHelperRunner =
     options.runner ??
-    ((args) =>
+    ((args, input) =>
       new Promise((done) => {
         const timeout = options.timeoutMs ?? 30_000;
         const child = execFile(
@@ -85,9 +86,13 @@ export function macHelperCaller(
         );
         const kill = setTimeout(() => killChild(child, 'SIGKILL'), timeout + HELPER_END_MS);
         helpers.add(child);
+        // One that ended before it read this says why by its status.
+        child.stdin?.on('error', () => {});
+        if (input !== undefined) child.stdin?.end(input);
       }));
   return async (command, args = {}) => {
-    const result = await runner([command, JSON.stringify(args)]);
+    const json = JSON.stringify(args);
+    const result = await (options.viaInput ? runner([command], json) : runner([command, json]));
     if (result.status !== 0) throw new Error(`${label} ${command} failed: ${helperError(result)}`);
     try {
       return JSON.parse(result.stdout);

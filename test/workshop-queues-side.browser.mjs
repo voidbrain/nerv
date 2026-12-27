@@ -81,6 +81,9 @@ for (const [language, words] of /** @type {const} */ ([
         { id: 'gamma', emoji: null, label: 'Gamma' },
       ],
     });
+    // F-239-T02: the owner lets one coding job run in a repository at once, so a new queue takes no step beside another's.
+    const config = { port: 4317, language, timeZone: 'Europe/Rome', codingJobsPerRepo: 1 };
+    writeFileSync(join(home, 'config.json'), JSON.stringify(config));
     const store = new Store(':memory:', undefined, { home });
     // Q-02 is above the saved number and holds a step.
     store.forecastSettings().save({ queues: 1, hoursPerDay: 8 });
