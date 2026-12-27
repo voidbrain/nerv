@@ -6,6 +6,7 @@ export const CODING_OUTCOMES = ['done', 'failed', 'waiting', 'skipped', 'stopped
 export type CodingJobOutcome = (typeof CODING_OUTCOMES)[number];
 
 import type { Actor } from './actor.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { queueName } from './queue-runs.ts';
 
 export interface CodingJobNotice {
@@ -69,13 +70,13 @@ function parts(n: CodingJobNotice) {
       ...(n.lane ? [cut(n.lane, 40)] : []),
       ...ids.map((id) => cut(id, 40)),
     ]
-      .concat(n.title ? [cut(n.title, 120)] : [])
+      .concat(n.title ? [cut(redactOutput(n.title), 120)] : [])
       .join(' · '),
   ].join(' ');
   // A PR URL longer than any GitHub one is not shown.
   const url = n.prUrl && n.prUrl.length <= 300 ? n.prUrl : undefined;
   const pr = url ? prNumber(url) : undefined;
-  return { head, pr, url, summary: n.summary ? shortSummary(n.summary) : '' };
+  return { head, pr, url, summary: n.summary ? shortSummary(redactOutput(n.summary)) : '' };
 }
 
 /** The notice in Telegram HTML: every piece of job text escaped. */
@@ -107,7 +108,7 @@ const REST = { en: '(the rest is in the inbox)', it: '(il resto è nella inbox)'
 export function digestLine(message: string, notice: string | null, language: 'en' | 'it'): string {
   const job = readCodingJobNotice(notice);
   if (job) return jobLine(job);
-  const line = message.replace(/\s*\n\s*/g, ' ');
+  const line = redactOutput(message).replace(/\s*\n\s*/g, ' ');
   if (line.length <= DIGEST_LINE_MAX) return line;
   // Never half of an emoji: Telegram refuses the whole message.
   return `${line.slice(0, DIGEST_LINE_MAX).replace(/[\uD800-\uDBFF]$/, '')}… ${REST[language]}`;
@@ -126,7 +127,11 @@ export function readCodingJobNotice(raw: string | null | undefined): CodingJobNo
       typeof v.repoId !== 'string'
     )
       return undefined;
-    return v as CodingJobNotice;
+    return {
+      ...(v as CodingJobNotice),
+      ...(typeof v.title === 'string' ? { title: redactOutput(v.title) } : {}),
+      ...(typeof v.summary === 'string' ? { summary: redactOutput(v.summary) } : {}),
+    };
   } catch {
     return undefined;
   }

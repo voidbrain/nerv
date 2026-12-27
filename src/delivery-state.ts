@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -165,7 +166,7 @@ export class DeliveryChannels {
           )
           .run(item.id, at, at);
       }
-      return due.map((d) => ({ id: d.id, kind: d.kind, message: d.message }));
+      return due.map((d) => ({ id: d.id, kind: d.kind, message: redactOutput(d.message) }));
     });
   }
 
