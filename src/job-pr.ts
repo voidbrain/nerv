@@ -4,8 +4,8 @@
  * Plain TypeScript.
  */
 import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { homedir, userInfo } from 'node:os';
+import { basename, resolve } from 'node:path';
 import { jobBranchCommits, type AllowedCodingRepo } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 
@@ -21,16 +21,46 @@ const PRIVATE: readonly [RegExp, string][] = [
   [/(?<![\w-])-(?:Users|home)-[^\s/\\"'`]+/g, '-~'],
   [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}\.[A-Za-z0-9.-]{1,190}/g, '[email]'],
   [/\b[A-Za-z0-9.-]{1,190}\.ts\.net\b/g, '[host]'],
+  // A computer's name at home, not a file's (.env.local, settings.local.json).
+  [/(?<![\w.-])[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,3}\.local\b(?!-|\.\w)/gi, '[host]'],
+  [/(?<![0-9a-z])[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4,30}[0-9a-f]{2}(?![0-9a-z])/gi, '[address]'],
+  // A public IPv6 address: with its "::", or all eight groups.
+  [/(?<![\w:])[23][0-9a-f]{3}(?=[0-9a-f:]*::|(?::[0-9a-f]{1,4}){7})(?::[0-9a-f]{0,4}){2,8}/gi, '[address]'],
   [/\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b/g, '[address]'],
   [/\b(?:fe80|f[cd][0-9a-f]{2}):[0-9a-f:]{2,40}/gi, '[address]'],
 ];
+
+/** Accounts that a machine has by default: their names are plain words. */
+const PLAIN_NAMES = new Set(['root', 'runner', 'admin', 'user', 'home', 'ubuntu', 'node']);
+
+/** The names of this Mac's user, in the ways they are written (jane.doe, Jane Doe, jane-doe). */
+function userNames(): RegExp | undefined {
+  const names = [basename(homedir())];
+  try {
+    names.push(userInfo().username);
+  } catch {
+    // An account with no entry has no other name.
+  }
+  const spelled = names
+    .filter((n) => n.length > 2 && !PLAIN_NAMES.has(n.toLowerCase()))
+    .map((n) =>
+      n
+        .split(/[\s._-]+/)
+        .map((part) => part.replace(/[^\p{L}\p{N}]/gu, '\\$&'))
+        .join('[\\s._-]'),
+    );
+  return spelled.length
+    ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${spelled.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+    : undefined;
+}
 
 /**
  * Whether "acted by" says who acted, not how ("acted by design"): it opens its line, a colon or nothing follows it, or
  * what follows reads as a name (a capital, a digit, an @, or an agent NERV knows).
  */
 function namesActor(before: string, after: string): boolean {
-  if (!/\p{L}/u.test(before.replace(/<[^<>]*>/g, ''))) return true;
+  // No letter before it, but for those in a tag.
+  if (/^(?:<[^<>]*>|<(?![^<>]*>)|[^\p{L}<])*$/u.test(before)) return true;
   const lead = /^(?:<[^<>]*>|&nbsp;|[^\p{L}\p{N}@])*/u.exec(after)![0];
   const name = after.slice(lead.length);
   return (
@@ -68,6 +98,8 @@ function dropActors(text: string): string {
 function safe(text: string, stepId: string | undefined): string {
   let out = redactOutput(text.slice(0, MAX_READ)).replaceAll(homedir(), '~');
   for (const [pattern, word] of PRIVATE) out = out.replace(pattern, word);
+  const user = userNames();
+  if (user) out = out.replace(user, '[user]');
   return dropActors(out)
     .replace(/<(?=[A-Za-z!/?])/g, '<\u2060')
     .replace(/@(?=[A-Za-z0-9])/g, '@\u2060')
@@ -95,8 +127,9 @@ export function cut(text: string, max: number): string {
 
 /** The PR's title: the step's ID and title, or the job's name when the step has none. */
 export function prTitle(stepId: string | undefined, title: string | undefined, jobId: string): string {
-  return stepId && title
-    ? `${stepId}: ${safe(title, stepId)}`.slice(0, MAX_TITLE)
+  const line = title?.replace(/\s+/g, ' ').trim();
+  return stepId && line
+    ? `${stepId}: ${safe(line, stepId)}`.slice(0, MAX_TITLE)
     : `${stepId ?? jobId}: coding job ${jobId}`;
 }
 
@@ -130,6 +163,9 @@ export function prBody(p: {
   const said = report && cut(report, p.max - bytes(own) - bytes(heading));
   return said ? own + heading + said : own;
 }
+
+/** Every status a step can have (tools/work-items.mjs). */
+const STATUSES: readonly unknown[] = ['planned', 'ready', 'implemented', 'verified', 'closed'];
 
 interface TaskFile {
   title?: unknown;
@@ -166,7 +202,8 @@ export function stepFit(
   const title = typeof now.title === 'string' ? { title: now.title } : {};
   const misfits: string[] = [];
   const done = now.status === 'implemented' || now.status === 'closed';
-  if (!done) misfits.push(`the step still says ${String(now.status)}`);
+  if (!STATUSES.includes(now.status)) misfits.push('the step has no known status');
+  else if (!done) misfits.push(`the step still says ${String(now.status)}`);
   const hours = now.effort?.agentHours;
   if (done && before && before.status !== now.status && hours === before.effort?.agentHours && Number(hours) > 0)
     misfits.push(`the step still has its ${String(hours)} hours`);

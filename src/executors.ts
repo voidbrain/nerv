@@ -788,7 +788,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.push_pr',
     effect: 'write-external',
     about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
-    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "draft"?: boolean, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
+    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
   },
   {
     name: 'solution.reorder_pr',
