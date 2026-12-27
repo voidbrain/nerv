@@ -2439,7 +2439,8 @@ export class RiverView {
         words
           .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
           .replace('{limit}', limitName(provider, queues[0], this.language()))
-          .replace('{time}', at(queues[0]!.until));
+          .replace('{time}', at(queues[0]!.until))
+          .replace('{date}', formatDate(queues[0]!.until, this.language()).short);
       const first = held[0];
       return [
         {
@@ -2456,11 +2457,7 @@ export class RiverView {
             t.rvGoOnCost.replace('{name}', SUBSCRIPTION_NAME[provider]),
           ].join(' '),
           buttons: [
-            ...held.map(({ queue }) => ({
-              queue,
-              on: true,
-              words: t.rvGoOn.replace('{queue}', this.queueName(queue)),
-            })),
+            ...held.map((h) => ({ queue: h.queue, on: true, words: say(h.month ? t.rvGoOnUntil : t.rvGoOn, [h]) })),
             ...on.map(({ queue }) => ({
               queue,
               on: false,
