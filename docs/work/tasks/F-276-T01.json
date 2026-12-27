@@ -4,7 +4,7 @@
   "parent": "F-276",
   "title": "Agents outside the queues say when they start and end, and NERV keeps the times",
   "goal": "An agent or an Antigravity job started outside the queues is known to NERV without the owner doing anything",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-27 in chat: \"ok\" to a view with queues, Claude agents and Antigravity on one time axis",
     "The commands of B-368-T04 (nerv agent start, beat, end) also take an agent with no step or with several steps one after another: a name and what it does, in a few words. Two agents on one step do not overwrite each other",
@@ -17,11 +17,25 @@
     "B-368-T04"
   ],
   "resources": [
+    "docs/STYLE-GUIDE.md",
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/F-276.md",
+    "docs/work/tasks/F-276-T01.json",
+    "src/cli-agent.ts",
     "src/cli-commands.ts",
     "src/cli-help.ts",
+    "src/coding-job-output.ts",
     "src/outside-agents.ts",
     "src/retention.ts",
-    "test/**"
+    "src/running-agents.ts",
+    "src/store.ts",
+    "test/outside-agent-tool.test.ts",
+    "test/outside-agents-live.test.ts",
+    "test/outside-agents-times.test.ts",
+    "test/retention.test.ts",
+    "test/startup-tables.test.ts",
+    "tools/outside-agent.mjs",
+    "web/src/job-panel.ts"
   ],
   "capabilities": [
     "typescript",
