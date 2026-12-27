@@ -1096,6 +1096,19 @@ describe('F-216-T18 review: Basic auth, JSON pass, and YAML block secrets', () =
       'authToken: |',
       'api-key: |',
       'privateKey: >-',
+      'tls.password: |',
+      'spring.datasource.password: |',
+      'PASSWORD_OLD: |',
+      'DBPassword: |',
+      'APIToken: |',
+      'authtoken: |',
+      'pass: |',
+      'pwd: |',
+      'passwords: |',
+      'credentials: |',
+      'signing_key: |',
+      'password: !!str |',
+      'password: &shared |-',
     ]) {
       const text = `${header}\n  ${yamlLine1}\n  ${yamlLine2}\nhost: db.invalid\n`;
       const expected = `${header}\n  [redacted]\n  [redacted]\nhost: db.invalid\n`;
@@ -1124,9 +1137,22 @@ describe('F-216-T18 review: Basic auth, JSON pass, and YAML block secrets', () =
       assert.equal(bodyResult.text, bodyExpected, `${header}: redactDiff shared header`);
 
       for (const size of [1, 7, 17]) assert.equal(chunked(text, size), expected, `${header}: chunks of ${size}`);
+
+      // Deep in a long block the key stands only at the end of the hunk's first line.
+      const deep = (value: string) =>
+        ['@@ -40,2 +40,3 @@ ' + header, '   ' + value, '+  ' + value, ' host: db.invalid', ''].join('\n');
+      assert.equal(redactDiff(deep(oldVal)).text, deep('[redacted]'), `${header}: named by the hunk's first line`);
     }
 
-    for (const header of ['passage: |', 'tokens_used: |', 'keyboard: |', 'description: |', 'bypass: |']) {
+    for (const header of [
+      'passage: |',
+      'tokens_used: |',
+      'keyboard: |',
+      'description: |',
+      'bypass: |',
+      'compass: |',
+      'monkey: |',
+    ]) {
       const text = `${header}\n  plain line one\n  plain line two\nhost: db.invalid\n`;
       assert.equal(redactOutput(text), text, `${header}: redactOutput untouched`);
       assert.deepEqual(redactFile(text), { text, hidden: false }, `${header}: redactFile untouched`);

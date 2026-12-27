@@ -562,6 +562,13 @@ test(
       'EHOSTUNREACH',
       'ENETUNREACH',
       'UND_ERR_CONNECT_TIMEOUT',
+      'SELF_SIGNED_CERT_IN_CHAIN',
+      'DEPTH_ZERO_SELF_SIGNED_CERT',
+      'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+      'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+      'CERT_HAS_EXPIRED',
+      'ERR_TLS_CERT_ALTNAME_INVALID',
+      'ERR_SSL_WRONG_VERSION_NUMBER',
     ])
       assert.equal(isEstimatedCloudError(wrapConnection(withCode(code)), false, true), false, code);
     assert.equal(isEstimatedCloudError(wrapConnection(withCode('ETIMEDOUT', 'connect')), false, true), false);
@@ -573,6 +580,12 @@ test(
       ),
       false,
     );
+    const beforeTls = 'Client network socket disconnected before secure TLS connection was established';
+    assert.equal(
+      isEstimatedCloudError(wrapConnection(Object.assign(new Error(beforeTls), { code: 'ECONNRESET' })), false, true),
+      false,
+    );
+    assert.equal(isEstimatedCloudError(new SyntaxError('Unexpected end of JSON input'), false, false), true);
     assert.equal(isEstimatedCloudError(new Error('Connection error.'), false, true), true);
     assert.equal(isEstimatedCloudError(wrapConnection(withCode('ECONNRESET')), false, true), true);
     assert.equal(isEstimatedCloudError(wrapConnection(withCode('UND_ERR_SOCKET')), false, true), true);
