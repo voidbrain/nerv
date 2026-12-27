@@ -401,6 +401,9 @@ const repositoryConfigArgs = (gitDir: string, key: string, fallback: string, typ
  */
 export const SUBMODULES_TOO = ['--ignore-submodules=none', '--submodule=short'] as const;
 
+/** For every git that reads a job's worktree: a repository nested in it is not the job's change. Given as an option each time. */
+const NESTED_OUT = '--ignore-submodules=all';
+
 function repositoryEnvFrom(
   repoPath: string,
   base: NodeJS.ProcessEnv,
@@ -1647,7 +1650,11 @@ export function branchHead(worktreePath: string, branch: string): string {
 async function summarizeWorktreeDiff(worktreePath: string): Promise<string> {
   try {
     const run = await worktreeGit(worktreePath);
-    return [await run('diff', '--stat'), await run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+    return (
+      [await run('diff', NESTED_OUT, '--stat'), await run('status', NESTED_OUT, '--short')]
+        .filter(Boolean)
+        .join('\n') || '(no changes)'
+    );
   } catch (e) {
     // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
     return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
@@ -1860,6 +1867,21 @@ async function keepWork(
   }
 }
 
+/**
+ * `git add` of a job's files, `NESTED_OUT` as well: it has no such option, so the nested repositories that `index` names
+ * are left out by path and stay the commits they are there.
+ */
+async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: readonly string[]): Promise<void> {
+  const git = async (...a: string[]) =>
+    (await execFileAsync('git', a, { cwd: worktreePath, encoding: 'utf8', env, maxBuffer: 4 * MAX_INDEX_BYTES }))
+      .stdout;
+  const nested = (await git('ls-files', '--stage', '-z'))
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => `:(top,exclude,literal)${entry.slice(entry.indexOf('\t') + 1)}`);
+  await git('add', ...args, ...(args.includes('--') ? [] : ['--']), ...nested);
+}
+
 /** B-614: a job's work as its run left it: the commit, and every file that Git does not ignore. */
 export interface JobWorkState {
   head: string;
@@ -1900,7 +1922,7 @@ export async function jobWorkState(worktreePath: string): Promise<JobWorkState> 
     if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not at ${branch}`);
     await git('read-tree', tip);
-    await git('add', '-A');
+    await addJobFiles(worktreePath, env, ['-A']);
     return { head: tip, files: await git('write-tree') };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -1949,7 +1971,7 @@ export async function commitOnJobTip(
     if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
     await git(jobEnv, 'read-tree', tip);
-    await stage((...args) => git(jobEnv, 'add', ...args));
+    await stage((...args) => addJobFiles(worktreePath, jobEnv, args));
     const tree = await git(jobEnv, 'write-tree');
     if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
