@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { runRemoteGitSync } from './remote-git.ts';
 
 export interface QuarantinedFile {
   path: string;
@@ -103,8 +104,7 @@ export async function fetchIntoQuarantine(
     if (kind === 'repo') {
       const repoDir = join(jobDir, 'repo');
       // Disable git hooks, submodules, and ext:: helpers so no fetched code or hook can execute.
-      execFileSync(
-        'git',
+      runRemoteGitSync(
         [
           'clone',
           '--depth',
@@ -120,7 +120,7 @@ export async function fetchIntoQuarantine(
           target,
           repoDir,
         ],
-        { stdio: 'pipe', timeout: timeoutMs },
+        { timeoutMs },
       );
       const files = collectStaticRepoFiles(repoDir, maxBytes);
       let activity: string | undefined;

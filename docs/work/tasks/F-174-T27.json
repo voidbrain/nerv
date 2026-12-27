@@ -6,11 +6,13 @@
   "goal": "Owner: a terminal and the folders of NERV-02 from the Coding page",
   "status": "planned",
   "acceptance": [
-    "Owner check (docs/decisions/coding-remote-hosts.md section 7, 0.25 h owner): on NERV-01's Coding page open the saved host NERV-02. Expected: a terminal opens there without a password question, its folders show, and a file dragged from that tree onto the terminal pastes its quoted path. Reply \"ssh ok\" or what is wrong"
+    "Owner check (docs/decisions/coding-remote-hosts.md section 7, 0.25 h owner): on NERV-01's Coding page open the saved host NERV-02. Expected: a terminal opens there without a password question, its folders show, and a file dragged from that tree onto the terminal pastes its quoted path. Reply \"ssh ok\" or what is wrong",
+    "2026-12-27: it waits for F-174-T85 too, which brings the drag this check asks for; the page has none yet."
   ],
   "dependsOn": [
     "F-174-T25",
-    "F-174-T26"
+    "F-174-T26",
+    "F-174-T85"
   ],
   "resources": [
     "AGENTS.md"
@@ -35,7 +37,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2888,
+      "note": "waits for F-174-T85"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

@@ -1543,3 +1543,11 @@ Merge train #2605: #2598, merged together from main with PRs that their steps' h
 ## 2026-12-24 — merge train #2612
 
 Merge train #2612: #2588, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-27 — main `360151a`
+
+PRs #2561 to #2871 merged on green CI, 99 of them since the last entry; each is named by its records or steps. A reader who did not build them closed 39 steps on evidence and archived B-528, B-529, B-533, B-612, B-620 and B-622. Reconciled by PR #2888.
+
+## 2026-12-27 — main `d7b6e06`
+
+#2885 and #2883 merged on green CI. #2885 carried #2860 to #2863, #2865 to #2869 and #2872 to #2876; F-174-T51 now names #2862 and #2865, which no record did. #2883 closed F-191-T11. Reconciled by PR #2888.
