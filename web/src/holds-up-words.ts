@@ -1,6 +1,8 @@
-/** F-275-T01: what the panel says of what a picked step holds up; web/src/i18n.ts takes these in. */
+/** F-275-T01: what the panel says of what a picked step holds up, and the tags of the steps connected to it; web/src/i18n.ts takes these in. */
 export const HOLDS_UP_WORDS = {
   it: {
+    wgRoleNeeded: 'serve',
+    wgRoleWaits: 'attende',
     huTitle: 'Cosa tiene fermo',
     huNone: 'Nessun passo aperto aspetta questo.',
     huLast: 'È l’ultimo passo aperto di {areas}.',
@@ -18,6 +20,8 @@ export const HOLDS_UP_WORDS = {
     huChain: 'Catena di',
   },
   en: {
+    wgRoleNeeded: 'needed',
+    wgRoleWaits: 'waits',
     huTitle: 'What it holds up',
     huNone: 'No open step waits for this one.',
     huLast: 'It is the last open step of {areas}.',
