@@ -502,6 +502,30 @@ test('F-174-T86: searches wait for each other and take no place from the databas
   );
 });
 
+test('F-174-T86: twelve searches sent together still run one at a time, and one given up starts nothing', async (t) => {
+  const m = manyPlaces(t);
+  const running = () => process.getActiveResourcesInfo().filter((r) => r === 'ProcessWrap').length;
+  while (running()) await new Promise((done) => setTimeout(done, 20));
+  let most = 0;
+  const watch = setInterval(() => (most = Math.max(most, running())), 1);
+  t.after(() => clearInterval(watch));
+  const left = new AbortController();
+  const all = Array.from({ length: 12 }, () =>
+    m.find('maps').then(
+      (f) => f.files.length,
+      (e: unknown) => refused('busy')(e) && 'busy',
+    ),
+  );
+  const given = assert.rejects(m.find('maps', { signal: left.signal }), DatabaseRefused);
+  left.abort();
+  const ended = await Promise.all(all);
+  await given;
+  assert.equal(most, 1, 'processes at once');
+  assert.equal(ended[0], 1);
+  assert.ok(ended.every((e) => e === 1 || e === 'busy'));
+  assert.equal((await m.find('maps')).files.length, 1, 'the place is free again');
+});
+
 test('F-174-T86: a path opens where the Files window shows it, and nowhere else', async (t) => {
   const m = manyPlaces(t);
   const own = join(m.data, 'nerv.sqlite');
