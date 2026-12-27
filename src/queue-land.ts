@@ -249,6 +249,8 @@ export interface LanderLike {
   request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue' | 'auto'): unknown;
   /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
   openPrs?(repo: string, open: readonly number[]): void;
+  /** F-191-T23: tells the owner, once per head, that automatic landing does not ask for this PR again. */
+  gaveUp?(target: { repo: string; pr: number; head: string }, tries: number | null, code: number | null): void;
 }
 
 /**
@@ -271,12 +273,15 @@ const AUTO_TRIES = 3;
  * limit and one that could not start count; a wait for another lander (exit 10) and a PR kept out before a run (no code)
  * do not.
  */
-function triedOut(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
+function triedOut(
+  rows: ReturnType<LanderLike['rows']>,
+  repo: string,
+  pr: { pr: number; head: string },
+): { tries: number; code: number | null } | null {
   const failed = rows.filter(
     (r) => r.repo === repo && r.pr === pr.pr && r.head === pr.head && !!r.exit_code && r.exit_code !== 10,
   );
-  if (failed.length < AUTO_TRIES) return null;
-  return `did not land in ${failed.length} tries: ${exitWords(failed.at(-1)!.exit_code ?? null)}; press Land to try again`;
+  return failed.length < AUTO_TRIES ? null : { tries: failed.length, code: failed.at(-1)!.exit_code ?? null };
 }
 
 /**
@@ -330,9 +335,15 @@ export async function landGreenPrs(
   const started: number[] = [];
   for (const g of green) {
     if (deps.only && !deps.only(g)) continue;
-    const why = sentBack(deps.lander.rows(), repo, g) ?? (deps.only ? triedOut(deps.lander.rows(), repo, g) : null);
-    if (why) {
-      failing.push({ pr: g.pr, why });
+    const rows = deps.lander.rows();
+    const back = sentBack(rows, repo, g);
+    const out = deps.only && !back ? triedOut(rows, repo, g) : null;
+    if (back || out) {
+      if (deps.only) {
+        const last = rows.filter((r) => r.repo === repo && r.pr === g.pr).at(-1);
+        deps.lander.gaveUp?.({ repo, pr: g.pr, head: g.head }, out?.tries ?? null, out?.code ?? last?.exit_code ?? null);
+      }
+      failing.push({ pr: g.pr, why: back ?? `did not land in ${out!.tries} tries: ${exitWords(out!.code)}` });
       continue;
     }
     try {

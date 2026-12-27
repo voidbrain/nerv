@@ -953,6 +953,7 @@ export class Store {
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
       autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
+      language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
     });
     return this.landerValue;
   }

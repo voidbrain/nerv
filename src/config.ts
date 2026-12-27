@@ -106,7 +106,10 @@ export interface Config {
   queueOpenPrLimit?: number;
   /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
-  /** F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true; false: only by Land). */
+  /**
+   * F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true). False stops only this:
+   * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
+   */
   autoLand?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;

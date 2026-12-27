@@ -52,8 +52,31 @@ const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT)`;
 
+/** F-191-T23: the same exits in Italian, for the notices in the owner's language. */
+const EXIT_IT: Record<number, string> = {
+  0: 'ogni PR è integrata',
+  1: 'GitHub non ha risposto',
+  2: 'una PR è in conflitto con il ramo principale',
+  3: 'un controllo è fallito',
+  4: 'una PR è uscita dalla coda senza essere integrata',
+  5: 'GitHub ha rifiutato di aggiornare una PR rimasta indietro',
+  6: 'una PR è stata chiusa, messa in bozza o ha un nuovo commit',
+  7: 'GitHub non segna come integrata una PR del treno',
+  8: 'una PR è in conflitto con il treno',
+  9: 'un ramo di treno di un altro giro è ancora su GitHub',
+  10: 'un altro lander tiene questo repository',
+  11: 'i suoi controlli hanno provato solo una parte dei test, e serve un giro completo in un treno',
+  64: 'il lander è stato avviato male',
+  124: 'il lander ha superato il suo tempo massimo',
+  127: 'il lander non è partito',
+  130: 'il lander è stato fermato',
+  137: 'il lander è stato fermato',
+  143: 'il lander è stato fermato',
+};
+
 /** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
-export function exitWords(code: number | null): string {
+export function exitWords(code: number | null, language: 'en' | 'it' = 'en'): string {
+  if (language === 'it') return EXIT_IT[code ?? 137] ?? `il lander è finito con il codice ${code}`;
   const words: Record<number, string> = {
     0: 'every PR landed',
     1: 'GitHub did not answer',
@@ -152,6 +175,8 @@ export interface LanderDeps {
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
   retryMs?: number;
+  /** The language of what `gaveUp` says (default English). */
+  language?(): 'en' | 'it';
   /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
   timeoutMs?: number;
   /** Tool folders added to its PATH (default: Homebrew and the user's bin folders). */
@@ -222,6 +247,9 @@ export class Lander {
     deps.db.exec(NOTICES);
     if (!deps.db.prepare("SELECT 1 FROM pragma_table_info('landings') WHERE name='asked_by'").get())
       deps.db.exec("ALTER TABLE landings ADD COLUMN asked_by TEXT NOT NULL DEFAULT 'queue'");
+    // F-191-T23: 1 on a head the owner was told automatic landing gave up
+    if (!deps.db.prepare("SELECT 1 FROM pragma_table_info('landings') WHERE name='gave_up'").get())
+      deps.db.exec('ALTER TABLE landings ADD COLUMN gave_up INTEGER NOT NULL DEFAULT 0');
   }
 
   rows(): LandingRow[] {
@@ -284,6 +312,25 @@ export class Lander {
   /** B-538-T02: the repository's open PRs as the queue just read them: one merged or closed outside NERV waits no more. */
   openPrs(repo: string, open: readonly number[]): void {
     this.endWaits(repo, (pr) => !open.includes(pr));
+  }
+
+  /**
+   * F-191-T23: automatic landing does not ask for this head again, and only Land brings it back: said once per head.
+   * `tries` is null when one landing sent it back.
+   */
+  gaveUp(target: PrTarget, tries: number | null, code: number | null): void {
+    const { repo, pr, head } = target;
+    const db = this.deps.db;
+    if (db.prepare('SELECT 1 FROM landings WHERE repo=? AND pr=? AND head=? AND gave_up=1').get(repo, pr, head)) return;
+    db.prepare('UPDATE landings SET gave_up=1 WHERE repo=? AND pr=? AND head=?').run(repo, pr, head);
+    const language = this.deps.language?.() ?? 'en';
+    const words = exitWords(code, language);
+    const message =
+      language === 'it'
+        ? `NERV non prova più a integrare ${repo}#${pr} da solo: ${tries === null ? 'il tentativo lo ha rimandato indietro' : `${tries} tentativi non riusciti`} (${words}). Premi Integra per riprovare.`
+        : `NERV no longer tries to land ${repo}#${pr} by itself: ${tries === null ? 'its landing sent it back' : `${tries} tries did not land it`} (${words}). Press Land to try again.`;
+    this.endWaits(repo, (n) => n === pr);
+    this.addNotice(repo, [pr], 1, `gave up on ${head}`, false, 'important', message);
   }
 
   /** How the PRs ended: said always, and their waits are over. */
