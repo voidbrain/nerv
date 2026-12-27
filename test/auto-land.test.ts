@@ -38,18 +38,27 @@ const pr = (number: number, extra: Record<string, unknown> = {}) => ({
 function push(
   store: Store,
   number: number,
-  options: { source?: string | null; result?: Record<string, unknown>; error?: string; base?: string } = {},
+  options: {
+    source?: string | null;
+    result?: Record<string, unknown>;
+    error?: string;
+    base?: string;
+    onto?: boolean;
+  } = {},
 ): void {
   const sortie = store.ledger.openSortie('owner', `Open PR ${number}`, 'trusted');
+  const prUrl = `https://github.com/voidbrain/alpha/pull/${number}`;
   const branch = `coding/job-${number}`;
   const p = store.ledger.propose(sortie, {
     tool: 'coding.push_pr',
     stage: 'production',
-    args: { branch, baseBranch: options.base ?? 'main', head: sha(number) },
+    args: {
+      ...{ branch, baseBranch: options.base ?? 'main', head: sha(number) },
+      ...(options.onto ? { existingPrUrl: prUrl } : {}),
+    },
   });
   if (options.source === null) return;
   store.ledger.decide(p.approvalId!, 'approve', options.source ?? 'dashboard');
-  const prUrl = `https://github.com/voidbrain/alpha/pull/${number}`;
   store.ledger.finished(
     sortie,
     p.actionId,
@@ -163,6 +172,16 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
     list([pr(1, { headRefOid: 'b'.repeat(40) })]);
     const asked = await pass((s) => push(s, 1, { result: { namedHead: 'b'.repeat(40) } }));
     assert.deepEqual(asked, [{ pr: 1, head: 'b'.repeat(40), mode: 'one' }]);
+  });
+
+  it("F-191-T09: a push onto a PR's own branch counts only when an approved push opened that PR", async () => {
+    const resolved = 'c'.repeat(40);
+    list([pr(1, { headRefOid: resolved }), pr(2, { headRefOid: resolved })]);
+    const asked = await pass((s) => {
+      push(s, 1);
+      for (const n of [1, 2]) push(s, n, { onto: true, result: { head: resolved } });
+    });
+    assert.deepEqual(asked, [{ pr: 1, head: resolved, mode: 'one' }]);
   });
 
   it('a push under a queue grant that no longer holds needs Land', async () => {
