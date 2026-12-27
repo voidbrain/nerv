@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-277-T01",
+  "parent": "F-277",
+  "title": "Misato explains from what the owner already knows, and asks once when she cannot tell",
+  "goal": "An explanation starts where the owner is",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"For NERV: ideas plan for later\". Not before the River, the Coding page and the old dashboard's move",
+    "What the owner knows about a subject is a fact like any other: said by the owner or confirmed by them on a card, seen, corrected and forgotten where facts are. Misato never marks the owner by herself and keeps no score",
+    "An explanation uses it: what is known is not explained again, what is new is built on it. When nothing is known and the subject is large, Misato asks one short question; for a short answer she just answers",
+    "\"Explain it from the start\" and \"shorter\" work for one answer and change no fact",
+    "It touches explanations only: never an approval, a warning, a safety text or a number, which stay whole",
+    "🤖 Gauntlet cases in en and it before and after, with invented owners: known, unknown, partly known, a wrong belief to correct. No case that passed before fails; the prompt grows by a measured number of tokens"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/memory.ts",
+    "src/persona.ts",
+    "docs/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: facts, their cards and their recall exist; new are the use in explanations and the model cases. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 5
+  },
+  "category": "code",
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2914,
+      "note": "recorded"
+    }
+  ]
+}
