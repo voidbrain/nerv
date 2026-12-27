@@ -64,6 +64,11 @@ describe('B-628 sweepRepo says why a sweep failed', () => {
     }
   });
 
+  it('keeps the word before a path', { skip: process.platform === 'win32' }, async (t) => {
+    const said = await why(relay(t, `console.error('cannot read:/Users/someone/notes');\nprocess.exitCode = 1;`));
+    assert.match(said, /cannot read:another folder or address$/);
+  });
+
   it('names no path however it is written, nor a host', { skip: process.platform === 'win32' }, async (t) => {
     const lines = [
       'cannot read:/Users/someone/private/notes.txt',
@@ -73,6 +78,7 @@ describe('B-628 sweepRepo says why a sweep failed', () => {
       "cannot read '/Users/someone's/private/notes.txt' here",
       'cannot read ${process.cwd()}/../../someone/private/notes.txt',
       'cannot read ${process.cwd()}.worktrees/../someone/private',
+      'cannot read /srv/one\\u2028/Users/someone/private',
       'cannot reach git@someone.example.invalid:private.git',
       'cannot reach host someone.example.invalid',
       'cannot reach 192.0.2.17: getaddrinfo ENOTFOUND someone.example.invalid',
