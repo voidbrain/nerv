@@ -49,6 +49,10 @@
     {
       "pr": 2282,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2842,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [

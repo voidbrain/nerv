@@ -85,6 +85,10 @@
     {
       "pr": 2654,
       "note": "tests"
+    },
+    {
+      "pr": 2842,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [
