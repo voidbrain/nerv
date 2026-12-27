@@ -340,6 +340,10 @@ describe('the card text (review change 8)', () => {
       githubCardText('coding.approve_pr', { ...args, jobId: 'job-1' }, 'en'),
       'alpha#7 at cccccccc: approve the PR at this commit',
     );
+    // B-632: a card from before names its job only, and shows that as it did.
+    assert.equal(githubCardText('coding.approve_pr', { jobId: 'job-1' }, 'en'), null);
+    for (const gone of ['repo', 'pr', 'head'])
+      assert.equal(githubCardText('github.land_pr', { ...args, [gone]: undefined }, 'it'), null, gone);
     const row = {
       id: 'a1',
       sortie: 'S-0001',
