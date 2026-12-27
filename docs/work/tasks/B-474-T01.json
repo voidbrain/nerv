@@ -4,7 +4,7 @@
   "parent": "B-474",
   "title": "Other git calls that reach the remote leave their transport processes running when they time out",
   "goal": "Other git calls that reach the remote leave their transport processes running when they time out",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled."
   ],

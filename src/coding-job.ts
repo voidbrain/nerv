@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
 import { killChild } from './kill-child.ts';
+import { remoteGitAsync, remoteGitSync, treeTimedOut } from './git-tree.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -220,7 +221,7 @@ const OTHER_PR_TIMEOUT_MS = 10_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
 function timedOut(what: string, ms: number, e: unknown): unknown {
-  return (e as { code?: string }).code === 'ETIMEDOUT'
+  return (e as { code?: string }).code === 'ETIMEDOUT' || treeTimedOut(e)
     ? new Error(`${what} did not finish within ${ms / 1000} s; NERV stopped it.`)
     : e;
 }
@@ -1245,12 +1246,9 @@ export function pushBranchAndOpenPr(
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
   try {
-    execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+    remoteGitSync(['push', remote, `${head}:refs/heads/${branch}`], pushTimeoutMs, {
       cwd: repoPath,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
       env: refWriteGitEnv(repoPath),
-      timeout: pushTimeoutMs,
     });
   } catch (e) {
     throw timedOut('git push', pushTimeoutMs, e);
@@ -1267,13 +1265,7 @@ export function pushBranchAndOpenPr(
       const prepared = preparePrNaming(naming);
       if (prepared) {
         try {
-          execFileSync('git', prepared.push, {
-            cwd: repoPath,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            encoding: 'utf8',
-            env: refWriteGitEnv(repoPath),
-            timeout: pushTimeoutMs,
-          });
+          remoteGitSync(prepared.push, pushTimeoutMs, { cwd: repoPath, env: refWriteGitEnv(repoPath) });
         } catch (e) {
           throw timedOut('git push', pushTimeoutMs, e);
         }
@@ -1289,12 +1281,9 @@ export function pushBranchAndOpenPr(
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
     // the repository's own checkout, like the push.
     try {
-      execFileSync('git', ['push', remote, '--delete', branch], {
+      remoteGitSync(['push', remote, '--delete', branch], pushTimeoutMs, {
         cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
         env: refWriteGitEnv(repoPath),
-        timeout: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -1325,9 +1314,9 @@ export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_T
   if (!prepared) return null;
   const repoPath = resolve(naming.repoPath);
   try {
-    await execFileAsync('git', prepared.push, { cwd: repoPath, env: refWriteGitEnv(repoPath), timeout: pushTimeoutMs });
+    await remoteGitAsync(prepared.push, pushTimeoutMs, { cwd: repoPath, env: refWriteGitEnv(repoPath) });
   } catch (e) {
-    throw (e as { killed?: boolean }).killed
+    throw treeTimedOut(e) || (e as { killed?: boolean }).killed
       ? new Error(`git push did not finish within ${pushTimeoutMs / 1000} s; NERV stopped it.`)
       : e;
   }
@@ -1482,34 +1471,6 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
   );
 }
 
-// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
-// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
-// holds the caller's pipes: the caller waits for the runner alone, not for git's children (waiting on their inherited pipe
-// held the check to 2245 ms past a 500 ms limit on Windows CI). On Windows the runner waits for taskkill, since a
-// detached one ran after the runner left and git's children were already out of its reach.
-const TREE_RUNNER = `
-const { spawn, spawnSync } = require('node:child_process');
-const [limit, ...args] = JSON.parse(process.argv[1]);
-const win = process.platform === 'win32';
-const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
-child.stdout.pipe(process.stdout);
-child.stderr.pipe(process.stderr);
-let timedOut = false;
-const timer = setTimeout(() => {
-  timedOut = true;
-  if (win) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
-  }
-  process.exit(124);
-}, limit);
-child.on('error', () => process.exit(127));
-child.on('close', (code) => {
-  clearTimeout(timer);
-  if (!timedOut) process.exitCode = code ?? 1;
-});
-`;
-
 /**
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
@@ -1534,14 +1495,7 @@ export function standingPushRefusal(
       });
     // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
     // only git leaves its transport (ssh, upload-pack) running.
-    const remoteGit = (...args: string[]) =>
-      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
-        cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-        env,
-        timeout: timeoutMs + 10_000,
-      });
+    const remoteGit = (...args: string[]) => remoteGitSync(args, timeoutMs, { cwd: repoPath, env });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
     const tip = remoteGit('ls-remote', '--', remote, ref)
