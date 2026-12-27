@@ -2,13 +2,13 @@
 // PR is a try, whatever ended it; after the third the owner is told once; and a CHANGES verdict written while the lander
 // runs stops it, for Land and the queues too. The real Lander and landGreenPrs with a stub tool; invented data.
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { Lander, type LanderDeps } from '../src/lander.ts';
-import { landGreenPrs } from '../src/queue-land.ts';
+import { landGreenPrs, readPrVerdict } from '../src/queue-land.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-auto-land-tries-'));
 const path = process.env.PATH;
@@ -75,7 +75,7 @@ function setup(more: Partial<LanderDeps> = {}) {
     service.lander = new Lander(deps);
     service.lander.resume();
   };
-  return { db, notices, tool, now, service, pass, restart };
+  return { db, notices, tool, now, pr, service, pass, restart };
 }
 
 describe('F-191-T22 every run that did not land the PR is a try', () => {
@@ -161,4 +161,132 @@ describe('F-191-T23 the owner is told once that automatic landing gave a PR up',
       'NERV no longer tries to land alpha#7 by itself: its landing sent it back (a check failed). Press Land to try again.',
     ]);
   });
+});
+
+describe('F-191-T24 a CHANGES verdict written while the lander runs keeps the PR out', () => {
+  // Two PRs: the stub waits for its end, and would merge what it was given after two seconds. One PR: it lands at once.
+  const LANDER = (merged: string) => `import { appendFileSync } from 'node:fs';
+const prs = process.argv.slice(2).filter((a) => /^\\d+$/.test(a));
+const land = () => { appendFileSync(${JSON.stringify(merged)}, prs.join() + '\\n'); process.exit(0); };
+if (prs.includes('7')) setTimeout(land, 2000); else land();
+`;
+  const running = async (lander: Lander) => {
+    for (let i = 0; i < 500 && !lander.rows().some((r) => r.state === 'running'); i++)
+      await new Promise((r) => setTimeout(r, 10));
+  };
+  const ended = async (lander: Lander) => {
+    for (let i = 0; i < 500 && lander.rows().some((r) => ['waiting', 'running'].includes(r.state)); i++)
+      await new Promise((r) => setTimeout(r, 20));
+  };
+  for (const [by, mode] of [
+    ['owner', 'train'],
+    ['queue', 'one'],
+    ['auto', 'one'],
+  ] as const)
+    it(`asked for by ${by}: its lander is stopped, the PR stays open with the reason, and the other one lands`, async () => {
+      const merged = join(dir, `merged-${by}`);
+      const s = setup({
+        timeoutMs: 10_000,
+        verdictEveryMs: 20,
+        readVerdict: async (_repo, n) => ({ verdict: n === 7 ? s.now.verdict : 'APPROVE', head: sha(n) }),
+      });
+      const { lander } = s.service;
+      writeFileSync(s.tool, LANDER(merged));
+      for (const n of [7, 8]) lander.request({ repo: 'alpha', pr: n, head: sha(n) }, mode, by);
+      await running(lander);
+      assert.deepEqual(
+        lander.rows().map((r) => r.state),
+        ['running', 'running'],
+      );
+      s.now.merged.add(8); // what GitHub says once the second run has landed it
+      s.now.verdict = 'CHANGES';
+      await ended(lander);
+      assert.deepEqual(
+        lander.rows().map((r) => [r.pr, r.state, r.reason]),
+        [
+          [7, 'not-ready', 'changes requested'],
+          [8, 'merged', 'landed'],
+        ],
+      );
+      assert.equal(lander.rows()[0]!.exit_code, null, 'a review is not a try');
+      assert.ok(s.notices.includes('Landing alpha#7 (no coding job owns it) did not land: changes requested.'));
+      assert.equal(existsSync(merged) && /7/.test(readFileSync(merged, 'utf8')), false, 'nothing merged #7');
+    });
+
+  it('the other PR of a stopped run waits again and is landed by a run of its own', async () => {
+    const merged = join(dir, 'merged-again');
+    const s = setup({
+      timeoutMs: 10_000,
+      verdictEveryMs: 20,
+      readVerdict: async (_repo, n) => ({ verdict: n === 7 ? s.now.verdict : 'APPROVE', head: sha(n) }),
+      readPr: (_repo, n) => ({ ...s.pr(n), state: existsSync(merged) && n === 8 ? 'MERGED' : 'OPEN' }),
+    });
+    writeFileSync(s.tool, LANDER(merged));
+    for (const n of [7, 8]) s.service.lander.request({ repo: 'alpha', pr: n, head: sha(n) }, 'one', 'queue');
+    await running(s.service.lander);
+    s.now.verdict = 'CHANGES';
+    await ended(s.service.lander);
+    assert.equal(readFileSync(merged, 'utf8'), '8\n');
+    assert.deepEqual(
+      s.service.lander.rows().map((r) => r.state),
+      ['not-ready', 'merged'],
+    );
+  });
+
+  it('one read that fails does not stop a landing; reads that keep failing do', async () => {
+    for (const [fails, state] of [
+      [1, 'merged'],
+      [Infinity, 'not-ready'],
+    ] as const) {
+      const merged = join(dir, `merged-unread-${state}`);
+      let reads = 0;
+      const s = setup({
+        timeoutMs: 10_000,
+        verdictEveryMs: 20,
+        readVerdict: async () => {
+          reads++;
+          if (reads > 1 && reads <= 1 + fails) throw new Error('invented: gh did not answer');
+          return { verdict: 'APPROVE', head: sha(7) };
+        },
+        readPr: () => ({ ...s.pr(7), state: existsSync(merged) ? 'MERGED' : 'OPEN' }),
+      });
+      writeFileSync(s.tool, LANDER(merged));
+      s.service.lander.request({ repo: 'alpha', pr: 7, head: sha(7) }, 'one');
+      await running(s.service.lander);
+      await ended(s.service.lander);
+      const row = s.service.lander.rows()[0]!;
+      assert.equal(row.state, state);
+      if (state === 'not-ready') assert.equal(row.reason, 'the review verdict could not be read');
+    }
+  });
+
+  it(
+    "GitHub's own 'changes requested' counts as a CHANGES verdict",
+    { skip: process.platform === 'win32' },
+    async () => {
+      const gh = join(dir, 'bin', 'gh');
+      const answer = (reviewDecision: string) =>
+        writeFileSync(
+          gh,
+          `#!/usr/bin/env node
+const a = process.argv.slice(2);
+const body = 'Review verdict: APPROVE\\nhead ${sha(7)}\\n\\nInvented.';
+if (a[1] === 'user') process.stdout.write('voidbrain\\n');
+else {
+  const pr = { comments: { nodes: [{ author: { login: 'voidbrain' }, authorAssociation: 'OWNER', body }] } };
+  if (a.some((x) => x.includes('reviewDecision'))) pr.reviewDecision = '${reviewDecision}';
+  process.stdout.write(JSON.stringify({ data: { repository: { pullRequest: pr } } }));
+}
+`,
+        );
+      try {
+        answer('');
+        assert.deepEqual(await readPrVerdict('alpha', 7), { verdict: 'APPROVE', head: sha(7) });
+        answer('CHANGES_REQUESTED');
+        assert.equal((await readPrVerdict('alpha', 7))?.verdict, 'CHANGES');
+      } finally {
+        writeFileSync(gh, '');
+      }
+    },
+  );
 });
