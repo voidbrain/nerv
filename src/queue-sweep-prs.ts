@@ -89,7 +89,7 @@ export class SweepPrs {
   unanswered(repo: string, now: Date): { branch: string; approval: string; due: boolean }[] {
     const rows = this.db
       .prepare(
-        "SELECT branch, approval, MAX(updated) AS at FROM queue_sweep_prs WHERE state = 'opening' AND ${REPO} = ? GROUP BY branch",
+        `SELECT branch, approval, MAX(updated) AS at FROM queue_sweep_prs WHERE state = 'opening' AND ${REPO} = ? GROUP BY branch`,
       )
       .all(repo) as { branch: string; approval: string; at: string }[];
     return rows.map(({ at, ...r }) => ({ ...r, due: now.getTime() - Date.parse(at) >= UNANSWERED_MS }));
