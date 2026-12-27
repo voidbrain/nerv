@@ -224,6 +224,7 @@ export async function filesOfProject(
   roots: FileRoots,
   place: string,
   wanted: (path: string) => boolean,
+  { folders: most = MAX_FOLDERS, until = Infinity }: { folders?: number; until?: number } = {},
 ): Promise<{ files: string[]; more: boolean }> {
   const { path: top, k: all } = await resolved(roots, { place, path: '' }, 'folder');
   // No other project has a say here, and with hundreds of them asking each takes most of the time.
@@ -231,7 +232,8 @@ export async function filesOfProject(
   const files: string[] = [];
   const folders = [''];
   for (let i = 0; i < folders.length; i++) {
-    if (i === MAX_FOLDERS || files.length >= MAX_FOUND) return { files: files.slice(0, MAX_FOUND), more: true };
+    if (i === most || Date.now() >= until || files.length >= MAX_FOUND)
+      return { files: files.slice(0, MAX_FOUND), more: true };
     // One that cannot be read, or has gone meanwhile, has nothing to show.
     const entries = await readdir(join(top, folders[i]!), { withFileTypes: true }).catch(() => []);
     for (const e of entries) {

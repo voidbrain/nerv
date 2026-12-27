@@ -18,6 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
+import { STANDBY_DB_FILE } from '../src/coordinator-relocation.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import {
   suggestions,
@@ -327,8 +328,8 @@ test('F-174-T86: a project with very many folders is searched to its end while t
 
 test("F-174-T86: of NERV's own data only the databases named for it are shown; one with keys or sign-ins by no way", async (t) => {
   const m = manyPlaces(t);
-  const OWN = ['coordinator-standby.sqlite', 'nerv.pre-standby.sqlite', 'nerv.sqlite'];
-  for (const name of [...OWN.slice(0, 2), 'native-auth.sqlite', 'pairings.db', 'nerv.sqlite3'])
+  const OWN = [STANDBY_DB_FILE, 'nerv.sqlite'];
+  for (const name of [STANDBY_DB_FILE, 'native-auth.sqlite', 'pairings.db', 'nerv.sqlite3'])
     m.make(join(m.data, name), 'CREATE TABLE a(b)');
   const keys = join(m.data, 'native-auth.sqlite');
   assert.deepEqual((await m.ask<FoundDatabases>('files', { place: 'nerv' })).files, OWN);
@@ -374,6 +375,8 @@ test("F-174-T86: of NERV's own data only the databases named for it are shown; o
 
 test('F-174-T86: searches wait for each other and take no place from the databases that are read', async (t) => {
   const m = manyPlaces(t);
+  // The process of the test before may still be ending, and holds one of the two places until then.
+  await new Promise((done) => setTimeout(done, 500));
   const asked = await Promise.all([m.find('maps'), m.find('maps'), m.query('SELECT 1'), m.query('SELECT 2')]);
   assert.deepEqual(
     asked.slice(0, 2).map((f) => (f as FoundAnywhere).files.length),

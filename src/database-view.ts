@@ -20,6 +20,8 @@ export type PlaceKind = 'checkout' | 'own' | 'worktree' | 'job';
 export interface FoundAnywhere {
   files: { place: string; path: string; label?: string; kind?: PlaceKind }[];
   more: boolean;
+  /** The names of the places that were not searched to the end. */
+  unfinished: string[];
 }
 /** Whether the owner typed where a file is, not a part of its name. */
 export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());

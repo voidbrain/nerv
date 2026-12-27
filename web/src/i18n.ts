@@ -512,7 +512,9 @@ export const messages = {
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
     dbNoneAnywhere: 'Nessun database ha questo nel nome.',
-    dbMoreAnywhere: 'Non ho cercato in tutte le cartelle: scrivi di più, o incolla il percorso.',
+    dbMoreAnywhere: 'Ce ne sono altri: scrivi di più, o incolla il percorso.',
+    dbUnfinished: 'Non cercato fino in fondo: {names}. Scrivi di più, o incolla il percorso.',
+    dbUnfinishedMore: '{names} e altri {n}',
     dbNotOpened:
       'NERV non apre {name}: qui si aprono solo i file che la finestra File mostra, e nessuno attraverso un link.',
     dbWorktrees: 'Worktree',
@@ -2669,7 +2671,9 @@ export const messages = {
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',
     dbNoneAnywhere: 'No database has this in its name.',
-    dbMoreAnywhere: 'Not every folder was searched: type more, or paste the path.',
+    dbMoreAnywhere: 'There are more: type more, or paste the path.',
+    dbUnfinished: 'Not searched to the end: {names}. Type more, or paste the path.',
+    dbUnfinishedMore: '{names} and {n} more',
     dbNotOpened:
       'NERV does not open {name}: only files that the Files window shows open here, and none through a link.',
     dbWorktrees: 'Worktrees',

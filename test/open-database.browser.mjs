@@ -25,6 +25,7 @@ const WORDS = {
     here: 'This file is a SQLite database.',
     open: 'Open as database',
     badge: 'This Mac',
+    unfinished: 'Not searched to the end: relay. Type more, or paste the path.',
   },
   it: {
     field: 'Apri un database',
@@ -35,6 +36,7 @@ const WORDS = {
     here: 'Questo file è un database SQLite.',
     open: 'Apri come database',
     badge: 'Questo Mac',
+    unfinished: 'Non cercato fino in fondo: relay. Scrivi di più, o incolla il percorso.',
   },
 };
 const PICTURES = process.env.NERV_PICTURES;
@@ -63,6 +65,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       make('.nerv/nerv.sqlite', 'CREATE TABLE note(words TEXT)');
       make('Documents/club.db', "CREATE TABLE member(name TEXT); INSERT INTO member VALUES ('Invented Person')");
       make('Library/x.db', 'CREATE TABLE a(b)');
+      make('.nerv/native-auth.sqlite', 'CREATE TABLE clients(b)');
       const store = new Store(':memory:', undefined, { home });
       const projects = [
         { id: 'relay/fix', label: 'relay · fix', path: join(home, 'code/relay.worktrees/fix') },
@@ -243,6 +246,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await picture(`open-database-${mode}-${name}`);
             }
           }
+          // More databases than one place gives, and a folder after them: the field names the project.
+          mkdirSync(join(home, 'code/relay/data/later'));
+          for (let i = 0; i < 101; i++)
+            cpSync(join(home, 'code/relay/data/parts.db'), join(home, `code/relay/data/m${i}.db`));
+          await size(1440, 1000);
+          await until(`!document.querySelector('.area-slot.narrow') && ${tables} === 'part'`, 30000);
+          await type('m');
+          await until(said(words.unfinished), 10000);
+          await picture('open-database-unfinished');
           assert.deepEqual(errors, []);
         });
       } finally {

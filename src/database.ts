@@ -57,6 +57,11 @@ const CHILD_FLAG = '--nerv-database';
 /** As long as a path may be, with quotes around it. */
 const MAX_FIND = 4200;
 const NAMED = /\.(?:db3?|sqlite3?)$/i;
+/**
+ * What is shown of NERV's own data: its database and the copy that a standby base keeps. Any other file there stays
+ * closed, since it may hold sign-ins or keys, as native-auth.sqlite does; a new one is closed until it is named here.
+ */
+const OWN_SHOWN: readonly string[] = ['nerv.sqlite', 'coordinator-standby.sqlite'];
 
 const WHY = {
   'not-shown': [403, 'NERV does not show this.'],
@@ -103,16 +108,21 @@ async function header(path: string): Promise<Buffer | undefined> {
 }
 
 const named = (path: string): boolean => NAMED.test(path);
-async function databasesIn(roots: DatabaseRoots, place: string, wanted = named): Promise<FoundDatabases> {
+async function databasesIn(
+  roots: DatabaseRoots,
+  place: string,
+  wanted = named,
+  limits: Parameters<typeof filesOfProject>[3] = {},
+): Promise<FoundDatabases> {
   const { files, more } =
     place === OWN_DATA
       ? {
           files: (await readdir(roots.data, { withFileTypes: true }))
-            .filter((e) => e.isFile() && wanted(e.name))
+            .filter((e) => e.isFile() && OWN_SHOWN.includes(e.name) && wanted(e.name))
             .map((e) => e.name),
           more: false,
         }
-      : await filesOfProject(roots, place, wanted);
+      : await filesOfProject(roots, place, wanted, limits);
   const kept = await Promise.all(
     files.map(async (path) => {
       try {
@@ -140,26 +150,31 @@ async function findAnywhere(roots: DatabaseRoots, text: string, ms: number): Pro
     .map(({ id, label }) => ({ place: id, ...(label && { label }), kind: kindOf(id) }))
     .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   const found: (FoundDatabases | undefined)[] = [];
+  const until = Date.now() + ms;
   let next = 0;
-  let over = false;
   const search = async () => {
-    while (!over && next < places.length) {
+    while (Date.now() < until && next < places.length) {
       const n = next++;
       const { place, label } = places[n]!;
       const wanted = (path: string) =>
         NAMED.test(path) && (path.toLowerCase().includes(part) || !!label?.toLowerCase().includes(part));
       // One that has gone meanwhile holds back no other.
-      found[n] = await databasesIn(roots, place, wanted).catch(() => ({ files: [], more: false }));
+      found[n] = await databasesIn(roots, place, wanted, { folders: Infinity, until }).catch(() => ({
+        files: [],
+        more: false,
+      }));
     }
   };
-  await within(ms, Promise.all(Array.from({ length: PLACES_AT_ONCE }, search))).catch((e: unknown) => {
+  // A disk that does not answer holds back no more than this.
+  await within(ms + 1000, Promise.all(Array.from({ length: PLACES_AT_ONCE }, search))).catch((e: unknown) => {
     if (!(e instanceof NoAnswer)) throw e;
   });
-  over = true;
   const files = places.flatMap((at, n) => (found[n]?.files ?? []).map((path) => ({ ...at, path })));
+  const unfinished = places.flatMap(({ label }, n) => (!found[n] || found[n].more ? [label ?? 'NERV'] : []));
   return {
     files: files.slice(0, MAX_ANYWHERE),
-    more: files.length > MAX_ANYWHERE || places.some((_, n) => !found[n] || found[n].more),
+    more: files.length > MAX_ANYWHERE || unfinished.length > 0,
+    unfinished,
   };
 }
 
@@ -193,13 +208,19 @@ async function findPath(roots: DatabaseRoots, text: string): Promise<FoundAnywhe
   const at = await located(roots, place, path);
   if (!(await stat(at)).isFile() || !(await header(at))) throw new DatabaseRefused('no-database');
   const label = openPlace(roots, place)?.label;
-  return { files: [{ place, path, ...(label && { label }) }], more: false };
+  return { files: [{ place, path, ...(label && { label }) }], more: false, unfinished: [] };
 }
 
 /** The real path of a database that may be shown. */
 async function located(roots: DatabaseRoots, place: string, path: string): Promise<string> {
-  if (place !== OWN_DATA) return shownFile(roots, { place, path });
-  if (/[\\/]/.test(path) || !NAMED.test(path)) throw new DatabaseRefused('not-shown');
+  if (place !== OWN_DATA) {
+    const at = await shownFile(roots, { place, path });
+    // The same file may have its other name in NERV's own data, in a repository too.
+    const info = await stat(at);
+    if (info.isFile() && info.nlink > 1) throw new DatabaseRefused('not-shown');
+    return at;
+  }
+  if (!OWN_SHOWN.includes(path)) throw new DatabaseRefused('not-shown');
   const at = join(await realpath(roots.data), path);
   if ((await realpath(at)) !== at) throw new DatabaseRefused('not-shown');
   return at;

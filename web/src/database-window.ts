@@ -64,7 +64,7 @@ type View = 'tables' | 'query';
     <div class="open">
       <p class="meta">
         <span aria-hidden="true">{{ t().dbOpen }}</span>
-        <span role="status" data-testid="db-cut">{{ searching() ? t().dbSearching : (nothing() ?? (cut() ? t().dbMoreAnywhere : '')) }}</span>
+        <span role="status" data-testid="db-cut">{{ searching() ? t().dbSearching : (nothing() ?? '') + ' ' + cut() }}</span>
       </p>
       <bx-combobox
         data-testid="db-open"
@@ -324,7 +324,16 @@ export class DatabaseWindow {
     const some = found.files.some((f) => !f.kind || `${f.path}\n${f.label ?? ''}`.toLowerCase().includes(words));
     return some ? undefined : this.t().dbNoneAnywhere;
   });
-  protected readonly cut = computed(() => !!this.everywhere()?.more);
+  /** What the search did not reach, by name. */
+  protected readonly cut = computed(() => {
+    const t = this.t();
+    const found = this.everywhere();
+    if (!found?.unfinished.length) return found?.more ? t.dbMoreAnywhere : '';
+    const names = found.unfinished.slice(0, NAMES).join(', ');
+    const rest = found.unfinished.length - NAMES;
+    const all = rest > 0 ? t.dbUnfinishedMore.replace('{names}', () => names).replace('{n}', String(rest)) : names;
+    return t.dbUnfinished.replace('{names}', () => all);
+  });
   /** No list has a place that only a path leads to, such as Documents. */
   private readonly unlisted = computed(
     () => this.place() !== NO_PLACE && !!this.places().length && !this.places().some((p) => p.id === this.place()),
@@ -582,6 +591,8 @@ export class DatabaseWindow {
   }
 }
 
+/** So many places are named; the others are counted. */
+const NAMES = 3;
 /** How long the owner stops typing before a search starts. */
 const PAUSE_MS = 250;
 /** The places that are searched; one of the Files window beside them opens one file, by its path. */
