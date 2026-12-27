@@ -16,6 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
+import { limitNote } from '../src/queue-save-line.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock, stackAll } from './fixtures/river-mock.mjs';
@@ -296,6 +297,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await menuOf(1), w.last);
         await evaluate(choose(w.last[3]));
         await until(`document.querySelector('[data-testid="qf-steps"] input')?.value === '6'`, 5000);
+        // F-185-T31: what the number means and what is left of it, beside the Save.
+        assert.equal(
+          (await evaluate(`document.querySelector('[data-testid="qf-limit-note"]').textContent`)).trim(),
+          limitNote(6, 6, language),
+        );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="rv-length-dialog"]')), { violations: [], undecided: [] });
         await evaluate(field('qf-length', 'until'));

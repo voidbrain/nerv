@@ -18,10 +18,11 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       credit: 'API credit: at most $5.00 a day, $1.00 per job',
-      wait: 'Save approves Q-01 (28 jobs) and Q-02 (no job limit, up to $20.00 in all).',
+      wait: 'Save approves Q-01 (28 jobs, then it stops) and Q-02 (no job limit, up to $20.00 in all).',
       day: 'at most $5.00 a day for all queues and lanes together',
       until: 'Save approves Q-01 (until 18:00) and Q-02 (no job limit).',
-      used: 'Q-01 has used up its jobs. Save approves it again (28 jobs).',
+      used: 'Q-01 (28 jobs, then it stops) and Q-02 (no job limit) have used up their jobs. Save approves them all again.',
+      one: 'Q-02 (no job limit) has used up its jobs. Save approves it again.',
       save: 'Save',
       changed: 'changed elsewhere',
     },
@@ -30,10 +31,11 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       credit: 'Credito API: al massimo $5.00 al giorno, $1.00 per job',
-      wait: 'Salva approva Q-01 (28 job) e Q-02 (nessun limite di job, fino a $20.00 in tutto).',
+      wait: 'Salva approva Q-01 (28 job, poi si ferma) e Q-02 (nessun limite di job, fino a $20.00 in tutto).',
       day: 'al massimo $5.00 al giorno per tutte le code e le corsie insieme',
       until: 'Salva approva Q-01 (fino alle 18:00) e Q-02 (nessun limite di job).',
-      used: 'Q-01 ha finito i suoi job. Salva la approva di nuovo (28 job).',
+      used: 'Q-01 (28 job, poi si ferma) e Q-02 (nessun limite di job) hanno finito i loro job. Salva le approva tutte di nuovo.',
+      one: 'Q-02 (nessun limite di job) ha finito i suoi job. Salva la approva di nuovo.',
       save: 'Salva',
       changed: 'cambiate altrove',
     },
@@ -69,7 +71,7 @@ for (const [language, words] of /** @type {const} */ ([
     const start = /** @type {const} */ ('now');
     const run = { runner: /** @type {const} */ ('claude'), model: 'default', start, until: { steps: 28 } };
     const second = { model: 'default', start };
-    // B-604: queue 1's jobs, once used up.
+    // B-604: the queues' jobs, once used up.
     let used = false;
     store
       .forecastSettings()
@@ -86,7 +88,7 @@ for (const [language, words] of /** @type {const} */ ([
           state: 'waiting',
           batch: null,
           wait: live(queue) ? null : 'waits for your Save',
-          causes: used && queue === 1 && !live(1) ? ['approval-limit'] : live(queue) ? [] : ['needs-save'],
+          causes: used && !live(queue) ? ['approval-limit'] : live(queue) ? [] : ['needs-save'],
           noEnd: null,
           since: null,
           action: null,
@@ -184,14 +186,28 @@ for (const [language, words] of /** @type {const} */ ([
         assert.deepEqual([live(1), live(2)], [true, true]);
         assert.equal(store.queues().grants.standing(2)?.runner, 'codex');
         assert.deepEqual(store.ledger.pendingApprovals(), []);
-        // B-604: queue 1 uses up its jobs: a line of its own offers the Save that gives it new ones, and only to it.
-        const [first, other] = [store.queues().grants.standing(1), store.queues().grants.standing(2)];
-        store.queues().grants.endStanding(1, 'used up');
+        // F-185-T31: both use up their jobs: one line and one Save for both, or one queue's own.
+        const ids = () => [1, 2].map((n) => store.queues().grants.standing(n)?.id);
+        const useUp = () => [1, 2].forEach((n) => store.queues().grants.endStanding(n, 'used up'));
+        const press = (/** @type {string} */ id) =>
+          evaluate(`${q('rv-jobs-used')}.querySelector('[data-testid="${id}"] button').click()`);
         used = true;
+        let before = ids();
+        useUp();
         // The River reads the queues' health every 30 seconds.
         await until(`${text('rv-jobs-used')}.includes(${JSON.stringify(words.used)})`, 60000);
         assert.equal(await evaluate(`!!${q('rv-needs-save')}`), false);
         assert.deepEqual(await evaluate(axeRun('[data-testid="rv-jobs-used"]')), { violations: [], undecided: [] });
+        // B-635: at 390 px a queue's name stays on one line.
+        assert.deepEqual(
+          await evaluate(
+            `[...${q('rv-jobs-used')}.querySelectorAll('.whole')].map((e) => [e.textContent, e.getClientRects().length])`,
+          ),
+          [
+            ['Q-01', 1],
+            ['Q-02', 1],
+          ],
+        );
         if (process.env.NEEDS_SAVE_SHOTS) {
           const { data } = await page('Page.captureScreenshot', { format: 'png' });
           writeFileSync(
@@ -199,11 +215,20 @@ for (const [language, words] of /** @type {const} */ ([
             Buffer.from(data, 'base64'),
           );
         }
-        await evaluate(`${q('rv-jobs-used')}.querySelector('button').click()`);
+        await press('rv-save-queues');
         await until(`!${q('rv-jobs-used')}`, 15000);
-        assert.equal(live(1), true);
-        assert.notEqual(store.queues().grants.standing(1)?.id, first?.id, 'a new approval');
-        assert.equal(store.queues().grants.standing(2)?.id, other?.id, 'the other queue keeps its own');
+        assert.deepEqual([live(1), live(2)], [true, true], 'one press starts both again');
+        assert.ok(
+          ids().every((id, i) => id !== before[i]),
+          'each has a new approval',
+        );
+        before = ids();
+        useUp();
+        await until(`!!${q('rv-jobs-used')}`, 60000);
+        await press('rv-save-1');
+        await until(`${text('rv-jobs-used')}.includes(${JSON.stringify(words.one)})`, 15000);
+        assert.deepEqual([live(1), live(2)], [true, false], 'a queue can be saved alone');
+        assert.equal(ids()[1], before[1]);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
