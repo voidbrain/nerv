@@ -2688,3 +2688,82 @@ describe('B-412-T04 a push card from before commit binding says so in plain word
     );
   });
 });
+
+// F-191-T09: Send to an agent pushes its resolution onto the open PR's own branch.
+describe('F-191-T09 coding.push_pr onto an existing PR branch', () => {
+  const PR = 'https://github.com/voidbrain/nerv/pull/90';
+  const setup = () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', remotePath);
+    git('init', '-q', '-b', 'main', repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'feature');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 2;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'feature work');
+    git('-C', repoPath, 'push', '-q', 'origin', 'feature');
+    const first = git('-C', repoPath, 'rev-parse', 'HEAD');
+    return { git, repoPath, remotePath, first };
+  };
+  const requestOf = (repoPath: string, head: string, branch = 'feature') => ({
+    worktreePath: repoPath,
+    repoPath,
+    branch,
+    baseBranch: 'main',
+    title: 'Resolve the conflict',
+    head,
+    existingPrUrl: PR,
+  });
+  const noOpener = () => {
+    throw new Error('no PR may be opened for an existing PR');
+  };
+
+  it('pushes a fast-forward onto the PR branch without opening a PR', () => {
+    const { git, repoPath, remotePath } = setup();
+    git('-C', repoPath, 'merge', '-q', '--no-edit', 'main');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 3;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'resolve');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const pushed = pushBranchAndOpenPr(requestOf(repoPath, head), noOpener);
+    assert.equal(pushed.prUrl, PR);
+    assert.equal(pushed.head, head);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), head);
+  });
+
+  it('never force-pushes: a head that does not contain the remote branch is refused and the remote stays', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    git('-C', repoPath, 'reset', '-q', '--hard', 'main');
+    writeFileSync(join(repoPath, 'other.ts'), 'export const other = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'unrelated');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => pushBranchAndOpenPr(requestOf(repoPath, head), noOpener));
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), first);
+  });
+
+  it('never pushes to the base branch or main', () => {
+    const { git, repoPath, remotePath } = setup();
+    git('-C', repoPath, 'checkout', '-q', 'main');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 9;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'on main');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => pushBranchAndOpenPr(requestOf(repoPath, head, 'main'), noOpener), /main/);
+    assert.equal(git('-C', repoPath, 'ls-remote', '--heads', remotePath, 'main'), '');
+  });
+
+  it('keeps the PR branch on the remote when the push fails', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    git('-C', repoPath, 'reset', '-q', '--hard', 'main');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => pushBranchAndOpenPr(requestOf(repoPath, head), noOpener));
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), first);
+  });
+});
