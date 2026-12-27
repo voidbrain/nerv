@@ -92,10 +92,23 @@ for (const [language, says] of /** @type {const} */ ([
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           const button = (tid) => `document.querySelector('[data-testid="${tid}"] button')`;
-          await until(`!!${button('wg-view-backlog')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
-          await evaluate(`${button('wg-view-backlog')}.click()`);
           const view = `document.querySelector('[data-testid="wg-backlog"]')`;
-          await until(`!!${view}?.querySelector('[data-testid="bl-table"] tbody tr')`, 10000);
+          const openBacklog = async () => {
+            await until(
+              `!!${button('wg-view-backlog')} && !!document.querySelector('[data-testid="wg-stage"]')`,
+              30000,
+            );
+            await evaluate(`${button('wg-view-backlog')}.click()`);
+            await until(`!!${view}?.querySelector('[data-testid="bl-table"] tbody tr')`, 10000);
+          };
+          const projectKey = JSON.stringify('nerv.workshop.backlogProject');
+          const pick = async (value) => {
+            await evaluate(
+              `(() => { const s = ${view}.querySelector('select'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })()`,
+            );
+          };
+          await openBacklog();
+          assert.equal(await evaluate(`localStorage.getItem(${projectKey})`), null);
           assert.match(await evaluate(`${view}.querySelector('label').textContent`), new RegExp(says.project));
 
           // The first project is picked: a table of its open records in the order of their first placed step, done ones
@@ -166,9 +179,7 @@ for (const [language, says] of /** @type {const} */ ([
           );
 
           // Another project shows its own records.
-          await evaluate(
-            `(() => { const s = ${view}.querySelector('select'); s.value = 'beta'; s.dispatchEvent(new Event('change')); })()`,
-          );
+          await pick('beta');
           await until(`${ids}.join() === 'beta:F-009'`, 5000);
 
           // F-201-T03: All projects, from the API's records through the page: every project's records by area rank,
@@ -179,9 +190,7 @@ for (const [language, says] of /** @type {const} */ ([
             deviceScaleFactor: 1,
             mobile: false,
           });
-          await evaluate(
-            `(() => { const s = ${view}.querySelector('select'); s.value = '*'; s.dispatchEvent(new Event('change')); })()`,
-          );
+          await pick('*');
           await until(`${table}?.querySelectorAll('tbody tr').length === 3`, 5000);
           assert.deepEqual(
             await evaluate(
@@ -199,6 +208,36 @@ for (const [language, says] of /** @type {const} */ ([
             { violations: [], undecided: [] },
             'axe all',
           );
+
+          // B-629: the picked project (or All projects) is remembered on this device across reloads; an unknown key
+          // falls back to the first project without overwriting storage.
+          const reload = async () => {
+            await page('Page.reload', {});
+            await openBacklog();
+          };
+          const rowIds = `[...${table}.querySelectorAll('tbody tr')].map((r) => r.cells[1].textContent.trim())`;
+
+          assert.equal(await evaluate(`localStorage.getItem(${projectKey})`), '*');
+          await reload();
+          await until(`${table}?.querySelectorAll('tbody tr').length === 3`, 5000);
+          assert.equal(await evaluate(`${view}.querySelector('select').value`), '*');
+          assert.deepEqual(await evaluate(rowIds), ['🪨 F-009', '🌱 F-001', '🌱 B-002']);
+
+          await pick('beta');
+          await until(`${table}?.querySelectorAll('tbody tr').length === 1`, 5000);
+          assert.equal(await evaluate(`localStorage.getItem(${projectKey})`), 'beta');
+          await reload();
+          await until(`${table}?.querySelectorAll('tbody tr').length === 1`, 5000);
+          assert.equal(await evaluate(`${view}.querySelector('select').value`), 'beta');
+          assert.deepEqual(await evaluate(rowIds), ['🪨 F-009']);
+
+          await evaluate(`localStorage.setItem(${projectKey}, 'missing')`);
+          await reload();
+          await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 5000);
+          assert.equal(await evaluate(`${view}.querySelector('select').value`), 'alpha');
+          assert.deepEqual(await evaluate(rowIds), ['🌱 B-002', '🌱 F-001']);
+          assert.equal(await evaluate(`localStorage.getItem(${projectKey})`), 'missing');
+          await evaluate(`localStorage.removeItem(${projectKey})`);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
