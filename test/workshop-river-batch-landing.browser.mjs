@@ -215,7 +215,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${train} && !${panel}`, 5000);
           assert.match(await evaluate(`${train}.textContent`), /#78[^]*#76/, 'the train and its PRs');
           await until(`${train}.contains(document.activeElement)`, 5000);
-          await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+          await evaluate(
+            `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
           // The focus goes back to the batch the train was opened from.
           await until(`!${train} && !!${b2}?.contains(document.activeElement)`, 5000);
         }
