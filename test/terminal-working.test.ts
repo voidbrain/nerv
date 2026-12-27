@@ -12,7 +12,7 @@ import { executeManualUpdate } from '../src/manual-update.ts';
 import { makeServer } from '../src/server.ts';
 import { serviceCommand } from '../src/service.ts';
 import { Store } from '../src/store.ts';
-import { activeDrain } from '../src/eva-jobs.ts';
+import { activeDrain, clearDrain, stoppingForUpdate } from '../src/eva-jobs.ts';
 import { startHostServer } from '../src/terminal-host-server.ts';
 import { hostSecretPath, hostSocketPath } from '../src/terminal-launchd.ts';
 import { endOpenTerminal, saveOpenTerminal } from '../src/terminal-layout.ts';
@@ -122,7 +122,7 @@ test('an agent that works or may work is named; one that waits or has ended and 
   const b = await base(t);
   await b.open();
   const [quiet, waits, ended] = [await b.open('claude'), await b.open('qwen'), await b.open('agy')];
-  await b.open('opencode');
+  const other = await b.open('opencode');
   b.say({ type: 'front', id: ended, name: 'agy' });
   b.say({ type: 'front', id: ended, name: 'sh' });
   b.say({ type: 'data', id: quiet, data: Buffer.from('reads') });
@@ -132,8 +132,12 @@ test('an agent that works or may work is named; one that waits or has ended and 
     (await b.terminals.list()).terminals.map((x) => x.says?.state),
     [undefined, 'quiet', 'waiting', 'ended', 'quiet'],
   );
-  assert.deepEqual(await b.terminals.working(), ['Claude Code · ~', 'OpenCode · ~']);
-  assert.deepEqual(await workingAgents(b.home, 'en'), ['Claude Code · ~', 'OpenCode · ~'], 'as the command asks it');
+  const working = [
+    { id: quiet, name: 'Claude Code · ~' },
+    { id: other, name: 'OpenCode · ~' },
+  ];
+  assert.deepEqual(await b.terminals.working(), working);
+  assert.deepEqual(await workingAgents(b.home, 'en'), working, 'as the command asks it');
   const by = (bearer: string) =>
     fetch(`http://127.0.0.1:${b.port}/api/terminals/working`, { headers: { authorization: `Bearer ${bearer}` } });
   assert.equal((await by(TOKEN)).status, 200);
@@ -155,15 +159,15 @@ test(
     t.after(() => host.close());
     assert.deepEqual(
       await workingAgents(b.home, 'en', own),
-      ['Claude Code · relay · fix'],
+      [{ id: '00000000-0000-4000-8000-000000000001', name: 'Claude Code · relay · fix' }],
       'unknown counts as working',
     );
   },
 );
 
-test('it asks once for each name, takes only a yes, and without an owner to ask it is a no', async () => {
+test('it asks once for each terminal, takes only a yes, and without an owner to ask it is a no', async () => {
   const asked: string[] = [];
-  let names = ['Claude Code · ~'];
+  let names = [{ id: '1', name: 'Claude Code · ~' }];
   const allow = (answer?: string, language: 'en' | 'it' = 'en') =>
     agentsAllow({
       home: '/invented',
@@ -180,11 +184,14 @@ test('it asks once for each name, takes only a yes, and without an owner to ask 
   const yes = allow('y');
   assert.deepEqual(await yes(), []);
   assert.deepEqual(await yes(), []);
-  assert.equal(asked.length, 1, 'the same names are not asked twice');
+  assert.equal(asked.length, 1, 'the same terminal is not asked about twice');
   assert.match(asked[0]!, /Claude Code · ~\.\nStop anyway\? \[y\/N\] $/);
-  names = [...names, 'Codex · relay'];
+  names = [...names, { id: '2', name: 'Claude Code · ~' }];
   assert.deepEqual(await yes(), []);
-  assert.match(asked[1]!, /ends them: Codex · relay\./, 'only the one that began meanwhile');
+  assert.match(asked[1]!, /ends them: Claude Code · ~\./, 'a second one in the same folder began meanwhile');
+  assert.equal(asked.length, 2);
+  names = [{ id: '3', name: 'Codex · \x1b[2J\x9brelay\r\u202e\u2028x' }];
+  assert.match((await allow()())[0]!, /ends them: Codex · \[2Jrelayx\.$/, 'nothing in a name steers the terminal');
 });
 
 test('nerv service stop and uninstall stop nothing without a yes; a restart asks only where it ends them', async (t) => {
@@ -211,6 +218,51 @@ test('nerv service stop and uninstall stop nothing without a yes; a restart asks
   assert.equal(activeDrain(b.store.db), undefined, 'jobs may start again');
   assert.deepEqual((await by('start', held)).order, ['start'], 'a start ends nothing');
   assert.ok((await by('uninstall', [])).order.includes('uninstall'));
+});
+
+test('a terminal only the service knows of is named, also when the database has none open', async (t) => {
+  const b = await base(t);
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ working: [{ id: 'x', name: '' }] }));
+  assert.deepEqual(await workingAgents(b.home, 'en'), [{ id: 'x', name: 'a terminal NERV did not open' }]);
+});
+
+test('the question asked while no coding job may start can be cancelled, and unanswered it is a no', async (t) => {
+  const b = await base(t);
+  /** Nobody works at first; then the question stands until `signal` takes it away. */
+  const unanswered = () => {
+    const seen = { asked: 0, ended: false };
+    const agents = (signal?: AbortSignal) =>
+      seen.asked++
+        ? new Promise<string[]>((done) =>
+            signal?.addEventListener('abort', () => {
+              seen.ended = true;
+              done(['No answer.']);
+            }),
+          )
+        : Promise.resolve([]);
+    return { seen, agents };
+  };
+  const until = async (ok: () => boolean) => {
+    for (const end = Date.now() + 10_000; !ok(); await new Promise((d) => setTimeout(d, 5)))
+      if (Date.now() > end) throw new Error('Timed out.');
+  };
+  const one = unanswered();
+  const first = drainLive(b.home, 'stop', { agents: one.agents });
+  await until(() => one.seen.asked === 2);
+  assert.ok(activeDrain(b.store.db), 'no job starts meanwhile');
+  assert.equal(stoppingForUpdate(b.store.db), false, 'actions still may');
+  assert.equal(clearDrain(b.store.db), true, 'nerv update --cancel-drain');
+  const cancelled = await first;
+  assert.ok(!cancelled.ok);
+  assert.match(cancelled.reasons[0]!, /^The drain was cancelled/);
+  assert.ok(one.seen.ended, 'the question goes away');
+
+  const two = unanswered();
+  const late = await drainLive(b.home, 'stop', { agents: two.agents, answerMs: 50 });
+  assert.ok(!late.ok);
+  assert.match(late.reasons[0]!, /Nobody answered/);
+  assert.ok(two.seen.ended);
+  assert.equal(activeDrain(b.store.db), undefined, 'jobs may start again');
 });
 
 test('an agent that begins while the coding jobs are waited for is asked about too', async (t) => {
@@ -263,17 +315,17 @@ test('the update of the night leaves that night out and says which agent works',
   assert.ok(result.recovery.includes('Nothing was stopped; NERV keeps running the current revision.'));
 });
 
-test('an update looks again after it waited for the coding jobs, before it stops anything', async () => {
+test('an update looks again after it waited for the coding jobs, before it stops anything', async (t) => {
+  const b = await base(t);
   const running = 'Stop the selected service and descendants first.';
   const answers = [[], ['Named.', 'Close them.']];
-  let released = 0;
   const result = await executeManualUpdate(
     {
       resolveUpdate: async () => ({ status: 'update-available', availableRevision: REVISION }) as never,
       lifecycleHost: () => ({ inspect: async () => ({ registration: 'owned', runtime: 'owned', pids: [1] }) }) as never,
       stopFirst: true,
       terminals: async () => answers.shift() ?? [],
-      drain: async () => ({ ok: true, release: () => void released++ }),
+      drain: async (_stopped, agents) => drainLive(b.home, 'update', { agents }),
       plan: async () => ({ digest: 'd', blockers: [running] }) as never,
       applyPlan: async () => assert.fail('nothing is stopped') as never,
     },
@@ -281,5 +333,5 @@ test('an update looks again after it waited for the coding jobs, before it stops
   );
   assert.equal(result.outcome, 'refused');
   assert.deepEqual(result.reasons, ['Named.']);
-  assert.equal(released, 1);
+  assert.equal(activeDrain(b.store.db), undefined, 'the drain is let go');
 });
