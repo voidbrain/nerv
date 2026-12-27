@@ -72,7 +72,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       );
       assert.match(
         await evaluate(text('[data-base="NERV-02"]')),
-        /^NERV-02 · Beta degraded 10\.0\.0\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
+        /^NERV-02 · Beta degraded 192\.0\.2\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
       );
       assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
 
