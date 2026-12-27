@@ -206,6 +206,20 @@ test(
           true,
           'no horizontal scroll at 320 px',
         );
+        // B-631-T02: the title of Eva's header under the brand, its text inside the header's frame.
+        assert.deepEqual(
+          await evaluate(`(() => {
+            const box = (e) => e.getBoundingClientRect();
+            const text = document.createRange();
+            text.selectNodeContents(document.querySelector('.dash-title'));
+            return {
+              inside: box(text).right <= box(document.querySelector('.dash-head')).right,
+              under: box(document.querySelector('.dash-title')).top >= box(document.querySelector('.dash-brand')).bottom,
+            };
+          })()`),
+          { inside: true, under: true },
+          'the title at 320 px',
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 1440,
