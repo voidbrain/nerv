@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  model,
   output,
   signal,
   untracked,
@@ -27,7 +28,7 @@ const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
 /** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
 const REFUSED = [4401, 1013, 1003];
 
-/** Whether the owner is in a field outside the terminals: one that is ready later does not take the focus from it. */
+/** Whether the owner is in a field outside the terminals. */
 function typingElsewhere(): boolean {
   const at = document.activeElement;
   return !!at?.matches('input, textarea, select, [contenteditable="true"]') && !at.closest('[data-testid="tm-screen"]');
@@ -191,8 +192,10 @@ export class TerminalWindow {
   readonly label = input.required<string>();
   /** Whether the base still has this terminal open. */
   readonly running = input.required<boolean>();
-  /** The terminal the owner opened just now takes the typing; one that comes back with the page does not. */
-  readonly fresh = input(false);
+  /** The ID of the terminal the owner opened just now, which takes the typing once; one that comes back does not. */
+  readonly fresh = model('');
+  /** Whether it took the focus as a new one. */
+  private focused = false;
   readonly busy = input(false);
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
@@ -396,7 +399,13 @@ export class TerminalWindow {
         void write('').then(() => {
           if (this.socket !== socket) return;
           this.live = true;
-          if (this.fresh() && !typingElsewhere()) this.screen()?.focus();
+          // A new one takes the focus once: drawn anew, for a wider page say, it would take it from where the owner is
+          // by then. Connected again it gets it back, unless the owner is in a field elsewhere.
+          const fresh = this.fresh() === this.terminal();
+          if (fresh || (this.focused && !typingElsewhere())) this.screen()?.focus();
+          if (!fresh) return;
+          this.focused = true;
+          this.fresh.set('');
         });
         return;
       }

@@ -323,7 +323,7 @@ interface Opens {
                       [terminal]="w.id"
                       [label]="title(w)"
                       [running]="runs(w.id)"
-                      [fresh]="fresh() === w.id"
+                      [(fresh)]="fresh"
                       [busy]="shut()"
                       [hostKey]="hostKey(w.id)"
                       (size)="size = $event"
