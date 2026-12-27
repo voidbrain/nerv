@@ -60,19 +60,18 @@ test('F-194-T01: Mono is a colour beside the accents; every token is a grey in S
     mode: 'dark',
     accent: 'mono',
   });
+  const map = readFileSync('web/src/styles.css', 'utf8');
   for (const theme of ['simple', 'eva'] as const)
     for (const mode of ['dark', 'light'] as const) {
       const tokens = tokenStyle({ theme, mode, accent: 'mono' });
       const coloured = Object.entries(tokens).filter(([, v]) => !grey(v));
       assert.deepEqual(coloured, [], `${theme}·${mode}·mono has only greys`);
-      for (const k of ['--bx-ok', '--bx-warn', '--bx-danger', '--bx-info', '--bx-accent', '--bx-series-blue'])
-        assert.ok(tokens[k], `${theme}·${mode}·mono sets ${k} for the Bricks components`);
+      // B-299-T02: Bricks' parts read these through the map in styles.css, so they are the same greys.
+      for (const k of ['ok', 'warn', 'danger', 'info', 'accent', 'series-blue']) {
+        const own = new RegExp(`^  --bx-${k}: var\\((--[\\w-]+)\\);`, 'm').exec(map)?.[1] ?? '';
+        assert.ok(tokens[own], `${theme}·${mode}·mono sets ${own || 'nothing'} for --bx-${k}`);
+      }
     }
-  assert.equal(
-    tokenStyle({ ...DEFAULT_THEME, mode: 'dark' })['--bx-ok'],
-    undefined,
-    'the other colours leave the Bricks tokens alone',
-  );
 });
 
 /** CIELAB of a hex colour (sRGB, D65). */
