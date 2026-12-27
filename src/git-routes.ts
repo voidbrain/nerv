@@ -108,16 +108,22 @@ export async function handleGitRoute(
         throw new GitRefused('rules');
       });
     let end: Pick<GitUseEnd, 'commit' | 'refused'> = { refused: 'failed' };
+    let done: Awaited<ReturnType<typeof asked.run>>;
     try {
-      const done = await asked.run(folder, input);
+      done = await asked.run(folder, input);
       end = 'head' in done && done.head ? { commit: done.head } : {};
-      reply(200, done);
     } catch (e) {
       if (e instanceof GitRefused) end = { refused: e.code };
       throw e;
     } finally {
-      await api.record.end({ ...started, action, ...end });
+      // Before the answer, and never in its place: git has done its part, whatever the ledger says.
+      await api.record
+        .end({ ...started, action, ...end })
+        .catch((e: unknown) =>
+          console.error(`The end of git.${action} was not recorded: ${e instanceof Error ? e.message : String(e)}`),
+        );
     }
+    reply(200, done);
   } catch (e) {
     if (!(e instanceof GitRefused)) throw e;
     reply(e.status, { error: e.message, code: e.code, ...(e.detail && { detail: e.detail }) });
