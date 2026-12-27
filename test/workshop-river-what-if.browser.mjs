@@ -24,6 +24,8 @@ const WORDS = {
     summary: /^What if: \+1 agent now · \d+ batch(es)? move/,
     earlier: /^steps \d+ h earlier$/,
     added: 'new',
+    was: /F-001-T31[^,]*was ~\w+ \d+ \w+/,
+    wasDay: /Owner session[^,]* was ~\w+ \d+ \w+/,
     split: 'Side by side',
     plan: 'Plan',
     whatIf: 'What if',
@@ -35,6 +37,8 @@ const WORDS = {
     summary: /^E se: \+1 agente adesso · \d+ lott[oi] si spost/,
     earlier: /^passi \d+ h prima$/,
     added: 'nuovo',
+    was: /F-001-T31[^,]*era ~\w+ \d+ \w+/,
+    wasDay: /Sessione tua[^,]* era ~\w+ \d+ \w+/,
     split: 'Affiancati',
     plan: 'Piano',
     whatIf: 'E se',
@@ -74,6 +78,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const id = `F-001-T${String(i + 1).padStart(2, '0')}`;
         return step(id, { title: `Invented step ${i + 1}`, placement: i + 1 });
       });
+      // The owner's check after a step of this week: its session comes sooner with a second queue.
+      nodes.push(
+        step('F-001-T31', {
+          title: 'Invented owner check',
+          placement: 31,
+          ownerKind: 'check',
+          ownerHours: 0.25,
+          agentHours: 0,
+          remainingHours: 0.25,
+          state: 'locked',
+          dependsOn: ['alpha:F-001-T12'],
+        }),
+      );
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes,
@@ -124,6 +141,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(await evaluate(`!${line}`), 'no what-if line before the button');
 
           // The preview in place: a summary line, a new queue's batch dashed, a change label on what moved.
+          const planned = `document.querySelector('[data-testid="rv-plan-planned"]').textContent`;
+          assert.ok(!(await evaluate(`${w.was}.test(${planned})`)), 'the plan as it is says no change');
           await evaluate(`${button}.click()`);
           await until(`!!${line}`, 5000);
           assert.match(await evaluate(`${q(`${river} .bx-rv-whatif-summary`)}.textContent.trim()`), w.summary);
@@ -138,7 +157,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'a later batch says it starts earlier',
           );
           assert.equal((await saved()).queues ?? 1, 1, 'a preview saves nothing');
+          // Owner 2026-12-11: the calendar says it too: the session is on its new day, its step with the old one.
+          await until(`${w.was}.test(${planned})`, 5000);
+          assert.match(
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="rv-plan"] bx-calendar button')].map((b) => b.getAttribute('aria-label') ?? '').join()`,
+            ),
+            w.wasDay,
+            "the calendar's own session names the old day",
+          );
           await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"] bx-river', { 'bx-river': 'textContrast(nerv-river)' })),
             {
@@ -170,6 +199,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${action('discard')}.click()`);
           await until(`!${line}`, 5000);
           assert.ok(await evaluate(`!${q(`${river} .bx-rv-change`)}`), 'no change label left');
+          assert.ok(!(await evaluate(`${w.was}.test(${planned})`)), 'none in the calendar either');
           assert.equal((await saved()).queues ?? 1, 1, 'Discard leaves Queues in parallel unchanged');
           assert.equal(await evaluate(`${q('[data-testid="rv-queues"]')}.dataset.queues`), '1');
 

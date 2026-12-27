@@ -180,6 +180,17 @@ export class ForecastStore {
     await this.loadNights();
   }
 
+  /** F-181-T15: adds a step to a night queue's draft (F-170-T15); the service's words when it refuses, else null. */
+  async draftNight(queue: number, step: string): Promise<string | null> {
+    try {
+      await this.session.request(`queues/${queue}/drafts`, { method: 'POST', body: JSON.stringify({ step }) });
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    await this.loadNights();
+    return null;
+  }
+
   /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
   private saving: Promise<unknown> = Promise.resolve();
   private newest = 0;

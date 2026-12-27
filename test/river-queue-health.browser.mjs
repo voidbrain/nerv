@@ -123,6 +123,8 @@ for (const [language, words] of /** @type {const} */ ([
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        // The page on this process's clock: a wait of 25 minutes is one of today.
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
         await until(`document.documentElement.lang === '${language}'`, 10000);
@@ -608,3 +610,99 @@ for (const language of /** @type {const} */ (['en', 'it']))
         }
       },
     );
+
+// B-441-T06: the health is the line under the queue's head (🧱 Bricks status), the runner alone on the first line. What
+// waits on the owner says so ("needs you since"), with its own mark; a PR limit says stuck. The reason and what NERV does
+// are one press away. On a phone the same line stands under the tabs, and the tab carries the mark.
+for (const [language, words] of /** @type {const} */ ([
+  [
+    'en',
+    { owner: 'needs you since', stuck: 'stuck since', wait: 'waits for a decision', action: 'waits for your step' },
+  ],
+  [
+    'it',
+    { owner: 'aspetta te dal', stuck: 'ferma dalle', wait: 'aspetta una decisione', action: 'aspetta il tuo passo' },
+  ],
+])) {
+  test(
+    `a queue that waits on the owner says needs you, a limit says stuck (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const minutes = (/** @type {number} */ n) => new Date(Date.now() - n * 60_000).toISOString();
+      const health = (/** @type {number} */ queue, /** @type {string} */ cause, /** @type {string} */ since) => ({
+        queue,
+        state: 'idle',
+        batch: 1,
+        wait: words.wait,
+        causes: [cause],
+        since,
+        action: words.action,
+        noEnd: null,
+      });
+      // Q-01 since two days ago: the day alone; Q-02 since 25 minutes ago.
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        setup: (store) =>
+          Object.assign(store, {
+            queueHealth: () => [health(1, 'owner', minutes(2 * 24 * 60)), health(2, 'pr-limit', minutes(25))],
+          }),
+      });
+      const river = `document.querySelector('[data-testid="wg-river"] bx-river')`;
+      const flat = (/** @type {string} */ el) => `(${el}?.textContent ?? '').replace(/\\s+/g, ' ').trim()`;
+      const axe = axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' });
+      try {
+        await browser(async (b) => {
+          const { page, evaluate, until, errors } = b;
+          await fixture.open(b);
+          await evaluate(AXE_SOURCE);
+          const line = (/** @type {number} */ i) => `${river}.querySelectorAll('.bx-rv-status')[${i}]`;
+          await until(`${river}?.querySelectorAll('.bx-rv-head .bx-rv-status').length === 2`, 15000);
+          const said = async (/** @type {number} */ i) => [
+            await evaluate(`${line(i)}.dataset.tone`),
+            await evaluate(flat(line(i))),
+          ];
+          const [ownerTone, owner] = await said(0);
+          assert.equal(ownerTone, 'owner');
+          assert.match(owner, new RegExp(`^${words.owner} \\d+ \\p{L}+$`, 'u'));
+          const [stuckTone, stuck] = await said(1);
+          assert.equal(stuckTone, 'stuck');
+          assert.match(stuck, new RegExp(`^${words.stuck} \\d\\d:\\d\\d$`));
+          assert.deepEqual(
+            await evaluate(
+              `[...${river}.querySelectorAll('.bx-rv-head')].slice(0, 2).map((h) => h.querySelector('.bx-rv-head-meta').textContent.trim())`,
+            ),
+            ['claude', 'antigravity'],
+            'the runner alone beside the name',
+          );
+          assert.deepEqual(
+            await evaluate(
+              `[...${river}.querySelectorAll('.bx-rv-status > span')].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent)`,
+            ),
+            [],
+            'no status is cut',
+          );
+          await evaluate(`${line(0)}.click()`);
+          const pop = `[...${river}.querySelectorAll('.bx-rv-status-pop')].find((p) => p.checkVisibility())`;
+          await until(`${flat(pop)}.includes(${JSON.stringify(`${words.wait} · ${words.action}`)})`, 5000);
+          assert.deepEqual(await evaluate(axe), NO_FINDINGS);
+          await evaluate(`${line(0)}.click()`);
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await until(`!${river}.querySelector('.bx-rv-cols .bx-rv-head') && !!${line(0)}`, 10000);
+          assert.deepEqual(await said(0), ['owner', owner], 'the same line on a phone');
+          const tab = `[...${river}.querySelectorAll('[role="tab"]')].find((t) => /Q-01/.test(t.textContent))`;
+          assert.ok(await evaluate(`!!${tab}.querySelector('bx-icon, svg')`), 'the tab carries the mark');
+          assert.deepEqual(await evaluate(axe), NO_FINDINGS, 'axe at 390 px');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
+}

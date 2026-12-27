@@ -309,6 +309,11 @@ const words = {
   rvHealthIdle: 'stuck since {time}',
   rvHealthPaused: 'paused',
   rvHealthStopped: 'stopped',
+  rvHealthOwner: 'needs you',
+  rvHealthOwnerSince: 'needs you since {time}',
+  rvHealthOwnerDay: 'needs you since {day}',
+  rvHealthWaitingDay: 'waiting since {day}',
+  rvHealthIdleDay: 'stuck since {day}',
 };
 
 describe('F-260-T01 the queues wait while GitHub is busy', () => {

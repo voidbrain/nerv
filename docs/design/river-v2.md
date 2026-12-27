@@ -319,7 +319,7 @@ Now matching: the head row (with the owner's B-381 view tabs), the past by train
 | Calendar (Italian) | "Week" and "Month" stay English | F-181-T13 after 🧱 Bricks:F-029-T15 |
 | Planned, picked day | Slot chips have no area colour or project icon; slot cards do not say the night's model or "1 check done" | F-181-T38 |
 | What if | Kept bands drawn at the same time read "starts 6 h earlier" and more; queue heads shift by one runner | B-520 |
-| Run, Planned, Unplanned titles | 14 px through an interim rule | F-181-T54 after 🧱 Bricks:F-033-T46 |
+| Run, Planned, Unplanned titles | 14 px through an interim rule; since 2026-12-27 through Bricks' `--bx-card-title-size` | F-181-T54 |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
 | Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
 

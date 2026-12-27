@@ -8,7 +8,8 @@
   "acceptance": [
     "After F-238-T01. A failing browser test first: a batch card says 'Steps finished' apart from its landing line ('1 waiting for review · 1 checks 9/14 ⏳ · 1 sent back ✋'), and that line links the train it landed in (B-356-T01's train panel lists the batches); Finished only when every PR merged or none was opened; en and it, axe, 390 and 1440 px",
     "2026-12-18 (closing sweep #1920), kept implemented: #1885 merged on green CI; left: the two-line band and train link wait on a 🧱 Bricks band line; the link goes to the train PR until B-356-T01's train panel exists.",
-    "2026-12-26, read on main: the step stays open. Left: The band's two lines and the link to the train's own panel are not built, and there is no side-by-side picture."
+    "2026-12-26, read on main: the step stays open. Left: The band's two lines and the link to the train's own panel are not built, and there is no side-by-side picture.",
+    "2026-12-27, kept implemented: the landing line opens the train's own panel in the column when the River draws that train, Close and Escape give the focus back to the batch; a train it does not draw stays a link to GitHub. Failing first in test/workshop-river-batch-landing.browser.mjs (en, it, axe, 1440 and 390 px). Picture: docs/design/river-v2/side-by-side-2026-12-27-batch-landing-en-dark-1440.png. Left: \"Steps finished\" on a line of its own on the band: 🧱 Bricks:F-033-T70 (`noteLead`) brings it; once NERV pins a build with it, landingNote passes it, test first."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "1 h agent, after 🧱 Bricks:F-033-T70",
     "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 1
   },
   "category": "code",
   "prs": [
@@ -48,6 +49,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2820,
+      "note": "kept: what is left is named"
     }
   ],
   "areas": [
