@@ -647,3 +647,17 @@ test('a refusal reaches the page with its reason, also when the ledger does not 
   const { status, body } = await b.ask('plan', { grant, sql: 'VACUUM' });
   assert.deepEqual([status, body.code], [403, 'never']);
 });
+
+test('a main checkout listed twice stays closed, whichever of its places comes last', async (t) => {
+  const b = await base(t);
+  const [open] = b.roots.projects;
+  const closed = { ...open!, id: 'main', label: 'relay · main', readOnly: true as const };
+  const grant = await b.allow();
+  for (const projects of [
+    [open!, closed],
+    [closed, open!],
+  ]) {
+    b.roots.projects = projects;
+    assert.equal((await b.ask('plan', { grant, sql: DELETE })).body.code, 'primary');
+  }
+});
