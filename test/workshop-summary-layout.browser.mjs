@@ -38,6 +38,7 @@ for (const [language, words] of /** @type {const} */ ([
       all: 'All (history) · Records by state',
       done: 'Done',
       hoursAll: 'Hours left and done by project, area and record',
+      verify: '2 steps merged and waiting for a check',
     },
   ],
   [
@@ -50,6 +51,7 @@ for (const [language, words] of /** @type {const} */ ([
       all: 'Tutti (storico) · Schede per stato',
       done: 'Fatto',
       hoursAll: 'Ore, rimaste e fatte, per progetto, area e scheda',
+      verify: '2 passi uniti a main e in attesa di verifica',
     },
   ],
 ])) {
@@ -94,6 +96,9 @@ for (const [language, words] of /** @type {const} */ ([
             remainingHours: 0,
             actualHours: 1.5,
           },
+          // F-166-T31: two steps merged and not yet verified, in two areas.
+          { ...node(4, 'core'), status: 'implemented', remainingHours: 0 },
+          { ...node(5, 'docs'), status: 'implemented', remainingHours: 0 },
         ],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
@@ -271,6 +276,55 @@ for (const [language, words] of /** @type {const} */ ([
               `document.querySelector('[data-testid="sm-show-done"] [role="switch"]').getAttribute('aria-checked')`,
             ),
             'true',
+          );
+
+          // F-166-T31: on a touch screen a tap opens the forecast's basis (an iPhone has no hover).
+          const tip = `document.querySelector('[data-testid="sm-basis"] [role="tooltip"]')`;
+          const seen = `!!${tip}?.checkVisibility({ checkVisibilityCSS: true })`;
+          await page('Emulation.setTouchEmulationEnabled', { enabled: true });
+          await evaluate(
+            `document.querySelector('[data-testid="sm-basis"] button').scrollIntoView({ block: 'center' })`,
+          );
+          assert.equal(await evaluate(seen), false, 'the basis is closed');
+          const at = await evaluate(
+            `(() => { const b = document.querySelector('[data-testid="sm-basis"] button').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
+          );
+          await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+          await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await until(seen, 5000);
+          await page('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+          // The steps merged and waiting for a check are a link to them in the Workshop, where Hide to verify, a folded
+          // To verify column and a picked area would hide them.
+          const click = (/** @type {string} */ sel) => evaluate(`document.querySelector('${sel}').click()`);
+          await click('[data-testid="li-tab-graph"]');
+          await until(`!!document.querySelector('[data-testid="wg-hide-verify"] button')`, 15000);
+          await click('[data-testid="wg-hide-verify"] button');
+          await until(`!!document.querySelector('button.area[data-area="alpha:core"]')`, 10000);
+          await click('button.area[data-area="alpha:core"]');
+          await evaluate(`localStorage.setItem('nerv.workshop.folded', '{"cols":["verify"],"rows":[]}')`);
+          await click('[data-testid="li-tab-summary"]');
+          const link = `document.querySelector('[data-testid="sm-sec-projects"] [data-testid="li-summary-to-verify"]')`;
+          await until(`!!${link}`, 10000);
+          assert.equal(await evaluate(`${link}.textContent.trim()`), words.verify);
+          await evaluate(`${link}.click()`);
+          const card = (/** @type {number} */ n) =>
+            `document.querySelector('.wg-node[data-node-id="alpha:F-001-T0${n}"]')`;
+          await until(`!!${card(4)} && !!${card(5)}`, 15000);
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="wg-hide-verify"] button').getAttribute('aria-checked')`,
+            ),
+            'false',
+            'Hide to verify is off',
+          );
+          // Both stand under the To verify column's head, the second of the Kanban's states.
+          assert.equal(
+            await evaluate(
+              `(() => { const head = document.querySelectorAll('[data-testid="wg-head-col"]')[1].getBoundingClientRect(); return [${card(4)}, ${card(5)}].every((c) => { const b = c.getBoundingClientRect(); return b.left >= head.left - 8 && b.right <= head.right + 8; }); })()`,
+            ),
+            true,
+            'in the To verify column',
           );
           assert.deepEqual(errors, [], 'no page errors');
         });
