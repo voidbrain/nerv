@@ -361,10 +361,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               const chips = slots.flatMap((/** @type {{ chips: object[] }} */ s) => s.chips);
               assert.ok(chips.length >= 2, said);
               for (const c of chips) {
-                assert.match(c.text, /^🅰 ?Alpha:F-001-T\d\d · [\d.]+ h$/, said);
+                assert.match(c.text, /^🅰 Alpha:F-001-T\d\d · [\d.]+ h$/, said);
                 assert.deepEqual([c.icon, c.hidden, c.colour], ['🅰', 'Alpha:', pool], said);
                 assert.ok(c.width >= 8, said);
               }
+              for (const s of slots) assert.match(s.head, /\d · /, said);
               const heads = slots.map((/** @type {{ head: string }} */ s) => s.head);
               const nights = heads.filter((/** @type {string} */ h) => w.night.test(h));
               // A runner's own default model has no name: the runner is said alone, as in the Run block.
