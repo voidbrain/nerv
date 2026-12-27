@@ -4,11 +4,12 @@
   "parent": "F-011",
   "title": "A paired panel shows the coding agents' allowances",
   "goal": "The owner sees on the Mosaico how much of the session and the week each agent has used",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "GET /api/panel carries up to three agents with the shortest two windows each: used, even pace, over, seconds to the reset; a stale reading is left out and an unknown share is null",
     "The Claude API credit in config.json, summed: left, total and days to the first end, or null (owner, 2026-12-25)",
-    "The same reading as the header's usage rings, from one function"
+    "The same reading as the header's usage rings, from one function",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): built by #2679 while the step still read planned. test/usage-read.test.ts passes: the two shortest windows, pace, over and seconds to the reset, a stale reading left out, an unknown share null, and the credit summed or null. src/server.ts and src/panel-server.ts read it from the same readUsage. It carries four agents, not three, since F-011-T14."
   ],
   "dependsOn": [
     "F-011-T08"
@@ -28,13 +29,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [{ "pr": 2679, "note": "allowances and credit for a panel" }],
+  "prs": [
+    {
+      "pr": 2679,
+      "note": "allowances and credit for a panel"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
