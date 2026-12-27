@@ -4,10 +4,11 @@
   "parent": "B-516",
   "title": "Drawing: the River says why a finished step is held, and lets it go",
   "goal": "The owner sees the words and the button before they are built",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A drawing with the existing 🧱 Bricks parts and no new one: the queue's line for a push that failed and for a card that waits, the menu's way to let the step go and its confirmation, in English and Italian, at 1440 and 390 px",
-    "🧑 The owner sees the picture before B-516-T10 starts"
+    "🧑 The owner sees the picture before B-516-T10 starts",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): the drawing is on main since #2796 while the step still read planned: the line for a failed push and for a card that waits, the menu's entry and its confirmation, in English and Italian, with the River's own parts. The pictures it lacked are made from it, docs/design/B-516-T09/held-1440.png and held-390.png. The owner's look is B-516-T11."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [

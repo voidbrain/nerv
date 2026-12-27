@@ -10,7 +10,8 @@
     "Six more groups (P and V to Z) in the same three CI jobs; 34 files moved, and the phone line test left test/workshop-river-queue-feedback.browser.mjs for a file of its own. By each file's slowest time that day, with what #2550, #2549, #2469, #2543 and #2545 add, no group passes 104 s. The limit stays; main's 453 tests still run once each",
     "minimumTests is the real number of tests in every group touched; the evaluation says when a group took over 80% of the limit",
     "Still to see: the groups' times in CI on a slow runner",
-    "2026-12-26, read on main: the step stays open. Left: Groups again pass 104 s by far and one still failed a pull request on time, so the goal does not hold."
+    "2026-12-26, read on main: the step stays open. Left: Groups again pass 104 s by far and one still failed a pull request on time, so the goal does not hold.",
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. Left: not met. In the 18 full CI runs with the groups of B-369-T05 the slowest groups took 131, 124 and 120 s, over the 100 s asked here."
   ],
   "dependsOn": [],
   "resources": [
