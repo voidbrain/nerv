@@ -18,7 +18,8 @@
     "docs/guides/memory-and-chat.md says which recalled summaries ask, and why",
     "2026-12-23, built: a summary keeps the requests it was written from (episodes.requests), and the gate follows them when it is recalled, so a mark that comes later counts too. No tool returns a summary, here or from another base, so an older base's answer cannot hold one: a test checks it. A change outside NERV after such a recall waits for a card as well. test/summary-origin.test.ts, failing before; 133 tests in the 17 files around summaries and the gate pass",
     "2026-12-27, brought up to the code of the ninth group (#2918). The nightly prune of F-137-T03 blanks a request after 90 days and keeps its source, so the mark stays; it deletes a summary after a year, so what a conversation recalled and is neither a fact nor a summary any more now counts as outside. The queries for a summary and a saved document moved to src/outside-records.ts for the files' limits. These changes came after the security review of 2026-12-23 and need a look of their own",
-    "A security review in a fresh context before it lands"
+    "A security review in a fresh context before it lands",
+    "2026-12-27: a security review in a fresh context approved the changes that came after the first one, at ee6dd4042; what it left open is B-585-T07"
   ],
   "dependsOn": [
     "B-585-T04",
