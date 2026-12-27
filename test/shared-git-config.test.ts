@@ -24,6 +24,7 @@ import {
   standingPushRefusal,
   testFirstRefusal,
 } from '../src/coding-job.ts';
+import { checkCoordinatorLiveness } from '../src/coordinator-liveness.ts';
 import { readKnownPackages } from '../src/package-request.ts';
 import { openPr } from '../src/pr-worker.ts';
 import { openReorderPr } from '../src/solution-order-job.ts';
@@ -316,6 +317,20 @@ describe(
         await s.beside(() => {
           s.forget();
           assert.equal(readKnownPackages(s.allow, 'beta').size, 0);
+          assert.deepEqual(s.marks(), []);
+        });
+      } finally {
+        s.done();
+      }
+    });
+
+    it("the check of the solution's checkout against its origin", async () => {
+      const s = setUp();
+      try {
+        await s.beside(async () => {
+          s.forget();
+          const found = await checkCoordinatorLiveness(s.repo, { fetch: true });
+          assert.deepEqual([found.fetched, found.codeCommits], [true, 0]);
           assert.deepEqual(s.marks(), []);
         });
       } finally {

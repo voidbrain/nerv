@@ -26,8 +26,8 @@ for (const [language, words] of /** @type {const} */ ([
       rows: ['Q-01 1', 'Q-02 holds 1 step, over the number you set 1', 'Parked 1', 'Not ranked 3'],
       within: 'Q-02 1',
       generate: 'Generate Q-03',
-      taken: 'the next ready in the order',
-      skipped: 'waits on alpha:F-001-T03, parked',
+      taken: 'different repository',
+      skipped: "same repository as Q-01's alpha:F-001-T01",
       draft: 'not yet committed',
     },
   ],
@@ -38,8 +38,8 @@ for (const [language, words] of /** @type {const} */ ([
       rows: ['Q-01 1', 'Q-02 tiene 1 passo, oltre il numero che hai scelto 1', 'Parcheggiati 1', 'Non in ordine 3'],
       within: 'Q-02 1',
       generate: 'Genera Q-03',
-      taken: "il prossimo pronto nell'ordine",
-      skipped: 'saltato: aspetta alpha:F-001-T03, parcheggiato',
+      taken: 'altro repository',
+      skipped: 'stesso repository di Q-01 (alpha:F-001-T01)',
       draft: 'non ancora confermata',
     },
   ],
@@ -69,8 +69,7 @@ for (const [language, words] of /** @type {const} */ ([
       nodes: [
         step('alpha:F-001-T01'),
         step('beta:F-002-T01'),
-        // It would run beside Q-01's step of the same repository (F-239), but it waits on a parked one.
-        step('alpha:F-001-T02', { dependsOn: ['alpha:F-001-T03'] }),
+        step('alpha:F-001-T02'),
         step('alpha:F-001-T03'),
         step('gamma:F-003-T01'),
         step('gamma:F-003-T02'),
@@ -82,6 +81,9 @@ for (const [language, words] of /** @type {const} */ ([
         { id: 'gamma', emoji: null, label: 'Gamma' },
       ],
     });
+    // F-239-T02: the owner lets one coding job run in a repository at once, so a new queue takes no step beside another's.
+    const config = { port: 4317, language, timeZone: 'Europe/Rome', codingJobsPerRepo: 1 };
+    writeFileSync(join(home, 'config.json'), JSON.stringify(config));
     const store = new Store(':memory:', undefined, { home });
     // Q-02 is above the saved number and holds a step.
     store.forecastSettings().save({ queues: 1, hoursPerDay: 8 });
