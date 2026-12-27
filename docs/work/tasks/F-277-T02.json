@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-277-T02",
+  "parent": "F-277",
+  "title": "A remembered fact shows what it rests on, and correcting one names those that rest on it",
+  "goal": "A wrong fact can be traced and mended with all that came from it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"For NERV: ideas plan for later\". Not before the River, the Coding page and the old dashboard's move",
+    "A fact concluded from others keeps which ones; a fact the owner said rests on nothing. The link is written when the fact is proposed and shown on its card, so the owner confirms it too; old facts stay without links and nothing is guessed for them",
+    "Correcting or forgetting a fact names those that rest on it and asks what to do with each; none is changed or deleted by itself. A circle of facts is refused",
+    "A fact is tainted when one it rests on is, and is shareable only when all are: the marks never get weaker through a link",
+    "The facts page shows the links as a list (\"rests on\", \"holds up\"); a drawing only if the list proves too little",
+    "Retention and forgetting (F-137-T03) take the links with their fact; the column or table is made as the Store opens, under the write lock (test/startup-tables.test.ts)",
+    "Failing tests first: a chain, a circle, a forgotten premise, taint through two links, a standby base"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/memory.ts",
+    "src/retention.ts",
+    "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: facts, history and cards exist; new are the links, the questions on a correction and the list. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 6
+  },
+  "category": "code",
+  "areas": [
+    "assistant-skills"
+  ]
+}
