@@ -2,7 +2,6 @@
 // ones run a real Runtime whose model is still thinking when the question is stopped. Invented data.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer, type ServerResponse } from 'node:http';
 import { request } from 'node:https';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -13,8 +12,8 @@ import { makePanelServer } from '../src/panel-server.ts';
 import { PanelQuestion } from '../src/panel-question.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
 import { readConfig } from '../src/config.ts';
-import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
+import { thinking } from './fixtures/thinking-runtime.ts';
 
 type Chat = NonNullable<StoreApi['chat']>;
 type Stop = NonNullable<NonNullable<Parameters<Chat>[2]>['stop']>;
@@ -158,51 +157,6 @@ test(
     assert.equal((await p.call('/api/panel/answer', mine)).status, 202);
   },
 );
-
-/** A real Runtime whose model waits for the test before each planning answer. */
-async function thinking(t: TestContext) {
-  const waiting: ServerResponse[] = [];
-  const heard: string[] = [];
-  let hungUp = 0;
-  const model = createServer((req, res) => {
-    let body = '';
-    req
-      .on('data', (c) => (body += c))
-      .on('end', () => {
-        const last = (JSON.parse(body || '{}') as { messages?: { content: string }[] }).messages?.at(-1)?.content;
-        if (!last?.startsWith('{')) return void res.writeHead(404).end('{}');
-        heard.push(body);
-        waiting.push(res);
-        res.on('close', () => {
-          if (res.writableEnded) return;
-          hungUp++;
-          waiting.splice(waiting.indexOf(res), 1);
-        });
-      });
-  });
-  await new Promise<void>((done) => model.listen(0, '127.0.0.1', done));
-  const home = mkdtempSync(join(tmpdir(), 'nerv-stop-'));
-  const url = `http://127.0.0.1:${(model.address() as AddressInfo).port}/v1`;
-  writeFileSync(
-    join(home, 'config.json'),
-    JSON.stringify({ models: { local: { baseUrl: url, model: 'invented-model' } } }),
-  );
-  new Store(join(home, 'nerv.sqlite'), undefined, { home }).close();
-  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
-  await runtime.ready();
-  t.after(async () => {
-    await runtime.close();
-    model.closeAllConnections();
-    await new Promise((done) => model.close(done));
-    rmSync(home, { recursive: true, force: true });
-  });
-  const say = (plan: object) => {
-    const res = waiting.shift()!;
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(plan) }, finish_reason: 'stop' }] }));
-  };
-  return { runtime, home, waiting, say, heard, turns: () => heard.length, hungUp: () => hungUp };
-}
 
 test(
   'a model still thinking when its question is stopped: hung up at once, nothing recorded, no word of it later',

@@ -1,4 +1,4 @@
-import { stoppedReply, type ChatStop, type LoopOptions } from './chat-options.ts';
+import { GATE_UNKNOWN, spearedReply, stoppedReply, type ChatStop, type LoopOptions } from './chat-options.ts';
 import type { ResumeAsked } from './store-sorties.ts';
 import { ownerLanguage, readConfig, readScrolls } from './config.ts';
 import { toolDocs } from './executors.ts';
@@ -125,9 +125,6 @@ export interface RuntimePlanningHost {
 
 /** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
 const GATE_MALFORMED = 'The gate refused this action as malformed (unknown shape or too large).';
-/** B-542: the reason recorded when an action was sent and its answer never came; the repeat check below matches it. */
-const GATE_UNKNOWN =
-  'No answer came back: this action may have run. Do not propose it again; tell the owner it may be done and to check.';
 const READ_LOST = 'No answer came back from this read. You may ask it once more, or tell the owner it did not answer.';
 const GATE_NOT_STARTED =
   'The gate did not answer: this action was not started and nothing ran. You may propose it again.';
@@ -164,8 +161,11 @@ export class RuntimePlanning {
   ): Promise<ChatReply> {
     const waiting: ChatReply['waiting'] = [];
     // F-011-T18: its sortie is speared already: nothing more is asked, done or recorded.
-    const stopped = () => stoppedReply(followup?.stop, sortieId, steps, waiting);
     const proactive = followup?.watch;
+    // A watch asks its own guard at each turn, and says how it ended there.
+    const stopped = async () =>
+      stoppedReply(followup?.stop, sortieId, steps, waiting) ??
+      (proactive ? undefined : await spearedReply(this.host.nervous, sortieId, steps, waiting));
     const alone = followup?.alone;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
     // (an answer to Misato's question arrives now), never from the model step that writes the call minutes later.
@@ -231,7 +231,7 @@ export class RuntimePlanning {
       error?: string,
       durationMs?: number,
     ): Promise<ChatReply> => {
-      const end = stopped();
+      const end = await stopped();
       if (end) return end;
       // The service names the skill and version under the planner's reply; the model never writes this line.
       if (skill && status === 'done' && reply && !waiting.length) {
@@ -283,8 +283,8 @@ export class RuntimePlanning {
           .catch(() => false);
         if (!recorded)
           return { proactive: true, sortieId, error: 'Watch state changed; inspect its trace.', steps, waiting };
-      } else
-        await this.host.nervous.call('sorties.finish', {
+      } else {
+        const closed = await this.host.nervous.call('sorties.finish', {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
@@ -294,6 +294,9 @@ export class RuntimePlanning {
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
             : {}),
         });
+        const late = closed === false ? await stopped() : undefined;
+        if (late) return late;
+      }
       const surfaceStep = [...steps]
         .reverse()
         .find((s) => s.outcome === 'grant' && s.result && typeof s.result === 'object' && 'surface' in s.result);
@@ -669,7 +672,7 @@ export class RuntimePlanning {
     };
     // F-113-T02: reading a subject's tool docs costs no action step, up to MAX_FREE_SUBJECT_READS per request.
     for (let turn = 0; turn < MAX_STEPS + freeReadTurns(steps); turn++) {
-      const before = stopped();
+      const before = await stopped();
       if (before) return before;
       if (proactive && !(await this.host.nervous.call('watch.plan', { sortieId }).catch(() => false))) break;
       const remote = proactive?.readOnly || skill ? [] : await this.host.remoteOffers();
@@ -710,7 +713,7 @@ export class RuntimePlanning {
         error?: string;
         model?: string;
       };
-      const late = stopped();
+      const late = await stopped();
       if (late) return late;
       pendingCloud = false;
       const stepDurationMs = Math.max(0, Math.round(performance.now() - stepT0));

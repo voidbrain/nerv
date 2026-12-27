@@ -346,7 +346,7 @@ export class Runtime implements StoreApi {
     }
   }
   private readonly thinkingNow = new ThinkingRegistry();
-  private readonly callStops = new ModelCallStops();
+  private readonly callStops = new ModelCallStops(async (id) => (await this.sortie(id))?.status === 'revoked');
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
   async thinking(): Promise<ThinkingEntry[]> {
     return this.thinkingNow.snapshot();
