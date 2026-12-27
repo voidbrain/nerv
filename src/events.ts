@@ -174,6 +174,8 @@ export interface EventPayloads {
   'sortie.failed': { reason?: string };
 }
 export type EventKind = keyof EventPayloads;
+/** What the owner does by hand on the Coding page, noted with no action of its own. */
+export type OwnerUseKind = 'db.connect' | 'db.query' | 'file.save';
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',

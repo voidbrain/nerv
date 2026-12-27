@@ -23,7 +23,7 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
-import { closedByName } from './files.ts';
+import { closedByName } from './file-names.ts';
 import {
   MAX_BRANCH,
   MAX_MESSAGE,

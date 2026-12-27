@@ -1,7 +1,7 @@
 /**
- * F-174-T13: the folders and files the Coding page shows and, in a worktree, saves (F-174-T15). What may be shown is decided here, on the real path
- * with every link resolved, never on the page:
- * - in a repository or a worktree everything but what git and tools keep keys in (`keepsSignIns`);
+ * F-174-T13: the folders and files the Coding page shows and, in a worktree, saves (F-174-T15). What may be
+ * shown is decided here, on the real path with every link resolved, never on the page:
+ * - in a repository or a worktree everything but what git and tools keep keys in (`keepsSignIns`, src/file-names.ts);
  * - elsewhere under the owner's home nothing hidden (a name with a dot in front: keys, NERV's data, the sign-ins of
  *   agents and tools) and nothing in a `Library`, where macOS keeps browser profiles and keys;
  * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are;
@@ -12,9 +12,10 @@ import { createHash } from 'node:crypto';
 import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
 import { open, opendir, readdir, readlink, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
+import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
 import type { FileListing, FileLocked, FilePlace, FileRead, FileSave, FileShown } from './files-view.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 import { isRemote, type RemoteFiles } from './remote-files.ts';
@@ -80,45 +81,6 @@ const refusal = (e: unknown): FilesRefused => {
   const closed = ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
   return new FilesRefused(closed ? 'unread' : 'gone');
 };
-
-/** The disks here do not tell capitals apart, so no comparison does. */
-export const inside = (path: string, folder: string): boolean =>
-  (path + sep).toLowerCase().startsWith((folder + sep).toLowerCase());
-const names = (path: string, folder: string): string[] =>
-  relative(folder.toLowerCase(), path.toLowerCase()).split(sep).filter(Boolean);
-const closed = (parts: string[]): boolean => parts.some((n) => n.startsWith('.') || n === 'library');
-
-const CODE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kts?|swift|c|cc|cpp|h|hpp|cs|php|scala|dart|vue|svelte|html|s?css)$/;
-/** Files and folders that git and tools keep sign-ins and keys in, a copy or a variant of one too (.npmrc-ci). */
-const SIGN_INS = [
-  /^\.(?:npmrc|netrc|git-credentials|pypirc|pgpass|htpasswd|vault-token|dockercfg|my\.cnf)(?:[^a-z0-9].*)?$/,
-  /^\.(?:aws|ssh|gnupg|kube)(?:[.~ ].*)?$/,
-  /^\.env|\.tfstate|\.git$/,
-];
-/** `parts` as `names` gives them, in small letters. */
-const keepsSignIns = (parts: string[]): boolean =>
-  parts.some(
-    (n, i) =>
-      SIGN_INS.some((name) => name.test(n)) ||
-      (/\.env(?:[^a-z0-9].*)?$/.test(n) && !CODE.test(n)) ||
-      (n.startsWith('config.json') && parts[i - 1] === '.docker'),
-  );
-/** What a copy of a file has after its name. */
-const COPY = /(?:~|[. ](?:bak|backup|old|orig|save|copy|\d+))+$/;
-/** A key, a store of passwords or a list of them by its name. Code may be called so: that opens. */
-function holdsKeys(path: string): boolean {
-  const name = basename(path).toLowerCase().replace(COPY, '');
-  if (CODE.test(name)) return false;
-  return (
-    (/^id_(?:(?:rsa|dsa|ecdsa|ed25519).*|[^.]*)$/.test(name) && !name.endsWith('.pub')) ||
-    /\.(?:pem|key|p12|pfx|ppk|kdbx|jwk)$|^credentials/.test(name) ||
-    /(?:password|bitwarden|lastpass|accesskeys|^logins).*\.(?:csv|json)$/.test(name)
-  );
-}
-
-/** Whether the name of a file of a project (`path` from its folder) keeps it closed here: a comparison refuses it too. */
-export const closedByName = (path: string): boolean =>
-  keepsSignIns(path.toLowerCase().split('/').filter(Boolean)) || holdsKeys(path);
 
 interface Known {
   home: string;

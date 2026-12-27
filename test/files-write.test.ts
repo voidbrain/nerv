@@ -22,6 +22,7 @@ import { recordFileSave } from '../src/file-ledger.ts';
 import { filesApart, FilesRefused, type FileRoots } from '../src/files.ts';
 import { jobWorksIn, type FileRead } from '../src/files-view.ts';
 import { MAX_TEXT } from '../src/file-texts.ts';
+import { ownerRecords } from '../src/owner-records.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -278,10 +279,11 @@ test('over HTTP: the longest text is saved, with one ledger line for each save a
 test('a save reaches the ledger through the real processes', async () => {
   const { runtime, close } = await setup([], { triggers: [] });
   try {
+    const { file: save } = ownerRecords(runtime.nervous);
     const use = { label: 'relay · fix', path: 'src/a.ts', size: 0, device: 'Phone', ok: false };
-    const sortieId = await runtime.recordFileSave(use);
-    assert.equal(await runtime.recordFileSave({ ...use, sortieId }), sortieId);
-    await assert.rejects(runtime.recordFileSave({ ...use, text: 'x' } as typeof use));
+    const sortieId = await save(use);
+    assert.equal(await save({ ...use, sortieId }), sortieId);
+    await assert.rejects(save({ ...use, text: 'x' } as typeof use));
   } finally {
     await close();
   }
