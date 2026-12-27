@@ -8,6 +8,14 @@ import type { DatabaseSync } from 'node:sqlite';
 /** How often the service looks for approved PRs that are ready to land. */
 export const AUTO_LAND_MS = 5 * 60_000;
 
+/**
+ * F-191-T25: the approvals NERV can tie to the owner: his session on the dashboard, his Telegram, and the grant of a queue
+ * he saved (whose hold the caller checks). Any other source, one added later included, needs Land.
+ */
+const OWNER_SOURCES = ['dashboard', 'telegram'];
+const byOwner = (source: string | null): boolean =>
+  !!source && (OWNER_SOURCES.includes(source) || source.startsWith('grant:'));
+
 export interface ApprovedPush {
   approvalId: string;
   repo: string;
@@ -22,13 +30,14 @@ export interface ApprovedPush {
 export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
   const rows = db
     .prepare(
-      `SELECT a.id, e.payload, x.args FROM actions x
+      `SELECT a.id, a.source, e.payload, x.args FROM actions x
        JOIN approvals a ON a.action_id = x.id AND a.decision = 'approve'
        JOIN events e ON e.sortie_id = x.sortie_id AND e.action_id = x.id AND e.kind = 'action.done'
        WHERE x.tool = 'coding.push_pr'`,
     )
-    .all() as { id: string; payload: string; args: string }[];
-  return rows.flatMap(({ id, payload, args }) => {
+    .all() as { id: string; source: string | null; payload: string; args: string }[];
+  return rows.flatMap(({ id, source, payload, args }) => {
+    if (!byOwner(source)) return [];
     const { result } = JSON.parse(payload) as {
       result?: { prUrl?: string; head?: string; namedHead?: string } | null;
     };
