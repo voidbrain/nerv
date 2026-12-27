@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -220,7 +221,9 @@ function localFolder(url: string, from: string): string | undefined {
   if (url.startsWith('file://')) return fileURLToPath(url);
   const [colon, slash] = [url.indexOf(':'), url.indexOf('/')];
   if (colon > 1 && (slash < 0 || colon < slash)) return undefined;
-  return resolve(from, url);
+  // Git reads `~` in the address of a repository on this computer too; another person's folder is not one to ask.
+  if (/^~[^/]/.test(url)) throw new Error('no folder of the owner');
+  return url === '~' || url.startsWith('~/') ? join(homedir(), url.slice(1)) : resolve(from, url);
 }
 
 /** What git and `ssh` need of the service's environment. Nothing else of it, NERV's secrets say, reaches them or a hook. */
@@ -691,7 +694,9 @@ async function origin(r: Repository, way: 'fetch' | 'push'): Promise<string[]> {
     } catch {
       throw new GitRefused('address');
     }
-    if (at !== undefined && inWorktree(real(at))) throw new GitRefused('address');
+    // The forms git tries, one after the other.
+    if (at !== undefined && ['', '/.git', '.git', '.git/.git'].some((end) => inWorktree(real(at + end))))
+      throw new GitRefused('address');
   }
   return urls;
 }
