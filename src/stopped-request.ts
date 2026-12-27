@@ -16,6 +16,9 @@ const each = (kind: string, list: unknown) =>
 /** Stands where the words would be, when no exchange is left. */
 export const STOPPED = '(stopped)';
 
+/** The most actions of stopped requests one exchange carries, the newest. */
+const TOLD = 5;
+
 /** Per tool, the kind and ID of each thing it changed; none when it changed nothing. */
 const MADE: Readonly<Record<string, (result: Result) => unknown[][]>> = {
   'reminders.add': (r) => (r.existing ? [] : [['reminder', r.id]]),
@@ -51,7 +54,7 @@ function made(tool: string, result: unknown): string[] {
   if (NOTHING_CHANGED.some((flag) => r[flag] === false)) return [];
   return (MADE[tool]?.(r) ?? [[tool, undefined]]).map(([kind, id]) => {
     const known = typeof id === 'string' && /^[\w:-]{1,80}$/.test(id);
-    return `In a request the owner stopped: ${tool} → ${known ? `${String(kind)} ${id}` : 'ran, no ID known'}`;
+    return `in a request the owner stopped: ${tool} → ${known ? `${String(kind)} ${id}` : 'ran, no ID known'}`;
   });
 }
 
@@ -79,7 +82,8 @@ function stoppedRequests(db: DatabaseSync, key: string, since: string, effect: E
 /**
  * The exchanges of `asked` (oldest first), each with what the requests stopped after it had done (those before the first
  * go to the first), so that they take no exchange's place. With no exchange they are one of their own. `tools`: those
- * known now; one that is not known, or only reads, is left out.
+ * known now; one that is not known, or only reads, is left out. They come first: Misato reads the first ten actions of an
+ * exchange (`fillLcl`), and `TOLD` leaves some of those to the exchange itself.
  */
 export function withStopped<T extends { request: string; source?: string; actions?: string[] }, R extends Asked>(
   db: DatabaseSync,
@@ -90,18 +94,16 @@ export function withStopped<T extends { request: string; source?: string; action
   exchange: (row: R) => T,
 ): (T | { request: string; source: string; actions: string[] })[] {
   const stopped = stoppedRequests(db, key, since, (tool) => tools.find((known) => known.has(tool))?.get(tool)?.effect);
+  const told = (actions: string[], later = false) =>
+    actions.slice(-TOLD).map((action) => (later ? `Later, ${action}` : `I${action.slice(1)}`));
   if (!asked.length && stopped.length)
-    return [{ request: STOPPED, source: stopped.at(-1)!.source, actions: stopped.flatMap((s) => s.actions) }];
-  const exchanges = asked.map(exchange);
-  for (const { sequence, actions } of stopped) {
-    const before =
-      exchanges[
-        Math.max(
-          0,
-          asked.findLastIndex((row) => row.sequence < sequence),
-        )
-      ]!;
-    before.actions = [...(before.actions ?? []), ...actions];
-  }
-  return exchanges;
+    return [{ request: STOPPED, source: stopped.at(-1)!.source, actions: told(stopped.flatMap((s) => s.actions)) }];
+  return asked.map((row, i) => {
+    const out = exchange(row);
+    const until = asked[i + 1]?.sequence ?? Infinity;
+    const later = stopped.filter((s) => s.sequence > row.sequence && s.sequence < until).flatMap((s) => s.actions);
+    const earlier = i ? [] : stopped.filter((s) => s.sequence < row.sequence).flatMap((s) => s.actions);
+    const actions = [...told(later, true), ...told(earlier)];
+    return actions.length ? { ...out, actions: [...actions, ...(out.actions ?? [])] } : out;
+  });
 }
