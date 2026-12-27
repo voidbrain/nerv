@@ -26,6 +26,7 @@ import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type 
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
+import { RELEASED_NOTE, releaseOpenSteps } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { toVerify } from './step-state.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
@@ -317,17 +318,16 @@ export class QueueStore {
     transaction(this.db, () => {
       this.setControl(queue, 'stopped', now);
       this.db.prepare('UPDATE queue_controls SET removed = 1 WHERE queue = ?').run(queue);
-      const b = this.current(queue);
-      for (const s of b?.steps ?? []) {
-        if (s.state !== 'open') continue;
-        this.db
-          .prepare(
-            "UPDATE queue_steps SET state = 'skipped', note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?",
-          )
-          .run(REMOVED_NOTE, now.toISOString(), queue, b!.batch, s.step);
-        this.db.prepare('DELETE FROM queue_skip_marks WHERE step = ?').run(s.step);
-      }
+      releaseOpenSteps(this.db, this.current(queue), REMOVED_NOTE, now);
     });
+  }
+
+  /** F-251-T01: a Stop: the steps no job started go back to the order, the running job's step stays. */
+  stop(queue: number, now = new Date()): void {
+    const was = this.control(queue);
+    this.setControl(queue, 'stopped', now);
+    if (was === 'stopped') return;
+    releaseOpenSteps(this.db, this.current(queue), RELEASED_NOTE, now, this.grants.running(queue)?.step);
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -962,17 +962,17 @@ export class QueueStore {
     for (const other of this.batches().keys()) {
       if (other === queue) continue;
       const cur = this.current(other)!;
-      // A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free.
+      // A stopped queue holds only its open steps; its skips are free, and so is a step a Stop released (F-251-T01).
       const stopped = this.control(other) === 'stopped';
       const hold = (step: string) => {
         taken.add(step);
         if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
       };
-      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) hold(s.step);
+      const skips = (s: QueueBatchStep) => s.state === 'skipped' && s.note !== RELEASED_NOTE && !stopped;
+      for (const s of cur.steps) if (s.state === 'open' || skips(s)) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
-      if (cur.batch > 1 && !stopped)
-        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') hold(s.step);
+      if (cur.batch > 1) for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (skips(s)) hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a

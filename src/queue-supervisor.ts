@@ -672,7 +672,7 @@ export class QueueSupervisor {
       this.askAgain.add(queue);
       this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
-    else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
+    else if (action === 'stop') this.store.stop(queue, now);
     else if (action === 'remove') this.store.remove(queue, now);
     else throw new Error('A queue takes pause, stop, resume or remove.');
   }

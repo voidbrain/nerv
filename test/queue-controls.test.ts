@@ -217,7 +217,7 @@ describe('F-251-T01 Stop releases the unstarted batch steps', () => {
   it('Stop frees the steps no job started; the running job step stays and Resume never runs a freed one', () => {
     const { q, supervisor } = build();
     q.freeze(1, ids, AT);
-    Object.assign(q.grants, { running: () => ({ queue: 1, step: ids[0] }) });
+    q.grants.claimJob({ queue: 1, batch: 1, step: ids[0]!, runner: 'claude', model: 'default', round: 1 });
     supervisor.setControl(1, 'stop');
     assert.deepEqual(
       q.current(1)!.steps.map((s) => s.state),
@@ -226,8 +226,18 @@ describe('F-251-T01 Stop releases the unstarted batch steps', () => {
     assert.deepEqual([...q.heldSteps(nodes, AT).taken], [ids[0]!], 'only the stopped job step is held');
     q.freeze(2, [ids[1]!, ids[2]!], AT);
     supervisor.setControl(1, 'resume');
-    assert.deepEqual([...q.heldSteps(nodes, AT, { queue: 2 }).taken].sort(), ids.slice(0, 1), 'free again after Resume');
-    assert.deepEqual(q.current(1)!.steps.filter((s) => s.state === 'open').map((s) => s.step), [ids[0]]);
+    assert.deepEqual(
+      [...q.heldSteps(nodes, AT, { queue: 2 }).taken].sort(),
+      ids.slice(0, 1),
+      'free again after Resume',
+    );
+    assert.deepEqual(
+      q
+        .current(1)!
+        .steps.filter((s) => s.state === 'open')
+        .map((s) => s.step),
+      [ids[0]],
+    );
   });
 
   it('Pause keeps every step of the batch', () => {
