@@ -1,16 +1,51 @@
 /**
  * B-368-T04: an agent outside NERV (a coordinator subagent, a session on another machine) registers itself with
- * `nerv agent start --step REPO:ID --what WORDS [--pr N]`, keeps the claim alive with `nerv agent beat` and ends it with
- * `nerv agent end`. The coding jobs list shows it read-only (no output, no stop) while it runs; a claim with no
- * heartbeat for 30 minutes ends on its own, read at the time of the list, so a crashed agent needs no cleanup job.
+ * `nerv agent start`, keeps its record alive with `nerv agent beat` and ends it with `nerv agent end`. The coding jobs
+ * list shows it read-only (no output, no stop) while it runs.
+ * F-276-T01: an agent has a name, a step or both. Each start is a record of its own, kept 30 days after its end
+ * (src/retention.ts). One with no beat for 30 minutes is lost: nothing is written, whoever reads it sees the last beat.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { hideSecrets } from './chat-secrets.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
+import { formatDate } from './dates.ts';
+import { stepName } from './running-agents.ts';
+import { transaction } from './sqlite-transaction.ts';
 
-/** A claim with no heartbeat for this long is over. */
+/** An agent with no beat for this long is not heard from any more. */
 export const OUTSIDE_AGENT_STALE_MS = 30 * 60_000;
 
+export const AGENT_RESULTS = ['finished', 'failed', 'stopped'] as const;
+export type AgentResult = (typeof AGENT_RESULTS)[number];
+
+export interface OutsideAgentRun {
+  id: number;
+  /** Empty for one that gave only its step. */
+  name: string;
+  step: string | null;
+  what: string;
+  pr: number | null;
+  since: string;
+  /** Its last sign of life. */
+  heard: string;
+  /** Null while it runs, and for a lost one: nobody knows when that ended. */
+  ended: string | null;
+  /** What the agent said at its end; `next`: the same name started its next work; `lost`: its beat stopped. */
+  how: 'running' | 'lost' | 'next' | AgentResult;
+}
+
+/** Which agent speaks: its name, or its step for one without a name; both when it gave both. */
+export type OutsideAgentKey = string | { name?: string | null; step?: string | null };
+
 const STEP = /^[a-z0-9][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9.-]*$/;
+const COLUMNS = 'id, name, step, what, pr, since, beat AS heard, ended, how';
+
+/** Text from outside: one line without control characters, its secrets hidden before it is cut. */
+const said = (text: string, max: number) =>
+  hideSecrets(text.replace(/[\s\p{C}]+/gu, ' ').trim())
+    .slice(0, max)
+    .trim();
+const nameOf = (name: string | null | undefined) => said(name ?? '', 60);
 
 export class OutsideAgents {
   private readonly db: DatabaseSync;
@@ -18,51 +53,77 @@ export class OutsideAgents {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(
-      'CREATE TABLE IF NOT EXISTS outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, ' +
-        'since TEXT NOT NULL, beat TEXT NOT NULL);',
+      "CREATE TABLE IF NOT EXISTS outside_agent_runs(id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', step TEXT, " +
+        'what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL, ended TEXT, how TEXT);',
     );
+    // The table of B-368-T04 held one row a step: its claims go on here.
+    const older = () => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='outside_agents'").get();
+    if (older())
+      transaction(db, () => {
+        if (!older()) return;
+        db.exec(
+          'INSERT INTO outside_agent_runs(step, what, pr, since, beat) SELECT step, what, pr, since, beat FROM outside_agents ORDER BY since;' +
+            'DROP TABLE outside_agents;',
+        );
+      });
   }
 
-  /** Registers the claim on a step (or restarts it: `since` and the heartbeat move to now). */
-  start(step: string, what: string, pr: number | null, now = new Date(), runner = 'external'): void {
-    if (!STEP.test(step)) throw new Error('--step is REPO:ID: the repository, a colon, then the step.');
+  /** Registers what an agent does now. A name that runs already has gone on to this: its work before ends here. */
+  start(step: string | null, what: string, pr: number | null, now = new Date(), name: string | null = null): void {
+    const who = nameOf(name);
+    if (step === null && !who) throw new Error('Say who works: --name NAME, --step REPO:ID or both.');
+    if (step !== null && !STEP.test(step))
+      throw new Error('--step is REPO:ID: the repository, a colon, then the step.');
     if (pr !== null && !(Number.isInteger(pr) && pr > 0)) throw new Error('--pr is a PR number.');
-    // A newline would forge lines in what the list shows.
-    const words = what.replace(/\s+/g, ' ').trim().slice(0, 200);
+    const words = said(what, 200);
     if (!words) throw new Error('--what says in words what the agent is doing.');
     const t = now.toISOString();
+    transaction(this.db, () => {
+      const before = this.open(who ? { name: who } : { step });
+      if (before && alive(before, now)) {
+        if (!who)
+          throw new Error(`An agent without a name already runs on ${step}: give this one a --name, or end that one.`);
+        this.close(before.id, 'next', t);
+      }
+      this.db
+        .prepare('INSERT INTO outside_agent_runs(name, step, what, pr, since, beat) VALUES(?, ?, ?, ?, ?, ?)')
+        .run(who, step, words, pr, t, t);
+    });
+  }
+
+  /** The agent is still working. */
+  beat(key: OutsideAgentKey, now = new Date()): void {
     this.db
-      .prepare('INSERT OR REPLACE INTO outside_agents(step, runner, what, pr, since, beat) VALUES(?, ?, ?, ?, ?, ?)')
-      .run(step, runner, words, pr, t, t);
+      .prepare('UPDATE outside_agent_runs SET beat = ? WHERE id = ?')
+      .run(now.toISOString(), this.openOrThrow(key).id);
   }
 
-  /** The agent is still working on the step. */
-  beat(step: string, now = new Date()): void {
-    const r = this.db.prepare('UPDATE outside_agents SET beat = ? WHERE step = ?').run(now.toISOString(), step);
-    if (!r.changes) throw new Error(`${step} has no running claim: start it with nerv agent start.`);
+  end(key: OutsideAgentKey, how: AgentResult = 'finished', now = new Date()): void {
+    this.close(this.openOrThrow(key).id, how, now.toISOString());
   }
 
-  end(step: string): void {
-    this.db.prepare('DELETE FROM outside_agents WHERE step = ?').run(step);
-  }
-
-  /** The claims still alive at `now`, oldest first, as read-only running jobs of the coding jobs list. */
-  running(now = new Date()): CodingJobSummary[] {
+  /** The records that ended or were last heard from after `from`, oldest first, each as it reads at `now`. */
+  history(from: Date, now = new Date()): OutsideAgentRun[] {
     const rows = this.db
-      .prepare('SELECT step, runner, what, pr, since, beat FROM outside_agents ORDER BY since, step')
-      .all() as { step: string; runner: string; what: string; pr: number | null; since: string; beat: string }[];
-    return rows
-      .filter((r) => now.getTime() - Date.parse(r.beat) < OUTSIDE_AGENT_STALE_MS)
+      .prepare(`SELECT ${COLUMNS} FROM outside_agent_runs WHERE COALESCE(ended, beat) >= ? ORDER BY since, id`)
+      .all(from.toISOString()) as unknown as (Omit<OutsideAgentRun, 'how'> & { how: OutsideAgentRun['how'] | null })[];
+    return rows.map((r) => ({ ...r, how: r.how ?? (alive(r, now) ? 'running' : 'lost') }));
+  }
+
+  /** The agents still alive at `now`, oldest first, as read-only running jobs of the coding jobs list. */
+  running(now = new Date()): CodingJobSummary[] {
+    return this.history(new Date(now.getTime() - OUTSIDE_AGENT_STALE_MS), now)
+      .filter((r) => r.how === 'running')
       .map((r) => {
-        const at = r.step.indexOf(':');
-        const jobId = `outside-${r.step.replace(':', '-').replace(/\./g, '-').toLowerCase()}`;
+        const [repoId = '', stepId = null] = r.step?.split(':') ?? [];
+        const jobId = `outside-${r.id}`;
         return {
           jobId,
           worktreeJob: jobId,
-          repoId: r.step.slice(0, at),
-          agent: r.runner,
+          repoId,
+          agent: r.name || 'external',
           model: null,
-          stepId: r.step.slice(at + 1),
+          stepId,
           started: r.since,
           state: 'running' as const,
           external: true as const,
@@ -71,4 +132,45 @@ export class OutsideAgents {
         };
       });
   }
+
+  /** The newest record without an end. A step alone finds only an agent without a name: never somebody else's. */
+  private open(key: OutsideAgentKey): OutsideAgentRun | undefined {
+    const { name, step } = typeof key === 'string' ? { name: null, step: key } : key;
+    return this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM outside_agent_runs WHERE ended IS NULL AND name = ? AND (? IS NULL OR step = ?) ORDER BY id DESC LIMIT 1`,
+      )
+      .get(nameOf(name), step ?? null, step ?? null) as OutsideAgentRun | undefined;
+  }
+
+  private openOrThrow(key: OutsideAgentKey): OutsideAgentRun {
+    const { name, step } = typeof key === 'string' ? { name: null, step: key } : key;
+    if (!nameOf(name) && !step) throw new Error('Say who works: --name NAME, --step REPO:ID or both.');
+    const run = this.open(key);
+    if (run) return run;
+    const who = [nameOf(name), step].filter(Boolean).join(' on ');
+    throw new Error(`No agent ${who} runs: start it with nerv agent start${name ? '' : ', or give its --name'}.`);
+  }
+
+  private close(id: number, how: OutsideAgentRun['how'], at: string): void {
+    this.db.prepare('UPDATE outside_agent_runs SET ended = ?, how = ? WHERE id = ?').run(at, how, id);
+  }
+}
+
+const alive = (r: { heard: string }, now: Date) => now.getTime() - Date.parse(r.heard) < OUTSIDE_AGENT_STALE_MS;
+
+/** One record as `nerv agent list` says it. */
+export function agentRunLine(r: OutsideAgentRun, now = new Date()): string {
+  const when = (iso: string) => {
+    const at = formatDate(iso, 'en', { now });
+    return `${at.short} ${at.time}`;
+  };
+  const how =
+    r.how === 'running'
+      ? 'running'
+      : r.how === 'lost'
+        ? `not heard from since ${when(r.heard)}`
+        : `${r.how === 'next' ? 'went on to its next work' : r.how} ${when(r.ended!)}`;
+  const what = r.what + (r.pr === null ? '' : ` (#${r.pr})`);
+  return [r.name, r.step && stepName(r.step), what, `since ${when(r.since)}`, how].filter(Boolean).join(' · ');
 }

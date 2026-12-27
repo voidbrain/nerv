@@ -1209,6 +1209,7 @@ export class Store {
       transaction(this.db, () => {
         new EvaJobs(this.db);
         this.queues();
+        this.outsideAgents();
         // F-216-T06: after the receipts and queues it reads the older runs from.
         this.codingHistory = new CodingJobHistory(this.db);
         void this.prThreads;
@@ -2142,8 +2143,7 @@ export class Store {
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
   outsideAgents(): OutsideAgents {
-    this.outsideAgentStore ??= new OutsideAgents(this.db);
-    return this.outsideAgentStore;
+    return (this.outsideAgentStore ??= new OutsideAgents(this.db));
   }
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */

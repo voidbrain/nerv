@@ -22,7 +22,7 @@ export const RETENTION = {
   reminderDays: 180,
   inboxDays: 90,
   watchDays: 90,
-  /** Work sent to another base, orchestration runs, coding job detail, ticked list items. */
+  /** Work sent to another base, orchestration runs, coding job detail, agents outside NERV, ticked list items. */
   workDays: 30,
   pantryDays: 365,
   milestoneDays: 365,
@@ -120,6 +120,7 @@ const RULES: readonly { table: string; key: string; days: number; due: string }[
     due: "status IN ('completed','failed','cancelled') AND updated_at < ? AND sortie_id NOT IN (SELECT id FROM sorties WHERE closed IS NULL)",
   },
   { table: 'eva_jobs', key: 'id', days: RETENTION.workDays, due: `ended < ? AND NOT ${HELD_JOB}` },
+  { table: 'outside_agent_runs', key: 'id', days: RETENTION.workDays, due: 'COALESCE(ended, beat) < ?' },
   { table: 'list_items', key: 'id', days: RETENTION.workDays, due: 'updated < ? AND done=1' },
   { table: 'pantry_purchases', key: 'id', days: RETENTION.pantryDays, due: 'purchased_at < ?' },
   {
