@@ -415,7 +415,7 @@ interface Opens {
       display: none;
     }
     .folder {
-      flex: 0 1 240px;
+      flex: 1 1 120px;
       min-width: 0;
     }
     /* It opens no terminal, so it stands apart from the buttons that do. */
