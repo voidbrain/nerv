@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
+import { allowHelper } from '../src/terminal-pty.ts';
 
 const WORK = "console.log('work done'); process.exitCode = Number(process.argv[1] ?? 0)";
 const start = (args: string[], env: Record<string, string>) => {
@@ -143,6 +144,8 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
   // node-pty ships no Linux program and NERV compiles none.
   it('Ctrl-C in a terminal reaches the agent once', { skip: process.platform !== 'darwin' }, () =>
     temp(async (dir) => {
+      // As the terminal host does first: a fresh install has node-pty's helper without the permission to run.
+      allowHelper('node_modules/node-pty');
       const { spawn: terminal } = await import('node-pty');
       const nerv = fake(dir);
       const log = join(dir, 'signals');
