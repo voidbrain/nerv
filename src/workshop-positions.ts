@@ -6,6 +6,7 @@
  * a pin keeps its home position, so leaving Now returns a step to its old place.
  */
 
+import type { LiveIndexGraphView } from './live-index.ts';
 import { queueName } from './queue-runs.ts';
 
 export interface Positions {
@@ -253,16 +254,19 @@ export function positionsAfterPark(positions: Positions, id: string, park: boole
 }
 
 /**
- * B-284: the positions with the done steps taken out of Now (open pins keep their order), or null when no pin is done.
- * Arrange offers it as a draft, so the Coordinator gets one reorder proposal; a pin's place in its area is kept.
+ * B-630: the positions as every view shows them and every save writes them: without the pins whose work is closed (a
+ * whole record's once none of its steps is open). The base stays the file's. The index drops a step some days after it
+ * closed, so a step it does not send is closed when its record was read; what was not read keeps its pin.
  */
-export function positionsWithoutDonePins(
-  positions: Positions,
-  nodes: readonly { id: string; state: string }[],
-): Positions | null {
-  const done = new Set(nodes.filter((n) => n.state === 'done').map((n) => n.id));
-  const now = positions.now.filter((r) => !done.has(r));
-  return now.length === positions.now.length ? null : { ...positions, now };
+export function withOpenPins(view: PositionsView, index: LiveIndexGraphView): PositionsView {
+  if (view.state !== 'ready' || index.state !== 'ready') return view;
+  const unread = new Set(index.unknown.map((u) => u.repo));
+  const stepsOf = new Map(index.graph.records.filter((r) => !unread.has(r.repo)).map((r) => [r.id, r.steps]));
+  const open = new Set(
+    index.graph.nodes.filter((n) => n.state !== 'done').flatMap((n) => [n.id, `${n.repo}:${n.parent}`]),
+  );
+  const closed = (ref: string) => !open.has(ref) && !!stepsOf.get(ref.replace(/-T\d{2}$/, ''));
+  return { ...view, positions: { ...view.positions, now: view.positions.now.filter((r) => !closed(r)) } };
 }
 
 /**

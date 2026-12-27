@@ -221,6 +221,7 @@
       "files": [
         "test/workshop-timeline-scope.browser.mjs",
         "test/timeline-rows.browser.mjs",
+        "test/timeline-order.browser.mjs",
         "test/timeline-providers.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
@@ -248,7 +249,7 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 45
+      "minimumTests": 47
     },
     {
       "id": "browser-workshop-d",
