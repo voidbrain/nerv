@@ -421,3 +421,74 @@ test('F-026: watch polling creates remote cancellation intents; restart interrup
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// B-598-T02: a request for another base needs its real arguments while it waits, and only then. Invented data.
+test('B-598: a remote request keeps its arguments only while it can still be sent', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-outbox-secrets-')),
+    path = join(home, 'db'),
+    secret = 'ghp_inventedINVENTED0123456789ABCD',
+    bare = 'Zebra-7731-invented';
+  let store = new Store(path);
+  try {
+    const rows = () => JSON.stringify(store.db.prepare('SELECT * FROM kaji_outbox').all());
+    const all = () =>
+      (store.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[])
+        .filter(({ name }) => /outbox|events|watch_notices/.test(name))
+        .map(({ name }) => JSON.stringify(store.db.prepare(`SELECT * FROM "${name}"`).all()))
+        .join('\n');
+    const sortie = store.ledger.openSortie('misato', 'Neutral remote job', 'trusted');
+    store.ledger.note(sortie, 'misato.request', { text: 'Open the box over there', conversation: 'cli' });
+    store.ledger.ask(sortie, 'Which password?', 'cli');
+    store.ledger.answer('cli', store.ledger.question('cli')!.sequence, bare);
+    const args = { prompt: `Use ${secret} and ${bare}` };
+    const queue = () => store.queueRemote(sortie, 'NERV-02', 'coding.start_job', args).id;
+    const none = () => {
+      for (const value of [secret, bare]) assert.ok(!all().includes(value), value);
+    };
+
+    // Settled, with the values in what came back; an uncertain one still takes its late definite result.
+    const settled = queue();
+    assert.deepEqual(store.outbox()[0]!.args, args, 'what waits is sent as it was asked');
+    const said = { base: 'Harbor', text: `Could not use ${secret} or ${bare}.` };
+    store.outboxProgress(settled, { outcome: 'approval', approvalId: 'neutral-card' }, said);
+    assert.deepEqual(store.outbox()[0]!.args, args, 'also after a first word from there');
+    assert.equal(store.outboxDone(settled, { outcome: 'uncertain', error: said.text }, said), true);
+    none();
+    assert.equal(store.outboxDone(settled, { outcome: 'grant', result: { note: said.text } }, said), true);
+    assert.match(rows(), /"outcome\\":\\"grant/);
+    none();
+
+    // Cancelled by itself and with its request: never sent again, so nothing of it is kept.
+    store.cancelWorkerOutbox(queue(), 'Not needed any more');
+    none();
+    queue();
+    store.spear(sortie, 'Not needed any more');
+    none();
+    assert.equal(store.outbox().length, 0);
+
+    // A restart loses what NERV knew to be secret, not what waits; settled then, no argument stays.
+    const other = store.ledger.openSortie('owner', 'Neutral second job', 'trusted');
+    const late = store.queueRemote(other, 'NERV-02', 'coding.start_job', args).id;
+    store.close();
+    store = new Store(path);
+    assert.deepEqual(store.outbox()[0]!.args, args);
+    store.outboxDone(late, { outcome: 'grant', result: {} }, { base: 'Harbor', text: 'Done.' });
+    none();
+
+    // One held from before the receipts can still be sent again: it keeps them until the owner decides.
+    const held = store.queueRemote(other, 'NERV-02', 'coding.start_job', args).id;
+    const hold = (state: string) =>
+      store.db
+        .prepare("INSERT OR REPLACE INTO worker_legacy_outbox VALUES(?,?,'Neutral',?)")
+        .run(held, state, new Date().toISOString());
+    hold('pending');
+    store.reconcileWorkerOutbox(held, 'retry', 'Destination trace verified not executed', true);
+    assert.deepEqual(store.outbox()[0]!.args, args);
+    hold('pending');
+    store.reconcileWorkerOutbox(held, 'abandon', 'Prior effects remain unknown; no replay requested');
+    none();
+  } finally {
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
