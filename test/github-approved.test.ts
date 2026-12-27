@@ -9,6 +9,8 @@ import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import * as executors from '../src/executors.ts';
+import { inGithubTurn } from '../src/github-turn.ts';
+import { openPr } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { removeDir, scope } from './fixtures/teardown.ts';
@@ -78,11 +80,14 @@ async function bench(name: string) {
   writeFileSync(
     join(bin, 'gh'),
     `#!/bin/sh
+[ -e '${root}/traps' ] && trap 'exit 0' TERM
 kind=read; case "$*" in *"-X "*|*--approve*) kind=write;; esac
 echo "$kind $*" >> '${root}/calls'
 n=0; while [ -e '${root}/hold-'$kind ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done
+case "$*" in *runs/2/*) while [ -e '${root}/hold-second' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done;; esac
+if [ $kind = write ] && [ -e '${root}/says' ]; then cat '${root}/says' >&2; exit 1; fi
 echo "end $kind" >> '${root}/calls'
-case "$*" in *runs/2/*) if [ -e '${root}/second-fails' ]; then echo 'invented refusal' >&2; exit 1; fi;; esac
+case "$*" in *runs/2/*) if [ -e '${root}/second-fails' ]; then echo 'gh: invented refusal (HTTP 403)' >&2; exit 1; fi;; esac
 case "$*" in "pr view"*) cat '${root}/pr.json';; *"actions/runs?"*) cat '${root}/runs.json';; esac
 `,
   );
@@ -104,12 +109,13 @@ case "$*" in "pr view"*) cat '${root}/pr.json';; *"actions/runs?"*) cat '${root}
     file,
     until,
     go,
-    hold: (kind: 'read' | 'write') => writeFileSync(join(root, `hold-${kind}`), ''),
+    hold: (kind: 'read' | 'write' | 'second') => writeFileSync(join(root, `hold-${kind}`), ''),
     calls: (kind: string) => lines().filter((l) => l.startsWith(`${kind} `)),
     lines,
     close: async () => {
       go('read');
       go('write');
+      go('second');
       appendFileSync(join(root, 'calls'), '');
       await wait(300);
       await own.close();
@@ -214,7 +220,7 @@ test('B-436-T12: a second press in another process of NERV during the check send
   const b = await withStore('github-two');
   try {
     b.hold('read');
-    const { approvalId } = b.card(UPDATE);
+    const { sortieId, approvalId } = b.card(UPDATE);
     const one = b.approve(approvalId);
     await b.until(() => b.calls('read').length);
     const other = b.open();
@@ -225,7 +231,14 @@ test('B-436-T12: a second press in another process of NERV during the check send
     b.go('read');
     const answers = [await one, await two];
     assert.equal(answers.filter((a) => a.result !== undefined).length, 1, JSON.stringify(answers));
+    assert.match(String(answers.find((a) => a.result === undefined)?.error), /[Aa]nother process of NERV started it/);
     assert.equal(b.calls('write').length, 1);
+    assert.deepEqual(
+      b.ended(b.store, sortieId).map((e) => e.kind),
+      ['action.done'],
+      'the other one records no failure',
+    );
+    assert.equal(b.store.ledger.sortie(sortieId)?.status, 'done');
   } finally {
     await b.close();
   }
@@ -386,4 +399,115 @@ test('B-436-T12: when one of two runs is refused, the answer says that the other
   } finally {
     await b.close();
   }
+});
+
+test('B-436-T12: a stop while the first of two runs is started again stops the second', { skip }, async () => {
+  const b = await withStore('github-stop-between');
+  try {
+    b.hold('write');
+    const { sortieId, approvalId } = b.card(RERUN);
+    const answer = b.approve(approvalId);
+    await b.until(() => b.calls('write').length);
+    b.store.spear(sortieId, 'no more');
+    b.go('write');
+    assert.match(String((await answer).error), /1 of 2 .*stopped/);
+    assert.equal(b.calls('write').length, 1);
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-436-T12: a gh that ends well after its limit was cut off all the same', { skip }, async () => {
+  const b = await withStore('github-traps');
+  const { runMs } = executors.GITHUB_LIMITS;
+  try {
+    executors.GITHUB_LIMITS.runMs = 1500;
+    writeFileSync(join(b.root, 'traps'), '');
+    for (const [tool, args] of [
+      [UPDATE, PR],
+      ['coding.approve_pr', { jobId: 'job-1' }],
+    ] as const) {
+      b.hold('write');
+      const out = await b.approve(b.card(tool, args).approvalId);
+      assert.match(String(out.error), /outcome unknown/, tool);
+      b.go('write');
+    }
+  } finally {
+    executors.GITHUB_LIMITS.runMs = runMs;
+    await b.close();
+  }
+});
+
+test('B-436-T12: a refusal of GitHub is known; a lost connection while it is sent is not', { skip }, async () => {
+  const b = await withStore('github-lost');
+  try {
+    for (const [says, unknown] of [
+      ['gh: Forbidden (HTTP 403)', undefined],
+      ['GraphQL: Can not approve your own pull request (addPullRequestReview)', undefined],
+      ['gh: Bad Gateway (HTTP 502)', true],
+      ['non-200 OK status code: 502 Bad Gateway', true],
+      ['Put "https://api.example.invalid/x": read tcp: connection reset by peer', true],
+      ['unexpected EOF', true],
+    ] as const) {
+      writeFileSync(join(b.root, 'says'), says);
+      const out = (await b.approve(b.card(UPDATE).approvalId)) as { error?: string; unknown?: boolean };
+      assert.equal(out.unknown, unknown, says);
+      assert.ok(out.error);
+    }
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-436-T12: a second run cut off says that the first was started', { skip }, async () => {
+  const b = await withStore('github-part-cut');
+  const { runMs } = executors.GITHUB_LIMITS;
+  try {
+    executors.GITHUB_LIMITS.runMs = 2500;
+    b.hold('second');
+    const out = (await b.approve(b.card(RERUN).approvalId)) as { error?: string; unknown?: boolean };
+    assert.match(String(out.error), /1 of 2 .*outcome unknown/);
+    assert.equal(out.unknown, true);
+  } finally {
+    executors.GITHUB_LIMITS.runMs = runMs;
+    await b.close();
+  }
+});
+
+test('B-436-T12: nothing starts when its time is already over', async () => {
+  const asked: string[] = [];
+  const line = {
+    wait: () => {},
+    leave: () => (asked.push('leave'), true),
+    holds: () => true,
+    late: () => {},
+  };
+  const over = inGithubTurn(
+    'sample#7',
+    line,
+    async (turn) => {
+      await wait(80);
+      turn.start();
+    },
+    { waitMs: 1000, runMs: 30 },
+  );
+  await assert.rejects(over, /^Error: Not started/);
+  assert.deepEqual(asked, [], 'its approval is not used');
+});
+
+test('B-436-T12: a push that another process started is not told as one that was stopped', async () => {
+  const { StartedElsewhere } = (await import('../src/action-line.ts')) as typeof import('../src/action-line.ts');
+  const line = {
+    wait: () => {},
+    leave: () => {
+      throw new StartedElsewhere('coding.push_pr');
+    },
+    holds: () => true,
+    late: () => {},
+  };
+  const request = { worktreePath: '/invented' } as unknown as Parameters<typeof openPr<'coding.push_pr', unknown>>[1];
+  await assert.rejects(
+    Promise.resolve(openPr('coding.push_pr', request, undefined, line, () => 'opened')),
+    StartedElsewhere,
+  );
 });
