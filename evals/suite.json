@@ -549,7 +549,8 @@
       "id": "browser-workshop-v",
       "files": [
         "test/workshop-river-returns.browser.mjs",
-        "test/compare-window.browser.mjs"
+        "test/compare-window.browser.mjs",
+        "test/file-upload.browser.mjs"
       ],
       "families": [
         "workshop-graph",
