@@ -191,6 +191,7 @@ export const communicationGraph = [
       'terminal.openForget',
       'terminal.layout',
       'terminal.saveLayout',
+      'terminal.forgetUnpaired',
       'terminal.usedCommands',
       'terminal.useCommand',
       'misato.note',

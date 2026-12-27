@@ -91,6 +91,13 @@ export function saveTerminalLayout(db: DatabaseSync, device: string, windows: re
     ).run(device, JSON.stringify(windows), new Date().toISOString());
 }
 
+/** F-174-T68: deletes the layouts of devices that are no longer paired; the dashboard's stays. */
+export function forgetUnpairedLayouts(db: DatabaseSync, paired: readonly string[]): void {
+  db.prepare(
+    `DELETE FROM terminal_layouts WHERE device <> 'dashboard' AND device NOT IN (SELECT value FROM json_each(?))`,
+  ).run(JSON.stringify(paired));
+}
+
 export const usedCommands = (db: DatabaseSync): string[] =>
   db
     .prepare('SELECT line FROM terminal_commands ORDER BY line')
