@@ -71,7 +71,7 @@ const closed = (parts: string[]): boolean => parts.some((n) => n.startsWith('.')
 const CODE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kts?|swift|c|cc|cpp|h|hpp|cs|php|scala|dart|vue|svelte|html|s?css)$/;
 /** Files and folders that git and tools keep sign-ins and keys in, a copy or a variant of one too (.npmrc-ci). */
 const SIGN_INS = [
-  /^\.(?:npmrc|netrc|git-credentials|pypirc|pgpass|htpasswd)(?:[^a-z0-9].*)?$/,
+  /^\.(?:npmrc|netrc|git-credentials|pypirc|pgpass|htpasswd|vault-token|dockercfg|my\.cnf)(?:[^a-z0-9].*)?$/,
   /^\.(?:aws|ssh|gnupg|kube)(?:[.~ ].*)?$/,
   /^\.env|\.tfstate|\.git$/,
 ];

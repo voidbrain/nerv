@@ -1,5 +1,13 @@
 import { computed, DOCUMENT, effect, inject, Service, signal } from '@angular/core';
-import { isAccent, palette, themeChoice, tokenStyle, type Mode, type ThemeSetting } from '../../src/dashboard-theme.ts';
+import {
+  isAccent,
+  palette,
+  themeChoice,
+  tokenStyle,
+  type Accent,
+  type Mode,
+  type ThemeSetting,
+} from '../../src/dashboard-theme.ts';
 import { BaseSwitch } from './base-switch.ts';
 
 /**
@@ -27,6 +35,10 @@ export class ThemeService {
     const mode = this.choice().mode;
     return mode !== 'auto' ? mode : this.deviceDark() ? 'dark' : 'light';
   });
+  /** F-163-T07: another base's colour, in the theme and mode this page has. */
+  colourOf(accent: Accent): string {
+    return palette({ ...this.choice(), mode: this.mode(), accent })['accent']!;
+  }
   readonly tokens = computed(() => tokenStyle({ ...this.choice(), mode: this.mode() }));
   readonly crt = signal(this.stored(CRT) === 'on');
 

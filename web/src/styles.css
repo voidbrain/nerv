@@ -119,6 +119,10 @@ nerv-away-panel {
   --bx-log-bg: transparent;
   --bx-log-border: transparent;
 }
+/* A step tile of the Workshop's treemap has the colour of its switch, as the boxes above it. */
+.wg-tile {
+  --bx-sc-fill: color-mix(in srgb, var(--wg-tm-colour) 38%, var(--panel));
+}
 .wg-filters bx-combobox {
   --bx-control-border: transparent;
 }

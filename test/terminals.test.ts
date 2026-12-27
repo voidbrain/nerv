@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { WebSocket } from 'ws';
+import { DEVICE_IDLE_MS, DeviceBook } from '../src/device-book.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
@@ -29,6 +30,7 @@ import {
   type HostEvent,
   type HostRequest,
 } from '../src/terminals.ts';
+import { setup } from './fixtures/watch-runtime.ts';
 
 /** What the routes used here answer; each test reads the fields its route has. */
 interface Answer {
@@ -697,6 +699,37 @@ test('F-174-T13: a layout that arrives while its device is removed is not kept',
   assert.deepEqual(b.store.db.prepare('SELECT device FROM terminal_layouts').all(), []);
 });
 
+test('F-174-T68: at its start the base deletes the layouts of devices no longer paired', async (t) => {
+  const { runtime, close } = await setup([], { triggers: [] });
+  t.after(() => close());
+  const folder = mkdtempSync(join(tmpdir(), 'nerv-devices-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const deviceFile = join(folder, 'devices.json');
+  const now = Date.now();
+  let clock = now - DEVICE_IDLE_MS;
+  const book = new DeviceBook(() => TOKEN, deviceFile, { now: () => clock });
+  const lapsed = book.pair('Old phone')!.id;
+  // Not yet lapsed when the other pairs, so the file names both.
+  clock = now - 1000;
+  const paired = book.pair('Phone')!.id;
+  for (const device of [lapsed, paired, 'dashboard']) await runtime.saveTerminalLayout(device, [LEFT]);
+  const kept = async () => {
+    const devices = [];
+    for (const device of [lapsed, paired, 'dashboard'])
+      if ((await runtime.terminalLayout(device)).length) devices.push(device);
+    return devices;
+  };
+
+  // The phone apps' own listener knows no paired devices.
+  makeServer(runtime, TOKEN, { tls: {} as never, native: {} as never });
+  assert.deepEqual(await kept(), [lapsed, paired, 'dashboard']);
+  makeServer(runtime, TOKEN, { deviceFile });
+  assert.deepEqual(await kept(), [paired, 'dashboard']);
+  // A new admin token ends every device.
+  makeServer(runtime, 'n'.repeat(32), { deviceFile });
+  assert.deepEqual(await kept(), ['dashboard']);
+});
+
 test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
   const b = await base(t);
   const outside = [
@@ -758,6 +791,27 @@ test('F-174-T18: the Database window keeps its place and the database that was o
     { ...open, sql: 'x' },
   ])
     assert.equal(await put(odd), 400, JSON.stringify(odd));
+});
+
+test('F-174-T31: minimized, maximized and the folder of a Files window come back with the layout', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = {
+    id: '00000000-0000-4000-8000-000000000011',
+    folder: 'project:relay',
+    show: 'files',
+    path: 'src',
+    ...at,
+  };
+  const windows = [
+    { ...files, state: 'minimized' },
+    { ...LEFT, state: 'maximized' },
+  ];
+  const put = async (...sent: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows: sent })).status;
+  assert.equal(await put(...windows), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows);
+  assert.equal(await put({ ...LEFT, state: 'gone' }), 400);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows, 'a refused one changes nothing');
 });
 
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {

@@ -1,6 +1,5 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { BxAlert, BxButton } from '@voidbrain/bricks/components';
-import { palette, type Accent } from '../../src/dashboard-theme.ts';
 import { BaseSwitch, type BaseOffer as Offer } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -26,7 +25,7 @@ import { UpdateWatch } from './update-watch.ts';
                 aria-hidden="true"
                 data-testid="base-offer-mark"
                 [attr.data-base]="b.id"
-                [style.--mark]="colour(b.accent)"
+                [style.--mark]="theme.colourOf(b.accent)"
               ></span>
             }
             <span data-testid="base-offer-text">{{ text(o.off, u.baseId) }}</span>
@@ -59,7 +58,7 @@ export class BaseOffer {
   protected readonly offer = signal<Offer | null>(null);
   private readonly session = inject(Session);
   protected readonly bases = inject(BaseSwitch);
-  private readonly theme = inject(ThemeService);
+  protected readonly theme = inject(ThemeService);
   /** F-267-T03: a base that is off for its own update is not offered another: the update banner says it comes back. */
   protected readonly updates = inject(UpdateWatch);
 
@@ -73,11 +72,6 @@ export class BaseOffer {
         .catch(() => undefined);
     });
     void this.bases.offer().then((o) => this.offer.set(o));
-  }
-
-  /** A base's colour in the theme and mode this page has. */
-  protected colour(accent: Accent): string {
-    return palette({ ...this.theme.choice(), mode: this.theme.mode(), accent })['accent']!;
   }
 
   protected text(off: string, up: string): string {

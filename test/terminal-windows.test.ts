@@ -1,7 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readWindows } from '../src/terminal-layout.ts';
-import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../src/terminal-windows.ts';
+import {
+  DATABASE_ID,
+  FILES_IDS,
+  TREE_PLACE,
+  besideTree,
+  fileWindowOf,
+  freeCell,
+  onScreen,
+  placeBesideTree,
+  placed,
+  withAway,
+} from '../src/terminal-windows.ts';
 
 const at = (id: string, x: number, y: number, width: number, height: number) => ({
   id,
@@ -79,4 +90,37 @@ test('F-174-T13: a window opens beside the tree, which stays where the owner put
     height: 0.5,
   });
   assert.equal(placeBesideTree([dragged, at('s', 0.25, 0, 0.3, 0.3)], 'tree'), undefined, 'too small to share');
+});
+
+test('F-174-T31: the base keeps which windows are minimized, the maximized one and the folder of each Files window', () => {
+  const files = (i: number) => ({ ...at(FILES_IDS[i]!, 0, 0, 0.5, 1), show: 'files' as const });
+  const kept = [
+    { ...at(ID, 0, 0, 1, 1), state: 'maximized' as const },
+    { ...files(0), folder: 'files', state: 'minimized' as const },
+    { ...files(1), folder: 'project:relay', path: 'src/list', state: 'minimized' as const },
+    { ...files(2), folder: 'desktop' },
+  ];
+  assert.deepEqual(readWindows(kept), kept);
+  assert.equal(readWindows([{ ...kept[0], state: 'gone' }]), undefined);
+  assert.equal(readWindows([{ ...kept[0], state: undefined }]), undefined);
+  assert.equal(readWindows([kept[0], { ...kept[3], state: 'maximized' }]), undefined, 'one fills the area');
+  const eight = FILES_IDS.map((_, i) => files(i));
+  assert.equal(eight.length, 8);
+  assert.deepEqual(readWindows(eight), eight);
+  assert.equal(readWindows([...eight, { ...files(0), id: ID }]), undefined, 'at most eight Files windows');
+});
+
+test('F-174-T31: each Files window has a file window of its own, and the first pair keeps its old ids', () => {
+  assert.equal(FILES_IDS[0], '00000000-0000-4000-8000-000000000001');
+  assert.equal(fileWindowOf(FILES_IDS[0]!), '00000000-0000-4000-8000-000000000002');
+  const all = [...FILES_IDS, ...FILES_IDS.map(fileWindowOf), DATABASE_ID];
+  assert.equal(new Set(all).size, 17);
+});
+
+test('F-174-T31: a minimized window takes no room from a new one, and keeps its own place', () => {
+  const [a, b] = [{ ...at('a', 0, 0, 1, 1), state: 'minimized' as const }, at('b', 0, 0, 0.5, 1)];
+  assert.deepEqual(onScreen([a, b]), [b]);
+  const moved = { ...b, width: 0.25 };
+  const added = at('c', 0.5, 0, 0.5, 1);
+  assert.deepEqual(withAway([a, b], [moved, added]), [a, moved, added], 'in the order they had');
 });

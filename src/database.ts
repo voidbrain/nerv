@@ -237,8 +237,12 @@ function rowsOf(db: DatabaseSync, { table, offset, sort, down }: Asked): QueryRe
   return resultOf(db.prepare(`SELECT * FROM ${quoted(table!)} ${order} LIMIT -1 OFFSET ?`), PAGE_ROWS, offset!);
 }
 
-/** What may stand after the one statement. */
-const NOTHING = /^(?:[\s;]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))*$/;
+/** Whether only spaces, semicolons and comments follow the one statement. Piece by piece, so no text is read twice. */
+function nothingIn(rest: string): boolean {
+  const piece = /[\s;]+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y;
+  while (piece.lastIndex < rest.length) if (!piece.test(rest)) return false;
+  return true;
+}
 function answerOf(db: DatabaseSync, sql: string): QueryResult {
   let statement: StatementSync;
   try {
@@ -247,7 +251,7 @@ function answerOf(db: DatabaseSync, sql: string): QueryResult {
     throw mistake(e);
   }
   // SQLite reads the first statement and drops the rest without a word.
-  if (!NOTHING.test(sql.slice(statement.sourceSQL.length))) throw new DatabaseRefused('several');
+  if (!nothingIn(sql.slice(statement.sourceSQL.length))) throw new DatabaseRefused('several');
   try {
     return resultOf(statement, MAX_ROWS);
   } catch (e) {
