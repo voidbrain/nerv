@@ -10,6 +10,7 @@ import { WebSocket } from 'ws';
 import { DEVICE_IDLE_MS, DeviceBook } from '../src/device-book.ts';
 import { filesApart } from '../src/files.ts';
 import { makeServer } from '../src/server.ts';
+import { validateParams } from '../src/rpc.ts';
 import { Store } from '../src/store.ts';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
@@ -1318,6 +1319,57 @@ async function withFiles(t: TestContext) {
     mkdirSync(join(home, at), { recursive: true });
   return b;
 }
+
+test(
+  'F-174-T66: a deep folder is recorded, a path over the limit is refused in true words, capitals do not matter',
+  noTerminal,
+  async (t) => {
+    let found = '';
+    const saved: string[] = [];
+    const b = await base(t, {
+      folders: () => [
+        { id: 'home', label: '~', path: '/h' },
+        { id: 'relay', label: 'relay', path: '/h/Code/Relay', readOnly: true },
+      ],
+      find: async () => found,
+      // What each record passes on its way to the process that keeps it.
+      record: {
+        open: async (x) => {
+          validateParams('terminal.opened', { ...x });
+          return 'sortie';
+        },
+        close: async () => {},
+      },
+      open: {
+        list: async () => [],
+        save: async (x) => {
+          validateParams('terminal.openSave', { ...x });
+          saved.push(x.label);
+        },
+        forget: async () => {},
+      },
+    });
+    const open = async (path: string) => {
+      found = path;
+      return b.call('POST', '/api/terminals', b.session, { folder: 'home', within: 'x' });
+    };
+    const deep = '/h' + '/a folder with an ordinary long name'.repeat(8);
+    assert.equal((await open(deep)).status, 201);
+    assert.equal(saved[0]!.length, 200);
+    assert.match(saved[0]!, /^~\/a folder with .+….+ long name$/);
+    assert.equal((await open('/h/' + 'a'.repeat(997))).status, 201, 'the longest path');
+    const before = b.host.asked.length;
+    const long = await open('/h/' + 'a'.repeat(998));
+    assert.deepEqual(
+      [long.status, long.body.error],
+      [400, "This folder's path is longer than 1000 characters: no terminal opens there."],
+    );
+    assert.equal(b.host.asked.length, before);
+    assert.equal((await open('/h/code/relay/Src')).status, 201);
+    const last = (await b.call('GET', '/api/terminals', b.session)).body.terminals.at(-1)!;
+    assert.deepEqual([last.folder, last.within, last.label], ['relay', 'Src', 'relay/Src']);
+  },
+);
 
 test('F-174-T66: a terminal opens in any folder the tree may show, inside the guard', noTerminal, async (t) => {
   const b = await withFiles(t);

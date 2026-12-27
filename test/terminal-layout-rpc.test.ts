@@ -17,6 +17,7 @@ test('a layout with every kind of window is kept through the real processes', as
       { id: id(2), folder: 'home', host: 'A host', state: 'minimized', ...place },
       { id: FILES_IDS[0]!, folder: 'relay/lane', show: 'files', path: 'src', ...place },
       { id: fileWindowOf(FILES_IDS[0]!), folder: 'relay/lane', show: 'file', path: 'src/a.ts', ...place },
+      { id: id(3), folder: 'home', within: 'Desktop/parts', ...place },
       { id: DATABASE_ID, folder: 'database', show: 'database', ...place },
     ];
     while (windows.length < MAX_WINDOWS) windows.push({ id: id(windows.length + 10), folder: 'home', ...place });

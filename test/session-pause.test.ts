@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -114,7 +114,12 @@ describe('F-272-T03 pause at the five-hour limit', () => {
       assert.ok(out.notePath.startsWith(home));
       assert.ok(existsSync(out.notePath));
       // Windows keeps no POSIX modes: there the user's own folder guards it.
-      if (process.platform !== 'win32') assert.equal(statSync(out.notePath).mode & 0o077, 0);
+      if (process.platform !== 'win32') {
+        assert.equal(statSync(out.notePath).mode & 0o077, 0);
+        chmodSync(out.notePath, 0o644);
+        pauseSession(input(home, store));
+        assert.equal(statSync(out.notePath).mode & 0o777, 0o600, 'a note that was there is closed again');
+      }
       assert.match(readFileSync(out.notePath, 'utf8'), /job-a/);
     } finally {
       store.close();
