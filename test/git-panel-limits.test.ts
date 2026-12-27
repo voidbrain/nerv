@@ -9,9 +9,11 @@ import {
   gitCommit,
   gitFetch,
   gitPull,
+  gitPush,
   GitRefused,
   gitStatus,
   gitSwitch,
+  gitWorktree,
   type GitFolder,
 } from '../src/git-panel.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
@@ -94,5 +96,94 @@ test('a branch that would bring such a repository into a worktree is not taken',
   await assert.rejects(gitPull(p.folder()), refused('submodules'));
   // In a new folder it is only an empty one.
   await gitFetch(p.folder());
+  assert.equal(p.ran(), '');
+});
+
+test("a project whose own settings hold more than plain ones is refused, with the setting's name", posix, async (t) => {
+  const p = project(t);
+  const more = join(p.root, 'more');
+  writeFileSync(more, `[filter "odd"]\n\tclean = ${p.tool}\n[core]\n\tsshCommand = ${p.tool}\n`);
+  p.put(join(p.lane, '.gitattributes'), '*.txt filter=odd\n');
+  p.put(join(p.lane, 'a.txt'), 'two\n');
+  const head = run(p.lane, 'rev-parse', 'HEAD');
+  for (const [key, name, value] of [
+    ['include.path', 'include.path', more],
+    ['includeIf.onbranch:work.path', 'includeif.….path', more],
+    ['includeIf.onbranch:next.path', 'includeif.….path', more],
+    ['includeIf.gitdir:**/worktrees/lane.path', 'includeif.….path', more],
+    ['core.sshCommand', 'core.sshcommand', p.tool],
+    ['core.fsmonitor', 'core.fsmonitor', p.tool],
+    ['core.worktree', 'core.worktree', p.root],
+    ['credential.https://word:invented@host.invalid.helper', 'credential.….helper', p.tool],
+    ['remote.origin.vcs', 'remote.….vcs', 'odd'],
+    ['remote.origin.uploadpack', 'remote.….uploadpack', p.tool],
+    ['remote.origin.receivepack', 'remote.….receivepack', p.tool],
+    ['url.odd://.pushInsteadOf', 'url.….pushinsteadof', p.root],
+    ['branch.work.mergeOptions', 'branch.….mergeoptions', '--squash'],
+    ['filter.odd.clean', 'filter.….clean', p.tool],
+    ['hook.odd.command', 'hook.….command', p.tool],
+    ['submodule.part.update', 'submodule.….update', `!${p.tool}`],
+    ['gpg.program', 'gpg.program', p.tool],
+    ['alias.remote-odd', 'alias.remote-odd', `!${p.tool}`],
+    ['protocol.ext.allow', 'protocol.….allow', 'always'],
+  ] as const) {
+    p.own(key, value);
+    for (const attempt of [
+      () => gitStatus(p.folder()),
+      () => gitFetch(p.folder()),
+      () => gitPull(p.folder()),
+      () => gitPush(p.folder(), head),
+      () => commitFirst(p.folder()),
+      () => gitBranch(p.folder(), 'next'),
+      () => gitWorktree(p.folder('relay'), 'next'),
+    ])
+      await assert.rejects(attempt(), (e: unknown) => refused('settings')(e) && (e as GitRefused).detail === name, key);
+    run(p.primary, 'config', '--unset-all', key);
+  }
+  assert.equal(p.ran(), '');
+  assert.equal((await gitStatus(p.folder())).branch, 'work');
+});
+
+test('the settings that projects usually have are fine', async (t) => {
+  const p = project(t);
+  for (const [key, value] of [
+    ['user.name', 'Test'],
+    ['user.email', 'test@example.invalid'],
+    ['pull.rebase', 'true'],
+    ['pull.ff', 'only'],
+    ['push.default', 'simple'],
+    ['fetch.prune', 'true'],
+    ['core.autocrlf', 'false'],
+    ['core.symlinks', 'true'],
+    ['merge.conflictStyle', 'diff3'],
+    ['remote.other.url', p.origin],
+    ['remote.other.fetch', '+refs/heads/*:refs/remotes/other/*'],
+    ['branch.work.remote', 'origin'],
+    ['branch.work.merge', 'refs/heads/work'],
+    ['branch.work.description', 'invented'],
+    ['branch.work.vscode-merge-base', 'origin/main'],
+    ['submodule.active', '.'],
+    ['submodule.part.url', p.origin],
+    ['submodule.part.active', 'true'],
+    ['lfs.repositoryformatversion', '0'],
+  ] as const)
+    p.own(key, value);
+  p.put(join(p.lane, 'a.txt'), 'two\n');
+  const s = await commitFirst(p.folder());
+  assert.deepEqual((await gitPush(p.folder(), s.head!)).remote, { ahead: 0, behind: 0 });
+});
+
+test("the owner's own settings that hold for one worktree or branch start no filter and no hook", posix, async (t) => {
+  const p = project(t);
+  const more = join(p.root, 'more');
+  writeFileSync(
+    more,
+    `[filter "odd"]\n\tclean = ${p.tool}\n[hook "odd"]\n\tevent = post-commit\n\tcommand = ${p.tool}\n`,
+  );
+  p.owners('includeIf.gitdir:**/worktrees/lane.path', more);
+  p.put(join(p.lane, '.gitattributes'), 'b.txt filter=odd\n');
+  p.put(join(p.lane, 'b.txt'), 'two\n');
+  await gitStatus(p.folder());
+  await commitFirst(p.folder());
   assert.equal(p.ran(), '');
 });
