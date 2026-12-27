@@ -14,8 +14,7 @@ import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
-import { startSnapshots } from './snapshots.ts';
-import { nightlyPrune } from './retention.ts';
+import { startNightlyStore } from './nightly-store.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -832,35 +831,15 @@ try {
         setInterval(rotate, 3_600_000).unref();
         // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
         void runtime.warmModel('service start');
-        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
-        startSnapshots(
+        // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers,
+        // and F-137-T03: what is past its limit goes.
+        startNightlyStore({
           home,
-          () => databasePath(home),
-          () => live().timeZone,
-          undefined,
-          undefined,
-          () => live().backup,
-          // F-062-T06: copies to peers go over the Kaji line once it is up; before that they wait.
-          (peer, date, copy) =>
-            kaji
-              ? kaji.sendBackup(peer, date, copy)
-              : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
-          undefined,
-          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
-          (message, level) =>
-            void runtime
-              .notice(message, { level })
-              .catch((error) =>
-                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
-              ),
-          undefined,
-          // F-137-T03: what is past its limit goes once the night's snapshot is there.
-          (date, stopped) =>
-            nightlyPrune(databasePath(home), home, date, {
-              stopped,
-              notice: (message) => runtime.notice(message, { inboxOnly: true }),
-            }),
-        );
+          path: () => databasePath(home),
+          settings: live,
+          kaji: () => kaji,
+          notice: (message, options) => runtime.notice(message, options),
+        });
         runtime.startInstrumentality(() => {
           const c = live();
           return { ...(c.instrumentality ? { mode: c.instrumentality } : {}), timeZone: c.timeZone };
