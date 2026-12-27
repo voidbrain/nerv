@@ -143,6 +143,7 @@ export async function runCodingJobSteps(
     onOutput?: (chunk: string) => void;
     onMessage?: (message: unknown) => void;
     route?: CodingRoute;
+    dataDir?: string;
   } = {},
 ): Promise<CodingJobResult> {
   const plan = store.find(jobId);

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { gitCommandEnv } from './coding-job.ts';
+import { besideJobsGitEnv } from './coding-job.ts';
 import { runRemoteGitSync } from './remote-git.ts';
 
 /**
@@ -126,7 +126,7 @@ const gitOut = (repo: string, args: string[], input?: Buffer) =>
   execFileSync('git', [...GIT_GUARD, '-C', repo, ...args], {
     stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'],
     maxBuffer: MAX,
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(repo),
     ...(input ? { input } : {}),
   });
 
@@ -154,7 +154,7 @@ export function landedFile(
   try {
     const rawHead = runRemoteGitSync([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
       maxBuffer: MAX,
-      env: gitCommandEnv(),
+      env: besideJobsGitEnv(repo),
       timeoutMs,
       encoding: 'utf8',
     });
@@ -195,7 +195,7 @@ export function readKnownPackages(
     // Owner 2026-12-14: "fetch first". A fetch that fails or times out counts nothing: the owner decides.
     try {
       runRemoteGitSync([...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(r.localPath),
         timeoutMs,
       });
     } catch {

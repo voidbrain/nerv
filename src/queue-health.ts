@@ -20,7 +20,9 @@ export type RunFailureCause =
   | 'use-limit'
   | 'day-credit'
   /** B-614: a job stopped at its usage limit could not go on after the reset. */
-  | 'not-resumed';
+  | 'not-resumed'
+  /** F-239-T02: the owner has not said yet which Git settings of the repository stay after a stop. */
+  | 'git-settings';
 export interface Words {
   en: string;
   it: string;
@@ -191,6 +193,17 @@ function texts(
           fix: 'Quello che ha fatto è sul suo branch e nella sua cartella. Guardalo nella pagina del lavoro, poi premi Metti in pausa e poi Riprendi sulla coda nel River: il passo parte in una nuova sessione.',
         },
       };
+    case 'git-settings':
+      return {
+        en: {
+          reason: 'NERV waits for your answer about the Git settings of the repository.',
+          fix: 'Answer at the top of any page: the step then starts again by itself.',
+        },
+        it: {
+          reason: 'NERV aspetta la tua risposta sulle impostazioni Git del repository.',
+          fix: 'Rispondi in cima a una pagina qualsiasi: poi il passo riparte da solo.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -248,8 +261,9 @@ export function afterRunFailure(
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
     case 'use-limit':
       return { do: 'skip' };
-    // F-268-T05: the supervisor asks first whether the credit is there.
+    // F-268-T05: the supervisor asks first whether the credit is there. F-239-T02: the start is held until the answer.
     case 'day-credit':
+    case 'git-settings':
       return { do: 'retry', freshSession: true };
     case 'crash':
     case 'timeout':

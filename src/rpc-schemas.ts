@@ -1,6 +1,7 @@
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { ownerUseSchemas } from './rpc-schemas-owner.ts';
+import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
 
 const history = {
@@ -1302,6 +1303,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   ...ownerUseSchemas,
+  ...gitSchemas,
   // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
   'terminal.unknown': {
     type: 'object',

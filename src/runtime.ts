@@ -3,6 +3,7 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
@@ -118,6 +119,7 @@ import {
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
 import type { InboxAnswerResult } from './inbox-surfaces.ts';
+import { DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import {
   listQuickCommands,
@@ -877,6 +879,8 @@ export class Runtime implements StoreApi {
   async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
     await this.nervous.call('terminal.unknown', { ...info });
   }
+  /** F-239-T02: the questions about repositories' Git settings; the process that runs the jobs holds them. */
+  readonly gitSettings: GitSettingsApi = gitSettingsOver((method, params) => this.nervous.call(method, params));
   /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
   openTerminals(): Promise<OpenTerminalRecord[]> {
     return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;
@@ -2379,6 +2383,7 @@ export class Runtime implements StoreApi {
         : {}),
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
+      jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message, level) => this.notice(message, { level }),

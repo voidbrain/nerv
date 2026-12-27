@@ -47,10 +47,11 @@ import { validateVapidSubject } from './push.ts';
 import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { validateQuickCommands, type QuickCommand } from './quick-commands.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
+import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue-limits.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
-export interface Config {
+export interface Config extends QueueLimits {
   port: number;
   language: 'it' | 'en';
   timeZone: string;
@@ -103,10 +104,6 @@ export interface Config {
   alerts?: AlertsConfig;
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
-  /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
-  queueOpenPrLimit?: number;
-  /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
-  queueWaitingChecksLimit?: number;
   /**
    * F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true). False stops only this:
    * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
@@ -144,6 +141,7 @@ const SETTINGS: Record<keyof Config, true> = {
   push: true,
   kaji: true,
   codingRepos: true,
+  ...QUEUE_LIMIT_KEYS,
   codingPackages: true,
   codingContextWindows: true,
   apiCredit: true,
@@ -166,8 +164,6 @@ const SETTINGS: Record<keyof Config, true> = {
   channelFreshSeconds: true,
   alerts: true,
   quickCommands: true,
-  queueOpenPrLimit: true,
-  queueWaitingChecksLimit: true,
   autoLand: true,
   queueRunner: true,
 };
@@ -275,18 +271,7 @@ export function readConfig(home: string): Config {
   if ('alerts' in raw) config.alerts = validateAlertsConfig(raw.alerts);
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
-  if ('queueOpenPrLimit' in raw) {
-    const limit = (raw as Record<string, unknown>).queueOpenPrLimit;
-    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000)
-      throw new Error('The open PR limit is a whole number from 1 to 1000.');
-    config.queueOpenPrLimit = limit;
-  }
-  if ('queueWaitingChecksLimit' in raw) {
-    const limit = (raw as Record<string, unknown>).queueWaitingChecksLimit;
-    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > 1000)
-      throw new Error('The waiting checks limit is a whole number from 0 (off) to 1000.');
-    config.queueWaitingChecksLimit = limit;
-  }
+  Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
   if ('autoLand' in raw) {
     if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
     config.autoLand = raw.autoLand;

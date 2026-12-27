@@ -517,7 +517,7 @@ export async function readQueuePreview(
   }
   const title = new Map(nodes.map((n) => [n.id, n.title]));
   const queues = [...batches].map(([queue, batch]) => {
-    const next = nextInQueue(queue, nodes, { batches, running: new Map() });
+    const next = nextInQueue(queue, nodes, { batches });
     return {
       queue,
       batch: batch.map((id) => ({ id, title: title.get(id) ?? id })),

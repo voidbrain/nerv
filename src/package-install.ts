@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
-import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
+import { besideJobsGitEnv, commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
 import { GIT_GUARD, landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
 
 /**
@@ -148,6 +148,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const show = (file: string) =>
     execFileSync('git', [...GIT_GUARD, '-C', repoPath, 'cat-file', 'blob', `refs/heads/${input.branch}:${file}`], {
       encoding: 'utf8',
+      env: besideJobsGitEnv(repoPath, process.env),
       stdio: ['ignore', 'pipe', 'ignore'],
       maxBuffer: 64 * 1024 * 1024,
     });

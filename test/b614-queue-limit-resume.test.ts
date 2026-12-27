@@ -260,13 +260,16 @@ describe('B-614 a queue’s job goes on after its usage limit', { skip: process.
     const jobs = s.store.codingJobs!;
     const resume = jobs.resumeLimited.bind(jobs);
     const eva = new EvaJobs(s.store.db);
+    // F-239-T02: a job of another record would run beside it.
+    const other = `coding-${A1.slice(A1.indexOf(':') + 1).toLowerCase()}-0a1b2c3d`;
     jobs.resumeLimited = (id) => {
-      eva.begin({ id: 'coding-other', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
+      eva.begin({ id: other, sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
       return resume(id);
     };
-    assert.deepEqual(start(A1), { state: 'held' });
+    const held = start(A1);
+    assert.equal(held.state === 'held' && held.wait?.cause, 'same-record');
     assert.deepEqual(s.store.queues().grants.jobs(1, 1)[0], row, 'the row is as before');
-    eva.finish('coding-other', 'completed');
+    eva.finish(other, 'completed');
     jobs.resumeLimited = resume;
     assert.deepEqual(start(A1), { state: 'running', jobId });
     await s.settle(s.store);

@@ -102,6 +102,8 @@ export interface RouteContext {
   devices: DeviceBook;
   pairing: PairingCodes;
   loginCodes: Map<string, number>;
+  /** The owner's own sign-in, the dashboard or a paired device; none for the admin token that programs hold. */
+  ownSignIn: () => { bearer: string; device: string; deviceId: string } | undefined;
   dropExpired: () => void;
   codeTtl: number;
   sessionTtl: number;
