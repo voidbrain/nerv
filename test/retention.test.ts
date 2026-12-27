@@ -41,7 +41,7 @@ test('events: the payload of a sortie closed over 90 days ago is dropped, kind a
       .run(id, ago(100));
   f.prune();
   const rows = f.db.prepare('SELECT sortie_id AS id, kind, payload, created FROM events ORDER BY sequence').all();
-  assert.deepEqual(rows[0], { id: 'old', kind: 'action.done', payload: '{}', created: ago(100) });
+  assert.deepEqual({ ...rows[0] }, { id: 'old', kind: 'action.done', payload: '{}', created: ago(100) });
   assert.equal(rows[1]!.payload, '{"result":"mail text"}');
   assert.equal(rows[2]!.payload, '{"result":"mail text"}');
   assert.throws(() => f.db.prepare("UPDATE events SET payload='x'").run(), /append-only/, 'events stay append-only');
@@ -405,12 +405,13 @@ test('drone crashes over two years old go', () => {
 
 test('battery records of a pack retired over a year ago go; the pack and a live pack’s records stay', () => {
   const f = fixture();
+  let pack = 0;
   const add = (id: string, retired: string | null) => {
     f.db
       .prepare(
-        "INSERT INTO batteries(id,pack_number,label,brand,battery_type,cell_count,capacity_mah,purchase_date,retired_at,created_at) VALUES(?,1,?,'b','lipo',4,1300,'2029-01-01',?,?)",
+        "INSERT INTO batteries(id,pack_number,label,brand,battery_type,cell_count,capacity_mah,purchase_date,retired_at,created_at) VALUES(?,?,?,'b','lipo',4,1300,'2029-01-01',?,?)",
       )
-      .run(id, id, retired, ago(900));
+      .run(id, ++pack, id, retired, ago(900));
     f.db.prepare("INSERT INTO battery_usage_records VALUES(?,?,'stored',?)").run('u-' + id, id, ago(800));
     f.db.prepare("INSERT INTO battery_resistance_records VALUES(?,?,'[]',0,?)").run('r-' + id, id, ago(800));
   };

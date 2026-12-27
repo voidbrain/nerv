@@ -114,6 +114,44 @@ test('the schedule takes the snapshot once and logs a failure by reason only, wi
   }
 });
 
+test('F-137-T03: the prune runs before the night’s snapshot, so the snapshot holds no expired rows; a failed prune does not stop it', async () => {
+  const f = fixture();
+  try {
+    const lines: string[] = [];
+    let calls = 0;
+    const stop = startSnapshots(
+      f.home,
+      () => f.database,
+      () => 'UTC',
+      (l) => lines.push(l),
+      5,
+      undefined,
+      undefined,
+      () => new Date('2030-01-15T12:00:00Z'),
+      undefined,
+      undefined,
+      () => {
+        calls++;
+        f.db.exec("DELETE FROM reminders WHERE title='Water the plants'");
+        throw new Error('prune broke after deleting');
+      },
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    await stop();
+    assert.equal(calls, 1);
+    assert.match(lines.join('\n'), /Nightly prune for 2030-01-15 failed \(unexpected error\); the snapshot goes on/);
+    const [date] = snapshotDates(snapshotDir(f.home));
+    const copy = new DatabaseSync(join(snapshotDir(f.home), `nerv-${date}.sqlite`), { readOnly: true });
+    try {
+      assert.equal(copy.prepare('SELECT count(*) AS n FROM reminders').get()!.n, 0);
+    } finally {
+      copy.close();
+    }
+  } finally {
+    f.done();
+  }
+});
+
 test('B-067-T01: stop waits for an in-flight snapshot tick and skips new work after stop', async () => {
   const f = fixture();
   try {

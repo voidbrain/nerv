@@ -122,6 +122,8 @@ export function startSnapshots(
     const fs = statfsSync(path);
     return fs.bavail * fs.bsize;
   },
+  /** F-137-T03: runs just before the night's snapshot so it holds no expired rows; a failure is logged and the snapshot still runs. */
+  prune?: () => void,
 ): () => Promise<void> {
   const dir = snapshotDir(home);
   const failures = failureTracker(join(home, FAILURES_FILE), notify);
@@ -152,6 +154,11 @@ export function startSnapshots(
         date = snapshotDue(now(), zone, snapshotDates(dir)[0]);
       if (date && attempted !== date && !low) {
         attempted = date;
+        try {
+          prune?.();
+        } catch (e) {
+          log(`Nightly prune for ${date} failed (${reason(e)}); the snapshot goes on.`);
+        }
         try {
           await takeSnapshot(database(), dir, date);
           failures.succeeded('snapshot', 'The nightly snapshot');
