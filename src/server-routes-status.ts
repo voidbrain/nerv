@@ -23,12 +23,16 @@ function resolvePhotoOwner(s: PhotoStoreHost, kind: PhotoOwnerKind, id: string):
   return builtinPackRegistry.resolvePhotoOwner(s, kind, id);
 }
 
+/** The language NERV speaks now: the saved one, else the one it started with. */
+export const pageLanguage = async (store: StoreApi, started?: 'it' | 'en'): Promise<'it' | 'en'> =>
+  store.languageSettings ? (await store.languageSettings()).language : (started ?? 'en');
+
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {
   const { store, options, req, res, path, reply, body, statusUpdate, build, counters } = c;
   if (req.method === 'GET' && path === '/api/status') {
     counters.statusPollCount += 1;
-    const language = store.languageSettings ? (await store.languageSettings()).language : (options.language ?? 'en');
+    const language = await pageLanguage(store, options.language);
     reply(200, {
       name: 'NERV Agency',
       mode: 'local-core',
@@ -40,7 +44,7 @@ export async function handleStatusRoutes(c: RouteContext): Promise<boolean> {
       ...(options.native ? { runtimeId: options.native.auth.runtimeId, home: options.native.auth.home } : {}),
     });
   } else if (req.method === 'GET' && path === '/api/doctor') {
-    const language = store.languageSettings ? (await store.languageSettings()).language : (options.language ?? 'en');
+    const language = await pageLanguage(store, options.language);
     reply(200, {
       name: 'NERV Agency',
       mode: 'local-core',
