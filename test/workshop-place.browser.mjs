@@ -33,7 +33,7 @@ const WORDS = {
     hidden: 'non è in questa vista',
   },
 };
-const record = (/** @type {number} */ n) => `F-${String(n).padStart(4, '0')}`;
+const record = (/** @type {number} */ n) => `F-${String(n).padStart(3, '0')}`;
 const id = (/** @type {number} */ n) => `alpha:${record(n)}-T01`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {

@@ -81,7 +81,11 @@ describe('foldAreas', () => {
 
 describe('the line that says which steps are drawn', () => {
   const words = { range: '{from}-{to} of {total}', some: '{n} of {total}', folded: '{n} folded' };
-  const placed = [node('a'), node('head'), node('c'), node('d')].map((n, i) => ({ ...column(4)[i]!, node: n }));
+  const placed = [node('a'), node('head'), node('c'), node('d')].map((n, i) => ({
+    ...column(4)[i]!,
+    rank: i + 1,
+    node: n,
+  }));
   const heads = new Map([['alpha:head', []]]);
   it('counts the steps drawn, never a folded area as one, and says how many are folded', () => {
     const part = drawnSteps({ cards: placed.slice(1), from: 2, to: 4 }, placed, heads);
