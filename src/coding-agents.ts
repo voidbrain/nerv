@@ -33,7 +33,7 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
-import { saysLimit } from './headless-resume.ts';
+import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -96,27 +96,6 @@ export interface AgentResult {
   limitResetAt?: number;
   /** F-166-T27: what the agent reported as usage, one delta per report; absent when it reported none. */
   usage?: AgentUsage[];
-}
-
-/** F-090-T14: a Claude limit in an agent's text, with its reset when the text gives one; F-272-T13: a weekly one, never guessed. */
-export function limitResetOf(text: string): number | undefined {
-  const at = /usage limit reached\|(\d{9,11})/i.exec(text);
-  if (at) return Number(at[1]) * 1000;
-  return saysLimit(text) && !/\bweekly limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
-}
-
-/** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
-function codexLimitMessage(stdout: string): string | undefined {
-  for (const line of stdout.split('\n')) {
-    try {
-      const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
-      const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
-      if (typeof message === 'string' && saysLimit(message)) return message;
-    } catch {
-      continue;
-    }
-  }
-  return undefined;
 }
 
 const DEFAULT_BIN: Record<CodingAgentKind, string> = {
@@ -773,6 +752,9 @@ export function createAgentRunner(
         read: { result: string; other: string; cut: string; final: (text: string) => string } | undefined,
       ): CodingJobAgentOutput => {
         const shown = (text: string) => kept(read ? read.final(text) : text);
+        const limited =
+          kind === 'claude' ? claudeLimit(() => parseAgentOutput('claude', stdout), shown, code) : undefined;
+        if (limited) throw limited;
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
@@ -814,6 +796,8 @@ export function createAgentRunner(
                   .map((part) => kept(part, 300))
                   .join('\n') || kept(read.cut)
               : kept((stdout || said).trim());
+          const words = kind === 'claude' && !read?.result ? claudeLimit(why, shown, code) : undefined;
+          if (words) throw words;
           return {
             testPassed: false,
             testSummary: `${kind} exit ${code}: ${why}`,

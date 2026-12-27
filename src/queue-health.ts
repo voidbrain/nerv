@@ -71,8 +71,13 @@ function texts(
   runner: string,
   resetAt: string | null,
 ): { en: RunFailureText; it: RunFailureText } {
-  const at = resetAt ?? 'its reset';
-  const atIt = resetAt ?? 'il ripristino';
+  // F-272-T13: without a known reset the queue is Stuck, and nothing resumes by itself.
+  const wait = resetAt
+    ? `Nothing to do: the queue resumes at ${resetAt}.`
+    : 'NERV does not know when it resets: once it has, press Pause, then Resume, on the queue in the River.';
+  const waitIt = resetAt
+    ? `Niente da fare: la coda riparte a ${resetAt}.`
+    : 'NERV non sa quando si ripristina: dopo il ripristino premi Metti in pausa e poi Riprendi sulla coda nel River.';
   switch (cause) {
     case 'runner-missing':
       return {
@@ -111,21 +116,21 @@ function texts(
       };
     case 'quota':
       return {
-        en: { reason: `${runner} reached its usage limit.`, fix: `Nothing to do: the queue resumes at ${at}.` },
+        en: { reason: `${runner} reached its usage limit.`, fix: wait },
         it: {
           reason: `${runner} ha raggiunto il limite di utilizzo.`,
-          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+          fix: waitIt,
         },
       };
     case 'rate-limit':
       return {
         en: {
           reason: `${runner} is asked to slow down by its provider.`,
-          fix: `Nothing to do: the queue resumes at ${at}.`,
+          fix: wait,
         },
         it: {
           reason: `Il fornitore chiede a ${runner} di rallentare.`,
-          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+          fix: waitIt,
         },
       };
     case 'timeout':

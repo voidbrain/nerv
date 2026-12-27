@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { parseAgentOutput } from '../src/coding-agents.ts';
+import { limitResetOf } from '../src/agent-limits.ts';
+import { createAgentRunner, parseAgentOutput } from '../src/coding-agents.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { classifyRunFailure } from '../src/queue-health.ts';
 import { ModelBudget, ModelBusyError } from '../src/model-budget.ts';
 import { NEEDS_ATTENTION, sessionLimitNotice } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
+import { toolDirs } from '../src/tool-path.ts';
 
 // F-090-T14: a local coding job's lease on its model across the process boundary, and the session-limit hand-off.
 // Neutral invented repositories, models and sessions; no real agent or model runs.
@@ -98,7 +100,9 @@ describe('F-090-T14 session-limit hand-off', () => {
     assert.equal(weekly.limitResetAt, undefined);
     assert.equal(classifyRunFailure('claude', weekly.text).cause, 'quota');
     assert.equal(classifyRunFailure('codex', 'Error: weekly limit reached, try later').cause, 'quota');
-    assert.equal(classifyRunFailure('claude', 'You have reached your weekly limit.').resetAt, null);
+    const stuck = classifyRunFailure('claude', 'You have reached your weekly limit.');
+    assert.equal(stuck.resetAt, null);
+    assert.match(stuck.en.fix, /does not know when it resets/, 'nothing resumes by itself');
     const done = parseAgentOutput(
       'claude',
       JSON.stringify({ is_error: false, result: 'Notes about the weekly limit of the plan.', session_id: 's-2x' }),
@@ -106,6 +110,68 @@ describe('F-090-T14 session-limit hand-off', () => {
     assert.equal(done.ok, true);
     assert.equal(done.limitResetAt, undefined);
   });
+
+  it('F-272-T13: five hours is a guess for a usage or session limit only; a time in the text is taken for each', () => {
+    for (const words of [
+      "You've reached your Fable limit for this week",
+      'You have reached your weekly usage limit.',
+      "You've hit your limit",
+    ])
+      assert.equal(limitResetOf(words), undefined, words);
+    assert.ok(limitResetOf("You've hit your session limit")! > Date.now());
+    assert.equal(limitResetOf('Claude AI weekly limit reached|1999999999'), 1_999_999_999_000);
+  });
+
+  it(
+    'F-272-T13: a job that ends at its weekly limit ends failed with the cause quota, and no resume is recorded',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repo, store } = sample();
+      const bin = join(root, '.local', 'bin');
+      mkdirSync(bin, { recursive: true });
+      const ends: { state: string; cause: string | undefined; resetAt: string | undefined }[] = [];
+      const jobs = new CodingJobs({
+        db: store.db,
+        allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        runnerFor: (agent) =>
+          createAgentRunner(agent as 'claude' | 'codex', {
+            timeoutMs: 20_000,
+            env: { PATH: '/usr/bin:/bin', HOME: root },
+            toolDirs: toolDirs(root).filter((d) => d.startsWith(root)),
+          }),
+        notify: () => {},
+        sessionLimits: store.sessionLimits,
+        onJobEnd: (_id, state, _reason, end) => ends.push({ state, cause: end?.cause, resetAt: end?.resetAt }),
+      });
+      store.codingJobs = jobs;
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const run = async (agent: 'claude' | 'codex', stdout: string, code: number, stderr = '') => {
+        const file = join(bin, agent);
+        writeFileSync(file, `#!/bin/sh\ncat <<'X'\n${stdout}\nX\necho "${stderr}" >&2\nexit ${code}\n`);
+        chmodSync(file, 0o755);
+        const job = jobs.start({ repoId: 'sample', agent, prompt: 'p' }, sortie);
+        const result = await jobs.settled(job.jobId);
+        return { end: ends.at(-1)!, tokens: result?.spend.tokens };
+      };
+      const result = (text: string, is_error = true) =>
+        JSON.stringify({
+          ...{ type: 'result', is_error, result: text, session_id: 'sess-week1', total_cost_usd: 0.1 },
+          usage: { input_tokens: 2, output_tokens: 3 },
+        });
+      const quota = { state: 'failed', cause: 'quota', resetAt: undefined };
+      const hit = "You've hit your weekly limit";
+      assert.deepEqual(await run('claude', result(hit), 1), { end: quota, tokens: 5 });
+      assert.deepEqual(await run('claude', result(hit), 0), { end: quota, tokens: 5 });
+      assert.deepEqual((await run('claude', '', 1, 'You have hit your weekly limit')).end, quota);
+      assert.deepEqual(
+        (await run('codex', JSON.stringify({ type: 'error', message: 'You have hit your weekly limit.' }), 1)).end,
+        quota,
+      );
+      const about = await run('claude', result('The weekly limit card is done.', false), 0);
+      assert.deepEqual(about.end, { state: 'ended', cause: undefined, resetAt: undefined });
+      assert.equal(store.sessionLimits.list().length, 0);
+    },
+  );
 
   it('a limited Claude job goes to the resume path once; the same session limited again needs attention', async () => {
     const { repo, store } = sample();
