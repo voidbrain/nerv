@@ -83,7 +83,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       });
       /** A Keychain of the test's own, in memory. @type {Map<string, string>} */
       const passwords = new Map();
+      let onMac = true;
       const connections = new DatabaseConnections(store.db, {
+        here: () => onMac,
         save: async (label, password) => void passwords.set(label, password),
         read: async (label) => passwords.get(label),
         remove: async (label) => void passwords.delete(label),
@@ -210,6 +212,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // F-174-T79: saved connections; the password is nowhere in the page once it is sent.
           await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          // The browser is told not to remember what is typed: an address may hold a password.
+          assert.equal(await evaluate(`${at('dc-saved')}.querySelector('form').autocomplete`), 'off');
           const fill = async (/** @type {string} */ id, /** @type {string} */ value) => {
             await evaluate(`${at(id)}.querySelector('input').focus()`);
             await page('Input.insertText', { text: value });
@@ -233,6 +237,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await press('dc-remove');
           await until(`${rows} === 1`, 10000);
           assert.equal(passwords.size, 0);
+          // A base without a Keychain says so and has no field for a password.
+          onMac = false;
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await until(`!!${at('dc-no-keychain')} && !${at('dc-password')}`, 10000);
+          await clean('saved connections without a Keychain');
           await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
 
           // From the Files window.

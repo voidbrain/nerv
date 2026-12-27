@@ -100,6 +100,7 @@ test('an address whose password would end in another part is refused, not half s
     'postgres://reader:50%@db.example.test/parts',
     'postgres://db.example.test/parts',
     'postgres://reader@/parts',
+    'postgres://reader@-oProxy/parts',
     'postgres://reader@db.example.test',
     'postgres://reader@db.example.test/parts/more',
     'host=db.example.test password=x',
@@ -116,9 +117,9 @@ test('the password goes to the Keychain through its input, the rest into the dat
     { ...saved, user: 'reader' },
   ]);
   assert.deepEqual(Object.keys(m.items()), ['nerv-db/Più parts']);
-  assert.equal(await m.keychain.read('Più parts'), 'Inv@nted-9');
+  assert.equal(await m.connections.password('Più parts'), 'Inv@nted-9');
   await m.connections.save({ label: 'Club', address: 'mysql://root@127.0.0.1/club', password: PASSWORD });
-  assert.equal(await m.keychain.read('Club'), PASSWORD);
+  assert.equal(await m.connections.password('Club'), PASSWORD);
   const base64 = Buffer.from(PASSWORD).toString('base64');
   for (const text of [m.argv(), m.kept()])
     for (const secret of ['Inv', PASSWORD, base64, Buffer.from('Inv@nted-9').toString('base64')])
@@ -167,9 +168,6 @@ test('where the Keychain does not keep the password nothing is saved', async (t)
   m.turnOn('forgets');
   await assert.rejects(m.connections.save({ label: 'Parts', address: ADDRESS }), refused('keychain'));
   assert.deepEqual([m.connections.list(), m.items()], [[], {}]);
-  const none = new DatabaseConnections(m.store.db, keychainOf(join(m.dir, 'no-such-program')));
-  await assert.rejects(none.save({ label: 'Parts', address: ADDRESS }), refused('keychain'));
-  assert.deepEqual(none.list(), []);
 });
 
 test('a name that is used, has a quote or a line break, and a wrong address or password are refused', async (t) => {
@@ -202,7 +200,7 @@ test('two saves with one name at once leave the first with its own password', as
     m.connections.save({ label: 'Parts', address: 'mysql://b:two@127.0.0.1/club' }),
   ]);
   assert.deepEqual([first.status, second.status], ['fulfilled', 'rejected']);
-  assert.deepEqual([m.connections.list()[0]!.user, await m.keychain.read('Parts')], ['a', 'one']);
+  assert.deepEqual([m.connections.list()[0]!.user, await m.connections.password('Parts')], ['a', 'one']);
 });
 
 test('only the signed-in owner sees or changes connections, and no answer or ledger line has the password', async (t) => {
@@ -222,10 +220,10 @@ test('only the signed-in owner sees or changes connections, and no answer or led
     server.closeAllConnections();
     await new Promise<void>((done) => server.close(() => done()));
   });
-  const call = async (path: string, bearer: string, method = 'GET', value?: unknown) => {
+  const call = async (path: string, bearer: string, method = 'GET', value?: unknown, raw = false) => {
     const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/${path}`, {
       method,
-      ...(value !== undefined && { body: JSON.stringify(value) }),
+      ...(value !== undefined && { body: raw ? String(value) : JSON.stringify(value) }),
       headers: { ...(bearer && { authorization: `Bearer ${bearer}` }), 'content-type': 'application/json' },
     });
     return { status: r.status, text: await r.text() };
@@ -242,6 +240,11 @@ test('only the signed-in owner sees or changes connections, and no answer or led
     assert.equal((await call(at, bearer, 'DELETE', { label: 'Parts' })).status, status);
   }
   assert.equal(m.argv(), '');
+  for (const text of [ADDRESS, 'Inv@nted-9', `{"password":"Inv@nted-9`, `["Inv@nted-9"]`, 'x'.repeat(9000)]) {
+    const answer = await call(at, session, 'POST', text, true);
+    assert.deepEqual([answer.status, JSON.parse(answer.text).code], [400, 'unread'], answer.text);
+    assert.doesNotMatch(answer.text, /Inv|post|xxx/);
+  }
   const answers = [
     await call(at, session, 'POST', { label: 'Parts', address: ADDRESS }),
     await call(at, session, 'POST', { label: 'Parts', address: ADDRESS }),
@@ -255,6 +258,69 @@ test('only the signed-in owner sees or changes connections, and no answer or led
   assert.equal(JSON.parse(answers[1]!.text).code, 'label-used');
   const ledger = (m.store.ledger.sorties(50) as { id: string }[]).map((s) => m.store.ledger.events(s.id));
   assert.doesNotMatch(JSON.stringify([answers, ledger]), /Inv(?:@|%40)nted/);
-  assert.equal((await call(at, session, 'DELETE', { label: 'Parts' })).text, '{"connections":[]}');
+  assert.equal((await call(at, session, 'DELETE', { label: 'Parts' })).text, '{"connections":[],"keychain":true}');
   assert.deepEqual(m.items(), {});
+});
+
+test('a base without a Keychain says so, keeps no password anywhere, and still saves and removes the rest', async (t) => {
+  const m = mac(t);
+  const none = new DatabaseConnections(m.store.db, keychainOf(join(m.dir, 'no-such-program')));
+  assert.deepEqual([m.connections.hasKeychain, none.hasKeychain], [true, false]);
+  await assert.rejects(none.save({ label: 'Parts', address: ADDRESS }), refused('no-keychain'));
+  await assert.rejects(
+    none.save({ label: 'Parts', address: 'mysql://root@127.0.0.1/club', password: PASSWORD }),
+    refused('no-keychain'),
+  );
+  assert.deepEqual([none.list(), m.argv()], [[], '']);
+  assert.equal((await none.save({ label: 'Club', address: 'mysql://root@127.0.0.1/club' })).length, 1);
+  assert.equal(await none.password('Club'), undefined);
+  assert.deepEqual(await none.remove({ label: 'Club' }), []);
+});
+
+test('when the database does not take the connection, its password leaves the Keychain', async (t) => {
+  const m = mac(t);
+  m.store.db.exec(
+    "CREATE TRIGGER full BEFORE INSERT ON database_connections BEGIN SELECT RAISE(ABORT, 'no room'); END",
+  );
+  await assert.rejects(m.connections.save({ label: 'Parts', address: ADDRESS }), /no room/);
+  assert.match(m.argv(), /-i/);
+  assert.deepEqual([m.connections.list(), m.items()], [[], {}]);
+});
+
+test('a password is given only for the server and user it was typed for', async (t) => {
+  const m = mac(t);
+  const now = () => m.connections.password('Parts');
+  await m.connections.save({ label: 'Parts', address: ADDRESS });
+  const kept = m.store.db.prepare("SELECT * FROM database_connections WHERE label = 'Parts'").get()!;
+  assert.equal(await now(), 'Inv@nted-9');
+  for (const [column, other] of [
+    ['host', 'other.example.test'],
+    ['port', 5432],
+    ['user', 'writer'],
+    ['database', 'club'],
+    ['kind', 'mysql'],
+    ['host_alias', 'workbench'],
+  ] as const) {
+    m.store.db.prepare(`UPDATE database_connections SET ${column} = ?`).run(other);
+    assert.equal(await now(), undefined, column);
+    m.store.db.prepare(`UPDATE database_connections SET ${column} = ?`).run(kept[column]!);
+    assert.equal(await now(), 'Inv@nted-9', column);
+  }
+  // An entry of that name which another NERV of this Mac left is not this server's.
+  const other = new Store(':memory:', undefined, { home: m.dir });
+  t.after(() => other.close());
+  const there = new DatabaseConnections(other.db, m.keychain);
+  await there.save({ label: 'Parts', address: 'postgres://reader@new.example.test/parts' });
+  assert.equal(await there.password('Parts'), undefined);
+  assert.equal(await there.password('Nothing'), undefined);
+});
+
+test('what the page gets is the same whatever the password, its length too', async (t) => {
+  const answers = [];
+  for (const password of ['', 'x', 'y'.repeat(1024)]) {
+    const m = mac(t);
+    answers.push(JSON.stringify(await m.connections.save({ label: 'Club', address: 'mysql://root@h/club', password })));
+    assert.equal(await m.connections.password('Club'), password || undefined);
+  }
+  assert.equal(new Set(answers).size, 1, answers.join());
 });

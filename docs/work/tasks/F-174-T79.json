@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Database window: saved connections, with their passwords in the macOS Keychain only",
   "goal": "Database window: saved connections, with their passwords in the macOS Keychain only",
-  "status": "implemented",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: NERV keeps label, kind, host, port, database, user, path and host alias of a connection; the password lives in the Keychain only (the system security program, service nerv-db, account the label), is read when the connection opens and held in memory only",
     "The password is never in NERV's database, a log, the ledger, an error, the page after it was typed, or the arguments of a process: how the security program takes it without an argument is tried first and written down",
@@ -19,13 +19,23 @@
     "F-174-T18"
   ],
   "resources": [
+    "docs/decisions/coding-database-panel.md",
+    "docs/style-guide/entries/database-connections.md",
+    "docs/work/tasks/F-174-T79.json",
+    "docs/work/tasks/F-174-T80.json",
+    "src/cli.ts",
     "src/database-address.ts",
     "src/database-connections.ts",
     "src/database-keychain.ts",
+    "src/runtime.ts",
+    "src/server-route-context.ts",
+    "src/server.ts",
+    "test/database-connections.test.ts",
+    "test/open-database.browser.mjs",
+    "tools/source-size-ceilings.json",
     "web/src/database-connections.ts",
     "web/src/database-window.ts",
-    "test/database-connections.test.ts",
-    "test/open-database.browser.mjs"
+    "web/src/i18n.ts"
   ],
   "capabilities": [
     "bounded-edit"
