@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1047 h agent + 31.5 h owner across 741 open steps of 137 features and 141 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1046 h agent + 31.5 h owner across 741 open steps of 137 features and 141 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -8842,9 +8842,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🔴 Large | 5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-247-T01 — List the implemented steps and sort them: agent screenshot check, device, owner, live service (Planned).
+💻 **→** Next: F-247-T01 — List the implemented steps and sort them: agent screenshot check, device, owner, live service (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8856,19 +8856,19 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-247-t01"></a>F-247-T01 — List the implemented steps and sort them: agent screenshot check, device, owner, live service | — | 0 h | 1 h | Planned | — | [F-247-T02](#f-247-t02) | coding-agents | [PR #2037](https://github.com/voidbrain/nerv/pull/2037) |
+| 🟢 Small | <a id="f-247-t01"></a>F-247-T01 — List the implemented steps and sort them: agent screenshot check, device, owner, live service | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-247-T02](#f-247-t02) | coding-agents | [PR #2037](https://github.com/voidbrain/nerv/pull/2037); [PR #2907](https://github.com/voidbrain/nerv/pull/2907) opened by NERV from coding/f-247-t01-7b7da368 |
 | 🟡 Medium | <a id="f-247-t02"></a>F-247-T02 — Screenshot check brief: build the app, capture each step's view at 1440 and 1600 px, compare to acceptance and mock | — | 0 h | 2 h | Planned | [F-247-T01](#f-247-t01) | [F-247-T03](#f-247-t03) | coding-agents | — |
 | 🟡 Medium | <a id="f-247-t03"></a>F-247-T03 — First queue batch of screenshot checks: ten steps from F-247-T01's list | — | 0 h | 3 h | Planned | [F-247-T02](#f-247-t02) | — | coding-agents | — |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 0 of 3 completed | | | | |
+| 🔴 Large | **Total** | 1 h (1 of 3 steps) | 0 h (0 of 3 steps recorded) | 5 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-247.md)
+[Full notes & evidence](work/records/F-247.md) · [Notes](work/notes/F-247/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-247-T01: [PR #2037](https://github.com/voidbrain/nerv/pull/2037). — |
+| PR / evidence | Steps: F-247-T01: [PR #2037](https://github.com/voidbrain/nerv/pull/2037); [PR #2907](https://github.com/voidbrain/nerv/pull/2907) opened by NERV from coding/f-247-t01-7b7da368. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
