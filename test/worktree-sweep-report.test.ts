@@ -159,7 +159,7 @@ describe('B-559-T02 the report of the worktree sweep', () => {
       w.tool('alpha', print(nights(n)));
       await w.night();
     }
-    assert.deepEqual(w.notes, []);
+    assert.equal(w.notes.length, 0);
     for (const n of [3, 4]) {
       w.tool('alpha', print(nights(n)));
       await w.night();
