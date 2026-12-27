@@ -2,7 +2,8 @@
 // removed or could not remove. Across the join: the real `sweepRepo` on an invented repository, whose tool is a stand-in
 // that prints what the test gives it, the service log and the owner's notice. The real temporary folder is never read.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -77,6 +78,7 @@ function world(t: TestContext, language: 'en' | 'it' = 'en') {
     await new Promise((r) => setImmediate(r));
   };
   return {
+    root,
     log,
     errors,
     notes,
@@ -246,5 +248,109 @@ describe('B-559-T02 the report of the worktree sweep', () => {
     const about = w.notes.filter((n) => /alpha/.test(n.message));
     assert.equal(about.length, 1, JSON.stringify(w.notes));
     assert.match(about[0]!.message, /still/);
+  });
+
+  /** A repository whose origin/main, as last fetched, has the tool `on`; its folder runs `body`. */
+  function fetched(w: ReturnType<typeof world>, repo: string, body: string, on = body) {
+    const cwd = join(w.root, repo);
+    w.tool(repo, on);
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '-b', 'main');
+    git('add', '.');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'invented');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    w.tool(repo, body);
+    return git;
+  }
+  const OTHER = 'its tools/worktree-sweep.mjs is not the one on origin/main';
+
+  it('a copy of the tool that is not the one on origin/main is said in the log, and is no notice alone', async (t) => {
+    const w = world(t);
+    const git = fetched(w, 'alpha', print(PHOTOS), print(PHOTOS, 'newer'));
+    fetched(w, 'beta', print());
+    const state = () => [
+      git('status', '--porcelain'),
+      git('count-objects'),
+      readdirSync(join(w.root, 'alpha', '.git')),
+    ];
+    const before = state();
+    await w.night();
+    assert.deepEqual(w.log, [`Worktree sweep done. alpha: ${OTHER} | ${PHOTOS} | beta`]);
+    assert.deepEqual([w.errors, w.notes], [[], []]);
+    assert.deepEqual(state(), before, 'nothing is fetched or written');
+  });
+
+  for (const [language, words] of [
+    ['en', /alpha failed \(exit code 1\), with a copy of its tool that is not the one on origin\/main/],
+    ['it', /alpha non è riuscita \(exit code 1\), con una copia dello strumento diversa da quella su origin\/main/],
+  ] as const)
+    it(`a sweep that failed with another copy says so to the owner (${language})`, async (t) => {
+      const w = world(t, language);
+      fetched(w, 'alpha', 'process.exitCode = 1;', print());
+      await w.night();
+      assert.deepEqual(w.errors, ['Worktree sweep of alpha failed: exit code 1', `Worktree sweep of alpha: ${OTHER}`]);
+      assert.equal(w.notes.length, 1);
+      assert.match(w.notes[0]!.message, words);
+      await w.night();
+      assert.equal(w.notes.length, 1);
+    });
+
+  /** What the tool prints when it cannot read `shut`: `n` worktrees stay for it. */
+  const unread = (shut: string, n: number) =>
+    `console.log(${JSON.stringify(
+      [
+        TOP[0],
+        ...Array.from(
+          { length: n },
+          (_, i) =>
+            `/invented/relay.worktrees/f-${i}  [f-${i}]  2 KB (node_modules)  whether ${shut} links to it cannot be read (EACCES: permission denied, scandir '${shut}'): kept`,
+        ),
+        '/invented/relay.worktrees/g  [detached]  0 KB  uncommitted changes: kept',
+        `${n + 2} worktree(s), 0 KB of installs and build output.`,
+      ].join('\n'),
+    )});`;
+
+  it('worktrees that cannot be judged: in the log each night, and a notice from the third in a row', async (t) => {
+    const w = world(t);
+    const shut = join(w.root, 'alpha.worktrees', 'shut');
+    w.tool('alpha', unread(shut, 2));
+    await w.night();
+    const why =
+      "whether alpha.worktrees/shut links to it cannot be read (EACCES: permission denied, scandir 'alpha.worktrees/shut')";
+    assert.deepEqual(w.log, [`Worktree sweep done. alpha: 2 worktrees kept, not judged: ${why}`]);
+    await w.night();
+    assert.equal(w.notes.length, 0);
+    // One night that judges them all starts the count again; a restart does not.
+    w.tool('alpha', print());
+    await w.night();
+    w.tool('alpha', unread(shut, 1));
+    await w.night();
+    w.restart();
+    await w.night();
+    assert.equal(w.notes.length, 0);
+    await w.night();
+    assert.equal(w.notes.length, 1);
+    assert.match(w.notes[0]!.message, /alpha: for 3 nights in a row .*could not be judged.*alpha\.worktrees\/shut/);
+    await w.night();
+    assert.equal(w.notes.length, 1, 'said once');
+  });
+
+  it('a folder of somebody else in the reason is not named', async (t) => {
+    const w = world(t);
+    w.tool('alpha', unread('/private/var/someone/shut', 1));
+    await w.night();
+    assert.match(w.log[0]!, /1 worktree kept, not judged: /);
+    assert.doesNotMatch(w.log[0]!, /someone/);
+  });
+
+  it('each form of "cannot be judged" the tool has is known', () => {
+    const tool = readFileSync('tools/worktree-sweep.mjs', 'utf8');
+    for (const form of [
+      'cannot be judged: ',
+      'links to it cannot be read (',
+      'processes cannot be checked',
+      '`the job database ${db} cannot be read`',
+    ])
+      assert.ok(tool.includes(form), form);
   });
 });
