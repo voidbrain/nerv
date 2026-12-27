@@ -9,9 +9,11 @@ import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
+import type { CodingRunInfo } from './coding-job-history.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import { resolveFailureLinks } from './failure-links.ts';
 import { compareApi } from './version-compare-routes.ts';
-import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
+import { codingJobWorktree, findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
 import { watchQuiet, type WatchWork } from './watch.ts';
@@ -2126,6 +2128,54 @@ export class Runtime implements StoreApi {
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);
     return job && readCodingJobFile(job, head, n);
+  }
+  async codingJobPlaces(
+    jobId: string,
+    paths: readonly string[],
+    options: { filesReady: boolean; filePlaces?: readonly string[] },
+  ) {
+    const repos = this.home ? (readConfig(this.home).codingRepos ?? []) : [];
+    const run = (await this.nervous.call('coding.runInfo', { jobId })) as CodingRunInfo | null;
+    const loc = findCodingJob(repos, run?.worktreeJob ?? jobId);
+    if (loc) {
+      const repo = repos.find((r) => r.localPath === loc.repoPath);
+      return resolveFailureLinks(
+        {
+          repoId: repo?.id ?? run?.repoId ?? '',
+          repoPath: loc.repoPath,
+          worktreeJob: loc.jobId,
+          worktreePath: loc.worktreePath,
+          worktreeExists: true,
+          branch: loc.branch,
+          baseBranch: loc.baseBranch,
+          ...(run?.head ? { runHead: run.head } : {}),
+          ...(run?.pushed !== undefined ? { pushed: run.pushed } : {}),
+          ...(run?.prUrl ? { prUrl: run.prUrl } : {}),
+          filesReady: options.filesReady,
+          ...(options.filePlaces ? { filePlaces: options.filePlaces } : {}),
+        },
+        paths,
+      );
+    }
+    if (!run) return undefined;
+    const repo = repos.find((r) => r.id === run.repoId);
+    if (!repo) return undefined;
+    return resolveFailureLinks(
+      {
+        repoId: repo.id,
+        repoPath: repo.localPath,
+        worktreeJob: run.worktreeJob,
+        worktreePath: codingJobWorktree(repo.localPath, run.worktreeJob),
+        worktreeExists: false,
+        branch: `coding/${run.worktreeJob}`,
+        baseBranch: repo.defaultBranch,
+        ...(run.head ? { runHead: run.head } : {}),
+        ...(run.pushed !== undefined ? { pushed: run.pushed } : {}),
+        ...(run.prUrl ? { prUrl: run.prUrl } : {}),
+        filesReady: false,
+      },
+      paths,
+    );
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */

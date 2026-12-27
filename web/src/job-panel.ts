@@ -16,6 +16,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   BxBadge,
   BxButton,
+  BxDialog,
   BxIcon,
   BxTabPanel,
   BxTabs,
@@ -29,6 +30,8 @@ import {
   type CodingJobSummary,
   type OutputRead,
 } from '../../src/coding-job-output.ts';
+import type { ResolvedFailurePlaces } from '../../src/failure-links.ts';
+import { candidatePaths, type FailureLinkTarget } from '../../src/failure-places.ts';
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import {
   canStop,
@@ -42,10 +45,12 @@ import {
 import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
 import { resultOf, retryText, type jobOffers } from '../../src/job-page.ts';
-import { JobChanges } from './job-changes.ts';
+import { FileWindow } from './file-window.ts';
+import { JobChanges, type JobChangesPick } from './job-changes.ts';
 import { JobPresser } from './job-press.ts';
 import { followJob } from './job-stream.ts';
 import { Language } from './language.ts';
+import { LinkedText, type FailurePlaceOpen } from './linked-text.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -76,10 +81,13 @@ interface JobView {
 @Component({
   selector: 'nerv-job-panel',
   imports: [
+    FileWindow,
     JobChanges,
+    LinkedText,
     NgTemplateOutlet,
     BxBadge,
     BxButton,
+    BxDialog,
     BxIcon,
     BxTabs,
     BxTabPanel,
@@ -172,7 +180,7 @@ interface JobView {
               }
               @if (rows().length) {
                 <bx-timeline [label]="actionsLabel()" [labels]="words()" [follow]="j.state === 'running'" [actions]="rows()">
-                  <ng-template bxTimelineDetail let-row><pre class="out">{{ detail(row.id) }}</pre></ng-template>
+                  <ng-template bxTimelineDetail let-row><pre class="out"><nerv-linked-text [text]="detail(row.id)" [places]="places()" (open)="openPlace($event)" /></pre></ng-template>
                 </bx-timeline>
               } @else if (!refused()) {
                 <p class="meta">{{ ended() ? t().jpNoActions : t().jpWaiting }}</p>
@@ -187,6 +195,7 @@ interface JobView {
               [files]="view()?.files ?? []"
               [prUrl]="view()?.pr?.url ?? ''"
               [hidden]="hiddenNote()"
+              [pick]="pickFile()"
             />
           </ng-template>
           <ng-template bxTabPanel="pr">
@@ -246,7 +255,7 @@ interface JobView {
             @if (reason() && !gone()) {
               <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
             }
-            <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output">{{ text() }}</pre>
+            <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output"><nerv-linked-text [text]="text()" [places]="places()" (open)="openPlace($event)" /></pre>
             <p class="meta" role="status" data-testid="cj-live">
               @if (truncated()) {
                 {{ t().cjTruncated }}
@@ -256,6 +265,13 @@ interface JobView {
           </ng-template>
         </bx-tabs>
       </div>
+    }
+    @if (viewedFile(); as vf) {
+      <bx-dialog [open]="true" [heading]="vf.heading" data-testid="fp-viewer" (closed)="viewedFile.set(null)">
+        <div class="viewer-frame">
+          <nerv-file-window [place]="vf.place" [path]="vf.path" />
+        </div>
+      </bx-dialog>
     }
     <ng-template #changes>
       <div class="changes">
@@ -419,6 +435,12 @@ interface JobView {
     a {
       color: var(--accent);
     }
+    .viewer-frame {
+      height: min(70dvh, 520px);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
   `,
 })
 export class JobPanel {
@@ -432,6 +454,8 @@ export class JobPanel {
   readonly result = input<ReturnType<typeof resultOf> | null>(null);
   /** F-216-T11: what the job can be asked, on its own page; its buttons stand under the header there. */
   readonly offers = input<ReturnType<typeof jobOffers> | null>(null);
+  /** F-216-T15: extra summary text (such as the top result box on the job page) whose places are resolved together. */
+  readonly extraText = input('');
   protected readonly retryText = retryText;
   readonly toggled = output<void>();
   /** The job's PR as GitHub has it, each time the panel read it. */
@@ -493,10 +517,21 @@ export class JobPanel {
   protected readonly earlierText = computed(() =>
     (this.earlier() === 1 ? this.t().jpEarlierOne : this.t().jpEarlier).replace('{n}', String(this.earlier())),
   );
+  /** F-216-T15: resolved failure link targets for this job's commit, shared with the job page's top summary. */
+  readonly places = signal<Readonly<Record<string, FailureLinkTarget>>>({});
+  protected readonly pickFile = signal<JobChangesPick | null>(null);
+  protected readonly viewedFile = signal<{ place: string; path: string; heading: string } | null>(null);
+  private pickSeq = 0;
+  private placesKey = '';
+  private placesTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly timeline = viewChild(BxTimeline);
   private stream: AbortController | null = null;
   /** Where the output goes on after a break. */
   private offset = 0;
+  private readonly candidateList = computed(() => {
+    if (!this.open() || this.job().external) return [];
+    return candidatePaths([this.extraText(), this.text(), ...this.rows().map((r) => r.detail)]);
+  });
 
   constructor() {
     const id = computed(() => this.job().jobId);
@@ -506,6 +541,10 @@ export class JobPanel {
       const on = follows();
       untracked(() => {
         this.stream?.abort();
+        clearTimeout(this.placesTimer);
+        this.placesKey = '';
+        this.places.set({});
+        this.viewedFile.set(null);
         if (on) void this.follow(jobId);
         else {
           this.hides++;
@@ -513,7 +552,61 @@ export class JobPanel {
         }
       });
     });
-    inject(DestroyRef).onDestroy(() => this.stream?.abort());
+    effect(() => {
+      const jobId = id();
+      const paths = this.candidateList();
+      const head = this.view()?.head ?? '';
+      const ended = this.ended();
+      const folders = this.opener.folders().size;
+      untracked(() => {
+        if (!paths.length) {
+          this.placesKey = '';
+          this.places.set({});
+          return;
+        }
+        const key = `${jobId}\0${head}\0${ended}\0${folders > 0}\0${paths.join('\0')}`;
+        if (key === this.placesKey) return;
+        this.placesKey = key;
+        clearTimeout(this.placesTimer);
+        const run = () => void this.resolvePlaces(jobId, paths, key);
+        if (ended) run();
+        else this.placesTimer = setTimeout(run, 80);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.placesTimer);
+      this.stream?.abort();
+    });
+  }
+
+  /** F-216-T15: opens a resolved failure place in Changes (modified side) or in the read-only file viewer. */
+  openPlace({ place, target }: FailurePlaceOpen): void {
+    if (target.kind === 'changes') {
+      this.tab.set('changes');
+      this.pickFile.set({ index: target.fileIndex, path: target.path, view: 'modified', seq: ++this.pickSeq });
+      return;
+    }
+    if (this.opener.mounted()) {
+      this.opener.file.set({ place: target.place, path: target.path });
+      return;
+    }
+    const t = this.t();
+    const at = (place.column !== undefined ? t.fpLineCol : t.fpLine)
+      .replace('{line}', String(place.line))
+      .replace('{col}', String(place.column ?? ''));
+    this.viewedFile.set({ place: target.place, path: target.path, heading: `${target.path} · ${at}` });
+  }
+
+  private async resolvePlaces(jobId: string, paths: readonly string[], key: string): Promise<void> {
+    try {
+      const res = (await this.session.request(`coding/jobs/${encodeURIComponent(jobId)}/places`, {
+        method: 'POST',
+        body: JSON.stringify({ paths }),
+      })) as ResolvedFailurePlaces;
+      if (this.placesKey === key) this.places.set(res.places);
+    } catch {
+      // Unresolved places stay plain text; never leave a dead link.
+    }
   }
 
   /** A press is on its way: its words replace the last answer. Returns what shows its own answer. */

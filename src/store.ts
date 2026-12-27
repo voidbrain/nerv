@@ -5,7 +5,7 @@ import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
-import { CodingJobHistory, type CodingRun, type CodingRunsQuery } from './coding-job-history.ts';
+import { CodingJobHistory, type CodingRun, type CodingRunInfo, type CodingRunsQuery } from './coding-job-history.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
@@ -1886,6 +1886,10 @@ export class Store {
     const action = pressAction(ask, (run) => this.codingJobs?.startedWith(run));
     const proposal = await this.prepareProposal({ ...action, stage: 'production' });
     return this.sortiesController.pressJob(proposal, press, from);
+  }
+  /** F-216-T15: a run's repository, commit and pushed state for resolving failure places. */
+  codingRunInfo(jobId: string): CodingRunInfo | undefined {
+    return this.codingHistory.runInfo(jobId);
   }
   /** B-497-T08, B-613: the slice a print start names (StoreSorties.slicedStart). */
   slicedStart(tool: string, args: Record<string, unknown>): ReturnType<StoreSorties['slicedStart']> {

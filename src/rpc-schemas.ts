@@ -179,6 +179,14 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'coding.runInfo': {
+    type: 'object',
+    required: ['jobId'],
+    properties: {
+      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
+    },
+    additionalProperties: false,
+  },
   'queue.startStep': {
     type: 'object',
     required: ['queue', 'batch', 'step', 'approval'],

@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS coding_run_actions(
 export const RUN_RESULTS = ['running', 'finished', 'no-changes', 'failed', 'stopped'] as const;
 export type CodingRunResult = (typeof RUN_RESULTS)[number];
 
+/** F-216-T15: a run's repository, commit and pushed state for resolving failure places. */
+export interface CodingRunInfo {
+  runId: string;
+  worktreeJob: string;
+  repoId: string;
+  head?: string;
+  pushed?: boolean;
+  prUrl?: string;
+}
+
 /** A run as the history gives it. What NERV does not know is absent, never a zero. */
 export interface CodingRun extends CodingJobSummary {
   result: CodingRunResult;
@@ -253,6 +263,35 @@ export class CodingJobHistory {
       .prepare('SELECT head FROM coding_runs WHERE job_id = ? AND head IS NOT NULL ORDER BY started DESC LIMIT 1')
       .get(jobId) as { head: string } | undefined;
     return row?.head;
+  }
+
+  /** F-216-T15: a run's repository, commit and pushed state, by run id or newest run of a job id. */
+  runInfo(id: string): CodingRunInfo | undefined {
+    const row = this.db
+      .prepare(
+        'SELECT run_id, job_id, repo_id, head, pushed, pr_url FROM coding_runs WHERE run_id = ? OR job_id = ? ' +
+          'ORDER BY CASE WHEN run_id = ? THEN 0 ELSE 1 END, started DESC, run_id DESC LIMIT 1',
+      )
+      .get(id, id, id) as
+      | {
+          run_id: string;
+          job_id: string;
+          repo_id: string;
+          head: string | null;
+          pushed: number | null;
+          pr_url: string | null;
+        }
+      | undefined;
+    return (
+      row && {
+        runId: row.run_id,
+        worktreeJob: row.job_id,
+        repoId: row.repo_id,
+        ...(row.head ? { head: row.head } : {}),
+        ...(row.pushed === null ? {} : { pushed: !!row.pushed }),
+        ...(row.pr_url ? { prUrl: row.pr_url } : {}),
+      }
+    );
   }
 
   /** B-614: what a run was told, if NERV could keep it. */

@@ -624,6 +624,7 @@ export class TerminalsPanel {
       });
     });
     const opener = inject(TerminalOpener);
+    opener.mounted.set(true);
     effect(() => {
       opener.jobs();
       if (this.session.token()) untracked(() => void this.load());
@@ -637,6 +638,12 @@ export class TerminalsPanel {
       if (!folder) return;
       opener.asked.set('');
       untracked(() => void this.open(folder));
+    });
+    effect(() => {
+      const ask = opener.file();
+      if (!ask) return;
+      opener.file.set(null);
+      untracked(() => this.file(ask, FILES_IDS[0]!));
     });
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
@@ -655,6 +662,7 @@ export class TerminalsPanel {
     });
     inject(DestroyRef).onDestroy(() => {
       sized?.disconnect();
+      opener.mounted.set(false);
       opener.folders.set(new Set());
       if (this.saving) void this.save();
     });
