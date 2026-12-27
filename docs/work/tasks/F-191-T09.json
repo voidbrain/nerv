@@ -4,9 +4,10 @@
   "parent": "F-191",
   "title": "coding.push_pr onto an existing PR branch, for Send to an agent",
   "goal": "coding.push_pr onto an existing PR branch, for Send to an agent",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 5): coding.push_pr can push an agent's resolution onto the open PR's own branch (never a force-push, never main), behind the same card; the two comments that say it never does are updated; tests committed failing first"
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 5): coding.push_pr can push an agent's resolution onto the open PR's own branch (never a force-push, never main), behind the same card; the two comments that say it never does are updated; tests committed failing first",
+    "2026-12-27 (branch coding/f-191-t09-23e12dfd, no PR yet), implemented: tests committed failing first (describe 'F-191-T09' in test/coding-job.test.ts). coding.push_pr takes an optional existingPrUrl (the open PR's GitHub URL): pushBranchAndOpenPr then pushes the approved head onto the branch as a plain push (git refuses a non-fast-forward; never forced), refuses main, master and the base, opens, names and deletes nothing, and the executor adds no watch or step naming; still the same owner card (card: true). The comments in src/executors.ts (No tool merges) and src/coding-job-runner.ts (Pushing stays coding.push_pr) are updated. Not done: the new tests could not run in the job sandbox (git init is refused there), so they were not seen failing or passing here, CI runs them; nothing sets existingPrUrl yet: the Send to an agent job's own card is not wired to propose it. 0 h remain on this step."
   ],
   "dependsOn": [
     "F-191-T08"

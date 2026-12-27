@@ -194,6 +194,11 @@ export interface CodingJobPushRequest {
   repoPath?: string;
   /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
   head: string;
+  /**
+   * F-191-T09: the URL of an open PR whose own branch `branch` is: the commit is pushed onto it (a fast-forward, never
+   * forced, never the base or main) and no PR is opened, named or deleted. For Send to an agent on a conflict.
+   */
+  existingPrUrl?: string;
 }
 
 export type CodingJobPrOpener = (opts: {
@@ -1117,6 +1122,24 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
+  if (request.existingPrUrl !== undefined) {
+    const prUrl = request.existingPrUrl.trim();
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*$/.test(prUrl))
+      throw new Error('existingPrUrl must be the GitHub URL of the open pull request.');
+    if (branch === baseBranch || branch === 'main' || branch === 'master')
+      throw new Error(`${branch} is a base branch: nothing was pushed. Only a PR's own branch takes a push.`);
+    // No --force: git refuses a head that does not contain the remote branch, and then nothing changed there.
+    try {
+      runRemoteGitSync(['push', remote, `${head}:refs/heads/${branch}`], {
+        cwd: repoPath,
+        env: refWriteGitEnv(repoPath),
+        timeoutMs: pushTimeoutMs,
+      });
+    } catch (e) {
+      throw timedOut('git push', pushTimeoutMs, e);
+    }
+    return { branch, remote, prUrl, head };
+  }
   refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
