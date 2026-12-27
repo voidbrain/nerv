@@ -463,6 +463,10 @@ const OLDER_EVERY_MS = 10_000;
       height: auto;
       margin-bottom: 72px;
     }
+    /* Room for an open folder list while the window has little else in it. */
+    .area-slot.narrow :is(nerv-git-window, nerv-database-window) {
+      min-block-size: 280px;
+    }
     /* The launch buttons take a second line among themselves; the button to compare stays in the first. */
     @container terminals (min-width: 720px) {
       .opens {
@@ -575,9 +579,13 @@ export class TerminalsPanel {
   private last: 'folder' | 'window' | undefined;
   /** The window the owner worked in last; under the tabs of a narrow page it is the one shown. */
   private active = '';
-  protected readonly folder = computed(
-    () => this.picked() || (this.list()?.folders.find((f) => !f.readOnly)?.id ?? ''),
-  );
+  /** Used last when the page opened: what is used since does not move the picker above. */
+  private readonly before = this.recent().map(projectOf);
+  protected readonly folder = computed(() => {
+    const free = (this.list()?.folders ?? []).filter((f) => !f.readOnly);
+    const used = this.before.find((id) => free.some((f) => f.id === id));
+    return this.picked() || (used ?? (free.find((f) => !f.done) ?? free[0])?.id ?? '');
+  });
   protected readonly full = computed(() => (this.list()?.terminals.length ?? 0) >= (this.list()?.max ?? 0));
   /** F-174-T72: why nothing opens for now, where the terminals named below do not say it already. */
   protected readonly waits = computed(() => {
