@@ -28,6 +28,7 @@ import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
+import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 export const SERVICE_LIFECYCLE_PROTOCOL = 1;
@@ -806,6 +807,20 @@ export async function command(
     ...childEnv(process.env, dirname(process.execPath)),
     ...extra,
   };
+  if (program === 'git' && isRemoteGitArgs(args)) {
+    const r = await runRemoteGitAsync(args, {
+      cwd,
+      env,
+      timeoutMs: timeout,
+      outputBound: OUTPUT_BOUND,
+      ...(line ? { line } : {}),
+    });
+    if (r.timedOut) throw new CommandTimedOut('Lifecycle command timed out; effects remain uncertain.');
+    if (r.outputExceeded)
+      throw new CommandUnfinished(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`);
+    if (r.spawnError !== undefined) throw Error('Lifecycle command could not start.');
+    return { status: r.status, out: r.out, err: r.err };
+  }
   return new Promise((done, fail) => {
     const child = spawn(program, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '',
