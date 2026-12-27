@@ -15,7 +15,8 @@
     "The removed queue's open steps are free for the other queues, and are not worked on twice when it comes back",
     "The Run panel names each removed queue with Bring back, which is today's Resume; Resume all leaves removed queues out (test/queue-controls.test.ts changes on purpose)",
     "Browser test in English and Italian, 1440 and 390 px, axe clean (test/workshop-river-queue-menu.browser.mjs changes on purpose: a stopped queue's head no longer stays)",
-    "2026-12-26, Done 2026-12-26: Remove skips the open steps with no hold and marks the queue removed; Bring back is Resume; the admin token may not remove. Owner that day: \"put this in another queue and close this\", without losing or parking its steps"
+    "2026-12-26, Done 2026-12-26: Remove skips the open steps with no hold and marks the queue removed; Bring back is Resume; the admin token may not remove. Owner that day: \"put this in another queue and close this\", without losing or parking its steps",
+    "2026-12-27, with F-221-T03 and F-174-T07 (PR #2803): a removed queue has no queue row on the Timeline or in the agents panel, GET /api/queues/agents leaves it out, and the header offers no Resume all for it; the River's Run block still brings it back (test/queue-rows.test.ts, test/queue-agents.test.ts, test/queue-buttons.browser.mjs)"
   ],
   "dependsOn": [],
   "resources": [

@@ -59,9 +59,10 @@ export class PauseAll {
   private readonly reading = inject(QueueHealthReading);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly t = inject(Language).t;
-  protected readonly held = computed(() =>
-    allHeld(shownQueues(this.store.saved(), this.reading.health()), this.store.controls()),
-  );
+  protected readonly held = computed(() => {
+    const controls = this.store.controls();
+    return allHeld(shownQueues(this.store.saved(), this.reading.health(), controls), controls);
+  });
   protected readonly said = computed(() => {
     const t = this.t();
     const pending = this.store.pendingAll();

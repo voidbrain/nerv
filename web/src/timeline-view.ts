@@ -871,10 +871,13 @@ export class TimelineView {
   protected readonly calNights = computed<CalendarNightSlot[]>(() => {
     const t = this.t();
     const { rows, next } = this.nightRows();
+    const controls = this.store.controlsRead() ? this.store.controls() : [];
     return this.shownForecast().nights.map((n) => {
       const id = nightGroup(n, []).id;
       const row = rows.get(n.queue);
-      const held = row?.state === 'paused' ? t.rvHealthPaused : row?.state === 'stopped' ? t.rvHealthStopped : '';
+      // From the stored control: a removed queue has no row, and its night starts nothing either (F-185-T43).
+      const control = controls.find((c) => c.queue === n.queue)?.control;
+      const held = control === 'paused' ? t.rvHealthPaused : control === 'stopped' ? t.rvHealthStopped : '';
       const name = (a: QueueButton) => queueActionLabel(t, a, n.queue);
       const actions = [
         ...(row?.hold ? [{ id: 'hold', icon: row.hold === 'pause' ? 'pause' : 'play', label: name(row.hold) }] : []),

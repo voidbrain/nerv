@@ -1218,8 +1218,10 @@ export function makeServer(
         const nights = store.queues?.().nightPlans() ?? [];
         const home = (store as { home?: string }).home;
         const config = home ? readConfig(home) : undefined;
+        // F-185-T43: a removed queue has no row on the page.
+        const removed = new Set(store.queueControls?.().flatMap((c) => (c.removed ? [c.queue] : [])));
         const agents = queueAgents(
-          store.queueHealth(),
+          store.queueHealth().filter((h) => !removed.has(h.queue)),
           (await store.codingJobList?.()) ?? [],
           (queue) =>
             nights.find((n) => n.queue === queue) ??

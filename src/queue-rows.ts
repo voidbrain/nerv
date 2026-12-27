@@ -27,15 +27,23 @@ export interface ControlRow {
 type Saved = Pick<Partial<ForecastSettings>, 'queues' | 'nights'>;
 type HealthByQueue = ReadonlyMap<number, QueueHealth>;
 
-/** The saved queues, the night queues, and the queues above the number that still work or hold a batch (B-505-T02). */
-export function shownQueues(saved: Saved, health: HealthByQueue | null): number[] {
+/**
+ * The saved queues, the night queues, and the queues above the number that still work or hold a batch (B-505-T02);
+ * without the removed ones, which the River's Run block brings back (F-185-T43).
+ */
+export function shownQueues(
+  saved: Saved,
+  health: HealthByQueue | null,
+  controls: readonly QueueControlState[] | null,
+): number[] {
+  const removed = new Set(controls?.flatMap((c) => (c.removed ? [c.queue] : [])));
   const above = [...(health?.values() ?? [])].filter((h) => h.state === 'working' || h.noEnd === 'drain');
   const queues = [
     ...Array.from({ length: saved.queues ?? 1 }, (_, i) => i + 1),
     ...(saved.nights ?? []).map((n) => n.queue),
     ...above.map((h) => h.queue),
   ];
-  return [...new Set(queues)].sort((a, b) => a - b);
+  return [...new Set(queues)].filter((q) => !removed.has(q)).sort((a, b) => a - b);
 }
 
 /** `controls` and `health` are null when they could not be read. */
@@ -44,7 +52,7 @@ export function controlRows(
   controls: readonly QueueControlState[] | null,
   health: HealthByQueue | null,
 ): ControlRow[] {
-  return shownQueues(saved, health).map((queue) => {
+  return shownQueues(saved, health, controls).map((queue) => {
     const night = saved.nights?.find((n) => n.queue === queue) ?? null;
     const row = { queue, night, ending: false, why: null, since: null };
     if (!controls) return { ...row, state: 'unknown', hold: null, stop: false };
