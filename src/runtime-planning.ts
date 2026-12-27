@@ -1107,7 +1107,8 @@ export class RuntimePlanning {
         // The service's reply, not the model's: no durationMs, like doneReply.
         return finish('done', readResultReply(lang(), tool, ran.result));
       }
-      if (ran) return finish('done', doneReply(lang(), ranSteps()));
+      // B-497-T11: a plate that was sliced and never started is not done: NERV asks whether to print it.
+      if (ran) return (await askStart('no-answer')) ?? finish('done', doneReply(lang(), ranSteps()));
       // B-069: the owner already declined this tool in this request, or let its card expire: it is never asked again.
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
