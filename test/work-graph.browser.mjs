@@ -984,9 +984,9 @@ test(
 
         // Switch to Workshop: the oversized answer must render every node, never the "no structured answer" error.
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
-        // F-164: only the next 10 show; the rest is one "+ N more · H h" stack; Expand all and Show done open it all.
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 10`, 60000);
-        // F-164: the view controls and the tail stack in Italian.
+        // F-205-T02 (deliberate): the first 50 steps are drawn, the others as the reader scrolls; one line says which.
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 50`, 60000);
+        // F-164: the view controls and that line in Italian.
         await evaluate(
           `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'it'; s.dispatchEvent(new Event('change')); })()`,
         );
@@ -1003,8 +1003,8 @@ test(
           'Espandi tutto',
         );
         assert.match(
-          await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
-          /^\s*\+ \d+ altri · [\d.]+ h\s*$/,
+          await evaluate(`document.querySelector('[data-testid="wg-window-pos"]').textContent`),
+          /^Passi da 1 a 50 di \d+$/,
         );
         await evaluate(
           `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'en'; s.dispatchEvent(new Event('change')); })()`,
@@ -1014,13 +1014,14 @@ test(
           5000,
         );
         assert.match(
-          await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
-          /^\s*\+ \d+ more · [\d.]+ h\s*$/,
+          await evaluate(`document.querySelector('[data-testid="wg-window-pos"]').textContent`),
+          /^Steps 1 to 50 of \d+$/,
         );
-        await evaluate(`document.querySelector('[data-testid="wg-expand-all"] button').click()`);
         await evaluate(`document.querySelector('[data-testid="wg-show-done"] button').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === ${BIG_NODE_COUNT}`, 60000);
-        assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-node').length`), BIG_NODE_COUNT);
+        await until(
+          `document.querySelector('[data-testid="wg-window-pos"]').textContent.trim() === 'Steps 1 to 50 of ${BIG_NODE_COUNT}'`,
+          60000,
+        );
         assert.equal(
           await evaluate(`(document.querySelector('[data-testid="wg-status"]')?.innerText || '').trim()`),
           '',

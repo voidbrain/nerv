@@ -27,7 +27,6 @@ import {
   type WriteCard,
   type WriteResult,
 } from '../../src/database-view.ts';
-import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
 import { DatabaseDiagram } from './database-diagram.ts';
 import { DatabaseField } from './database-field.ts';
@@ -166,7 +165,6 @@ type View = 'tables' | 'query';
     }
   `,
   styles: [
-    CODE_THEME,
     `
       :host {
         display: flex;
