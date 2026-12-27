@@ -7,10 +7,10 @@
   "status": "planned",
   "acceptance": [
     "After B-280-T01, a full npm test on a loaded Mac and the main CI runs pass test/gauntlet-ledger.test.mjs (B-165); then B-259-T01 closes",
-    "2026-12-16: Windows slow-host test (B-165) took 318 s against its 280 s limit on #1839, 2026-12-16"
+    "2026-12-16: Windows slow-host test (B-165) took 318 s against its 280 s limit on #1839, 2026-12-16",
+    "2026-12-27: no longer depends on B-259-T01, which closes with this step's result; each waited on the other."
   ],
   "dependsOn": [
-    "B-259-T01",
     "B-280-T01"
   ],
   "resources": [
@@ -42,6 +42,10 @@
     {
       "pr": 1847,
       "note": "timing note"
+    },
+    {
+      "pr": 2844,
+      "note": "recorded"
     }
   ],
   "areas": [

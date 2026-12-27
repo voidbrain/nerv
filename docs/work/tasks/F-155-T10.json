@@ -12,7 +12,8 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
     "2026-12-18 (closing sweep #1920), kept implemented: the run is recorded (#1786, green CI); left: the owner's pilot choice, F-155-T11.",
     "2026-12-22, kept implemented (closing sweep #2390): left: the acceptance asks a B- record per failing case; only the chosen model's has one (B-421), not the gemma4:26b and Qwen3.8 ones: record them, or the owner says the chosen model's is enough.",
-    "2026-12-26, verified on main, kept implemented. Left: The failing gemma4:26b and Qwen3.8 cases have no B- record, and no owner word says that the chosen model's is enough; the pilot choice is F-155-T11."
+    "2026-12-26, verified on main, kept implemented. Left: The failing gemma4:26b and Qwen3.8 cases have no B- record, and no owner word says that the chosen model's is enough; the pilot choice is F-155-T11.",
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. The run is recorded. Left: a B- record for each failing case of gemma4:26b and Qwen3.8, or the owner's word that the chosen model's (B-421) is enough. On 2026-12-26 the owner said yes to inkling-2-mini as the pilot's model (F-155-T11), which does not answer that."
   ],
   "dependsOn": [
     "F-155-T08"
@@ -59,6 +60,10 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 2844,
+      "note": "recorded"
     }
   ]
 }
