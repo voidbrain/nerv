@@ -44,6 +44,7 @@ export function shortOfSpace(home: string, source: string, free = () => freeGB(s
 
 const SWEEP_MINUTES = 30;
 const MAX_WHY = 200;
+const MAX_LINE = 2000;
 const MAX_OUTPUT_MB = 16;
 
 /** The repository's folder as given and as it really is; read before the sweep, since it can be gone after it. */
@@ -108,20 +109,58 @@ function sweepFailure(error: ExecFileException, stderr: string, folders: readonl
   return end + (said && `: ${said.length > MAX_WHY ? `${said.slice(0, MAX_WHY - 1)}…` : said}`);
 }
 
+/** B-559-T02: a sweep that failed, with what it had said about leftovers until then. */
+export class SweepFailed extends Error {
+  readonly lines: readonly string[];
+  constructor(why: string, lines: readonly string[]) {
+    super(why);
+    this.lines = lines;
+  }
+}
+
 /**
- * Runs `node tools/worktree-sweep.mjs --apply` in the repository; a repository without the tool is left alone. A sweep
- * that fails rejects with why.
+ * B-559-T02: what a sweep printed about the leftovers in the temporary folder: every line after the worktrees' sum, a
+ * path as its last name only. The lines that count one batch are left out, for the entry's own line follows; when none
+ * does, because the sweep was stopped, they are added up.
  */
-export function sweepRepo(localPath: string): Promise<void> {
+function leftoverLines(stdout: string): string[] {
+  const lines = stdout.split(/\r?\n/).filter(Boolean);
+  const sum = lines.findIndex((line) => /^\d+ worktree\(s\), /.test(line));
+  const said: string[] = [];
+  const batches = new Map<string, number>();
+  for (const line of sum < 0 ? [] : lines.slice(sum + 1)) {
+    const batch = /^(\S+\*): (\d+) removed$/.exec(line);
+    if (batch) batches.set(batch[1]!, (batches.get(batch[1]!) ?? 0) + Number(batch[2]));
+    else
+      said.push(
+        redactOutput(line.slice(0, MAX_LINE))
+          .replace(/(?<![\w.~-])\/\S*\//g, '')
+          .replace(/\p{Cc}/gu, ' '),
+      );
+  }
+  for (const [name, removed] of batches)
+    if (!said.some((line) => line.startsWith(`${name} `))) said.push(`${name}: ${removed} removed`);
+  return said;
+}
+
+/**
+ * Runs `node tools/worktree-sweep.mjs --apply` in the repository and gives what it said about leftovers; undefined for
+ * a repository without the tool, which is left alone. A sweep that fails rejects with why (SweepFailed).
+ */
+export function sweepRepo(localPath: string, timeout = SWEEP_MINUTES * 60_000): Promise<string[] | undefined> {
   const tool = join(localPath, 'tools', 'worktree-sweep.mjs');
-  if (!existsSync(tool)) return Promise.resolve();
+  if (!existsSync(tool)) return Promise.resolve(undefined);
   const folders = foldersOf(localPath);
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
       [tool, '--apply'],
-      { cwd: localPath, timeout: SWEEP_MINUTES * 60_000, maxBuffer: MAX_OUTPUT_MB * 1024 * 1024 },
-      (error, _stdout, stderr) => (error ? reject(new Error(sweepFailure(error, stderr, folders))) : resolve()),
+      { cwd: localPath, timeout, maxBuffer: MAX_OUTPUT_MB * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        const lines = leftoverLines(stdout);
+        if (error) reject(new SweepFailed(sweepFailure(error, stderr, folders), lines));
+        else resolve(lines);
+      },
     );
   });
 }

@@ -155,7 +155,7 @@ export interface QueueSupervisorDeps {
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
-  sweep?(repo: string): Promise<void>;
+  sweep?(repo: string): Promise<readonly string[] | void>;
   /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
@@ -591,7 +591,7 @@ export class QueueSupervisor {
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
     this.weeks = new WeekNotices(deps.db);
-    this.sweeps = new Sweeps({ repos: () => deps.repos(), sweep: deps.sweep });
+    this.sweeps = new Sweeps({ db: deps.db, repos: () => deps.repos(), sweep: deps.sweep });
   }
 
   /** F-272-T05: a subscription's week at 80%: one ordinary notice, held in quiet hours, said again if the inbox refused it. */
@@ -722,6 +722,7 @@ export class QueueSupervisor {
     this.nightlySweep(now);
     await this.closeOldCards(now);
     const lowGB = this.checkDisk(now);
+    this.saySweeps(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -1282,6 +1283,13 @@ export class QueueSupervisor {
       }
     }
     return free;
+  }
+
+  /** B-559-T02: what the sweeps have for the owner, once while it lasts; held while NERV is quiet. Info: NERV tries again. */
+  private saySweeps(now: Date): void {
+    if (!this.deps.notify || this.deps.quiet?.(now)) return;
+    const due = this.sweeps.due(this.deps.language());
+    if (due) this.say(due.message, 'info', due.undo);
   }
 
   /** B-440-T01: once a night, from NIGHT_SWEEP_HOUR in the owner's time zone; a service started later that day waits. */

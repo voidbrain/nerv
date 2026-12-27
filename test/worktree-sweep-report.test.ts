@@ -221,6 +221,21 @@ describe('B-559-T02 the report of the worktree sweep', () => {
     assert.equal(w.notes.length, 1);
   });
 
+  it('what a night found is said in the morning though NERV restarted meanwhile', async (t) => {
+    const w = world(t);
+    w.tool('alpha', print(REFUSED));
+    w.tool('beta', `process.exitCode = 3;`);
+    w.state.quiet = true;
+    await w.night();
+    w.restart();
+    w.state.quiet = false;
+    await w.pass();
+    await w.pass();
+    assert.equal(w.notes.length, 1);
+    assert.match(w.notes[0]!.message, /app-photos-\*/);
+    assert.match(w.notes[0]!.message, /beta failed \(exit code 3\)/);
+  });
+
   it('a failure the low-disk notice already names is not said apart', async (t) => {
     const w = world(t);
     w.tool('alpha', `console.error('invented');\nprocess.exitCode = 1;`);

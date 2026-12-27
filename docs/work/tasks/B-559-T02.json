@@ -10,7 +10,8 @@
     ".harness.json (worktreeSweep.leftovers) names only folders NERV's own files make, each with that file and its hours, first `nerv-photos-` (src/photos.ts, B-558); every other start is added only after its maker is found in src/, test/ or tools/. A test fails when a listed start is no longer made by the file it names. Chrome's entries (its copies, its socket and its download folders) are the tool's own, off by default: NERV turns them on here, once project-harness:F-151-T03 has the owner's yes",
     "sweepRepo (src/disk-guard.ts) throws the tool's report away today. The nightly run, the one after a batch and the one on low disk keep its leftover lines: what was removed, how many, whose, and what stays and why, in the service log; a run that fails or is stopped at its 30 minutes keeps the lines it had printed, and is named there too. No message to the owner for an ordinary night",
     "Leftovers are the Mac's, not a repository's: two sweeps at once, or a repository without the tool, remove nothing twice and stop nothing",
-    "Tests failing first, with invented folders in a temporary folder of the test's own, across the supervisor's sweep and the tool (test/queue-disk-sweep.test.ts): an old unused one goes and is in the report, one in use stays; the real temporary folder is never read by a test. Then one dry run on the Mac, its counts recorded, before the first night with --apply"
+    "Tests failing first, with invented folders in a temporary folder of the test's own, across the supervisor's sweep and the tool (test/queue-disk-sweep.test.ts): an old unused one goes and is in the report, one in use stays; the real temporary folder is never read by a test. Then one dry run on the Mac, its counts recorded, before the first night with --apply",
+    "2026-12-27, the part before the harness release: sweepRepo gives the tool's lines about leftovers, also those of a run that failed or was stopped; sweeps that ended well are one line in the service log. The owner gets one notice (info, docs/design/telegram-notice-levels.md, 53) only when a sweep failed, a removal was refused, an entry was not looked at, or one was not reached for three nights in a row (src/queue-sweeps.ts, test/worktree-sweep-report.test.ts). Any other line only goes to the log. Still to do once the release with project-harness:F-151-T03 is here: its reconcile, the entries in .harness.json, the test that each listed start is made by the file it names, the test across the supervisor's sweep and the real tool, and the dry run"
   ],
   "dependsOn": [
     "project-harness:F-151-T03",
@@ -21,6 +22,8 @@
     "src/disk-guard.ts",
     "src/runtime.ts",
     "src/queue-supervisor.ts",
+    "src/queue-sweeps.ts",
+    "test/worktree-sweep-report.test.ts",
     "test/queue-disk-sweep.test.ts"
   ],
   "capabilities": [
