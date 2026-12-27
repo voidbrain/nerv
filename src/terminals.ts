@@ -10,6 +10,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import type { SshHost } from './ssh-hosts-limits.ts';
+import { sshCommand } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
@@ -293,6 +295,8 @@ export class Terminals {
     codex?: Guard['codex'];
     /** The launch buttons' commands the owner has run once; without it every one waits for Enter. */
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
+    /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
+    sshHosts?: () => readonly SshHost[];
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -356,12 +360,13 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, status, unknown, otherProtocol }) => ({
+        .map(({ id, folder, label, started, agent, host, status, unknown, otherProtocol }) => ({
           id,
           folder,
           label,
           started,
           ...(agent && { agent }),
+          ...(host && { host }),
           ...(status && { says: status.now.read(this.now()) }),
           ...(unknown && { unknown }),
           ...(otherProtocol && { otherProtocol }),
@@ -378,6 +383,7 @@ export class Terminals {
         install: this.has(a) ? null : a.install,
         ...(a.id === 'codex' && { worktreeOnly: true }),
       })),
+      hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
       mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
       ...(this.rejoining && { rejoining: true as const }),
@@ -397,9 +403,19 @@ export class Terminals {
 
   /** Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell runs. */
   async open(input: Record<string, unknown>, device: string): Promise<{ id: string; waits: boolean }> {
-    const { folder, agent: agentId, cols = 80, rows = 24 } = input;
-    if (Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
+    const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
+    // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
+    const remote = 'host' in input;
+    if (
+      Object.keys(input).some(
+        (k) => !(remote ? ['host', 'cols', 'rows'] : ['folder', 'agent', 'cols', 'rows']).includes(k),
+      ) ||
+      !isSize(cols, rows)
+    )
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
+    const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
+    if (remote && !saved) throw new TerminalRefused(400, 'No saved host has that label.');
+    const folder = remote ? 'home' : input.folder;
     if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
     if (this.rejoining) throw new TerminalRefused(503, 'NERV is joining its terminals again. Try again in a moment.');
     if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
@@ -420,8 +436,15 @@ export class Terminals {
     const env = terminalEnv(this.deps.env ?? process.env);
     let command: string[];
     try {
-      const shell = [loginShell(env), '-l'];
-      command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : guard(shell);
+      if (saved) {
+        // The agent's socket reaches this process only; ssh itself holds the keys and judges the host key.
+        const socket = (this.deps.env ?? process.env).SSH_AUTH_SOCK;
+        if (socket) env.SSH_AUTH_SOCK = socket;
+        command = guard(sshCommand(saved.alias));
+      } else {
+        const shell = [loginShell(env), '-l'];
+        command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : guard(shell);
+      }
     } catch {
       throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
     }
@@ -432,7 +455,8 @@ export class Terminals {
     const entry: Entry = {
       id,
       folder: place.id,
-      label: place.label,
+      label: saved?.label ?? place.label,
+      ...(saved && { host: saved.label }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
       path: place.path,
       device,
@@ -448,7 +472,7 @@ export class Terminals {
       viewers: new Set(),
       mains: new Map(),
     };
-    const label = agent ? `${agent.name} · ${place.label}` : place.label;
+    const label = agent ? `${agent.name} · ${place.label}` : (saved?.label ?? place.label);
     this.entries.set(id, entry);
     try {
       if (this.deps.mains) entry.mains = await this.deps.mains.mains();
@@ -489,9 +513,10 @@ export class Terminals {
     const waits = entry.toType?.enter === false;
     const note = encodeNote({
       folder: place.id,
-      label: place.label,
+      label: saved?.label ?? place.label,
       path: place.path,
       ...(agent && { agent: agent.id }),
+      ...(saved && { host: saved.label }),
       device,
       started: entry.started,
       sortieId: entry.sortieId,
@@ -875,6 +900,7 @@ export class Terminals {
       id: t.id,
       folder: note?.folder ?? '',
       label: note?.label ?? known?.label ?? '',
+      ...(note?.host && { host: note.host }),
       ...(agent && { agent }),
       ...(status && { status }),
       ...(!known && { unknown: true as const }),

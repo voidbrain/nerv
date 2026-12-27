@@ -1,14 +1,14 @@
 # A coding session at its subscription's limits (F-272)
 
 Status: the thresholds and the order of the choices are **decided** by the owner (chat, 2026-12-23 and 24). The **first step** of
-the restart is **decided and ready to build** (by the coordinator, after two reviews, 2026-12-24). The later step is **not designed yet**. Nothing is built.
+the restart is **decided and ready to build** (by the coordinator, after two reviews, 2026-12-24). The later step is **not designed yet**. Built so far: the reading, `nerv session-limit read` (F-272-T02).
 
 | | Steps | Hours |
 |---|---|---|
 | First step | F-272-T01 to T06, T08, T11 | 14 |
 | Later, not designed yet | F-272-T07, T09, T10, after the owner's yes (T12) | about 9, and 0.25 of the owner's |
 
-The design is ready, but T02 waits for F-268-T07 (#2546, still open), and T06 and T11 also for F-268-T08.
+T02 is built on F-268-T07's hold; the other steps of the first part are still to build.
 
 This page is the level Normal of [the four levels](usage-levels.md). It holds for the coordinator session and its agents
 together: they use the same subscription.

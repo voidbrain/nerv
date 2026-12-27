@@ -4,7 +4,7 @@
   "parent": "B-550",
   "title": "In malformed text the live output hides as much as redacting the whole text at once",
   "goal": "In malformed text the live output hides as much as redacting the whole text at once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first, invented values: a text with an unclosed quote followed by other secrets, given in chunks, shows no more in the live output than redactOutput does on the whole text, or the kinds of text where it does are named and accepted in the record",
     "Every B-550 test stays as it is and passes, the time tests included"
@@ -20,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2795,
+      "train": 2810,
+      "commit": "fcb21f0eb08aece855d999786d430e034ccf0d5b"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,13 +37,18 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-27. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2795,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "security"
   ]

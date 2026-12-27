@@ -153,6 +153,12 @@ const SECRET_PATTERNS: RegExp[] = [
 /** A secret's name up to where its value starts, which may come with the next line. */
 const NAME =
   /(?:\bBearer[*`]{0,3}\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?[*`]{0,3})\s{0,200}(?:[=:][*`]{0,3}\s{0,200}(?:\\*"\s{0,200})?)?/gi;
+/**
+ * B-550-T07: a JSON value whose closing quote has not come. That quote can come on a later line, and hides all before
+ * it: the text waits for it, up to PENDING_BOUND characters.
+ */
+const UNCLOSED =
+  /(?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}(?:"\s*:\s*"[^"\\]*(?:\\[^][^"\\]*)*\\?|\\*"\s*:\s*\\*"[^"]*)$/i;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -199,6 +205,8 @@ function safeCut(text: string, cut: number): number {
   for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
     for (const m of text.matchAll(pattern)) spans.push({ from: m.index, to: m.index + m[0].length - 1 });
   for (const m of text.matchAll(KEY_UNDECIDED)) spans.push({ from: m.index, to: m.index + m[0].length });
+  const open = UNCLOSED.exec(text);
+  if (open && text.length - open.index <= PENDING_BOUND) spans.push({ from: open.index, to: text.length });
   // From the last to the first: a step back can only land in one that starts earlier.
   spans.sort((a, b) => b.from - a.from);
   for (const { from, to } of spans) if (from < at && at <= to) at = from;
@@ -423,6 +431,69 @@ function secretSpans(text: string): [from: number, to: number][] {
   }
   return apart;
 }
+/**
+ * F-216-T07: a secret that the end of a text may have cut in two, too short for the patterns above: a token's own first
+ * letters, or a value right after its name (a group, which stays). None is how a text of ordinary words ends.
+ */
+const CUT_PATTERNS: RegExp[] = [
+  /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza)[\w-]*$/,
+  /(?<![\w-])eyJ[\w-]*(?:\.[\w-]*){0,2}$/,
+  // `sk-learn` is a word: a key has a digit, or its maker's name.
+  /(?<![A-Za-z0-9])sk-(?:ant-|proj-|(?=[\w-]*\d))[\w-]*$/,
+  /\b((?:Bearer|token)\s{1,20})(?=\S*\d)(?=\S*[a-z])[\w.~+/=-]{6,}$/i,
+  /\b((?:PrivateKey|PresharedKey|secret_?access_?key|session_?token|client-key-data)["']?\s{0,20}[=:]\s{0,20}["']?)[A-Za-z0-9+/]{4,}$/i,
+  // A number there is a port.
+  /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]{0,200}:)(?!\d+$)[^\s/"'`]+$/i,
+];
+
+function cutSpan(text: string): [from: number, to: number][] {
+  const start = Math.max(text.length - HELD_BACK, 0);
+  const end = text.slice(start);
+  for (const pattern of CUT_PATTERNS) {
+    const m = pattern.exec(end);
+    if (m) return [[start + m.index + (m[1]?.length ?? 0), text.length]];
+  }
+  return [];
+}
+
+/**
+ * F-216-T07: the text messages of one job, each shown apart from the one before it: hides the parts of a secret that
+ * runs from one into the next. The rest of a secret already whole before the break is hidden only when it reads like
+ * one (a digit, or a capital after a small letter), for a message often starts with an ordinary word.
+ */
+export class SplitSecrets {
+  private before = '';
+
+  /** `text`, the next message, without what is part of a split secret; the caller hides the whole ones as ever. */
+  next(text: string): string {
+    const before = this.before;
+    const at = before.length;
+    const joined = before + text;
+    this.before = (/\s/.test(text) ? text : joined).slice(-PENDING_BOUND);
+    const unfinished = cutSpan(before).length > 0 && !secretSpans(before).some(([, to]) => to === at);
+    const spans = [...secretSpans(joined), ...cutSpan(joined)].flatMap(([from, to]): [number, number][] => {
+      if (to <= at) return [];
+      // It starts further on: a secret of this message alone, or a line of a key that began before.
+      if (joined.slice(at, from).trim()) return [[from - at, to - at]];
+      const begin = Math.max(from, at);
+      // Without a quote before it the value is one word: what follows is the message.
+      const end = /["'`]/.test(joined[from - 1] ?? '')
+        ? to
+        : Math.min(to, begin + /^\S*/.exec(joined.slice(begin))![0].length);
+      return unfinished || /\d|[a-z][A-Z]/.test(joined.slice(begin, end)) ? [[begin - at, end - at]] : [];
+    });
+    spans.push(...cutSpan(text));
+    spans.sort((a, b) => a[0] - b[0]);
+    let out = '';
+    let done = 0;
+    for (const [from, to] of spans) {
+      if (from >= done && from < to) out += `${text.slice(done, from)}[redacted]`;
+      done = Math.max(done, to);
+    }
+    return out + text.slice(done);
+  }
+}
+
 const endOfLine = (text: string, from: number): number => {
   const at = text.indexOf('\n', from);
   return at < 0 ? text.length : at;

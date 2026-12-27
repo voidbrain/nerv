@@ -40,7 +40,11 @@ const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, show, path, ...rest } = w as Record<string, unknown>;
+  const { agent, host, show, path, ...rest } = w as Record<string, unknown>;
+  // F-174-T25: the label of a saved SSH host, shown in the header of a window whose terminal has ended.
+  if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
+    return false;
+  if ('host' in w && ('show' in w || 'agent' in w)) return false;
   if ('show' in w ? 'agent' in w || (show !== 'files' && show !== 'file') : 'path' in w) return false;
   if ((show === 'file') !== 'path' in w) return false;
   if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
@@ -116,6 +120,8 @@ export interface TerminalNote {
   label: string;
   path: string;
   agent?: string;
+  /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
+  host?: string;
   device: string;
   started: string;
   sortieId: string;
@@ -141,6 +147,7 @@ export function parseNote(text: string): TerminalNote | undefined {
     )
       return undefined;
     if (v.agent !== undefined && typeof v.agent !== 'string') return undefined;
+    if (v.host !== undefined && typeof v.host !== 'string') return undefined;
     const rawMains = v.mains;
     const mains: Record<string, string> = {};
     if (rawMains && typeof rawMains === 'object' && !Array.isArray(rawMains)) {
@@ -153,6 +160,7 @@ export function parseNote(text: string): TerminalNote | undefined {
       label: v.label,
       path: v.path,
       ...(v.agent !== undefined ? { agent: v.agent } : {}),
+      ...(v.host !== undefined ? { host: v.host } : {}),
       device: v.device,
       started: v.started,
       sortieId: v.sortieId,

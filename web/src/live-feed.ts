@@ -74,6 +74,8 @@ export class LiveFeed {
   readonly language = signal<string | null>(null);
   /** F-130-T12: the running build (doctor), for the header's version and commit. */
   readonly build = signal<unknown>(null, { equal: sameValue });
+  /** F-130-T40: each local model's time to its first reply, cold and warm (doctor), for the Models panel. */
+  readonly firstToken = signal<unknown>(null, { equal: sameValue });
   /** The last read failed; the values shown are the last good ones. A 401 instead ends the session. */
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
   /** F-130-T26: the loaded sortie events (Comms trace, the away debrief); a new array only when events arrived. */
@@ -229,6 +231,7 @@ export class LiveFeed {
         const language = (doctor as { language?: unknown } | null)?.language;
         if (typeof language === 'string') this.language.set(language);
         this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
+        this.firstToken.set((doctor as { firstToken?: unknown } | null)?.firstToken ?? null);
       }
       if (history)
         this.history.set({

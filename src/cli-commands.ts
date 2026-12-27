@@ -25,6 +25,8 @@ import {
   readClientFile,
   readGmailCredentials,
 } from './gmail-auth.ts';
+import { allowanceReadings } from './agy-usage.ts';
+import { sessionLimits, sessionLimitsText } from './window-hold.ts';
 import { runResumeEngineTick, type CreateResumeIntentInput, type ResumeIntentStatus } from './resume-intent.ts';
 import { ClaudeCodeResumeAdapter } from './claude-resume-adapter.ts';
 import { stopWithCommand } from './headless-resume.ts';
@@ -590,6 +592,11 @@ export async function tryRunCliCommand(
   } else if (command === 'session-limit') {
     // F-090-T04: record a coding session that stopped at its usage limit; `serve` resumes it once after the reset.
     const sub = args[0] ?? 'list';
+    // F-272-T02: what a session may do now; it opens no database.
+    if (sub === 'read') {
+      console.log(sessionLimitsText(sessionLimits(allowanceReadings(home), Date.now())));
+      return true;
+    }
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
       if (sub === 'list') {
@@ -608,7 +615,9 @@ export async function tryRunCliCommand(
         });
         console.log(JSON.stringify(recorded, null, 2));
       } else {
-        throw new Error('Usage: session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]');
+        throw new Error(
+          'Usage: session-limit read | list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]',
+        );
       }
     } finally {
       store.close();

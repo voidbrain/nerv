@@ -437,6 +437,8 @@ interface ServedBatch extends ServedLane {
         (stackToggle)="bandStackToggle($event)"
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
+        (contextmenu)="queueHeadMenu($event, $event.clientX, $event.clientY)"
+        (keydown)="queueHeadKey($event)"
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
@@ -1485,13 +1487,14 @@ export class RiverView {
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
       const failed = this.landing().find((x) => x.repo === r.repo && x.number === r.train)?.failed ?? [];
+      const what = r.pr === null ? label : `#${r.pr}`;
       return {
         kind: 'fix',
-        what: `#${r.pr}`,
+        what,
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
         ...(r.to ? { to: end(r.to) } : { outside: true }),
-        ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
+        ...why('failed', what, r.reason ?? failedWhy(failed, this.t())),
       };
     });
   });
@@ -1786,13 +1789,18 @@ export class RiverView {
         const h = health.get(queue);
         // B-520: a queue the what-if adds has no runner yet: its head says new.
         if (!this.savedLanes().includes(queue)) return { name, number: queue, meta: this.t().rvWhatIfNew };
-        const state = this.queueState(queue, this.drawnCount());
+        const quiet = this.quietWords(queue, this.drawnCount());
+        const state = this.queueState(queue, this.drawnCount(), { badged: !!quiet });
         const runner = runners.has(queue) ? [runners.get(queue)!] : [];
         const now = state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : [];
         // B-612: above the number the reason comes first, for a narrow head is cut at its end; its tooltip has it all.
         const meta = (queue > this.drawnCount() ? [...now, ...runner] : [...runner, ...now]).join(' · ');
         // The colour of the lines that wait for its batches goes by the queue's own number.
-        return { name, number: queue, ...(meta ? { meta } : {}) };
+        if (!quiet) return { name, number: queue, ...(meta ? { meta } : {}) };
+        // F-181-T62: beside the badge a narrow head has no room for more than the runner: what else it says has a line of
+        // its own. On a phone the queue's card says it (phoneState).
+        const status = state && !this.onPhone() ? { status: { text: state, tone: 'waiting' as const } } : {};
+        return { name, number: queue, ...(runner[0] ? { meta: runner[0] } : {}), quiet, ...status };
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(last + i + 1),
@@ -1804,6 +1812,18 @@ export class RiverView {
         ].join(' · '),
       })),
     ];
+  }
+  /**
+   * F-181-T62: the words of a queue that starts nothing: paused or stopped, else above the number and holding steps
+   * (🧱 Bricks:F-033-T63 mutes its waiting cards and their lines).
+   */
+  private quietWords(queue: number, count: number): RiverQueue['quiet'] {
+    const t = this.t();
+    const control = this.store.controls().find((c) => c.queue === queue)?.control;
+    if (control === 'paused') return { text: t.rvQuietPaused, card: t.rvQueuePaused };
+    if (control === 'stopped') return { text: t.rvQuietStopped, card: t.rvQuietStoppedCard };
+    if (queue <= count || !heldSteps(this.kept().get(queue) ?? [], this.byId())) return undefined;
+    return { text: t.rvQuietOver, card: t.rvQuietOverCard };
   }
   /** F-181-T17: what each queue runs, for the Run block: its running batch (else its first) and the step run now. */
   protected readonly runWork = computed(() => {
@@ -1875,12 +1895,8 @@ export class RiverView {
       const usedUp = b.queue <= count && !!health?.causes.includes('approval-limit');
       const wait = state ?? (health && !usedUp && !this.resumedSince(health) ? queueHealthWait(health) : null);
       const stops = usedUp ? 0 : (b.stopsAfter ?? null);
-      const why =
-        reason === 'paused'
-          ? t.rvQueuePaused
-          : reason === 'no-job' && stops !== 0
-            ? (this.approvalWait(b.queue, count) ?? t.rvNoJob)
-            : null;
+      // F-181-T62: a paused queue's card says so on its badge.
+      const why = reason === 'no-job' && stops !== 0 ? (this.approvalWait(b.queue, count) ?? t.rvNoJob) : null;
       const next = open[0];
       const at =
         next && !this.noEndFor(count).has(b.queue)
@@ -2041,12 +2057,13 @@ export class RiverView {
   /**
    * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A queue above
    * `count` (B-612) is one, whatever its health says yet: the plan as it is goes by the saved number, a what-if's by its
-   * own.
+   * own. F-181-T62: nor does anybody know when a paused queue goes on.
    */
   private noEndFor(count: number): ReadonlySet<number> {
     return new Set([
       ...unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain')),
       ...this.savedLanes().filter((queue) => queue > count),
+      ...this.store.controls().map((c) => c.queue),
     ]);
   }
   /** The bands of a plan of `count` queues. */
@@ -2105,7 +2122,11 @@ export class RiverView {
         total: b.steps.length,
         hoursLeft: b.hoursLeft,
         // F-238-T02: Finished only when every PR merged; while one waits, Waiting and its landing line say why.
-        status: this.landings().get(b.id)?.finished === false ? 'waiting' : laneStatus(b.status, this.runs().has(b.id)),
+        // F-181-T62: but in a quiet queue 🧱 Bricks draws each waiting batch as held, and this one still lands: Finished.
+        status:
+          this.landings().get(b.id)?.finished === false && !this.quietWords(b.queue, count)
+            ? 'waiting'
+            : laneStatus(b.status, this.runs().has(b.id)),
         // Compact (compact-1440.png), a band draws one icon per step: done, running now, to do, the owner's, a "you" mark
         // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
         // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), at most four open ones, the rest in
@@ -2275,6 +2296,19 @@ export class RiverView {
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
   private readonly chat = inject(MisatoChat);
+  /** F-185-T24: a right click on a queue's head opens what its ⋯ opens, where it was made. */
+  protected queueHeadMenu(event: Event, x: number, y: number): void {
+    const name = (event.target as Element).closest<HTMLElement>('.bx-rv-head[data-queue]')?.dataset['queue'];
+    if (name === undefined) return;
+    event.preventDefault();
+    this.openQueueMenu(name, x, y);
+  }
+  /** The same with the menu key or Shift+F10 on the ⋯. */
+  protected queueHeadKey(event: KeyboardEvent): void {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    const box = (event.target as Element).getBoundingClientRect();
+    this.queueHeadMenu(event, box.left, box.bottom);
+  }
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);
@@ -2450,7 +2484,11 @@ export class RiverView {
    * B-545: the queue's change on its way, that it is above the number, or that it waits for approval; with no batch
    * drawn (`empty`), also that it is paused or stopped; null when none or for a queue a what-if adds.
    */
-  private queueState(queue: number, count: number, { many = false, empty = false } = {}): string | null {
+  private queueState(
+    queue: number,
+    count: number,
+    { many = false, empty = false, badged = false } = {},
+  ): string | null {
     if (!this.savedLanes().includes(queue)) return null;
     const t = this.t();
     const action = this.store.pending().get(queue);
@@ -2458,7 +2496,7 @@ export class RiverView {
       return many
         ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
         : this.workingWords(action);
-    const over = this.overNumber(queue, count);
+    const over = this.overNumber(queue, count, badged);
     if (over) return over;
     if (empty) {
       const control = this.store.controls().find((c) => c.queue === queue)?.control;
@@ -2478,12 +2516,12 @@ export class RiverView {
    * B-612: why a queue above the number is still here: its job runs, its batch holds open steps, or its PRs land; and
    * whether it is stopped or paused.
    */
-  private overNumber(queue: number, count: number): string | null {
+  private overNumber(queue: number, count: number, badged: boolean): string | null {
     if (queue <= count) return null;
     const control = this.store.controls().find((c) => c.queue === queue)?.control;
     const steps = heldSteps(this.kept().get(queue) ?? [], this.byId());
     const prs = this.landingAbove().get(queue) ?? 0;
-    return overNumberText({ control, runs: this.runs().has(`q${queue}-b1`), steps, prs }, this.t());
+    return overNumberText({ control, runs: this.runs().has(`q${queue}-b1`), steps, prs, badged }, this.t());
   }
   /** B-602: the health still says paused or stopped, though the owner has resumed the queue. */
   private resumedSince(h: QueueHealth): boolean {
