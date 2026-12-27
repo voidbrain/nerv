@@ -11,7 +11,8 @@
     "Only from a page open on the base's own Mac with the owner signed in: a paired phone, another base, a model and a coding job cannot open one or type in one, checked by the service and not by the page, with a failing test for each",
     "Its window says all the time, in words and not by colour alone, that nothing is protected there. The ledger marks it",
     "Security review. English and Italian, browser test with axe",
-    "2026-12-27, built on branch coding/job-f-174-t73-2610d389: src/terminal-routes.ts (who may), src/terminals.ts, src/terminal-layout.ts (the mark), web/src/terminals-panel.ts. test/terminal-unguarded.test.ts has a test for each refused caller; test/terminal-unguarded.browser.mjs, English and Italian with axe, runs in CI and was not run in the job, which starts no browser, so there is no screenshot yet; the web build did not run there either (its sandbox closes the home folder), CI does it. The security review by a reader who did not build it is still to do, on the PR. The launch buttons stay guarded: Claude is typed by hand there. Not tried: sudo, nerv and Claude's agent view in a real one"
+    "2026-12-27, built on branch coding/job-f-174-t73-2610d389: src/terminal-routes.ts (who may), src/terminals.ts, src/terminal-layout.ts (the mark), web/src/terminals-panel.ts. test/terminal-unguarded.test.ts has a test for each refused caller; test/terminal-unguarded.browser.mjs, English and Italian with axe, runs in CI and was not run in the job, which starts no browser, so there is no screenshot yet; the web build did not run there either (its sandbox closes the home folder), CI does it. The security review by a reader who did not build it is still to do, on the PR. The launch buttons stay guarded: Claude is typed by hand there. Not tried: sudo, nerv and Claude's agent view in a real one",
+    "2026-12-27, after the security review: each opening, and each showing on another page or after a restart, needs a yes at the Mac in the dialog of macOS (Touch ID or the Mac's password), asked by the service (src/owner-confirm.ts, native/owner-confirm.js) and refused when nobody is at the Mac; the page and the dialog show the same code. Merged with main: saved SSH hosts and folders of the Files window open guarded only. The page says before the opening that this terminal reaches NERV's program and data. Evidence: test/terminal-unguarded.test.ts, test/terminal-unguarded.browser.mjs. Not checked: a real yes in the dialog, which only the owner can give; the call itself was run with the dialog switched off and macOS answered no."
   ],
   "dependsOn": [
     "F-174-T29"
@@ -40,7 +41,7 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h remaining: the security review on the PR, a look at the real page, and sudo, nerv and the agent view tried in a real one",
+    "estimate": "0.5 h remaining: a second look of the security review, a real yes at the Mac, and sudo, nerv and the agent view tried in a real one",
     "basis": "Estimated 2026-12-27 at agent speed, after the build. Not a measurement.",
     "reviewed": "2026-12-27",
     "agentHours": 0.5,

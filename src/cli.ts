@@ -134,6 +134,7 @@ import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
+import { confirmAtMac } from './owner-confirm.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -905,6 +906,8 @@ try {
               save: (device, windows) => runtime.saveTerminalLayout(device, windows),
             },
             sshHosts: () => runtime.sshHosts().list(),
+            // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
+            ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
             commands: {
               used: () => runtime.terminalCommandsUsed(),
               use: (line) => runtime.terminalCommandUsed(line),

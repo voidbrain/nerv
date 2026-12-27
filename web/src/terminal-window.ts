@@ -17,7 +17,7 @@ import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { TicketWaiter } from './terminal-ticket.ts';
+import { confirmCode, TicketWaiter } from './terminal-ticket.ts';
 
 const FRAME = 32 * 1024;
 /** Files looked for in one drop. */
@@ -39,7 +39,16 @@ const REFUSED = [4401, 1013, 1003];
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
     <ng-content />
-    @if (!running() || lost() || joining()) {
+    @if (running() && locked()) {
+      <div class="bar" role="status" data-testid="tm-state">
+        @if (code(); as c) {
+          <span>{{ t().tmConfirmNow.replace('{code}', c) }}</span>
+        } @else {
+          <span>{{ refused() || t().tmConfirmFirst }}</span>
+          <bx-button size="sm" data-testid="tm-confirm" (click)="confirm()">{{ t().tmConfirm }}</bx-button>
+        }
+      </div>
+    } @else if (!running() || lost() || joining()) {
       <div class="bar" role="status" data-testid="tm-state">
         <span>{{ !running() ? ended() || t().tmEnded : joining() ? t().tmJoining : t().tmLost }}</span>
         @if (running() && joining() !== 'host') {
@@ -169,6 +178,10 @@ export class TerminalWindow {
   readonly busy = input(false);
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
+  /** F-174-T73: a terminal without the guard; `key` is the owner's yes at the Mac, which only this page holds. */
+  readonly unguarded = input(false);
+  readonly key = input<string>();
+  readonly confirmed = output<string>();
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
   /** The connection ended, whatever the reason, or was made again, or SSH connected: the list may have changed. */
@@ -216,6 +229,10 @@ export class TerminalWindow {
   /** Which press of Connect is the newest: only that one connects. */
   private turn = 0;
   private readonly tickets = new TicketWaiter();
+  /** Without the guard, and the base wants the owner's yes first; the code while the Mac asks; why it was a no. */
+  protected readonly locked = signal(false);
+  protected readonly code = signal('');
+  protected readonly refused = signal('');
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -227,6 +244,10 @@ export class TerminalWindow {
       const running = this.running();
       if (running && !ran) untracked(() => void this.connect());
       ran = running;
+    });
+    // The key may come after the window: the list can name the terminal before the answer to its opening is here.
+    effect(() => {
+      if (this.key()) untracked(() => this.locked() && void this.connect());
     });
     // Before the emulator, which would send it to the program.
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
@@ -259,15 +280,40 @@ export class TerminalWindow {
     this.again = setTimeout(() => this.running() && void this.connect(), pause);
   }
 
+  protected async confirm(): Promise<void> {
+    const code = confirmCode();
+    this.code.set(code);
+    this.refused.set('');
+    try {
+      const path = `terminals/${this.terminal()}/confirm`;
+      const body = JSON.stringify({ code });
+      const { key } = (await this.session.request(path, { method: 'POST', body }, true)) as { key: string };
+      if (this.gone) return;
+      this.confirmed.emit(key);
+    } catch (e) {
+      this.refused.set(e instanceof RequestError && e.status ? e.message : this.t().tmOffline);
+    } finally {
+      this.code.set('');
+    }
+  }
+
   protected async connect(): Promise<void> {
+    const key = this.key();
     this.disconnect();
+    // A dialog comes only when the owner asks for it, never by itself with a page that comes back.
+    this.locked.set(this.unguarded() && !key);
+    if (this.locked()) return;
     this.lost.set(false);
     this.inputLost.set(false);
     this.watching.set(undefined);
     const turn = ++this.turn;
     const path = `terminals/${this.terminal()}/ticket`;
     const asked = await this.tickets.ask(async (signal) => {
-      const { ticket } = (await this.session.request(path, { method: 'POST', signal }, true)) as { ticket: string };
+      const { ticket } = (await this.session.request(
+        path,
+        { method: 'POST', signal, ...(this.unguarded() && { body: JSON.stringify({ key }) }) },
+        true,
+      )) as { ticket: string };
       return ticket;
     });
     if (this.gone || turn !== this.turn || asked.kind === 'cancelled') return;
@@ -284,7 +330,9 @@ export class TerminalWindow {
         return;
       }
       this.joining.set('');
-      if (status !== 404) this.lost.set(true);
+      // NERV started again meanwhile: the yes of before is over.
+      if (this.unguarded() && status === 409) this.locked.set(true);
+      else if (status !== 404) this.lost.set(true);
       this.dropped.emit();
       return;
     }

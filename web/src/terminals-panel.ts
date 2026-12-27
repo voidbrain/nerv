@@ -54,6 +54,7 @@ import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
+import { confirmCode } from './terminal-ticket.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
 import {
@@ -343,6 +344,9 @@ const OLDER_EVERY_MS = 10_000;
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
                       (reopen)="open(w.folder, w.agent, w, w.host, w.within)"
                       (says)="hear(w.id, $event)"
+                      [unguarded]="unguarded(w.id)"
+                      [key]="keys()[w.id]"
+                      (confirmed)="keep(w.id, $event)"
                     >
                       @if (unguarded(w.id)) {
                         <p class="bare" data-testid="tm-unguarded-say">{{ t().tmUnguardedSay }}</p>
@@ -572,6 +576,8 @@ export class TerminalsPanel {
   protected readonly unguardAsk = computed(() =>
     this.t().tmUnguardAsk.replace('{folder}', () => this.name(this.folder())),
   );
+  /** The owner's yes for each one without the guard, in this page alone: a reload asks again. */
+  protected readonly keys = signal<Readonly<Record<string, string>>>({});
   private readonly hidden = signal(readWindowsHidden());
   /** The compare window is open: it stands in the page, where the windows would cover it. Not kept. */
   private readonly aside = signal(false);
@@ -821,6 +827,9 @@ export class TerminalsPanel {
   protected unguarded(id: string): boolean {
     return this.list()?.terminals.find((x) => x.id === id)?.unguarded === true;
   }
+  protected keep(id: string, key: string): void {
+    this.keys.update((all) => ({ ...all, [id]: key }));
+  }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
@@ -914,6 +923,7 @@ export class TerminalsPanel {
   /** F-174-T25: a new terminal on a saved computer, from the page's own buttons. */
   protected launchOn(host: string): Promise<void> {
     this.plus.set(false);
+    this.unguarding.set(false);
     return this.open('home', undefined, undefined, host);
   }
   /** F-174-T66: a new terminal in a folder of the Files window. */
@@ -935,9 +945,10 @@ export class TerminalsPanel {
     unguarded = false,
   ): Promise<void> {
     this.busy.set(true);
-    this.note.set(this.t().tmOpening);
+    const code = unguarded ? confirmCode() : undefined;
+    this.note.set(code ? this.t().tmConfirmNow.replace('{code}', code) : this.t().tmOpening);
     try {
-      const { id, waits } = (await this.session.request('terminals', {
+      const { id, waits, key } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
         body: JSON.stringify(
@@ -947,11 +958,12 @@ export class TerminalsPanel {
                 folder,
                 ...(agent && { agent }),
                 ...(within && { within }),
-                ...(unguarded && { unguarded }),
+                ...(unguarded && { unguarded, code }),
                 ...this.size,
               },
         ),
-      })) as { id: string; waits: boolean };
+      })) as { id: string; waits: boolean; key?: string };
+      if (key) this.keep(id, key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.showWindows(false);

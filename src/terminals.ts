@@ -11,6 +11,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { FilesRefused, inside } from './files.ts';
+import type { OwnerQuestion } from './owner-confirm.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
@@ -135,6 +136,8 @@ interface Entry extends TerminalView {
   path: string;
   device: string;
   sortieId: string;
+  /** F-174-T73: without the guard: what a page shows after the owner's yes at the Mac. Never kept, never listed. */
+  key?: string;
   open: boolean;
   /** Whether a page has shown it yet. */
   joined: boolean;
@@ -179,6 +182,8 @@ interface Entry extends TerminalView {
 }
 
 const ONLY_HERE = 'A terminal without the guard opens only on the Mac itself, in a page signed in there.';
+const NOT_CONFIRMED = 'It was not confirmed at the Mac, so nothing opened.';
+const CONFIRM_FIRST = 'Confirm at the Mac that this page may show the terminal without the guard.';
 const OTHER_HOST =
   'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
 
@@ -333,6 +338,8 @@ export class Terminals {
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
     /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
     sshHosts?: () => readonly SshHost[];
+    /** F-174-T73: the yes of the person at this Mac (src/owner-confirm.ts); without it none opens without the guard. */
+    confirm?: (question: OwnerQuestion) => Promise<boolean>;
     /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
     find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
     /** Whether an agent's program is on this base. */
@@ -439,7 +446,7 @@ export class Terminals {
       hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
       ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
       mainMoved: [...this.mainMoved],
-      ...(here && !this.off() && { mayUnguard: true as const }),
+      ...(here && !this.off() && this.deps.confirm && { mayUnguard: true as const }),
       max: MAX_TERMINALS,
       ...(this.rejoining && { rejoining: true as const }),
       ...(this.protocolMismatch && { protocolMismatch: true as const }),
@@ -458,10 +465,14 @@ export class Terminals {
 
   /**
    * Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell
-   * runs. F-174-T73: `unguarded` opens a plain one without the guard, only `here`, for a page on this Mac; the launch
-   * buttons' commands are made for the guard.
+   * runs. F-174-T73: `unguarded` opens a plain one without the guard, only `here`, for a page on this Mac, and after the
+   * yes of the person at it; the launch buttons' commands are made for the guard. Its `key` lets that page show it.
    */
-  async open(input: Record<string, unknown>, device: string, here = false): Promise<{ id: string; waits: boolean }> {
+  async open(
+    input: Record<string, unknown>,
+    device: string,
+    here = false,
+  ): Promise<{ id: string; waits: boolean; key?: string }> {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
     const unguarded = 'unguarded' in input;
     if (unguarded && (input.unguarded !== true || ['agent', 'host', 'within'].some((k) => k in input)))
@@ -471,7 +482,7 @@ export class Terminals {
     const remote = 'host' in input;
     // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
     const takes = unguarded
-      ? ['folder', 'unguarded']
+      ? ['folder', 'unguarded', 'code']
       : remote
         ? ['host']
         : 'within' in input
@@ -502,6 +513,10 @@ export class Terminals {
       throw new TerminalRefused(400, 'Codex opens only in a worktree of a listed repository.');
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
+    if (unguarded) {
+      await this.ask(place.label, input.code, 'open');
+      if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
+    }
     const env = terminalEnv(this.deps.env ?? process.env, unguarded);
     let command: string[];
     try {
@@ -528,7 +543,7 @@ export class Terminals {
       label: saved?.label ?? place.label,
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
-      ...(unguarded && { unguarded }),
+      ...(unguarded && { unguarded, key: randomBytes(32).toString('base64url') }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -606,7 +621,35 @@ export class Terminals {
     this.host ??= this.deps.startHost((e) => this.heard(e));
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
-    return { id, waits };
+    return { id, waits, ...(entry.key && { key: entry.key }) };
+  }
+
+  /** One question at a time: the owner never has two dialogs, of which one may not be of their own page. */
+  private asking = false;
+  private async ask(folder: string, code: unknown, what: OwnerQuestion['what']): Promise<void> {
+    const { confirm } = this.deps;
+    if (!confirm) throw new TerminalRefused(503, 'This base cannot ask the person at it.');
+    if (typeof code !== 'string' || !/^\d{4}$/.test(code))
+      throw new TerminalRefused(400, 'Send a code of four digits.');
+    if (this.asking) throw new TerminalRefused(409, 'The Mac is asking already: answer that question first.');
+    this.asking = true;
+    try {
+      if (await confirm({ folder, code, what })) return;
+    } catch (e) {
+      console.error(`The question at the Mac failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.asking = false;
+    }
+    throw new TerminalRefused(409, NOT_CONFIRMED);
+  }
+
+  /** F-174-T73: the key for a page that did not open this terminal without the guard itself, or before a restart. */
+  async confirm(id: string, input: Record<string, unknown>, here = false): Promise<{ key: string }> {
+    if (!here) throw new TerminalRefused(403, ONLY_HERE);
+    const entry = this.entries.get(id);
+    if (!entry?.open || !entry.unguarded) throw new TerminalRefused(404, 'No such terminal.');
+    await this.ask(entry.label, input.code, 'show');
+    return { key: (entry.key ??= randomBytes(32).toString('base64url')) };
   }
 
   /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
@@ -644,8 +687,8 @@ export class Terminals {
     return { ...around, path, ...(rest && { within: rest, label: shortLabel(`${around.label}/${rest}`) }) };
   }
 
-  /** A one-time ticket for one terminal's socket, tied to the session that asked. */
-  ticket(id: string, session: string, here = false): { ticket: string; expiresInMs: number } {
+  /** A one-time ticket for one terminal's socket, tied to the session that asked; one without the guard takes its key. */
+  ticket(id: string, session: string, here = false, key?: unknown): { ticket: string; expiresInMs: number } {
     const entry = this.entries.get(id);
     // At a start whose host has not answered yet, a terminal the database has as open is not gone.
     if (!entry && this.rejoining && this.knownOpen.has(id) && !this.knownOpen.get(id)!.ended)
@@ -658,7 +701,11 @@ export class Terminals {
           ? 'NERV did not open this terminal, so it is not shown. You can close it.'
           : 'This terminal is from before the update and cannot be shown. You can close it.',
       );
-    if (entry.unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
+    if (entry.unguarded) {
+      if (!here) throw new TerminalRefused(403, ONLY_HERE);
+      if (!entry.key || typeof key !== 'string' || !timingSafeEqual(digest(key), digest(entry.key)))
+        throw new TerminalRefused(409, CONFIRM_FIRST);
+    }
     this.dropTickets();
     if (this.tickets.length >= MAX_TICKETS) this.tickets.shift();
     const ticket = randomBytes(32).toString('base64url');

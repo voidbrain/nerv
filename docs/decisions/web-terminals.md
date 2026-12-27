@@ -118,6 +118,15 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   a question that says what it means; never the first, never remembered, and Reopen gives a guarded one. `nerv` commands,
   `git pull` in the primary checkouts, `sudo`, Claude's agent view and `--bg` work there.
   - A plain shell only: the launch buttons' commands are made for the guard (Codex's switches its own sandbox off).
+  - **The person at the Mac says yes to each opening.** A sign-in on the page alone is not enough. The service asks (`src/owner-confirm.ts`), never the page, with the dialog of macOS itself (LocalAuthentication:
+    Touch ID, an Apple Watch that is set up for it, or the Mac's password), which no program can answer; NERV never sees
+    what is typed. It runs with `osascript`, which every Mac has, so nothing is installed. No yes: the screen is locked,
+    another user is in front, or a minute goes by. One question at a time, and the dialog and the page show the same four
+    digits, so a question that is not of the owner's page is seen as such. A base that is no Mac opens none.
+  - The yes counts for the page that asked, in its memory only: a reload, another tab or a restart of NERV asks again
+    before the terminal is shown, and only when the owner presses for it. "Open a terminal here", the saved SSH hosts and
+    the launch buttons stay guarded: one without the guard opens in a listed folder only.
+  - It reaches NERV's program and data, keys and ledger included; the page says so before it opens.
   - The service lets it open, be shown and be typed in only for a dashboard session on the Mac itself: the connection
     comes from the loopback address, under a loopback name, from this base's own page, with no header that a proxy adds
     (`tailscale serve` passes every client on from 127.0.0.1). Checked at the opening, at the ticket and at the socket.
@@ -126,9 +135,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   - Its window says so all the time, in words. The ledger's `terminal.open` has `unguarded`. The mark is kept in SQLite,
     not taken from the terminal host's note, so it stands after a restart of NERV.
   - `main` is not compared after it: moving it is what it is for.
-  - **Known limits.** Someone who can already run programs as the owner outside the guard needs no terminal. A program
-    that holds the admin token can make a sign-in and, on the Mac, ask as a page does; the guard keeps the token from
-    the other terminals. A port passed on by `ssh -L` looks like the Mac itself, and needs a login on it. A version of
+  - **Known limits.** Someone who can already run programs as the owner outside the guard needs no terminal. The dialog
+    names `osascript`, not NERV. A guarded terminal can write `~/.zshrc`, and the shell without the guard reads it at its
+    start: look at it first when something odd ran in a guarded one. A port passed on by `ssh -L` looks like the Mac itself, and needs a login on it. A version of
     NERV from before this one, put back by a rollback, does not know the mark: close these terminals first.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,

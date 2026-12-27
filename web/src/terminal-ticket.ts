@@ -1,6 +1,10 @@
 /** B-607-T03: how long a terminal window waits for its one-time ticket before giving up. */
 export const TICKET_TIMEOUT_MS = 10_000;
 
+/** F-174-T73: four digits that this page and the Mac's own dialog show, so the owner sees that the question is this page's. */
+export const confirmCode = (): string =>
+  String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10_000).padStart(4, '0');
+
 export type TicketOutcome =
   { kind: 'ok'; ticket: string } | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'error'; error: unknown };
 
