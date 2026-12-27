@@ -95,7 +95,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           assert.equal(await evaluate(`document.activeElement === ${press(1, 'hold')}`), true, 'the focus stays');
           assert.deepEqual(calls, [[1, 'pause']]);
 
-          // Stop asks once: Escape keeps the queue as it is, the yes stops it, and only Resume is left.
+          // Stop asks once: Cancel keeps the queue as it is, the yes stops it, and only Resume is left.
           await evaluate(`${press(2, 'stop')}.focus()`);
           await enter();
           await until(`!!${dialog}?.open`);
@@ -115,8 +115,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await evaluate(textContrast('nerv-timeline [data-testid="queue-stop"] .bx-dialog-body')),
             [],
           );
+          // The dialog tells of its close a moment after it is gone: a press in between would be undone by it.
+          await evaluate(`${dialog}.addEventListener('close', () => (window.answeredNo = true), { once: true })`);
           await evaluate(`${dialog}.querySelector('[data-testid="queue-stop-no"] button').click()`);
-          await until(`!${dialog}?.open`);
+          await until(`!${dialog}?.open && window.answeredNo`);
+          assert.equal(await evaluate(`document.activeElement === ${press(2, 'stop')}`), true, 'back on Stop');
           assert.equal(calls.length, 1, 'no is no');
           await evaluate(`${press(2, 'stop')}.click()`);
           await until(`!!${dialog}?.open`);
@@ -131,7 +134,8 @@ for (const language of /** @type {const} */ (['en', 'it']))
             1,
           );
           await evaluate(`${night}.click()`);
-          await until(`${text(row(8))}.includes(${JSON.stringify(w.paused)})`);
+          await until(`${name(press(8, 'hold'))} === ${JSON.stringify(w.resume.replace('Q-01', 'Q-08'))}`);
+          assert.ok((await evaluate(text(row(8)))).includes(w.paused));
           assert.deepEqual(calls.at(-1), [8, 'pause']);
           await until(
             `${text(`document.querySelector('nerv-timeline [data-cal-night]')`)}.includes(${JSON.stringify(w.paused)})`,
