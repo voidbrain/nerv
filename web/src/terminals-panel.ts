@@ -125,7 +125,7 @@ interface Opens {
         @if (list() || note()) {
           <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
         }
-        <div class="row">
+        <div class="row opens">
           @if (on() !== null) {
             <bx-select
               data-testid="tm-folder"
@@ -460,6 +460,16 @@ interface Opens {
     .area-slot.narrow .area {
       height: auto;
       margin-bottom: 72px;
+    }
+    /* The launch buttons take a second line among themselves; the button to compare stays in the first. */
+    @container terminals (min-width: 720px) {
+      .opens {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+      }
+      .opens > :not(.launch) {
+        flex: none;
+      }
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {

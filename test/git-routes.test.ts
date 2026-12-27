@@ -12,7 +12,7 @@ import { setup } from './fixtures/watch-runtime.ts';
 
 const TOKEN = 't'.repeat(32);
 
-async function base(t: TestContext, deny: string[] = []) {
+async function base(t: TestContext, deny: string[] = [], end?: () => Promise<void>) {
   const p = gitProject();
   t.after(() => p.remove());
   const fixture = await setup([], { triggers: [] });
@@ -34,7 +34,7 @@ async function base(t: TestContext, deny: string[] = []) {
     folders: p.folders,
     record: {
       start: runtime.recordGitStart.bind(runtime),
-      end: runtime.recordGitEnd.bind(runtime),
+      end: end ?? runtime.recordGitEnd.bind(runtime),
     },
   };
   const server = makeServer(runtime, TOKEN, { terminals, git });
@@ -130,4 +130,15 @@ test("the owner's rules refuse an action before git starts", async (t) => {
   assert.deepEqual([got.status, got.body.code], [403, 'rules']);
   assert.doesNotMatch(run(b.origin, 'for-each-ref'), /heads\/work/);
   assert.equal((await b.call('git/fetch', b.session, { place: 'relay/lane' })).status, 200);
+});
+
+test('an answer comes once and after its end was written down, also when that could not be written', async (t) => {
+  let ended = false;
+  const b = await base(t, [], async () => {
+    await new Promise((done) => setTimeout(done, 50));
+    ended = true;
+    throw new Error('the ledger is closed');
+  });
+  const got = await b.call('git/fetch', b.session, { place: 'relay/lane' });
+  assert.deepEqual([got.status, ended], [200, true]);
 });

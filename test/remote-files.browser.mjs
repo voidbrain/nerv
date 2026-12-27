@@ -19,7 +19,7 @@ const WORDS = {
     files: 'Files',
     hosts: 'Other computers',
     size: '1.2 kB',
-    day: 'Jan 2, 2020',
+    day: '2 Jan 2020',
     link: 'way · link',
     noLink: 'way goes through a link: NERV follows none on another computer.',
     key: 'NERV does not know the key of New box: open a terminal on that computer, which shows how to check it.',

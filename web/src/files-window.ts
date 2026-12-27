@@ -8,6 +8,7 @@ import {
   truncateMiddle,
   type MenuPoint,
 } from '@voidbrain/bricks/components';
+import { formatDate } from '../../src/dates.ts';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -211,8 +212,8 @@ export class FilesWindow {
     const short = truncateMiddle(name, MAX_NAME);
     if (kind === 'link') return `${short} · ${this.t().fwLinkRow}`;
     if (size === undefined || !day) return name;
-    const date = new Intl.DateTimeFormat(this.language.lang(), { dateStyle: 'medium', timeZone: 'UTC' });
-    return [short, bytes(size, this.language.lang()), date.format(new Date(day))].join(' · ');
+    const lang = this.language.lang();
+    return [short, bytes(size, lang), formatDate(day, lang).short].join(' · ');
   }
   protected readonly wide = computed(() => this.expanded().some((p) => p.startsWith(`${HOSTS}/`)));
 

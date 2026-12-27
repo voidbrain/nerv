@@ -25,7 +25,7 @@
   "src/executors.ts": 2221,
   "src/fleet.ts": 1390,
   "src/forecast.ts": 813,
-  "src/git-panel.ts": 868,
+  "src/git-panel.ts": 873,
   "src/health-view.ts": 663,
   "src/kaji-link.ts": 1874,
   "src/lander.ts": 770,
@@ -74,7 +74,7 @@
   "web/src/models-panel.ts": 636,
   "web/src/river-view.ts": 3074,
   "web/src/summary-panel.ts": 2277,
-  "web/src/terminals-panel.ts": 1160,
+  "web/src/terminals-panel.ts": 1170,
   "web/src/timeline-view.ts": 1420,
   "web/src/work-graph-layout.ts": 754,
   "web/src/work-graph.ts": 5454
