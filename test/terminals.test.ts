@@ -741,6 +741,25 @@ test('F-174-T13: the Files window and a file keep their place too, and nothing e
   assert.equal(await put(none), 400);
 });
 
+test('F-174-T18: the Database window keeps its place and the database that was open', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const none = { id: '00000000-0000-4000-8000-000000000003', folder: 'database', show: 'database', ...at };
+  const open = { ...none, folder: 'project:relay', path: 'data/parts.db' };
+  const put = async (window: unknown) => (await b.call('PUT', LAYOUT, b.session, { windows: [window] })).status;
+  for (const window of [none, open]) {
+    assert.equal(await put(window), 200);
+    assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [window]);
+  }
+  for (const odd of [
+    { ...open, path: '' },
+    { ...open, path: 7 },
+    { ...open, agent: 'claude' },
+    { ...open, sql: 'x' },
+  ])
+    assert.equal(await put(odd), 400, JSON.stringify(odd));
+});
+
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
   const b = await base(t);
   const bad: unknown[] = [

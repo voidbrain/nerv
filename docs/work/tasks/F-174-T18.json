@@ -16,7 +16,14 @@
     "F-174-T22"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/database.ts",
+    "src/database-view.ts",
+    "src/files.ts",
+    "src/server.ts",
+    "web/src/database-window.ts",
+    "web/src/terminals-panel.ts",
+    "test/database.test.ts",
+    "test/database-window.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
