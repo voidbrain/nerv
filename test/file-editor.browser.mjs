@@ -242,6 +242,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('fv-save');
         await says('fv-note', words.saved);
         assert.equal(disk('a.md'), 'four two one invented\n');
+        // F-174-T96: that Back changed no page the browser remembers: the next one goes where it was going.
+        await evaluate('history.back()');
+        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
+        await evaluate('history.forward()');
+        await until(`location.pathname === '/coding'`, 20000);
+        await press('tm-files');
+        await pick('relay · job-a1');
+        await pick('a.md');
         await press('fv-edit');
         await press('fv-job-yes');
         await type('five ');
