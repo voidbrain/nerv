@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River as the mock, second look: two-line cards edged by kind, running outlines, the owner face, short times; a Stack per band; one now label",
   "goal": "The River's bands and cards match the approved mock docs/design/river-v2/mock2-1440.png, with the owner's 2026-12-14 changes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-14 in chat on NERV#1681's River: the step cards 'are really not the same' as the approved mock docs/design/river-v2/mock2-1440.png: three lines, not two; every edge blue (mock: code blue, docs green, owner check violet); no orange outline on the running card and band; a progress bar and a 'now · next' line on a stacked band; '~Tue 8 Dec 11:00' (mock '~00:00'); no face on an owner check. Also on the live River: 'in river stack expands all the cards in the column. remove col stack, add button each card. stack all is ok.'; 'now is doubled' (the rail's 18:11 twice); 'all the void ticks are still work in progress?'",
     "On 🧱 Bricks:F-033-T30, F-033-T31 and B-061 (bricks#382, next release after the owner's OK): every band step carries its state and a card (done ones fold into '✓ N done'); card line 2 is kind and state left, hours and finish right ('~HH:MM' today, '~Tue 00:00' this week, else the date: src/dates.ts cardWhen); the edge by kind (src/batch-river.ts kindEdge); the owner face; the head count '6/10'; folds kept per batch id (nerv.river.foldedBatches), Stack all unchanged, no Stack in the queue menu; unit tests first; browser tests en and it, axe clean; screenshots at 1440 dark and light beside mock2-1440.png",
@@ -17,7 +17,8 @@
     "2026-12-27, kept implemented: of the two differences left on 2026-12-26, a card's hours on its second line are superseded: the later drawings (matrix-1440.png, river-phone.png) put the step's state left and its finish right on that line, as built. Left: a waiting band says \"0/10 · 10 h\" where compact-1440.png and river-phone.png say \"14:00 · 6 steps · 9 h\": 🧱 Bricks:F-033-T70 changes it, and it shows here once NERV pins a build with it.",
     "2026-12-27, kept implemented: with the 🧱 Bricks build of F-033-T70 a waiting band with nothing done says \"10 steps · 10 h\", on a phone \"11:00 · 10 steps · 10 h left\" (test/workshop-river.browser.mjs, en, it; docs/design/river-v2/side-by-side-2026-12-27-note-lead-en-dark-1440.png and -390.png). Left: in a narrow column, measured with four queues at 1440 px (bands of 232 px, the drawing's own case) and with six (208 px), the band still draws its short count \"0/10\": bx-batch-band's short form (`data-short`) does not say the steps. 🧱 Bricks first.",
     "2026-12-27: the 232 px bands wait for bricks:F-033-T71 (Bricks PR #715): \"10 steps · 10 h\" there; this step closes with the pin that contains it",
-    "2026-12-27, implemented: with 🧱 Bricks:F-033-T71 (bricks#715, next-7fc220c) the 232 px bands of four queues at 1440 px say \"10 steps · 10 h\". test/workshop-river-mock.browser.mjs (en, it), added with the build that has it, so not seen failing. side-by-side docs/design/river-v2/side-by-side-2026-12-27-short-count-en-dark-1440.png beside docs/design/river-v2/compact-1440.png (built left). Difference left, named: in Italian (\"in attesa\") a band whose name is a little wider than Q-01's shows \"10 passi\" and leaves the hours out whole, as they do not fit. The claim tool refused the step, already implemented"
+    "2026-12-27, implemented: with 🧱 Bricks:F-033-T71 (bricks#715, next-7fc220c) the 232 px bands of four queues at 1440 px say \"10 steps · 10 h\". test/workshop-river-mock.browser.mjs (en, it), added with the build that has it, so not seen failing. side-by-side docs/design/river-v2/side-by-side-2026-12-27-short-count-en-dark-1440.png beside docs/design/river-v2/compact-1440.png (built left). Difference left, named: in Italian (\"in attesa\") a band whose name is a little wider than Q-01's shows \"10 passi\" and leaves the hours out whole, as they do not fit. The claim tool refused the step, already implemented",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/workshop-river-mock.browser.mjs passes (4, en and it), and two side-by-side pictures were looked at. Difference left, accepted as named above: in Italian a band whose name is a little wider than Q-01's shows \"10 passi\" and leaves its hours out."
   ],
   "dependsOn": [
     "F-181-T41"
@@ -46,8 +47,8 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h agent; verification remains",
-    "basis": "Built 2026-12-23. Not a measurement. Built 2026-12-27.",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-23. Not a measurement. Built 2026-12-27. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
