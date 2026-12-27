@@ -25,6 +25,26 @@ export interface FoundAnywhere {
 }
 /** Whether the owner typed where a file is, not a part of its name. */
 export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());
+/** F-174-T82: one thing a statement does, in SQLite's words. */
+export interface WriteAct {
+  act: string;
+  on: string;
+}
+/** What the owner sees before a statement that writes runs. */
+export interface WriteCard {
+  card: string;
+  sql: string;
+  /** The place and the path of the database. */
+  database: string;
+  acts: WriteAct[];
+  /** It drops or alters something. */
+  heavy: boolean;
+  /** How many rows it would change; missing when that is not known. */
+  rows?: number;
+}
+export interface WriteResult extends QueryResult {
+  changed: number;
+}
 export interface DatabaseColumn {
   name: string;
   type: string;

@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path';
 import { databaseApart, type DatabaseRoots } from '../src/database.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import type { WriteCard } from '../src/database-view.ts';
+import { Permits } from '../src/database-write.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -353,4 +354,89 @@ test('the ledger has each write with the database, the time and the count, never
     ],
   );
   assert.doesNotMatch(JSON.stringify(events), /INSERT|private words/);
+});
+
+test('the switch goes off after half an hour without use, and there are never more than a hundred', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const permits = new Permits();
+  const at = { place: 'project:relay', path: 'data/parts.db' };
+  const grant = permits.give('one', at.place, at.path);
+  t.mock.timers.tick(29 * 60_000);
+  permits.of({ ...at, grant }, 'one');
+  t.mock.timers.tick(29 * 60_000);
+  permits.of({ ...at, grant }, 'one');
+  t.mock.timers.tick(31 * 60_000);
+  assert.throws(() => permits.of({ ...at, grant }, 'one'), { code: 'not-allowed' });
+  const first = permits.give('one', at.place, at.path);
+  for (let i = 0; i < 100; i++) permits.give('one', at.place, at.path);
+  assert.throws(() => permits.of({ ...at, grant: first }, 'one'), { code: 'not-allowed' });
+});
+
+test('a card without the number of rows still names what the statement does, and touches nothing', async (t) => {
+  const b = await base(t);
+  const before = files(b.home);
+  const card = (await databaseApart('plan', b.roots, { ...AT, sql: 'DROP TABLE part', tried: false })) as WriteCard;
+  assert.deepEqual([card.acts, card.heavy, card.rows], [[{ act: 'DROP TABLE', on: 'part' }], true, undefined]);
+  assert.deepEqual(files(b.home), before);
+});
+
+test('a click whose write is refused uses up its card', async (t) => {
+  const b = await base(t);
+  const grant = await b.allow();
+  const card = await b.plan(grant, DELETE);
+  const lock = new DatabaseSync(b.parts);
+  lock.exec('BEGIN EXCLUSIVE');
+  assert.equal((await b.ask('write', { grant, card: card.card, sql: DELETE })).status, 400, 'another program writes');
+  lock.exec('ROLLBACK');
+  lock.close();
+  assert.equal((await b.ask('write', { grant, card: card.card, sql: DELETE })).body.code, 'no-card');
+  assert.equal(b.count('part'), 3);
+});
+
+/** A rename or a DROP would open what is closed in it, and RETURNING or an INSERT would carry it out. */
+test("a copy of NERV's own databases is read-only wherever it is, and its closed columns stay closed", async (t) => {
+  const b = await base(t);
+  const at = { path: 'copy.db' };
+  b.make(
+    join(b.relay, at.path),
+    `CREATE TABLE registry(id TEXT); CREATE TABLE other(a TEXT);
+     CREATE TABLE push_vapid(id TEXT, private_key TEXT); INSERT INTO push_vapid VALUES ('v', 'invented-key');`,
+  );
+  const signIns = { path: 'signins.db' };
+  b.make(
+    join(b.relay, signIns.path),
+    `CREATE TABLE identity(id TEXT); CREATE TABLE tickets(hash TEXT);
+     CREATE TABLE clients(id TEXT, hash TEXT); INSERT INTO clients VALUES ('c', 'invented-hash');`,
+  );
+  const before = files(b.home);
+  for (const [where, statements] of [
+    [
+      at,
+      [
+        'DELETE FROM other',
+        'UPDATE push_vapid SET id = 1 RETURNING private_key',
+        'DELETE FROM push_vapid RETURNING *',
+        'INSERT INTO other SELECT private_key FROM push_vapid RETURNING a',
+        'UPDATE other SET a = (SELECT private_key FROM push_vapid)',
+        'ALTER TABLE push_vapid RENAME COLUMN private_key TO words',
+        'ALTER TABLE push_vapid RENAME TO words',
+        'DROP TABLE registry',
+        'CREATE VIEW v AS SELECT private_key AS a FROM push_vapid',
+        'CREATE TABLE words AS SELECT * FROM push_vapid',
+      ],
+    ],
+    [signIns, ['DELETE FROM clients RETURNING hash', 'ALTER TABLE clients RENAME COLUMN hash TO words']],
+  ] as const) {
+    const grant = await b.allow(where);
+    assert.equal((await b.ask('tables', where)).body.readOnly, true, 'the page shows no switch');
+    for (const sql of statements) {
+      const r = await b.ask('plan', { ...where, grant, sql });
+      assert.equal(r.body.code, 'never', sql);
+      assert.doesNotMatch(JSON.stringify(r.body), /invented/);
+      await assert.rejects(databaseApart('write', b.roots, { place: AT.place, ...where, sql }), { code: 'never' }, sql);
+    }
+  }
+  assert.equal((await b.ask('tables', { place: 'nerv', path: 'nerv.sqlite' })).body.readOnly, true);
+  assert.equal((await b.ask('tables', {})).body.readOnly, undefined);
+  assert.deepEqual(files(b.home), before);
 });

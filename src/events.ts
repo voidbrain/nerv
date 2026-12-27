@@ -160,6 +160,8 @@ export interface EventPayloads {
   /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
   'db.connect': DatabaseLook;
   'db.query': DatabaseLook;
+  /** F-174-T82: `rows` are the rows changed. */
+  'db.write': DatabaseLook;
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -218,6 +220,7 @@ export const EVENT_KINDS = [
   'terminal.unknown',
   'db.connect',
   'db.query',
+  'db.write',
   'sortie.done',
   'sortie.retried',
   'owner.press',

@@ -16,6 +16,8 @@ import { DatabaseSync, constants, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import type { DatabaseUse } from './database-ledger.ts';
+import { allowed, DatabaseRefused, MAX_ROWS, mistake, nothingIn, resultOf } from './database-statement.ts';
+import { Permits, planned, settled, written, type Planned } from './database-write.ts';
 import {
   isPath,
   OWN_DATA,
@@ -29,24 +31,25 @@ import {
   type FoundDatabases,
   type PlaceKind,
   type QueryResult,
+  type WriteResult,
 } from './database-view.ts';
 import { filePlaces, filesOfProject, FilesRefused, shownFile, SQLITE_HEAD, type FileRoots } from './files.ts';
+
+export { DatabaseRefused };
 
 export interface DatabaseRoots extends FileRoots {
   /** NERV's data folder; the Files window shows nothing of it. */
   data: string;
 }
-type What = 'files' | 'find' | 'tables' | 'rows' | 'query';
+type What = 'files' | 'find' | 'tables' | 'rows' | 'query' | 'plan' | 'write' | 'settle';
 
-const MAX_ROWS = 1000;
-const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_CELL = 2000;
 const MAX_SQL = 100_000;
 const MAX_TABLES = 1000;
 const MAX_COUNTED = 1_000_000;
 /** All tables together; the ones after that show no number. */
 const COUNT_MS = 2000;
 const RUN_MS = 10_000;
+const WRITE_MS = 30_000;
 const MAX_BUSY = 2;
 /** A search in all places: it answers with what it found by then, and waits this long for the one before it. */
 const FIND_MS = 6000;
@@ -93,33 +96,6 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
  * (tried 2026-12-27, SQLite 3.54.0). The words are refused wherever they stand, in a text or a comment too.
  */
 const JOINS_BY_NAME = /\b(?:using|natural)\b/i;
-
-const WHY = {
-  'not-shown': [403, 'NERV does not show this.'],
-  off: [403, 'Databases open only from the dashboard or a paired phone, while terminals are on.'],
-  closed: [403, 'This reads a key or a sign-in of NERV, which is never shown. Name the other columns.'],
-  using: [403, "On NERV's own data write ON for a join, not USING or NATURAL."],
-  write: [403, 'This window only reads: the statement was not run.'],
-  gone: [404, 'It is not there.'],
-  'no-database': [400, 'This is no SQLite database.'],
-  several: [400, 'One statement at a time.'],
-  sql: [400, 'SQLite does not understand this.'],
-  unread: [503, 'This could not be read.'],
-  busy: [503, 'Two databases are being read already.'],
-  // No 504: the page takes that for a NERV that does not answer.
-  slow: [422, 'This took longer than 10 seconds and was ended.'],
-} as const;
-
-export class DatabaseRefused extends Error {
-  readonly status: number;
-  readonly code: keyof typeof WHY;
-  /** `said`: SQLite's own words, for a mistake in the statement. */
-  constructor(code: keyof typeof WHY, said?: string) {
-    super(said ?? WHY[code][1]);
-    this.status = WHY[code][0];
-    this.code = code;
-  }
-}
 
 export const databasePlaces = (roots: DatabaseRoots): DatabasePlace[] => [
   { id: OWN_DATA },
@@ -259,17 +235,6 @@ async function located(roots: DatabaseRoots, place: string, path: string): Promi
   return at;
 }
 
-const READS: readonly number[] = [
-  constants.SQLITE_SELECT,
-  constants.SQLITE_READ,
-  constants.SQLITE_FUNCTION,
-  constants.SQLITE_RECURSIVE,
-];
-const READING_PRAGMAS = /^(?:table_(?:info|xinfo|list)|foreign_key_list|index_(?:list|info|xinfo))$/i;
-const allowed = (action: number, what: string | null): number =>
-  READS.includes(action) || (action === constants.SQLITE_PRAGMA && READING_PRAGMAS.test(what ?? ''))
-    ? constants.SQLITE_OK
-    : constants.SQLITE_DENY;
 const allowedOfOwn = (action: number, what: string | null, column: string | null): number =>
   action === constants.SQLITE_READ && CLOSED_COLUMNS.has(`${what}.${column}`.toLowerCase())
     ? constants.SQLITE_DENY
@@ -291,28 +256,6 @@ async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
   });
   db.setAuthorizer(own ? allowedOfOwn : allowed);
   return db;
-}
-
-const cell = (value: unknown): DatabaseCell => {
-  if (value === null || value === undefined) return null;
-  if (value instanceof Uint8Array) return { blob: value.length };
-  const text = String(value);
-  return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL)}…` : text;
-};
-
-function resultOf(statement: StatementSync, max: number, ...values: (string | number)[]): QueryResult {
-  const from = Date.now();
-  statement.setReturnArrays(true);
-  const columns = statement.columns().map((c) => c.name);
-  const rows: DatabaseCell[][] = [];
-  let [bytes, more] = [0, false];
-  for (const row of statement.iterate(...values) as Iterable<unknown>) {
-    if ((more = rows.length === max || bytes > MAX_BYTES)) break;
-    const cells = (row as unknown[]).map(cell);
-    bytes += cells.reduce<number>((n, c) => n + (typeof c === 'string' ? c.length : 8), 0);
-    rows.push(cells);
-  }
-  return { columns, rows, more, ms: Date.now() - from };
 }
 
 const columnsOf = (db: DatabaseSync, table: string): DatabaseColumn[] => {
@@ -384,12 +327,6 @@ function rowsOf(db: DatabaseSync, { table, offset, sort, down }: Asked): QueryRe
   }
 }
 
-/** Whether only spaces, semicolons and comments follow the one statement. Piece by piece, so no text is read twice. */
-function nothingIn(rest: string): boolean {
-  const piece = /[\s;]+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y;
-  while (piece.lastIndex < rest.length) if (!piece.test(rest)) return false;
-  return true;
-}
 function answerOf(db: DatabaseSync, sql: string): QueryResult {
   let statement: StatementSync;
   try {
@@ -405,13 +342,6 @@ function answerOf(db: DatabaseSync, sql: string): QueryResult {
     throw mistake(e);
   }
 }
-function mistake(e: unknown): DatabaseRefused {
-  const said = (e as Error).message;
-  if (/^access to .* is prohibited/.test(said)) return new DatabaseRefused('closed');
-  if (/^not authorized|^authorization denied|readonly database/.test(said)) return new DatabaseRefused('write');
-  return new DatabaseRefused('sql', said.slice(0, 500));
-}
-
 interface Asked {
   place: string;
   path?: string;
@@ -422,6 +352,11 @@ interface Asked {
   sql?: string;
   text?: string;
   ms?: number;
+  /** Of a write: which file the card was for, and how many rows it named. */
+  file?: string;
+  rows?: number;
+  /** Of a card: false when trying the statement on a copy took too long. */
+  tried?: boolean;
 }
 function asked(what: What, input: Record<string, unknown>): Asked {
   const { place, path, table, offset, sort, down, sql, text } = input;
@@ -432,7 +367,19 @@ function asked(what: What, input: Record<string, unknown>): Asked {
   if (typeof place !== 'string') throw new DatabaseRefused('gone');
   if (what === 'files') return { place };
   if (typeof path !== 'string' || !path) throw new DatabaseRefused('gone');
-  if (what === 'tables') return { place, path };
+  if (what === 'tables' || what === 'settle') return { place, path };
+  if (what === 'plan' || what === 'write') {
+    if (typeof sql !== 'string' || sql.length > MAX_SQL) throw new DatabaseRefused('sql');
+    const { file, rows, tried } = input as Partial<Asked>;
+    return {
+      place,
+      path,
+      sql,
+      ...(file !== undefined && { file }),
+      ...(rows !== undefined && { rows }),
+      ...(tried === false && { tried }),
+    };
+  }
   if (what === 'query') {
     if (typeof sql !== 'string' || sql.length > MAX_SQL) throw new DatabaseRefused('sql');
     return { place, path, sql };
@@ -467,7 +414,11 @@ export async function databaseApart(
   what: What,
   roots: DatabaseRoots,
   input: Record<string, unknown>,
-  { ms = RUN_MS, findMs = FIND_MS, signal }: { ms?: number; findMs?: number; signal?: AbortSignal } = {},
+  {
+    ms = what === 'write' ? WRITE_MS : RUN_MS,
+    findMs = FIND_MS,
+    signal,
+  }: { ms?: number; findMs?: number; signal?: AbortSignal } = {},
 ): Promise<unknown> {
   const request = { what, roots, asked: asked(what, input) };
   let leave = (): void => void busy--;
@@ -478,7 +429,8 @@ export async function databaseApart(
     const known =
       what === 'files' ? databasePlaces(roots).some((p) => p.id === input.place) : openPlace(roots, input.place);
     if (!known) throw new DatabaseRefused('gone');
-    if (busy >= MAX_BUSY) throw new DatabaseRefused('busy');
+    // What a write that was ended left behind is put right at once, whoever else reads.
+    if (busy >= MAX_BUSY && what !== 'settle') throw new DatabaseRefused('busy');
     busy++;
   }
   const { answer, gone } = askApart<{ done: unknown } | { refused: DatabaseRefused['code']; said: string }>(
@@ -488,7 +440,12 @@ export async function databaseApart(
     { ms, threads: what === 'find' ? PLACES_AT_ONCE : 4, ...(signal && { signal }) },
   );
   void gone.then(leave);
-  const heard = await answer.catch((e: unknown) => {
+  const heard = await answer.catch(async (e: unknown) => {
+    if (what === 'write') {
+      await gone;
+      const { place, path } = request.asked;
+      await databaseApart('settle', roots, { place, path }).catch(() => {});
+    }
     throw new DatabaseRefused(e instanceof NoAnswer ? 'slow' : 'unread');
   });
   if ('refused' in heard) throw new DatabaseRefused(heard.refused, heard.said);
@@ -500,8 +457,16 @@ async function answered(what: What, roots: DatabaseRoots, a: Asked): Promise<obj
   if (what === 'find') return isPath(a.text!) ? findPath(roots, a.text!) : findAnywhere(roots, a.text!, a.ms!);
   const own = a.place === OWN_DATA;
   if (own && what === 'query' && JOINS_BY_NAME.test(a.sql!)) throw new DatabaseRefused('using');
-  const db = await openReading(await located(roots, a.place, a.path!), own);
+  // NERV's own data has no way to a write, whatever was allowed before.
+  if (own && (what === 'plan' || what === 'write' || what === 'settle')) throw new DatabaseRefused('never');
+  const at = await located(roots, a.place, a.path!);
+  if (what === 'write' || what === 'settle') {
+    if (!(await header(at))) throw new DatabaseRefused('no-database');
+    return what === 'settle' ? settled(at) : written(at, a.sql!, a);
+  }
+  const db = await openReading(at, own);
   try {
+    if (what === 'plan') return await planned(db, at, a.sql!, a.tried !== false);
     if (what === 'tables') return { tables: tablesOf(db) };
     return what === 'rows' ? rowsOf(db, a) : answerOf(db, a.sql!);
   } finally {
@@ -526,6 +491,8 @@ export interface Databases {
   /** Writes a look into the ledger and answers its sortie (src/database-ledger.ts). */
   record: (use: DatabaseUse) => Promise<string>;
 }
+/** What each service lets be written, in memory only: a restart turns every switch off. */
+const permits = new WeakMap<Databases, Permits>();
 /** The sortie of each device and database since NERV started: a look joins the one before it. */
 const sorties = new WeakMap<Databases, Map<string, string>>();
 
@@ -546,19 +513,34 @@ export async function handleDatabaseRoute(
   req: IncomingMessage,
   res: ServerResponse,
   path: string,
-  who: () => { device: string } | undefined,
+  who: () => { device: string; bearer: string } | undefined,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
   try {
     if (!who()) throw new DatabaseRefused('off');
     const roots = databases.roots();
-    const what = /^\/api\/databases\/(files|find|tables|rows|query)$/.exec(path)?.[1] as What | undefined;
+    const what = /^\/api\/databases\/(files|find|tables|rows|query|allow|deny|plan|write)$/.exec(path)?.[1] as
+      What | 'allow' | 'deny' | undefined;
     if (path === '/api/databases' && req.method === 'GET') return reply(200, { places: databasePlaces(roots) });
     if (!what || req.method !== 'POST') return reply(404, { error: 'Unknown operation.' });
     const input = await readBody(req);
-    const device = who()?.device;
-    if (!device) throw new DatabaseRefused('off');
+    const signIn = who();
+    if (!signIn) throw new DatabaseRefused('off');
+    const { device, bearer } = signIn;
+    const { place, path: file } = input;
+    const mine = permits.get(databases) ?? new Permits();
+    permits.set(databases, mine);
+    if (what === 'deny') {
+      mine.end(input.grant, bearer);
+      return reply(200, {});
+    }
+    if (what === 'allow') {
+      if (place === OWN_DATA) throw new DatabaseRefused('never');
+      if (typeof place !== 'string' || !openPlace(roots, place) || typeof file !== 'string' || !file)
+        throw new DatabaseRefused('gone');
+      return reply(200, { grant: mine.give(bearer, place, file) });
+    }
     const left = new AbortController();
     res.once('close', () => left.abort());
     const from = Date.now();
@@ -567,10 +549,35 @@ export async function handleDatabaseRoute(
       const place = openPlace(roots, input.place);
       if (!place || typeof input.path !== 'string') return;
       const label = `${place.label ?? 'NERV'} · ${input.path}`.slice(0, 180);
-      const kind = what === 'tables' ? 'db.connect' : 'db.query';
+      const kind = what === 'tables' ? 'db.connect' : what === 'write' ? 'db.write' : 'db.query';
       await recorded(databases, { kind, label, device, ms: Date.now() - from, rows, ok });
     };
     try {
+      if (what === 'plan') {
+        const permit = mine.of(input, bearer);
+        const { sql } = input;
+        const ask = (tried: boolean) =>
+          databaseApart(what, roots, { place, path: file, sql, tried }, { signal: left.signal }) as Promise<Planned>;
+        const card = await ask(true).catch((e: unknown) => {
+          // The rows are not known then, and the card says so.
+          if (e instanceof DatabaseRefused && e.code === 'slow' && !left.signal.aborted) return ask(false);
+          throw e;
+        });
+        await note(true, 0);
+        const label = `${openPlace(roots, place)?.label ?? ''} · ${permit.path}`;
+        return reply(200, mine.card(permit, sql as string, label, card));
+      }
+      if (what === 'write') {
+        const { sql, file: of, rows } = mine.take(input, bearer);
+        const asked = { place, path: file, sql, file: of, ...(rows !== undefined && { rows }) };
+        // It does not end with the window: the owner has clicked.
+        const done = (await databaseApart(what, roots, asked)) as WriteResult;
+        // It is written: a ledger that fails now must not make it look as if it were not.
+        await note(true, done.changed).catch((e: unknown) =>
+          console.error('A database write is not in the ledger:', e),
+        );
+        return reply(200, done);
+      }
       const done = (await databaseApart(what, roots, input, { signal: left.signal })) as object;
       const rows = 'tables' in done ? (done.tables as unknown[]) : 'rows' in done ? (done.rows as unknown[]) : [];
       await note(true, rows.length);

@@ -8,7 +8,7 @@ import { OWNER_SOURCE } from './store.ts';
 export interface DatabaseUse {
   /** The sortie of an earlier look at the same database, which this one joins. */
   sortieId?: string;
-  kind: 'db.connect' | 'db.query';
+  kind: 'db.connect' | 'db.query' | 'db.write';
   label: string;
   device: string;
   ms: number;

@@ -383,14 +383,15 @@
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-carried-card.browser.mjs",
         "test/database-window.browser.mjs",
-        "test/open-database.browser.mjs"
+        "test/open-database.browser.mjs",
+        "test/database-writes.browser.mjs"
       ],
       "families": [
         "workshop-river",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 13
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-i",
