@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-631-T02",
+  "parent": "B-631",
+  "title": "Failing test first: at 320 px the title of Eva's header stays inside its frame",
+  "goal": "dashboard-shell.browser.mjs passes in the headless shell, and a narrow phone reads the title",
+  "status": "ready",
+  "acceptance": [
+    "Found on 2026-12-27: in the headless shell axe cannot decide the contrast of the title at 320 px. It is a fault of the page: from 360 px down the title stood in the 63 px beside the brand, one word a line, and its first word ran over the header's frame",
+    "Failing first in test/dashboard-shell.browser.mjs: at 320 px the title's text ends inside the header and the title stands under the brand, as it does at 390 px; axe decides every text"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/eva-dashboard.css",
+    "test/dashboard-shell.browser.mjs",
+    "docs/work/records/B-631.md",
+    "docs/work/tasks/B-631-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
