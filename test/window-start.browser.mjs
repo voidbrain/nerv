@@ -21,7 +21,7 @@ const WORDS = {
   en: {
     terminal: 'Terminal',
     files: 'Files',
-    groups: ['Open in other windows', 'Others', 'Merged, nothing left to commit'],
+    groups: ['Open in other windows', 'Used recently', 'Others', 'Merged, nothing left to commit'],
     primary: 'relay · main checkout',
     none: 'There is no SQLite database here.',
     open: 'Open a database',
@@ -30,7 +30,7 @@ const WORDS = {
   it: {
     terminal: 'Terminale',
     files: 'File',
-    groups: ['Aperte in altre finestre', 'Altre', 'Già in main, niente da committare'],
+    groups: ['Aperte in altre finestre', 'Usate di recente', 'Altre', 'Già in main, niente da committare'],
     primary: 'relay · checkout principale',
     none: 'Qui non c’è nessun database SQLite.',
     open: 'Apri un database',
@@ -52,7 +52,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const store = new Store(':memory:', undefined, { home: p.home });
     Object.assign(store, {
       compare: () => ({
-        projects: async () => ['atlas', 'relay'],
+        projects: () => ['atlas', 'relay'],
         sides: async (/** @type {string} */ repo) => ({
           repo,
           defaultBranch: 'main',
@@ -184,14 +184,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await front('Git · relay · zed');
         await shows(terminal, 'Git · relay · zed');
 
-        // Its list: the folders of the other windows, the rest with the main checkout named, the finished ones.
+        // Its list: the folders of the other windows, the one just used, the rest with the main checkout named, the finished ones.
         await evaluate(`${at('git-place')}.querySelector('input').focus()`);
         const list = `[...${at('git-place')}.querySelectorAll('.bx-listbox-group')].map((g) => [g.querySelector('.bx-listbox-group-heading').textContent.trim(), ...[...g.querySelectorAll('.bx-listbox-label')].map((x) => x.textContent.trim())])`;
-        await until(`${list}.length === 3`, 10000);
-        const [open, rest, done] = words.groups;
+        await until(`${list}.length === 4`, 10000);
+        const [open, recent, rest, done] = words.groups;
         assert.deepEqual(await evaluate(list), [
           [open, 'relay · lane'],
-          [rest, 'relay · zed', words.primary],
+          [recent, 'relay · zed'],
+          [rest, words.primary],
           [done, 'relay · about', 'relay · over'],
         ]);
         await picture('folders');
