@@ -320,7 +320,7 @@ test('F-174-T26: over the API: places, a folder, a file, and the quoted path of 
   const { id } = (await call('POST', 'terminals', session, { folder: 'home' })).body;
   const drop = (path: unknown) => call('POST', `terminals/${id}/drop`, session, { path });
   const at = `${folder.at}/a plan.txt`;
-  assert.deepEqual((await drop(at)).body.found, [{ label: at, text: `'${at.replace("'", "'\\''")}' ` }]);
+  assert.deepEqual((await drop(at)).body.found, [{ label: at, text: `'${at.replaceAll("'", "'\\''")}' ` }]);
   const odd = (await drop('/a/b\nrm x')).body;
   assert.deepEqual([odd.found, odd.unsafe], [[], true]);
   for (const bad of ['a/b', '', 7, `/${'x'.repeat(5000)}`]) assert.equal((await drop(bad)).status, 400, String(bad));
