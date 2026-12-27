@@ -126,6 +126,17 @@ describe('B-441-T01 queue health', () => {
     assert.equal(queueHealth(limit, new Map(), at(30), 'it')[0]!.state, 'waiting');
   });
 
+  it('F-239-T02: a wait for the answer about the Git settings needs the owner, and is no stall however long', () => {
+    const s = [status(['git-settings'], 'waits for your answer')];
+    const since = trackIdle(new Map([[1, T0.toISOString()]]), s, 1, at(300));
+    for (const language of ['en', 'it'] as const) {
+      const [h] = queueHealth(s, since, at(300), language);
+      assert.equal(h!.state, 'waiting');
+      assert.equal(queueHealthTone(h!), 'owner');
+      assert.match(h!.action!, language === 'en' ? /by itself after your answer/ : /da sola dopo la tua risposta/);
+    }
+  });
+
   it('the idle stall names each idle queue with its cause instead of the bare list of ready steps', () => {
     const [h] = queueHealth(
       [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')],

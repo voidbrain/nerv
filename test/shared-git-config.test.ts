@@ -280,8 +280,10 @@ describe(
           });
           lander.request({ repo: 'alpha', pr: 7, head: 'a'.repeat(40) }, 'one');
           await lander.settled('alpha');
-          assert.equal(lander.rows()[0]!.state, 'failed');
-          assert.ok(notices.join().includes(s.config), notices.join());
+          assert.equal(lander.rows()[0]!.state, 'waiting', 'a landing asked for meanwhile waits for the answer');
+          assert.match(lander.rows()[0]!.reason!, /Keep the settings of now/);
+          assert.deepEqual(notices, [], 'the question is said once for the repository, not per landing');
+          lander.stop();
           assert.equal(readFileSync(s.config, 'utf8'), own, 'nothing is undone');
           for (const remote of [s.origin, s.elsewhere]) assert.equal(git(remote, 'branch', '--list', 'coding/*'), '');
 
@@ -307,6 +309,31 @@ describe(
           s.done();
         }
       });
+
+    it('a landing asked for while NERV asks goes on by itself after the answer', async () => {
+      const s = setUp();
+      const store = new Store(':memory:', undefined, { home: s.data });
+      const tool = join(s.root, 'lands.mjs');
+      const ran = join(s.root, 'ran');
+      writeFileSync(tool, `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(ran)}, 'x');\n`);
+      const lander = new Lander({ db: store.db, checkout: () => s.repo, notify: () => {}, tool, dataDir: s.data });
+      try {
+        s.interrupted(s.before);
+        writeFileSync(s.config, s.before.replace(s.origin, s.elsewhere));
+        lander.request({ repo: 'alpha', pr: 7, head: 'a'.repeat(40) }, 'one');
+        await lander.settled('alpha');
+        assert.equal(lander.rows()[0]!.state, 'waiting');
+        assert.equal(existsSync(ran), false);
+        writeFileSync(s.config, s.before);
+        lander.again('alpha');
+        await lander.settled('alpha');
+        assert.equal(existsSync(ran), true);
+      } finally {
+        lander.stop();
+        store.close();
+        s.done();
+      }
+    });
 
     it('a PR of the solution order, from its fetch to the end of its worktree', async () => {
       const s = setUp();

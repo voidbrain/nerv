@@ -339,6 +339,46 @@ describe('F-239-T02: jobs beside each other in one repository', { skip: process.
     }
   });
 
+  it('Git settings that a stop left unsure: every queue waits for one answer, spends no try and goes on by itself', async () => {
+    const w = await world({ 'F-901-T01': {}, 'F-902-T01': {} }, [['F-901-T01'], ['F-902-T01']]);
+    try {
+      const config = join(w.repo, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const script = join(w.home, 'stop.ts');
+      const from = JSON.stringify(new URL('../src/shared-git-config.ts', import.meta.url).href);
+      writeFileSync(
+        script,
+        `import { joinSharedConfig } from ${from};
+await joinSharedConfig(${JSON.stringify(realpathSync(join(w.repo, '.git')))}, 'coding/cut', ${JSON.stringify(w.home)});
+process.exit(9);
+`,
+      );
+      assert.throws(() => execFileSync(process.execPath, [script], { stdio: 'pipe' }), { status: 9 });
+      writeFileSync(config, `${before}[invented]\n\ta = b\n`);
+      const inbox = () =>
+        w.store.inboxHistory(0, 50).items.filter((i) => i.message.includes('Keep the settings of now'));
+      for (let i = 0; i < 3; i++) {
+        await w.pass();
+        assert.deepEqual(w.running(), [null, null]);
+        for (const queue of [1, 2]) {
+          assert.deepEqual(w.waits(queue).causes, ['git-settings']);
+          assert.match(w.waits(queue).wait!, /your answer.*alpha/);
+        }
+      }
+      assert.equal(inbox().length, 1);
+      assert.deepEqual(w.store.db.prepare('SELECT * FROM queue_jobs').all(), [], 'no try is used up');
+      assert.deepEqual(w.store.laneStarts(), []);
+      const [q] = w.store.gitSettings!.open();
+      assert.equal(await w.store.gitSettings!.answer('alpha', q!.id, 'restore'), true);
+      await w.pass();
+      assert.deepEqual(w.running(), ['F-901-T01', 'F-902-T01']);
+      assert.equal(readFileSync(config, 'utf8'), before);
+      assert.equal(inbox().length, 1);
+    } finally {
+      await w.close();
+    }
+  });
+
   it('with files that cannot be read the second step waits, as with one job at a time', async () => {
     const w = await world({ 'F-001-T01': { prs: [11] }, 'F-002-T01': {} }, [['F-001-T01'], ['F-002-T01']], {
       gh: async () => {
