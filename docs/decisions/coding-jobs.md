@@ -179,7 +179,8 @@ has the tool to enter another worktree (B-614).
    with more than one link (a hard link) is refused, before any object is copied, and so are objects
    of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). The index is read before the
    objects are copied, so a refused one leaves none; a `tmp_obj_*` name git left for an object is deleted from the lent
-   folder first and does not count as a second link (B-493-T14). A failed
+   folder first and does not count as a second link (B-493-T14). The lent folder is checked and copied in pieces of about
+   10 ms and deleted by a process of its own, so NERV's other work goes on, however many objects the job made (B-493-T13). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -573,7 +574,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
 - **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
   stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
-  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger still keeps the task as the action's arguments, a secret included (B-598).
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598).
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.

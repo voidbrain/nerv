@@ -21,6 +21,7 @@ describe('reviewClass (F-241-T01)', () => {
     ['auth and tokens', ['src/native-auth.ts'], 'security'],
     ['sandbox', ['src/sandbox.ts'], 'security'],
     ['lifecycle and updates', ['src/lifecycle.ts'], 'security'],
+    ["server.ts's routes in files of their own", ['src/server-routes-owner.ts'], 'security'],
     ['harness files', ['.harness.json'], 'security'],
     ['a workflow', ['.github/workflows/ci.yml'], 'security'],
     ['a tool', ['tools/verification.mjs'], 'security'],

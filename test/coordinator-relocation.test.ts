@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -115,7 +115,7 @@ describe('F-016-T07: owner-initiated relocation with restore; never a context-on
       const t = '2030-01-01T00:00:00.000Z';
       const outbox = standby.db.prepare('INSERT INTO kaji_outbox VALUES(?,?,?,?,?,?,?,NULL,NULL)');
       for (const id of ['sent-unsure', 'never-sent', 'reconciled'])
-        outbox.run(id, 'sortie-1', 'NERV-03', 'reminders.add', '{}', '{}', t);
+        outbox.run(id, 'sortie-1', 'NERV-03', 'reminders.add', JSON.stringify({ title: `Zebra-7731-${id}` }), '{}', t);
       standby.db.prepare('INSERT INTO worker_outbox_attempts VALUES(?,?)').run('sent-unsure', t);
       standby.db.prepare('INSERT INTO worker_outbox_attempts VALUES(?,?)').run('reconciled', t);
       standby.db
@@ -223,9 +223,22 @@ describe('F-016-T07: owner-initiated relocation with restore; never a context-on
           ['sent-unsure'],
         );
         assert.match(parked[0]!.reason, /epoch 2/);
+        // B-598-T02: what is never sent again keeps no arguments, which can hold a secret; what can still be sent does.
+        assert.deepEqual(
+          promoted.db
+            .prepare('SELECT id, args FROM kaji_outbox ORDER BY id')
+            .all()
+            .map((r) => [r.id, r.args]),
+          [
+            ['never-sent', '{"title":"Zebra-7731-never-sent"}'],
+            ['reconciled', '{"title":"Zebra-7731-reconciled"}'],
+            ['sent-unsure', '{}'],
+          ],
+        );
       } finally {
         promoted.close();
       }
+      assert.ok(!readFileSync(mainPath).includes('Zebra-7731-sent-unsure'), 'nor in the free space of the file');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

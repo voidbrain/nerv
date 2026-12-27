@@ -329,8 +329,13 @@ try {
       .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
     const host = flag('--host') ?? own;
     // Every word is checked: a mistyped --read-only must not make a panel that may do more.
-    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
-      throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
+    const more = (['queues', 'resume'] as const).filter((s) => args.includes(`--${s}`));
+    if (
+      !name ||
+      !/^--panel\n[^-\n].*(\n--(read-only|queues|resume)|\n--host\n[^-\n].*)*$/.test(args.join('\n')) ||
+      (args.includes('--read-only') && more.length)
+    )
+      throw new Error('Usage: pair --panel NAME [--read-only | --queues --resume] [--host ADDRESS]');
     if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
       throw new Error("Give this computer's address on the home network: --host ADDRESS.");
     const config = readConfig(home);
@@ -342,7 +347,7 @@ try {
       readToken(home),
       '/api/pairing/panel-tickets',
       'POST',
-      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask'] },
+      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask', ...more] },
     )) as { ticket: string; port: number; fingerprint: string };
     console.log(
       'Private invitation (expires in 2 minutes; paste only into the panel):\n' +
@@ -995,6 +1000,8 @@ try {
               settings: live,
               home,
               onAttack: (detail) => attackAlert('panel-key', detail),
+              onControl: (detail) => console.log(`Panel ${detail}.`),
+              onResume: (message) => void runtime.notice(message, { level: 'info' }).catch(() => {}),
               // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
               printer: async () => {
                 const slicer = live().prints?.slicer;

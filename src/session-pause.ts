@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { redactValue } from './coding-job-output.ts';
+import { redactValue } from './chat-secrets.ts';
 import type { SessionLimitRecord, SessionLimitResumes } from './session-limit-resume.ts';
 import type { SessionLimit } from './window-hold.ts';
 

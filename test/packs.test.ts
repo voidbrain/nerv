@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readConfig } from '../src/config.ts';
@@ -15,6 +15,11 @@ import {
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+
+/** The server and the files its routes are in (F-203-T03). */
+const SERVER_FILES = readdirSync('src')
+  .filter((f) => /^server(-route.*)?\.ts$/.test(f))
+  .map((f) => `src/${f}`);
 
 describe('F-114-T01: pack manifest, registry, CoreServices interface, and config switch', () => {
   it('validates packs config and registers built-in packs with tools, tables, phrases, captions and panels', () => {
@@ -224,7 +229,7 @@ describe('F-114-T01: pack manifest, registry, CoreServices interface, and config
     const { readFileSync } = await import('node:fs');
     const fpvModuleRe =
       /from\s+['"]\.\/(?:batteries|battery-health|battery-storage-reminders|fleet|fpv-builds)\.ts['"]/;
-    for (const file of ['src/store.ts', 'src/runtime-chat.ts', 'src/telegram.ts', 'src/server.ts']) {
+    for (const file of ['src/store.ts', 'src/runtime-chat.ts', 'src/telegram.ts', ...SERVER_FILES]) {
       const content = readFileSync(file, 'utf8');
       assert.equal(fpvModuleRe.test(content), false, `${file} must not import FPV modules directly`);
     }
@@ -233,7 +238,7 @@ describe('F-114-T01: pack manifest, registry, CoreServices interface, and config
   it('F-114-T03: keeps cooking-session and pantry imports out of store.ts, runtime-chat.ts, telegram.ts and server.ts', async () => {
     const { readFileSync } = await import('node:fs');
     const cookingModuleRe = /from\s+['"]\.\/(?:cooking-session|pantry)\.ts['"]/;
-    for (const file of ['src/store.ts', 'src/runtime-chat.ts', 'src/telegram.ts', 'src/server.ts']) {
+    for (const file of ['src/store.ts', 'src/runtime-chat.ts', 'src/telegram.ts', ...SERVER_FILES]) {
       const content = readFileSync(file, 'utf8');
       assert.equal(cookingModuleRe.test(content), false, `${file} must not import cooking modules directly`);
     }

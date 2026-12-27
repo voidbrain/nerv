@@ -14,7 +14,7 @@ interface AppLock {
 }
 
 /** When the process started, as ps says it, always in UTC so a new time zone changes nothing; null: no such process. */
-async function processStart(probes: Probes, pid: number): Promise<string | null> {
+export async function processStart(probes: Probes, pid: number): Promise<string | null> {
   const { status, out } = await probes.run('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { TZ: 'UTC' });
   return status === 0 && out.trim() ? out.trim() : null;
 }
