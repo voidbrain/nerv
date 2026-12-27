@@ -204,6 +204,27 @@ import { UpdatePrompt } from './update-prompt';
       gap: 16px;
       min-width: 0;
     }
+    /* F-130-T22: on a desktop window the page is the window's height; each column scrolls when it holds more. */
+    @media (min-width: 701px) and (min-height: 600px) {
+      :host {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        position: relative;
+        overflow: hidden;
+      }
+      .cols {
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .side > * {
+        flex: none;
+      }
+      .side,
+      nerv-home-chat {
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+    }
     a:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 2px;

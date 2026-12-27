@@ -69,7 +69,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
         codingJobList: async () =>
-          Array.from({ length: 24 }, (_, i) => ({
+          Array.from({ length: 40 }, (_, i) => ({
             jobId: `job-${i}`,
             worktreeJob: `job-${i}`,
             repoId: 'nerv',
@@ -77,7 +77,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             model: null,
             stepId: `F-001-T${String(i + 1).padStart(2, '0')}`,
             started: new Date(Date.UTC(2026, 11, 6, 10, 0, i)).toISOString(),
-            state: 'completed',
+            state: 'running',
           })),
       });
       const due = (/** @type {number} */ n) => new Date(Date.now() + n * 86_400_000).toISOString();
@@ -87,8 +87,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           body: JSON.stringify({ title: `Neutral reminder ${n}`, due: due(n) }),
         });
         store.runAction(store.ledger.openSortie('owner', `Neutral request ${n}`, 'trusted'), {
-          tool: 'memory.remember',
-          args: { text: `Neutral fact ${n}` },
+          tool: 'reminders.add',
+          args: { title: `Neutral errand ${n}`, due: due(40 + n) },
           stage: 'prototype',
         });
         store.db
@@ -128,7 +128,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector(${JSON.stringify(last)}).scrollIntoView({ block: 'end' })`);
             assert.deepEqual(
               await evaluate(
-                `(() => { const b = document.querySelector(${JSON.stringify(last)}).getBoundingClientRect(), s = ${at}.getBoundingClientRect(); return [scrollY, b.bottom <= Math.ceil(s.bottom) && s.bottom <= innerHeight, document.querySelector('header').getBoundingClientRect().top >= 0]; })()`,
+                `(() => { const b = document.querySelector(${JSON.stringify(last)}).getBoundingClientRect(), s = ${at}.getBoundingClientRect(); return [scrollY, b.bottom <= s.bottom + 1 && s.bottom <= innerHeight, document.querySelector('header').getBoundingClientRect().top >= 0]; })()`,
               ),
               [0, true, true],
               `${name}: its last part is reached inside`,
