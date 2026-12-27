@@ -63,7 +63,7 @@ import {
   type StartNews,
 } from './print-question.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
-import { cutText } from './coding-job-output.ts';
+import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretParts } from './chat-secrets.ts';
 import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -343,8 +343,7 @@ export class RuntimePlanning {
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
     // B-598-T02: the model can only copy the mark that stands for a secret NERV no longer has.
-    const needsSecret = (args: unknown) =>
-      followup?.secretGone === true && (JSON.stringify(args) ?? '').includes('[redacted]');
+    const needsSecret = (args: unknown) => followup?.secretGone === true && hasSecretMark(args);
     // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
     if (!proactive && !steps.length && isPrinterStatusAsk(message)) {
       const r: Partial<ActReply> = await this.host
@@ -537,7 +536,10 @@ export class RuntimePlanning {
           // B-621: Misato answers without the advice, but a failure that repeats must be seen somewhere.
           if (r.error)
             console.error(
-              `NERV: the adviser ${pilot?.name ?? 'Generic pilot'} gave no advice: ${r.error.slice(0, 200)}`,
+              `NERV: the adviser ${pilot?.name ?? 'Generic pilot'} gave no advice: ${hideParts(
+                hideSecrets(r.error),
+                followup?.asked && asksForSecret(followup.asked) ? secretParts(message) : [],
+              ).slice(0, 200)}`,
             );
           const durationMs = Math.max(0, Math.round(performance.now() - t0));
           if (!pilot && r.domain) {

@@ -11,7 +11,7 @@ import {
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { withContext, wordsIfLong } from './comms-view.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
-import { cutText } from './coding-job-output.ts';
+import { cutText } from './chat-secrets.ts';
 import { hides, type SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { CHAT_PAGE_FEATURE, type BaseHealth, type RegistryPort } from './kaji-link.ts';

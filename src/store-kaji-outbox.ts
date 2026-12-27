@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Speared } from './speared.ts';
 import type { Decision, Ledger } from './ledger.ts';
 import type { PeerApproval } from './peer-approval.ts';
+import { redactValue } from './chat-secrets.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Watch } from './watch.ts';
 import { WORKER_LEASE_MS, WORKER_RESULT_BYTES, type WorkerJobs } from './worker-jobs.ts';
@@ -28,6 +29,8 @@ export interface StoreKajiOutboxHost {
  */
 export class StoreKajiOutbox {
   private readonly host: StoreKajiOutboxHost;
+  /** B-598-T02: how to hide what the owner gave as a secret, by waiting request: only here, gone after a restart. */
+  private readonly hiders = new Map<string, <T>(value: T) => T>();
 
   constructor(host: StoreKajiOutboxHost) {
     this.host = host;
@@ -83,6 +86,7 @@ export class StoreKajiOutbox {
     approval?: PeerApproval,
   ): { id: string } {
     const id = randomUUID();
+    this.hiders.set(id, this.host.ledger.hider(sortieId));
     const title =
       (this.host.db.prepare('SELECT title FROM sorties WHERE id=?').get(sortieId) as { title: string } | undefined)
         ?.title ?? '';
@@ -173,6 +177,20 @@ export class StoreKajiOutbox {
     this.host.db
       .prepare('INSERT OR IGNORE INTO worker_outbox_cancels VALUES(?,?,?)')
       .run(id, reason, new Date().toISOString());
+    this.forgetArgs('id', id);
+  }
+
+  /**
+   * B-598-T02: a request that is never sent again needs its arguments no more, and they can hold a secret: gone from the
+   * row, and long ones from the pages they leave too (the store's own setting clears what costs no extra write).
+   */
+  private forgetArgs(by: 'id' | 'sortie_id', value: string): void {
+    this.host.db.exec('PRAGMA secure_delete=ON');
+    try {
+      this.host.db.prepare(`UPDATE kaji_outbox SET args='{}' WHERE ${by}=?`).run(value);
+    } finally {
+      this.host.db.exec('PRAGMA secure_delete=FAST');
+    }
   }
 
   cancelledWorkerOutbox(): {
@@ -219,6 +237,7 @@ export class StoreKajiOutbox {
           'INSERT OR IGNORE INTO worker_outbox_cancels SELECT id,?,? FROM kaji_outbox WHERE sortie_id=? AND done IS NULL',
         )
         .run(reason.slice(0, 500), new Date().toISOString(), id);
+      this.forgetArgs('sortie_id', id);
       const remotePending = (
         this.host.db.prepare('SELECT count(*) AS n FROM kaji_outbox WHERE sortie_id=? AND done IS NULL').get(id) as {
           n: number;
@@ -325,6 +344,9 @@ export class StoreKajiOutbox {
     said: { base: string; text: string } | undefined,
     terminal: boolean,
   ): boolean {
+    const hide = this.hiders.get(id) ?? redactValue;
+    result = hide({ result }).result;
+    if (said) said = { ...said, text: hide(said.text) };
     const encoded = JSON.stringify(result);
     if (!encoded || Buffer.byteLength(encoded) > WORKER_RESULT_BYTES)
       throw new Error('Remote result exceeds its persistence bound.');
@@ -349,9 +371,12 @@ export class StoreKajiOutbox {
           (result as { approvalId?: unknown }).approvalId
       )
         return false;
+      if (terminal) this.forgetArgs('id', id);
       this.host.db
         .prepare('UPDATE kaji_outbox SET done=?,result=? WHERE id=?')
         .run(terminal ? new Date().toISOString() : null, encoded, id);
+      // A late definite result can still follow an uncertain one.
+      if (terminal && (result as { outcome?: unknown }).outcome !== 'uncertain') this.hiders.delete(id);
       if (said && this.host.watch.get(row.sortie_id))
         this.host.db
           .prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)')

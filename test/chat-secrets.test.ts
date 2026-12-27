@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, type TestContext } from 'node:test';
-import { redactValue } from '../src/coding-job-output.ts';
+import { redactValue } from '../src/chat-secrets.ts';
 import { databasePath } from '../src/config.ts';
 import { MAX_REPLY_CHARS } from '../src/misato.ts';
 import { Runtime, type ChatReply } from '../src/runtime.ts';

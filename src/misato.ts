@@ -1,4 +1,4 @@
-import { cutText } from './coding-job-output.ts';
+import { cutText } from './chat-secrets.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';

@@ -5,7 +5,7 @@ import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Verdict } from './policy.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { Effect, Pattern } from './policy.ts';
-import { cutText } from './coding-job-output.ts';
+import { cutText } from './chat-secrets.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import { GITHUB_WRITE_TOOLS, parsePrTarget } from './github-actions.ts';
 import type { PrStateView } from './pr-state.ts';

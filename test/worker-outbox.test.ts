@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -487,6 +487,16 @@ test('B-598: a remote request keeps its arguments only while it can still be sen
     hold('pending');
     store.reconcileWorkerOutbox(held, 'abandon', 'Prior effects remain unknown; no replay requested');
     none();
+
+    // Nor in the free space of the file, whatever their length.
+    for (const long of [0, 0, 9000, 9000]) {
+      const id = store.queueRemote(other, 'NERV-02', 'coding.start_job', { prompt: 'x'.repeat(long) + bare }).id;
+      store.outboxDone(id, { outcome: 'grant', result: {} }, { base: 'Harbor', text: 'Done.' });
+    }
+    store.close();
+    const file = readFileSync(path);
+    store = new Store(path);
+    for (const value of [secret, bare]) assert.ok(!file.includes(value), value);
   } finally {
     store.close();
     rmSync(home, { recursive: true, force: true });
