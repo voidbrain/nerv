@@ -600,14 +600,15 @@
         "test/double-press-home.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs",
         "test/workshop-header-menu.browser.mjs",
-        "test/window-buttons.browser.mjs"
+        "test/window-buttons.browser.mjs",
+        "test/database-diagram.browser.mjs"
       ],
       "families": [
         "workshop-river",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 6
+      "minimumTests": 8
     },
     {
       "id": "browser-workshop-y",
