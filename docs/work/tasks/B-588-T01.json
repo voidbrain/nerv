@@ -4,11 +4,12 @@
   "parent": "B-588",
   "title": "Failing tests first, then the chosen theme on the document root and the old palette gone",
   "goal": "Failing tests first, then the chosen theme on the document root and the old palette gone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In every theme, mode and colour the lines above the page have the page's own tokens and font, also right after a change without a reload; the Simple view, sign-in and first paint follow the chosen theme; an old value fails a test; pictures before and after at 1440 and 390 px.",
     "2026-12-23, the lines, the Simple view, sign-in and first paint follow the chosen theme (test/page-theme.browser.mjs: 24 looks on the open Workshop, four looks on four pages, axe on the lines and on the Simple view with its Doctor; it failed on the old build); old values fail test/old-palette.test.ts. Pictures before and after at 1440 and 390 px were read by the agent; the owner has not looked yet",
-    "2026-12-26, read on main: the step stays open. Left: The owner looks at the busy, base-off or update line above a page in his chosen theme, and at the Home page."
+    "2026-12-26, read on main: the step stays open. Left: The owner looks at the busy, base-off or update line above a page in his chosen theme, and at the Home page.",
+    "2026-12-27, closed by an agent that did not build it (F-247-T03), on main 759314f21: the base-off and busy lines in the page's colours and font on four pages, the update line on Coding, Simple and Eva, dark and light, 1440 and 390 px, and Home. Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

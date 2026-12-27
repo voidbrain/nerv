@@ -4,10 +4,11 @@
   "parent": "B-629",
   "title": "Remember the Backlog view's project on the device",
   "goal": "Remember the Backlog view's project on the device",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The picked project, or All projects, is remembered on the device and shown when the Backlog view opens again; with none remembered the first project is shown; a remembered project that is not in the list right now shows the first one and is not forgotten.",
-    "2026-12-27, built by Antigravity, reviewed by Claude: web/src/backlog-view.ts, key nerv.workshop.backlogProject, written only by a pick; test/workshop-backlog.browser.mjs in en and it, committed failing first. Left: on the live page, the owner's pick is still there after a reload."
+    "2026-12-27, built by Antigravity, reviewed by Claude: web/src/backlog-view.ts, key nerv.workshop.backlogProject, written only by a pick; test/workshop-backlog.browser.mjs in en and it, committed failing first. Left: on the live page, the owner's pick is still there after a reload.",
+    "2026-12-27, closed by an agent that did not build it (F-247-T03), on main 759314f21: one project, and All projects, still picked after a real reload. Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,8 +26,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
