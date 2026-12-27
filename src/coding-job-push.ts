@@ -55,8 +55,8 @@ export function pushFlags(
  */
 export function existingPrUrlOf(url: string, branch: string, baseBranch: string): string {
   const prUrl = url.trim();
-  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*$/.test(prUrl))
-    throw new Error('existingPrUrl must be the GitHub URL of the open pull request.');
+  if (!/^https:\/\/github\.com\/voidbrain\/[\w.-]+\/pull\/[1-9]\d*$/.test(prUrl))
+    throw new Error('existingPrUrl must be the GitHub URL of an open pull request of voidbrain.');
   if (branch === baseBranch || branch === 'main' || branch === 'master')
     throw new Error(`${branch} is a base branch: nothing was pushed. Only a PR's own branch takes a push.`);
   return prUrl;
