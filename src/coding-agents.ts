@@ -616,9 +616,9 @@ export function createAgentRunner(
             deadline,
           };
     /** Ends the loan of the job's own Git folder, and says why when it cannot; `take` false takes no commit from it. */
-    const giveBack = (take: boolean): Error | undefined => {
+    const giveBack = async (take: boolean): Promise<Error | undefined> => {
       try {
-        lent?.giveBack(take);
+        await lent?.giveBack(take);
         return undefined;
       } catch (e) {
         return new Error(
@@ -635,7 +635,7 @@ export function createAgentRunner(
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const more = [await leftRunning(), giveBack(false)?.message].filter(Boolean);
+        const more = [await leftRunning(), (await giveBack(false))?.message].filter(Boolean);
         if (more.length && e instanceof CodingAgentError)
           throw new CodingAgentError([e.message, ...more].join('; '), e.spend, e.answer, e.incomplete);
         throw e;
@@ -735,10 +735,10 @@ export function createAgentRunner(
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
             : new Error(`setup: ${kind} could not start: ${err.message}`);
-        const settle = () => reject(done() ?? failed);
+        const settle = async () => reject((await done()) ?? failed);
         // The self-check ran agy: the note stays when that left something.
         if (note) void leftRunning().finally(settle);
-        else settle();
+        else void settle();
       });
       /** F-268-T05, B-591-T02: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
       const atLimit = (before: ReturnType<typeof reportedBeforeStop>): CodingJobAgentOutput => ({
@@ -855,7 +855,7 @@ export function createAgentRunner(
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
         const changed = (await leftovers) ?? (await changedAgy());
-        const back = done(!changed);
+        const back = await done(!changed);
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [
           stopped && `${kind} ${stopped}`,

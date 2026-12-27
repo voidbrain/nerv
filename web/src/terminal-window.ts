@@ -45,10 +45,28 @@ const REFUSED = [4401, 1013, 1003];
         @if (running() && joining() !== 'host') {
           <bx-button size="sm" data-testid="tm-again" (click)="connect()">{{ t().tmAgain }}</bx-button>
         } @else {
+          @if (past()?.again) {
+            <bx-button size="sm" data-testid="tm-continue" [disabled]="busy()" (click)="continues.emit()">{{
+              t().tmContinue
+            }}</bx-button>
+          }
           <bx-button size="sm" data-testid="tm-reopen" [disabled]="busy()" (click)="reopen.emit()">{{
-            t().tmReopen
+            past() ? t().tmStartNew : t().tmReopen
           }}</bx-button>
         }
+        @if (!running() && past(); as p) {
+          <span class="which" data-testid="tm-which"
+            >{{ p.again ? t().tmContinues : of(t().tmNoConversation, p.agent) }}
+            {{ p.again === 'silent' ? of(t().tmContinuesSilent, p.agent) : '' }}</span
+          >
+        }
+      </div>
+    } @else if (past()?.gone) {
+      <div class="bar" role="status" data-testid="tm-gone">
+        <span>{{ of(t().tmGone, past()!.agent) }}</span>
+        <bx-button size="sm" data-testid="tm-new" [disabled]="busy()" (click)="reopen.emit()">{{
+          t().tmStartNew
+        }}</bx-button>
       </div>
     } @else if (watching()) {
       <div class="bar" role="status">
@@ -118,6 +136,9 @@ const REFUSED = [4401, 1013, 1003];
     .bar span {
       overflow-wrap: anywhere;
     }
+    .which {
+      flex-basis: 100%;
+    }
     .key {
       display: grid;
       gap: 8px;
@@ -169,9 +190,16 @@ export class TerminalWindow {
   readonly busy = input(false);
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
+  /**
+   * F-174-T51: the agent it was opened for, by name, and whether its conversation can be continued (`TerminalList`);
+   * `gone` when the program did not find it. None for a plain shell.
+   */
+  readonly past = input<{ agent: string; again?: 'says' | 'silent'; gone?: true }>();
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
-  /** The connection ended, whatever the reason, or was made again, or SSH connected: the list may have changed. */
+  /** F-174-T51: the owner's press on Continue. */
+  readonly continues = output<void>();
+  /** The connection ended, whatever the reason, or was made again, SSH connected or a conversation is gone: the list may have changed. */
   readonly dropped = output<void>();
   /** F-174-T05: the agent's state or line changed. */
   readonly says = output<AgentSays>();
@@ -319,12 +347,13 @@ export class TerminalWindow {
         | { says: AgentSays }
         | { typed: false; line?: string }
         | { connected: true }
+        | { gone: true }
         | { exit: number | null };
       if ('says' in said) {
         this.says.emit(said.says);
         return;
       }
-      if ('connected' in said) {
+      if ('connected' in said || 'gone' in said) {
         this.dropped.emit();
         return;
       }
@@ -378,6 +407,10 @@ export class TerminalWindow {
       }
       this.dropped.emit();
     };
+  }
+
+  protected of(text: string, agent: string): string {
+    return text.replaceAll('{agent}', agent);
   }
 
   protected type(text: string): void {
