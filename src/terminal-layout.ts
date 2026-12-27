@@ -7,6 +7,7 @@
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './sqlite-transaction.ts';
 import { isConversation } from './terminal-conversation.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
@@ -14,9 +15,12 @@ import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
 /** F-174-T73: `unguarded` came later; a terminal from before it has the guard. */
 export function terminalLayoutSchema(db: DatabaseSync): void {
   db.exec(TERMINAL_LAYOUT_SCHEMA);
-  const columns = (db.prepare('PRAGMA table_info(terminal_open)').all() as { name: string }[]).map((c) => c.name);
-  if (!columns.includes('unguarded'))
-    db.exec('ALTER TABLE terminal_open ADD COLUMN unguarded INTEGER NOT NULL DEFAULT 0');
+  // As B-444-T12: the look and the ALTER are one write transaction (a second process cannot add the column between them).
+  transaction(db, () => {
+    const columns = (db.prepare('PRAGMA table_info(terminal_open)').all() as { name: string }[]).map((c) => c.name);
+    if (!columns.includes('unguarded'))
+      db.exec('ALTER TABLE terminal_open ADD COLUMN unguarded INTEGER NOT NULL DEFAULT 0');
+  });
 }
 
 const TERMINAL_LAYOUT_SCHEMA = `
