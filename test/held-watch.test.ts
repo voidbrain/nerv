@@ -91,6 +91,19 @@ it('a child process is named by its program and command word only', () => {
   assert.equal(syncChildName('git', undefined), 'git');
 });
 
+it('a command given as one string is named by its program only', () => {
+  const secret = 'an-invented-secret';
+  assert.equal(syncChildName(`git commit -m ${secret}`, undefined), 'git');
+  assert.equal(syncChildName(`/usr/bin/git -C /Users/someone/${secret} log`, []), 'git');
+  assert.equal(syncChildName(`TOKEN=${secret} TZ=UTC node tool.mjs /a/${secret}`, undefined), 'node');
+  assert.equal(syncChildName(`"/Users/someone/${secret} folder/tool" --now`, undefined), 'a command');
+  assert.equal(syncChildName(`TOKEN="${secret} ${secret}" node`, undefined), 'a command');
+  assert.equal(syncChildName(`/bin/echo;${secret}`, undefined), 'a command');
+  assert.equal(syncChildName('', undefined), 'a command');
+  assert.equal(syncChildName(`TOKEN="a ${secret} b" node`, undefined), 'a command');
+  assert.equal(syncChildName(`/Users/someone/${secret} folder/tool`, []), 'a command', 'a path with a space in it');
+});
+
 it(
   'the join: another program holds the database, and the real process says which call waited',
   { timeout: 60_000 },
