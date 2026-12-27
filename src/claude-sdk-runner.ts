@@ -577,7 +577,8 @@ export function createClaudeSdkRunner(
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
-      return { testPassed: !result.is_error, testSummary: tail(hide(split.final(text))), tokens, costUsd };
+      const report = hide(split.final(text));
+      return { testPassed: !result.is_error, testSummary: tail(report), report, tokens, costUsd };
     } catch (err) {
       // B-383: what the proxy counted travels with the failure, so the job's detail shows it.
       const { note, ...spend } = await endWithoutResult();

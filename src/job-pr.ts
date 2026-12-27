@@ -1,0 +1,182 @@
+/**
+ * B-467-T06: what a finished coding job's PR says, and whether its step's record fits the result. The title is the
+ * step's, the text the job's own report with the files changed; what the job did not report is said, never guessed.
+ * Plain TypeScript.
+ */
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+import { jobBranchCommits, type AllowedCodingRepo } from './coding-job.ts';
+import { redactOutput } from './coding-job-output.ts';
+
+const MAX_TITLE = 200;
+/** What is read of a report: far more than a card holds, so no pattern below ever meets an endless text. */
+const MAX_READ = 20_000;
+const MAX_STAT_BYTES = 1_500;
+
+/** Private words the output's own redaction does not know: they stay in NERV, but a PR can be public. */
+const PRIVATE: readonly [RegExp, string][] = [
+  [/(?:\/(?:Users|home)\/|\b[A-Za-z]:\\Users\\)[^\s/\\"'`]+/g, '~'],
+  // A folder named after a path (-Users-jane-doe-Projects): where the name ends is not known, so all of it goes.
+  [/(?<![\w-])-(?:Users|home)-[^\s/\\"'`]+/g, '-~'],
+  [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}\.[A-Za-z0-9.-]{1,190}/g, '[email]'],
+  [/\b[A-Za-z0-9.-]{1,190}\.ts\.net\b/g, '[host]'],
+  [/\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b/g, '[address]'],
+  [/\b(?:fe80|f[cd][0-9a-f]{2}):[0-9a-f:]{2,40}/gi, '[address]'],
+];
+
+/**
+ * Whether "acted by" says who acted, not how ("acted by design"): it opens its line, a colon or nothing follows it, or
+ * what follows reads as a name (a capital, a digit, an @, or an agent NERV knows).
+ */
+function namesActor(before: string, after: string): boolean {
+  if (!/\p{L}/u.test(before.replace(/<[^<>]*>/g, ''))) return true;
+  const lead = /^(?:<[^<>]*>|&nbsp;|[^\p{L}\p{N}@])*/u.exec(after)![0];
+  const name = after.slice(lead.length);
+  return (
+    !name ||
+    lead.includes(':') ||
+    /^(?:[@\p{Lu}]|\S*\d)/u.test(name) ||
+    /^(?:claude|codex|gpt|gemini|opencode|antigravity|agy|qwen|nerv)\b/i.test(name)
+  );
+}
+
+/** The text with each line cut at its first "acted by" that names who acted. */
+function dropActors(text: string): string {
+  let done = 0;
+  let out = '';
+  for (const m of text.matchAll(/acted(?:[\s*_`]|&nbsp;){1,8}by\b/gi)) {
+    if (m.index < done) continue; // On a line already cut.
+    const from = m.index + m[0].length;
+    const end = text.indexOf('\n', from) < 0 ? text.length : text.indexOf('\n', from);
+    const after = text.slice(from, end);
+    const next = after.search(/acted(?:[\s*_`]|&nbsp;){1,8}by\b/i);
+    const line = text.slice(m.index ? text.lastIndexOf('\n', m.index - 1) + 1 : 0, m.index);
+    if (!namesActor(line, next < 0 ? after : after.slice(0, next))) continue;
+    out += text.slice(done, m.index);
+    done = end;
+  }
+  return out + text.slice(done);
+}
+
+/**
+ * The job's words, safe in a PR: no secret or private word; no word on who acted (F-173-T04: only NERV's line names it);
+ * no HTML, no @name GitHub would notify, no issue number it would link or close (a word joiner breaks each and shows nothing);
+ * and no other step's ID the queues would read as taken or shipped by this PR (`shippedSteps`; a non-breaking hyphen,
+ * which looks the same).
+ */
+function safe(text: string, stepId: string | undefined): string {
+  let out = redactOutput(text.slice(0, MAX_READ)).replaceAll(homedir(), '~');
+  for (const [pattern, word] of PRIVATE) out = out.replace(pattern, word);
+  return dropActors(out)
+    .replace(/<(?=[A-Za-z!/?])/g, '<\u2060')
+    .replace(/@(?=[A-Za-z0-9])/g, '@\u2060')
+    .replace(/(#|\bGH-|\/(?:issues|pull)\/)(?=\d)/gi, '$1\u2060')
+    .replace(/\b([A-Z]-\d{3})-(T\d{2})\b/g, (id, record: string, step: string) =>
+      id === stepId ? id : `${record}\u2011${step}`,
+    );
+}
+
+/** The bytes a text takes inside a card's JSON. */
+const bytes = (text: string) => Buffer.byteLength(JSON.stringify(text)) - 2;
+const CUT = '\n… (cut by NERV)';
+
+/** The longest start of `text` that takes at most `max` bytes in a card, its cut said. */
+export function cut(text: string, max: number): string {
+  if (bytes(text) <= max) return text;
+  let [low, high] = [0, text.length];
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (bytes(text.slice(0, mid)) + bytes(CUT) <= max) low = mid;
+    else high = mid - 1;
+  }
+  return low ? text.slice(0, low) + CUT : '';
+}
+
+/** The PR's title: the step's ID and title, or the job's name when the step has none. */
+export function prTitle(stepId: string | undefined, title: string | undefined, jobId: string): string {
+  return stepId && title
+    ? `${stepId}: ${safe(title, stepId)}`.slice(0, MAX_TITLE)
+    : `${stepId ?? jobId}: coding job ${jobId}`;
+}
+
+/**
+ * The PR's text, at most `max` bytes in its card. NERV's own part comes first, so nothing the job wrote hides it; the
+ * report takes what is left. `misfits`: what in the step's record does not fit the job's result (`stepFit`).
+ */
+export function prBody(p: {
+  stepId?: string | undefined;
+  report: string;
+  stat: string;
+  actedBy: string;
+  misfits: readonly string[];
+  max: number;
+}): string {
+  const report = safe(p.report.trim(), p.stepId);
+  const missing = [
+    ...(report ? [] : ['What changed']),
+    ...(/\b(tests?|checks?|typecheck|lint)\b/i.test(report) ? [] : ['Tests run']),
+    ...(/\b(not|left|remains?|skipped|untested|nothing)\b|n['’]t\b/i.test(report) ? [] : ['Not done or not tried']),
+  ].map((part) => `- ${part}: not reported by the job.`);
+  const own = [
+    p.actedBy,
+    ...(p.misfits.length
+      ? [`**The step's record does not fit this result**\n\n${p.misfits.map((m) => `- ${m}`).join('\n')}`]
+      : []),
+    ...(missing.length ? [missing.join('\n')] : []),
+    ...(p.stat ? [`**Files changed**\n\n\`\`\`\n${cut(p.stat, MAX_STAT_BYTES)}\n\`\`\``] : []),
+  ].join('\n\n');
+  const heading = "\n\n**The job's report**, in its own words\n\n";
+  const said = report && cut(report, p.max - bytes(own) - bytes(heading));
+  return said ? own + heading + said : own;
+}
+
+interface TaskFile {
+  title?: unknown;
+  parent?: unknown;
+  status?: unknown;
+  effort?: { agentHours?: unknown };
+}
+
+/** The step's title on the job's branch, and what in its record does not fit a job that says it is done. */
+export function stepFit(
+  repo: AllowedCodingRepo,
+  branch: string,
+  stepId: string,
+): { title?: string; misfits: string[] } {
+  if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return { misfits: [] };
+  const { base, head } = jobBranchCommits(repo, branch);
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
+    });
+  const task = (ref: string): TaskFile | undefined => {
+    try {
+      return JSON.parse(git('show', `${ref}:docs/work/tasks/${stepId}.json`)) as TaskFile;
+    } catch {
+      return undefined; // No such file, or not JSON: nothing to compare.
+    }
+  };
+  const now = task(head);
+  if (!now) return { misfits: [] };
+  const before = task(base);
+  const title = typeof now.title === 'string' ? { title: now.title } : {};
+  const misfits: string[] = [];
+  const done = now.status === 'implemented' || now.status === 'closed';
+  if (!done) misfits.push(`the step still says ${String(now.status)}`);
+  const hours = now.effort?.agentHours;
+  if (done && before && before.status !== now.status && hours === before.effort?.agentHours && Number(hours) > 0)
+    misfits.push(`the step still has its ${String(hours)} hours`);
+  const parent = typeof now.parent === 'string' && /^[A-Z]-\d{3}$/.test(now.parent) ? now.parent : stepId.slice(0, 5);
+  const [record, notes] = [`docs/work/records/${parent}.md`, `docs/work/notes/${parent}/`];
+  const added = (path: string, words: string) =>
+    git('diff', '--no-ext-diff', '--no-textconv', `${base}...${head}`, '--', path)
+      .split('\n')
+      .some((l) => l.startsWith('+') && !l.startsWith('+++') && l.includes(words));
+  if (!added(record, stepId) && !added(notes, ''))
+    misfits.push(`no note on ${stepId} from this job in ${record} or ${notes}`);
+  return { ...title, misfits };
+}

@@ -788,7 +788,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.push_pr',
     effect: 'write-external',
     about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
-    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
+    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "draft"?: boolean, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
   },
   {
     name: 'solution.reorder_pr',
@@ -1845,7 +1845,7 @@ function executeRaw(
       return desktop.replay(home, bound, context.ownerApproved === true);
     }
     case 'coding.push_pr': {
-      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote', 'head']);
+      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'draft', 'diffSummary', 'remote', 'head']);
       text(args, 'diffSummary');
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
@@ -1858,6 +1858,7 @@ function executeRaw(
         head: text(args, 'head'),
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
+        ...(args.draft === true ? { draft: true } : {}),
       };
       return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
         if (backend.stopping?.()) return pushed;

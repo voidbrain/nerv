@@ -827,6 +827,7 @@ export function createAgentRunner(
           return {
             testPassed: result.ok,
             testSummary: shown(result.text),
+            report: redactOutput(read ? read.final(result.text) : result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),

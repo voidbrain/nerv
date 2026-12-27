@@ -45,6 +45,8 @@ export interface CodingJobRequest {
 export interface CodingJobAgentOutput {
   testPassed: boolean;
   testSummary: string;
+  /** B-467-T06: the agent's whole last message, for the PR's text; the summary is its end only. */
+  report?: string;
   tokens: number;
   costUsd: number;
   /** B-591-T02: the agent reported no tokens before a stop: `tokens` is 0 and says nothing. */
@@ -114,6 +116,7 @@ export interface CodingJobResult {
   testResult: {
     passed: boolean;
     summary: string;
+    report?: string;
   };
   spend: {
     tokens: number;
@@ -145,6 +148,8 @@ export interface CodingJobPushRequest {
   title: string;
   body?: string;
   remote?: string;
+  /** B-467-T06: opens it as a draft: the step's record does not fit the job's result. */
+  draft?: boolean;
   /** B-376: the repository's own checkout; by default the one a coding job's worktree (`<repo>.worktrees/job-<id>`) belongs to. */
   repoPath?: string;
   /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
@@ -160,6 +165,7 @@ export type CodingJobPrOpener = (opts: {
   remote: string;
   title: string;
   body: string;
+  draft?: boolean;
 }) => string;
 
 export interface CodingJobPushResult {
@@ -229,14 +235,17 @@ function timedOut(what: string, ms: number, e: unknown): unknown {
 
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
-  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
+  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string; draft?: boolean },
   dirs: readonly string[] = toolDirs(),
   timeoutMs = GH_TIMEOUT_MS,
 ): string {
   try {
     return execFileSync(
       'gh',
-      ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
+      [
+        ...['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title],
+        ...['--body', opts.body, ...(opts.draft ? ['--draft'] : [])],
+      ],
       {
         cwd: opts.repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1289,7 +1298,8 @@ export function pushBranchAndOpenPr(
     throw timedOut('git push', pushTimeoutMs, e);
   }
   try {
-    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
+    const draft = request.draft ? { draft: true } : {};
+    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body, ...draft }).trim();
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
@@ -1419,7 +1429,10 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     if (step ? task.id !== step && !ownerCheck : task.status !== 'implemented') continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
     if (prs.some((p) => p?.pr === pr)) continue;
-    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+    named.set(
+      file,
+      JSON.stringify({ ...task, prs: [...prs, { pr, note: `opened by NERV from ${branch}` }] }, null, 2) + '\n',
+    );
   }
   if (step ? named.size < 1 : named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
@@ -2260,7 +2273,11 @@ export async function runCodingJobInWorktree(
       worktreePath,
       branch,
       diffSummary,
-      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}${kept ? ` ${kept}` : ''}` },
+      testResult: {
+        passed: out.testPassed,
+        summary: `${out.testSummary}${note}${kept ? ` ${kept}` : ''}`,
+        ...(out.report === undefined ? {} : { report: out.report }),
+      },
       ...(kept ? { leftover: kept } : {}),
       spend,
       ...(out.cut === 'day' ? { dayCredit: true } : {}),
