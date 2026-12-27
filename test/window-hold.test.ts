@@ -90,6 +90,20 @@ describe('F-268-T07 the rule', () => {
     assert.deepEqual(use(month(95), week), { state: 'unread' });
   });
 
+  it('B-439-T10: another limit in the same reading, or a window with no length, does not hide the month', () => {
+    const at = (bucket: string, windowMinutes: number | null, usedPercent = 0) => ({
+      bucket,
+      usedPercent,
+      windowMinutes,
+      resetsAt: until,
+    });
+    const month = at('default:primary', 43_200, 95);
+    const use = (...buckets: AllowanceBucket[]) => windowUse('codex', [reading(buckets, iso(NOW), 'codex')], NOW).state;
+    for (const other of [300, 10_080, null]) assert.equal(use(at('codex_other:primary', other), month), 'held');
+    assert.equal(use(month, at('default:secondary', null)), 'held');
+    assert.equal(use(at('codex_other:primary', 300, 95), at('default:primary', 300)), 'free', 'the default is the one');
+  });
+
   it('no reading, or one over a day old, is unread', () => {
     assert.deepEqual(windowUse('claude', [], NOW), { state: 'unread' });
     const old = reading([session(95, iso(NOW - 24 * HOUR))], iso(NOW - 25 * HOUR));
