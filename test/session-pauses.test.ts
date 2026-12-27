@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { readScrolls } from '../src/config.ts';
+import { formatCommandHelp } from '../src/cli-help.ts';
+import { databasePath, readScrolls } from '../src/config.ts';
 import { NOT_TAKEN_MS, SessionPauses, wakeSession } from '../src/session-pauses.ts';
 import { pauseSession, WAKE_AFTER_RESET_MS, type HandoffNote } from '../src/session-pause.ts';
 import { runSessionLimitTick } from '../src/session-limit-resume.ts';
@@ -128,13 +130,27 @@ describe('F-272-T04 the session reads the limits, then takes the pause', () => {
     assert.equal(pauses.take('sess-0001', 'window-a', RESET, { ownerAnswered: true }).kind, 'taken');
   });
 
+  it('keeps a weekly pause weekly when the session is paused again', () => {
+    const pauses = new SessionPauses(openDb(':memory:'));
+    pauses.pause(base, RESET - MIN);
+    pauses.makeWeekly('sess-0001');
+    const again = pauses.pause({ ...base, resetAt: RESET + 60 * MIN, notePath: '/n.json' }, RESET);
+    assert.equal(again.existing, true);
+    assert.equal(again.pause.status, 'weekly');
+    assert.equal(again.pause.wakeAt, null);
+    assert.equal(again.pause.notePath, '/n.json');
+    // The week has renewed: without the owner's answer it still does not go on.
+    assert.equal(wakeSession(pauses, [limit()], 'sess-0001', 'window-a', RESET + 60 * MIN).kind, 'weekly');
+  });
+
   it('does not go on when NERV does not answer', () => {
-    const broken = {
-      take() {
-        throw new Error('database is locked');
-      },
-    } as unknown as SessionPauses;
-    assert.equal(wakeSession(broken, [limit()], 'sess-0001', 'window-a', RESET).kind, 'unreachable');
+    const db = openDb(':memory:');
+    const pauses = new SessionPauses(db);
+    pauses.pause(base, RESET - MIN);
+    db.close();
+    const out = wakeSession(pauses, [limit()], 'sess-0001', 'window-a', RESET);
+    assert.equal(out.kind, 'unreachable');
+    assert.match(JSON.stringify(out), /database is not open/);
   });
 });
 
@@ -265,5 +281,55 @@ describe('F-272-T04 the pause meets the store', () => {
     } finally {
       store.close();
     }
+  });
+});
+
+describe('F-272-T04 the commands', () => {
+  /** A home of its own: no reading of any subscription is in it. */
+  const place = () => {
+    const user = tempDir();
+    const home = join(user, '.nerv');
+    const run = (...args: string[]) => {
+      const out = spawnSync(process.execPath, ['src/cli.ts', 'session-limit', ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, HOME: user, USERPROFILE: user, NERV_HOME: home },
+      });
+      return { code: out.status, out: out.stdout.trim(), err: out.stderr };
+    };
+    mkdirSync(home);
+    const store = new Store(databasePath(home), readScrolls(home), { home });
+    store.sessionLimits.pauses.pause(base, RESET - MIN);
+    store.close();
+    return run;
+  };
+
+  it('wakes with exit code 0 only when the session may go on, and says once that there is no reading', () => {
+    const run = place();
+    const first = run('wake', 'sess-0001', 'window-a');
+    assert.equal(first.code, 0, first.err);
+    const said = JSON.parse(first.out) as { kind: string; note?: string };
+    assert.equal(said.kind, 'taken');
+    assert.match(said.note ?? '', /no reading of the 5 hours and the week/i);
+    const again = run('wake', 'sess-0001', 'window-a');
+    assert.equal(again.code, 0, again.err);
+    assert.deepEqual(JSON.parse(again.out), { kind: 'yours' });
+    const other = run('wake', 'sess-0001', 'window-b');
+    assert.equal(other.code, 1);
+    assert.deepEqual(JSON.parse(other.out), { kind: 'conflict', by: 'window-a' });
+  });
+
+  it('cancels a waiting pause with exit code 0, and exits 1 when there is none', () => {
+    const run = place();
+    const done = run('cancel', 'sess-0001');
+    assert.equal(done.code, 0, done.err);
+    assert.match(done.out, /Cancelled the pause of sess-0001/);
+    assert.equal(run('cancel', 'sess-0001').code, 1);
+    assert.equal(run('wake', 'sess-0001', 'window-a').code, 1);
+  });
+
+  it('are in the help', () => {
+    const help = formatCommandHelp('session-limit') ?? '';
+    assert.match(help, /wake SESSION TAKER \[--owner-answered\]/);
+    assert.match(help, /cancel SESSION/);
   });
 });
