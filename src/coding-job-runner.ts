@@ -56,7 +56,7 @@ import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
  * this after the owner's approval card. Starting writes an EVA receipt that holds a place in the repository (F-239: as
  * many at once as `jobsPerRepo`, never two of one record, area or file; a job id never runs twice), then the agent runs
- * in the background in a fresh worktree; the outcome closes the receipt and lands in the owner's inbox. Pushing stays `coding.push_pr`.
+ * in the background in a fresh worktree; the outcome closes the receipt and lands in the owner's inbox. Pushing stays `coding.push_pr`, which also takes an existing PR's own branch (F-191-T09).
  */
 export interface CodingJobStart {
   repoId: string;

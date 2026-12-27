@@ -25,6 +25,12 @@ import {
   withOwnGitFolder,
 } from './coding-job-git-env.ts';
 import { runRemoteGitAsync, runRemoteGitSync } from './remote-git.ts';
+import {
+  existingPrUrlOf,
+  refuseOtherBranch,
+  type CodingJobPushRequest,
+  type ExistingPrReader,
+} from './coding-job-push.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -181,20 +187,7 @@ export interface CodingJobResult {
   leftover?: string;
 }
 
-export interface CodingJobPushRequest {
-  worktreePath: string;
-  branch: string;
-  baseBranch: string;
-  title: string;
-  body?: string;
-  remote?: string;
-  /** B-467-T06: opens it as a draft: the step's record does not fit the job's result. */
-  draft?: boolean;
-  /** B-376: the repository's own checkout; by default the one a coding job's worktree (`<repo>.worktrees/job-<id>`) belongs to. */
-  repoPath?: string;
-  /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
-  head: string;
-}
+export type { CodingJobPushRequest };
 
 export type CodingJobPrOpener = (opts: {
   worktreePath: string;
@@ -1090,6 +1083,7 @@ export function pushBranchAndOpenPr(
   request: CodingJobPushRequest,
   opener: CodingJobPrOpener = defaultPrOpener,
   pushTimeoutMs = PUSH_TIMEOUT_MS,
+  readPr?: ExistingPrReader,
 ): CodingJobPushResult {
   const worktreePath = resolve(request.worktreePath);
   const remote = request.remote?.trim() || 'origin';
@@ -1117,9 +1111,13 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
-  refuseStepInOtherPr(repoPath, branch, head);
+  const { existingPrUrl } = request;
+  const existing = existingPrUrl === undefined ? undefined : existingPrUrlOf(existingPrUrl, branch, baseBranch);
+  if (existing) refuseOtherBranch({ prUrl: existing, branch, baseBranch, remote, repoPath }, readPr);
+  else refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
-  // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
+  // not the branch name; with a SHA source `-u` would set no upstream, so none is asked. F-191-T09: never `--force`, so
+  // git refuses a head that does not contain the remote branch.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
   try {
     runRemoteGitSync(['push', remote, `${head}:refs/heads/${branch}`], {
@@ -1130,6 +1128,7 @@ export function pushBranchAndOpenPr(
   } catch (e) {
     throw timedOut('git push', pushTimeoutMs, e);
   }
+  if (existing) return { branch, remote, prUrl: existing, head };
   try {
     const draft = request.draft ? { draft: true } : {};
     const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body, ...draft }).trim();

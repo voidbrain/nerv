@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { DatabaseConnections } from '../src/database-connections.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -80,6 +81,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         installed: () => true,
         startHost: () => ({ send: () => {}, stop: async () => {} }),
       });
+      /** A Keychain of the test's own, in memory. @type {Map<string, string>} */
+      const passwords = new Map();
+      let onMac = true;
+      const connections = new DatabaseConnections(store.db, {
+        here: () => onMac,
+        save: async (label, password) => void passwords.set(label, password),
+        read: async (label) => passwords.get(label),
+        remove: async (label) => void passwords.delete(label),
+      });
       const token = 'k'.repeat(32);
       const roots = { home, projects, denied: [data] };
       const server = makeServer(store, token, {
@@ -88,6 +98,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         timeZone: 'Europe/Rome',
         terminals,
         files: () => roots,
+        connections: () => connections,
         databases: {
           roots: () => ({ ...roots, data }),
           record: async (use) => recordDatabaseUse(store.ledger, use),
@@ -199,13 +210,50 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             [['home', 'Documents/club.db']],
           );
 
+          // F-174-T79: saved connections; the password is nowhere in the page once it is sent.
+          await evaluate(AXE_SOURCE);
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          // The browser is told not to remember what is typed: an address may hold a password.
+          assert.equal(await evaluate(`${at('dc-saved')}.querySelector('form').autocomplete`), 'off');
+          const fill = async (/** @type {string} */ id, /** @type {string} */ value) => {
+            await evaluate(`${at(id)}.querySelector('input').focus()`);
+            await page('Input.insertText', { text: value });
+          };
+          const rows = `[...${at('dc-saved')}.querySelectorAll('bx-list-row')].length`;
+          await fill('dc-name', 'Parts');
+          await fill('dc-address', 'postgres://reader:Invented-9@db.example.test/parts');
+          await press('dc-save');
+          await until(`${rows} === 1`, 10000);
+          assert.equal(await connections.password('Parts'), 'Invented-9');
+          const shown = `document.body.innerText + [...document.querySelectorAll('input')].map((x) => x.value).join()`;
+          assert.ok(!(await evaluate(shown)).includes('Invented-9'));
+          await fill('dc-name', 'Relay');
+          await fill('dc-address', join(home, 'code/relay/data/parts.db'));
+          await press('dc-save');
+          await until(`${rows} === 2`, 10000);
+          await picture('database-connections');
+          await clean('saved connections');
+          await press('dc-open');
+          await until(`${tables} === 'part'`, 10000);
+          await press('dc-remove');
+          await until(`${rows} === 1`, 10000);
+          assert.equal(passwords.size, 0);
+          // A base without a Keychain says so and has no field for a password.
+          onMac = false;
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await until(`!!${at('dc-no-keychain')} && !${at('dc-password')}`, 10000);
+          await clean('saved connections without a Keychain');
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+
           // From the Files window.
           await press('tm-files');
           const row = (/** @type {string} */ name) =>
             `[...document.querySelectorAll('[data-testid="fw-tree"] [role="treeitem"]')].find((r) => r.querySelector('.bx-sr-only').textContent === ${JSON.stringify(name)})`;
           for (const name of ['relay', 'data', 'parts.db']) {
             await until(`!!${row(name)}`, 10000);
-            await evaluate(`${row(name)}.click()`);
+            // It starts at the folder of the database that was open, whose folders are open already.
+            await evaluate(`${row(name)}.getAttribute('aria-expanded') === 'true' || ${row(name)}.click()`);
           }
           // From the menu of the file in the tree.
           await evaluate(`(() => {

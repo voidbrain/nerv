@@ -14,7 +14,8 @@
     "2026-12-09, implemented (Queue A, batch 1): the Order tab and Arrange use bx-sortable-list; the Order tab passes its words through labels (the so* strings now use {item} and {position}, Bricks' placeholders). web/src/sortable-list.ts, sortable-list-layout.ts and test/sortable-list.test.ts are removed (Bricks carries the layout functions and their tests since F-022). web/src/styles.css maps the Bricks tokens on bx-sortable-list to the workspace's: without it the row labels failed axe contrast in Arrange. The browser tests now name bx-sortable-list (selector change only). Passing locally: positions-arrange, project-names, workshop-prioritise, workshop-move, models-panel, combobox-popover and angular browser tests, check:fast, npm test. test/sortable-order.browser.mjs fails on main too and is outside the suite (B-256-T01). To verify (owner): the Order tab and Arrange lists in Simple and Eva look as before, or accept the change",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: look as, the owner accepts; manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner accepts the Order tab and Arrange lists in Simple and Eva.",
-    "2026-12-26, read on main: the step stays open. Left: Look at the Order tab and Arrange lists in Simple and Eva and accept how they look."
+    "2026-12-26, read on main: the step stays open. Left: Look at the Order tab and Arrange lists in Simple and Eva and accept how they look.",
+    "2026-12-27, looked at by an agent that did not build it (F-247-T03), on main 759314f21: the Arrange lists and the Order tab take the theme's colours in Simple and Eva; how they looked before was not built again to compare. Left, the owner: do you accept how these lists look? Pictures: docs/evaluations/2026-12-27-look-checks/README.md"
   ],
   "dependsOn": [
     "F-130-T18",

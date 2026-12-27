@@ -14,6 +14,7 @@ import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
 import type { CodingJobPrOpener, PrNaming } from './coding-job.ts';
 import { openPr } from './pr-worker.ts';
+import { PUSH_PR_ARGS, pushFlags } from './coding-job-push.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
@@ -320,7 +321,7 @@ export const builtinTools: Tool[] = [
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
-  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). No tool merges: merge-when-green.
+  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). Landing is github.land_pr (F-191-T07).
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
@@ -787,6 +788,7 @@ const rawToolDocs: ToolDoc[] = [
       "Replays a local desktop recording 3 s after the owner's approval card; refuses unless display, front app and window match it; stops on owner input or a focus change.",
     args: '{"id": recording name}',
   },
+  // F-191-T09: `existingPrUrl` is left out: only NERV's own card for Send to an agent names it.
   {
     name: 'coding.push_pr',
     effect: 'write-external',
@@ -1845,19 +1847,17 @@ function executeRaw(
       return desktop.replay(home, bound, context.ownerApproved === true);
     }
     case 'coding.push_pr': {
-      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'draft', 'diffSummary', 'remote', 'head']);
+      only(args, PUSH_PR_ARGS);
       text(args, 'diffSummary');
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
       const request = {
         ...texts(args, 'worktreePath', 'branch', 'baseBranch', 'title', 'head'),
-        ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
-        ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
-        ...(args.draft === true ? { draft: true } : {}),
+        ...pushFlags(args),
       };
       return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
-        if (backend.stopping?.()) return pushed;
+        if (request.existingPrUrl !== undefined || backend.stopping?.()) return pushed; // F-191-T09: no new PR to watch
         // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
         // review class is set now, from the files the pushed head changes, and stored with the thread.
         try {

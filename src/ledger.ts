@@ -503,7 +503,8 @@ export class Ledger {
           else if (inside.length) found.add(namedSummary(summary.until, inside));
           continue;
         }
-        if (trust === 'trusted') continue;
+        // B-585-T06: an earlier exchange can get its mark later; `legacy` are this request's own words, without an ID.
+        if (trust === 'trusted' && !/^conversation:(?!legacy$)/.test(source)) continue;
         if (e.kind === 'sortie.opened') {
           const first = this.sentAgain(id, id === asked?.sortieId ? asked.action : undefined);
           const names = first ? this.outsideText(first.of, asked?.action, first.before) : [`a request from ${source}`];

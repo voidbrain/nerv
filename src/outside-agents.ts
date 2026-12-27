@@ -75,20 +75,21 @@ export class OutsideAgents {
 
   constructor(db: DatabaseSync) {
     this.db = db;
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS outside_agent_runs(id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', step TEXT, " +
-        'what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL, ended TEXT, how TEXT);',
-    );
-    // The table of B-368-T04 held one row a step: its claims go on here.
-    const older = () => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='outside_agents'").get();
-    if (older())
-      transaction(db, () => {
-        if (!older()) return;
+    const has = (table: string) =>
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;
+    if (has('outside_agent_runs')) return;
+    transaction(db, () => {
+      if (has('outside_agent_runs')) return;
+      db.exec(
+        "CREATE TABLE outside_agent_runs(id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', step TEXT, " +
+          'what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL, ended TEXT, how TEXT);',
+      );
+      // The table of B-368-T04 held one row a step: its claims go on here. It stays: an update never drops a table.
+      if (has('outside_agents'))
         db.exec(
-          'INSERT INTO outside_agent_runs(step, what, pr, since, beat) SELECT step, what, pr, since, beat FROM outside_agents ORDER BY since;' +
-            'DROP TABLE outside_agents;',
+          'INSERT INTO outside_agent_runs(step, what, pr, since, beat) SELECT step, what, pr, since, beat FROM outside_agents ORDER BY since;',
         );
-      });
+    });
   }
 
   /** Registers what an agent does now. A name that runs already has gone on to this: its work before ends here. */
