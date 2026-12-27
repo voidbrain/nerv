@@ -824,14 +824,15 @@ export class Ledger {
       throw new Error('Invalid conversation.');
     const rows = this.db
       .prepare(
-        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND json_extract(payload,'$.conversation')=? AND created>? ORDER BY sequence DESC LIMIT ?",
+        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? ORDER BY sequence DESC LIMIT ?",
       )
       .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
     return rows.reverse().map((r) => this.exchange(r.sortie_id, r.payload));
   }
   /**
    * F-250-T03: what the owner and Misato said, in every conversation, before `before` (a sequence), oldest first: a
-   * page of at most SAID_PAGE lines, its texts alone, with the cursor of the page before it.
+   * page of at most SAID_PAGE lines, its texts alone, with the cursor of the page before it. A message whose text is no
+   * longer kept (the nightly prune, F-137-T03, leaves "…") or that cannot be read is left out.
    */
   said(before = Number.MAX_SAFE_INTEGER): {
     events: (TraceEvent & { conversation: string | null })[];
@@ -842,12 +843,12 @@ export class Ledger {
     // page costs the same however long the history is.
     const newest = SAID.map(
       (kind) =>
-        `SELECT * FROM (SELECT e.* FROM events e CROSS JOIN sorties s ON s.id=e.sortie_id WHERE e.kind='${kind}' AND e.sequence<:before AND s.source='misato' AND json_extract(e.payload,'$.text') IS NOT NULL ORDER BY e.sequence DESC LIMIT :limit)`,
+        `SELECT * FROM (SELECT e.* FROM events e CROSS JOIN sorties s ON s.id=e.sortie_id WHERE e.kind='${kind}' AND e.sequence<:before AND s.source='misato' AND CASE WHEN json_valid(e.payload) THEN json_extract(e.payload,'$.text') END<>'…' ORDER BY e.sequence DESC LIMIT :limit)`,
     ).join(' UNION ALL ');
     const rows = this.db
       .prepare(
         `SELECT e.sequence,e.sortie_id AS sortieId,e.kind,json_extract(e.payload,'$.text') AS text,e.created,
-   (SELECT json_extract(r.payload,'$.conversation') FROM events r WHERE r.sortie_id=e.sortie_id AND +r.kind='misato.request' ORDER BY r.sequence LIMIT 1) AS conversation
+   (SELECT CASE WHEN json_valid(r.payload) THEN json_extract(r.payload,'$.conversation') END FROM events r WHERE r.sortie_id=e.sortie_id AND +r.kind='misato.request' ORDER BY r.sequence LIMIT 1) AS conversation
    FROM (${newest}) e ORDER BY e.sequence DESC LIMIT :limit`,
       )
       .all({ before, limit: SAID_PAGE + 1 }) as unknown as (TraceEvent & {

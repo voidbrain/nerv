@@ -82,6 +82,8 @@ export class MisatoChat {
   /** The page of older messages to read next: null when there is none, undefined for the newest. */
   private readonly cursor = signal<number | null | undefined>(undefined);
   private readonly reading = signal(false);
+  /** Counts the pages asked for: only the last one asked shows. */
+  private reads = 0;
   /** There are older messages to read back. */
   readonly more = computed(
     () => this.cursor() !== null && !this.unread() && !(this.cursor() === undefined && this.reading()),
@@ -243,6 +245,9 @@ export class MisatoChat {
     this.unread.set(false);
     this.seen.set(null);
     this.cursor.set(undefined);
+    // A page still on its way belongs to what was here before: it neither shows nor keeps the next one waiting.
+    this.reads++;
+    this.reading.set(false);
   }
 
   /**
@@ -252,12 +257,11 @@ export class MisatoChat {
   async older(): Promise<void> {
     const conversation = this.conversation();
     const before = this.cursor();
-    if (before === null || (this.reading() && this.asked === conversation)) return;
-    const signIn = this.signIn;
-    this.asked = conversation;
+    if (before === null || this.reading()) return;
+    const read = ++this.reads;
     this.unread.set(false);
     this.reading.set(true);
-    const here = () => signIn === this.signIn && conversation === this.conversation();
+    const here = () => read === this.reads;
     try {
       const page = olderPage(
         await this.session.request(
@@ -267,10 +271,10 @@ export class MisatoChat {
       );
       if (!here()) return;
       const lines = page.lines.map((l) => ({ ...l, kept: true, conversation }));
-      const read = new Set(lines.map((l) => l.key));
+      const keys = new Set(lines.map((l) => l.key));
       this.said.update((all) => {
         // Read before New conversation too: one line for each message.
-        const shown = all.filter((l) => !read.has(l.key));
+        const shown = all.filter((l) => !keys.has(l.key));
         return [
           ...notShownYet(
             lines,
@@ -285,11 +289,9 @@ export class MisatoChat {
     } catch {
       if (here()) this.unread.set(true);
     } finally {
-      if (this.asked === conversation) this.reading.set(false);
+      if (here()) this.reading.set(false);
     }
   }
-  /** The conversation the read under way is for. */
-  private asked = '';
 
   /** What Misato still sees of this conversation, asked again: it goes with time. */
   private async recall(): Promise<void> {
