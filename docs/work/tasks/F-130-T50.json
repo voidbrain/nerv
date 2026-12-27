@@ -7,7 +7,9 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-27 in chat: \"can i stop a sortie in dashboard\". The Spear closed the sortie and its gate, but the model was asked again and its late reply was still recorded and shown",
-    "After a stop from the dashboard, Telegram or the command line (its own process) the model call ends, no further turn starts, no action runs, and no late reply is recorded or shown, also when another main base answers",
+    "After a stop from the dashboard, Telegram or the command line (its own process) the model call ends, no further turn starts, no action runs, and no late reply is recorded or shown",
+    "When another main base answers, only its late reply is left out here: the request goes on there, its actions can still run, and the stopped words stay in that base's conversation",
+    "It lands together with F-216-T18, which counts a cloud call that was stopped",
     "The chat then says that it was stopped and names what had already run, or may have run; the Spear's own report stays as it was",
     "Failing first: test/stopped-sortie-reply.test.ts, a real Runtime with a stand-in model, the dashboard's requests, a stand-in Telegram and the real command"
   ],

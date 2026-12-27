@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-130-T51",
+  "parent": "F-130",
+  "title": "What a stopped request already did stays in Misato's context",
+  "goal": "After a stop the owner can still say \"delete the one you just added\"",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-27, from the review of F-130-T50: a request stopped before its answer is left out of Misato's context whole, so a reminder it had already added is unknown to the next question",
+    "Failing test first: what already ran in a stopped request is in the next question's context as an action (the tool and what it made), without the owner's words; what did not run, or may have run, is not told as done",
+    "The words taken back stay out of every later question and digest, as in F-011-T18; a stopped request in which nothing ran leaves nothing"
+  ],
+  "dependsOn": [
+    "F-130-T50"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
