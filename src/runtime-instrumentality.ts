@@ -132,7 +132,7 @@ export class RuntimeInstrumentality {
       source: 'instrumentality',
     })) as string;
     // B-585: the untrusted requests themselves, so that the card can name the mail or page; one without an ID stays unknown.
-    const sources = exchanges.filter((e) => e.tainted !== false).map((e) => e.source);
+    const sources = exchanges.filter((e) => e.tainted !== false || e.outside !== false).map((e) => e.source);
     for (const source of new Set(sources))
       await this.host.nervous.call('context.intake', {
         sortieId,
