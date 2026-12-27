@@ -24,7 +24,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
     {
       baseId: 'NERV-01',
       name: 'Alpha',
-      address: '10.0.0.1',
+      address: '192.0.2.1',
       fingerprint: 'abcdef0123456789',
       status: 'enrolled',
       self: true,
@@ -38,7 +38,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
     {
       baseId: 'NERV-02',
       name: 'Beta',
-      address: '10.0.0.2',
+      address: '192.0.2.2',
       fingerprint: '9876543210fedcba',
       status: 'enrolled',
       self: false,
@@ -49,7 +49,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       channelFresh: false,
       channel: null,
     },
-    { baseId: 'NERV-04', name: 'Old', address: '10.0.0.4', fingerprint: 'ffff0000', status: 'revoked', online: false },
+    { baseId: 'NERV-04', name: 'Old', address: '192.0.2.4', fingerprint: 'ffff0000', status: 'revoked', online: false },
   ];
   const token = 'b'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -72,7 +72,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       );
       assert.match(
         await evaluate(text('[data-base="NERV-02"]')),
-        /^NERV-02 · Beta degraded 10\.0\.0\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
+        /^NERV-02 · Beta degraded 192\.0\.2\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
       );
       assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
 
