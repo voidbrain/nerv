@@ -327,7 +327,8 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
   for (const fields of read.map((text) => text.split('\0')))
     for (let i = 0; i + 1 < fields.length; i += 2) {
       const [scope, key] = [fields[i]!, fields[i + 1]!];
-      if (!['system', 'global', 'command'].includes(scope) && !PLAIN.has(named(key, '*')))
+      // `unknown` is the file that Apple's git brings along; what a project's file takes in counts as the project's.
+      if (!['system', 'global', 'command', 'unknown'].includes(scope) && !PLAIN.has(named(key, '*')))
         throw new GitRefused('settings', named(key, '…').slice(0, MAX_DETAIL));
       keys.push(key);
     }

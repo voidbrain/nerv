@@ -192,8 +192,10 @@ test("the owner's own settings that hold for one worktree or branch start no fil
   );
   p.owners('includeIf.gitdir:**/worktrees/lane.path', more);
   p.put(join(p.lane, '.gitattributes'), 'b.txt filter=odd\n');
+  p.put(join(p.lane, 'a.txt'), 'two\n');
   p.put(join(p.lane, 'b.txt'), 'two\n');
-  await gitStatus(p.folder());
+  const { files } = await gitStatus(p.folder());
+  assert.deepEqual(files[1], { name: 'b.txt', change: 'changed', kept: 'filter' });
   await commitFirst(p.folder());
   assert.equal(p.ran(), '');
 });
