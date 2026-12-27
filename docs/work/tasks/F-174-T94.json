@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-174-T94",
+  "parent": "F-174",
+  "title": "Coding page: ask before another page takes unsaved text",
+  "goal": "Coding page: ask before another page takes unsaved text",
+  "status": "planned",
+  "acceptance": [
+    "The coordinator, 2026-12-27, from the repair of F-174-T15 (#2878): leaving the Coding page for another NERV page dropped the text typed in a file window without a question. A link, a page that NERV opens itself and the browser's Back ask first, in the file's own window, also when the windows are hidden; Go on editing stays on the page, Drop the changes goes where the owner was going. Failing test first in test/file-editor.browser.mjs, in English and Italian with axe."
+  ],
+  "dependsOn": [
+    "F-174-T15"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -201,6 +201,38 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await pick('part.js');
         await says('fv-note', words.packages);
         assert.equal(await evaluate(`!!${at('fv-edit')}`), false);
+
+        // F-174-T94: nor with the Coding page, by a link or by the browser's Back; the windows come back to ask.
+        const path = () => evaluate('location.pathname');
+        const leaves = async () => {
+          await says('fv-leave', words.leave);
+          await until(`location.pathname === '/coding'`, 10000);
+          assert.equal(await evaluate(`${at('fv-editor')}.textContent.includes('four')`), true);
+        };
+        await evaluate(`document.querySelector('[data-testid="nav-workshop"]').click()`);
+        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
+        await evaluate(`${at('nav-coding')}.click()`);
+        await press('tm-files');
+        await pick('relay · job-a1');
+        await pick('a.md');
+        await press('fv-edit');
+        await press('fv-job-yes');
+        await type('four ');
+        await press('tm-hide');
+        await evaluate(`${at('nav-workshop')}.click()`);
+        await leaves();
+        await until(`${at('fv-leave')}.checkVisibility({ visibilityProperty: true })`, 10000);
+        await check('leaving-page');
+        await press('fv-stay');
+        await gone('fv-leave');
+        assert.equal(await path(), '/coding');
+        await evaluate('history.back()');
+        await leaves();
+        await press('fv-stay');
+        await evaluate(`${at('nav-workshop')}.click()`);
+        await press('fv-drop');
+        await until(`location.pathname === '/workshop' && !${at('fv-editor')}`, 20000);
+        assert.equal(disk('a.md'), 'two one invented\n');
         assert.deepEqual(errors, []);
       });
     } finally {
