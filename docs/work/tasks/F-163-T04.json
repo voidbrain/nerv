@@ -6,11 +6,13 @@
   "goal": "The owner confirms the fallback and the switcher in real use",
   "status": "planned",
   "acceptance": [
-    "The owner powers the configured base off and sees the installed PWA offer the switch to the reachable base (\"NERV-01 is off, NERV-02 is up\"), switches with one tap (nothing switches by itself), switches explicitly and back, reads both bases' versions and updates the serving base; the result is recorded"
+    "The owner powers the configured base off and sees the installed PWA offer the switch to the reachable base (\"NERV-01 is off, NERV-02 is up\"), switches with one tap (nothing switches by itself), switches explicitly and back, reads both bases' versions and updates the serving base; the result is recorded",
+    "2026-12-27: the page with the steps is written in F-163-T09, which this step waits for."
   ],
   "dependsOn": [
     "F-163-T02",
-    "F-163-T03"
+    "F-163-T03",
+    "F-163-T09"
   ],
   "resources": [
     "docs/work/records/F-163.md",
@@ -45,6 +47,10 @@
     {
       "pr": 2229,
       "note": "offer-only wording"
+    },
+    {
+      "pr": 2844,
+      "note": "recorded"
     }
   ]
 }

@@ -4,11 +4,12 @@
   "parent": "B-598",
   "title": "Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs",
   "goal": "Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test starts a job with an invented token in the task and in the error: no table of the ledger holds it, the approved arguments still bind the run, and the owner still sees on the card that something was hidden.",
     "2026-12-27, implemented on coding/b-598-t01-72a99c9b, 0 h remain: test/action-secrets.test.ts. The real arguments of an open action stay in the service's memory only; after a restart its card can be rejected, not approved, and a failed one is not sent again. What the chat itself keeps is B-598-T02.",
-    "2026-12-27, Review found by CI: the Mosaico's panel told a secret card by its text, which is hidden now, so it could be decided there. A card with a hidden secret in its arguments is decided in the dashboard only (test/panel-server.test.ts); the test's folder is removed after its databases close (Windows)."
+    "2026-12-27, Review found by CI: the Mosaico's panel told a secret card by its text, which is hidden now, so it could be decided there. A card with a hidden secret in its arguments is decided in the dashboard only (test/panel-server.test.ts); the test's folder is removed after its databases close (Windows).",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/action-secrets.test.ts: an invented token in the task and in the error is in no table of the ledger, the job gets the task as approved and the grant holds its hash, the card says that something is hidden, after a restart it can only be rejected; test/panel-server.test.ts: such a card is decided in the dashboard only. A secret typed in chat is B-598-T02."
   ],
   "dependsOn": [],
   "resources": [
@@ -31,16 +32,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2797,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2845,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [
