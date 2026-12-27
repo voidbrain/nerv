@@ -3,6 +3,7 @@ import { BxButton, BxDialog } from '@voidbrain/bricks/components';
 import {
   baseUpdateQuestion,
   degradedBanner,
+  detailSections,
   diagnostics,
   doctorChatLine,
   doctorRunView,
@@ -66,6 +67,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
                 <li>{{ r }}</li>
               }
             </ul>
+            <p class="meta" data-testid="hl-degraded-hint">{{ b.hint }}</p>
           </div>
         }
         <dl class="rows" data-testid="hl-rows">
@@ -133,6 +135,15 @@ const RESTART_WAIT_MS = 16 * 60_000;
         @if (attempt(); as a) {
           <p [class]="a.tone" data-testid="hl-last-attempt">{{ a.text }}</p>
         }
+        <details class="details" data-testid="hl-details">
+          <summary>{{ t().hlAllDetails }}</summary>
+          @for (s of details(); track s.id) {
+            <section class="detail" [attr.data-detail]="s.id">
+              <h3>{{ s.title }}</h3>
+              <pre>{{ s.text }}</pre>
+            </section>
+          }
+        </details>
       }
     </nerv-panel>
     <bx-dialog [dismissible]="true" [open]="!!asked()" [heading]="asked()?.heading ?? ''" (closed)="asked.set(null)">
@@ -285,6 +296,25 @@ const RESTART_WAIT_MS = 16 * 60_000;
       margin: 0;
       overflow-wrap: anywhere;
     }
+    .details {
+      margin-top: 8px;
+    }
+    .details summary {
+      cursor: pointer;
+    }
+    .detail h3 {
+      font-size: 11px;
+      margin: 6px 0 2px;
+    }
+    .detail pre {
+      margin: 0;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class HealthPanel {
@@ -305,6 +335,7 @@ export class HealthPanel {
   private readonly lang = computed(() => this.language.lang());
   protected readonly rows = computed(() => healthRows(this.doctor(), this.update(), this.lang()));
   protected readonly banner = computed(() => degradedBanner(this.doctor(), this.lang()));
+  protected readonly details = computed(() => detailSections(this.doctor(), this.lang()));
   protected readonly diag = computed(() => diagnostics(this.metrics(), this.lang()));
   protected readonly updater = computed(() => updaterView(this.updaterStatus(), this.lang()));
   protected readonly attempt = computed(() => lastAttempt(this.policy(), this.lang()));

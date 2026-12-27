@@ -140,7 +140,7 @@ test('F-130-T47: a value whose name holds token, secret, password, bearer, auth 
     medianPromptTokens: 812,
     ok: true,
     none: null,
-  }) as Record<string, any>;
+  }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   assert.equal(out.name, 'kept');
   assert.equal(out.apiToken, '[redacted]');
   assert.equal(out.nested.clientSecret, '[redacted]');
@@ -161,7 +161,10 @@ test('F-130-T47: the details name what the other Health parts do not show, secre
     promptSizes: { local: { count: 4, medianPromptTokens: 800 } },
     usageSources: [{ provider: 'invented-provider', command: 'nerv usage read' }],
     desktopControl: { available: false, detail: 'not granted' },
-    mcp: [{ server: 'files', tools: 3 }, { server: 'broken', error: 'cannot start' }],
+    mcp: [
+      { server: 'files', tools: 3 },
+      { server: 'broken', error: 'cannot start' },
+    ],
     coordinator: { epoch: 7, fence: 12, mode: 'primary', newestSeenEpoch: 7 },
   };
   const en = detailSections(d, 'en');
