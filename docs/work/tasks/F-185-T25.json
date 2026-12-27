@@ -21,7 +21,19 @@
     "F-185-T24"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/design/F-248.md",
+    "docs/work/tasks/F-185-T25.json",
+    "src/batch-river.ts",
+    "src/live-index.ts",
+    "src/queue-grants.ts",
+    "src/queue-setting.ts",
+    "src/queue-start.ts",
+    "src/queue-store.ts",
+    "src/queue-supervisor.ts",
+    "src/queues.ts",
+    "src/step-tier.ts",
+    "test/step-tier.test.ts",
+    "test/step-tier-join.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
