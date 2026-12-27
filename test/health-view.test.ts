@@ -9,12 +9,14 @@ import { defaultPolicy } from '../src/policy.ts';
 import { HealthSampleStore } from '../src/health-samples.ts';
 import {
   degradedBanner,
+  detailSections,
   diagnostics,
   doctorChatLine,
   doctorProblems,
   doctorRunView,
   healthRows,
   lastAttempt,
+  redactSecrets,
   updaterView,
 } from '../src/health-view.ts';
 
@@ -95,7 +97,13 @@ test('F-130-T02: rows, banner, run block, updater and last attempt read as live.
     'up to date · fedcba9 (main)',
   );
   assert.equal(healthRows({ ...doctor, update: undefined }, null, 'en').at(-1)!.label, 'Phone push');
-  assert.deepEqual(degradedBanner(doctor, 'en'), { title: 'DEGRADED', reasons: ['disk nearly full'] });
+  // F-130-T47: the banner gets its general hint back.
+  assert.deepEqual(degradedBanner(doctor, 'en'), {
+    title: 'DEGRADED',
+    reasons: ['disk nearly full'],
+    hint: 'Review the system notices in config.json, or run "nerv doctor".',
+  });
+  assert.match(degradedBanner(doctor, 'it')!.hint, /config\.json.*nerv doctor/);
   assert.match(degradedBanner({ degraded: ['local route down since 9:00'] }, 'en')!.title, /Dummy Plug/);
   assert.equal(degradedBanner({ degraded: [] }, 'en'), null);
   const view = doctorRunView({ at: '2030-01-01T10:00:00Z', result: doctor }, 'en');
@@ -120,6 +128,69 @@ test('F-130-T02: rows, banner, run block, updater and last attempt read as live.
     tone: 'warn',
     text: 'Last automatic attempt: refused · busy',
   });
+});
+
+test('F-130-T47: a value whose name holds token, secret, password, bearer, auth or privateKey reads [redacted], at any depth, in lists too', () => {
+  const out = redactSecrets({
+    name: 'kept',
+    apiToken: 'invented-1',
+    nested: { clientSecret: 'invented-2', deeper: [{ Password: 'invented-3', fine: 'kept' }, 'plain'] },
+    list: [{ bearerValue: 'invented-4' }, [{ authHeader: 'invented-5', privateKeyPem: 'invented-6' }]],
+    object: { token: { inner: 'invented-7' } },
+    medianPromptTokens: 812,
+    ok: true,
+    none: null,
+  }) as Record<string, any>;
+  assert.equal(out.name, 'kept');
+  assert.equal(out.apiToken, '[redacted]');
+  assert.equal(out.nested.clientSecret, '[redacted]');
+  assert.deepEqual(out.nested.deeper, [{ Password: '[redacted]', fine: 'kept' }, 'plain']);
+  assert.equal(out.list[0].bearerValue, '[redacted]');
+  assert.deepEqual(out.list[1], [{ authHeader: '[redacted]', privateKeyPem: '[redacted]' }]);
+  assert.equal(out.object.token, '[redacted]');
+  // A count or a flag is not a secret: the prompt sizes keep their numbers.
+  assert.equal(out.medianPromptTokens, 812);
+  assert.equal(out.ok, true);
+  assert.equal(out.none, null);
+  assert.ok(!JSON.stringify(out).includes('invented'));
+});
+
+test('F-130-T47: the details name what the other Health parts do not show, secrets blanked', () => {
+  const d = {
+    instrumentality: { at: '2030-01-01T08:00:00Z', verdict: 'ok', apiToken: 'invented-a' },
+    promptSizes: { local: { count: 4, medianPromptTokens: 800 } },
+    usageSources: [{ provider: 'invented-provider', command: 'nerv usage read' }],
+    desktopControl: { available: false, detail: 'not granted' },
+    mcp: [{ server: 'files', tools: 3 }, { server: 'broken', error: 'cannot start' }],
+    coordinator: { epoch: 7, fence: 12, mode: 'primary', newestSeenEpoch: 7 },
+  };
+  const en = detailSections(d, 'en');
+  assert.deepEqual(
+    en.map((s) => [s.id, s.title]),
+    [
+      ['instrumentality', 'Last Instrumentality run'],
+      ['promptSizes', 'Prompt sizes (last day)'],
+      ['usageSources', 'Silent usage sources'],
+      ['desktopControl', 'Desktop control'],
+      ['mcp', 'MCP servers'],
+      ['coordinator', 'Coordinator epoch and fence'],
+    ],
+  );
+  const text = (id: string) => en.find((s) => s.id === id)!.text;
+  assert.match(text('instrumentality'), /verdict/);
+  assert.ok(!text('instrumentality').includes('invented-a'));
+  assert.match(text('instrumentality'), /\[redacted\]/);
+  assert.match(text('promptSizes'), /medianPromptTokens/);
+  assert.match(text('usageSources'), /nerv usage read/);
+  assert.match(text('desktopControl'), /not granted/);
+  assert.match(text('mcp'), /files/);
+  assert.match(text('mcp'), /cannot start/);
+  assert.match(text('coordinator'), /"epoch": 7/);
+  assert.match(text('coordinator'), /"fence": 12/);
+  assert.equal(detailSections(d, 'it')[0]!.title, "Ultima esecuzione dell'Instrumentality");
+  // A part the service does not report is still listed, with a plain word.
+  assert.equal(detailSections({}, 'en').find((s) => s.id === 'mcp')!.text, 'not reported');
+  assert.equal(detailSections({}, 'it').find((s) => s.id === 'mcp')!.text, 'non riportato');
 });
 
 test('F-130-T02 join: /api/doctor and /api/health/metrics from a real server give the Health rows and diagnostics', async () => {
