@@ -23,10 +23,11 @@ if (mode === 'link-file' || mode === 'link-symlink') {
 } else if (mode === 'rename-change') {
   const { lstat } = fsp;
   let calls = 0;
-  fsp.lstat = async (p, options) => {
+  const planting = async (/** @type {import('node:fs').PathLike} */ p) => {
     if (String(p) === target && ++calls === 2) writeFileSync(target, payload);
-    return lstat(p, options);
+    return lstat(p);
   };
+  fsp.lstat = /** @type {any} */ (planting);
 } else if (mode === 'swap-before' || mode === 'swap-after' || mode === 'killed') {
   // The folder becomes a link to another one just before or after the temporary file is made; or the process dies then.
   const { open } = fsp;
