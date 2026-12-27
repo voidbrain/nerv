@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { BxDataTable } from '@voidbrain/bricks/patterns';
 import type { GauntletJson } from '../../src/gauntlet-results.ts';
 import { gauntletView } from '../../src/gauntlet-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-202-T01: the Gauntlet page (/gauntlet): the packs with their case counts, the evaluated models and the
@@ -13,9 +13,9 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-gauntlet-panel',
-  imports: [Panel, BxDataTable],
+  imports: [BxCard, BxDataTable],
   template: `
-    <nerv-panel [heading]="t().gaTitle" headingId="gauntlet-title" id="gauntlet">
+    <bx-card class="nerv-panel" flow [heading]="t().gaTitle" headingId="gauntlet-title" id="gauntlet">
       <p class="meta">{{ t().gaIntro }}</p>
       @if (failure(); as text) {
         <p role="alert" class="warn" data-testid="ga-failed">{{ text }}</p>
@@ -45,7 +45,7 @@ import { Panel } from './ui.ts';
           />
         </div>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

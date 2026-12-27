@@ -1,6 +1,6 @@
 import { Component, DestroyRef, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BxButton } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { controlRows } from '../../src/queue-rows.ts';
 import { agentLabel, jobCounts, runningAgents } from '../../src/running-agents.ts';
@@ -9,7 +9,6 @@ import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueHealthReading } from './queue-health.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 /** A job starts or ends within a minute of being asked for; half a minute keeps the strip current. */
 const EVERY_MS = 30_000;
@@ -25,10 +24,10 @@ const EVERY_MS = 30_000;
  */
 @Component({
   selector: 'nerv-running-agents',
-  imports: [AgentsPanel, BxButton, RouterLink, Panel],
+  imports: [AgentsPanel, BxButton, RouterLink, BxCard],
   template: `
     @if (lines()) {
-      <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-lines">
+      <bx-card class="nerv-panel" flow [heading]="t().cjTitle" headingId="dash-coding-lines">
         @if (summary(); as words) {
           <p class="summary"><a routerLink="/coding" data-testid="cj-summary">{{ words }}</a></p>
         }
@@ -49,7 +48,7 @@ const EVERY_MS = 30_000;
             </li>
           }
         </ul>
-      </nerv-panel>
+      </bx-card>
     } @else if (agents().length || store.controlsRead()) {
       <div class="agents" data-testid="running-agents">
         <bx-button variant="ghost" size="sm" [expanded]="open()" (pressed)="open.set(!open())">

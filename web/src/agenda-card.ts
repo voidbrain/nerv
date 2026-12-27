@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { BxCopyBlock, BxDisclosure } from '@voidbrain/bricks/components';
+import { BxCard, BxCopyBlock, BxDisclosure } from '@voidbrain/bricks/components';
 import type { Agenda } from '../../src/agenda.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -9,7 +9,6 @@ import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 type AgendaRead =
   | { state: 'ready'; agenda: Agenda; repos: RepoName[]; commands: string[] }
@@ -27,12 +26,12 @@ const EVERY_MS = 60_000;
  */
 @Component({
   selector: 'nerv-agenda-card',
-  imports: [BxCopyBlock, BxDisclosure, Panel, NgTemplateOutlet, RouterLink],
+  imports: [BxCopyBlock, BxDisclosure, BxCard, NgTemplateOutlet, RouterLink],
   template: `
-    <nerv-panel [heading]="t().agTitle" headingId="dash-agenda">
+    <bx-card class="nerv-panel" flow [heading]="t().agTitle" headingId="dash-agenda">
       @if (read(); as r) {
         @if (r.state === 'ready') {
-          <span panel-meta class="meta">
+          <span bx-card-meta class="meta">
             <time [attr.datetime]="r.agenda.day" [title]="day(r.agenda.day).full"
               ><span class="bx-sr-only">{{ day(r.agenda.day).full }}</span
               ><span aria-hidden="true">{{ day(r.agenda.day).short }}</span></time
@@ -135,7 +134,7 @@ const EVERY_MS = 60_000;
       } @else {
         <p class="meta" role="status">{{ t().agLoading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
     <ng-template #row let-s>
       <a class="title" data-testid="ag-step" routerLink="/workshop" [queryParams]="{ step: s.id }">{{ label(s.id) }} · {{ s.title }}</a>
       @if (s.hours !== null) {

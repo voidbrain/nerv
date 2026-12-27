@@ -28,7 +28,6 @@ import { JobForm } from './job-form.ts';
 import { Language } from './language.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 const EVERY_MS = 10_000;
 /** The address follows the search once the typing pauses. */
@@ -40,9 +39,9 @@ const TYPING_MS = 300;
  */
 @Component({
   selector: 'nerv-jobs-list',
-  imports: [BxBadge, BxButton, BxCard, BxDataTable, BxFilterBar, BxIcon, JobForm, Panel, RouterLink],
+  imports: [BxBadge, BxButton, BxCard, BxDataTable, BxFilterBar, BxIcon, JobForm, RouterLink],
   template: `
-    <nerv-panel [heading]="t().cjTitle" headingId="jobs-list">
+    <bx-card class="nerv-panel" flow [heading]="t().cjTitle" headingId="jobs-list">
       <div class="head">
         <p class="counts" role="status" data-testid="jl-counts">{{ counts() }}</p>
         <span class="go"><a routerLink="/coding">{{ t().jlBack }}</a> <nerv-job-form [projects]="startIn()" [icons]="icons()" /></span>
@@ -87,7 +86,7 @@ const TYPING_MS = 300;
       @if (next()) {
         <bx-button class="older" variant="secondary" size="sm" data-testid="jl-older" (pressed)="older()">{{ t().jlOlder }}</bx-button>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

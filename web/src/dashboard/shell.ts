@@ -35,7 +35,6 @@ import { UsageRings } from '../usage-rings.ts';
 import { PauseAll } from '../pause-all.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
-import { Panel } from '../ui.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { MisatoChat } from '../misato-chat.ts';
@@ -102,7 +101,6 @@ function wideScreen() {
     DisplayControls,
     RouterLink,
     SignIn,
-    Panel,
     BxStat,
     LiveIndexCard,
     AgendaCard,
