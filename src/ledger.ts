@@ -47,7 +47,7 @@ export const LEDGER_SCHEMA = `
  CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY, action_id TEXT NOT NULL UNIQUE REFERENCES actions(id), tool TEXT NOT NULL, args_hash TEXT NOT NULL, expires TEXT NOT NULL, used TEXT, revoked TEXT);
  CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY, action_id TEXT NOT NULL UNIQUE REFERENCES actions(id), card TEXT NOT NULL, expires TEXT NOT NULL, decision TEXT, decided TEXT, source TEXT);
  CREATE TABLE IF NOT EXISTS events(sequence INTEGER PRIMARY KEY AUTOINCREMENT, sortie_id TEXT NOT NULL, action_id TEXT, kind TEXT NOT NULL, payload TEXT NOT NULL, created TEXT NOT NULL, v INTEGER NOT NULL DEFAULT 1);
- CREATE INDEX IF NOT EXISTS events_sortie ON events(sortie_id, sequence);
+ CREATE INDEX IF NOT EXISTS events_sortie ON events(sortie_id, sequence); CREATE INDEX IF NOT EXISTS actions_sortie ON actions(sortie_id);
  CREATE INDEX IF NOT EXISTS approvals_pending ON approvals(expires) WHERE decision IS NULL;
  CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END;
  CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END;`;
@@ -481,8 +481,8 @@ export class Ledger {
         .all(id, id === sortieId ? before : Number.MAX_SAFE_INTEGER) as { kind: string; payload: string }[];
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
-        const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
-        if (trust !== 'tainted') continue;
+        const { source = 'somewhere unknown', trust } = JSON.parse(e.payload) as { source?: string; trust?: Trust };
+        if (trust === 'trusted') continue;
         if (e.kind === 'sortie.opened') {
           const first = this.sentAgain(id, id === sortieId ? action : undefined);
           const names = first ? this.outsideText(first.of, action, first.before) : [`a request from ${source}`];
@@ -529,7 +529,7 @@ export class Ledger {
       .all(sortieId, tool) as { payload: string }[];
     const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
     const documents = results
-      .flatMap((r) => DOCUMENTS_IN[tool]?.(r) ?? [])
+      .flatMap((r) => (r ? DOCUMENTS_IN[tool]?.(r) : undefined) ?? [])
       .flatMap((id) => (id && this.savedDocument(id)) || [])
       .filter((d) => d.requests.length || d.unknown);
     // A request it was saved or edited in may be this one: the queue visits each once.
