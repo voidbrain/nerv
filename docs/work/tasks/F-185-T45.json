@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T45",
+  "parent": "F-185",
+  "title": "NERV lands its closing sweep's records-only PR, and the batch report names one that is red or in conflict",
+  "goal": "NERV lands the records-only PR it opened (F-185-T39) as the owner answered in F-185-T38, and says so when it cannot",
+  "status": "planned",
+  "acceptance": [
+    "Once every check on a sweep PR NERV opened has passed, NERV asks the landing queue for it, at the head it pushed and only when the PR still changes nothing but docs/work; a PR with another head, another file or a request for changes is left. Tests with a stand-in gh.",
+    "A sweep PR that is red or in conflict is never merged: its batch's report names it with the reason, once.",
+    "Open, for the owner or the coordinator: the landing queue takes a PR only with an APPROVE review at its head (B-441-T12). Does the sweep's PR land without one, as the answer in F-185-T38 reads, or does it wait for a review? Until answered it waits."
+  ],
+  "dependsOn": [
+    "F-185-T39"
+  ],
+  "resources": [
+    "src/sweep-pr.ts",
+    "src/queue-land.ts",
+    "src/queue-close.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

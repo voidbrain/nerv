@@ -121,6 +121,7 @@ export const communicationGraph = [
       'queue.saveSetting',
       'queue.goOn',
       'queue.landGreen',
+      'queue.openSweepPr',
       'queue.stopJob',
       'runtime.ping',
       'runtime.doctor',

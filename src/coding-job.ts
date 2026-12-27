@@ -1224,6 +1224,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const { head, remote } = naming;
   const branch = request.branch.trim();
   const step = branchStep(branch);
+  const sweep = /^sweep\/[0-9a-f]{8}$/.test(branch); // F-185-T39: names each step it closes
   const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
   const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
@@ -1250,7 +1251,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
       task.category === 'owner-check' &&
       Array.isArray(task.dependsOn) &&
       task.dependsOn.includes(step);
-    if (step ? task.id !== step && !ownerCheck : task.status !== 'implemented') continue;
+    if (step ? task.id !== step && !ownerCheck : task.status !== (sweep ? 'closed' : 'implemented')) continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
     if (prs.some((p) => p?.pr === pr)) continue;
     named.set(
@@ -1258,7 +1259,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
       JSON.stringify({ ...task, prs: [...prs, { pr, note: `opened by NERV from ${branch}` }] }, null, 2) + '\n',
     );
   }
-  if (step ? named.size < 1 : named.size !== 1) return null;
+  if (step || sweep ? named.size < 1 : named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
   let commit: string;
   try {
@@ -1286,8 +1287,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   }
   const finish = (): string => {
     env = refWriteGitEnv(repoPath); // a job may have begun during the push
-    // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
-    // nothing moved, when a local change touches the step's file), then the branch moves.
+    // The checkout on the branch gets the commit's files first (a two-tree merge: refused when a local change touches one).
     let checkedOut = '';
     try {
       checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
@@ -1298,7 +1298,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     git(['update-ref', `refs/heads/${branch}`, commit, head]);
     // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
     const worktreePath = resolve(request.worktreePath);
-    if (worktreePath !== repoPath) {
+    if (worktreePath !== repoPath && existsSync(worktreePath)) {
       try {
         const jobEnv = jobWorktreeGitEnv(worktreePath);
         const jobGit = (args: string[]) =>

@@ -59,6 +59,7 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { PrThreads } from './pr-threads.ts';
@@ -377,6 +378,8 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
+  openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
   codingAgentRunner?: (
     agent: CodingJobAgent,
@@ -712,10 +715,7 @@ export class Store {
   stopping(): boolean {
     return !this.db.isOpen || process.connected === false;
   }
-  /**
-   * B-436-T03: an action that was still in line at a stop, or whose end can no longer be written: the next start runs
-   * it, or says what is known of it.
-   */
+  /** B-436-T03: an action still in line at a stop, or whose end cannot be written: the next start runs it or says so. */
   leftToNextStart(actionId: string): boolean {
     return !this.db.isOpen || (this.stopping() && this.ledger.waits(actionId));
   }
