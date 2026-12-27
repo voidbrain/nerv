@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-178-T23",
+  "parent": "F-178",
+  "title": "Owner: which of the proposed UI merges 3, 4 and 5 does NERV adopt?",
+  "goal": "The merges the owner picks become steps, the others stay as they are",
+  "status": "planned",
+  "acceptance": [
+    "Moved word for word from F-178-T06 on 2026-12-27: \"Owner question: which of merges 3 (one Bricks step-group part for session, night, Your turn group, area and record), 4 (a Bricks side-panel part for the task panel and the river side panel) and 5 (problem lines, empty states, health rows and needs cards onto bx-alert, bx-empty-state, bx-status-row, bx-approval-card) to adopt? Each one picked becomes a step with an estimate in F-178 (Bricks first).\"",
+    "Also from F-178-T06: \"Each merge the owner picks becomes a step with an estimate in this record in the same change\""
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/ui-families.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2844,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "ownerLink": "docs/design/ui-families.md#proposed-merges-for-the-owner-to-pick"
+}
