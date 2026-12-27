@@ -53,17 +53,19 @@ It runs git in the owner's projects for a page, also on a paired phone.
 - **The owner's own settings** count, so a sign-in with the owner's `ssh` or helper works; but hooks, filters, fsmonitor,
   signing, checks of signatures and background upkeep are off, also those that hold for one worktree alone.
 - **Addresses** are https, http, ssh, git, file, `host:path` or a folder, as they are after every rewriting; git is told
-  the same. Any other kind would start a program.
+  the same. Any other kind would start a program. A folder in a worktree is refused: an agent writes there, and git runs
+  that repository's own hooks.
 - **Submodules.** Git would work in the other repository with that one's settings. Looking leaves them out; commit, pull,
   switch and new branch are refused where there is one, and a pull or switch that would bring one. Fetch, push and new
   worktree work.
-- **Hooks.** A push runs the checkout's own `pre-push` hook, the push guard, as a coding job's push does. A commit runs none,
+- **Hooks.** A push runs the checkout's own `pre-push` hook, the push guard, as a coding job's push does. A project that
+  names a folder of hooks (`core.hooksPath`) is refused unless it is one in its own checkout and in no worktree. A commit runs none,
   as NERV's own commits do not, and is not signed: a project whose `pre-commit` hook checks something finds it in CI.
 - **Filters and partial clones.** With its filter off, Git LFS would write the wrong file, so such files cannot be ticked
   and a pull or a switch that would write one is refused. A partial clone is refused for what writes files: git asks the
   origin for a missing one by itself, with whatever program the settings name, or leaves it out and says all is well.
 - **Git's folders** are named by NERV, not read from the worktree's `.git` file. No link may stand anywhere in what git
-  writes there, and none of the origin's branches may stand for one here. A branch that only stands for another is not
+  writes there, a branch is a plain file, and none of the origin's branches may stand for one here. A branch that only stands for another is not
   offered.
 - **Environment.** Only what git and `ssh` need; none of NERV's own values, also not for the hook.
 - **Time.** 20 s for a question, 60 s for the origin, 120 s for a push or a change of files; then git is ended with all it
