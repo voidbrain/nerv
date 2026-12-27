@@ -610,6 +610,59 @@ test('two windows that change the stored list at once both keep their change', a
   assert.deepEqual(base.windows, [tree(files, 'documents'), tree(more, 'home')]);
 });
 
+test('a hidden Coding page that NERV answers as busy keeps no other window from saving its layout', async () => {
+  let windows: SavedWindow[] = [terminal(WIN_A)];
+  let asked = 0;
+  let show = () => {};
+  const signals: unknown[] = [];
+  const page = (busy: () => boolean, shown: () => Promise<void>) =>
+    new Session(
+      sessionDeps(undefined, undefined, {
+        fetch: async (_url, init) => {
+          signals.push(init?.signal);
+          if (busy()) return new Response(JSON.stringify({ error: 'busy', waiting: true }), { status: 503 });
+          if (init?.method === 'PUT') windows = (JSON.parse(init.body as string) as { windows: SavedWindow[] }).windows;
+          return new Response(JSON.stringify({ windows }), { status: 200 });
+        },
+        pause: async () => {},
+        shown,
+      }).deps,
+    );
+  const coding = page(
+    () => asked++ === 0,
+    () => new Promise((done) => (show = done)),
+  );
+  const read = readLayout(coding);
+  await new Promise((done) => setTimeout(done, 20));
+  signals.length = 0;
+  const own = page(
+    () => false,
+    async () => {},
+  );
+  const saved = changeLayout(own, (all) => [...all, terminal(WIN_B)]).then(() => 'saved');
+  const late = new Promise((done) => setTimeout(done, 1000, 'waits for the hidden page'));
+  const outcome = await Promise.race([saved, late]);
+  show();
+  await saved;
+  assert.equal(outcome, 'saved');
+  assert.ok(
+    signals.length === 2 && signals.every((s) => s instanceof AbortSignal),
+    'each call in the lock has a limit',
+  );
+  assert.deepEqual(await read, [terminal(WIN_A), terminal(WIN_B)]);
+  // A change asks once: a busy NERV is said to the page, and the lock is free again.
+  await assert.rejects(
+    changeLayout(
+      page(
+        () => true,
+        () => new Promise(() => {}),
+      ),
+      (all) => all,
+    ),
+    /busy/,
+  );
+});
+
 test('a new id takes the old one its place, also when Coding gave the new terminal a window already', () => {
   const added = { ...terminal(WIN_B), x: 0.5 };
   assert.deepEqual(withId([{ ...terminal(WIN_A), conversation: 'old' }, added], WIN_A, WIN_B, 'new'), [
