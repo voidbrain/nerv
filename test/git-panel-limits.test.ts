@@ -187,3 +187,43 @@ test("the owner's own settings that hold for one worktree or branch start no fil
   await commitFirst(p.folder());
   assert.equal(p.ran(), '');
 });
+
+test('only an address of a known kind is asked, as git reads it in the end', posix, async (t) => {
+  const p = project(t);
+  p.put(join(p.lane, 'a.txt'), 'two\n');
+  const { head } = await commitFirst(p.folder());
+  p.owners('alias.remote-odd', `!${p.tool}`);
+  p.owners('alias.remote-HTTPS', `!${p.tool}`);
+  for (const url of [
+    'odd://host.invalid/x',
+    'odd::host.invalid/x',
+    `ext::${p.tool}`,
+    'HTTPS://host.invalid/x',
+    '-x',
+    '--x:y',
+  ]) {
+    run(p.primary, 'config', 'remote.origin.url', url);
+    for (const attempt of [
+      () => gitFetch(p.folder()),
+      () => gitPull(p.folder()),
+      () => gitWorktree(p.folder('relay'), 'next'),
+      () => gitPush(p.folder(), head!),
+    ])
+      await assert.rejects(attempt(), refused('address'), url);
+  }
+  run(p.primary, 'config', 'remote.origin.url', p.origin);
+  p.owners('url.odd://.pushInsteadOf', p.root);
+  await assert.rejects(gitPush(p.folder(), head!), refused('address'));
+  await gitFetch(p.folder());
+  p.owners('url.odd://.insteadOf', p.root);
+  await assert.rejects(gitFetch(p.folder()), refused('address'));
+  assert.equal(p.ran(), '');
+});
+
+test('git itself is told the known kinds of address too', posix, async (t) => {
+  const p = project(t);
+  p.owners('alias.remote-odd', `!${p.tool}`);
+  p.owners('remote.origin.vcs', 'odd');
+  await assert.rejects(gitFetch(p.folder()), GitRefused);
+  assert.equal(p.ran(), '');
+});
