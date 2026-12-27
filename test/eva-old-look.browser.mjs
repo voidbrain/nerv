@@ -234,6 +234,8 @@ test(
       stage: 'prototype',
     });
     const token = 'e'.repeat(32);
+    // Read, and none: while the bases are not read, /full does not say that there is no other one, as the old page does.
+    Object.assign(store, { bases: async () => [] });
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
