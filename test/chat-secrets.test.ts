@@ -440,11 +440,12 @@ it('NERV hides a secret as people write it in a chat, and leaves ordinary text',
     ['the api key is abcd1234efgh5678', 'abcd1234'],
     ['PIN 123456', '123456'],
     ['il pin è 1234', '1234'],
-    ['glpat-abcdefghij0123456789', 'abcdefghij'],
+    // In parts, so that no scanner takes the line for a real one.
+    ['glpat-' + 'abcdefghij0123456789', 'abcdefghij'],
     [`npm_${x}`, 'abcdefghij'],
     [`hf_${x}`, 'abcdefghij'],
     [`sk_live_${x}`, 'abcdefghij'],
-    ['123456789:AAEabcdefghijklmnopqrstuvwxyz012345', 'AAEabc'],
+    ['123456789:' + 'AA' + 'Eabcdefghijklmnopqrstuvwxyz012345', 'AAEabc'],
     ['password: quanto-7731?', '7731'],
   ] as const) {
     const kept = redactValue(said);
