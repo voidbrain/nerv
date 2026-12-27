@@ -4,24 +4,26 @@
   "parent": "B-585",
   "title": "A summary past its year keeps the list of its requests, without its words",
   "goal": "A conversation that recalled an old summary of the owner's own words does not count as text from outside once that summary is a year old",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "src/retention.ts takes the text of a summary past its year out of the row and out of recall, and keeps the row with its `requests`; the last summary stays whole, as now",
     "A conversation that recalled such a summary asks for a card only when one of those requests held text from outside, also in the summaries written later; a row deleted before this change still counts as outside",
     "The card of a mail whose words the prune blanked says that they are no longer kept, in place of `mail \"…\" from \"…\"`",
     "Failing tests first, with invented data; a security review in a fresh context before it lands",
-    "Planned 2026-12-27 from the review of B-585-T05. No hurry: the first summaries reach the limit of 365 days in November 2027"
+    "Planned 2026-12-27 from the review of B-585-T05. No hurry: the first summaries reach the limit of 365 days in November 2027",
+    "2026-12-28, implemented: a summary past its year gets … in place of its words (src/retention.ts), leaves the search, and its row stays with its requests; the words that forgetting or restoring it had put into the history go too. A night with no conversation has no request to keep: its row is deleted as before. A card names a mail, a page or a saved FPV note whose words are gone as no longer kept (src/outside-text.ts). test/summary-origin.test.ts and test/retention.test.ts, failing before"
   ],
   "dependsOn": [
     "B-585-T05"
   ],
   "resources": [
     "src/retention.ts",
-    "src/memory.ts",
     "src/outside-records.ts",
     "src/outside-text.ts",
-    "test/**",
-    "docs/**"
+    "test/retention.test.ts",
+    "test/summary-origin.test.ts",
+    "docs/guides/memory-and-chat.md",
+    "docs/work/tasks/B-585-T07.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -35,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed, from the code: one rule of the prune, the recall, one card text and their tests. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
