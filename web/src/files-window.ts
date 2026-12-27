@@ -3,6 +3,7 @@ import {
   BxButton,
   BxFileTree,
   BxMenu,
+  type FileTreeDrag,
   type FileTreeEntry,
   type FileTreeMenuRequest,
   truncateMiddle,
@@ -26,6 +27,8 @@ const top = (p: FilePlace): string => (p.group ? `${p.group}/${p.label}` : p.lab
 
 /** F-174-T26: the label of the saved SSH host a place is on; undefined on this Mac. */
 export const hostOf = (place: string): string | undefined => (place.startsWith('ssh:') ? place.slice(4) : undefined);
+/** F-174-T85: the kind of data a dragged file carries: what the base is asked for its path (`Terminals.dropped`). */
+export const TREE_FILE = 'application/x-nerv-file';
 /** A name as the tree cuts it, with what stands after it. */
 const MAX_NAME = 32;
 const MAX_ROW = 72;
@@ -33,7 +36,7 @@ const MAX_ROW = 72;
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
  * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
- * under the tree or from the folder's menu.
+ * under the tree or from the folder's menu. F-174-T85: a file dragged onto a terminal pastes its path, as its menu does.
  */
 @Component({
   selector: 'nerv-files-window',
@@ -50,6 +53,7 @@ const MAX_ROW = 72;
         [selected]="picked()"
         (selectedChange)="pick($event)"
         (opened)="read($event)"
+        [dragData]="dragged"
         (menuRequest)="showMenu($event)"
       />
     </div>
@@ -61,11 +65,15 @@ const MAX_ROW = 72;
     </div>
     <bx-menu
       data-testid="fw-menu"
-      [label]="here()?.name ?? ''"
-      [items]="[{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
+      [label]="menuOf()"
+      [items]="
+        file()
+          ? [{ value: 'paste', label: t().fwPaste, disabled: !pastes() }]
+          : [{ value: 'terminal', label: t().fwHere, disabled: shut() }]
+      "
       [point]="point()"
       [(open)]="menu"
-      (chosen)="openHere()"
+      (chosen)="file() ? paste.emit(file()) : openHere()"
     />
   `,
   styles: `
@@ -116,6 +124,10 @@ export class FilesWindow {
   readonly terminal = output<FileAt>();
   /** No terminal opens now. */
   readonly shut = input(false);
+  /** A file whose path goes into the terminal used last, as `TREE_FILE` says it. */
+  readonly paste = output<string>();
+  /** There is a terminal for it. */
+  readonly pastes = input(false);
   readonly shown = input<FileAt | null>(null);
   /** F-174-T31: the folder opened last in this window, open again when it comes back. */
   readonly folder = input<FileAt | null>(null);
@@ -123,12 +135,37 @@ export class FilesWindow {
   /** The folder the owner was on last: the button and the menu are for it. */
   protected readonly here = signal<(FileAt & { name: string }) | null>(null);
   protected readonly menu = signal(false);
+  protected readonly menuOf = signal('');
+  /** The file the menu is for, as `TREE_FILE` says it; none for a folder. */
+  protected readonly file = signal('');
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
   /** What each opened folder holds, or the error that came instead, by its path in the tree. */
   private readonly listed = signal<Record<string, FileListing | { failed: unknown }>>({});
+
+  /** Each file by its path in the tree: where it is on this Mac, or its whole path on another computer. */
+  private readonly files = computed(
+    () =>
+      new Map(
+        Object.entries(this.listed()).flatMap(([folder, read]) =>
+          'failed' in read
+            ? []
+            : read.entries
+                .filter((e) => e.kind === 'file')
+                .map((e) => {
+                  const path = `${folder}/${e.name}`;
+                  const there = read.at && `${read.at === '/' ? '' : read.at}/${e.name}`;
+                  return [path, JSON.stringify(there ? { path: there } : this.at(path))] as const;
+                }),
+        ),
+      ),
+  );
+  protected readonly dragged = ({ path }: FileTreeEntry): FileTreeDrag | null => {
+    const text = this.files().get(path);
+    return text ? { type: TREE_FILE, text } : null;
+  };
 
   protected readonly tree = computed<FileTreeEntry[]>(() => {
     const of = (group?: FilePlace['group']) =>
@@ -274,8 +311,11 @@ export class FilesWindow {
   }
   protected showMenu({ path, point }: FileTreeMenuRequest): void {
     const folder = this.folderAt(path);
-    if (!folder) return;
-    this.here.set(folder);
+    const file = this.files().get(path);
+    if (!folder && !file) return;
+    if (folder) this.here.set(folder);
+    this.file.set(file ?? '');
+    this.menuOf.set(folder?.name ?? path.slice(path.lastIndexOf('/') + 1));
     this.point.set(point);
     this.menu.set(true);
   }

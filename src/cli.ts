@@ -889,7 +889,7 @@ try {
           });
           terminals = new Terminals({
             folders,
-            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
+            find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),

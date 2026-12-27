@@ -181,10 +181,11 @@ async function resolved(
   return { path: found, k };
 }
 
-/** F-174-T66: the real path of a folder the tree may show, for a terminal to open in. */
-export async function locate(roots: FileRoots, asked: Asked): Promise<string> {
-  const { path } = await resolved(roots, asked, 'folder');
-  if (!(await stat(path)).isDirectory()) throw new FilesRefused('gone');
+/** F-174-T66, T85: the real path of a folder or file the tree may show, for a terminal to open in or to paste. */
+export async function locate(roots: FileRoots, asked: Asked, what: 'folder' | 'file'): Promise<string> {
+  const { path } = await resolved(roots, asked, what);
+  const info = await stat(path);
+  if (!(what === 'folder' ? info.isDirectory() : info.isFile())) throw new FilesRefused('gone');
   return path;
 }
 
@@ -326,8 +327,8 @@ const MAX_BUSY = 8;
 let busy = 0;
 const AGAIN_MS = 5000;
 
-/** `folder` asks only where it is (`locate`). */
-type Look = 'list' | 'read' | 'folder';
+/** `folder` and `file` ask only where it is (`locate`). */
+type Look = 'list' | 'read' | 'folder' | 'file';
 
 /** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
 export async function filesApart(
@@ -412,7 +413,7 @@ export async function handleFilesRoute(
 
 const look = (what: Look, roots: FileRoots, asked: Asked): Promise<object | string> => {
   if (what === 'list') return listFolder(roots, asked);
-  return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked);
+  return what === 'read' ? readShownFile(roots, asked) : locate(roots, asked, what);
 };
 
 answerApart<{ what: Look; roots: FileRoots; asked: Asked }>(CHILD_FLAG, async ({ what, roots, asked }) => {
