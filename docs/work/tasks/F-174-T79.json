@@ -4,18 +4,41 @@
   "parent": "F-174",
   "title": "Database window: saved connections, with their passwords in the macOS Keychain only",
   "goal": "Database window: saved connections, with their passwords in the macOS Keychain only",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: NERV keeps label, kind, host, port, database, user, path and host alias of a connection; the password lives in the Keychain only (the system security program, service nerv-db, account the label), is read when the connection opens and held in memory only",
     "The password is never in NERV's database, a log, the ledger, an error, the page after it was typed, or the arguments of a process: how the security program takes it without an argument is tried first and written down",
     "A pasted connection address is split: its password goes to the Keychain, the rest is saved; removing a connection removes its Keychain entry",
-    "A failing test first, with a stand-in security program and invented passwords: no test reads or writes the owner's Keychain"
+    "A failing test first, with a stand-in security program and invented passwords: no test reads or writes the owner's Keychain",
+    "2026-12-27, implemented on branch coding/f-174-t79-5be1f8af (PR #2837 only recorded this step; nothing of it was on main): the table database_connections (src/database-connections.ts), the split of an address (src/database-address.ts), the Keychain (src/database-keychain.ts) and Saved connections in the Database window (web/src/database-connections.ts). test/database-connections.test.ts was committed first, with a stand-in security program. An address whose password may have moved into another part is refused, not half saved",
+    "2026-12-27, tried first: with security -i the program takes add-generic-password and its password from its input, so its arguments are only -i; written down in src/database-keychain.ts and in docs/decisions/coding-database-panel.md",
+    "2026-12-27, repaired after a second reading, each with a failing test first: a base without a Keychain says so, keeps no password and can still save and remove a server; a password leaves the Keychain when the database does not take its connection; a body that is not JSON comes back without its text; the form tells the browser to keep nothing; a host does not start with a hyphen. The entry also holds a digest of the server, port, database, user and SSH host the password was typed for: password() gives none for another one, so the owner types it again. No answer to the page says whether a password is kept, nor its length",
+    "2026-12-27, repaired after a security review, failing tests first: an address with a password in its user, database or lost scheme is refused; a base neither overwrites nor removes the Keychain entry another base has for another server under the same name, and a save that fails puts back what was there; a name with half a surrogate pair is refused",
+    "Open, for the owner on the Mac: a real save, read and removal in the Keychain. Only the stand-in kept a password so far. One Save and one Remove in the window show it: \"Saved.\" means that it was also read back; in Keychain Access the entry nerv-db is there after the first and gone after the second. If macOS shows a question of its own, say which",
+    "Question for the owner: a pasted address shows its password until Save, since that field is plain text, and a browser may offer to keep what is typed in the Password field in its own store (say no). Is that right, or should an address with a password in it be refused, so that a password is typed only in its own field? Built: both ways are taken, as decided 2026-12-19, and both fields are emptied when they are sent",
+    "The password is read when a server's connection opens: password() is built and tested here, and F-174-T80, which opens the servers, calls it. The field for an SSH host comes with F-174-T81; the host's name is already kept"
   ],
   "dependsOn": [
     "F-174-T18"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/decisions/coding-database-panel.md",
+    "docs/style-guide/entries/database-connections.md",
+    "docs/work/tasks/F-174-T79.json",
+    "docs/work/tasks/F-174-T80.json",
+    "src/cli.ts",
+    "src/database-address.ts",
+    "src/database-connections.ts",
+    "src/database-keychain.ts",
+    "src/runtime.ts",
+    "src/server-route-context.ts",
+    "src/server.ts",
+    "test/database-connections.test.ts",
+    "test/open-database.browser.mjs",
+    "tools/source-size-ceilings.json",
+    "web/src/database-connections.ts",
+    "web/src/database-window.ts",
+    "web/src/i18n.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,10 +52,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
