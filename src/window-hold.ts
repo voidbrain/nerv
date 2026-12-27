@@ -61,7 +61,7 @@ export function windowUse(provider: Subscription, snapshots: readonly AllowanceS
 /** F-272-T02: from here a session starts no new agent (docs/decisions/session-limits.md); it stops where the queues hold. */
 const WINDOW_SLOW_PERCENT = 80;
 /** The windows a session asks for, and the subscriptions, Antigravity's two groups of models apart (B-439-T09). */
-const SESSION_WINDOWS = [
+export const SESSION_WINDOWS = [
   { window: 'five-hour', minutes: WINDOW_MINUTES, label: '5 hours' },
   { window: 'week', minutes: 10_080, label: 'week' },
 ] as const;

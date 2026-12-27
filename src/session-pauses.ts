@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from './sqlite-transaction.ts';
 import { WAKE_AFTER_RESET_MS } from './session-pause.ts';
-import type { SessionLimit } from './window-hold.ts';
+import { SESSION_WINDOWS, type SessionLimit } from './window-hold.ts';
 
 /** Awake minutes after the reset in which nobody took the pause, before the owner is told. */
 export const NOT_TAKEN_MS = 15 * 60_000;
@@ -111,7 +111,10 @@ export class SessionPauses {
     return rows.map((r) => SessionPauses.view(r));
   }
 
-  /** Records a pause; a session already waiting with the same reset is the same pause. */
+  /**
+   * Records a pause; a session already waiting with the same reset is the same pause. So is a weekly one, with its new
+   * note: it stays weekly until the owner has answered.
+   */
   pause(input: SessionPauseInput, now = Date.now()): { pause: SessionPause; existing?: true } {
     return transaction(this.db, () => {
       const was = this.row(input.sessionId);
@@ -121,11 +124,13 @@ export class SessionPauses {
         .prepare(
           `INSERT INTO session_pauses(session_id,repo_path,branch,note_path,reset_at,status,paused_at) VALUES(?,?,?,?,?,'waiting',?)
            ON CONFLICT(session_id) DO UPDATE SET repo_path=excluded.repo_path, branch=excluded.branch,
-             note_path=excluded.note_path, reset_at=excluded.reset_at, status='waiting', taken_by=NULL, taken_at=NULL,
+             note_path=excluded.note_path, reset_at=excluded.reset_at,
+             status=CASE status WHEN 'weekly' THEN 'weekly' ELSE 'waiting' END, taken_by=NULL, taken_at=NULL,
              paused_at=excluded.paused_at, awake_ms=0, last_look=NULL, told=0`,
         )
         .run(input.sessionId, input.repoPath, input.branch, input.notePath ?? null, input.resetAt, now);
-      return { pause: SessionPauses.view(this.row(input.sessionId)!) };
+      const pause = SessionPauses.view(this.row(input.sessionId)!);
+      return { pause, ...(was?.status === 'weekly' ? { existing: true as const } : {}) };
     });
   }
 
@@ -210,16 +215,27 @@ export function listText(resumes: readonly unknown[], pauses: SessionPauses): st
   return JSON.stringify({ resumes, pauses: shown }, null, 2);
 }
 
-/** `nerv session-limit cancel SESSION` and `wake SESSION TAKER [--owner-answered]`; a wake that may not go on sets exit code 1. */
+/**
+ * `nerv session-limit cancel SESSION` and `wake SESSION TAKER [--owner-answered]`. Exit code 1 with no such pause, or when
+ * the session may not go on.
+ */
 export function sessionPauseCommand(pauses: SessionPauses, limits: readonly SessionLimit[], args: string[]): string {
   const [sub, sessionId, taker] = args;
-  if (sub === 'cancel')
-    return pauses.cancel(sessionId!) ? `Cancelled the pause of ${sessionId}.` : 'No such pause waiting.';
+  if (sub === 'cancel') {
+    if (pauses.cancel(sessionId!)) return `Cancelled the pause of ${sessionId}.`;
+    process.exitCode = 1;
+    return 'No such pause waiting.';
+  }
   const out = wakeSession(pauses, limits, sessionId!, taker!, Date.now(), {
     ownerAnswered: args.includes('--owner-answered'),
   });
   if (out.kind !== 'taken' && out.kind !== 'yours') process.exitCode = 1;
-  return JSON.stringify(out);
+  const unread = SESSION_WINDOWS.filter(({ window }) =>
+    limits.some((l) => l.provider === 'claude' && l.window === window && l.say === 'unknown'),
+  ).map((w) => `the ${w.label}`);
+  const note =
+    out.kind === 'taken' && unread.length ? `There is no reading of ${unread.join(' and ')}: say so once.` : '';
+  return JSON.stringify({ ...out, ...(note ? { note } : {}) });
 }
 
 export type WakeResult = TakeResult | { kind: 'moved'; wakeAt: number } | { kind: 'unreachable'; reason: string };

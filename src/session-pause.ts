@@ -87,8 +87,8 @@ export interface PauseResult {
   pause: SessionPause;
   /** True when the same pause was recorded before. */
   existing?: true;
-  /** Epoch milliseconds to wake the session: three minutes after the reset. */
-  wakeAt: number;
+  /** Epoch milliseconds to wake the session: three minutes after the reset; null for a pause that waits for the owner. */
+  wakeAt: number | null;
   /** The note, in NERV's own data on this machine, never in Git. */
   notePath: string;
 }
@@ -96,7 +96,11 @@ export interface PauseResult {
 /** What `nerv session-limit pause` prints. */
 export const pauseText = (paused: PauseResult): string =>
   JSON.stringify(
-    { wakeAt: new Date(paused.wakeAt).toISOString(), note: paused.notePath, existing: paused.existing === true },
+    {
+      wakeAt: paused.wakeAt === null ? null : new Date(paused.wakeAt).toISOString(),
+      note: paused.notePath,
+      existing: paused.existing === true,
+    },
     null,
     2,
   );
@@ -120,5 +124,5 @@ export function pauseSession(input: PauseInput): PauseResult {
     { sessionId: input.sessionId, repoPath: input.repoPath, branch: input.branch, resetAt, notePath },
     input.now,
   );
-  return { pause, ...(existing ? { existing } : {}), wakeAt: resetAt + WAKE_AFTER_RESET_MS, notePath };
+  return { pause, ...(existing ? { existing } : {}), wakeAt: pause.wakeAt, notePath };
 }
