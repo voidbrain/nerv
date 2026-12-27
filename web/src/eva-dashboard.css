@@ -370,7 +370,7 @@
     font-weight: 400;
     letter-spacing: 0.04em;
   }
-  & .nerv-panel :is(.nd-btn, .fresh) {
+  & .nerv-panel :is(.nd-btn, .fresh, .sd-acts button) {
     padding: 4px 8px;
     font-size: 11px;
   }
@@ -383,11 +383,11 @@
     background: var(--accent);
     color: var(--brand-fg);
   }
-  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger) {
+  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger, .nerv-act.danger button) {
     border-color: var(--danger);
     color: var(--danger);
   }
-  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger):hover {
+  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger, .nerv-act.danger button):hover {
     background: var(--danger);
     color: var(--on-danger);
   }

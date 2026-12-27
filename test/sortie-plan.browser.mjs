@@ -104,7 +104,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const w = WORDS[language];
     const plan = `document.querySelector('nerv-sortie-detail')`;
-    const at = (/** @type {string} */ name) => `${plan}.querySelector('[data-testid=${name}]')`;
+    const at = (/** @type {string} */ name) =>
+      `${plan}.querySelector('[data-testid=${name}] > button, [data-testid=${name}]:not(bx-button)')`;
     const said = (/** @type {string} */ name) => `${at(name)}?.innerText.trim()`;
     const flat = (/** @type {string} */ name) => `${at(name)}?.textContent.replace(/\\s+/g, ' ').trim()`;
     try {

@@ -151,6 +151,9 @@ html [data-bx-theme][data-bx-mode] {
   --bx-font-size-sm: 1em;
   --bx-font-weight-medium: 600;
   --bx-line-height-tight: normal;
+  &.danger {
+    --bx-text: var(--danger);
+  }
   & button:is(:hover:not(:disabled), :focus-visible) {
     border-color: var(--accent);
   }
