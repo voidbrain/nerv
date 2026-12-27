@@ -4,13 +4,14 @@
   "parent": "F-238",
   "title": "A failed train's line names the test that failed, not only its check",
   "goal": "A failed train's line names the test that failed, not only its check",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The coordinator, 2026-12-22, on the reasons at the River's lines: the check's name first (F-238-T11); the failed test's name from the job's log is a later step, this one",
     "The name is read once per failed job from its log on GitHub, cleaned and with secrets hidden as the review's finding is, and kept with the train; when the log has none or cannot be read, the check's name stays alone",
     "Unit tests on invented logs of a unit, a browser and a format job; the River's tip shows '#17 failed: browser 3, <test>' in Italian and English",
     "2026-12-23, Implemented: src/landing-zone.ts reads the failed job's log once (gh run view --log-failed) and keeps the first failed test with the train, cleaned, its secrets hidden and at most 60 characters so the tip keeps its two lines; a log that cannot be read is asked again with the lists. test/landing-zone.test.ts on invented unit, browser and format logs, test/river-reasons.test.ts, and the tip in test/workshop-river-line-reasons.browser.mjs, en and it. Also tried on six real failed logs of this repository: each gave its test.",
-    "2026-12-26, read on main: the step stays open. Left: Only the side-by-side picture asked of a UI step under F-238's drawing is missing; close it if that rule is not meant for words in a tip."
+    "2026-12-26, read on main: the step stays open. Left: Only the side-by-side picture asked of a UI step under F-238's drawing is missing; close it if that rule is not meant for words in a tip.",
+    "2026-12-27, closed: Side-by-side, built left and approved right: docs/design/river-v2/side-by-side-2026-12-27-failed-train-en-dark-1440.png beside docs/design/river-v2/return-lines-1440.png; invented data. The red line from the failed train is as drawn; the drawing has no tip, the built one says '#17 failed: browser 3, the list shows its rows'."
   ],
   "dependsOn": [
     "F-238-T11"
@@ -39,9 +40,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-23. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -49,6 +50,10 @@
     {
       "pr": 2550,
       "note": "recorded"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

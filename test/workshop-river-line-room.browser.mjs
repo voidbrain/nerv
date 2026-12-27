@@ -96,7 +96,7 @@ for (const [language, waits, other] of /** @type {const} */ ([
   ['it', 'aspetta', 'altr'],
 ]))
   test(
-    `F-238-T14: a card that counts what it waits on names it all on hover and press (${language})`,
+    `F-238-T14: a card that counts what it waits on names it all on hover, press, Enter and tap (${language})`,
     { timeout: 180000 },
     async () => {
       const fixture = await riverMock({
@@ -136,6 +136,34 @@ for (const [language, waits, other] of /** @type {const} */ ([
             `${counted}[0].querySelector('bx-popover').textContent.trim() === ${JSON.stringify(whole)}`,
             5000,
           );
+          // The same with a key and with a finger: Escape puts it away, Enter and a tap open it again.
+          const open = `(() => { const p = ${counted}[0].querySelector('bx-popover'); return p.getClientRects().length > 0 && p.textContent.trim() === ${JSON.stringify(whole)}; })()`;
+          const key = async (/** @type {string} */ name, /** @type {number} */ code, text = '') => {
+            await page('Input.dispatchKeyEvent', {
+              type: 'keyDown',
+              key: name,
+              code: name,
+              windowsVirtualKeyCode: code,
+              ...(text ? { text } : {}),
+            });
+            await page('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code: name, windowsVirtualKeyCode: code });
+          };
+          await evaluate(`${counted}[0].querySelector('button').focus()`);
+          await key('Escape', 27);
+          await until(`!${open}`, 5000);
+          await key('Enter', 13, '\r');
+          await until(open, 5000);
+          await key('Escape', 27);
+          await until(`!${open}`, 5000);
+          await page('Emulation.setTouchEmulationEnabled', { enabled: true });
+          await evaluate(`${counted}[0].scrollIntoView({ block: 'center' })`);
+          await new Promise((done) => setTimeout(done, 300));
+          const at = await evaluate(
+            `(() => { const r = ${counted}[0].querySelector('button').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 8 }; })()`,
+          );
+          await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+          await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await until(open, 5000);
         });
       } finally {
         fixture.close();

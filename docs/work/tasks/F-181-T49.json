@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "NERV adopts the Bricks release with B-016-T01 (bricks#505): ::ng-deep rules on Bricks inner classes move to the new names",
   "goal": "NERV's styles that reach into Bricks components use the bx-<selector>-<part> class names, parts or tokens, so the River, the summary area bar and the gap table look unchanged on the release that prefixes internal classes (bricks#505).",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing first: a browser test that fails on the new Bricks release (the River plan card head/title, the summary area-bar form fields, the gap table action cell and the chart icon text keep their NERV styling) and passes after the change",
     "::ng-deep uses of unprefixed Bricks classes in web/src, to move to bx-card-…, bx-form-field-…, bx-data-table-… and bx-chart-… names, or to parts or tokens: web/src/river-view.ts:489 and :497 (bx-card .head, bx-card .title); web/src/summary-panel.ts:994 (bx-form-field :is(.field, .label)); web/src/summary-panel.ts:1227 (bx-data-table td .action); web/src/summary-panel.ts:892 (.charts svg text.icon); recheck with grep ::ng-deep web/src when the release lands. Selectors already prefixed (.bx-gp-steps, .bx-sc, .bx-rv-tools, .bx-rv-flow-label) and ones on NERV's own markup (.doc, .wg-doc-body) need no change",
@@ -13,7 +13,8 @@
     "2026-12-21: external prerequisite bricks:B-016-T01 met: shipped in Bricks 0.38.0 (bricks#505), which NERV uses",
     "2026-12-21: implemented by F-181-T51 (NERV#2075, commit 49fbb0055, Bricks 0.37.0 then ^0.38.0 in package.json and package-lock.json): every ::ng-deep rule listed moved to the prefixed names (river-view.ts bx-card.bx-card-quiet .bx-card-title; summary-panel.ts svg text.bx-chart-icon, :is(.bx-form-field-field, .bx-form-field-label), .bx-data-table-action), and the browser tests that read Bricks internals use them (test/workshop-gap-table-style.browser.mjs, workshop-river-*.browser.mjs and others in that commit). grep ::ng-deep web/src on main 2026-12-21: no unprefixed Bricks class left. No new code in this step; no separate failing-first test, the bump and the tests landed together in #2075",
     "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): A1 and A2 have evidence (grep ::ng-deep web/src on main: no unprefixed Bricks class; ^0.39.0). A0 has none: no test fails when a renamed rule goes back to its old class. Checked 2026-12-21: with the gap table rule changed back to `.action` (web/src/summary-panel.ts:1227, not committed), test/workshop-gap-table-style.browser.mjs still passes; no test reads .bx-form-field-field or .bx-form-field-label at all. Left: a browser assertion per renamed rule (the gap table action cell one line, the area-bar field and label styling, the chart icon colour, the River quiet card title size) that fails with the old class name, shown failing by that swap in the PR",
-    "2026-12-26: test/workshop-gap-table-style, workshop-summary, workshop-summary-layout and workshop-river-panels (.browser.mjs) now assert that NERV's renamed rules reach the gap table's actions, the chart icon, the area bar's fields and labels and the quiet cards' titles; each failed with its old class name."
+    "2026-12-26: test/workshop-gap-table-style, workshop-summary, workshop-summary-layout and workshop-river-panels (.browser.mjs) now assert that NERV's renamed rules reach the gap table's actions, the chart icon, the area bar's fields and labels and the quiet cards' titles; each failed with its old class name.",
+    "2026-12-27, closed: test/workshop-gap-table-style, workshop-summary, workshop-summary-layout and workshop-river-panels (.browser.mjs) pass on main 58d9d9d03 with the checks added in #2769."
   ],
   "dependsOn": [
     "bricks:B-016-T01"
@@ -49,10 +50,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -83,6 +84,10 @@
     {
       "pr": 2778,
       "note": "recorded"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

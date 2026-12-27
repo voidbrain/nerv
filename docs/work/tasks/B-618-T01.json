@@ -4,10 +4,11 @@
   "parent": "B-618",
   "title": "Text typed into a terminal while NERV joins again can be dropped without a word",
   "goal": "Text typed into a terminal while NERV joins again can be dropped without a word",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The terminal's own window says once that what was typed meanwhile was not sent",
-    "2026-12-26: test/terminals-rejoin.browser.mjs now pastes 300 KB while NERV joins again and asserts, in English and Italian, that the terminal's window says none of it was sent, until the owner types again."
+    "2026-12-26: test/terminals-rejoin.browser.mjs now pastes 300 KB while NERV joins again and asserts, in English and Italian, that the terminal's window says none of it was sent, until the owner types again.",
+    "2026-12-27, closed: test/terminals-rejoin.browser.mjs passes on main 58d9d9d03 with the check added in #2769."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-25",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +49,10 @@
     {
       "pr": 2769,
       "note": "implemented"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [
