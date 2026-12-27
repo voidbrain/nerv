@@ -7,10 +7,10 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
-import { FilesRefused } from './files.ts';
+import { FilesRefused, inside } from './files.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
@@ -213,7 +213,12 @@ const real = (path: string): string | undefined => {
     return undefined;
   }
 };
-const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep);
+/** The longest folder path and label that the records of a terminal take (src/rpc-schemas.ts). */
+const MAX_FOLDER = 1000;
+const MAX_LABEL = 200;
+/** A label by its two ends when it is too long. */
+const shortLabel = (label: string): string =>
+  label.length <= MAX_LABEL ? label : `${label.slice(0, MAX_LABEL / 2 - 1)}…${label.slice(-MAX_LABEL / 2)}`;
 const WORKTREE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /**
@@ -600,13 +605,18 @@ export class Terminals {
     within: unknown,
   ): Promise<(TerminalFolder & { within?: string }) | undefined> {
     const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    if (path.length > MAX_FOLDER)
+      throw new TerminalRefused(
+        400,
+        `This folder's path is longer than ${MAX_FOLDER} characters: no terminal opens there.`,
+      );
     const [around] = this.deps
       .folders()
       .filter((f) => inside(path, f.path))
       .sort((a, b) => b.path.length - a.path.length);
     if (!around) return undefined;
-    const rest = relative(around.path, path);
-    return { ...around, path, ...(rest && { within: rest, label: `${around.label}/${rest}` }) };
+    const rest = path.slice(around.path.length + 1);
+    return { ...around, path, ...(rest && { within: rest, label: shortLabel(`${around.label}/${rest}`) }) };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */

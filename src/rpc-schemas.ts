@@ -1385,6 +1385,7 @@ export const methodSchemas = {
             host: { type: 'string', minLength: 1, maxLength: 100 },
             show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
             path: { type: 'string', minLength: 1, maxLength: 4096 },
+            within: { type: 'string', minLength: 1, maxLength: 4096 },
             state: { type: 'string', enum: ['minimized', 'maximized'] },
             x: { type: 'number', minimum: 0, maximum: 1 },
             y: { type: 'number', minimum: 0, maximum: 1 },

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redactValue } from './coding-job-output.ts';
 import type { SessionLimitRecord, SessionLimitResumes } from './session-limit-resume.ts';
@@ -107,5 +107,7 @@ export function pauseSession(input: PauseInput): PauseResult {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const notePath = join(dir, `${input.sessionId}.json`);
   writeFileSync(notePath, `${JSON.stringify(input.note, null, 2)}\n`, { mode: 0o600 });
+  // The mode above holds only for a new file.
+  chmodSync(notePath, 0o600);
   return { record, wakeAt: resetAt + WAKE_AFTER_RESET_MS, notePath };
 }

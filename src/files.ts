@@ -70,7 +70,7 @@ const refusal = (e: unknown): FilesRefused => {
 };
 
 /** The disks here do not tell capitals apart, so no comparison does. */
-const inside = (path: string, folder: string): boolean =>
+export const inside = (path: string, folder: string): boolean =>
   (path + sep).toLowerCase().startsWith((folder + sep).toLowerCase());
 const names = (path: string, folder: string): string[] =>
   relative(folder.toLowerCase(), path.toLowerCase()).split(sep).filter(Boolean);
