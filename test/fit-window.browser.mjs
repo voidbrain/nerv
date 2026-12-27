@@ -148,7 +148,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 code: 'End',
                 windowsVirtualKeyCode: 35,
               });
-              await until(`${at}.scrollTop > 100`, 5000);
+              // The very end, where the round chat button lies over nothing.
+              await until(`${at}.scrollTop + ${at}.clientHeight >= ${at}.scrollHeight - 1`, 5000);
             } else assert.equal(name, 'Home', `${name}: the keyboard scrolls it`);
           }
           await evaluate(AXE_SOURCE);
