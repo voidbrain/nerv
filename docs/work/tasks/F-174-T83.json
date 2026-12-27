@@ -33,7 +33,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2842,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ],
