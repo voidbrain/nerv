@@ -661,8 +661,8 @@ export class Ledger {
           result.reason = `A secret is hidden on this card; the action runs with it. ${result.reason}`;
       }
       // B-585: on every card of such a request, first: also the ones that asked before.
-      if (outside.length && result.outcome === 'approval')
-        result.reason = `${outsideSentence(outside, sortie.source === 'instrumentality')} ${result.reason}`;
+      const source = outside.length ? outsideSentence(outside, sortie.source === 'instrumentality') : undefined;
+      if (source && result.outcome === 'approval') result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       if (result.hidden) this.unkept.set(actionId, p.args);
       result.reason = this.hide(sortieId, result.reason);
