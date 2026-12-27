@@ -246,6 +246,46 @@ describe(
       assert.ok(!m.sent.some(([pid]) => pid === OTHER));
     });
 
+    it('B-493-T10: what came in a group of its own as the agent ended is named, never signalled', async () => {
+      const now = () => new Date().toUTCString().slice(5, 25);
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [FOREIGN, 1, FOREIGN, EARLY],
+      ]);
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        endedAt = Date.now();
+        m.table([
+          [STARTED, 1, STARTED, now()],
+          // There before, and one with a parent that is not the agent's.
+          [FOREIGN, 1, FOREIGN, EARLY],
+          [OTHER, FOREIGN, OTHER, now()],
+        ]);
+      });
+      const end = await endAgent(m.child, 300, m.ps, () => endedAt);
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-493-T10: what began after the agent had ended is not named', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[FOREIGN, 1, FOREIGN, LATE]]);
+      });
+      const end = await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : at(EARLY)));
+      assert.deepEqual(end, { left: [], maybe: [], known: true });
+    });
+
+    it('B-493-T10: with a process table that cannot be read, what is left is unknown', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.table(null);
+      m.onFirstSignal(() => (m.agent.exitCode = 0));
+      assert.deepEqual(await endAgent(m.child, 300, m.ps), { left: [], maybe: [], known: false });
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
     it('an agent that never started is not signalled', async () => {
       const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
