@@ -451,12 +451,12 @@ function readRiverLines(): boolean {
                 {{ t().wgPrioritise }}
               </button>
               <button
+                #bulkButton
                 type="button"
                 class="wg-btn"
                 data-testid="wg-bulk"
-                aria-haspopup="menu"
                 [disabled]="!picked().length"
-                (click)="openBulk($event)"
+                (click)="bulkOpen.set(true)"
               >
                 {{ t().wgBulk }}
               </button>
@@ -465,7 +465,7 @@ function readRiverLines(): boolean {
                 data-testid="wg-bulk-menu"
                 [items]="bulkItems()"
                 [(open)]="bulkOpen"
-                [anchor]="bulkAnchor()"
+                [anchor]="bulkButton"
                 [label]="t().wgBulk"
                 (chosen)="onBulk($event)"
               />
@@ -3527,7 +3527,6 @@ export class WorkGraphView {
   });
   /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */
   protected readonly bulkOpen = signal(false);
-  protected readonly bulkAnchor = signal<HTMLElement | null>(null);
   protected readonly bulkRefused = signal('');
   protected readonly bulkItems = computed((): MenuItem[] => {
     const t = this.t();
@@ -3541,10 +3540,6 @@ export class WorkGraphView {
       { value: 'area', label: t.wgBulkArea },
     ];
   });
-  protected openBulk(ev: Event): void {
-    this.bulkAnchor.set(ev.currentTarget as HTMLElement);
-    this.bulkOpen.set(true);
-  }
   /** F-164-T13: one bulk action on every picked step, saved at once in the positions draft (one batched PR). */
   protected async onBulk(value: string): Promise<void> {
     this.bulkRefused.set('');
