@@ -20,7 +20,7 @@ const shQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * Stand-in `git` script on PATH that starts a background child (`sleep <childSleep>; touch <marker>`) and hangs.
+ * Stand-in `git` script on PATH that starts a background child (`sleep <childSleep> && touch <marker>`: a stopped sleep leaves no mark) and hangs.
  * A timeout that kills only git leaves the child alive to write `marker`.
  */
 function hangingGit(options: { childSleepSec?: number; parentSleepSec?: number; execSleepOnly?: boolean } = {}) {
@@ -35,7 +35,7 @@ function hangingGit(options: { childSleepSec?: number; parentSleepSec?: number; 
     ? ['#!/bin/sh', `printf '%s' "$$" > ${shQuote(pidFile)}`, `: > ${shQuote(started)}`, `exec sleep ${parentSleep}`]
     : [
         '#!/bin/sh',
-        `(sleep ${childSleep}; : > ${shQuote(marker)}) </dev/null >/dev/null 2>&1 &`,
+        `(sleep ${childSleep} && : > ${shQuote(marker)}) </dev/null >/dev/null 2>&1 &`,
         `: > ${shQuote(started)}`,
         `sleep ${parentSleep}`,
       ];
@@ -232,6 +232,34 @@ describe('B-474-T01 shared remote git tree runner', () => {
         const asyncPid = Number(readFileSync(asyncGit.pidFile, 'utf8').trim());
         assert.equal(await waitForExit(asyncPid), true, `async fallback killed git (${taskkill})`);
       }
+    },
+  );
+
+  it(
+    'stops children that git starts at the very moment of its limit',
+    { skip: process.platform === 'win32', timeout: 30_000 },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-forking-git-'));
+      dirs.push(dir);
+      // Starts one child after another, each of which marks that it lived for 4 s.
+      const script = `#!/bin/sh
+i=0
+while [ $i -lt 25 ]; do (sleep 4 && : > "$2") </dev/null >/dev/null 2>&1 &
+i=$((i+1)); done
+sleep 10
+`;
+      writeFileSync(join(dir, 'git'), script);
+      chmodSync(join(dir, 'git'), 0o755);
+      const env = { ...process.env, PATH: `${dir}:${process.env.PATH ?? ''}` };
+      const marks = Array.from({ length: 24 }, (_, i) => join(dir, `mark-${i}`));
+      for (let i = 0; i < marks.length; i += 4)
+        await Promise.all(
+          marks
+            .slice(i, i + 4)
+            .map((mark, j) => runRemoteGitAsync(['fetch', mark], { env, timeoutMs: 40 + (i + j) * 2 })),
+        );
+      await sleep(4_500);
+      assert.deepEqual(marks.filter((m) => existsSync(m)).length, 0, 'children outlived their git');
     },
   );
 
