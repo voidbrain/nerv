@@ -323,6 +323,33 @@ test('F-137-T03: the Chronicle keeps its first entries', async () => {
   }
 });
 
+test('F-137-T03: a record nobody can read, or a table that cannot be pruned, does not stop the others', async () => {
+  const store = new Store(':memory:');
+  const db = store.db;
+  try {
+    const id = store.ledger.openSortie('owner', 'Neutral old', 'trusted', at(200));
+    db.prepare("INSERT INTO events(sortie_id,kind,payload,created) VALUES(?,'misato.reply','not json',?)").run(
+      id,
+      ago(200),
+    );
+    store.ledger.close(id, 'done', at(199));
+    // A table of a later version that names a message, which this one knows nothing of.
+    db.exec('CREATE TABLE later(delivery_id TEXT REFERENCES deliveries(id))');
+    add(db, 'deliveries', { id: 'd', message: 'Neutral', created: ago(200), read_at: ago(100), reminder_id: null });
+    db.exec("INSERT INTO later VALUES('d')");
+    db.prepare("INSERT INTO milestones(at,kind,subject) VALUES(?,'nerv.updated','x')").run(ago(400));
+    await assert.rejects(pruneRetention(db, NOW), /deliveries/);
+    const n = (sql: string) => (db.prepare(`SELECT count(*) AS n FROM ${sql}`).get() as { n: number }).n;
+    assert.equal(n("sorties WHERE title=''"), 1);
+    assert.equal(n("events WHERE payload='not json'"), 0);
+    assert.equal(n('milestones'), 0);
+    assert.equal(n('deliveries'), 1);
+    assert.throws(() => db.exec("UPDATE events SET payload='x'"), /append-only/, 'the guards are back');
+  } finally {
+    store.close();
+  }
+});
+
 /** A home with an invented database that has something to prune. */
 function home() {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-prune-'));
