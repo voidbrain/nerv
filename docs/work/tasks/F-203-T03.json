@@ -4,7 +4,7 @@
   "parent": "F-203",
   "title": "server.ts under 1,000 lines again, one route module per area, and a size ratchet",
   "goal": "server.ts under 1,000 lines again, one route module per area, and a size ratchet",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "src/server.ts under 1,000 lines with route modules per area; the same tests, unchanged, pass before and after (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)",
     "check:source-sizes fails when a file grows past its recorded ceiling (today's size for files already over 600, 600 for the rest) (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)"
@@ -35,6 +35,10 @@
     {
       "pr": 1426,
       "note": "recorded"
+    },
+    {
+      "pr": 2863,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
