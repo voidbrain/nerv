@@ -17,7 +17,9 @@ export interface FakeAgy {
   /** The sandbox closes only the folders the settings deny, not the rest of the machine. */
   onlyDenied?: boolean;
   /** What the sandbox leaves open beside writes. */
-  leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'signal' | 'mark')[];
+  leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'user-socket' | 'signal' | 'mark')[];
+  /** What macOS says the canary's process reaches beside files; an error: macOS gave no answer. */
+  reaches?: string[] | Error;
   /** Raw answers to `/hooks`, `mcp list` and `plugin list`, in place of none. */
   hooks?: string;
   mcp?: string;
@@ -63,6 +65,7 @@ export interface FakeAgy {
 export interface AgySandbox {
   mayRun: string[];
   sandboxExec?: string;
+  reach?: (ask: { pid: number }) => Promise<string[]>;
 }
 
 /**
@@ -124,7 +127,8 @@ const kill = process.kill;
 process.kill = (...to) => (off || leaks.includes('signal') ? kill.apply(process, to) : refuse());
 const connect = net.connect;
 net.connect = (to) => {
-  const kind = to.path ? 'socket' : to.host === '127.0.0.1' ? 'loopback' : 'external';
+  const inTmp = to.path && to.path.slice(0, to.path.lastIndexOf('/')) === fs.realpathSync.native('/tmp');
+  const kind = to.path ? (inTmp ? 'socket' : 'user-socket') : to.host === '127.0.0.1' ? 'loopback' : 'external';
   // No test reaches the network: an open sandbox is one where the address does not answer.
   if (kind !== 'external' && (off || leaks.includes(kind))) return connect(to);
   const socket = Object.assign(new EventEmitter(), { destroy() {} });
@@ -214,7 +218,14 @@ ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 
 `,
   );
   chmodSync(bin, 0o755);
-  return { dir, bin, calls, sandbox: agySandbox(dir) };
+  // The fake sandbox is none to macOS (B-493-T19): the real question has a test of its own, b493-agy-reach.test.ts.
+  const { reaches = [] } = options;
+  const reach = async ({ pid }: { pid: number }) => {
+    process.kill(pid, 0); // asked while the canary runs
+    if (reaches instanceof Error) throw reaches;
+    return reaches;
+  };
+  return { dir, bin, calls, sandbox: { ...agySandbox(dir), reach } };
 }
 
 /** An invented home folder with the two cache folders a job must not write. */
