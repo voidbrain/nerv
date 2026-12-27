@@ -130,7 +130,7 @@ test('a panel pairs once, reads the status over TLS 1.2, and approves the card i
   assert.deepEqual(rest, {
     v: 1,
     approvals: 1,
-    queues: { running: 1, waiting: 2, stopped: 2 },
+    queues: { running: 1, waiting: 2, stopped: 2, known: true },
     printer: null,
     printerState: null,
     usage: [],
@@ -408,7 +408,7 @@ test('F-011-T12: a question is answered 202 after 18 seconds, and its answer is 
 });
 
 test('questions about queues and approvals are answered from the numbers, without a model', async (t) => {
-  const now = { approvals: 1, queues: { running: 2, waiting: 1, stopped: 0 } };
+  const now = { approvals: 1, queues: { running: 2, waiting: 1, stopped: 0, known: true } };
   assert.equal(quickAnswer('Quante code sono attive', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
   for (const q of ['Quante code ci sono attive', 'Quante code ci sono in attesa adesso?'])
     assert.equal(quickAnswer(q, now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.', q);
@@ -809,6 +809,23 @@ test('F-011-T09: a NERV that does not know its queues says so, and shows no inve
   assert.deepEqual((await p.call('/api/panel/queues', { token })).value, { queues: null });
   const json = { action: 'pause', control: null };
   assert.equal((await p.call('/api/panel/queues/1', { token, json })).status, 409);
+});
+
+test('F-011-T09: before its first look at the queues NERV says that it does not know them, not that there are none', async (t) => {
+  let looked = false;
+  const { store } = queues();
+  const p = await panelLink(t, { ...store, queueHealth: () => (looked ? store.queueHealth!() : []) });
+  const { token } = await p.pair(['ask']);
+  const seen = async () => (await p.call('/api/panel', { token })).value.queues;
+  const ask = async (question: string) =>
+    (await p.call('/api/panel/ask', { token, json: { question } })).value.answer as string;
+  // The numbers stay: a panel of before refuses a status without them.
+  assert.deepEqual(await seen(), { running: 0, waiting: 0, stopped: 0, known: false });
+  assert.equal(await ask('Come va la coda?'), 'NERV non ha ancora guardato le code. Riprova tra poco.');
+  assert.equal(await ask('How are the queues?'), 'NERV has not looked at its queues yet. Try again soon.');
+  looked = true;
+  assert.deepEqual(await seen(), { running: 2, waiting: 1, stopped: 2, known: true });
+  assert.match(await ask('How are the queues?'), /^Queues: 2 running/);
 });
 
 test('F-011-T09: the panel is told in time that its key ends', async (t) => {
