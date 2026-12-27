@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,12 +23,15 @@ import { beginUsage, finishUsage } from '../src/coding-usage.ts';
 import { nearlyUsed } from '../src/provider-allowance.ts';
 import { readAllowances, usageView, type AllowanceSnapshot } from '../src/usage-allowance.ts';
 
+// The harness's store takes no path through a link, as macOS's temporary folder is, and none on Windows.
+const TMP = realpathSync(tmpdir());
+const skip = process.platform === 'win32';
 const DAY = 24 * 3_600_000;
 const until = async (ready: () => boolean, ms = 10_000) => {
   for (const end = Date.now() + ms; !ready(); await sleep(20)) assert.ok(Date.now() < end, 'not in time');
 };
 
-describe('B-439-T10 one reading of Codex', { skip: process.platform === 'win32' }, () => {
+describe('B-439-T10 one reading of Codex', { skip }, () => {
   let dir: string;
   let store: string;
   // One 30-day window and no weekly one.
@@ -77,7 +81,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   const read = (more: Partial<CodexUsageRead> = {}) =>
     readCodexUsage({ env: { PATH: join(dir, 'bin'), HOME: dir, INVENTED_TOKEN: 'x' }, toolDirs: [], store, ...more });
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'nerv-codex-usage-'));
+    dir = mkdtempSync(join(TMP, 'nerv-codex-usage-'));
     mkdirSync(join(dir, 'bin'));
     store = join(dir, 'store');
   });
@@ -152,7 +156,7 @@ describe('B-439-T10 when it is read', () => {
   });
   /** A job that writes its usage to a throwaway store, and ends. */
   const job = async (agent: 'claude' | 'codex') => {
-    const dir = mkdtempSync(join(tmpdir(), 'nerv-codex-job-'));
+    const dir = mkdtempSync(join(TMP, 'nerv-codex-job-'));
     dirs.push(dir);
     const begun = await beginUsage(join(dir, 'store'), { runId: 'r1', repository: 'alpha', agent, activity: 'coding' });
     assert.ok(begun);
@@ -177,30 +181,34 @@ describe('B-439-T10 when it is read', () => {
     assert.equal(count, ended);
   });
 
-  it('once after each Codex job, however it ended; jobs that end while it reads are one more reading', async () => {
-    let count = 0;
-    let answer: () => void = () => {};
-    const read = () => {
-      count++;
-      return new Promise<'ok'>((done) => (answer = () => done('ok')));
-    };
-    stop = startCodexUsage({ read, everyMs: DAY });
-    assert.equal(count, 1);
-    answer();
-    await sleep(10);
-    await job('claude');
-    assert.equal(count, 1, 'a Claude job spends nothing of Codex');
-    await job('codex');
-    assert.equal(count, 2);
-    await job('codex');
-    await job('codex');
-    assert.equal(count, 2, 'one at a time');
-    answer();
-    await until(() => count === 3);
-    answer();
-    await sleep(30);
-    assert.equal(count, 3);
-  });
+  it(
+    'once after each Codex job, however it ended; jobs that end while it reads are one more reading',
+    { skip },
+    async () => {
+      let count = 0;
+      let answer: () => void = () => {};
+      const read = () => {
+        count++;
+        return new Promise<'ok'>((done) => (answer = () => done('ok')));
+      };
+      stop = startCodexUsage({ read, everyMs: DAY });
+      assert.equal(count, 1);
+      answer();
+      await sleep(10);
+      await job('claude');
+      assert.equal(count, 1, 'a Claude job spends nothing of Codex');
+      await job('codex');
+      assert.equal(count, 2);
+      await job('codex');
+      await job('codex');
+      assert.equal(count, 2, 'one at a time');
+      answer();
+      await until(() => count === 3);
+      answer();
+      await sleep(30);
+      assert.equal(count, 3);
+    },
+  );
 
   it('says a reading that failed once, and nothing of a codex that is missing or signed out', async () => {
     const said: string[] = [];

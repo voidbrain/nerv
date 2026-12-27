@@ -142,7 +142,7 @@ import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
+import { limitName, SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
 import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -2427,7 +2427,7 @@ export class RiverView {
     return SUBSCRIPTIONS.flatMap((provider) => {
       const on = health.flatMap((h) => {
         const g = h.goesOn?.find((x) => x.provider === provider);
-        return g ? [{ queue: h.queue, until: g.until }] : [];
+        return g ? [{ queue: h.queue, ...g }] : [];
       });
       const held = health.flatMap((h) =>
         h.causes.includes('window') && h.window?.provider === provider && !on.some((x) => x.queue === h.queue)
@@ -2435,10 +2435,10 @@ export class RiverView {
           : [],
       );
       if (!held.length && !on.length) return [];
-      const say = (words: string, queues: readonly { queue: number; until: string }[]) =>
+      const say = (words: string, queues: readonly { queue: number; until: string; month?: true }[]) =>
         words
           .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
-          .replace('{name}', SUBSCRIPTION_NAME[provider])
+          .replace('{limit}', limitName(provider, queues[0], this.language()))
           .replace('{time}', at(queues[0]!.until));
       const first = held[0];
       return [

@@ -47,6 +47,12 @@ type Tool = { main: (args: string[], cwd: string) => Record<string, unknown> };
 // A computed specifier: the tool is plain JavaScript beside the sources (and copied into the install folder).
 const loadTool = (): Promise<Tool> => import(new URL('../tools/work-usage.mjs', import.meta.url).href) as Promise<Tool>;
 
+let codexJobEnded: (() => void) | undefined;
+/** B-439-T10: what follows the end of each Codex job, whichever way it ends; undefined takes it back. */
+export const whenCodexJobEnds = (then: (() => void) | undefined): void => {
+  codexJobEnded = then;
+};
+
 const SOURCE = 'nerv-coding-job';
 const note = (runId: string, e: unknown) =>
   console.error(
@@ -126,5 +132,6 @@ export async function finishUsage(
     note(runId, e);
   } finally {
     if (folder) rmSync(folder, { recursive: true, force: true });
+    if (agent === 'codex') codexJobEnded?.();
   }
 }

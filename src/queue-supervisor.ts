@@ -49,7 +49,7 @@ import {
 import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
+import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -318,8 +318,8 @@ const WORDS = {
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     dayCredit: (at: string) =>
       `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
-    window: (name: string, percent: number, at: string, read: string) =>
-      `${percent}% of ${name}’s 5-hour limit is used (read at ${read}): it goes on at ${at}`,
+    window: (limit: string, percent: number, at: string, read: string) =>
+      `${percent}% of ${limit} is used (read at ${read}): it goes on at ${at}`,
     windowUnread: (name: string) =>
       `NERV cannot read how much of ${name}’s 5-hour limit is used, so the 90% stop is off for now. The queues keep running.`,
     usageReading: 'waits for the next reading of Antigravity’s limits',
@@ -459,8 +459,8 @@ const WORDS = {
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     dayCredit: (at: string) =>
       `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
-    window: (name: string, percent: number, at: string, read: string) =>
-      `è usato il ${percent}% del limite di 5 ore di ${name} (letto alle ${read}): riparte alle ${at}`,
+    window: (limit: string, percent: number, at: string, read: string) =>
+      `è usato il ${percent}% del ${limit} (letto alle ${read}): riparte alle ${at}`,
     windowUnread: (name: string) =>
       `NERV non riesce a leggere quanto è usato il limite di 5 ore di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
@@ -1425,15 +1425,16 @@ export class QueueSupervisor {
     }
     grants.markRead(provider);
     if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
-    const { percent, until, read } = use;
+    const { state: _, ...hold } = use;
+    const { percent, until, read } = hold;
     st.wait = this.words.window(
-      SUBSCRIPTION_NAME[provider],
+      limitName(provider, use, this.deps.language()),
       Math.floor(percent),
       this.at(until, now),
       this.at(read, now),
     );
     st.causes = ['window'];
-    st.window = { provider, percent, until, read };
+    st.window = { provider, ...hold };
     ctx.health.until = until;
     return true;
   }
@@ -1472,9 +1473,10 @@ export class QueueSupervisor {
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.
-      const goesOn = this.store.grants.presses(h.queue, now).filter(({ provider }) => {
-        const use = windowUse(provider, this.deps.allowances?.() ?? [], now.getTime());
-        return use.state === 'held' && this.store.grants.goesOn(h.queue, provider, use, now);
+      const goesOn = this.store.grants.presses(h.queue, now).flatMap((press) => {
+        const use = windowUse(press.provider, this.deps.allowances?.() ?? [], now.getTime());
+        if (use.state !== 'held' || !this.store.grants.goesOn(h.queue, press.provider, use, now)) return [];
+        return [use.month ? { ...press, month: use.month } : press];
       });
       return goesOn.length ? { ...h, goesOn } : h;
     });

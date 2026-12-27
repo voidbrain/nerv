@@ -9,6 +9,7 @@ import type { CodingJobSummary } from './coding-job-output.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 import { runRows, type RunSettings } from './queue-runs.ts';
+import { holdingWindow } from './window-hold.ts';
 
 const DAY = 86_400_000;
 export const WEEK = 7 * DAY;
@@ -24,9 +25,9 @@ export function providerOf(agent: string, billing?: string): string | null {
   return LOCAL.has(agent) || billing ? null : agent;
 }
 
-/** F-216-T11: the share used of this agent's five-hour window once it is at 90% or more; null below, or not measured. */
+/** F-216-T11: the share used of the window that holds this agent's queues (`holdingWindow`) once it is at 90% or more; null below, or not measured. */
 export function nearlyUsed(agent: string, usage: readonly UsageProvider[], now: number): number | null {
-  const window = usage.find((p) => p.provider === agent)?.windows.find((w) => w.windowMinutes === 300);
+  const window = holdingWindow(usage.find((p) => p.provider === agent)?.windows ?? []);
   if (!window || window.stale || window.usedPercent < 90) return null;
   return window.resetsAt && Date.parse(window.resetsAt) <= now ? null : Math.round(window.usedPercent);
 }

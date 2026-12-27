@@ -186,7 +186,7 @@ import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import { nearWhen } from './dates.ts';
-import { parseGoOn, parseGoOnAction, SUBSCRIPTION_NAME, windowUse, type GoOn, type GoOnAction } from './window-hold.ts';
+import * as hold from './window-hold.ts';
 import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
@@ -2274,7 +2274,7 @@ export class Store {
   }
   /** F-268-T07: the queue.go_on executor. */
   queueGoOn(args: Record<string, unknown>, approvalId: string | undefined) {
-    const { queue, provider, until } = parseGoOnAction(args);
+    const { queue, provider, until } = hold.parseGoOnAction(args);
     if (!approvalId) throw new Error('queue.go_on runs only from the owner’s press.');
     this.queues().grants.setGoOn(queue, provider, until, approvalId);
     return { queue, provider, until };
@@ -2283,16 +2283,19 @@ export class Store {
    * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for one queue until its subscription's window
    * renews, or its end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
    */
-  saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
-    const { queue, provider, on } = parseGoOn(input);
+  saveQueueGoOn(input: hold.GoOn, by: 'page' | 'phone'): hold.GoOnAction {
+    const { queue, provider, on } = hold.parseGoOn(input);
     const q = queueName(queue);
     if (on && queue > this.queueCount()) throw new RpcFault(SETTING_CHANGED, `${q} is not on.`);
     const now = this.queueNow();
-    const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
-    const name = SUBSCRIPTION_NAME[provider];
+    const last = hold.windowUse(provider, allowanceReadings(this.home), now.getTime());
+    const use = on ? last : null;
     if (use && use.state !== 'held')
-      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its 5-hour limit now: nothing holds ${q}.`);
-    const action: GoOnAction = { queue, provider, until: use?.until ?? null };
+      throw new RpcFault(
+        SETTING_CHANGED,
+        `${hold.SUBSCRIPTION_NAME[provider]} is not at 90% of its ${hold.limitLength(last, 'en')} limit now: nothing holds ${q}.`,
+      );
+    const action: hold.GoOnAction = { queue, provider, until: use?.until ?? null };
     const config = this.home ? readConfig(this.home) : undefined;
     const language = config?.language ?? 'en';
     const at = use && nearWhen(Date.parse(use.until), now.getTime(), language, { timeZone: config?.timeZone });
@@ -2300,22 +2303,13 @@ export class Store {
       this.assertActiveCoordinator();
       this.approveOwner(
         'queue.go_on',
-        `${q}, ${name}’s 5-hour limit: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        `${q}, ${hold.limitName(provider, last, 'en')}: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
         action,
         by,
       );
-      this.addBrief(
-        language === 'it'
-          ? at
-            ? `${q} va avanti oltre il 90% del limite di 5 ore di ${name}, fino a ${at}, come hai chiesto.`
-            : `${q} si ferma di nuovo al 90% del limite di 5 ore di ${name}.`
-          : at
-            ? `${q} goes on past 90% of ${name}’s 5-hour limit until ${at}, as you asked.`
-            : `${q} stops again at 90% of ${name}’s 5-hour limit.`,
-        new Date(),
-        undefined,
-        { level: 'info' },
-      );
+      this.addBrief(hold.goOnWords(q, hold.limitName(provider, last, language), at, language), new Date(), undefined, {
+        level: 'info',
+      });
     });
     return action;
   }
