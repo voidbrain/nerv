@@ -160,8 +160,10 @@ for (const [language, words] of /** @type {const} */ ([
           );
           const startAt = heads.findIndex((h) => h.startsWith(words.start));
           assert.ok(startAt > 0 && heads[startAt + 1].startsWith(words.end), heads.join(' | '));
+          // What the cell itself says, without its line for screen readers and its marks.
+          const own = `(e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim()`;
           const startCell = await evaluate(
-            `[...${rows}.find((r) => r.innerText.includes('Invented core')).querySelectorAll('td, th')][${startAt}].querySelector('.bx-data-table-text-cell > span').innerText.trim()`,
+            `(${own})([...${rows}.find((r) => r.innerText.includes('Invented core')).querySelectorAll('td, th')][${startAt}].querySelector('.bx-data-table-text-cell'))`,
           );
           assert.match(startCell, words.day);
 
@@ -176,7 +178,7 @@ for (const [language, words] of /** @type {const} */ ([
                 title: text?.title,
                 read: cell.textContent.replace(/\\s+/g, ' ').trim(),
                 marks: [...cell.querySelectorAll('.bx-data-table-text-mark')].map((m) => m.title),
-                date: text?.querySelector(':scope > span')?.textContent.trim(),
+                date: text && (${own})(text),
               };
             })()`);
           const docs = await ends('Invented docs');
