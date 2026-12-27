@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { gitCommandEnv, refWriteGitEnvAsync, withGitConfig, type AllowedCodingRepo } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
@@ -363,20 +364,36 @@ async function adminOf(folder: GitFolder, common: string): Promise<string> {
   return tree.admin;
 }
 
-/** Git writes through a link, to wherever it leads: none may stand where it is about to write. */
-function noLinks(r: Repository, branch: string | null): void {
-  const own = ['HEAD', 'index', 'logs', 'logs/HEAD', 'COMMIT_EDITMSG', 'ORIG_HEAD'].map((name) => join(r.admin, name));
-  const remotes = ['refs', 'logs/refs'].flatMap((top) => [top, `${top}/remotes`, `${top}/remotes/origin`]);
-  const shared = ['objects', 'logs', 'packed-refs', ...remotes].map((name) => join(r.common, name));
-  const refs = branch
-    ? ['refs', 'logs/refs'].flatMap((top) => {
-        const parts = ['heads', ...branch.split('/')];
-        return parts.map((_, i) => join(r.common, top, ...parts.slice(0, i + 1)));
-      })
-    : [];
-  for (const path of [...own, ...shared, ...refs])
-    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
-      throw new GitRefused('failed', `${basename(path)} is a link in Git's own folder.`);
+/** Entries of a folder that may not be there. */
+const entries = (path: string) =>
+  readdir(path, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  });
+/**
+ * Git writes through a link, to wherever it leads, and through a ref that stands for another one. None may be anywhere
+ * in what it writes: its folders for the project and the worktree, the folders of objects, every branch and its log.
+ */
+async function noLinks(r: Repository): Promise<void> {
+  const walk = async (path: string, deep: number): Promise<void> => {
+    const folders: string[] = [];
+    for (const entry of await entries(path)) {
+      const at = join(path, entry.name);
+      // Hooks are not written, and a link to a shared folder of them is usual.
+      if (entry.isSymbolicLink() && at !== join(r.common, 'hooks'))
+        throw new GitRefused('failed', `${redactOutput(entry.name)} is a link in Git's own folder.`);
+      if (entry.isDirectory()) folders.push(at);
+      else if (at.startsWith(join(r.common, 'refs/remotes/origin') + sep) && entry.name !== 'HEAD')
+        if ((await readFile(at, 'utf8')).startsWith('ref:'))
+          throw new GitRefused('failed', `${redactOutput(entry.name)} stands for another branch in Git's own folder.`);
+    }
+    if (deep) for (const folder of folders) await walk(folder, deep - 1);
+  };
+  await walk(r.common, 0);
+  await walk(join(r.common, 'objects'), 0);
+  await walk(join(r.common, 'refs'), 100);
+  await walk(join(r.common, 'logs'), 100);
+  if (r.admin !== r.common) await walk(r.admin, 100);
 }
 
 /** Git's words for the page: the end of them, where the reason stands, with secrets hidden. */
@@ -619,7 +636,7 @@ export async function gitStatus(folder: GitFolder): Promise<GitStatus> {
 export const gitFetch = (folder: GitFolder): Promise<GitStatus> =>
   alone(folder, async () => {
     const r = await openRepository(folder);
-    noLinks(r, null);
+    await noLinks(r);
     await fetchOrigin(r);
     return (await look(r)).status;
   });
@@ -641,7 +658,7 @@ export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
     const before = whyNot('pull', (await look(r)).status);
     // What only the fetch can tell is asked after it.
     if (before && before !== 'no-remote' && before !== 'diverged') throw new GitRefused(before);
-    noLinks(r, null);
+    await noLinks(r);
     await fetchOrigin(r);
     const found = await look(r);
     allowed('pull', found);
@@ -651,7 +668,7 @@ export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
       await r.own(['rev-parse', '--verify', '--end-of-options', `refs/remotes/origin/${branch}^{commit}`])
     ).trim();
     await canWrite(r, to);
-    noLinks(r, branch);
+    await noLinks(r);
     await r.here([...FORWARD, to], { ms: WRITE_MS });
     return (await look(r)).status;
   });
@@ -666,7 +683,7 @@ export const gitPush = (folder: GitFolder, head: string): Promise<GitStatus> =>
     if (!now || now !== head) throw new GitRefused('stale');
     if (!BRANCH.test(branch!)) throw new GitRefused('name');
     if (!(await origin(r, 'push')).length) throw new GitRefused('no-origin');
-    noLinks(r, null);
+    await noLinks(r);
     // No `+` and no force: the origin refuses what is not a step forward.
     await r.push(['push', '--quiet', 'origin', `${now}:refs/heads/${branch}`]);
     return (await look(r)).status;
@@ -686,7 +703,7 @@ export const gitCommit = (
     const chosen = [...new Set(files)];
     if (!chosen.length || chosen.some((n) => !found.paths[n] || found.status.files[n]!.kept))
       throw new GitRefused('asked');
-    noLinks(r, found.status.branch);
+    await noLinks(r);
     const paths = chosen.map((n) => found.paths[n]!);
     const fresh = paths.filter((path) => found.untracked.has(path));
     const from = ['--pathspec-from-file=-', '--pathspec-file-nul'];
@@ -708,7 +725,7 @@ export const gitSwitch = (folder: GitFolder, branch: string): Promise<GitStatus>
     allowed('switch', found);
     if (!found.status.branches.includes(branch)) throw new GitRefused('gone');
     await canWrite(r, `refs/heads/${branch}`);
-    noLinks(r, branch);
+    await noLinks(r);
     await r.here(['switch', '--quiet', '--no-guess', branch], { ms: WRITE_MS });
     return (await look(r)).status;
   });
@@ -729,7 +746,7 @@ export const gitBranch = (folder: GitFolder, name: string): Promise<GitStatus> =
     const r = await openRepository(folder);
     allowed('branch', await look(r));
     await newName(r, name);
-    noLinks(r, name);
+    await noLinks(r);
     await r.here(['switch', '--quiet', '--no-guess', '--no-track', '--create', name]);
     return (await look(r)).status;
   });
@@ -749,7 +766,7 @@ export const gitWorktree = (folder: GitFolder, name: string): Promise<{ place: s
     const path = join(realpathSync(home), own);
     if (lstatSync(path, { throwIfNoEntry: false })) throw new GitRefused('exists');
     if (path.startsWith(primary + sep)) throw new GitRefused('failed');
-    noLinks(r, name);
+    await noLinks(r);
     await fetchOrigin(r);
     const start = `refs/remotes/origin/${repo.defaultBranch}`;
     const from = (await ask(r.own(['rev-parse', '--verify', '--quiet', `${start}^{commit}`])))?.trim();
