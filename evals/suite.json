@@ -524,6 +524,7 @@
       "files": [
         "test/workshop-river-steady.browser.mjs",
         "test/workshop-river-line-room.browser.mjs",
+        "test/workshop-river-four-queues.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",
         "test/workshop-chat-theme.browser.mjs"
