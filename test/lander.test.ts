@@ -560,12 +560,12 @@ describe('F-191-T12: a PR not landed proposes its coding job follow-up card', ()
       await lander.settled('alpha');
       assert.equal(proposed.length, 1, JSON.stringify(proposed));
       assert.equal(proposed[0]!.job, 'job-1');
-      const prompt = proposed[0]!.prompt;
-      assert.match(prompt, /alpha#11/);
-      assert.match(prompt, /check failed: lint/);
-      assert.ok(prompt.includes(LOG), prompt);
-      assert.match(prompt, /merge the base/i);
-      assert.match(prompt, /never rebase/i);
+      assert.equal(
+        proposed[0]!.prompt,
+        `Pull request alpha#11 did not land: check failed: lint (${LOG}). ` +
+          'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the ' +
+          "branch: never rebase or force-push, keep both sides' changes, run the checks.",
+      );
       assert.ok(
         notices.some((n) => n.startsWith('Landing alpha#11 (coding job job-1)') && /follow-up card/.test(n)),
         notices.join('\n'),
