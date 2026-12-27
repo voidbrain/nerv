@@ -221,13 +221,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const measured = {
           '.bx-wl-title': 'measured below',
           'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
+          // It lies under the active window's transparent frame, so axe cannot decide its contrast.
+          'nerv-database-window': 'measured below',
         };
+        const texts =
+          'nerv-terminals-panel :is(.bx-wl-title, nerv-database-window :is(th, td, .said, .meta, select, bx-badge, [role="tab"], button:not(:disabled), summary))';
         const clean = { violations: [], undecided: [] };
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), clean);
-        assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, .said)')), []);
+        assert.deepEqual(await evaluate(textContrast(texts)), []);
         await evaluate(`${at('db-views')}.querySelectorAll('[role="tab"]')[0].click()`);
         await until(`!!${at('db-rows')}`, 5000);
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), clean);
+        assert.deepEqual(await evaluate(textContrast(texts)), []);
         const sizes = `[...document.querySelectorAll('nerv-database-window :is(td, .said, .meta)')].map((x) => getComputedStyle(x).fontSize)`;
         assert.equal(new Set(await evaluate(sizes)).size, 1, 'the tables have the text size of what is around them');
 
@@ -236,11 +241,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${cells('db-tables', 1)}.join() === 'heavy,maker,part'`, 30000);
         assert.deepEqual(await evaluate(titles), [`${words.title} · parts.db`]);
 
+        // The windows are drawn anew as tabs: what was typed is still there.
+        const query = async () => {
+          await evaluate(`${at('db-views')}.querySelectorAll('[role="tab"]')[1].click()`);
+          await until(`!!${editor}`, 20000);
+        };
+        await query();
+        await evaluate(focus);
+        await type('SELECT 7');
+        await until(`${editor}.textContent.includes('7')`, 5000);
         await size(390, 844);
-        await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
+        await until(`!${editor} && ${cells('db-tables', 1)}.join() === 'heavy,maker,part'`, 10000);
+        await query();
+        await until(`${editor}.textContent.replace(/\u00a0/g, ' ') === 'SELECT 7'`, 10000);
+        await picture('database-narrow-query');
+        await evaluate(`${at('db-views')}.querySelectorAll('[role="tab"]')[0].click()`);
+        await until(`${cells('db-tables', 1)}.length === 3`, 10000);
         await table('part');
         await until(`${text('db-range')} === ${JSON.stringify(words.range)}`, 10000);
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
+        const room = await evaluate(`${at('db-rows')}.closest('.scroll').clientHeight`);
+        assert.ok(room >= 160, `the rows have ${room} px on a phone`);
+        await evaluate(`${at('db-range')}.scrollIntoView({ block: 'start' })`);
         await picture('database-narrow');
         await size(1440, 1000);
         await until(`!!${at('tm-close')}`, 10000);

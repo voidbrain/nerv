@@ -9,7 +9,7 @@
  * What is closed is left out of its folder, and asking for it is refused.
  */
 import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
-import { open, opendir, readlink, realpath, stat, type FileHandle } from 'node:fs/promises';
+import { open, opendir, readdir, readlink, realpath, stat, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
@@ -201,6 +201,39 @@ export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileLi
   const order = new Intl.Collator('en', { numeric: true });
   entries.sort((a, b) => (a.kind === b.kind ? order.compare(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
   return { entries, more };
+}
+
+/** F-174-T18: the real path of a file of a place that may be shown, reached through no link, for a reader that opens it itself. */
+export const shownFile = async (roots: FileRoots, input: { place: string; path: string }): Promise<string> => {
+  const top = await resolved(roots, { place: input.place, path: '' }, 'folder');
+  const { path } = await resolved(roots, asked(input), 'file');
+  if (path !== join(top.path, input.path)) throw new FilesRefused('not-shown');
+  return path;
+};
+
+const MAX_FOUND = 100;
+const MAX_FOLDERS = 5000;
+/** F-174-T18: the files of a project whose name matches, nearest first; no link is followed and no installed package read. */
+export async function filesOfProject(
+  roots: FileRoots,
+  place: string,
+  named: RegExp,
+): Promise<{ files: string[]; more: boolean }> {
+  const { path: top, k } = await resolved(roots, { place, path: '' }, 'folder');
+  const files: string[] = [];
+  const folders = [''];
+  for (let i = 0; i < folders.length; i++) {
+    if (i === MAX_FOLDERS || files.length >= MAX_FOUND) return { files: files.slice(0, MAX_FOUND), more: true };
+    // One that cannot be read, or has gone meanwhile, has nothing to show.
+    const entries = await readdir(join(top, folders[i]!), { withFileTypes: true }).catch(() => []);
+    for (const e of entries) {
+      const path = folders[i] ? `${folders[i]}/${e.name}` : e.name;
+      if (e.name.startsWith('.') || e.name === 'node_modules' || !shown(join(top, path), k)) continue;
+      if (e.isDirectory()) folders.push(path);
+      else if (e.isFile() && named.test(e.name) && !holdsKeys(path)) files.push(path);
+    }
+  }
+  return { files, more: false };
 }
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */

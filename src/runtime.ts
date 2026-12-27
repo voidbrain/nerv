@@ -2,6 +2,7 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { DatabaseUse } from './database-ledger.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
@@ -866,6 +867,10 @@ export class Runtime implements StoreApi {
   }
   async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
     await this.nervous.call('terminal.unknown', { ...info });
+  }
+  /** F-174-T18: one look at a database, for the ledger (src/database-ledger.ts). */
+  recordDatabaseUse(use: DatabaseUse): Promise<string> {
+    return this.nervous.call('database.used', { ...use }) as Promise<string>;
   }
   /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
   openTerminals(): Promise<OpenTerminalRecord[]> {
