@@ -108,6 +108,7 @@ export class CodingJobsCard {
       this.now.set(Date.now());
       this.jobs.set(jobs);
       this.opener.jobs.set(jobs.map((j) => j.jobId + j.state).join());
+      this.opener.working.set(jobs.filter((j) => j.state === 'running').map((j) => `${j.repoId}/job-${j.jobId}`));
       this.open.update((open) => openedJobs(open, jobs, fresh));
       for (const repo of new Set(jobs.map((j) => j.repoId))) void this.readIcon(repo);
     } catch {

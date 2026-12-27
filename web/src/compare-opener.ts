@@ -8,6 +8,8 @@ export const codingScroll = (): Element =>
 @Injectable({ providedIn: 'root' })
 export class CompareOpener {
   readonly open = signal(false);
+  /** F-174-T92: the folder it starts with, as the terminals name it; empty when none was used. */
+  start: () => string = () => '';
   /** The button, which gets the focus back when the window closes. */
   button: HTMLElement | undefined;
   /** How far down the page was when the button was pressed. */

@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -45,11 +46,14 @@ import {
 import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
 import type { FileAt } from './files-window.ts';
+import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { TerminalOpener } from './terminal-opener.ts';
 
 /** The window's folder while the owner has not picked where to look. */
 export const NO_PLACE = 'database';
+const MAX_OTHERS = 8;
 type View = 'tables' | 'query';
 
 /**
@@ -82,11 +86,16 @@ type View = 'tables' | 'query';
       />
     </div>
     <div class="bar">
-      <bx-select
+      <bx-combobox
+        class="place"
         data-testid="db-place"
         [ariaLabel]="t().dbPlace"
+        [listboxLabel]="t().dbPlace"
+        [placeholder]="t().dbPick"
+        [emptyText]="t().foEmpty"
+        [sortable]="false"
         [options]="placeOptions()"
-        [value]="place()"
+        [value]="place() === none ? '' : place()"
         (valueChange)="pick($event, '')"
       />
       @if (found()?.files?.length) {
@@ -101,6 +110,14 @@ type View = 'tables' | 'query';
       <bx-badge appearance="outline" tone="neutral" data-testid="db-badge">{{ t().tmReadOnly }}</bx-badge>
     </div>
     <p class="said" role="status" data-testid="db-note">{{ note() }}</p>
+    @if (found()?.files?.length === 0) {
+      <div class="bar" role="group" data-testid="db-others" [attr.aria-label]="t().dbOthers">
+        @for (o of others(); track o.place + o.path) {
+          <bx-button size="sm" (click)="pick(o.place, o.path)">{{ o.label }}</bx-button>
+        }
+        <bx-button size="sm" variant="ghost" (click)="toField()">{{ t().dbOpen }}</bx-button>
+      </div>
+    }
     @if (tables(); as all) {
       <div class="bar" data-testid="db-views">
         <bx-tabs #bar [tablistOnly]="true" [label]="t().dbViews" [tabs]="tabs()" [selected]="view()" (selectedChange)="view.set($event === 'query' ? 'query' : 'tables')" />
@@ -184,6 +201,11 @@ type View = 'tables' | 'query';
         gap: 8px;
         padding: 8px;
       }
+      .place {
+        flex: 1 1 200px;
+        min-width: 0;
+        max-width: 400px;
+      }
       .bar bx-select {
         min-width: 0;
         max-width: 100%;
@@ -263,7 +285,12 @@ export class DatabaseWindow {
   /** The place and the database the owner picked. */
   readonly open = output<FileAt>();
 
+  protected readonly none = NO_PLACE;
+  private readonly opener = inject(TerminalOpener);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly places = signal<DatabasePlace[]>([]);
+  /** F-174-T92: where this folder has no database, those of the folders open in the other windows. */
+  protected readonly others = signal<(FileAt & { label: string })[]>([]);
   protected readonly found = signal<FoundDatabases | null>(null);
   protected readonly tables = signal<DatabaseTable[] | null>(null);
   protected readonly view = signal<View>('tables');
@@ -338,11 +365,14 @@ export class DatabaseWindow {
   private readonly unlisted = computed(
     () => this.place() !== NO_PLACE && !!this.places().length && !this.places().some((p) => p.id === this.place()),
   );
-  protected readonly placeOptions = computed(() => [
-    ...(this.place() === NO_PLACE ? [{ value: NO_PLACE, label: this.t().dbPick }] : []),
-    ...(this.unlisted() ? [{ value: this.place(), label: nameOf(this.place()) }] : []),
-    ...this.places().map((p) => ({ value: p.id, label: p.id === OWN_DATA ? this.t().dbData : (p.label ?? p.id) })),
-  ]);
+  protected readonly placeOptions = computed(() => {
+    const places = this.places().map((p) => ({
+      id: p.id,
+      label: p.id === OWN_DATA ? this.t().dbData : (p.label ?? p.id),
+    }));
+    const listed = this.unlisted() ? [{ id: this.place(), label: nameOf(this.place()) }, ...places] : places;
+    return folderOptions(listed, this.opener, this.t(), this.place());
+  });
   protected readonly fileOptions = computed(() => [
     ...(this.path() ? [] : [{ value: '', label: this.t().dbPickFile }]),
     ...(this.found()?.files ?? []).map((f) => ({ value: f, label: f })),
@@ -463,6 +493,7 @@ export class DatabaseWindow {
 
   private async look(place: string): Promise<void> {
     this.found.set(null);
+    this.others.set([]);
     this.note.set('');
     if (place === NO_PLACE) return;
     if (!SEARCHED.test(place)) return this.found.set({ files: [this.path()], more: false });
@@ -473,6 +504,27 @@ export class DatabaseWindow {
     this.note.set(got.more ? this.t().dbMoreFiles : got.files.length ? '' : this.t().dbNone);
     // The only one needs no second choice.
     if (!this.path() && got.files.length === 1) this.pick(place, got.files[0]!);
+    if (!got.files.length) await this.lookBeside(place);
+  }
+  /** One after another: the base reads two at a time. What cannot be read is not offered. */
+  private async lookBeside(place: string): Promise<void> {
+    for (const id of new Set(this.opener.use().open)) {
+      const other = `project:${id}`;
+      if (other === place) continue;
+      try {
+        const body = JSON.stringify({ place: other });
+        const got = (await this.session.request('databases/files', { method: 'POST', body })) as FoundDatabases;
+        if (place !== this.place()) return;
+        const found = got.files.map((path) => ({ place: other, path, label: [path, ...id.split('/')].join(' · ') }));
+        this.others.update((all) => [...all, ...found].slice(0, MAX_OTHERS));
+      } catch {
+        if (place !== this.place()) return;
+      }
+      if (this.others().length === MAX_OTHERS) return;
+    }
+  }
+  protected toField(): void {
+    this.host.querySelector<HTMLElement>('[data-testid="db-open"] input')?.focus();
   }
 
   private async connect(place: string, path: string): Promise<void> {
