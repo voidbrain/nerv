@@ -94,6 +94,7 @@ CREATE TABLE coding_runs(
   leftover TEXT, pushed INTEGER, head TEXT, pr INTEGER, pr_url TEXT, prompt TEXT);
 CREATE TABLE common_settings(id INTEGER PRIMARY KEY CHECK(id=1), epoch INTEGER NOT NULL, seq INTEGER NOT NULL, issuer TEXT NOT NULL, issuer_key TEXT NOT NULL, body TEXT NOT NULL, signature TEXT NOT NULL, received TEXT NOT NULL);
 CREATE TABLE daily_briefs(day TEXT PRIMARY KEY,delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id));
+CREATE TABLE database_connections(label TEXT PRIMARY KEY, kind TEXT NOT NULL, host TEXT, port INTEGER, database TEXT, user TEXT, path TEXT, host_alias TEXT);
 CREATE TABLE "deliveries"(id TEXT PRIMARY KEY, reminder_id TEXT UNIQUE REFERENCES reminders(id), kind TEXT NOT NULL DEFAULT 'reminder', message TEXT NOT NULL, created TEXT NOT NULL, read_at TEXT);
 CREATE TABLE delivery_actors(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), actor TEXT NOT NULL);
 CREATE TABLE delivery_channels(
@@ -157,7 +158,7 @@ CREATE TABLE drones(
   notes TEXT,
   created_at TEXT NOT NULL
 );
-CREATE TABLE episodes(id TEXT PRIMARY KEY, since TEXT NOT NULL, until TEXT NOT NULL, summary TEXT NOT NULL, exchanges INTEGER NOT NULL, proposed INTEGER NOT NULL, created TEXT NOT NULL, tainted INTEGER NOT NULL DEFAULT 1, forgotten INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE episodes(id TEXT PRIMARY KEY, since TEXT NOT NULL, until TEXT NOT NULL, summary TEXT NOT NULL, exchanges INTEGER NOT NULL, proposed INTEGER NOT NULL, created TEXT NOT NULL, tainted INTEGER NOT NULL DEFAULT 1, forgotten INTEGER NOT NULL DEFAULT 0, requests TEXT);
 CREATE VIRTUAL TABLE episodes_fts USING fts5(summary, episode_id UNINDEXED);
 CREATE TABLE eva_drain(id INTEGER PRIMARY KEY CHECK(id=1),reason TEXT NOT NULL,started TEXT NOT NULL,owner INTEGER NOT NULL,owner_started TEXT NOT NULL,phase TEXT NOT NULL DEFAULT 'waiting');
 CREATE TABLE eva_jobs(id TEXT PRIMARY KEY,sortie_id TEXT NOT NULL,lock_key TEXT NOT NULL,

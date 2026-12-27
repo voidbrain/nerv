@@ -121,6 +121,7 @@ const RULES: readonly { table: string; key: string; days: number; due: string }[
   },
   { table: 'eva_jobs', key: 'id', days: RETENTION.workDays, due: `ended < ? AND NOT ${HELD_JOB}` },
   { table: 'outside_agent_runs', key: 'id', days: RETENTION.workDays, due: 'COALESCE(ended, beat) < ?' },
+  { table: 'outside_agents', key: 'step', days: RETENTION.workDays, due: 'beat < ?' },
   { table: 'list_items', key: 'id', days: RETENTION.workDays, due: 'updated < ? AND done=1' },
   { table: 'pantry_purchases', key: 'id', days: RETENTION.pantryDays, due: 'purchased_at < ?' },
   {
