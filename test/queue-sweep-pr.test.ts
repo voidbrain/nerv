@@ -510,3 +510,29 @@ describe('F-185-T39 records only', () => {
       assert.equal(strayFile(['docs/work/tasks/F-001-T01.json', path], steps), path);
   });
 });
+
+describe('F-185-T39 the join: Runtime → queue.openSweepPr → Store', { skip: win }, () => {
+  it('answers over RPC, and says in fixed words why not', { timeout: 60_000 }, async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { databasePath } = await import('../src/config.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-sweep-join-'));
+    dirs.push(home);
+    const checkout = join(home, 'alpha');
+    execFileSync('git', ['init', '-q', '-b', 'main', checkout]);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
+    );
+    const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+    try {
+      await runtime.ready();
+      const { deps } = (
+        runtime as unknown as { queueSupervisor(): { deps: ConstructorParameters<typeof QueueSupervisor>[0] } }
+      ).queueSupervisor();
+      assert.deepEqual(await deps.openSweepPr!('alpha'), { state: 'none' });
+      await assert.rejects(deps.openSweepPr!('beta'), /beta is not in the owner's coding repositories/);
+    } finally {
+      await runtime.close();
+    }
+  });
+});

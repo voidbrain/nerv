@@ -16,7 +16,7 @@ const OWNER_NOTE =
 export interface BatchClosing {
   /** The report text, with the four headings. */
   report: string;
-  /** The sweep to record: closeable steps wait for the records-only PR; none: nothing to close. */
+  /** The sweep to record: closeable steps wait for the records-only PR (F-185-T39); none: nothing to close. */
   close: SweepItem[];
   note: string;
 }
@@ -129,7 +129,7 @@ export function closeBatch(
     'Not frozen yet: NERV freezes it next (a step needing judgement is listed above and does not hold it).',
   ].join('\n');
   const note = close.length
-    ? `sweep proposal: close ${close.map((i) => i.step).join(', ')}; the records-only PR is not opened by NERV yet`
+    ? `sweep proposal: close ${close.map((i) => i.step).join(', ')}; NERV opens one records-only PR for those whose PR merged`
     : 'sweep: nothing to close';
   return { report, close, note };
 }

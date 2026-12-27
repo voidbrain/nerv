@@ -9,6 +9,7 @@ import { hasExecutor } from './executors.ts';
 import type { Ledger } from './ledger.ts';
 import type { Lanes } from './lanes.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { SWEEP_SOURCE } from './sweep-pr.ts';
 import { MISATO_SOURCE, OWNER_SOURCE } from './store.ts';
 import { PRESS_SOURCE } from './store-sorties.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -69,15 +70,15 @@ function takeBack(
 
 /**
  * For every open request, on the main base only (Store.closeUnrunApprovals). An outside (MCP) tool's call is the resumed
- * request's to make (F-123), a queue grant's own approvals have their own path (Store.resumeGrantPushes), and a card made
- * for another base stays with its worker job.
+ * request's to make (F-123), a queue grant's own approvals have their own path (Store.resumeGrantPushes), as has the closing
+ * sweep's PR (src/sweep-pr.ts), and a card made for another base stays with its worker job.
  */
 export function closeUnrunApprovals(host: UnrunHost): void {
   const rows = host.db
     .prepare(
       `SELECT a.id,x.id AS actionId,x.tool,x.args,s.id AS sortieId,s.source,s.title FROM approvals a
        JOIN actions x ON x.id=a.action_id JOIN grants g ON g.action_id=x.id JOIN sorties s ON s.id=x.sortie_id
-       WHERE a.decision='approve' AND a.source NOT LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL
+       WHERE a.decision='approve' AND a.source NOT LIKE 'grant:%' AND a.source <> '${SWEEP_SOURCE}' AND g.used IS NULL AND g.revoked IS NULL
        AND s.status='open' ORDER BY a.decided`,
     )
     .all() as unknown as UnrunRow[];

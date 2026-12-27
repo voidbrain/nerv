@@ -61,6 +61,8 @@ import {
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import { SweepPrAsks } from './queue-sweep-prs.ts';
+import type { SweepPrResult } from './sweep-pr.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
@@ -158,6 +160,8 @@ export interface QueueSupervisorDeps {
   sweep?(repo: string): Promise<void>;
   /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
   landGreen?(repo: string): Promise<LandGreenResult>;
+  /** F-185-T39: the nervous RPC `queue.openSweepPr`: one records-only PR for a repository's finished steps (absent: none). */
+  openSweepPr?(repo: string): Promise<SweepPrResult>;
   /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
   landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
   /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
@@ -330,7 +334,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
     lateHead: 'Closing sweep: PRs that merged after their batch closed.',
     lateClose:
-      'Can close (PR merged, CI on main green on the first attempt; NERV does not open the records-only PR yet, a verify queue closes them meanwhile):',
+      'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
     lateOwner: 'Steps only you can check (kept implemented):',
     held: (letter: string, on: string) =>
       `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
@@ -471,7 +475,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
-      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV non apre ancora la PR dei soli record, intanto le chiude una coda di verifica):',
+      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV le chiude con una PR di soli record per repository, senza chiederti l’approvazione; non la unisce):',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     held: (letter: string, on: string) =>
       `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
@@ -578,6 +582,7 @@ export class QueueSupervisor {
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
   private readonly started: string;
   private readonly weeks: WeekNotices;
+  private readonly sweepPrs: SweepPrAsks;
 
   private readonly beside: BesideJobs;
   constructor(deps: QueueSupervisorDeps) {
@@ -590,6 +595,7 @@ export class QueueSupervisor {
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
+    this.sweepPrs = new SweepPrAsks(deps.db);
     this.weeks = new WeekNotices(deps.db);
     this.sweeps = new Sweeps({ repos: () => deps.repos(), sweep: deps.sweep });
   }
@@ -839,6 +845,7 @@ export class QueueSupervisor {
       }
     }
     await this.lateSweep(now, graph);
+    if (this.deps.openSweepPr) this.sweepPrs.ask(this.deps.openSweepPr, now, this.deps.log);
     await this.verifyLanded();
     this.trackHolds(out, now);
     this.nameReleaseWaits(out);
@@ -1001,7 +1008,10 @@ export class QueueSupervisor {
         const items = sweepProposal(b, evidence);
         const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
         if (!closing?.report) this.store.report(queue, done.report, now);
-        if (!closing || closing.sweep === 'open') this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);
+        if (!closing || closing.sweep === 'open') {
+          this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);
+          this.sweepPrs.add(queue, b.batch, items, now);
+        }
       }
     } catch (e) {
       console.error(

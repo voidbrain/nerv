@@ -29,7 +29,8 @@ import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
 import { PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
-import { gateCallTimeoutMs } from './executors.ts';
+import { gateCallTimeoutMs, PR_WORKER_MS } from './executors.ts';
+import type { SweepPrResult } from './sweep-pr.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
@@ -2348,6 +2349,9 @@ export class Runtime implements StoreApi {
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
       // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
       landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
+      // F-185-T39: it reads GitHub, fetches and pushes, one PR at a time; nothing waits on this.
+      openSweepPr: (repo) =>
+        this.nervous.call('queue.openSweepPr', { repo }, 2 * PR_WORKER_MS) as Promise<SweepPrResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),

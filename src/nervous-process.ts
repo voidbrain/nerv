@@ -56,7 +56,7 @@ import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { AUTO_LAND_MS } from './auto-land.ts';
-import { landFailure } from './queue-land.ts';
+import { inFixedWords } from './sweep-pr.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
@@ -327,9 +327,9 @@ process.on('message', (value: unknown) => {
         return store.saveQueueGoOn(params.go as import('./window-hold.ts').GoOn, params.by as 'page' | 'phone');
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
-        return store.queueLandGreen(params.repo as string).catch((e: unknown) => {
-          throw new RpcFault(-32603, landFailure(e));
-        });
+        return inFixedWords(store.queueLandGreen(params.repo as string));
+      case 'queue.openSweepPr':
+        return inFixedWords(store.openSweepPr(params.repo as string));
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
