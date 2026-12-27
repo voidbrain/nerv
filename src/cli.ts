@@ -894,6 +894,7 @@ try {
               read: (device) => runtime.terminalLayout(device),
               save: (device, windows) => runtime.saveTerminalLayout(device, windows),
             },
+            sshHosts: () => runtime.sshHosts().list(),
             commands: {
               used: () => runtime.terminalCommandsUsed(),
               use: (line) => runtime.terminalCommandUsed(line),

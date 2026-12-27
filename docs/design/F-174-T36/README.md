@@ -6,6 +6,14 @@ Drawing for F-174-T36, 2026-12-22. The owner said "ok" on 2026-12-23 to the wind
 
 Source: [preview.html](preview.html), drawn by hand with invented data and NERV's dark colours, not yet with 🧱 Bricks parts.
 
+## On the phone
+
+Drawn 2026-12-27; the owner has not seen it yet. The words are those of the picture above, "On the phone": the page itself never goes to the phone.
+
+![The Preview window at 390 px says that it works on the Mac](preview-390.png)
+
+Source: [preview-390.html](preview-390.html), drawn by hand with invented data.
+
 ## The two buttons
 
 Drawn 2026-12-23 for F-174-T57; the owner has not seen it yet, and neither button is built before his yes. "Take a picture" on the Preview window ([how, and where it is kept](../../decisions/coding-preview-window.md#10-a-picture-of-the-page)) and "Open in Mac terminal" on a terminal window ([why and who may press it](../../decisions/coding-mac-terminal.md)).
