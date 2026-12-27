@@ -110,11 +110,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         }
 
         await press('wg-layout-matrix');
-        await until(`${count('[data-testid="wg-head-row"]')} === 2`, 5000);
+        await until(`${count('[data-testid="wg-head-row"]')} === 2 && ${count(CARD)} > 0`, 5000);
+        // The Kanban draws the cards on and near the screen, so not all twelve.
+        const near = await evaluate(count(CARD));
         await press('wg-collapse-all');
         await until(`${count(CARD)} === 0 && ${count('[data-testid="wg-recap"]')} > 0`, 5000);
         await press('wg-expand-all');
-        await until(`${count(CARD)} === 12`, 5000);
+        await until(`${count(CARD)} === ${near} && ${count('[data-testid="wg-recap"]')} === 0`, 5000);
 
         const ROW = '.wg-tree-card';
         await press('wg-view-tree');

@@ -162,6 +162,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           mobile: true,
         });
         await signIn('/workshop');
+        // A phone starts on the Tree.
+        await until(`!!${q('wg-view-graph')}?.querySelector('button') && ${rows} > 0`, 30000);
+        await evaluate(`${q('wg-view-graph')}.querySelector('button').click()`);
         await until(`${text('wg-window-pos')} === ${JSON.stringify(pos(1, 50))}`, 30000);
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
         await evaluate(scrollTo('4000'));
