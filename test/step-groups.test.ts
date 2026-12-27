@@ -2,7 +2,7 @@
 // its kind, start and length and its steps in order. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { batchGroup, groupItems, nightGroup, sessionGroup, slotFill } from '../src/step-groups.ts';
+import { batchGroup, checksDone, groupItems, nightGroup, sessionGroup, slotFill } from '../src/step-groups.ts';
 import type { RiverPlanBatch } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { ForecastNight } from '../src/forecast.ts';
@@ -172,4 +172,26 @@ test('F-181-T38: slotFill says the hours a slot holds out of its length', () => 
   assert.deepEqual(slotFill(session), { filled: 0.5, of: 1 });
   const empty = sessionGroup({ day: '2026-12-13', items: [], minutes: 30, confirmed: true }, nodes);
   assert.deepEqual(slotFill(empty), { filled: 0, of: 0.5 });
+});
+
+// F-181-T38 (the approved mock's picked day, "Session 18:00–19:00 · kept · 1 check done"): the owner's steps kept in a
+// session and done since; the forecast lists only its open ones.
+test('F-181-T38: checksDone counts the done owner steps kept at the session’s day and hour', () => {
+  const done = { state: 'done', ownerKind: 'check' } as const;
+  const nodes = [node('S1', done), node('S2', done), node('S3', done), node('S4', { state: 'done' }), node('S5')];
+  const confirmed = {
+    'alpha:S1': '2026-12-13',
+    'alpha:S2': '2026-12-13',
+    'alpha:S3': '2026-12-14',
+    'alpha:S4': '2026-12-13',
+    'alpha:S5': '2026-12-13',
+  };
+  const session = (time?: string) =>
+    sessionGroup(
+      { day: '2026-12-13', ...(time ? { time } : {}), items: ['alpha:S5'], minutes: 30, confirmed: true },
+      nodes,
+    );
+  assert.equal(checksDone(session(), nodes, { confirmed, times: { 'alpha:S2': '10:00' } }), 1);
+  assert.equal(checksDone(session('10:00'), nodes, { confirmed, times: { 'alpha:S2': '10:00' } }), 1);
+  assert.equal(checksDone(session(), nodes, {}), 0);
 });

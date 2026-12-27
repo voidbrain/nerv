@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, model, output, signal } from '@angular/core';
 import {
+  AREA_COLOR_TOKEN,
   BxCalendar,
   BxCard,
   BxIconButton,
@@ -12,14 +13,22 @@ import {
   type CalendarSlotState,
   type CalendarStepDrop,
   type StepCardItem,
+  workGraphAreaStyle,
 } from '@voidbrain/bricks/components';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { stepHours, type Forecast } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { nightRunSteps, unplannedSteps } from '../../src/river-assign.ts';
-import { nightGroup, sessionGroup, slotFill, type StepGroup } from '../../src/step-groups.ts';
+import {
+  checksDone,
+  nightGroup,
+  sessionGroup,
+  slotFill,
+  type GroupStep,
+  type StepGroup,
+} from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
-import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { areaOrder, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { GroupPanel } from './group-panel.ts';
 import { Language } from './language.ts';
@@ -43,11 +52,21 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
   template: `
     <ng-template #slotBody let-v>
       <span class="rp-slot-head"
-        ><span class="rp-slot-title">{{ v.title }}</span> <span class="rp-slot-meta">· {{ v.meta }}</span></span
+        ><span class="rp-slot-title">{{ v.title }}</span>&ngsp;<span class="rp-slot-meta">· {{ v.meta }}</span></span
       >
       <span class="rp-chips">
         @for (c of v.chips; track $index) {
-          <bx-tag>{{ c }}</bx-tag>
+          <bx-tag
+            >@if (c.area) {
+              <span class="rp-chip-area" aria-hidden="true" [style.--rp-area]="c.area"></span>
+            }
+            @if (c.mark) {
+              <span aria-hidden="true">{{ c.mark }}</span>&ngsp;<span class="sr-only">{{ c.project }}</span
+              >{{ c.text }}
+            } @else {
+              {{ c.project + c.text }}
+            }</bx-tag
+          >
         } @empty {
           <span class="rp-drop">{{ t().rpDrop }}</span>
         }
@@ -254,6 +273,15 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       display: block;
       text-align: start;
     }
+    /* The pool's chip in 🧱 Bricks: a square in the area's colour, then the project's icon for its name. */
+    .rp-chip-area {
+      display: inline-block;
+      inline-size: 10px;
+      block-size: 10px;
+      margin-inline-end: var(--bx-space-1);
+      border-radius: 2px;
+      background: var(--rp-area);
+    }
     .rp-slot-title {
       font-weight: 600;
     }
@@ -294,6 +322,8 @@ export class PlanColumn {
   protected readonly day = linkedSignal<string | null>(() => this.today());
   protected readonly openId = signal<string | null>(null);
 
+  private readonly byId = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
+  private readonly areas = computed(() => areaOrder(this.nodes()));
   private readonly groups = computed<SlotGroup[]>(() => {
     const f = this.forecast();
     const nodes = this.nodes();
@@ -309,7 +339,7 @@ export class PlanColumn {
   /** F-181-T15: the owner's steps with no kept session and the night-run steps in no night, as one-line cards. */
   protected readonly unplanned = computed(() => {
     const repos = this.repos();
-    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const byId = this.byId();
     const nightRun = nightRunSteps(this.nodes(), this.store.batches());
     return unplannedSteps(this.forecast(), this.store.saved().confirmed, nightRun).flatMap((id) => {
       const n = byId.get(id);
@@ -404,7 +434,8 @@ export class PlanColumn {
   }
   /**
    * F-181-T38 (the approved mock): a slot as a card: "Night run Mon 7 Dec 23:00 · planned · 1 of 3 h" in Planned,
-   * "Night run 23:00–02:00 · …" under the picked day, its steps as chips ("F-001-T04 · 1 h").
+   * "Night run 23:00–02:00 · …" under the picked day, its steps as chips ("▪ 🅰 F-001-T04 · 1 h"). A night says its
+   * runner and model (a runner's own default alone, as the Run block does), a session how many of its checks are done.
    */
   private slotView(g: SlotGroup, withDay: boolean) {
     const t = this.t();
@@ -420,24 +451,41 @@ export class PlanColumn {
         : g.steps.length
           ? t.rpFill.replace('{filled}', String(fill.filled)).replace('{of}', String(fill.of))
           : t.rpFree.replace('{n}', String(fill.of));
-    const meta = `${state} · ${length}`;
+    const meta = [state, length, ...(g.kind === 'night' ? this.runsOn(g) : this.checks(g))].join(' · ');
     return {
       id: g.id,
       day: g.day,
       title,
       meta,
       item: { id: title, title: meta } satisfies StepCardItem,
-      chips: g.steps.map(
-        (s) => `${refName(this.repos(), s.id)}${s.hours === null ? '' : ` · ${s.hours} h`}${this.moved(s.id)}`,
-      ),
+      chips: g.steps.map((s) => this.chip(s)),
     };
+  }
+  private chip(s: GroupStep) {
+    const n = this.byId().get(s.id);
+    const name = refName(this.repos(), s.id);
+    const id = name.slice(name.indexOf(':') + 1);
+    return {
+      area: n && AREA_COLOR_TOKEN[workGraphAreaStyle(n.area, this.areas()).colorSlot],
+      mark: this.repos().find((r) => r.id === n?.repo)?.emoji,
+      project: name.slice(0, name.length - id.length),
+      text: `${id}${s.hours === null ? '' : ` · ${s.hours} h`}${this.moved(s.id)}`,
+    };
+  }
+  private runsOn(g: Extract<SlotGroup, { kind: 'night' }>): string[] {
+    const runner = this.store.saved().nights?.find((n) => n.queue === g.queue)?.runner;
+    return [...(runner ? [runner] : []), ...(g.model === 'default' ? [] : [g.model])];
+  }
+  private checks(g: Extract<SlotGroup, { kind: 'session' }>): string[] {
+    const n = checksDone(g, this.nodes(), this.store.saved());
+    return n ? [this.count(this.t().rpChecksDone, n)] : [];
+  }
+  private count(words: string, n: number): string {
+    return words.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n));
   }
   protected readonly plannedSlots = computed(() => this.shown().map((g) => this.slotView(g, true)));
   protected readonly daySlots = computed(() => this.dayGroups().map((g) => this.slotView(g, false)));
-  protected readonly slotCount = computed(() => {
-    const n = this.shown().length;
-    return n === 1 ? this.t().rpSlotsOne : this.t().rpSlots.replace('{n}', String(n));
-  });
+  protected readonly slotCount = computed(() => this.count(this.t().rpSlots, this.shown().length));
   /** F-181-T38: a step dropped on a slot card is kept in that slot, as on the calendar. */
   protected dropOn(e: DragEvent, v: { id: string; day: string }): void {
     const stepId = e.dataTransfer?.getData('text/plain');
