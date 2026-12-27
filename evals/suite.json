@@ -354,6 +354,7 @@
         "test/doctor-run.browser.mjs",
         "test/database-window.browser.mjs",
         "test/files-window.browser.mjs",
+        "test/window-buttons.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/push-opened-app.browser.mjs",

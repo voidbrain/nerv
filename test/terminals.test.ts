@@ -760,6 +760,27 @@ test('F-174-T18: the Database window keeps its place and the database that was o
     assert.equal(await put(odd), 400, JSON.stringify(odd));
 });
 
+test('F-174-T31: minimized, maximized and the folder of a Files window come back with the layout', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = {
+    id: '00000000-0000-4000-8000-000000000011',
+    folder: 'project:relay',
+    show: 'files',
+    path: 'src',
+    ...at,
+  };
+  const windows = [
+    { ...files, state: 'minimized' },
+    { ...LEFT, state: 'maximized' },
+  ];
+  const put = async (...sent: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows: sent })).status;
+  assert.equal(await put(...windows), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows);
+  assert.equal(await put({ ...LEFT, state: 'gone' }), 400);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows, 'a refused one changes nothing');
+});
+
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
   const b = await base(t);
   const bad: unknown[] = [
