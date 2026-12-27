@@ -15,9 +15,19 @@
   ],
   "resources": [
     "web/src/**",
-    "test/**",
     "docs/STYLE-GUIDE.md",
-    "docs/design/ui-families.md"
+    "docs/design/ui-families.md",
+    "docs/work/tasks/F-178-T08.json",
+    "test/panel-shell.browser.mjs",
+    "test/coding-page.browser.mjs",
+    "test/eva-columns.browser.mjs",
+    "test/eva-old-look.browser.mjs",
+    "test/job-page.browser.mjs",
+    "test/workshop-header.browser.mjs",
+    "test/workshop-river-mock.browser.mjs",
+    "test/workshop-river-tabs.browser.mjs",
+    "test/workshop-summary-result.browser.mjs",
+    "test/workshop-top.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
