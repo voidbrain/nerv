@@ -199,8 +199,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await dragOverRow('relay', [noteV1]);
         await until(`${hintText} === ${JSON.stringify(words.readOnlyRelay)}`, 10000);
         assert.equal(await evaluate(`${named('relay')}.getAttribute('data-drop-target')`), 'readonly');
+        // The browser itself gives no drop where the page allows none.
+        const uploads = `performance.getEntriesByType('resource').filter((e) => e.name.endsWith('files/upload')).length`;
+        const before = await evaluate(uploads);
         await dropOnRow('relay', [noteV1]);
-        await until(`${noteText} === ${JSON.stringify(words.readOnlyRelay)}`, 10000);
+        await new Promise((done) => setTimeout(done, 500));
+        assert.equal(await evaluate(uploads), before, 'nothing is sent');
         assert.equal(existsSync(join(relay, 'note.txt')), false);
 
         // Existing name asks before replacing; Keep keeps old bytes, Replace overwrites with new bytes.
@@ -212,12 +216,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // Axe and contrast while the replace question is open.
         await evaluate(AXE_SOURCE);
-        const onTop = `${rows}.every((r) => {
-          const b = r.querySelector('.bx-ft-name').getBoundingClientRect();
-          return r.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
-        })`;
-        assert.equal(await evaluate(onTop), true, 'nothing lies over the tree');
-        const floating = { 'bx-file-tree': 'its window floats over the page: checked above, and measured below' };
+        // The window floats over the page, where axe cannot decide on a colour: nothing lies over its texts, which are
+        // then measured.
+        const covered = `[...document.querySelectorAll('nerv-files-window :is(.bx-ft-name, .note:not(:empty), button)')]
+          .filter((e) => {
+            const b = e.getBoundingClientRect();
+            const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            return !top || !(e.contains(top) || top.contains(e));
+          }).map((e) => e.textContent.trim())`;
+        assert.deepEqual(await evaluate(covered), [], 'nothing lies over the window');
+        const floating = { 'nerv-files-window': 'checked above, and measured below' };
         assert.deepEqual(await evaluate(axeRun('nerv-files-window', floating)), { violations: [], undecided: [] });
         assert.deepEqual(await evaluate(textContrast('nerv-files-window')), []);
 
