@@ -286,6 +286,62 @@ describe(
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
     });
 
+    it('B-493-T10: a program that launchd started itself is not named, an orphan is', async () => {
+      const EXTENSION = 5_000_005;
+      const now = () => new Date().toUTCString().slice(5, 25);
+      // The second question to `ps` is for the program's file.
+      const m = machine(
+        [[AGENT, 1, AGENT, EARLY]],
+        `case "$*" in *comm*) echo '${STARTED} /bin/sh'; echo '${EXTENSION} /System/An Invented.appex/Contents/MacOS/Invented'; exit;; esac`,
+      );
+      const launchctl = join(dirs.at(-1)!, 'launchctl');
+      const list = `PID\tStatus\tLabel\n-\t0\tcom.example.idle\n${FOREIGN}\t0\tcom.example.search-worker\n`;
+      writeFileSync(launchctl, `#!/bin/sh\nprintf '${list}'\n`, { mode: 0o755 });
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        endedAt = Date.now();
+        m.table([STARTED, FOREIGN, EXTENSION].map((pid): Row => [pid, 1, pid, now()]));
+      });
+      const end = await endAgent(m.child, 300, m.ps, () => endedAt, undefined, launchctl);
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-493-T10: with a launchctl that fails, every program that can be meant is named', async () => {
+      const now = () => new Date().toUTCString().slice(5, 25);
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        endedAt = Date.now();
+        m.table([[STARTED, 1, STARTED, now()]]);
+      });
+      const end = await endAgent(m.child, 300, m.ps, () => endedAt, undefined, '/nonexistent/launchctl');
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+    });
+
+    it(
+      "B-493-T10: on macOS a new program of NERV's own parent is not named: only launchd takes in orphans",
+      { skip: process.platform !== 'darwin' },
+      async () => {
+        const now = () => new Date().toUTCString().slice(5, 25);
+        const nerv: Row[] = [
+          [process.pid, process.ppid, process.pid, EARLY],
+          [process.ppid, 1, process.ppid, EARLY],
+        ];
+        const m = machine([[AGENT, 1, AGENT, EARLY], ...nerv]);
+        let endedAt: number | undefined;
+        m.onFirstSignal(() => {
+          m.agent.exitCode = 0;
+          endedAt = Date.now();
+          m.table([[FOREIGN, process.ppid, FOREIGN, now()], ...nerv]);
+        });
+        const end = await endAgent(m.child, 300, m.ps, () => endedAt);
+        assert.deepEqual(end, { left: [], maybe: [], known: true });
+      },
+    );
+
     it('an agent that never started is not signalled', async () => {
       const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);

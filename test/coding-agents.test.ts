@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -631,6 +631,46 @@ setTimeout(() => {}, 12000);
       stop.abort();
       await assert.rejects(p, /cancelled/);
       assert.ok(Date.now() - from < 6000, 'not when that program ends');
+    },
+  );
+
+  it(
+    "B-493-T10: another program's orphan that came as the agent ended is not said to be the agent's, nor ended",
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-other-'));
+      dirs.push(dir);
+      const [bin, psPath, over] = [join(dir, 'agent'), join(dir, 'ps'), join(dir, 'over')];
+      // It ends by itself after 20 s. In the table it comes with the agent's end, its own parent gone.
+      const other = spawn('/bin/sleep', ['20'], { detached: true, stdio: 'ignore' });
+      const pid = other.pid!;
+      writeFileSync(bin, `#!/bin/sh\ntrap ": > '${over}'; exit" TERM\n: > up\nwhile :; do sleep 0.1; done\n`, {
+        mode: 0o755,
+      });
+      writeFileSync(
+        psPath,
+        `#!/bin/sh\n[ -e '${over}' ] && row='s/^( *${pid} +)[0-9]+/\\11/' || row='/^ *${pid} /d'\n/bin/ps "$@" | sed -E "$row"\n`,
+        { mode: 0o755 },
+      );
+      try {
+        const stop = new AbortController();
+        const options = { bin, psPath, timeoutMs: 60_000, stopGraceMs: 2000 };
+        const p = createAgentRunner('claude', options)(dir, 'p', stop.signal);
+        while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+        stop.abort();
+        const said = await p.then(
+          () => assert.fail('it was stopped'),
+          (e: Error) => e.message,
+        );
+        assert.match(
+          said,
+          new RegExp(`NERV cannot tell whether it or another program started what may still run: pid .*\\b${pid}\\b`),
+        );
+        assert.doesNotMatch(said, /something it started may still run/);
+        assert.equal(other.exitCode ?? other.signalCode, null, 'still running');
+      } finally {
+        other.kill('SIGKILL');
+      }
     },
   );
 
