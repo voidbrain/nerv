@@ -11,7 +11,8 @@
     "One note for the coordinator session, which lists its agents' work; an agent saves, commits and reports to it instead of keeping a note of its own",
     "The note stays on this machine in NERV's own data, never in Git, and is checked for secrets; Codex or Antigravity can go on from it without the first session's transcript",
     "Recording a pause gives the time for its wake-up, three minutes after the reset; it is refused while an agent in the note has not stopped. The note lists every worktree with its branch, head and agent, and the coordinator's own folder",
-    "2026-12-27, Implemented on coding/f-272-t03-08e90717: src/session-pause.ts, session-limit pause, tests in test/session-pause.test.ts. Coordinator-side use (the agents listing its work, writing the note) stays with the session that calls the command."
+    "2026-12-27, Implemented on coding/f-272-t03-08e90717: src/session-pause.ts, session-limit pause, tests in test/session-pause.test.ts. Coordinator-side use (the agents listing its work, writing the note) stays with the session that calls the command.",
+    "2026-12-27, review for the fourth group: the test of the note's file mode asked Windows for POSIX modes, which it does not keep; it is asked on macOS and Linux only, as in the other tests. The note is checked with NERV's own list of secrets (redactValue) in place of a second, shorter one"
   ],
   "dependsOn": [
     "F-272-T02"
@@ -35,16 +36,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2850,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2858,
+      "note": "recorded"
     }
   ],
   "areas": [

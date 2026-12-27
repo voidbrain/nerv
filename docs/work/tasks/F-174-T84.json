@@ -38,6 +38,10 @@
     {
       "pr": 2854,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2858,
+      "note": "recorded"
     }
   ],
   "ownerLink": "docs/decisions/web-terminals.md"

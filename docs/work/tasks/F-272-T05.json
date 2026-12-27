@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Failing tests first: one message per subscription and week, also across a restart, with the share, the reset day and what happens at 90%; English and Italian; at the level of an ordinary notice (F-249), not an alarm",
-    "A week that renews and fills again is told again; an unknown reading tells nothing"
+    "A week that renews and fills again is told again; an unknown reading tells nothing",
+    "2026-12-27, review for the fourth group: test/queue-supervisor.test.ts expected one message for a week at 95%, and this step asks for a second, so its count changed on purpose; it now also tests the join with the supervisor. The words said that a card asks at 90%, which F-272-T06 builds and F-272-T11 makes the queues hold: they now say what 90% does today. Two readings of a reset at midnight are one week"
   ],
   "dependsOn": [
     "F-272-T02"
@@ -39,6 +40,10 @@
     {
       "pr": 2852,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2858,
+      "note": "recorded"
     }
   ],
   "areas": [

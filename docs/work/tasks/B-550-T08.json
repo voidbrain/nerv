@@ -4,10 +4,11 @@
   "parent": "B-550",
   "title": "Job texts stored before B-550-T03 are shown with their secrets hidden",
   "goal": "A secret in an old job's receipt or notice is not shown anywhere",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-23 while building F-216-T06: texts stored before B-550-T03 keep what they hold. They can be read in `nerv eva jobs`, the inbox (page and Telegram), a queue's reasons, and in the copies of the database (snapshots, the standby base). Read in the code, invented data only; the owner's database was not looked at",
-    "A failing test first, invented values: an old receipt, notice and queue reason with a secret are read through each of these places and show it hidden. The stored data stays as it is"
+    "A failing test first, invented values: an old receipt, notice and queue reason with a secret are read through each of these places and show it hidden. The stored data stays as it is",
+    "2026-12-27, implemented, test committed failing first (test/stored-job-secrets.test.ts): old receipts, inbox messages, notices, queue reasons, notes and briefs go through redactOutput when they are read, for the page, Telegram, push and `nerv eva jobs`; the stored data stays as it is, so a copy of the database still holds them and hides them when NERV reads it. Invented data; the owner's database was not looked at"
   ],
   "dependsOn": [
     "B-550-T03"
@@ -30,13 +31,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 2858,
+      "note": "recorded"
+    }
   ]
 }

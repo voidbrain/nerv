@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 0.25
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -54,6 +54,10 @@
     {
       "pr": 2853,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2858,
+      "note": "recorded"
     }
   ],
   "areas": [
