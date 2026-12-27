@@ -82,11 +82,15 @@ export async function stillSeen(
 }
 
 /** F-250-T03: a page of what was said with Misato, before `before`; the newest page also says what she still sees. */
-export async function olderMessages(nervous: Nervous, conversation: string, before?: number): Promise<SaidPage> {
-  const page = (await nervous.call('misato.older', before ? { before } : {})) as ReturnType<typeof saidBefore>;
+export async function olderMessages(
+  host: { nervous: Nervous; chatHistory(conversation: string): ReturnType<typeof stillSeen> },
+  conversation: string,
+  before?: number,
+): Promise<SaidPage> {
+  const page = (await host.nervous.call('misato.older', before ? { before } : {})) as ReturnType<typeof saidBefore>;
   return {
     events: page.events.map(({ conversation: of, ...e }) => ({ ...e, channel: saidIn(of, conversation) })),
     next: page.next,
-    ...(before ? {} : { remembers: (await stillSeen(nervous, conversation)).flatMap((e) => e.sortieId ?? []) }),
+    ...(before ? {} : { remembers: (await host.chatHistory(conversation)).flatMap((e) => e.sortieId ?? []) }),
   };
 }
