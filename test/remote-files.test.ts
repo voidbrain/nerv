@@ -1,5 +1,6 @@
 /** F-174-T26: the folders and files of a saved host over SFTP, read-only, with a stand-in `sftp`. Invented names only. */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -168,6 +169,38 @@ test('F-174-T26: what is closed on this Mac is closed there, and no path can car
   await assert.rejects(b.read('gone.txt'), refused('gone'));
   await assert.rejects(b.list('', 'ssh:Nobody'), refused('gone'));
   await assert.rejects(b.list('', 'ssh:lab.invalid'), refused('gone'), 'by its label alone');
+});
+
+test('F-174-T26: in a folder whose listing is not plain no file is read, and the words say so', script, async (t) => {
+  const { there, read } = lab(t);
+  const odd = refused('listing' as FilesRefused['code']);
+  there.put('.closed', 'closed\n');
+  symlinkSync(join(there.home, '.closed'), join(there.home, 'plain.txt'));
+  there.put('other.txt');
+  // One name over two lines, whose second one reads as a row of its own.
+  const row = 'a\n-rw-r--r-- 1 0 0 5 Jan  1 2026 ';
+  there.put(`${row}plain.txt`);
+  await assert.rejects(read('plain.txt'), odd);
+  await assert.rejects(read('other.txt'), odd);
+  rmSync(join(there.home, `${row}plain.txt`));
+  assert.equal(((await read('other.txt')) as { text: string }).text, 'invented\n');
+  // The same for a disk there that does not tell capitals apart.
+  there.put(`${row}PLAIN.txt`);
+  await assert.rejects(read('PLAIN.txt'), odd);
+  rmSync(join(there.home, `${row}PLAIN.txt`));
+  // A name that looks like the end of the listing, with the link after it.
+  const end = `${row}plain.txt\nsftp> pwd\nRemote working directory: `;
+  there.put(end);
+  await assert.rejects(read('plain.txt'), odd);
+  rmSync(join(there.home, end));
+  for (const name of ['a\nb', 'a\rb', 'a\nRemote working directory: ', 'a\nsftp> pwd']) {
+    there.put(name);
+    await assert.rejects(read('other.txt'), odd, JSON.stringify(name));
+    rmSync(join(there.home, name));
+  }
+  // What is neither a file, a folder nor a link is a plain row too.
+  execFileSync('mkfifo', [join(there.home, 'pipe')]);
+  assert.equal(((await read('other.txt')) as { text: string }).text, 'invented\n');
 });
 
 test('F-174-T26: names with quotes, stars, spaces and a dash in front open as they are', script, async (t) => {
