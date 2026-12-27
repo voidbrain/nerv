@@ -196,7 +196,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${empty}.includes(${JSON.stringify(WORDS[language].none)})`, 30000);
           listFails = true;
           await signIn(page, '/full');
-          await until(`!!document.querySelector('nerv-running-agents[lines] nerv-panel')`, 30000);
+          await until(`!!document.querySelector('nerv-running-agents[lines] .nerv-panel')`, 30000);
           await new Promise((done) => setTimeout(done, 1000));
           assert.equal(await evaluate(empty), '', 'a failed list never reads as no job running');
           assert.equal(
