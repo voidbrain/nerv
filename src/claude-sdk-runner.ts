@@ -545,7 +545,11 @@ export function createClaudeSdkRunner(
         onMessage?.(message);
         if (message.type === 'assistant')
           for (const block of message.message.content)
-            if (block.type === 'text') onOutput?.(hide(split.next(block.text)) + '\n');
+            if (block.type === 'text') {
+              // Read with or without a listener: the end result repeats the last message (F-216-T22).
+              const shown = split.next(block.text);
+              onOutput?.(hide(shown) + '\n');
+            }
         if (message.type === 'result') result = message;
       }
       if (stopped) throw new Error(stopped);
@@ -573,7 +577,7 @@ export function createClaudeSdkRunner(
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
-      return { testPassed: !result.is_error, testSummary: tail(hide(text)), tokens, costUsd };
+      return { testPassed: !result.is_error, testSummary: tail(hide(split.final(text))), tokens, costUsd };
     } catch (err) {
       // B-383: what the proxy counted travels with the failure, so the job's detail shows it.
       const { note, ...spend } = await endWithoutResult();
