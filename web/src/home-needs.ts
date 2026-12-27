@@ -27,14 +27,22 @@ import { SteadyCards } from './steady-cards.ts';
               <b>{{ ask.title }}</b>
               <bx-badge tone="warn">{{ c.approveOnlyIn ?? t().hmYourYes }}</bx-badge>
             </p>
-            <dl class="fields">
-              @for (f of ask.fields; track $index) {
-                @if (f.name) {
-                  <dt>{{ f.name }}:</dt>
+            <!-- The named fields come first; one without a name is text: a list may not hold a value alone (B-625). -->
+            @if (ask.fields[0]?.name) {
+              <dl class="fields">
+                @for (f of ask.fields; track $index) {
+                  @if (f.name) {
+                    <dt>{{ f.name }}:</dt>
+                    <dd class="detail">{{ f.value }}</dd>
+                  }
                 }
-                <dd class="detail" [class.alone]="!f.name">{{ f.value }}</dd>
+              </dl>
+            }
+            @for (f of ask.fields; track $index) {
+              @if (!f.name) {
+                <p class="detail">{{ f.value }}</p>
               }
-            </dl>
+            }
             @if (c.fix) {
               <p class="acts">
                 {{ t().ndFix }} <strong>{{ c.fix }}</strong>
@@ -155,9 +163,6 @@ import { SteadyCards } from './steady-cards.ts';
     }
     .fields dd {
       margin: 0;
-    }
-    .fields .alone {
-      grid-column: 1 / -1;
     }
     .undo {
       color: var(--warn);

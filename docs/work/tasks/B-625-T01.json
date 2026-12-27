@@ -4,9 +4,10 @@
   "parent": "B-625",
   "title": "A nameless field on Home is plain text, not a list",
   "goal": "A nameless field on Home is plain text, not a list",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "Such a card shows its value as plain text, looking as before; named fields stay a definition list; axe is clean with both kinds of card"
+    "Such a card shows its value as plain text, looking as before; named fields stay a definition list; axe is clean with both kinds of card",
+    "2026-12-27, implemented, the failing test first (test/home-page.browser.mjs, B-625): the named fields stay a definition list, a field without a name is a text line of the same size; axe is clean with both cards"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,13 +26,17 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2834
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
