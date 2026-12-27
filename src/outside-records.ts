@@ -17,7 +17,7 @@ export function requestsBetween(db: DatabaseSync, since: string, until: string, 
 export function summarized(db: DatabaseSync, id: string): { until?: string; requests: string[] } | undefined {
   const e = db.prepare('SELECT since,until,exchanges,requests FROM episodes WHERE id=?').get(id) as
     { since: string; until: string; exchanges: number; requests: string | null } | undefined;
-  // F-137-T03 deletes old summaries, never a fact: what is neither was a summary, and nobody can say of what.
+  // Until B-585-T07 the prune deleted old summaries, never a fact: what is neither was one, and nobody can say of what.
   if (!e) return db.prepare('SELECT 1 FROM facts WHERE id=?').get(id) ? undefined : { requests: [''] };
   const requests = e.requests
     ? (JSON.parse(e.requests) as string[])

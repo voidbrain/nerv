@@ -10,6 +10,9 @@
  */
 export const OWN_DATA = /^(memory:|own:|mcp:fleet\.print$|(tool|kaji:[^:]+):(reminders\.list|memory\.recall)$)/;
 
+/** What stands where the nightly prune (src/retention.ts) took a text out. */
+export const GONE = '…';
+
 /** Any mark that reads as a double or an angle quote, straight or curly, and the single ones beside them. */
 const QUOTES = /["\p{Pi}\p{Pf}\u201a\u201e\u2033\u2036\u275b-\u275e\u3003\u301d-\u301f\uff02]/gu;
 /** Text as one line, `max` characters: no control, direction or line characters. */
@@ -53,15 +56,20 @@ export const namedSummary = (until: string | undefined, sources: readonly string
 export function namedSources(value: unknown): string[] {
   const result = value as Record<string, unknown> | null | undefined;
   const page = (result?.after ?? result?.before) as { url?: unknown } | undefined;
+  if (page?.url === GONE) return ['a page whose address is no longer kept'];
   if (typeof page?.url === 'string') return [`page "${oneLine(page.url.split(/[?#]/)[0]!)}"`];
   // Saved FPV notes cite a page or a manual: an answer that cites one holds text from there.
-  if (Array.isArray(result?.citations)) return result.citations.map((c) => `saved FPV notes "${oneLine(String(c))}"`);
+  if (Array.isArray(result?.citations))
+    return result.citations.map((c) =>
+      c === GONE ? 'saved FPV notes whose source is no longer kept' : `saved FPV notes "${oneLine(String(c))}"`,
+    );
   const mails = (Array.isArray(result?.messages) ? result.messages : [result]) as (Record<string, unknown> | null)[];
-  return mails.flatMap((m) =>
-    typeof m?.subject === 'string' && typeof m.from === 'string'
+  return mails.flatMap((m) => {
+    if (m?.subject === GONE && m.from === GONE) return ['a mail whose words are no longer kept'];
+    return typeof m?.subject === 'string' && typeof m.from === 'string'
       ? [`mail "${oneLine(m.subject)}" from "${oneLine(m.from)}"`]
-      : [],
-  );
+      : [];
+  });
 }
 
 /** The saved documents whose text a tool's result holds; undefined for a tool that returns none. */
