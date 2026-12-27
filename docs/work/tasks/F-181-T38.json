@@ -54,6 +54,10 @@
     {
       "pr": 2343,
       "note": "closing sweep 2026-12-21: kept, chips, slot card words, Italian view words"
+    },
+    {
+      "pr": 2918,
+      "note": "joined"
     }
   ],
   "areas": [

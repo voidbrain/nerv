@@ -51,7 +51,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2918,
+      "note": "built"
+    }
+  ],
   "areas": [
     "security"
   ]
