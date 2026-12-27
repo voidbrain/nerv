@@ -87,7 +87,9 @@ describe('B-441-T01 queue health', () => {
       assert.equal(h!.wait, 'paused');
       assert.equal(h!.action, null);
     }
-    const job = [status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01' } })];
+    const job = [
+      status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01', jobId: 'j', runner: 'claude' } }),
+    ];
     const busy = trackIdle(new Map([[1, T0.toISOString()]]), job, 1, at(30));
     assert.equal(queueHealth(job, busy, at(30), 'en')[0]!.state, 'working');
     // The first pass of a queue that should work: no since recorded yet, no job: not working.

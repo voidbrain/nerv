@@ -1,8 +1,13 @@
 import { Component, DestroyRef, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BxButton } from '@voidbrain/bricks/components';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import { controlRows } from '../../src/queue-rows.ts';
 import { agentLabel, runningAgents } from '../../src/running-agents.ts';
+import { AgentsPanel } from './agents-panel.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { QueueHealthReading } from './queue-health.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
 
@@ -12,13 +17,14 @@ const EVERY_MS = 30_000;
 /**
  * F-170-T07 (owner 2026-12-05: "planned agents status bar? just in code page or in workshop too?", "yes"): on the
  * header line of every page, next to the usage rings, the running agents, project and step each ("● 2 agents: NERV
- * F-164-T53 · Harness F-119-T12"); a click opens the coding jobs on /coding (F-174-T11); nothing shows when none runs.
+ * F-164-T53 · Harness F-119-T12"); a press opens the agents panel (F-174-T07), and a stuck queue marks it. With none running it
+ * reads "Agents", the way to the queues, or shows nothing where NERV has none.
  * With `lines`, the Dashboard's Coding panel (F-174-T11, web-terminals.md section 1): one line per running job
  * (project and step, agent, state), each a link to /coding, where the job list and the job view are.
  */
 @Component({
   selector: 'nerv-running-agents',
-  imports: [RouterLink, Panel],
+  imports: [AgentsPanel, BxButton, RouterLink, Panel],
   template: `
     @if (lines()) {
       <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-lines">
@@ -40,20 +46,38 @@ const EVERY_MS = 30_000;
           }
         </ul>
       </nerv-panel>
-    } @else if (agents().length) {
-      <p class="agents" data-testid="running-agents">
-        <a routerLink="/coding" [title]="t().raOpen"
-          ><span class="dot" aria-hidden="true">●</span> {{ text() }}</a
-        >
-      </p>
+    } @else if (agents().length || store.controlsRead()) {
+      <div class="agents" data-testid="running-agents">
+        <bx-button variant="ghost" size="sm" [expanded]="open()" (pressed)="open.set(!open())">
+          @if (agents().length) {
+            <span><span class="dot" aria-hidden="true">●</span> {{ text() }}</span>
+          } @else {
+            {{ t().raNone }}
+          }
+          @if (stuck(); as words) {
+            <span class="stuck"><span aria-hidden="true">⚠</span> {{ words }}</span>
+          }
+        </bx-button>
+        <nerv-agents-panel [(open)]="open" [jobs]="jobs()" />
+      </div>
     }
   `,
   styles: `
     .agents {
-      margin: 0;
       font-size: 12px;
       min-width: 0;
       overflow-wrap: anywhere;
+      --bx-text: var(--bar-fg, var(--text));
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+    }
+    /* On its own ground, so it reads on Eva's band too. */
+    .stuck {
+      padding: 0 6px;
+      border-radius: 4px;
+      background: var(--panel);
+      color: var(--danger);
+      white-space: nowrap;
     }
     a {
       color: var(--text);
@@ -88,11 +112,20 @@ export class RunningAgents {
   protected readonly t = inject(Language).t;
   /** F-174-T11: the Dashboard's panel, one line per running job, instead of the header strip. */
   readonly lines = input(false, { transform: booleanAttribute });
-  private readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  protected readonly store = inject(ForecastStore);
+  private readonly reading = inject(QueueHealthReading);
+  protected readonly open = signal(false);
+  protected readonly jobs = signal<readonly CodingJobSummary[]>([]);
   /** The last read of the job list succeeded. */
   protected readonly loaded = signal(false);
   protected readonly agents = computed(() => runningAgents(this.jobs()));
   protected readonly label = agentLabel;
+  /** "1 queue stuck"; nothing when none is, or when that was not read. */
+  protected readonly stuck = computed(() => {
+    const rows = controlRows(this.store.saved(), this.store.controls(), this.reading.health());
+    const n = rows.filter((r) => r.state === 'stuck').length;
+    return n && (n === 1 ? this.t().raStuckOne : this.t().raStuckMany).replace('{n}', String(n));
+  });
   protected readonly text = computed(() => {
     const a = this.agents();
     const count = (a.length === 1 ? this.t().raOne : this.t().raMany).replace('{n}', String(a.length));

@@ -49,6 +49,8 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
+import { LastLines } from './last-lines.ts';
+import { queueAgents } from './queue-agents.ts';
 import { parseQueueSetting, queueTerms } from './queue-setting.ts';
 import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
@@ -192,6 +194,8 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
+  /** F-174-T07: what each queue's agent said last. */
+  const lastLines = new LastLines(store);
   // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
   const feed = store.dashboardRevision
     ? new DashboardFeed(
@@ -1202,6 +1206,28 @@ export function makeServer(
           return;
         }
         reply(200, { queues: store.queueHealth() });
+      } else if (req.method === 'GET' && path === '/api/queues/agents') {
+        // F-174-T07: each queue's runner, model, step and last words, for the agents panel while it is open.
+        if (url.search) throw new Error('Unknown queue agents query.');
+        if (!store.queueHealth) {
+          reply(404, { error: 'Queue health unavailable.' });
+          return;
+        }
+        const now = new Date(options.clock ? options.clock() : Date.now());
+        const settings = store.forecastSettings?.().get() ?? {};
+        const nights = store.queues?.().nightPlans() ?? [];
+        const home = (store as { home?: string }).home;
+        const config = home ? readConfig(home) : undefined;
+        const agents = queueAgents(
+          store.queueHealth(),
+          (await store.codingJobList?.()) ?? [],
+          (queue) =>
+            nights.find((n) => n.queue === queue) ??
+            queueTerms(settings, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model),
+        );
+        lastLines.keep(agents.flatMap((a) => (a.jobId ? [a.jobId] : [])));
+        const line = async (jobId: string | null) => (jobId ? await lastLines.of(jobId) : null);
+        reply(200, { agents: await Promise.all(agents.map(async (a) => ({ ...a, line: await line(a.jobId) }))) });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');

@@ -1,6 +1,6 @@
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
-import { Service, inject, signal } from '@angular/core';
+import { Service, inject, linkedSignal, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
 import {
@@ -19,10 +19,11 @@ import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
-import { controlAfter, type QueueControlAction, type QueueControlState } from '../../src/queue-runs.ts';
+import { MAX_QUEUES, controlAfter, type QueueControlAction, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
 const LEGACY_KEY = 'nerv.workshop.forecast';
@@ -44,8 +45,6 @@ interface StoredQueueBatch extends HeldBatchInput {
 
 /** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
 const CONTROL_LIMIT_MS = 10_000;
-
-/** B-545: the control a queue holds after each action. */
 
 function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
   const next = new Map(map);
@@ -79,8 +78,15 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
-  /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
-  readonly usage = signal<readonly UsageProvider[]>([]);
+  /**
+   * F-170-T25: each provider's allowance windows, from the header's one reading (GET /api/usage): none until read or
+   * with no snapshot; a read that fails keeps the last ones, and one that says the same changes nothing.
+   */
+  readonly usage = linkedSignal<UsageView | null, readonly UsageProvider[]>({
+    source: inject(UsageReading).view,
+    computation: (view, last) => (view?.state === 'ready' ? view.providers : (last?.value ?? [])),
+    equal: sameValue,
+  }).asReadonly();
   /**
    * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
    * sets them when it reads the job list. None: every landed step counts for Claude.
@@ -97,6 +103,9 @@ export class ForecastStore {
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
   readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
   readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
+  /** F-221-T03: Pause all or Resume all on its way, and the last one that did not happen. */
+  readonly pendingAll = signal<'pause' | 'resume' | null>(null);
+  readonly failedAll = signal<{ action: 'pause' | 'resume'; answered: boolean } | null>(null);
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
   /** F-268-T03: the API credit's limits the service holds jobs to; null until read. */
@@ -134,15 +143,6 @@ export class ForecastStore {
     void this.loadNights();
     void this.readControls();
     void this.readBatches();
-    void this.session
-      .request('usage')
-      .then((r) => {
-        const v = r as UsageView;
-        if (v.state === 'ready') this.usage.set(v.providers);
-      })
-      .catch(() => {
-        /* not read: every provider's allowance is unknown and nothing caps the forecast */
-      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       this.served = stored;
@@ -351,17 +351,35 @@ export class ForecastStore {
     return mine;
   }
 
+  /** F-221-T03: Pause or Resume every queue in one change, after the changes on their way and before the next ones. */
+  controlAll(action: 'pause' | 'resume'): Promise<void> {
+    this.failedAll.set(null);
+    this.pendingAll.set(action);
+    const queues = Array.from({ length: MAX_QUEUES }, (_, i) => i + 1);
+    const mine: Promise<void> = Promise.all(queues.map((q) => this.asked.get(q)))
+      .then(() => this.sendControl('all', action))
+      .then((outcome) => {
+        for (const q of queues) if (this.asked.get(q) === mine) this.asked.delete(q);
+        this.failedAll.set(outcome === 'done' ? null : { action, answered: outcome === 'refused' });
+        this.pendingAll.set(null);
+        void this.readControls();
+      });
+    for (const q of queues) this.asked.set(q, mine);
+    return mine;
+  }
+
   /** B-545: whether the service took the change, refused it or said nothing in time. */
-  private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
-    const want = controlAfter(queue, action);
+  private async sendControl(queue: number | 'all', action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
+    const want = queue === 'all' ? null : controlAfter(queue, action);
     this.controlChanges++;
     try {
-      await this.session.request('queues/controls', {
+      const answer = await this.session.request('queues/controls', {
         method: 'POST',
         body: JSON.stringify({ queue, action }),
         signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
       });
-      this.controls.update((all) => [...all.filter((c) => c.queue !== queue), ...(want ? [want] : [])]);
+      if (queue === 'all') this.controls.set((answer as { controls: QueueControlState[] }).controls);
+      else this.controls.update((all) => [...all.filter((c) => c.queue !== queue), ...(want ? [want] : [])]);
       return 'done';
     } catch (e) {
       return e instanceof RequestError && e.status ? 'refused' : 'silent';
