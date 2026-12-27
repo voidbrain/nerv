@@ -31,6 +31,10 @@ export interface StopAsked {
     </bx-dialog>
   `,
   styles: `
+    /* Its dialog opens over the page: closed, it takes no place, nor a gap, where it stands. */
+    :host {
+      position: absolute;
+    }
     p {
       margin: 0;
     }
