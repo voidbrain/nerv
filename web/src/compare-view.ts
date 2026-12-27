@@ -6,6 +6,7 @@ import { plainName, shownTexts, type ShownTexts } from '../../src/job-changes.ts
 import { projectName } from '../../src/running-agents.ts';
 import type { CompareSides, CompareWay, FileComparison, VersionComparison } from '../../src/version-compare.ts';
 import { ChangedFileLine } from './changed-file.ts';
+import { CompareOpener } from './compare-opener.ts';
 import { FileView } from './file-view.ts';
 import { Language } from './language.ts';
 import { readProjectIcon } from './project-icon.ts';
@@ -330,6 +331,7 @@ export class CompareView {
     return new Intl.NumberFormat(this.lang()).format(n);
   }
 
+  private readonly opener = inject(CompareOpener);
   private async readProjects(): Promise<void> {
     this.failed.set(null);
     this.reading.set('sides');
@@ -337,6 +339,9 @@ export class CompareView {
       const { projects } = (await this.session.request('coding/compare/projects')) as { projects: string[] };
       this.projects.set(projects);
       const kept = localStorage.getItem(PROJECT_KEY);
+      const start = this.opener.start();
+      const here = projects.find((id) => start === id || start.startsWith(`${id}/`));
+      if (here) return this.choose(here, start === here ? 'checkout' : `worktree:${start.slice(here.length + 1)}`);
       const first = projects.find((id) => id === kept) ?? projects[0];
       if (first) return this.choose(first);
     } catch {
@@ -345,18 +350,19 @@ export class CompareView {
     this.reading.set('');
   }
 
-  protected choose(project: string): void {
+  /** `to` is the version to begin with, when the project has it. */
+  protected choose(project: string, to = ''): void {
     this.project.set(project);
     localStorage.setItem(PROJECT_KEY, project);
     this.sides.set(null);
     this.asking.set(null);
     this.icon.set('');
     void readProjectIcon(this.session, project).then((icon) => project === this.project() && this.icon.set(icon));
-    void this.readSides(true);
+    void this.readSides(true, to);
   }
 
   /** The versions to choose from; `anew` also chooses the first two. */
-  protected async readSides(anew: boolean): Promise<void> {
+  protected async readSides(anew: boolean, wanted = ''): Promise<void> {
     const project = this.project();
     this.clear();
     this.reading.set('sides');
@@ -368,7 +374,8 @@ export class CompareView {
       if (anew) {
         const { from, to } = firstSides(sides);
         this.from.set(from);
-        this.to.set(to);
+        const has = wanted === 'checkout' || sides.worktrees.some((w) => wanted === `worktree:${w.name}`);
+        this.to.set(has ? wanted : to);
       }
       this.compare();
     } catch {

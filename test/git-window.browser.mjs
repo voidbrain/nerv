@@ -12,12 +12,13 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { recordGitEnd, recordGitStart } from '../src/git-ledger.ts';
 import { Terminals } from '../src/terminals.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, pickByTyping } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { gitProject, run } from './fixtures/git-project.ts';
 
 const WORDS = {
   en: {
+    main: 'relay · main checkout · read-only',
     primary: 'The main checkout stays as it is. To change something, make a worktree.',
     fresh: 'Not at the origin yet. Commits beyond main: 0',
     counts: (/** @type {number} */ push, /** @type {number} */ pull) => `Commits to push: ${push}, to pull: ${pull}`,
@@ -31,6 +32,7 @@ const WORDS = {
     keys: 'may hold a key',
   },
   it: {
+    main: 'relay · checkout principale · sola lettura',
     primary: 'Il checkout principale resta com’è. Per modificare qualcosa crea un worktree.',
     fresh: 'Non ancora su origin. Commit oltre main: 0',
     counts: (/** @type {number} */ push, /** @type {number} */ pull) =>
@@ -109,7 +111,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     try {
       // Chrome starts with the usual home: in an empty one it wakes its updater.
       if (usual) process.env.HOME = usual;
-      await browser(async ({ page, evaluate, until, errors }) => {
+      await browser(async (on) => {
+        const { page, evaluate, until, errors } = on;
         process.env.HOME = p.home;
         const picture = async (/** @type {string} */ name) => {
           if (!PICTURES) return;
@@ -131,13 +134,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${at(id)}?.querySelector('button:not(:disabled)')`, 15000);
           await evaluate(`${at(id)}.querySelector('button').click()`);
         };
-        const choose = async (/** @type {string} */ id, /** @type {string} */ value) => {
-          const select = `${at(id)}?.querySelector('select')`;
-          await until(`[...(${select}?.options ?? [])].some((o) => o.value === ${JSON.stringify(value)})`, 15000);
-          await evaluate(
-            `(() => { const s = ${select}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
-          );
-        };
         const key = async (
           /** @type {string} */ name,
           /** @type {number} */ code,
@@ -151,13 +147,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const files = `[...(${at('git-list')}?.querySelectorAll('.name') ?? [])].map((x) => x.textContent.trim())`;
 
         await until(`!!${at('tm-git')}`, 30000);
-        await choose('tm-folder', 'relay');
+        await pickByTyping(on, 'tm-folder', 'checkout', words.main);
         await press('tm-git');
         // The page takes NERV's language from the feed a moment after it draws.
         await says('git-why', words.primary);
         assert.equal(await evaluate(`${at('git-pull')}.querySelector('button').disabled`), true);
         assert.equal(await evaluate(`!!${at('git-commit')}`), false);
-        await choose('git-place', 'relay/lane');
+        await pickByTyping(on, 'git-place', 'lane', 'relay · lane');
         await says('git-counts', words.fresh);
         assert.deepEqual(await evaluate(titles), ['Git · relay · lane']);
         const long = 'src/a rather long name of a file that has to wrap on a phone.txt';
@@ -173,7 +169,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
           assert.fail(`Tab does not reach ${what}`);
         };
-        await evaluate(`${at('git-place')}.querySelector('select').focus()`);
+        await evaluate(`${at('git-place')}.querySelector('input').focus()`);
         await tabTo('a.txt');
         await key('Space', 32, ' ');
         await tabTo(long);
@@ -248,7 +244,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 1300));
         await page('Page.reload');
         await says('git-branch', 'fix/two');
-        await choose('git-place', 'relay/lane');
+        await pickByTyping(on, 'git-place', 'lane', 'relay · lane');
         await says('git-branch', 'fix/one');
         await size(390, 844);
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);

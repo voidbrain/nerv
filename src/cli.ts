@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { FinishedFolders, finishedFolders } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -894,8 +895,11 @@ try {
             projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
             denied: [home, installFolder(homedir())],
           });
+          const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
+          const finished = new FinishedFolders(() => finishedFolders(gitPlaces()));
           terminals = new Terminals({
             folders,
+            finished: () => finished.now(),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
@@ -955,7 +959,7 @@ try {
             },
             // F-174-T16: git in the projects and their worktrees; never in an install.
             git: {
-              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
+              folders: gitPlaces,
               record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
             },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.

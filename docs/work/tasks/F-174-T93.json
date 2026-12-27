@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-174-T93",
+  "parent": "F-174",
+  "title": "Database window: two small notes from the review of F-174-T82",
+  "goal": "The two notes of the review are taken up; the coordinator has their details",
+  "status": "planned",
+  "acceptance": [
+    "Coordinator 2026-12-27, with the approval of F-174-T82: two small points for a later change, in one step",
+    "Both notes are taken up, each with a failing test first, on invented databases"
+  ],
+  "dependsOn": [
+    "F-174-T82"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

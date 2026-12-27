@@ -318,6 +318,8 @@ export class Terminals {
   private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
     folders: () => TerminalFolder[];
+    /** F-174-T92: the worktrees whose work is over, which stand last in the page's lists. */
+    finished?: () => ReadonlySet<string>;
     record: {
       open(x: TerminalOpening): Promise<string>;
       close(x: TerminalEnd): Promise<void>;
@@ -420,6 +422,8 @@ export class Terminals {
   /** Waits for the terminals that just ended, so what they moved is in it. */
   async list(): Promise<TerminalList> {
     await Promise.all(this.closing);
+    const folders = this.deps.folders();
+    const done = this.deps.finished?.();
     return {
       off: this.off(),
       terminals: [...this.entries.values()]
@@ -455,11 +459,12 @@ export class Terminals {
             ...(otherProtocol && { otherProtocol }),
           }),
         ),
-      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
+      folders: folders.map(({ id, label, readOnly, repo }) => ({
         id,
         label,
         ...(readOnly && { readOnly }),
         ...(repo && { worktree: true }),
+        ...(done?.has(id) && { done: true }),
       })),
       agents: TERMINAL_AGENTS.map((a) => ({
         id: a.id,
