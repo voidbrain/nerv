@@ -13,6 +13,7 @@ import { recordFileSave } from '../src/file-ledger.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
+import { FILES_IDS } from '../src/terminal-windows.ts';
 import { Terminals } from '../src/terminals.ts';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
@@ -50,9 +51,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const work = join(home, 'code/relay.worktrees/fix-1');
       mkdirSync(work, { recursive: true });
       writeFileSync(join(work, 'notes.md'), 'original\n');
+      mkdirSync(join(work, 'plans'));
       const store = new Store(':memory:', undefined, { home });
       /** @type {import('../src/terminals.ts').HostRequest[]} */
       const asked = [];
+      /** What the host says; set once it runs. @type {(event: import('../src/terminals.ts').HostEvent) => void} */
+      let says = () => {};
       /** @type {string[]} */
       const ids = [];
       const terminals = new Terminals({
@@ -69,20 +73,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         guard: (command) => command,
         hasProgram: () => true,
         commands: { used: async () => [], use: async () => {} },
-        startHost: (hear) => ({
-          send: (m) => {
-            asked.push(m);
-            if (m.type === 'open') {
-              ids.push(m.id);
-              queueMicrotask(() => {
-                hear({ type: 'opened', id: m.id });
-                hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
-              });
-            } else if (m.type === 'input') hear({ type: 'data', id: m.id, data: Buffer.from(m.data) });
-            else if (m.type === 'close') queueMicrotask(() => hear({ type: 'exit', id: m.id, code: 0 }));
-          },
-          stop: async () => hear({ type: 'gone' }),
-        }),
+        startHost: (hear) => (
+          (says = hear),
+          {
+            send: (m) => {
+              asked.push(m);
+              if (m.type === 'open') {
+                ids.push(m.id);
+                queueMicrotask(() => {
+                  hear({ type: 'opened', id: m.id });
+                  hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
+                });
+              } else if (m.type === 'input') hear({ type: 'data', id: m.id, data: Buffer.from(m.data) });
+              else if (m.type === 'close') queueMicrotask(() => hear({ type: 'exit', id: m.id, code: 0 }));
+            },
+            stop: async () => hear({ type: 'gone' }),
+          }
+        ),
       });
       const server = makeServer(store, TOKEN, {
         webRoot: root,
@@ -486,6 +493,129 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('nerv-sign-in')`, 15000);
           assert.equal(openCount(), 1, 'still one process at the end');
           assert.equal(closeCount(), 0);
+
+          // 10. The stored list of windows: an own window changes only its own entry, and Coding follows it.
+          const stored = () => readTerminalLayout(store.db, 'dashboard');
+          const storedAs = async (/** @type {string} */ what, /** @type {() => boolean} */ is) => {
+            for (const end = Date.now() + 10000; Date.now() < end; await new Promise((done) => setTimeout(done, 50)))
+              if (is()) return;
+            throw Error(`${what}: ${JSON.stringify(stored())}`);
+          };
+          const has = (/** @type {string} */ id) => stored().some((w) => w.id === id);
+          const quiet = () => new Promise((done) => setTimeout(done, 1200));
+          const frame = (/** @type {string} */ id) => `.bx-wl-window[data-window-id="${id}"]`;
+          const away = (/** @type {string} */ id) => `!!document.querySelector('${frame(id)} [data-testid="ow-away"]')`;
+          const pops = (/** @type {string} */ id) =>
+            `document.querySelector('${frame(id)} [data-testid="tm-own-window"] button')`;
+          const button = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"] button')`;
+          await signIn();
+          await until(`!!${popBtn}`, 30000);
+          await tap(popBtn);
+          const own5 = await attach((await waitForOwn(termId)).targetId);
+          await own5.until(`!!document.querySelector('[data-testid="tm-screen"]')`, 30000);
+          await evaluate(`${button('tm-open')}.click()`);
+          await storedAs('the second terminal is stored', () => ids.length === 2 && has(ids[1]));
+          says({ type: 'exit', id: termId, code: 0 });
+          await own5.until(`!!${button('tm-reopen')}`, 10000);
+          await own5.evaluate(`${button('tm-reopen')}.click()`);
+          await storedAs('the new id is stored', () => ids.length === 3 && has(ids[2]));
+          const newId = /** @type {string} */ (ids[2]);
+          await until(away(newId), 10000);
+          await quiet();
+          assert.deepEqual(
+            [has(termId), has(ids[1]), has(newId)],
+            [false, true, true],
+            'the terminal opened in Coding stays',
+          );
+          assert.equal(await evaluate(`!!document.querySelector('${frame(termId)}')`), false, 'one place, not two');
+          const newTarget = await waitForOwn(newId);
+          await own5.evaluate(`${button('tm-close')}.click()`);
+          await waitClosed(newTarget.targetId);
+          await until(`!document.querySelector('${frame(newId)}')`, 10000);
+          await quiet();
+          assert.deepEqual([has(termId), has(ids[1]), has(newId)], [false, true, false], 'closed in both lists');
+
+          // 11. A Files window opened in Coding while another changes its folder in its own window.
+          const [filesId, moreId] = /** @type {[string, string]} */ (FILES_IDS.slice(0, 2));
+          const pathOf = () => stored().find((w) => w.id === filesId)?.path;
+          await tap(pops(filesId));
+          const filesTarget = await waitForOwn(filesId);
+          const own6 = await attach(filesTarget.targetId);
+          await own6.until(`!!document.querySelector('[data-testid="fw-tree"] [role="treeitem"]')`, 20000);
+          await evaluate(`${button('tm-files')}.click()`);
+          await storedAs('the second Files window is stored', () => has(moreId));
+          await own6.until(`!!${row('plans')}`, 10000);
+          await own6.evaluate(`${row('plans')}.click()`);
+          await storedAs('the folder is stored', () => pathOf() === 'plans');
+          assert.equal(has(moreId), true, 'the window opened in Coding stays');
+          // Coding writes its whole list again.
+          await evaluate(`document.querySelector('${frame(moreId)} [data-testid="tm-close"] button').click()`);
+          await storedAs('the second Files window is closed', () => !has(moreId));
+          assert.equal(pathOf(), 'plans', 'Coding does not write the old folder back');
+
+          // 12. A page the browser brings back from its cache says that it shows again, and gone the next time.
+          await evaluate(`(() => {
+            window.__said = [];
+            new BroadcastChannel('nerv-coding-windows').onmessage = (e) => window.__said.push(e.data.kind);
+          })()`);
+          for (const event of ['pagehide', 'pageshow', 'pagehide', 'pageshow'])
+            await own6.evaluate(`dispatchEvent(new PageTransitionEvent('${event}', { persisted: true }))`);
+          await until(`window.__said.join() === 'gone,showing,gone,showing'`, 5000);
+
+          // 13. Coding's close asks an own window with unsaved text first, and keeps its place.
+          await tap(pops(fileId));
+          const heldTarget = await waitForOwn(fileId);
+          const own7 = await attach(heldTarget.targetId);
+          await own7.until(`!!${button('fv-edit')}`, 20000);
+          await own7.evaluate(`${button('fv-edit')}.click()`);
+          await own7.until(`!!${typing}`, 20000);
+          await own7.evaluate(`${typing}.focus()`);
+          await own7.page('Input.insertText', { text: 'held ' });
+          await own7.until(`!${button('fv-save')}.disabled`, 10000);
+          await evaluate(`document.querySelector('${frame(fileId)} [data-testid="tm-close"] button').click()`);
+          await until(
+            `document.querySelector('[data-testid="tm-note"]')?.textContent.trim() === ${JSON.stringify(words.saveFirst)}`,
+            10000,
+          );
+          await quiet();
+          assert.deepEqual(
+            [await evaluate(away(fileId)), has(fileId), (await tabs()).some((i) => i.targetId === heldTarget.targetId)],
+            [true, true, true],
+            'the place stays while the own window holds text',
+          );
+          await own7.evaluate(`${button('fv-cancel')}.click()`);
+          await own7.until(`!document.querySelector('[data-testid="fv-editor"]')`, 10000);
+          await evaluate(`document.querySelector('${frame(fileId)} [data-testid="tm-close"] button').click()`);
+          await waitClosed(heldTarget.targetId);
+          await storedAs('the file window is closed', () => !has(fileId));
+
+          // 14. "Back to Coding" makes the own window a whole Coding page: the first page lets go of it.
+          saveTerminalLayout(
+            store.db,
+            'dashboard',
+            stored().filter((w) => w.id !== filesId),
+          );
+          await own6.page('Page.reload');
+          await own6.until(`!!document.querySelector('nerv-own-window-page a')`, 30000);
+          await until(away(filesId), 10000);
+          await own6.evaluate(`document.querySelector('nerv-own-window-page a').click()`);
+          await own6.until(`!!document.querySelector('nerv-terminals-panel')`, 30000);
+          await until(`!(${away(filesId)})`, 3000);
+          await fetch(origin + '/api/session/revoke', {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + TOKEN },
+          });
+          await evaluate(`(() => {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+            document.dispatchEvent(new Event('visibilitychange'));
+          })()`);
+          await until(`!!document.querySelector('nerv-sign-in')`, 15000);
+          await quiet();
+          assert.equal(
+            (await tabs()).some((i) => i.targetId === filesTarget.targetId),
+            true,
+            'a Coding page is not closed',
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

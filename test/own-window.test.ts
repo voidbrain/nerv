@@ -4,7 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATABASE_ID, GIT_ID } from '../src/terminal-windows.ts';
+import type { SavedWindow } from '../src/terminal-view.ts';
+import { DATABASE_ID, FILES_IDS, GIT_ID } from '../src/terminal-windows.ts';
 import { DEVICE_KEY } from '../web/src/device-pairing.ts';
 import {
   AUTH_ASK_KIND,
@@ -32,6 +33,7 @@ import {
   windowPlaceState,
   type PopupWindow,
 } from '../web/src/own-window.ts';
+import { changeLayout, readLayout, withId, withStored } from '../web/src/own-window-layout.ts';
 import { Session, type SessionDeps } from '../web/src/session.ts';
 
 const WIN_A = '11111111-1111-4111-8111-111111111111';
@@ -570,4 +572,86 @@ test('signed-out hint checks own credential: other stays, same ends, offline sta
 
   await checkBusy();
   assert.equal(asks, 2);
+});
+
+const HALF = { x: 0, y: 0, width: 0.5, height: 1 };
+const terminal = (id: string): SavedWindow => ({ id, folder: 'home', ...HALF });
+/** The stored list of windows of one device; each request takes a moment, so two can cross. */
+function layoutOf(windows: SavedWindow[]) {
+  const base = {
+    windows,
+    async request(path: string, init?: RequestInit): Promise<unknown> {
+      assert.equal(path, 'terminals/layout');
+      await new Promise((done) => setTimeout(done, 5));
+      if (init?.method === 'PUT') base.windows = (JSON.parse(init.body as string) as typeof base).windows;
+      return { windows: base.windows };
+    },
+  };
+  return base;
+}
+
+test('an own window changes its entry in the list as it is stored now, not in the one it read at its start', async () => {
+  const base = layoutOf([terminal(WIN_A)]);
+  await readLayout(base);
+  base.windows = [terminal(WIN_A), terminal(WIN_B)];
+  const next = '33333333-3333-4333-8333-333333333333';
+  await changeLayout(base, (all) => withId(all, WIN_A, next));
+  assert.deepEqual(base.windows, [terminal(next), terminal(WIN_B)]);
+});
+
+test('two windows that change the stored list at once both keep their change', async () => {
+  const [files, more] = FILES_IDS as [string, string];
+  const tree = (id: string, folder: string): SavedWindow => ({ id, folder, show: 'files', ...HALF });
+  const base = layoutOf([tree(files, 'home')]);
+  await Promise.all([
+    changeLayout(base, (all) => all.map((w) => (w.id === files ? { ...w, folder: 'documents' } : w))),
+    changeLayout(base, (all) => [...all, tree(more, 'home')]),
+  ]);
+  assert.deepEqual(base.windows, [tree(files, 'documents'), tree(more, 'home')]);
+});
+
+test('a new id takes the old one its place, also when Coding gave the new terminal a window already', () => {
+  const added = { ...terminal(WIN_B), x: 0.5 };
+  assert.deepEqual(withId([{ ...terminal(WIN_A), conversation: 'old' }, added], WIN_A, WIN_B, 'new'), [
+    { ...terminal(WIN_B), conversation: 'new' },
+  ]);
+  assert.deepEqual(withId([added], WIN_A, WIN_B), [added]);
+});
+
+test('Coding keeps what an own window stored of itself, and its own places and windows', () => {
+  const id = FILES_IDS[0]!;
+  const mine: SavedWindow[] = [
+    { id, folder: 'home', path: 'old', show: 'files', ...HALF, state: 'minimized' },
+    terminal(WIN_A),
+    terminal(WIN_B),
+  ];
+  const stored: SavedWindow[] = [
+    { id, folder: 'documents', show: 'files', x: 0.5, y: 0, width: 0.2, height: 1 },
+    { ...terminal(WIN_A), folder: 'documents' },
+  ];
+  assert.deepEqual(withStored(mine, stored, [id, WIN_B]), [
+    { id, folder: 'documents', show: 'files', ...HALF, state: 'minimized' },
+    terminal(WIN_A),
+    terminal(WIN_B),
+  ]);
+});
+
+test('an own window says that its id is now another, that its entry changed, and that it left for Coding', () => {
+  for (const message of [
+    { kind: 'became', id: WIN_A, to: WIN_B },
+    { kind: 'changed', id: WIN_A },
+    { kind: 'left', id: WIN_A },
+  ])
+    assert.equal(isOwnWindowMessage(message), true, message.kind);
+  for (const message of [
+    { kind: 'became', id: WIN_A },
+    { kind: 'became', id: WIN_A, to: 'x' },
+    { kind: 'became', id: WIN_A, to: WIN_B, path: '/home' },
+    { kind: 'changed', id: WIN_A, path: '/home' },
+  ])
+    assert.equal(isOwnWindowMessage(message), false, JSON.stringify(message));
+  const away = markAway(INITIAL_OWN_WINDOWS, WIN_A);
+  assert.deepEqual([...applyChannelToPage(away, { kind: 'became', id: WIN_A, to: WIN_B }).away], [WIN_B]);
+  assert.deepEqual([...applyChannelToPage(away, { kind: 'left', id: WIN_A }).away], []);
+  assert.deepEqual([...applyChannelToPage(away, { kind: 'changed', id: WIN_A }).away], [WIN_A]);
 });
