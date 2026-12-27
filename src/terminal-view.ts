@@ -39,10 +39,13 @@ export interface SavedWindow {
   host?: string;
   /**
    * A window that is no terminal: the tree of files or one file (F-174-T13), or a database (F-174-T18), whose `path` is
-   * missing while none is picked. `path` starts from the place `folder` names.
+   * missing while none is picked. `path` starts from the place `folder` names; for a tree they are the folder that was
+   * opened last (F-174-T31), and `folder` is `files` while there is none.
    */
   show?: 'files' | 'file' | 'database';
   path?: string;
+  /** F-174-T31: missing for a window at its place, which it keeps in the other two. */
+  state?: 'minimized' | 'maximized';
   x: number;
   y: number;
   width: number;

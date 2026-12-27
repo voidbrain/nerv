@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Coding page: windows maximize and minimize, and several Files windows",
   "goal": "Make room for one window without losing the others, and look at two folders at once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
     "Every window on the page has maximize and minimize: maximized it fills the window area, and the same button puts it back where it was; minimized it goes to a small bar with its name and, for an agent, its state (the words of F-174-T05). 🧱 Bricks draws both, in its step F-095-T03; that step is not on Bricks' main yet, so it is no formal dependency here until it is, and this step waits for it",
@@ -14,7 +14,8 @@
     "Which windows are minimized or maximized, and the open Files windows with their folders, are kept with the saved layout (F-174-T03)",
     "On the phone, where one window shows at a time under tabs, there is no maximize or minimize",
     "Closing is not here: F-174-T13 (Files), T16 (git), T18 and T19 (database, diagram) and the terminal steps have it",
-    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one"
+    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one",
+    "2026-12-27, built, tests committed first (test/terminal-windows.test.ts, test/terminals.test.ts, test/window-buttons.browser.mjs in English and Italian, keyboard, axe, 1440 and 390 px; pictures in docs/design/F-174-T31). Bricks' part, F-095-T03, is on its main and in the version pinned here. A Files window's folder is the one opened last in it: its title says it, and it is open again after a reload. A file still shows in a window of its own, as F-174-T13 has it, but each Files window has its own: picking in one leaves the other's file. A new window takes no account of the minimized ones, and an arrangement moves only the windows on screen. The step was `planned`, so the claims registry refused it for that reason alone."
   ],
   "dependsOn": [
     "F-174-T03",
