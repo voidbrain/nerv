@@ -239,6 +239,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const count = async (/** @type {number} */ n) => {
           await until(`${titles}.length === ${n}`, 10000);
           await until(`!document.querySelector('[data-testid="fw-here"] button').disabled`, 10000);
+          // The new terminal takes the focus once it has loaded: before that, it would take it from the next menu.
+          await until(`!!document.activeElement.closest('nerv-terminal-window')`, 10000);
         };
         const box = await evaluate(`(() => {
           const r = ${named('Desktop')}.getBoundingClientRect();
