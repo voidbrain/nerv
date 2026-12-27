@@ -67,6 +67,10 @@
     {
       "pr": 2769,
       "note": "implemented"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [

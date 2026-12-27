@@ -86,6 +86,10 @@
     {
       "pr": 2764,
       "note": "implemented"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ]
 }

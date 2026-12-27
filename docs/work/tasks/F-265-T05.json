@@ -77,6 +77,10 @@
     {
       "pr": 2518,
       "note": "recorded"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ]
 }

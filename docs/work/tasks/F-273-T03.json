@@ -37,7 +37,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2802,
+      "note": "Owner page linked"
+    }
+  ],
   "areas": [
     "coding-agents"
   ],

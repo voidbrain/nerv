@@ -53,6 +53,10 @@
     {
       "pr": 985,
       "note": "Planned"
+    },
+    {
+      "pr": 2802,
+      "note": "Owner page linked"
     }
   ],
   "ownerLink": "docs/acceptance/f174-t06-terminals.md"

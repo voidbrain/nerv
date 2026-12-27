@@ -50,6 +50,10 @@
     {
       "pr": 2392,
       "note": "built, on the Bricks next build next-054ae9a"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [

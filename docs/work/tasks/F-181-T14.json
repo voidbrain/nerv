@@ -78,6 +78,10 @@
     {
       "pr": 2343,
       "note": "closing sweep 2026-12-21: kept, Parked fold not browser-tested"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ]
 }
