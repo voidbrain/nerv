@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { cloudAllows } from '../src/cloud-privacy.ts';
 import { digestAsk } from '../src/instrumentality.ts';
 import { fillLcl, type Recalled } from '../src/misato.ts';
+import { namedSources } from '../src/outside-text.ts';
 import { pruneRetention } from '../src/retention.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
@@ -133,7 +134,7 @@ test(
   }),
 );
 
-// F-137-T03 blanks a request's words after 90 days and deletes a summary after 365.
+// F-137-T03 blanks a request's words after 90 days and, since B-585-T07, a summary's after 365; before, it deleted the summary.
 test('B-585-T05: the mark stays when the nightly prune has blanked the requests of a summary, and his own part stays free', async () => {
   const store = new Store(':memory:');
   try {
@@ -154,7 +155,7 @@ test('B-585-T05: the mark stays when the nightly prune has blanked the requests 
   }
 });
 
-test('B-585-T05: a conversation that recalled a summary keeps the mark once that summary is deleted; a saved fact has none', async () => {
+test('B-585-T05: a conversation that recalled a summary keeps the mark once that summary is deleted; a saved fact has none', () => {
   const store = new Store(':memory:');
   try {
     const mail = exchange(store, 'What does the mail say?', day(1), true);
@@ -162,8 +163,7 @@ test('B-585-T05: a conversation that recalled a summary keeps the mark once that
     const asked = exchange(store, 'When is the fair?', day(2));
     store.ledger.intake(asked, `memory:${first}`, 'tainted', day(2));
     const later = summary(store, 2, 'He asked about the fair.', 1, [asked]).id;
-    store.db.prepare('UPDATE episodes SET created=? WHERE id=?').run(day(1).toISOString(), first);
-    assert.equal((await pruneRetention(store.db, day(400))).episodes, 1);
+    store.db.prepare('DELETE FROM episodes WHERE id=?').run(first);
     assert.notDeepEqual(store.ledger.outsideText(asked), []);
     assert.equal(after(store, later).outcome, 'approval');
     const fact = store.memory.add('The owner likes basil', 'owner').id;
@@ -173,6 +173,56 @@ test('B-585-T05: a conversation that recalled a summary keeps the mark once that
   } finally {
     store.close();
   }
+});
+
+test('B-585-T07: past its year a summary has no words, and what recalled it asks only when one of its requests held text from outside', async () => {
+  const store = new Store(':memory:');
+  try {
+    const mail = exchange(store, 'What does the mail say?', day(1), true);
+    const own = exchange(store, 'I water the basil on Mondays', day(1));
+    const lines: { asked: string; later: string }[] = [];
+    for (const [request, text] of [
+      [own, 'He waters the basil.'],
+      [mail, 'A fair for plants was announced.'],
+    ] as const) {
+      const first = summary(store, 1, text, 1, [request]).id;
+      const asked = exchange(store, 'What did I say?', day(2));
+      store.ledger.intake(asked, `memory:${first}`, 'tainted', day(2));
+      const later = summary(store, 2, 'He asked about it.', 1, [asked]).id;
+      store.db.prepare('UPDATE episodes SET created=? WHERE id=?').run(day(1).toISOString(), first);
+      lines.push({ asked, later });
+    }
+    // One of an older version, without its requests: it goes by those of its period, also once its words are gone.
+    const older = summary(store, 1, 'The basil and a fair.', 2).id;
+    store.db.prepare('UPDATE episodes SET created=? WHERE id=?').run(day(1).toISOString(), older);
+    for (const { id } of store.db.prepare('SELECT id FROM sorties').all() as { id: string }[])
+      store.ledger.close(id, 'done', day(2));
+    assert.equal((await pruneRetention(store.db, day(400))).episodes, 3);
+    assert.deepEqual(store.memory.recallEpisodes('basil fair plants waters', 5), []);
+    const [his, marked] = lines as [(typeof lines)[0], (typeof lines)[0]];
+    assert.deepEqual(store.ledger.outsideText(his.asked), []);
+    assert.equal(after(store, his.later).outcome, 'grant');
+    assert.notDeepEqual(store.ledger.outsideText(marked.asked), []);
+    const card = after(store, marked.later);
+    assert.equal(card.outcome, 'approval');
+    assert.match(card.reason, /a mail whose words are no longer kept/);
+    assert.doesNotMatch(card.reason, /…/);
+    assert.equal(after(store, older).outcome, 'approval');
+  } finally {
+    store.close();
+  }
+});
+
+test('B-585-T07: a card says so when the mail, the page or the note it would name is no longer kept', () => {
+  const gone = '…';
+  const mail = { subject: gone, from: gone };
+  assert.deepEqual(namedSources(mail), ['a mail whose words are no longer kept']);
+  assert.deepEqual(namedSources({ messages: [mail, { subject: 'Fair', from: 'a@example.test' }] }), [
+    'a mail whose words are no longer kept',
+    'mail "Fair" from "a@example.test"',
+  ]);
+  assert.deepEqual(namedSources({ after: { url: gone } }), ['a page whose address is no longer kept']);
+  assert.deepEqual(namedSources({ citations: [gone] }), ['saved FPV notes whose source is no longer kept']);
 });
 
 test('B-585-T05: the copy on another base keeps the mark', () => {

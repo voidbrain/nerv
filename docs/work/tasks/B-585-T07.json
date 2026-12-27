@@ -17,11 +17,12 @@
   ],
   "resources": [
     "src/retention.ts",
-    "src/memory.ts",
     "src/outside-records.ts",
     "src/outside-text.ts",
-    "test/**",
-    "docs/**"
+    "test/retention.test.ts",
+    "test/summary-origin.test.ts",
+    "docs/guides/memory-and-chat.md",
+    "docs/work/tasks/B-585-T07.json"
   ],
   "capabilities": [
     "bounded-edit"
