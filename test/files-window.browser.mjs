@@ -322,6 +322,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `document.activeElement?.closest('.bx-wl-window')?.getAttribute('data-window-id') === '${first}'`,
           10000,
         );
+        const shownFile = `${titles}.some((x) => x.startsWith('plan.stl'))`;
+        assert.equal(await evaluate(shownFile), false, 'asking for its menu does not open the file');
+        await press('plan.stl');
+        await until(shownFile, 10000);
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

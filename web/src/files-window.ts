@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   BxButton,
   BxFileTree,
@@ -50,7 +50,7 @@ const MAX_ROW = 72;
         [maxName]="wide() ? maxRow : maxName"
         [expanded]="expanded()"
         (expandedChange)="expand($event)"
-        [selected]="picked()"
+        [selected]="marked()"
         (selectedChange)="pick($event)"
         (opened)="read($event)"
         [dragData]="dragged"
@@ -72,7 +72,8 @@ const MAX_ROW = 72;
           : [{ value: 'terminal', label: t().fwHere, disabled: shut() }]
       "
       [point]="point()"
-      [(open)]="menu"
+      [open]="menu()"
+      (openChange)="menuTurns($event)"
       (chosen)="file() ? paste.emit(file()) : openHere()"
     />
   `,
@@ -184,6 +185,10 @@ export class FilesWindow {
     const place = this.places().find((p) => p.id === file?.place);
     return file && place ? `${top(place)}/${file.path}` : '';
   });
+  /** The row the tree marks: the picked file's, or the one whose menu is open. */
+  protected readonly marked = linkedSignal(() => this.picked());
+  /** A file just marked, which opens unless it was for its menu. */
+  private picking = '';
 
   constructor() {
     void this.start();
@@ -314,6 +319,7 @@ export class FilesWindow {
     const file = this.files().get(path);
     if (!folder && !file) return;
     if (folder) this.here.set(folder);
+    this.picking = '';
     this.file.set(file ?? '');
     this.menuOf.set(folder?.name ?? path.slice(path.lastIndexOf('/') + 1));
     this.point.set(point);
@@ -323,11 +329,20 @@ export class FilesWindow {
     const here = this.here();
     if (here) this.terminal.emit({ place: here.place, path: here.path });
   }
+  /** Once the menu is closed a press on the same row must count again. */
+  protected menuTurns(open: boolean): void {
+    this.menu.set(open);
+    if (!open) this.marked.set(this.picked());
+  }
   protected pick(path: string): void {
+    this.marked.set(path);
     const at = this.at(path);
-    // Asking for a row's menu selects it, a folder's too.
+    // Asking for a row's menu selects it first, a folder's too.
     if (!at?.path || path.endsWith('/') || this.entryAt(path)?.kind === 'folder') return;
-    this.open.emit(at);
+    this.picking = path;
+    queueMicrotask(() => {
+      if (this.picking === path) this.open.emit(at);
+    });
   }
 }
 
