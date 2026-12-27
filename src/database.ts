@@ -446,12 +446,21 @@ function asked(what: What, input: Record<string, unknown>): Asked {
 let busy = 0;
 /** One search at a time, beside the databases that are read; the one before may be about to end. */
 let finding: Promise<void> | undefined;
-async function turn(): Promise<void> {
+/** Waits for the place and takes it in the same step, so that of many who wait only one goes on. Answers how to leave it. */
+async function turn(signal?: AbortSignal): Promise<() => void> {
   const until = Date.now() + FIND_WAIT_MS;
   while (finding)
     await within(Math.max(0, until - Date.now()), finding).catch(() => {
       throw new DatabaseRefused('busy');
     });
+  // Nobody waits for this one any more.
+  if (signal?.aborted) throw new DatabaseRefused('busy');
+  let end = () => {};
+  finding = new Promise((done) => (end = done));
+  return () => {
+    finding = undefined;
+    end();
+  };
 }
 /** Asks in a process of its own; it ends after `ms`, or when `signal` says that nobody waits any more. */
 export async function databaseApart(
@@ -461,9 +470,10 @@ export async function databaseApart(
   { ms = RUN_MS, findMs = FIND_MS, signal }: { ms?: number; findMs?: number; signal?: AbortSignal } = {},
 ): Promise<unknown> {
   const request = { what, roots, asked: asked(what, input) };
+  let leave = (): void => void busy--;
   if (what === 'find') {
     request.asked.ms = findMs;
-    await turn();
+    leave = await turn(signal);
   } else {
     const known =
       what === 'files' ? databasePlaces(roots).some((p) => p.id === input.place) : openPlace(roots, input.place);
@@ -477,8 +487,7 @@ export async function databaseApart(
     request,
     { ms, threads: what === 'find' ? PLACES_AT_ONCE : 4, ...(signal && { signal }) },
   );
-  if (what === 'find') finding = gone.then(() => (finding = undefined));
-  else void gone.then(() => busy--);
+  void gone.then(leave);
   const heard = await answer.catch((e: unknown) => {
     throw new DatabaseRefused(e instanceof NoAnswer ? 'slow' : 'unread');
   });
