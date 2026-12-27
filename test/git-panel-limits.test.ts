@@ -300,3 +300,16 @@ test("git's words show no more of an address than its host", async (t) => {
     });
   }
 });
+
+test('a branch that only stands for another one is not offered and not switched to', async (t) => {
+  const p = project(t);
+  run(p.primary, 'branch', 'free');
+  run(p.primary, 'symbolic-ref', 'refs/heads/other-name', 'refs/heads/main');
+  assert.deepEqual((await gitStatus(p.folder())).branches, ['free']);
+  await assert.rejects(gitSwitch(p.folder(), 'other-name'), refused('gone'));
+  // And main may stand for another: that one is main then.
+  run(p.primary, 'symbolic-ref', '-d', 'refs/heads/other-name');
+  run(p.primary, 'branch', '-m', 'main', 'real');
+  run(p.primary, 'symbolic-ref', 'refs/heads/main', 'refs/heads/real');
+  assert.deepEqual((await gitStatus(p.folder())).branches, ['free']);
+});
