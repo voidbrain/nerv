@@ -8,6 +8,7 @@
 - **Models & pilots:** Local S² routes (Ollama/LM Studio), optional Umbilical cloud route (Claude for Misato), Dummy Plug outage detection, specialist pilots, and SQLite token/cost accounting.
 - **Channels & UI:** Bilingual (EN/IT) Angular workspace (pages below), Aoba Telegram bot, Hyuga daily briefs and proactive watches, web push in the installed app, and macOS menu-bar companion preview.
 - **Coding agents:** Queues of planned steps that run coding agents batch by batch. You save a queue once on the signed-in page; its batches then start and its jobs open their pull requests without a card, until you pause or stop it, or it reaches an end time or step limit you set. NERV's lander merges the pull requests you tell it to land, once their checks pass; when a queue waits at its limit of open pull requests, the lander also merges the approved ones with green checks by itself.
+- **Terminals, files and SSH hosts:** On the Coding page you open terminals on this Mac, read files in the read-only Files window, and save SSH hosts to open a terminal on. Only the dashboard's sign-in or a paired phone may open them; a program's token (the admin token) is refused.
 - **3D printing:** Starts a sliced file on a Bambu Lab A1 over the local network, after you approve the exact file, material and printer. Asking for the printer's status and pausing or resuming a print from chat are built, but not yet confirmed on a real print.
 - **Multi-base & operations:** Signed Kaji line over Tailscale, remote worker execution, `nerv nodes` discovery/inspection/bootstrap, [updates](docs/guides/updates.md) rehearsed on a copy of your data, CycloneDX BOM, and versioned evaluations.
 - **Planned & open work:** See [the areas](docs/areas.json) (ordered across projects on the coordinator's live index) and [the backlog](https://github.com/voidbrain/nerv/blob/backlog-views/docs/BACKLOG.md) (published from `main`; `npm run work:build` then `node tools/backlog-recap.mjs` builds it locally) for upcoming milestones, platform adapters, and open features.
@@ -21,7 +22,7 @@ The service serves them on `http://127.0.0.1:4317`. The commands below open a pa
 | `/` | Home: how NERV is, what waits for your yes, the chat with Misato (typed or spoken), the coming reminders and your messages (`nerv open`) |
 | `/full` | The full dashboard (`nerv open full`) |
 | `/workshop` | Planning: the River (each queue's batches, with the Landing zone where pull requests merge), the Timeline and the solution's steps |
-| `/coding` | The coding jobs, each with its own job view |
+| `/coding` | The coding jobs, each with its own job view, the terminals, the Files window and the saved SSH hosts |
 | `/apps` | Your registered apps and web pages: how each one is, Open, and Start or Stop for an app on this Mac (a link on Home) |
 | `/gauntlet` | Evaluation packs, the models measured and their results |
 | `/dashboard/` | The older dashboard, which `nerv launch` still opens (`nerv open dashboard`) |
