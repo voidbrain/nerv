@@ -171,10 +171,7 @@ test('F-118-T05 join: nerv open --phone --qr prints a QR of the fragment link an
         assert.match(out, /valid 10 minutes/);
         assert.equal(encoder.texts.length, 1, 'the server encoded one link');
         const link = encoder.texts[0]!;
-        assert.match(
-          link,
-          new RegExp(`^https://base\\.tailnet-fixture\\.ts\\.net/#pair=${code}&until=\\d+$`),
-        );
+        assert.match(link, new RegExp(`^https://base\\.tailnet-fixture\\.ts\\.net/#pair=${code}&until=\\d+$`));
         assert.ok(out.includes(link), 'the link is printed too');
         // The QR block: 21 modules + quiet zone = 25 columns, 13 lines of half blocks.
         const block = out.split('\n').filter((l) => /^[█▀▄ ]{25}$/.test(l));
@@ -213,10 +210,7 @@ test('F-118-T05 join: Settings (a dashboard session) mints a QR code; a paired d
       };
       assert.match(minted.code, CODE);
       assert.equal(minted.expiresInMs, 10 * MINUTE);
-      assert.equal(
-        minted.link,
-        `https://base.tailnet-fixture.ts.net/#pair=${minted.code}&until=${minted.expiresAt}`,
-      );
+      assert.equal(minted.link, `https://base.tailnet-fixture.ts.net/#pair=${minted.code}&until=${minted.expiresAt}`);
       assert.equal(minted.qr.length, 21);
       assert.ok(minted.qr.every((row) => /^[01]{21}$/.test(row)));
       // A bad address is refused before a code is minted.

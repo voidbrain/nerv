@@ -4,14 +4,15 @@
   "parent": "F-130",
   "title": "The pairing QR opens the new page, which shows the code and how to install the app",
   "goal": "A phone is paired with the new app, not the old one",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing the two installed apps for docs/acceptance/f130-old-dashboard-moved.md",
     "The link of Pair a device and of nerv open --phone --qr (src/pairing-qr.ts) opens / and not /dashboard/. In a browser tab that page shows the code, how long it is valid and Share, Add to Home Screen, as the old page does; it never pairs and takes the code out of the address",
     "The code travels only after # (never ?), so no server log has it, and the page takes it out of the address as soon as it has read it",
     "An old QR or link gives a clear answer: a code that ran out or was used says so and how to get a new one; an old /dashboard/#pair= link still shows its code",
     "Installed from there, the app is the new one (start address /), and a typed code signs it in; an old link to /dashboard/ still works until F-130-T13",
-    "Failing first: a test across the link and the page; Italian and English, axe clean, 390 px"
+    "Failing first: a test across the link and the page; Italian and English, axe clean, 390 px",
+    "2026-12-27, implemented on the job branch coding/f-130-t45-9d4d88e3: pairingLink now ends in /#pair=…; web/src/pair-fragment.ts reads and removes the fragment at start (main.ts); web/src/pair-code.ts shows the code, minutes left and the install steps on Home, or says the code ran out; no pairing. Tests: test/pair-fragment.test.ts, test/pairing-qr.test.ts. Not done, for CI or the owner: a browser test of the page (Italian, English, axe, 390 px); saying that a code was already used (the page cannot know: it says a code works once and how to get a new one); the old /dashboard/#pair= page is untouched"
   ],
   "dependsOn": [
     "F-130-T33"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "estimate": "0.5 h agent remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. 2026-12-27: the browser test of the page remains.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

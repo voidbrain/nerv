@@ -25,7 +25,13 @@ test('F-130-T45 join: the link a QR carries is read by the page it opens, and no
 });
 
 test('F-130-T45: other fragments and malformed ones are left alone', () => {
-  for (const hash of ['', '#code=' + 'a'.repeat(32), '#pair=abcd-efgh&until=1', '#pair=ABCD-EFGH', '#pair=ABCD-EFGH&until=x']) {
+  for (const hash of [
+    '',
+    '#code=' + 'a'.repeat(32),
+    '#pair=abcd-efgh&until=1',
+    '#pair=ABCD-EFGH',
+    '#pair=ABCD-EFGH&until=x',
+  ]) {
     const win = fakeWindow(hash);
     assert.equal(takePairFragment(win), null, hash);
     assert.deepEqual(win.calls, [], hash);
