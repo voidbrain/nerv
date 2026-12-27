@@ -85,7 +85,7 @@ describe('F-268-T07 the rule', () => {
     const use = (...buckets: AllowanceBucket[]) => windowUse('codex', [reading(buckets, iso(NOW), 'codex')], NOW);
     assert.deepEqual(use(month(11)), { state: 'free', month: true });
     assert.deepEqual(use(month(90)), { state: 'held', percent: 90, until: renews, read: iso(NOW), month: true });
-    assert.deepEqual(use(month(95), session(10, until)), { state: 'free' });
+    assert.deepEqual(use(month(95), { ...session(10, until), bucket: 'default:secondary' }), { state: 'free' });
     const week = { bucket: 'default:secondary', usedPercent: 95, windowMinutes: 10_080, resetsAt: until };
     assert.deepEqual(use(month(95), week), { state: 'unread' });
   });
