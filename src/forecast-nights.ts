@@ -51,11 +51,13 @@ export function placeNights(
             continue;
           }
           probe.forEach((h, at) => used.set(at, h));
-          const atLeast = step.missing || night >= doubt || book.doubted(plan.queue, start);
+          const moves = night >= doubt || book.doubted(plan.queue, start);
+          const atLeast = moves || step.missing;
           book.book(plan.queue, start, work);
           if (atLeast) {
-            doubt = Math.min(doubt, night);
-            book.doubt(plan.queue, start);
+            // One whose own place is in doubt may even run on an earlier night than said.
+            doubt = moves ? -Infinity : Math.min(doubt, night);
+            book.doubt(plan.queue, moves ? now : start);
           }
           const end = start + work * 3_600_000;
           out.set(id, { start, end, queue: -1, atLeast, night: { queue: plan.queue, at: night, draft } });

@@ -297,7 +297,9 @@ function schedule(
           session += DAY;
       sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
       const less = atLeast || unknown || (!fixed && session >= sessionDoubt);
-      if (unknown || (less && !fixed)) sessionDoubt = Math.min(sessionDoubt, session);
+      // One that waits for a date in doubt may even take an earlier evening than said.
+      if (atLeast && !fixed) sessionDoubt = -Infinity;
+      else if (unknown || (less && !fixed)) sessionDoubt = Math.min(sessionDoubt, session);
       out.set(n.id, {
         start: session,
         end: session + minutes * 60_000,
@@ -335,11 +337,11 @@ function schedule(
     const end = start + work * msPerHour;
     const moves = atLeast || free[q]!.atLeast || book.doubted(numberOf(q), start) || (unknown && !!settings.allowance);
     const less = moves || unknown;
-    if (less) book.doubt(numberOf(q), start);
+    if (less) book.doubt(numberOf(q), moves ? now : start);
     if (moves && kept === undefined)
       for (let i = 0; i < set; i++) {
         free[i]!.atLeast = true;
-        book.doubt(numberOf(i), start);
+        book.doubt(numberOf(i), now);
       }
     // B-311: a step held only by its calendar wait leaves the queue free for the steps after it.
     const waiting = waitUntil > Math.max(free[q]!.at, depsReady);
