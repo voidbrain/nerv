@@ -692,7 +692,7 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 }
 @media (max-width: 360px) {
   .dash.eva-old .dash-title {
-    min-width: 0;
+    flex-basis: 100%; /* under the brand, not in what is left beside it */
   }
   .dash.eva-old .dash-title b {
     white-space: normal;
