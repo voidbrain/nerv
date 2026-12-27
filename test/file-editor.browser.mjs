@@ -215,7 +215,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const leaves = async () => {
           await says('fv-leave', words.leave);
           await until(`location.pathname === '/coding'`, 10000);
-          assert.equal(await evaluate(`${at('fv-editor')}.textContent.includes('four')`), true);
+          // The editor draws its lines again when its place changes.
+          await until(`${at('fv-editor')}.textContent.includes('four')`, 10000);
         };
         await evaluate(`document.querySelector('[data-testid="nav-workshop"]').click()`);
         await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
@@ -237,10 +238,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate('history.back()');
         await leaves();
         await press('fv-stay');
+        // Nothing typed was lost on the way: it is what a save writes.
+        await press('fv-save');
+        await says('fv-note', words.saved);
+        assert.equal(disk('a.md'), 'four two one invented\n');
+        await press('fv-edit');
+        await press('fv-job-yes');
+        await type('five ');
         await evaluate(`${at('nav-workshop')}.click()`);
         await press('fv-drop');
         await until(`location.pathname === '/workshop' && !${at('fv-editor')}`, 20000);
-        assert.equal(disk('a.md'), 'two one invented\n');
+        assert.equal(disk('a.md'), 'four two one invented\n');
         assert.deepEqual(errors, []);
       });
     } finally {
