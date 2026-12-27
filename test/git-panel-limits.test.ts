@@ -2,7 +2,17 @@
 // with a bare one as their origin.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   gitBranch,
@@ -239,4 +249,36 @@ test('a pull is a plain step forward, whatever the settings add to a merge', pos
   assert.equal(p.ran(), '');
   assert.equal(s.head, run(p.origin, 'rev-parse', 'work'));
   assert.equal(s.total, 0);
+});
+
+test("no link anywhere in what git writes, and no origin's branch that stands for one here", posix, async (t) => {
+  const p = project(t);
+  const outside = join(p.root, 'outside');
+  mkdirSync(outside);
+  p.elsewhere('feature/x', 'c.txt', 'x\n');
+  const common = join(p.primary, '.git');
+  mkdirSync(join(common, 'refs/remotes/origin'), { recursive: true });
+  for (const path of [
+    'refs/remotes/origin/feature',
+    'logs/refs/remotes/origin/feature',
+    'objects/zz',
+    'refs/heads/next',
+  ]) {
+    mkdirSync(join(common, path, '..'), { recursive: true });
+    symlinkSync(outside, join(common, path));
+    await assert.rejects(gitFetch(p.folder()), refused('failed'), path);
+    await assert.rejects(gitWorktree(p.folder('relay'), 'next/x'), refused('failed'), path);
+    unlinkSync(join(common, path));
+  }
+  const main = run(p.primary, 'rev-parse', 'main');
+  p.elsewhere('moves', 'd.txt', 'x\n');
+  writeFileSync(join(common, 'refs/remotes/origin/moves'), 'ref: refs/heads/main\n');
+  await assert.rejects(gitFetch(p.folder()), refused('failed'));
+  unlinkSync(join(common, 'refs/remotes/origin/moves'));
+  assert.equal(run(p.primary, 'rev-parse', 'main'), main);
+  assert.deepEqual(readdirSync(outside), []);
+  renameSync(join(common, 'worktrees'), join(outside, 'worktrees'));
+  symlinkSync(join(outside, 'worktrees'), join(common, 'worktrees'));
+  await assert.rejects(gitWorktree(p.folder('relay'), 'next'), refused('failed'));
+  assert.deepEqual(readdirSync(join(outside, 'worktrees')), ['lane']);
 });
