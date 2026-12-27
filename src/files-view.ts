@@ -6,6 +6,17 @@ export interface FilePlace {
   label: string;
   /** Repositories and worktrees stand together under one heading, and so do the saved SSH hosts (F-174-T26). */
   group?: 'projects' | 'hosts';
+  /** F-174-T67: primary checkouts take no uploads. */
+  readOnly?: true;
+}
+/** F-174-T67: largest file uploaded into a folder from the Files window (5 MiB). */
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** F-174-T67: what an upload answers once the file is in place. */
+export interface FileUploaded {
+  name: string;
+  path: string;
+  size: number;
+  version: string;
 }
 export interface FileListing {
   /** On another computer also a file's size, the day of the last change (2026-12-27), and links, which do not open. */

@@ -53,9 +53,20 @@ export class RequestError extends Error {
   readonly code: string | undefined;
   /** What a program the base ran said about it (src/git-panel.ts). */
   readonly detail: string | undefined;
-  constructor(status: number, message: string, waits = false, late = false, code?: string, detail?: string) {
+  /** F-174-T67: the existing file's version when an upload asks before replacing. */
+  readonly version: string | undefined;
+  constructor(
+    status: number,
+    message: string,
+    waits = false,
+    late = false,
+    code?: string,
+    detail?: string,
+    version?: string,
+  ) {
     super(message);
     this.detail = detail;
+    this.version = version;
     this.code = code;
     this.status = status;
     this.waits = waits;
@@ -334,6 +345,7 @@ export class Session {
         (data as { late?: unknown }).late === true,
         (data as { code?: string }).code,
         (data as { detail?: string }).detail,
+        (data as { version?: string }).version,
       );
     }
     return data;
