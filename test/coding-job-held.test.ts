@@ -100,6 +100,22 @@ describe(
         await s.jobs.settled(next);
       });
 
+    it('a stop that comes too late says so, and does not promise one', async (t) => {
+      let said = '';
+      const proposePr = () => {
+        try {
+          s.jobs.stop(jobId);
+        } catch (e) {
+          said = String(e);
+        }
+      };
+      const s = setup(t, { proposePr });
+      const jobId = s.start();
+      await s.jobs.settled(jobId);
+      assert.match(said, /is not running/);
+      assert.equal(s.jobs.list()[0]!.state, 'completed');
+    });
+
     it('a job that could not run', async (t) => {
       const base = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-b564t03-usage-'));
       t.after(() => rmSync(base, { recursive: true, force: true }));

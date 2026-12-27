@@ -370,10 +370,13 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
 export async function repositoryGitEnvAsync(
   repoPath: string,
   base: NodeJS.ProcessEnv = gitCommandEnv(),
+  signal?: AbortSignal,
 ): Promise<NodeJS.ProcessEnv> {
   const gitDir = repositoryOwnGitDir(repoPath);
   const config = async (key: string, fallback: string, ...type: string[]) =>
-    (await execFileAsync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8' })).stdout.trim();
+    (
+      await execFileAsync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8', signal })
+    ).stdout.trim();
   const [worktreeConfig, refStorage] = await Promise.all([
     config('extensions.worktreeConfig', 'false', '--type=bool'),
     config('extensions.refStorage', 'files'),
@@ -511,10 +514,10 @@ export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
 }
 
 /** B-436-T05: `jobWorktreeGitEnv` without waiting for git's config reads on the event loop. */
-export async function jobWorktreeGitEnvAsync(worktreePath: string): Promise<NodeJS.ProcessEnv> {
+export async function jobWorktreeGitEnvAsync(worktreePath: string, signal?: AbortSignal): Promise<NodeJS.ProcessEnv> {
   const { repoPath } = jobGitDirs(worktreePath);
   const { PATH, HOME } = gitCommandEnv();
-  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, { PATH, HOME }));
+  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, { PATH, HOME }, signal));
 }
 
 function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -1875,10 +1878,22 @@ async function keepWork(
  * are left out by path and stay the commits they are there. A name that git may write in another way (a decomposed accent
  * on a Mac, bytes that are no text) would not be left out, so nothing is added then.
  */
-async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: readonly string[]): Promise<void> {
+async function addJobFiles(
+  worktreePath: string,
+  env: NodeJS.ProcessEnv,
+  args: readonly string[],
+  signal?: AbortSignal,
+): Promise<void> {
   const git = async (...a: string[]) =>
-    (await execFileAsync('git', a, { cwd: worktreePath, encoding: 'utf8', env, maxBuffer: 4 * MAX_INDEX_BYTES }))
-      .stdout;
+    (
+      await execFileAsync('git', a, {
+        cwd: worktreePath,
+        encoding: 'utf8',
+        env,
+        signal,
+        maxBuffer: 4 * MAX_INDEX_BYTES,
+      })
+    ).stdout;
   const nested = (await git('ls-files', '--stage', '-z'))
     .split('\0')
     .filter((entry) => entry.startsWith('160000 '))
@@ -1952,20 +1967,21 @@ export async function commitOnJobTip(
   worktreePath: string,
   message: string,
   stage: (add: (...args: string[]) => Promise<unknown>) => Promise<unknown>,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   const { repoPath, common, admin, branch } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-wip-'));
   try {
     const index = join(scratch, 'index');
-    const jobEnv = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
+    const jobEnv = { ...(await jobWorktreeGitEnvAsync(worktreePath, signal)), GIT_INDEX_FILE: index };
     // Refs are read and written through a Git folder of NERV's own that names the common one: git's ref store follows
     // a `commondir` file in the folder it runs in whatever GIT_COMMON_DIR says, and its HEAD is never the job's.
     const own = join(scratch, 'git');
     mkdirSync(own);
     writeFileSync(join(own, 'commondir'), `${common}\n`);
-    const repoEnv = { ...(await repositoryGitEnvAsync(repoPath)), GIT_DIR: own };
+    const repoEnv = { ...(await repositoryGitEnvAsync(repoPath, undefined, signal)), GIT_DIR: own };
     const git = async (env: NodeJS.ProcessEnv, ...args: string[]) =>
-      (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+      (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env, signal })).stdout.trim();
     writeFileSync(
       join(own, 'HEAD'),
       `${await git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`,
@@ -1982,7 +1998,7 @@ export async function commitOnJobTip(
     if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
     await git(jobEnv, 'read-tree', tip);
-    await stage((...args) => addJobFiles(worktreePath, jobEnv, args));
+    await stage((...args) => addJobFiles(worktreePath, jobEnv, args, signal));
     const tree = await git(jobEnv, 'write-tree');
     if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
@@ -2443,13 +2459,17 @@ export interface JobBranchCommits {
 /**
  * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
  * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment. B-564-T03:
- * without waiting on the event loop.
+ * without waiting on the event loop, and stopped by `signal`.
  */
-export async function jobBranchCommits(repo: AllowedCodingRepo, branch: string): Promise<JobBranchCommits> {
+export async function jobBranchCommits(
+  repo: AllowedCodingRepo,
+  branch: string,
+  signal: AbortSignal = AbortSignal.timeout(30_000),
+): Promise<JobBranchCommits> {
   const repoPath = resolve(repo.localPath);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = async (args: string[]) =>
-    (await execFileAsync('git', ['-C', repoPath, ...args], { encoding: 'utf8', env })).stdout.trim();
+    (await execFileAsync('git', ['-C', repoPath, ...args], { encoding: 'utf8', env, signal })).stdout.trim();
   let base = repo.defaultBranch;
   try {
     await run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${repo.defaultBranch}`]);
@@ -2507,63 +2527,4 @@ export async function jobBranchWork(
     },
     pushed: !!(await run('for-each-ref', '--format=%(refname)', `refs/remotes/origin/${branch}`)),
   };
-}
-
-/** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
-const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
-/** B-476-T01: records and prose, which may go in either commit. */
-const NOT_SOURCE = /^docs\/|\.md$/;
-/** B-551-T01: the backlog's own files and the changelog, never a fix; a guide or another document can be one. */
-const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$|^changelog\/|(^|\/)CHANGELOG\.md$/;
-
-/**
- * B-551-T01: whether a step's `resources` say its task is only a test (a flaky test made steady, a missing test
- * added): they name a test, and nothing but tests, records and generated files.
- */
-export function isTestOnlyStep(resources: readonly string[]): boolean {
-  return (
-    resources.some((r) => TEST_FILE.test(r)) &&
-    resources.every((r) => TEST_FILE.test(r) || RECORD_FILE.test(r) || r.startsWith('generated:'))
-  );
-}
-
-/**
- * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
- * before the first one that changes source must change a test (that commit changes no source, being before it).
- * B-551-T01: a branch that changes a test and otherwise only records holds no fix, so it is refused too, unless the
- * step is only a test (`testOnly`). A branch with no test and no source is not refused. Git runs in the repository's
- * own checkout, as jobBranchCommits does.
- */
-export async function testFirstRefusal(
-  repo: AllowedCodingRepo,
-  branch: string,
-  testOnly = false,
-): Promise<{ cause: 'test-first' | 'fix-missing'; reason: string } | null> {
-  const { base, head } = await jobBranchCommits(repo, branch);
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-  const run = async (args: string[]) =>
-    (await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env })).stdout.trim();
-  const commits = (await run(['rev-list', '--reverse', `${base}..${head}`])).split('\n').filter(Boolean);
-  let testSeen = false;
-  let fixSeen = false;
-  for (const sha of commits) {
-    const files = (await run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]))
-      .split('\0')
-      .filter(Boolean);
-    const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
-    if (source && !testSeen)
-      return {
-        cause: 'test-first',
-        reason: `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`,
-      };
-    if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
-    if (files.some((f) => !TEST_FILE.test(f) && !RECORD_FILE.test(f))) fixSeen = true;
-  }
-  if (testSeen && !fixSeen && !testOnly)
-    return {
-      cause: 'fix-missing',
-      reason:
-        'its branch holds only the failing test, the fix is missing. The fix is part of this step: commit the failing test alone first, then the fix.',
-    };
-  return null;
 }

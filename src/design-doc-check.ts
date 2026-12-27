@@ -80,14 +80,15 @@ export async function leaveOwnerCheck(
   repo: AllowedCodingRepo,
   res: CodingJobResult,
   stepId: string,
+  signal?: AbortSignal,
 ): Promise<string | undefined> {
-  const branch = await jobBranchCommits(repo, res.branch);
+  const branch = await jobBranchCommits(repo, res.branch, signal);
   if (branch.count < 1) return undefined;
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const { stdout } = await promisify(execFile)(
     'git',
     ['-C', resolve(repo.localPath), 'diff', '--name-only', '--diff-filter=AM', '-z', `${branch.base}...${branch.head}`],
-    { encoding: 'utf8', env },
+    { encoding: 'utf8', env, signal },
   );
   const docs = designDocsIn(stdout.split('\0').filter(Boolean));
   if (!docs.length) return undefined;
@@ -107,8 +108,11 @@ export async function leaveOwnerCheck(
   const file = join(res.worktreePath, made.file);
   writeFileSync(file, made.content);
   try {
-    await commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) =>
-      add('--', made.file),
+    await commitOnJobTip(
+      res.worktreePath,
+      `${made.id}: owner check for ${docs.join(', ')}`,
+      (add) => add('--', made.file),
+      signal,
     );
   } catch (e) {
     rmSync(file, { force: true }); // never left for a later run's commit to take
