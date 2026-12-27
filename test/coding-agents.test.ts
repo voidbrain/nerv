@@ -635,7 +635,7 @@ setTimeout(() => {}, 12000);
   );
 
   it(
-    "B-493-T10: another program's orphan that came as the agent ended is not said to be the agent's, nor ended",
+    "B-493-T10: another program's orphan that came as the agent ended is not named, nor ended",
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
       const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-other-'));
@@ -662,11 +662,7 @@ setTimeout(() => {}, 12000);
           () => assert.fail('it was stopped'),
           (e: Error) => e.message,
         );
-        assert.match(
-          said,
-          new RegExp(`NERV cannot tell whether it or another program started what may still run: pid .*\\b${pid}\\b`),
-        );
-        assert.doesNotMatch(said, /something it started may still run/);
+        assert.doesNotMatch(said, /still run/);
         assert.equal(other.exitCode ?? other.signalCode, null, 'still running');
       } finally {
         other.kill('SIGKILL');
@@ -711,7 +707,8 @@ setTimeout(() => {}, 12000);
         runs = false;
       }
       assert.match(said, /^claude cancelled/);
-      if (runs) assert.match(said, new RegExp(`may still run: .*\\b${pid}\\b`));
+      if (runs) assert.match(said, new RegExp(`something it started may still run: pid .*\\b${pid}\\b`));
+      else assert.doesNotMatch(said, /still run/);
     },
   );
 
