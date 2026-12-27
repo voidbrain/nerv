@@ -9,6 +9,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.ts';
 import { gatherMilestones } from '../src/chronicle.ts';
 import { installReplicationCapture, KEEP_REPLICATION_BATCHES } from '../src/coordinator-shipping.ts';
+import {
+  appendReplicationBatchInTransaction,
+  applyReplicationBatch,
+  COORDINATOR_REPLICATION_SCHEMA,
+} from '../src/coordinator-replication.ts';
+import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
 import { DELETED_WITH, FIRST_PRUNE_DIR, NIGHT_ROWS, nightlyPrune, pruneRetention } from '../src/retention.ts';
 
 const NOW = new Date('2031-06-15T03:00:00.000Z');
@@ -430,5 +436,95 @@ test('F-137-T03: a night takes no more than a standby base can follow, and the n
     assert.equal(count('milestones'), 0);
   } finally {
     store.close();
+  }
+});
+
+test('F-137-T03: the first copy is never written over, also when the note that it was made is gone', async () => {
+  const h = home();
+  const run = (date: string, notice: (line: string) => Promise<void> = async (l) => void h.lines.push(l)) =>
+    nightlyPrune(h.path, h.dir, date, { now: NOW, log: () => {}, notice });
+  try {
+    // The owner is told first; while that fails nothing is deleted.
+    await assert.rejects(
+      run('2031-06-14', () => Promise.reject(new Error('Neutral inbox off'))),
+      /inbox off/,
+    );
+    assert.deepEqual(h.titles(), ['Neutral old']);
+    await run('2031-06-15');
+    assert.deepEqual(h.titles(), ['']);
+    assert.equal(h.lines.length, 1);
+    assert.ok(h.lines[0]!.includes(join(h.dir, FIRST_PRUNE_DIR)), h.lines[0]);
+    assert.match(h.lines[0]!, /only you|solo tu/i);
+    assert.doesNotMatch(h.lines[0]!, /Neutral/);
+
+    rmSync(join(h.dir, 'first-prune.json'));
+    const store = new Store(h.path);
+    store.ledger.close(store.ledger.openSortie('owner', 'Neutral next', 'trusted', at(200)), 'done', at(199));
+    store.close();
+    await run('2031-06-20');
+    assert.deepEqual(h.titles(), ['', '']);
+    const kept = readdirSync(join(h.dir, FIRST_PRUNE_DIR));
+    assert.deepEqual(kept, ['nerv-2031-06-14.sqlite']);
+    assert.deepEqual(h.titles(join(h.dir, FIRST_PRUNE_DIR, kept[0]!)), ['Neutral old']);
+  } finally {
+    h.done();
+  }
+});
+
+test('F-137-T03: a standby takes over blanked events and rows deleted by their key, and nothing wider', () => {
+  const main = new Store(':memory:');
+  const standby = new Store(':memory:');
+  try {
+    for (const [store, mode] of [
+      [main, 'active'],
+      [standby, 'standby'],
+    ] as const) {
+      store.db.exec(COORDINATOR_STATE_SCHEMA + ';' + COORDINATOR_REPLICATION_SCHEMA);
+      store.db
+        .prepare(
+          "INSERT INTO coordinator_state(id,coordinator_epoch,coordinator_fence,replication_mode,head_seq,state_digest) VALUES(1,2,5,?,10,'seed')",
+        )
+        .run(mode);
+    }
+    const db = standby.db;
+    const id = standby.ledger.openSortie('owner', 'Neutral', 'trusted', at(200));
+    const event = { ...(db.prepare('SELECT * FROM events WHERE sortie_id=? LIMIT 1').get(id) as Row) };
+    for (const n of [1, 2, 3]) add(db, 'milestones', { id: n, at: ago(400), kind: 'nerv.updated', subject: 'x' });
+    const rows = (table: string) => (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+    const events = rows('events');
+    type Change = Parameters<typeof appendReplicationBatchInTransaction>[1]['changes'][number];
+    const send = (change: Change) => {
+      main.db.exec('BEGIN');
+      const batch = appendReplicationBatchInTransaction(main.db, {
+        root: 'root',
+        sourceBaseId: 'NERV-01',
+        changes: [change],
+      });
+      const apply = () => applyReplicationBatch(db, batch, { expectedRoot: 'root', expectedMainBaseId: 'NERV-01' });
+      return { apply, undo: () => main.db.exec('ROLLBACK'), keep: () => main.db.exec('COMMIT') };
+    };
+
+    const wide = send({ op: 'delete', table: 'milestones', where: { kind: 'nerv.updated' } });
+    assert.deepEqual(wide.apply(), { ok: false, reason: 'invalid_batch', expectedSeq: 0 });
+    wide.undo();
+    const gone = send({ op: 'delete', table: 'events', where: { sequence: event.sequence! } });
+    assert.throws(gone.apply, /append-only/);
+    gone.undo();
+    assert.deepEqual([rows('milestones'), rows('events')], [3, events]);
+
+    const one = db.prepare('SELECT id FROM milestones LIMIT 1').get() as { id: number };
+    const byKey = send({ op: 'delete', table: 'milestones', where: { id: one.id } });
+    assert.equal(byKey.apply().ok, true);
+    byKey.keep();
+    const blank = send({ op: 'upsert', table: 'events', row: { ...event, payload: '{"text":"…"}' } });
+    assert.equal(blank.apply().ok, true);
+    blank.keep();
+    assert.deepEqual([rows('milestones'), rows('events')], [2, events]);
+    assert.throws(() => db.exec('DELETE FROM events'), /append-only/);
+    assert.throws(() => db.exec("UPDATE events SET payload='x'"), /append-only/);
+    assert.throws(() => db.exec('DELETE FROM milestones'), /append-only/);
+  } finally {
+    main.close();
+    standby.close();
   }
 });
