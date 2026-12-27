@@ -1775,10 +1775,14 @@ export async function freshDefaultRef(repoPath: string, defaultBranch: string, t
     '\n',
   );
   if (!remotes.includes('origin')) return defaultBranch;
-  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
-    env: gitCommandEnv(),
-    ...bound,
-  });
+  const args = ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch];
+  const env = gitCommandEnv();
+  if (timeoutMs === undefined) await execFileAsync('git', args, { env });
+  else {
+    const r = await runRemoteGitAsync(args, { env, timeoutMs });
+    if (r.timedOut) throw new Error(`git fetch did not finish within ${timeoutMs / 1000} s; NERV stopped it.`);
+    if (r.status !== 0) throw new Error(`git fetch failed: ${r.spawnError ?? r.err.trim()}`);
+  }
   return `origin/${defaultBranch}`;
 }
 
