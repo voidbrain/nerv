@@ -186,7 +186,8 @@ describe('B-512-T01 the failure read from the queue jobs', () => {
     }
   });
 
-  it('B-512-T02: a Codex job started by hand and stopped at its limit is on /api/usage, also after a restart', async () => {
+  it('B-512-T02: a Codex job started by hand and stopped at its limit is on /api/usage, also after a restart', async (t) => {
+    if (process.platform === 'win32') return t.skip('the stand-in codex is a shell script');
     const dir = mkdtempSync(join(tmpdir(), 'nerv-codex-hand-job-'));
     const git = (...args: string[]) => execFileSync('git', ['-C', join(dir, 'sample'), ...args], { stdio: 'pipe' });
     mkdirSync(join(dir, 'home'));
