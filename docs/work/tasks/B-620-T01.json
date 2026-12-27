@@ -4,10 +4,11 @@
   "parent": "B-620",
   "title": "Failing case first: the three tests pass with their slow part delayed",
   "goal": "Failing case first: the three tests pass with their slow part delayed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass.",
-    "2026-12-26, 2026-12-26: test/terminal-hang-up.test.ts failed on main's macOS run 51979403972: its own signal reached a first process that had already ended (ESRCH). The test allows that now; the exit code it checks is the same"
+    "2026-12-26, 2026-12-26: test/terminal-hang-up.test.ts failed on main's macOS run 51979403972: its own signal reached a first process that had already ended (ESRCH). The test allows that now; the exit code it checks is the same",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): each test waits for its event, as the three files read; test/terminal-hang-up.test.ts passes here and the three Windows shards are green in that CI run. The 5 s delay is the builder's own try, written in B-620; the test files have not changed since."
   ],
   "dependsOn": [],
   "resources": [
@@ -41,9 +42,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Only CI, Windows included, is left.",
-    "reviewed": "2026-12-26",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Only CI, Windows included, is left. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -59,6 +60,10 @@
     {
       "pr": 2749,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [

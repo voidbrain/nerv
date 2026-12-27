@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "The README and the threat map name the terminals, the Files window and the saved SSH hosts",
   "goal": "Who reads the README finds what the Coding page does, and the threat map ties each of its three doors to the tests that hold it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Full audit 2026-12-24, finding 2: the README's Coding row says only \"The coding jobs, each with its own job view\", while the terminals (F-174-T02), the Files window (F-174-T13) and the saved SSH hosts (F-174-T24) are on main; docs/security/agentic-threats.md names none of them",
     "README: the Coding row and \"What works today\" name them in plain words, with who may open them (the dashboard's sign-in or a paired phone, never a program's token)",
-    "Threat map: the rows on privilege, code execution and information disclosure name src/terminal-routes.ts, src/terminal-guard.ts and src/files.ts with their existing tests, or a named gap; check:threats passes"
+    "Threat map: the rows on privilege, code execution and information disclosure name src/terminal-routes.ts, src/terminal-guard.ts and src/files.ts with their existing tests, or a named gap; check:threats passes",
+    "2026-12-27, closed by a reader who did not build it, on main d3a794dfc (CI green, run 52126037399): README names the terminals, the Files window and the SSH hosts, in the Coding row and in What works today, and who may open them; ASI03, ASI05 and LLM02 of docs/security/agentic-threats.md name src/terminal-routes.ts, src/terminal-guard.ts and src/files.ts with tests that exist, and check:threats passes (30 rows). The map has no words of its own on saved SSH hosts; no acceptance line asks for them."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
@@ -45,6 +46,10 @@
     {
       "pr": 2885,
       "note": "joined, corrected"
+    },
+    {
+      "pr": 2894,
+      "note": "closed"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River: a paused queue's waiting cards and lines go quiet",
   "goal": "River: a paused queue's waiting cards and lines go quiet",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"river disabled / stopped queues / should their cards / lines go disabled\", then \"the disabled q cards and lines color?\"",
     "Owner 2026-12-24 in chat, on the pictures of that day (today beside proposed, invented data; not in Git): \"yes grey queues\": grey with the pause sign, and no times on the waiting cards",
@@ -19,7 +19,8 @@
     "After #2573 and #2577, which change the same files. Failing browser test first, Italian and English, axe in light, dark and Eva, 1440 and 390 px",
     "2026-12-26, why F-238-T08 does not hold this step: its return lines (work sent back, its fixing batch) are another kind of line and landed in #2573; it is kept Implemented for its own checks, and nothing here reads them",
     "2026-12-26, implemented on 🧱 Bricks 0.41.0 (RiverQueue.quiet): a paused queue has an outlined Paused / In pausa in its head, its waiting cards say paused / in pausa in the quiet grey, its lines are thin with a pause sign and no arrow, and no card of it says a time (the pool says \"no day\" for what waits on it). A queue above the number of queues is the maximum there is today (F-274 is not built): the same look with Held / Sospesa and its reason on the line under the head; a stopped queue has the badge Stopped / Fermata. The word paused is no longer repeated in the head and the card note. This does the head and waiting-card word of F-221-T04 for Paused; its buttons and its Stuck and Waiting reasons stay there",
-    "2026-12-26, known limits: a step still running in a paused queue keeps its look but says no finish time, as in a queue above the number; a batch whose steps are done and whose PR still lands in a paused queue says Finished with its landing line instead of Waiting, for Bricks 0.41.0 draws every waiting batch of a quiet queue as held (a quiet mark per batch in Bricks would undo it). Tests: test/workshop-river-quiet-queue.browser.mjs, committed failing first: en and it, light, dark and both Eva modes, 1440 and 390 px, axe and text contrast clean. Three expectations changed on purpose: the head says Paused in a badge (test/workshop-river-queue-feedback.browser.mjs, test/river-queue-health.browser.mjs)"
+    "2026-12-26, known limits: a step still running in a paused queue keeps its look but says no finish time, as in a queue above the number; a batch whose steps are done and whose PR still lands in a paused queue says Finished with its landing line instead of Waiting, for Bricks 0.41.0 draws every waiting batch of a quiet queue as held (a quiet mark per batch in Bricks would undo it). Tests: test/workshop-river-quiet-queue.browser.mjs, committed failing first: en and it, light, dark and both Eva modes, 1440 and 390 px, axe and text contrast clean. Three expectations changed on purpose: the head says Paused in a badge (test/workshop-river-queue-feedback.browser.mjs, test/river-queue-health.browser.mjs)",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/workshop-river-quiet-queue.browser.mjs asks for each line of it: the badge, quiet waiting cards with no time, lines without an arrow, the running and the landing batch in their own look, the reason above the number; both languages, light, dark and Eva, both widths, axe and contrast. Green in that CI run. The two limits above are kept as they are written."
   ],
   "dependsOn": [
     "F-238-T08"
@@ -51,9 +52,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-26. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-26. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -65,6 +66,10 @@
     {
       "pr": 2787,
       "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [
