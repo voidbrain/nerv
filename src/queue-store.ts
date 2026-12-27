@@ -29,6 +29,7 @@ import { QueueGrants } from './queue-grants.ts';
 import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { toVerify } from './step-state.ts';
+import { batchTier } from './step-tier.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -1133,6 +1134,7 @@ export class QueueStore {
             hours: budget - carried,
             ratio,
             unreleased: new Set(unreleased.keys()),
+            tier: batchTier(lead.map((s) => node.get(s)?.tier)),
           });
     // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
     const said = open
@@ -1148,10 +1150,7 @@ export class QueueStore {
     return { steps: [...lead, ...fresh], carry, notes, reasons: () => stuckReasons(open, held, waitsRelease) };
   }
 
-  /**
-   * B-445-T01: each open batch step's mark as the supervisor last read the graph (refreshed on each pass that reads it),
-   * so a skip made where no graph is at hand (the queue job, the CLI) is marked from that latest read.
-   */
+  /** B-445-T01: each open batch step's mark as the graph was last read, for a skip made where no graph is at hand. */
   seeOpen(nodes: readonly WorkGraphNode[]): void {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');

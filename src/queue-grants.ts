@@ -10,6 +10,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
 import type { RunFailureCause } from './queue-health.ts';
 import type { Runner } from './queue-runs.ts';
+import { coversModel, type CardStep } from './step-tier.ts';
 import type { CodexLimitHit } from './usage-allowance.ts';
 
 export const GRANT_STATES = ['proposed', 'approved', 'refused', 'interrupted', 'ended'] as const;
@@ -26,14 +27,7 @@ export interface JobEnd {
   resetAt?: string;
 }
 
-/** A step as its start card lists it: the repository, the runner and model it starts with, the owner's note. */
-export interface CardStep {
-  step: string;
-  repo: string;
-  runner: Runner;
-  model: string;
-  note?: string;
-}
+export type { CardStep };
 
 export interface QueueGrant {
   queue: number;
@@ -404,7 +398,7 @@ export class QueueGrants {
     if (!job?.grant) return null;
     const s = this.standingById(job.grant);
     if (!this.coversPr(s) || s.queue !== job.queue) return null;
-    if (s.runner !== job.runner || s.model !== job.model) return null;
+    if (!coversModel(s, job)) return null;
     const repo = repoPath(job.step.slice(0, job.step.indexOf(':')));
     if (!repo || push.branch !== `coding/${jobId}`) return null;
     const own = join(dirname(resolve(repo)), `${basename(resolve(repo))}.worktrees`, `job-${jobId}`);

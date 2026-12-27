@@ -15,7 +15,11 @@
     "Backfill: open steps get a tier from their category and acceptance in the same PR, listed for review; Italian and English; axe; unit and browser tests committed failing first",
     "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. Antigravity's tier map is now small → gemini-4-hydrogen-medium, middle → gemini-4-neon-medium, strong → gemini-4-carbon-high (src/queue-runs.ts, Queue A batch 53)",
     "Owner 2026-12-19 (\"ok\", folded from F-248-T06): the tier maps to a runner and model in the owner's pay order (credit that expires first, then subscriptions within their limits, then the pay-per-token API), steps down a tier when a credit grant runs low, and shows the choice and its reason on the job; a queue set to a fixed runner and model keeps it as an override",
-    "Open owner question, 2026-12-22 (\"do we also auto effort for each or can change it?\"): should a step's tier also choose the effort level, or only the model? Until the owner answers, no effort is chosen automatically by difficulty; the owner sets it by hand (F-259-T09 to F-259-T14)."
+    "Open owner question, 2026-12-22 (\"do we also auto effort for each or can change it?\"): should a step's tier also choose the effort level, or only the model? Until the owner answers, no effort is chosen automatically by difficulty; the owner sets it by hand (F-259-T09 to F-259-T14).",
+    "2026-12-27, service side built, tests committed failing first (test/step-tier.test.ts, test/step-tier-join.test.ts); not finished. src/step-tier.ts is the one table from tier to each agent's model. A queue on its agent's default gives each step that has a tier the model of the batch's highest tier (skipped steps left out); a step without a tier, and a queue whose model the owner chose, run exactly as before. A name that is retired or no longer listed, or a tier the agent has no model for, runs the agent's default, and the queue's health and an owner's start card say so (tierNote). A batch takes steps of one tier. The River's plan gives each step's tier and each batch's. No queue's setting changes.",
+    "Stopped at the template: the field cannot stand in a step's file yet. tools/work-items.mjs is copied from the Harness and refuses a field it does not know, so the field (`tier`: small, middle or strong), its check, the new.mjs prompt and the record docs are a Harness step; the coordinator's index must then pass `tier` on (its work_graph answer). NERV reads it from there (src/live-index.ts); until both are there no step has a tier and nothing changes.",
+    "Assumptions, cheap to change: the owner's Save of a queue on its agent's default also covers that agent's models in the table, and no other name (coversModel), so he should know it before the first steps carry a tier, since a strong tier may cost more than the default. Claude's strong is the Opus he chose (DEFAULT_OPUS); codex has no small, claude-sdk no strong, opencode-local none (docs/design/F-248.md).",
+    "Left here: the bars on the cards and the batch head (web/src), the tier changed from the card menu, the step up once after a failure, the tiers of the open steps, and the pay order (F-273-T15 and F-274-T03 build on this table). The effort level stays the owner's open question above: no effort is chosen."
   ],
   "dependsOn": [
     "F-185-T24"
@@ -50,7 +54,7 @@
     "estimate": "6 h agent",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
     "reviewed": "2026-12-12",
-    "agentHours": 6
+    "agentHours": 4
   },
   "category": "code",
   "prs": [
