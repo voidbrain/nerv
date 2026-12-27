@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { databaseApart, type DatabaseRoots } from '../src/database.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
-import type { WriteCard } from '../src/database-view.ts';
+import { MAX_SQL, type WriteCard } from '../src/database-view.ts';
 import { Permits } from '../src/database-write.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -334,7 +334,7 @@ test('a database in WAL mode gets its card and its write too', async (t) => {
   assert.equal(b.count('part'), 1);
 });
 
-test('the ledger has each write with the database, the time and the count, never the statement or a row', async (t) => {
+test('the ledger has each write before and after it, with the database, the time and the count, never the statement or a row', async (t) => {
   const b = await base(t);
   const sql = "INSERT INTO log VALUES ('private words') RETURNING what";
   const grant = await b.allow();
@@ -347,10 +347,11 @@ test('the ledger has each write with the database, the time and the count, never
   const events = b.store.ledger.events(sortie!.id);
   const writes = events
     .filter((e) => e.kind === 'db.write')
-    .map((e) => e.payload as { label: string; rows: number; ok: boolean });
+    .map((e) => e.payload as { label: string; rows: number; ok: boolean; started?: true });
   assert.deepEqual(
-    writes.map(({ label, rows, ok }) => [label, rows, ok]),
+    writes.map(({ label, rows, ok, started }) => [label, rows, ok, ...(started ? ['before'] : [])]),
     [
+      ['relay · data/parts.db', 0, true, 'before'],
       ['relay · data/parts.db', 1, true],
       ['relay · data/parts.db', 0, false],
     ],
@@ -441,4 +442,181 @@ test("a copy of NERV's own databases is read-only wherever it is, and its closed
   assert.equal((await b.ask('tables', { place: 'nerv', path: 'nerv.sqlite' })).body.readOnly, true);
   assert.equal((await b.ask('tables', {})).body.readOnly, undefined);
   assert.deepEqual(files(b.home), before);
+});
+
+test("a primary checkout's database is not written, by whatever place it is reached; a worktree's in it is", async (t) => {
+  const b = await base(t);
+  const primary = join(b.home, 'code/atlas');
+  const inner = join(primary, '.trees/fix');
+  b.roots.projects = [
+    ...b.roots.projects,
+    { id: 'atlas', label: 'atlas', path: primary, readOnly: true },
+    { id: 'atlas/fix', label: 'atlas · fix', path: inner },
+  ];
+  b.make(join(primary, 'p.db'));
+  b.make(join(inner, 'p.db'));
+  b.make(join(b.home, 'Documents/club.db'));
+  const before = files(primary);
+  for (const at of [
+    { place: 'project:atlas', path: 'p.db' },
+    { place: 'home', path: 'code/atlas/p.db' },
+  ]) {
+    const { body } = await b.ask('tables', at);
+    assert.deepEqual([body.readOnly, body.why], [true, 'primary']);
+    const grant = await b.allow(at);
+    const plan = await b.ask('plan', { ...at, grant, sql: DELETE });
+    assert.equal(plan.body.code, 'primary');
+    assert.match(String(plan.body.error), /main checkout/);
+    await assert.rejects(databaseApart('write', b.roots, { ...at, sql: DELETE }), { code: 'primary' });
+  }
+  assert.deepEqual(files(primary), before);
+  for (const at of [
+    { place: 'project:atlas/fix', path: 'p.db' },
+    { place: 'home', path: 'code/atlas/.trees/fix/p.db' },
+    { place: 'documents', path: 'club.db' },
+  ]) {
+    const grant = await b.allow(at);
+    const card = await b.plan(grant, 'DELETE FROM log', at);
+    assert.equal((await b.ask('write', { ...at, grant, card: card.card, sql: 'DELETE FROM log' })).status, 200);
+  }
+});
+
+test('only the dashboard writes: a phone reads, whatever its name is', async (t) => {
+  const b = await base(t);
+  for (const name of ['phone', 'dashboard']) {
+    const code = (await b.call('device/codes', b.token, {})).body.code;
+    const phone = String((await b.call('device/pair', '', { code, name })).body.token);
+    assert.equal((await b.ask('query', { sql: 'SELECT 1' }, phone)).status, 200, name);
+    const { body } = await b.ask('tables', {}, phone);
+    assert.deepEqual([body.readOnly, body.why], [true, 'phone']);
+    const allow = await b.ask('allow', {}, phone);
+    assert.deepEqual([allow.status, allow.body.code], [403, 'phone']);
+    const grant = await b.allow();
+    const card = await b.plan(grant, DELETE);
+    assert.equal((await b.ask('plan', { grant, sql: DELETE }, phone)).body.code, 'phone');
+    assert.equal((await b.ask('write', { grant, card: card.card, sql: DELETE }, phone)).body.code, 'phone');
+    assert.equal((await b.ask('write', { grant, card: card.card, sql: 'SELECT 1' })).body.code, 'no-card');
+  }
+  assert.equal(b.count('part'), 3);
+});
+
+test('a statement that does something else than its card said is not written, also with the same count', async (t) => {
+  const b = await base(t);
+  const sql = 'UPDATE maker SET name = name WHERE id = 1';
+  for (const rows of ['counted', 'unknown']) {
+    b.make(b.parts, 'DROP TRIGGER IF EXISTS later');
+    const grant = await b.allow();
+    const card = await b.plan(grant, sql);
+    b.make(
+      b.parts,
+      'CREATE TRIGGER later BEFORE UPDATE ON maker BEGIN DELETE FROM part WHERE id = 3; SELECT RAISE(IGNORE); END',
+    );
+    if (rows === 'counted') {
+      assert.equal((await b.ask('write', { grant, card: card.card, sql })).body.code, 'changed');
+    } else {
+      await assert.rejects(databaseApart('write', b.roots, { ...AT, sql, acts: card.acts }), { code: 'changed' });
+    }
+    assert.equal(b.count('part'), 3);
+  }
+});
+
+test('the card says when REPLACE can take rows away that are there', async (t) => {
+  const b = await base(t);
+  b.make(
+    b.parts,
+    "CREATE TABLE seat(id INTEGER PRIMARY KEY, name TEXT UNIQUE); INSERT INTO seat VALUES (1, 'a'), (2, 'b')",
+  );
+  b.make(b.parts, 'CREATE TABLE quiet(name TEXT UNIQUE ON CONFLICT REPLACE)');
+  const grant = await b.allow();
+  for (const sql of [
+    "REPLACE INTO seat VALUES (1, 'b')",
+    "INSERT OR REPLACE INTO seat VALUES (3, 'b')",
+    "UPDATE OR /* so */ REPLACE seat SET name = 'b' WHERE id = 1",
+    "INSERT INTO quiet VALUES ('a')",
+  ])
+    assert.equal((await b.plan(grant, sql)).replaces, true, sql);
+  const update = "UPDATE OR REPLACE seat SET name = 'b' WHERE id = 1";
+  const card = await b.plan(grant, update);
+  assert.equal((await b.ask('write', { grant, card: card.card, sql: update })).status, 200);
+  assert.equal(b.count('seat'), 1);
+  for (const sql of [
+    "INSERT INTO log VALUES ('or replace into')",
+    "UPDATE log SET what = replace(what, 'a', 'b')",
+    DELETE,
+  ])
+    assert.equal((await b.plan(grant, sql)).replaces, undefined, sql);
+});
+
+test('the card names a table of SQLite when nothing else is named, and says how many acts it leaves out', async (t) => {
+  const b = await base(t);
+  b.make(b.parts, 'CREATE TABLE seat(id INTEGER PRIMARY KEY AUTOINCREMENT); INSERT INTO seat DEFAULT VALUES');
+  const many = Array.from({ length: 24 }, (_, i) => `t${i}`);
+  b.make(
+    b.parts,
+    `${many.map((x) => `CREATE TABLE ${x}(a);`).join('')}
+     CREATE TRIGGER wide AFTER DELETE ON maker BEGIN ${many.map((x) => `DELETE FROM ${x};`).join('')} END`,
+  );
+  const grant = await b.allow();
+  const own = await b.plan(grant, 'DELETE FROM sqlite_sequence');
+  assert.deepEqual(own.acts, [{ act: 'DELETE', on: 'sqlite_sequence' }]);
+  assert.equal(own.moreActs, undefined);
+  const seat = await b.plan(grant, 'INSERT INTO seat DEFAULT VALUES');
+  assert.deepEqual(seat.acts, [{ act: 'INSERT', on: 'seat' }]);
+  const wide = await b.plan(grant, 'DELETE FROM maker WHERE id = 9');
+  assert.equal(wide.acts.length, 20);
+  assert.ok(wide.moreActs! >= 5, String(wide.moreActs));
+});
+
+test('a long statement runs up to the limit, and a longer one gets a clear answer', async (t) => {
+  const b = await base(t);
+  const start = "INSERT INTO log VALUES ('";
+  // Each of these takes the most room in a request.
+  const long = `${start}${'\u0001'.repeat(MAX_SQL - start.length - 2)}')`;
+  assert.equal(long.length, MAX_SQL);
+  const grant = await b.allow();
+  const card = await b.plan(grant, long);
+  assert.equal((await b.ask('write', { grant, card: card.card, sql: long })).status, 200);
+  assert.equal((await b.ask('query', { sql: `SELECT 1 ${' '.repeat(MAX_SQL - 9)}` })).status, 200);
+  for (const what of ['plan', 'query']) {
+    const { status, body } = await b.ask(what, { grant, sql: `${long} ` });
+    assert.deepEqual([status, body.code], [400, 'long']);
+    assert.match(String(body.error), /20,000/);
+  }
+});
+
+test('what cannot be put into the ledger before it is not written', async (t) => {
+  const b = await base(t);
+  const grant = await b.allow();
+  const card = await b.plan(grant, DELETE);
+  t.mock.method(b.store.ledger, 'note', () => {
+    throw new Error('the disk is full');
+  });
+  assert.equal((await b.ask('write', { grant, card: card.card, sql: DELETE })).body.code, 'unnoted');
+  assert.equal(b.count('part'), 3);
+});
+
+test("one of NERV's own tables is enough: a copy that was changed is not written and keeps its columns closed", async (t) => {
+  const b = await base(t);
+  const at = { path: 'data/copy.db' };
+  for (const table of [
+    'push_vapid',
+    'push_subscriptions',
+    'worker_sessions',
+    'kaji_outbox_approvals',
+    'panel_tickets',
+    'root_migrations',
+  ]) {
+    rmSync(join(b.relay, at.path), { force: true });
+    b.make(join(b.relay, at.path), `CREATE TABLE ${table}(id TEXT); CREATE TABLE other(a TEXT)`);
+    const { body } = await b.ask('tables', at);
+    assert.deepEqual([body.readOnly, body.why], [true, 'own'], table);
+    const grant = await b.allow(at);
+    assert.equal((await b.ask('plan', { ...at, grant, sql: 'DELETE FROM other' })).body.code, 'never', table);
+  }
+  rmSync(join(b.relay, at.path));
+  b.make(
+    join(b.relay, at.path),
+    "CREATE TABLE push_vapid(private_key TEXT); INSERT INTO push_vapid VALUES ('invented')",
+  );
+  assert.equal((await b.ask('query', { ...at, sql: 'SELECT private_key FROM push_vapid' })).body.code, 'closed');
 });
