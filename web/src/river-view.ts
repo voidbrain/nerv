@@ -1488,13 +1488,14 @@ export class RiverView {
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
       const failed = this.landing().find((x) => x.repo === r.repo && x.number === r.train)?.failed ?? [];
+      const what = r.pr === null ? label : `#${r.pr}`;
       return {
         kind: 'fix',
-        what: `#${r.pr}`,
+        what,
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
         ...(r.to ? { to: end(r.to) } : { outside: true }),
-        ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
+        ...why('failed', what, r.reason ?? failedWhy(failed, this.t())),
       };
     });
   });
