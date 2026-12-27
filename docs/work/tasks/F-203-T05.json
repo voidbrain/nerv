@@ -47,5 +47,12 @@
   ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "F-203-T04",
+      "kind": "distinct",
+      "why": "Another file: F-203-T04 splits web/src/database-window.ts, this one the Coding page's panel, web/src/terminals-panel.ts."
+    }
   ]
 }
