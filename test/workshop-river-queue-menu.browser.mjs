@@ -103,6 +103,38 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 3);
         assert.equal(await evaluate(`${more(0)}.getAttribute('aria-label').replace(/\\u00a0/g, ' ')`), w.more);
 
+        // F-185-T24: a right click anywhere on a head opens the same menu at the pointer; Shift+F10 on its ⋯, below it.
+        const opened = `document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`;
+        const shut = async () => {
+          await evaluate(
+            `document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          await until(`!(${opened})`, 5000);
+        };
+        const at = await evaluate(
+          `(() => { ${more(2)}.scrollIntoView({ block: 'center' }); const r = ${more(2)}.closest('.bx-rv-head').querySelector('.bx-rv-head-name').getBoundingClientRect(); return { x: Math.round(r.left + 4), y: Math.round(r.top + r.height / 2) }; })()`,
+        );
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await b.page('Input.dispatchMouseEvent', { type, ...at, button: 'right', clickCount: 1 });
+        await until(opened, 5000);
+        assert.deepEqual(await evaluate(items), w.later);
+        const menuAt = `(() => { const r = document.querySelector('[data-testid="rv-queue-menu"] [role="menu"]').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; })()`;
+        const shown = await evaluate(menuAt);
+        assert.ok(Math.abs(shown.x - at.x) <= 8 && Math.abs(shown.y - at.y) <= 8, JSON.stringify({ at, shown }));
+        await shut();
+        await evaluate(`${more(2)}.focus()`);
+        for (const type of ['keyDown', 'keyUp'])
+          await b.page('Input.dispatchKeyEvent', {
+            type,
+            key: 'F10',
+            code: 'F10',
+            windowsVirtualKeyCode: 121,
+            modifiers: 8,
+          });
+        await until(opened, 5000);
+        assert.deepEqual(await evaluate(items), w.later);
+        await shut();
+
         // A queue running now, stacked as cards: Unstack folds every batch of it to its ticks.
         await stackAll({ evaluate, until });
         await evaluate(`${more(0)}.click()`);

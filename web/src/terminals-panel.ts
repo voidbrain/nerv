@@ -131,6 +131,11 @@ const OLDER_EVERY_MS = 10_000;
               <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !folder()" (click)="launch()">{{
                 t().tmOne
               }}</bx-button>
+              @for (h of list()?.hosts; track h) {
+                <bx-button size="sm" data-testid="tm-host" [attr.data-host]="h" [disabled]="shut()" (click)="launchOn(h)"
+                  >{{ t().tmOn }} {{ h }}</bx-button
+                >
+              }
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
             </div>
           }
@@ -221,6 +226,11 @@ const OLDER_EVERY_MS = 10_000;
                       runs(w.id) ? t().tmStateOpen : t().tmStateClosed
                     }}</bx-badge>
                   }
+                  @if (w.host) {
+                    <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
+                      ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
+                    >
+                  }
                   @if (!w.show && readOnly(w.folder)) {
                     <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
                   }
@@ -254,7 +264,7 @@ const OLDER_EVERY_MS = 10_000;
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w)"
+                      (reopen)="open(w.folder, w.agent, w, w.host)"
                       (says)="hear(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
@@ -662,6 +672,7 @@ export class TerminalsPanel {
   protected title(w: SavedWindow): string {
     if (w.show === 'files') return this.t().fwTitle;
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
+    if (w.host) return `${this.t().tmOne} · ${w.host}`;
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
     const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent);
     const n = same.findIndex((x) => x.id === w.id) + 1;
@@ -756,14 +767,20 @@ export class TerminalsPanel {
     this.plus.set(false);
     return this.open(this.folder(), agent);
   }
+  /** F-174-T25: a new terminal on a saved computer, from the page's own buttons. */
+  protected launchOn(host: string): Promise<void> {
+    this.plus.set(false);
+    return this.open('home', undefined, undefined, host);
+  }
   /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
-  protected async open(folder: string, agent?: string, instead?: SavedWindow): Promise<void> {
+  protected async open(folder: string, agent?: string, instead?: SavedWindow, host?: string): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
       const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
-        body: JSON.stringify({ folder, ...(agent && { agent }), ...this.size }),
+        // F-174-T25: a saved SSH host takes the place of the folder and the agent.
+        body: JSON.stringify(host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...this.size }),
       })) as { id: string; waits: boolean };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
@@ -832,10 +849,10 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, agent }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(agent && { agent }) });
+  private add({ id, folder, agent, host }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
   }
-  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'show' | 'path'>): void {
+  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>): void {
     let windows = this.windows();
     if (windows.length >= MAX_WINDOWS) {
       const closed = windows.find((x) => !x.show && !this.runs(x.id)) ?? windows.find((x) => x.show);

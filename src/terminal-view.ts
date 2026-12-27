@@ -19,6 +19,8 @@ export interface TerminalView {
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
   agent?: string;
+  /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
+  host?: string;
   says?: AgentSays;
   /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
   unknown?: true;
@@ -31,6 +33,8 @@ export interface SavedWindow {
   id: string;
   folder: string;
   agent?: string;
+  /** F-174-T25: the label of the saved SSH host its terminal ran on, for the header and for Reopen. */
+  host?: string;
   /** F-174-T13: a window that is no terminal: the tree of files, or one file, `path` from the place `folder` names. */
   show?: 'files' | 'file';
   path?: string;
@@ -62,6 +66,8 @@ export interface TerminalList {
   folders: { id: string; label: string; readOnly?: true; worktree?: true }[];
   /** F-174-T12: `install` is the command that installs a missing one. */
   agents: { id: string; name: string; install: string | null; worktreeOnly?: true }[];
+  /** F-174-T25: the labels of the saved SSH hosts a terminal can open on, besides this Mac. */
+  hosts: string[];
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
   max: number;

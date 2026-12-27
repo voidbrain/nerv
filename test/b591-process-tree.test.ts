@@ -6,12 +6,14 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
-import { endAgent } from '../src/process-tree.ts';
+import { endAgent, isRunning, listProcesses } from '../src/process-tree.ts';
 
 const AGENT = 5_000_001;
 const [STARTED, OTHER, FOREIGN] = [5_000_002, 5_000_003, 5_000_004];
 const EARLY = 'Tue Dec  1 10:00:00 2026';
 const LATE = 'Tue Dec  1 10:30:00 2026';
+/** What `ps` printed, in UTC, as NERV keeps it. */
+const at = (printed: string) => Date.parse(`${printed} UTC`);
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -52,6 +54,24 @@ function machine(rows: Row[], check = '') {
     onFirstSignal: (then: () => void) => (first = then),
   };
 }
+
+it(
+  'B-493-T15: a start time stays the same moment when the time zone changes',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-invented-ps-'));
+    dirs.push(dir);
+    const ps = join(dir, 'ps');
+    // As `ps` does: the time in the zone it is asked for, else in the machine's, here five hours behind.
+    const row = "echo '7 1 7 Mon Jan  7";
+    writeFileSync(ps, `#!/bin/sh\n[ "$TZ" = UTC ] && ${row} 08:00:00 2030' || ${row} 03:00:00 2030'\n`, {
+      mode: 0o755,
+    });
+    const table = (await listProcesses(ps))!;
+    assert.equal(isRunning(table, [7, Date.UTC(2030, 0, 7, 8)]), true);
+    assert.equal(isRunning(table, [7, Date.UTC(2030, 0, 7, 3)]), false);
+  },
+);
 
 describe(
   'B-591: a stop never signals a program the agent did not start',
@@ -111,7 +131,7 @@ describe(
     it("another program had the agent's number, and left one in its group, before the stop", async () => {
       const m = machine([[FOREIGN, 1, AGENT, LATE]]);
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => at(EARLY) + 60_000);
       assert.deepEqual(m.sent, []);
     });
 
@@ -126,7 +146,7 @@ describe(
         '[ "$LC_ALL" = C ] || exit 1',
       );
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => at(EARLY) + 60_000);
       for (const signal of ['SIGTERM', 'SIGKILL'])
         assert.deepEqual(
           m.sent.filter(([, s]) => s === signal).map(([pid]) => pid),
@@ -143,7 +163,7 @@ describe(
           [FOREIGN, 1, FOREIGN, EARLY],
         ]);
       });
-      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : at(EARLY) + 60_000));
       assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
       assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
       assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
@@ -155,7 +175,7 @@ describe(
         m.agent.exitCode = 0;
         m.table([[FOREIGN, 1, AGENT, LATE]]);
       });
-      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : at(EARLY) + 60_000));
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
     });
 
@@ -168,7 +188,7 @@ describe(
           [FOREIGN, 1, AGENT, EARLY],
         ]);
       });
-      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : at(EARLY) + 60_000));
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
     });
 
@@ -198,7 +218,7 @@ describe(
       let endedAt: number | undefined = undefined;
       const stop = endAgent(m.child, 300, m.ps, () => endedAt);
       m.agent.exitCode = 0;
-      endedAt = Date.parse(EARLY) + 60_000;
+      endedAt = at(EARLY) + 60_000;
       await stop;
       assert.deepEqual(m.sent, []);
     });
@@ -213,9 +233,9 @@ describe(
         m.agent.exitCode = 0;
         m.table([[STARTED, 1, STARTED, EARLY]]);
       });
-      const seen: [number, string][] = [
-        [STARTED, EARLY],
-        [OTHER, EARLY],
+      const seen: [number, number][] = [
+        [STARTED, at(EARLY)],
+        [OTHER, at(EARLY)],
       ];
       await endAgent(m.child, 300, m.ps, undefined, seen);
       assert.deepEqual(m.sent.slice(0, 2), [

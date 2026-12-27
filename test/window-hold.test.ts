@@ -2,7 +2,7 @@
 // nothing new; "Go on anyway" lifts it for one queue until the window renews, only from the owner's page or phone session. Invented
 // readings in a throwaway store; no provider is asked.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +12,9 @@ import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { AllowanceBucket, AllowanceSnapshot } from '../src/usage-allowance.ts';
-import { subscriptionOf, windowUse } from '../src/window-hold.ts';
+import { AGY_USAGE_FILE } from '../src/agy-usage.ts';
+import { tryRunCliCommand, type CliCommandContext } from '../src/cli-commands.ts';
+import { sessionLimits, sessionLimitsText, subscriptionOf, windowUse } from '../src/window-hold.ts';
 import { ownerSession } from './fixtures/owner-session.ts';
 
 const HOUR = 3_600_000;
@@ -86,6 +88,145 @@ describe('F-268-T07 the rule', () => {
       null,
       null,
     ]);
+  });
+});
+
+// F-272-T02: what a session may do now, for both windows of each subscription.
+describe('F-272-T02 the reading for a session', () => {
+  const WEEK = 7 * 24 * HOUR;
+  const READ = iso(NOW - 3 * 60_000);
+  const week = (usedPercent: number, resetsAt: string | null): AllowanceBucket => ({
+    bucket: 'seven_day',
+    usedPercent,
+    windowMinutes: 10_080,
+    resetsAt,
+  });
+  const PROVIDERS = ['claude', 'codex', 'antigravity', 'antigravity-others'] as const;
+  const limit = (snapshots: AllowanceSnapshot[], provider: string, window: string, now = NOW) => {
+    const { say, percent, resetsAt, ageMinutes } = sessionLimits(snapshots, now).find(
+      (l) => l.provider === provider && l.window === window,
+    )!;
+    return { say, percent, resetsAt, ageMinutes };
+  };
+
+  it('is free under 80%, slow from 80% and stop from 90%, for each window of each subscription', () => {
+    const [soon, later] = [iso(NOW + 2 * HOUR), iso(NOW + 48 * HOUR)];
+    for (const provider of PROVIDERS)
+      for (const [used, say] of [
+        [0, 'free'],
+        [79.9, 'free'],
+        [80, 'slow'],
+        [89.9, 'slow'],
+        [90, 'stop'],
+        [100, 'stop'],
+      ] as const) {
+        const five = [reading([session(used, soon), week(10, later)], READ, provider)];
+        assert.deepEqual(
+          limit(five, provider, 'five-hour'),
+          { say, percent: used, resetsAt: soon, ageMinutes: 3 },
+          `${provider} ${used}`,
+        );
+        assert.equal(limit(five, provider, 'week').say, 'free', 'the other window has its own share');
+        const seven = [reading([session(10, soon), week(used, later)], READ, provider)];
+        assert.deepEqual(
+          limit(seven, provider, 'week'),
+          { say, percent: used, resetsAt: later, ageMinutes: 3 },
+          `${provider} week ${used}`,
+        );
+        assert.equal(limit(seven, provider, 'five-hour').say, 'free');
+      }
+  });
+
+  it('a window that renewed since the reading is free, its new share not known', () => {
+    const past = [reading([session(97, iso(NOW - HOUR)), week(95, iso(NOW - 60_000))], iso(NOW - 2 * HOUR))];
+    for (const window of ['five-hour', 'week'])
+      assert.deepEqual(limit(past, 'claude', window), {
+        say: 'free',
+        percent: null,
+        resetsAt: null,
+        ageMinutes: 120,
+      });
+  });
+
+  it('a week with no usable reset ends seven days after its reading', () => {
+    for (const reset of [null, iso(NOW + 60 * 24 * HOUR)])
+      assert.equal(limit([reading([week(95, reset)])], 'claude', 'week').resetsAt, iso(NOW + WEEK));
+  });
+
+  it('no reading, an old one, one from the future or one without the share is unknown, with its age', () => {
+    const unknown = (ageMinutes: number | null) => ({ say: 'unknown', percent: null, resetsAt: null, ageMinutes });
+    const full = [session(95, iso(NOW + HOUR)), week(95, iso(NOW + 48 * HOUR))];
+    for (const window of ['five-hour', 'week']) {
+      assert.deepEqual(limit([], 'claude', window), unknown(null));
+      assert.deepEqual(limit([reading(full, iso(NOW - 25 * HOUR))], 'claude', window), unknown(25 * 60));
+      assert.deepEqual(limit([reading(full, iso(NOW + HOUR))], 'claude', window), unknown(null));
+    }
+    assert.deepEqual(limit([reading([full[0]!])], 'claude', 'week'), unknown(0));
+    const { bucket, windowMinutes, resetsAt } = full[1]!;
+    const nameless = { ...reading([full[0]!], READ, 'antigravity'), unknown: [{ bucket, windowMinutes, resetsAt }] };
+    assert.deepEqual(limit([nameless], 'antigravity', 'week'), unknown(3));
+  });
+
+  it('stops where the queues hold, on the same reading', () => {
+    for (const used of [89.9, 90])
+      for (const now of [NOW, NOW + 3 * HOUR, NOW + 25 * HOUR]) {
+        const at = [reading([session(used, iso(NOW + 3 * HOUR))])];
+        assert.equal(
+          limit(at, 'claude', 'five-hour', now).say === 'stop',
+          windowUse('claude', at, now).state === 'held',
+        );
+      }
+  });
+
+  it('says each in a line, and never rounds a share up to a limit it has not reached', () => {
+    const text = sessionLimitsText(
+      sessionLimits([reading([session(79.96, iso(NOW + 2 * HOUR)), week(93, iso(NOW + 48 * HOUR))], READ)], NOW),
+    );
+    assert.match(text, /^Claude, 5 hours: free \(79\.9% used, renews 2030-01-08 11:00 UTC, read 3 min ago\)$/m);
+    assert.match(text, /^Claude, week: stop \(93% used, renews 2030-01-10 09:00 UTC, read 3 min ago\)$/m);
+    assert.match(text, /^Codex, week: unknown \(no reading\)$/m);
+    assert.match(text, /unknown: go on, and say so once/);
+  });
+
+  it('nerv session-limit read prints it from the stores behind the rings, writes nothing and names no account', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-session-limit-'));
+    const home = join(dir, 'home');
+    const kept = process.env.NERV_WORK_USAGE_STORE;
+    const said: string[] = [];
+    const log = console.log;
+    try {
+      mkdirSync(home);
+      mkdirSync(join(dir, 'allowances'));
+      process.env.NERV_WORK_USAGE_STORE = dir;
+      const at = Date.now();
+      const both = (used: number) => [session(used, iso(at + HOUR)), week(used, iso(at + 48 * HOUR))];
+      const secret = 'invented-account@example.com';
+      writeFileSync(
+        join(dir, 'allowances', 'b'.repeat(64) + '.json'),
+        JSON.stringify({
+          job: { title: secret },
+          snapshot: { version: 1, account: secret, ...reading(both(85), iso(at)) },
+        }),
+      );
+      writeFileSync(
+        join(home, AGY_USAGE_FILE),
+        JSON.stringify({ state: 'ok', account: secret, snapshots: [reading(both(91), iso(at), 'antigravity')] }),
+      );
+      console.log = (...line: unknown[]) => void said.push(line.join(' '));
+      assert.equal(await tryRunCliCommand('session-limit', ['read'], home, {} as CliCommandContext), true);
+      console.log = log;
+      const text = said.join('\n');
+      assert.match(text, /^Claude, 5 hours: slow \(85% used/m);
+      assert.match(text, /^Antigravity \(Gemini\), week: stop \(91% used/m);
+      assert.match(text, /^Codex, 5 hours: unknown \(no reading\)$/m);
+      assert.ok(!text.includes('invented-account'));
+      assert.deepEqual(readdirSync(home), [AGY_USAGE_FILE], 'no database is made');
+    } finally {
+      console.log = log;
+      rmSync(dir, { recursive: true, force: true });
+      if (kept === undefined) delete process.env.NERV_WORK_USAGE_STORE;
+      else process.env.NERV_WORK_USAGE_STORE = kept;
+    }
   });
 });
 
