@@ -503,6 +503,8 @@ export async function readQueueNext(
   verify = false,
   /** B-602: the jobs the queue may still start, read as it freezes. */
   limit: () => number | null = () => null,
+  /** F-223-T11: the steps (repo:ID) a live lane holds, read as it freezes. */
+  lanes: () => readonly string[] = () => [],
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -551,6 +553,7 @@ export async function readQueueNext(
         undoableSteps(ready, texts),
         verify,
         limit(),
+        lanes(),
       );
       const cutFiles = new Set(
         ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),

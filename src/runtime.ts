@@ -2283,6 +2283,7 @@ export class Runtime implements StoreApi {
         const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
         return jobsLeft(terms, q.grants, queue, now);
       },
+      () => new Lanes(this.laneDb()).held(),
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */

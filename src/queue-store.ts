@@ -829,6 +829,8 @@ export class QueueStore {
     verify = false,
     /** B-602: the jobs the queue may still start (jobsLeft); a batch holds no more steps. Null: no limit. */
     limit: number | null = null,
+    /** F-223-T11: the steps a live lane holds; a freeze leaves them out. */
+    lanes: Iterable<string> = [],
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
@@ -863,6 +865,7 @@ export class QueueStore {
       openPrs,
       undoable,
       size,
+      lanes,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -938,7 +941,10 @@ export class QueueStore {
       last = null,
       openPrs = new Map(),
       isNamed = () => false,
+      lanes = [],
     }: {
+      /** F-223-T11: the steps (repo:ID) a live lane holds (`Lanes.held()`). */
+      lanes?: Iterable<string>;
       queue?: number;
       last?: QueueBatch | null;
       openPrs?: ReadonlyMap<string, number>;
@@ -999,6 +1005,11 @@ export class QueueStore {
       if (!held.has(n.id)) held.set(n.id, { kind: 'pr', step: n.id, pr });
       if (!takenBy.has(n.id)) takenBy.set(n.id, `taken: open PR #${pr} names it`);
     }
+    // F-223-T11: a step a live lane holds (active, or waiting for the owner's approval) is the lane's to start.
+    for (const id of lanes) {
+      taken.add(id);
+      if (!takenBy.has(id)) takenBy.set(id, 'taken: a lane holds it');
+    }
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[]) {
       taken.add(step);
@@ -1037,10 +1048,17 @@ export class QueueStore {
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     size = BATCH_SIZE,
+    lanes: Iterable<string> = [],
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
-    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, { queue, last, openPrs, isNamed });
+    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, {
+      queue,
+      last,
+      openPrs,
+      isNamed,
+      lanes,
+    });
     const carry: string[] = [];
     const notes: string[] = [];
     const earlier = new Set(
