@@ -542,6 +542,19 @@ test(
         );
         await new Promise((done) => setTimeout(done, 100));
         assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe at phone width (closed)');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 200));
+        assert.equal(
+          await evaluate('document.documentElement.scrollWidth <= 390'),
+          true,
+          'no sideways scroll at 390 px',
+        );
+        assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe at 390 px');
 
         // F-130-T40: models that cannot be read are said in the panel; it does not hide.
         Object.assign(runtime, { modelCatalogue: undefined });
