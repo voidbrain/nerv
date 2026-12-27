@@ -12,17 +12,30 @@ const inTurn = <T>(work: () => Promise<T>): Promise<T> =>
   typeof navigator !== 'undefined' && 'locks' in navigator
     ? (navigator.locks.request('nerv-coding-layout', work) as Promise<T>)
     : work();
-const read = async (session: Asks): Promise<SavedWindow[]> =>
-  ((await session.request('terminals/layout')) as { windows: SavedWindow[] }).windows;
+/** A call inside the lock ends after this time, so a page without an answer holds up no other window. */
+const LIMIT_MS = 15_000;
+
+const read = async (session: Asks, init?: RequestInit): Promise<SavedWindow[]> =>
+  ((await session.request('terminals/layout', init)) as { windows: SavedWindow[] }).windows;
 
 const write = (session: Asks, windows: readonly SavedWindow[]): Promise<unknown> =>
-  session.request('terminals/layout', { method: 'PUT', body: JSON.stringify({ windows }) });
+  session.request('terminals/layout', {
+    method: 'PUT',
+    body: JSON.stringify({ windows }),
+    signal: AbortSignal.timeout(LIMIT_MS),
+  });
 
-/** The list once what is being written has arrived. */
-export const readLayout = (session: Asks): Promise<SavedWindow[]> => inTurn(() => read(session));
+/** The list once what is being written has arrived. It reads outside the lock: a hidden page waits until it is shown. */
+export const readLayout = async (session: Asks): Promise<SavedWindow[]> => {
+  await inTurn(async () => {});
+  return read(session);
+};
 
+/** Its read names a method, so a busy NERV refuses it at once instead of keeping the lock. */
 export const changeLayout = (session: Asks, change: (stored: SavedWindow[]) => SavedWindow[]): Promise<unknown> =>
-  inTurn(async () => write(session, change(await read(session))));
+  inTurn(async () =>
+    write(session, change(await read(session, { method: 'GET', signal: AbortSignal.timeout(LIMIT_MS) }))),
+  );
 
 /** Coding writes its own list; of the windows `theirs` it keeps what is stored. */
 export const saveCoding = (session: Asks, mine: SavedWindow[], theirs: readonly string[]): Promise<unknown> =>
