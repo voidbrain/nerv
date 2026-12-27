@@ -54,3 +54,40 @@ export function ownerKindCounts(
   }
   return counts;
 }
+
+interface MarkWords {
+  ownerTodo: string;
+  ownerDecide: string;
+  smAreaWaits: string;
+  smAreaOwner: string;
+}
+
+/**
+ * F-166-T41: what of these areas waits on the owner, one mark for each kind with its number ("waits on you: 1 to do");
+ * the owner's session when no step names a kind.
+ */
+export function ownerMarks(
+  nodes: Parameters<typeof ownerKindCounts>[0],
+  areaRefs: readonly string[],
+  t: MarkWords,
+): { glyph: string; name: string }[] {
+  const mark = (of: 'todo' | 'decide', kind: string, word: string) => {
+    const n = areaRefs.reduce((sum, ref) => sum + ownerKindCounts(nodes, ref)[of], 0);
+    return n ? [{ glyph: `${ownerFace(kind)} ${n}`, name: `${t.smAreaWaits} ${n} ${word}` }] : [];
+  };
+  const kinds = [...mark('todo', 'procedure', t.ownerTodo), ...mark('decide', 'decision', t.ownerDecide)];
+  return kinds.length ? kinds : [{ glyph: ownerFace(null), name: t.smAreaOwner }];
+}
+
+/** The words of the marks shown, for the line under the table: a phone has no hover. */
+export function ownerLegend(marks: readonly { glyph: string }[], t: MarkWords): string {
+  const shown = new Set(marks.map((m) => m.glyph.split(' ')[0]));
+  return [
+    [ownerFace('procedure'), `${t.smAreaWaits} ${t.ownerTodo}`],
+    [ownerFace('decision'), `${t.smAreaWaits} ${t.ownerDecide}`],
+    [ownerFace(null), t.smAreaOwner],
+  ]
+    .filter(([face]) => shown.has(face))
+    .map((entry) => entry.join(' '))
+    .join(' · ');
+}

@@ -98,7 +98,7 @@ import {
   type FindingDrafts,
 } from '../../src/finding-send.ts';
 import { Session } from './session.ts';
-import { ownerFace, ownerKindCounts } from '../../src/owner-kind.ts';
+import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
@@ -458,6 +458,9 @@ export const underDialog = (html: string): string =>
             (sortChange)="areaSort.set($event)"
             (cellAction)="openArea.emit($event.rowId)"
           />
+          @if (areaLegend(); as words) {
+            <p class="meta" data-testid="li-summary-areas-legend">{{ words }}</p>
+          }
         </bx-disclosure>
       }
       <ng-template #projectPanel let-row let-columnId="columnId">
@@ -1227,6 +1230,14 @@ export class SummaryPanel {
       { id: 'open', label: t.smAreaActions },
     ];
   });
+  /** F-166-T41: what the marks beside the ends mean. */
+  protected readonly areaLegend = computed(() => {
+    const ends = this.areaRows().map((r) => r.cells['end'] as string | { marks?: { glyph: string }[] });
+    return ownerLegend(
+      ends.flatMap((c) => (typeof c === 'string' ? [] : (c.marks ?? []))),
+      this.t(),
+    );
+  });
   /** F-198-T05: the table's sort: the rows below are put in its order by value, not by the cells' words. */
   protected readonly areaSort = signal<TableSort | null>(null);
   /** F-198-T04: each macro-area's subtotal row, then its areas; F-198-T09: sorted by a value or a name, one list. */
@@ -1241,18 +1252,6 @@ export class SummaryPanel {
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
     const colours = areaTokens(this.nodes());
-    // F-166-T41: an end that waits on the owner is a mark beside the date. F-178-T10 (owner 2026-12-11): one for each
-    // kind, as BACKLOG.md marks it ("waits on you: 1 to do"); the old words when its owner steps name no kind.
-    const waits = (refs: readonly string[]) => {
-      const count = (of: 'todo' | 'decide') => refs.reduce((n, r) => n + ownerKindCounts(this.nodes(), r)[of], 0);
-      const mark = (kind: string, n: number, word: string) =>
-        n ? [{ glyph: ownerFace(kind), name: `${t.smAreaWaits} ${n} ${word}` }] : [];
-      const kinds = [
-        ...mark('procedure', count('todo'), t.ownerTodo),
-        ...mark('decision', count('decide'), t.ownerDecide),
-      ];
-      return kinds.length ? kinds : [{ glyph: ownerFace(null), name: t.smAreaOwner }];
-    };
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[]) => {
       const from = a.start === null ? null : when(a.start, a.start);
       const to = a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
@@ -1269,7 +1268,7 @@ export class SummaryPanel {
               kind: 'text' as const,
               label: least + to.short,
               hint: least + to.full,
-              ...(a.owner ? { marks: waits(refs) } : {}),
+              ...(a.owner ? { marks: ownerMarks(this.nodes(), refs, t) } : {}),
             }
           : '–',
       };
