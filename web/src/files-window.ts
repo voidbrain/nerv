@@ -212,7 +212,8 @@ export class FilesWindow {
     const short = truncateMiddle(name, MAX_NAME);
     if (kind === 'link') return `${short} · ${this.t().fwLinkRow}`;
     if (size === undefined || !day) return name;
-    return [short, bytes(size, this.language.lang()), formatDate(day, this.language.lang()).short].join(' · ');
+    const lang = this.language.lang();
+    return [short, bytes(size, lang), formatDate(day, lang).short].join(' · ');
   }
   protected readonly wide = computed(() => this.expanded().some((p) => p.startsWith(`${HOSTS}/`)));
 
