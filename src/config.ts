@@ -1,3 +1,4 @@
+import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
 import { keyIdentity } from './kaji.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
@@ -175,6 +176,8 @@ export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name
 export interface Base {
   id: string;
   name: string;
+  /** F-163-T07: its dashboards' colour until a browser chooses one; absent: the one of its id (`baseAccent`). */
+  accent?: Accent;
 }
 export const defaultBase: Base = { id: 'NERV-01', name: 'Neo Tokyo-3' };
 export function validateBase(value: unknown): Base {
@@ -183,16 +186,19 @@ export function validateBase(value: unknown): Base {
     !b ||
     typeof b !== 'object' ||
     Array.isArray(b) ||
-    Object.keys(b).some((k) => !['id', 'name'].includes(k)) ||
+    Object.keys(b).some((k) => !['id', 'name', 'accent'].includes(k)) ||
     typeof b.id !== 'string' ||
     !/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(b.id) ||
     typeof b.name !== 'string' ||
     !b.name.trim() ||
     b.name.length > 40 ||
-    /[\u0000-\u001f<>]/.test(b.name)
+    /[\u0000-\u001f<>]/.test(b.name) ||
+    (b.accent !== undefined && !isAccent(b.accent))
   )
-    throw new Error('Invalid base: {"id": "NERV-01" (capitals, digits, dashes), "name": up to 40 characters}.');
-  return { id: b.id, name: b.name.trim() };
+    throw new Error(
+      `Invalid base: {"id": "NERV-01" (capitals, digits, dashes), "name": up to 40 characters, "accent": optional, ${Object.keys(ACCENTS).join(', ')}}.`,
+    );
+  return { id: b.id, name: b.name.trim(), ...(b.accent ? { accent: b.accent } : {}) };
 }
 /** B-128: phone.url is an http(s) origin a phone can open (not loopback), kept as its origin. */
 export function validatePhone(value: unknown): { url: string } {

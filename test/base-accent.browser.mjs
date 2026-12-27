@@ -12,8 +12,8 @@ import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
 
 const BASES = [
-  { baseId: 'LAB-07', name: 'Lab', accent: 'green' },
-  { baseId: 'LAB-08', name: 'Shed', accent: 'ochre' },
+  { baseId: 'LAB-07', name: 'Lab', accent: 'green', fingerprint: 'k'.repeat(16), address: '100.64.0.7' },
+  { baseId: 'LAB-08', name: 'Shed', accent: 'ochre', fingerprint: 'l'.repeat(16), address: '100.64.0.8' },
 ];
 
 test(
@@ -27,6 +27,10 @@ test(
       await browser(async ({ page, evaluate, until }) => {
         for (const own of BASES) {
           const store = /** @type {any} */ (new Store(':memory:'));
+          // What the old dashboard reads at every refresh.
+          store.modelUsage = async (/** @type {number} */ before, /** @type {number} */ limit) =>
+            store.usage.page(before, limit);
+          store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
           store.bases = async () =>
             BASES.map((b) => ({ ...b, status: 'enrolled', self: b === own, online: b === own, lastSeen: null }));
           store.dashboards = () => ({ self: own.baseId, origins: [] });
