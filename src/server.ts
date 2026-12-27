@@ -1077,6 +1077,8 @@ export function makeServer(
             };
           }),
           past: store.queuePast?.() ?? [],
+          // F-239-T02: for a new queue made on the page; none: the owner set no number.
+          ...(config?.codingJobsPerRepo === undefined ? {} : { jobsPerRepo: config.codingJobsPerRepo }),
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],
           // B-445-T04: each step's latest skip with its mark, for the River's forecast to leave out the ones that hold.

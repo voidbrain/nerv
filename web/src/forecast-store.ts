@@ -101,6 +101,8 @@ export class ForecastStore {
   readonly batches = signal<readonly StoredQueueBatch[]>([]);
   /** F-191-T20: the batches before them that ended in the last day (F-181-T31), from the same read. */
   readonly pastBatches = signal<readonly PastBatchInput[]>([]);
+  /** F-239-T02: how many coding jobs the owner lets run in one repository, from the same read; undefined: no number set. */
+  readonly jobsPerRepo = signal<number | undefined>(undefined);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
   readonly controlsRead = signal<boolean | null>(null);
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
@@ -304,7 +306,9 @@ export class ForecastStore {
       const r = (await this.session.request('live-index/queue-batches')) as {
         batches?: StoredQueueBatch[];
         past?: PastBatchInput[];
+        jobsPerRepo?: number;
       };
+      this.jobsPerRepo.set(r.jobsPerRepo);
       this.batches.set(r.batches ?? []);
       this.pastBatches.set(r.past ?? []);
     } catch {

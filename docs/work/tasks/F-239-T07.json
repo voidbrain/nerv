@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-239-T07",
+  "parent": "F-239",
+  "title": "The harness tools' git reads of a job's worktree leave nested repositories out",
+  "goal": "The harness tools' git reads of a job's worktree leave nested repositories out",
+  "status": "planned",
+  "acceptance": [
+    "Blocked on the project-harness template: tools/worktree-sweep.mjs and tools/merge-when-green.mjs are copied from it, so they change there first; no step of the template is named here yet. When its release has it: every git status and diff of a worktree in the two tools takes --ignore-submodules=all, as NERV's own do (docs/decisions/coding-jobs.md), and .harness.json names that release.",
+    "Nothing changes in the copies here before that release."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
