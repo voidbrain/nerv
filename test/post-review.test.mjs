@@ -59,7 +59,7 @@ test('the lander reads the verdict the tool posts', () => {
     pr(2, buildComment({ verdict: 'CHANGES', head, kind: 'quick', findings: '- fix it' })),
   ];
   assert.deepEqual(partitionPrs('alpha', list, 'nerv-bot'), {
-    green: [{ pr: 1, head }],
+    green: [{ pr: 1, head, base: 'main' }],
     failing: [{ pr: 2, why: 'changes requested' }],
   });
 });
