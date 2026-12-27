@@ -347,6 +347,8 @@ export class Terminals {
     sshHosts?: () => readonly SshHost[];
     /** F-174-T66: the real path of what the Files window may show (src/files.ts); without it nothing is taken. */
     find?: (asked: { place: unknown; path: unknown }, what: 'folder' | 'file') => Promise<string>;
+    /** F-174-T89: one line on the coding job whose folder this is, shown above the shell's first output. */
+    about?: (folder: string) => Promise<string | undefined>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -608,6 +610,10 @@ export class Terminals {
           shell: new PasteMode(),
         };
       }
+      // Part of what is shown, never sent to the shell; without an answer the terminal opens as ever.
+      const about =
+        agent || saved || 'within' in place ? undefined : await this.deps.about?.(place.id).catch(() => undefined);
+      if (about) this.appendKept(entry, Buffer.from(`${about}\r\n`));
       entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
     } catch (e) {
       this.entries.delete(id);
