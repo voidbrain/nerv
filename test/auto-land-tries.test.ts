@@ -121,3 +121,44 @@ describe('F-191-T22 every run that did not land the PR is a try', () => {
     assert.deepEqual(await exit4(s), [7]);
   });
 });
+
+describe('F-191-T23 the owner is told once that automatic landing gave a PR up', () => {
+  for (const [language, line] of [
+    [
+      'en',
+      'NERV no longer tries to land alpha#7 by itself: 3 tries did not land it (a PR left the merge queue without merging). Press Land to try again.',
+    ],
+    [
+      'it',
+      'NERV non prova più a integrare alpha#7 da solo: 3 tentativi non riusciti (una PR è uscita dalla coda senza essere integrata). Premi Integra per riprovare.',
+    ],
+  ] as const)
+    it(`after the third try, once per head, also after a restart (${language})`, async () => {
+      const s = setup({ language: () => language });
+      const told = () => s.notices.filter((n) => /by itself|da solo/.test(n));
+      for (let i = 0; i < 3; i++) await s.pass('process.exit(4);');
+      assert.deepEqual(told(), []);
+      for (let i = 0; i < 3; i++) await s.pass('');
+      s.restart();
+      await s.pass('');
+      assert.deepEqual(told(), [line]);
+      // his own Land that fails is answered by itself; the same head is not given up twice
+      s.service.lander.request({ repo: 'alpha', pr: 7, head: s.now.head }, 'one');
+      writeFileSync(s.tool, 'process.exit(4);');
+      await s.service.lander.settled('alpha');
+      await s.pass('');
+      assert.deepEqual(told(), [line]);
+      s.now.head = sha(70);
+      for (let i = 0; i < 4; i++) await s.pass('process.exit(4);');
+      assert.equal(told().length, 2, s.notices.join('\n'));
+    });
+
+  it('a PR its landing sent back is said with what brings it back', async () => {
+    const s = setup();
+    for (let i = 0; i < 3; i++) await s.pass("console.log('#7: broke the train'); process.exit(3);");
+    const told = s.notices.filter((n) => n.includes('by itself'));
+    assert.deepEqual(told, [
+      'NERV no longer tries to land alpha#7 by itself: its landing sent it back (a check failed). Press Land to try again.',
+    ]);
+  });
+});
