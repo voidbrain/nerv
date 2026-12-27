@@ -2,14 +2,14 @@
   "version": 1,
   "id": "F-174-T78",
   "parent": "F-174",
-  "title": "Owner: review docs/decisions/web-terminals.md",
-  "goal": "Owner: review docs/decisions/web-terminals.md",
+  "title": "Owner: review docs/decisions/coding-context-and-windows.md",
+  "goal": "Owner: review docs/decisions/coding-context-and-windows.md",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/decisions/web-terminals.md, written by F-174-T73 on branch coding/f-174-t73-2610d389, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes."
+    "The owner reads docs/decisions/coding-context-and-windows.md, written by F-174-T44 on branch coding/f-174-t44-abbc1257, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes."
   ],
   "dependsOn": [
-    "F-174-T73"
+    "F-174-T44"
   ],
   "resources": [
     "AGENTS.md"
@@ -36,9 +36,9 @@
   "category": "owner-check",
   "prs": [
     {
-      "pr": 2877,
+      "pr": 2806,
       "note": "opened by NERV"
     }
   ],
-  "ownerLink": "docs/decisions/web-terminals.md"
+  "ownerLink": "docs/decisions/coding-context-and-windows.md"
 }

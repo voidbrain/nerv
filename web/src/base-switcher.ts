@@ -3,11 +3,13 @@ import { BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { BaseSwitch, type ListedBase } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 
 /**
  * F-163-T01: the base switcher in the page header: a Bricks bx-menu of the enrolled bases. Choosing one that is on opens
  * its own address and its own pairing; this base, one that is off and one with no https address are listed, not
- * choosable. Not shown while this base knows no other.
+ * choosable. Each with the version it runs (F-163-T02), written as the header writes its own, and its colour before its
+ * name (F-163-T07). Not shown while this base knows no other.
  */
 @Component({
   selector: 'nerv-base-switcher',
@@ -28,19 +30,9 @@ import { Session } from './session.ts';
     }
   `,
   styles: `
-    /* bx-menu reads the Bricks tokens: map them to the workspace's. */
     :host {
       font-size: 13px;
       letter-spacing: normal;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-surface-raised: var(--panel2);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-focus: var(--accent);
     }
     /* Looks as the header's other small buttons (the shell's chrome-btn). */
     .switch {
@@ -58,9 +50,15 @@ export class BaseSwitcher {
   protected readonly t = inject(Language).t;
   protected readonly session = inject(Session);
   protected readonly bases = inject(BaseSwitch);
+  private readonly theme = inject(ThemeService);
   protected readonly open = signal(false);
   protected readonly items = computed<MenuItem[]>(() =>
-    this.bases.listed().map((b) => ({ value: b.baseId, label: this.label(b), disabled: b.state !== 'on' })),
+    this.bases.listed().map((b) => ({
+      value: b.baseId,
+      label: this.label(b),
+      disabled: b.state !== 'on',
+      mark: this.theme.colourOf(b.accent),
+    })),
   );
 
   /** Opens the menu, and reads again which bases are on. */
@@ -73,7 +71,7 @@ export class BaseSwitcher {
   }
 
   private label(b: ListedBase): string {
-    const name = b.name ? `${b.baseId} · ${b.name}` : b.baseId;
+    const name = [b.baseId, b.name, b.version && `v${b.version}`].filter(Boolean).join(' · ');
     const t = this.t();
     const note = { here: t.baseHere, on: '', off: t.baseOff, 'no-address': t.baseNoAddress }[b.state];
     return note ? `${name} (${note})` : name;

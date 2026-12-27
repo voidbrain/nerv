@@ -31,6 +31,7 @@ import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { handleGitRoute, type GitApi } from './git-routes.ts';
 import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade } from './terminal-routes.ts';
 import type { Terminals } from './terminals.ts';
 import { servesHost, type HostNames } from './host-check.ts';
@@ -49,6 +50,8 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
+import { LastLines } from './last-lines.ts';
+import { queueAgents } from './queue-agents.ts';
 import { parseQueueSetting, queueTerms } from './queue-setting.ts';
 import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
@@ -66,6 +69,7 @@ import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { parseGoOn } from './window-hold.ts';
+import { handleDatabaseRoute, type Databases } from './database.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
@@ -162,6 +166,10 @@ export function makeServer(
     sshConfig?: string;
     /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
     files?: () => FileRoots;
+    /** F-174-T18: the SQLite databases the Coding page may read. */
+    databases?: Databases;
+    /** F-174-T16: the projects of the Coding page's Git window, and the ledger of what it does there. */
+    git?: GitApi;
     /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
     terminals?: Terminals;
     /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
@@ -192,6 +200,8 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
+  /** F-174-T07: what each queue's agent said last. */
+  const lastLines = new LastLines(store);
   // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
   const feed = store.dashboardRevision
     ? new DashboardFeed(
@@ -203,6 +213,7 @@ export function makeServer(
           events: () => store.openEventCursors?.() ?? [],
         },
         () => (options.updaterHome ? readUpdaterStatus(options.updaterHome) : null),
+        () => store.queueHealth?.() ?? null,
       )
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
@@ -235,6 +246,13 @@ export function makeServer(
   // rotated admin token). It may do what a dashboard session may (see DeviceBook, PairingCodes).
   const devices = new DeviceBook(currentToken, options.deviceFile, { now: options.clock });
   const pairing = new PairingCodes({ now: options.clock, token: currentToken });
+  // F-174-T68: a device that lapsed, or ended with a new admin token, leaves no layout. The native listener has no list.
+  if (!options.native)
+    void store
+      .forgetUnpairedLayouts?.(devices.list().map((d) => d.id))
+      .catch((e: unknown) =>
+        console.error(`Terminal layouts not cleared: ${e instanceof Error ? e.message : String(e)}`),
+      );
   const listener: RequestListener = async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
@@ -547,7 +565,13 @@ export function makeServer(
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const may = () => ownSignIn() !== undefined && terminalsOn();
-        await handleFilesRoute(options.files(), req, path, may, body, reply);
+        await handleFilesRoute(options.files(), req, path, may, body, reply, options.terminals?.remote);
+      } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
+        const who = () => (terminalsOn() ? ownSignIn() : undefined);
+        await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);
+      } else if (!options.native && options.git && /^\/api\/git(\/|$)/.test(path)) {
+        const who = () => (terminalsOn() ? ownSignIn() : undefined);
+        await handleGitRoute(options.git, req, path, who, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
@@ -1011,15 +1035,17 @@ export function makeServer(
               config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
               config?.models?.local?.model,
             );
-            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card.
+            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card, and
+            // its limit counts the steps started since its Save (B-602-T03).
             const counted = terms.runner !== 'opencode-local';
+            const ownLeft = grants && !counted ? grants.runJobsLeft(b.queue, terms.steps) : null;
             const limit = !grants
               ? null
               : counted
                 ? grants.jobLimit(b.queue, terms.steps, now)
-                : terms.steps === null
+                : ownLeft === null
                   ? null
-                  : { left: terms.steps, started: [] };
+                  : { left: ownLeft, started: [] };
             // The limit binds the jobs of the queue's own approval: a batch started on a card of its own, or run by an
             // agent outside NERV, runs whole while it is on its lane.
             const open = b.steps.some((s) => s.state === 'open');
@@ -1135,11 +1161,16 @@ export function makeServer(
           const action = b.action;
           if (
             Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
-            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume' && action !== 'remove') ||
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
-            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop, resume or remove.');
           // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          // F-185-T43: Remove gives the queue's steps away, so it is the owner's too.
+          if (root && action === 'remove') {
+            reply(403, { error: 'Not removed: press Remove on the page; the admin token only pauses and stops.' });
+            return;
+          }
           if (root && action === 'resume') {
             reply(403, {
               error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',
@@ -1197,6 +1228,30 @@ export function makeServer(
           return;
         }
         reply(200, { queues: store.queueHealth() });
+      } else if (req.method === 'GET' && path === '/api/queues/agents') {
+        // F-174-T07: each queue's runner, model, step and last words, for the agents panel while it is open.
+        if (url.search) throw new Error('Unknown queue agents query.');
+        if (!store.queueHealth) {
+          reply(404, { error: 'Queue health unavailable.' });
+          return;
+        }
+        const now = new Date(options.clock ? options.clock() : Date.now());
+        const settings = store.forecastSettings?.().get() ?? {};
+        const nights = store.queues?.().nightPlans() ?? [];
+        const home = (store as { home?: string }).home;
+        const config = home ? readConfig(home) : undefined;
+        // F-185-T43: a removed queue has no row on the page.
+        const removed = new Set(store.queueControls?.().flatMap((c) => (c.removed ? [c.queue] : [])));
+        const agents = queueAgents(
+          store.queueHealth().filter((h) => !removed.has(h.queue)),
+          (await store.codingJobList?.()) ?? [],
+          (queue) =>
+            nights.find((n) => n.queue === queue) ??
+            queueTerms(settings, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model),
+        );
+        lastLines.keep(agents.flatMap((a) => (a.jobId ? [a.jobId] : [])));
+        const line = async (jobId: string | null) => (jobId ? await lastLines.of(jobId) : null);
+        reply(200, { agents: await Promise.all(agents.map(async (a) => ({ ...a, line: await line(a.jobId) }))) });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');

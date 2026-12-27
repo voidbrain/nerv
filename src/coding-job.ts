@@ -168,6 +168,8 @@ export interface CodingJobPushResult {
   prUrl: string;
   /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
   head: string;
+  /** F-191-T11: NERV's own commit on top of `head` that names the PR in its record: the PR's head from then on. */
+  namedHead?: string;
   /** B-438-T02: the PR is open but its step's record does not name it yet; NERV keeps it and tries again. */
   unnamed?: { naming: PrNaming; error: string };
 }
@@ -399,6 +401,9 @@ const repositoryConfigArgs = (gitDir: string, key: string, fallback: string, typ
  */
 export const SUBMODULES_TOO = ['--ignore-submodules=none', '--submodule=short'] as const;
 
+/** For every git that reads a job's worktree: a repository nested in it is not the job's change. Given as an option each time. */
+const NESTED_OUT = '--ignore-submodules=all';
+
 function repositoryEnvFrom(
   repoPath: string,
   base: NodeJS.ProcessEnv,
@@ -612,8 +617,11 @@ function closedJobRun(worktreePath: string): string {
  * Copies one Git folder's index into another by renaming (`replaceAdminFile`). It keeps the file's time: git compares it
  * with a tracked file's to see an edit of the same size made in the second the index was written.
  */
-function copyIndex(from: string, to: string, singleLink = false): void {
-  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES, singleLink);
+function copyIndex(from: string, to: string): void {
+  writeIndex(to, readJobFile(join(from, 'index'), MAX_INDEX_BYTES));
+}
+
+function writeIndex(to: string, { data, atime, mtime }: ReturnType<typeof readJobFile>): void {
   replaceAdminFile(to, 'index', data);
   utimesSync(join(to, 'index'), atime, mtime);
 }
@@ -634,6 +642,22 @@ const onDisk = (size: number) => Math.max(1, Math.ceil(size / 4096)) * 4096;
 
 const hardLinkError = (path: string) =>
   new Error(`${path} has more than one link; NERV takes no hard link from the job's Git folder.`);
+
+/**
+ * B-493-T14: git writes an object as `tmp_obj_*` (beside it, or in `objects/` for a large one), links it to its name and
+ * deletes the first name; a git stopped in between leaves both. Those second names of `object` are deleted from the lent
+ * folder, which goes after the run anyway, so the check for one link stays as strict on the open file (`copyJobFile`):
+ * counting them instead would leave a moment in which a job's process could swap a name.
+ */
+function dropGitLeftovers(folders: string[], object: { dev: number; ino: number }): void {
+  for (const folder of folders)
+    for (const name of readdirSync(folder)) {
+      if (!/^tmp_obj_[A-Za-z0-9]{6}$/.test(name)) continue;
+      const { dev, ino } = lstatSync(join(folder, name));
+      if (dev === object.dev && ino === object.ino) rmSync(join(folder, name));
+    }
+}
+
 const tooManyObjectBytes = () =>
   new Error(`The job's objects are larger than ${MAX_TOTAL_OBJECT_BYTES} bytes together.`);
 
@@ -916,20 +940,29 @@ export async function lendJobGitFolder(
           if (!/^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name)) continue;
           const from = join(objects, dir, name);
           const to = join(run, 'objects', dir, name);
-          const stat = lstatSync(from);
+          let stat = lstatSync(from);
           if (!stat.isFile() || existsSync(to)) continue;
+          if (stat.nlink > 1) {
+            dropGitLeftovers([join(objects, dir), objects], stat);
+            stat = lstatSync(from);
+          }
           if (stat.nlink > 1) throw hardLinkError(from);
           plannedBytes += onDisk(stat.size);
           if (plannedBytes > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
           toCopy.push({ dir, from, to });
         }
       }
+      // B-493-T14: read before any object is copied: `adoptJobCommits` takes what is in the run folder after a refusal too.
+      const indexFile = join(gitDir, 'index');
+      const index = lstatSync(indexFile, { throwIfNoEntry: false })?.isFile()
+        ? readJobFile(indexFile, MAX_INDEX_BYTES, true)
+        : undefined;
       let copiedBytes = 0;
       for (const { dir, from, to } of toCopy) {
         mkdirSync(join(run, 'objects', dir), { recursive: true });
         copiedBytes = copyJobFile(from, to, copiedBytes);
       }
-      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run, true);
+      if (index) writeIndex(run, index);
       if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
     };
     let failed: unknown;
@@ -1263,6 +1296,7 @@ export function pushBranchAndOpenPr(
     // B-467-T04: the PR is open; naming it in the step's record never undoes it. B-438-T02: one try here, no waits; a
     // naming that fails comes back with the PR, and the PR poller tries again (nameOpenedPrAsync).
     const naming: PrNaming = { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl };
+    let namedHead: string | undefined;
     try {
       const prepared = preparePrNaming(naming);
       if (prepared) {
@@ -1277,14 +1311,14 @@ export function pushBranchAndOpenPr(
         } catch (e) {
           throw timedOut('git push', pushTimeoutMs, e);
         }
-        prepared.finish();
+        namedHead = prepared.finish();
       }
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       console.error(`PR not named in its step's record: ${error}`);
       return { branch, remote, prUrl, head, unnamed: { naming, error } };
     }
-    return { branch, remote, prUrl, head };
+    return { branch, remote, prUrl, head, ...(namedHead ? { namedHead } : {}) };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
     // the repository's own checkout, like the push.
@@ -1616,7 +1650,11 @@ export function branchHead(worktreePath: string, branch: string): string {
 async function summarizeWorktreeDiff(worktreePath: string): Promise<string> {
   try {
     const run = await worktreeGit(worktreePath);
-    return [await run('diff', '--stat'), await run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+    return (
+      [await run('diff', NESTED_OUT, '--stat'), await run('status', NESTED_OUT, '--short')]
+        .filter(Boolean)
+        .join('\n') || '(no changes)'
+    );
   } catch (e) {
     // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
     return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
@@ -1829,6 +1867,29 @@ async function keepWork(
   }
 }
 
+/**
+ * `git add` of a job's files, `NESTED_OUT` as well: it has no such option, so the nested repositories that `index` names
+ * are left out by path and stay the commits they are there. A name that git may write in another way (a decomposed accent
+ * on a Mac, bytes that are no text) would not be left out, so nothing is added then.
+ */
+async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: readonly string[]): Promise<void> {
+  const git = async (...a: string[]) =>
+    (await execFileAsync('git', a, { cwd: worktreePath, encoding: 'utf8', env, maxBuffer: 4 * MAX_INDEX_BYTES }))
+      .stdout;
+  const nested = (await git('ls-files', '--stage', '-z'))
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1));
+  if (nested.some((name) => name !== name.normalize('NFC') || name.includes('\uFFFD')))
+    throw new Error('a nested repository has a name that git may write in another way');
+  await git(
+    'add',
+    ...args,
+    ...(args.includes('--') ? [] : ['--']),
+    ...nested.map((name) => `:(top,exclude,literal)${name}`),
+  );
+}
+
 /** B-614: a job's work as its run left it: the commit, and every file that Git does not ignore. */
 export interface JobWorkState {
   head: string;
@@ -1869,7 +1930,7 @@ export async function jobWorkState(worktreePath: string): Promise<JobWorkState> 
     if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not at ${branch}`);
     await git('read-tree', tip);
-    await git('add', '-A');
+    await addJobFiles(worktreePath, env, ['-A']);
     return { head: tip, files: await git('write-tree') };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -1918,7 +1979,7 @@ export async function commitOnJobTip(
     if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
     await git(jobEnv, 'read-tree', tip);
-    await stage((...args) => git(jobEnv, 'add', ...args));
+    await stage((...args) => addJobFiles(worktreePath, jobEnv, args));
     const tree = await git(jobEnv, 'write-tree');
     if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the

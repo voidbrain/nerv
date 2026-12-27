@@ -236,7 +236,6 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       font-size: 0.85rem;
     }
     bx-disclosure {
-      --bx-disclosure-fg: var(--muted);
       --bx-disclosure-indent: 0;
     }
     .what {

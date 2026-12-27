@@ -4,10 +4,11 @@
   "parent": "B-587",
   "title": "Failing test first, then Your turn leaves out an owner step until its date",
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day",
-    "2026-12-26: test/workshop-turn.browser.mjs now has an available owner step with a far notBefore and asserts that the Your turn tab's number and its list both leave it out."
+    "2026-12-26: test/workshop-turn.browser.mjs now has an available owner step with a far notBefore and asserts that the Your turn tab's number and its list both leave it out.",
+    "2026-12-27, closed: test/workshop-turn.browser.mjs passes on main 58d9d9d03 with the check added in #2769."
   ],
   "dependsOn": [],
   "resources": [
@@ -52,10 +53,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -70,6 +71,10 @@
     {
       "pr": 2769,
       "note": "implemented"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

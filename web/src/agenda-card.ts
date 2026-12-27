@@ -191,7 +191,6 @@ const EVERY_MS = 60_000;
       min-width: 0;
       font-size: 12px;
       color: var(--muted);
-      --bx-disclosure-fg: var(--muted);
     }
     .paste bx-copy-block {
       margin-block-start: 4px;

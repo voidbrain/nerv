@@ -1,6 +1,6 @@
 /**
- * F-174-T03: where each device last had its terminal windows. Only places, folder names and, for the file
- * window (F-174-T13), its file's path: nothing typed or shown.
+ * F-174-T03: where each device last had its terminal windows. Only places, folder names and, for the windows of
+ * files (F-174-T13), the path of the file or folder: nothing typed or shown.
  * F-174-T12: which of the launch buttons' fixed commands the owner has run once with their own Enter.
  * F-174-T72: ids of open terminals kept until their end reaches the ledger, and opaque
  * notes sent to the standalone terminal host at opening.
@@ -8,7 +8,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { SavedWindow } from './terminal-view.ts';
-import { HAIR } from './terminal-windows.ts';
+import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
 
 /** F-174-T73: `unguarded` came later; a terminal from before it has the guard. */
 export function terminalLayoutSchema(db: DatabaseSync): void {
@@ -48,9 +48,19 @@ const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, show, path, ...rest } = w as Record<string, unknown>;
-  if ('show' in w ? 'agent' in w || (show !== 'files' && show !== 'file') : 'path' in w) return false;
-  if ((show === 'file') !== 'path' in w) return false;
+  const { agent, host, show, path, within, state, ...rest } = w as Record<string, unknown>;
+  // F-174-T25: the label of a saved SSH host, shown in the header of a window whose terminal has ended.
+  if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
+    return false;
+  if ('host' in w && ('show' in w || 'agent' in w)) return false;
+  if ('show' in w ? 'agent' in w || !['files', 'file', 'database', 'git'].includes(show as string) : 'path' in w)
+    return false;
+  if (show === 'git' && 'path' in w) return false;
+  if (show === 'file' && !('path' in w)) return false;
+  if (show === 'files' && rest.folder === NO_FOLDER && 'path' in w) return false;
+  if ('state' in w && state !== 'minimized' && state !== 'maximized') return false;
+  if ('within' in w && ('show' in w || 'host' in w || 'agent' in w)) return false;
+  if ('within' in w && !(typeof within === 'string' && within.length > 0 && within.length <= 4096)) return false;
   if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
   if ('agent' in w && !(typeof agent === 'string' && /^[a-z]{1,20}$/.test(agent))) return false;
   if (Object.keys(rest).sort().join() !== KEYS.join()) return false;
@@ -73,6 +83,8 @@ const isWindow = (w: unknown): w is SavedWindow => {
 /** The windows a page sent, or undefined when anything in them is not as it should be. */
 export function readWindows(input: unknown): SavedWindow[] | undefined {
   if (!Array.isArray(input) || input.length > MAX_WINDOWS || !input.every(isWindow)) return undefined;
+  if (input.filter((w) => w.state === 'maximized').length > 1) return undefined;
+  if (input.filter((w) => w.show === 'files').length > MAX_FILES) return undefined;
   return new Set(input.map((w) => w.id)).size === input.length ? input : undefined;
 }
 
@@ -89,6 +101,13 @@ export function saveTerminalLayout(db: DatabaseSync, device: string, windows: re
       `INSERT INTO terminal_layouts (device, windows, saved) VALUES (?, ?, ?)
        ON CONFLICT (device) DO UPDATE SET windows = excluded.windows, saved = excluded.saved`,
     ).run(device, JSON.stringify(windows), new Date().toISOString());
+}
+
+/** F-174-T68: deletes the layouts of devices that are no longer paired; the dashboard's stays. */
+export function forgetUnpairedLayouts(db: DatabaseSync, paired: readonly string[]): void {
+  db.prepare(
+    `DELETE FROM terminal_layouts WHERE device <> 'dashboard' AND device NOT IN (SELECT value FROM json_each(?))`,
+  ).run(JSON.stringify(paired));
 }
 
 export const usedCommands = (db: DatabaseSync): string[] =>
@@ -123,9 +142,12 @@ export interface OpenTerminalRecord {
 /** F-174-T72: metadata passed as an opaque note to the standalone terminal host at opening (<= 16 KB). */
 export interface TerminalNote {
   folder: string;
+  within?: string;
   label: string;
   path: string;
   agent?: string;
+  /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
+  host?: string;
   device: string;
   started: string;
   sortieId: string;
@@ -151,6 +173,8 @@ export function parseNote(text: string): TerminalNote | undefined {
     )
       return undefined;
     if (v.agent !== undefined && typeof v.agent !== 'string') return undefined;
+    if (v.within !== undefined && typeof v.within !== 'string') return undefined;
+    if (v.host !== undefined && typeof v.host !== 'string') return undefined;
     const rawMains = v.mains;
     const mains: Record<string, string> = {};
     if (rawMains && typeof rawMains === 'object' && !Array.isArray(rawMains)) {
@@ -160,9 +184,11 @@ export function parseNote(text: string): TerminalNote | undefined {
     }
     return {
       folder: v.folder,
+      ...(v.within !== undefined ? { within: v.within } : {}),
       label: v.label,
       path: v.path,
       ...(v.agent !== undefined ? { agent: v.agent } : {}),
+      ...(v.host !== undefined ? { host: v.host } : {}),
       device: v.device,
       started: v.started,
       sortieId: v.sortieId,

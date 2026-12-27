@@ -7,17 +7,28 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import { FilesRefused, inside } from './files.ts';
+import type { SshHost } from './ssh-hosts-limits.ts';
+import { RemoteFiles } from './remote-files.ts';
+import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
-import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type {
+  DropAnswer,
+  HostKeyTrouble,
+  SavedWindow,
+  TerminalList,
+  TerminalsOff,
+  TerminalView,
+} from './terminal-view.ts';
 
 export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
@@ -34,6 +45,8 @@ const SAYS_EVERY_MS = 300;
 /** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
+/** A failing `ssh` says why and ends at once; what stands for this long came from the other side. */
+const ANSWERED_MS = 300;
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -131,6 +144,9 @@ interface Entry extends TerminalView {
   bytesIn: number;
   bytesOut: number;
   viewers: Set<WebSocket>;
+  /** F-174-T44: the one view whose keys and size count; none once it went away, until another asks. */
+  typist?: WebSocket;
+  size: { cols: number; rows: number };
   mains: ReadonlyMap<string, string>;
   /** F-174-T72: bytes the host sends again at a join that this service has already shown. */
   again?: number;
@@ -152,6 +168,14 @@ interface Entry extends TerminalView {
   status?: { now: AgentStatus; told: string; quiet?: NodeJS.Timeout; hold?: NodeJS.Timeout };
   /** The command typed that waits for the owner's Enter. */
   waits?: string;
+  /** F-174-T25: until the other side answers: what `ssh` said, and how to look at a key it refused. */
+  ssh?: {
+    start: SshStart;
+    alias: string;
+    env: Record<string, string>;
+    answered?: NodeJS.Timeout;
+    look?: AbortController;
+  };
 }
 
 const ONLY_HERE = 'A terminal without the guard opens only on the Mac itself, in a page signed in there.';
@@ -190,7 +214,12 @@ const real = (path: string): string | undefined => {
     return undefined;
   }
 };
-const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep);
+/** The longest folder path and label that the records of a terminal take (src/rpc-schemas.ts). */
+const MAX_FOLDER = 1000;
+const MAX_LABEL = 200;
+/** A label by its two ends when it is too long. */
+const shortLabel = (label: string): string =>
+  label.length <= MAX_LABEL ? label : `${label.slice(0, MAX_LABEL / 2 - 1)}…${label.slice(-MAX_LABEL / 2)}`;
 const WORKTREE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /**
@@ -247,6 +276,13 @@ const isSize = (cols: unknown, rows: unknown): boolean =>
   (rows as number) >= 1 &&
   (rows as number) <= 300;
 
+/** F-174-T44: a view asks to be the one that types ("Type here"). */
+const TAKE = JSON.stringify({ take: true });
+/** F-174-T25: the other side of an SSH terminal answered. */
+const CONNECTED = JSON.stringify({ connected: true });
+/** What a view that only watches hears: the size to show. */
+const watch = ({ size }: Entry): string => JSON.stringify({ watch: size });
+
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
 export class Terminals {
@@ -265,6 +301,7 @@ export class Terminals {
   private readonly written = new Set<string>();
   private readonly closing = new Set<Promise<void>>();
   private readonly mainMoved = new Set<string>();
+  private readonly hostKeys = new Map<string, HostKeyTrouble>();
   private readonly knownOpen = new Map<string, OpenTerminalRecord>();
   private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
@@ -294,6 +331,10 @@ export class Terminals {
     codex?: Guard['codex'];
     /** The launch buttons' commands the owner has run once; without it every one waits for Enter. */
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
+    /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
+    sshHosts?: () => readonly SshHost[];
+    /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
+    find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -308,8 +349,20 @@ export class Terminals {
     env?: NodeJS.ProcessEnv;
   };
 
+  /** F-174-T26: the folders and files of the saved hosts, behind the same guard and sign-in as a terminal there. */
+  readonly remote: RemoteFiles;
+
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
+    const env = deps.env ?? process.env;
+    this.remote = new RemoteFiles({
+      hosts: () => deps.sshHosts?.() ?? [],
+      guard: (command) => {
+        if (!deps.guard) throw new TerminalRefused(503, 'Terminals are off on this base.');
+        return deps.guard(command);
+      },
+      env: { ...terminalEnv(env), ...(env.SSH_AUTH_SOCK && { SSH_AUTH_SOCK: env.SSH_AUTH_SOCK }) },
+    });
   }
 
   private now(): number {
@@ -357,12 +410,15 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, status, unknown, otherProtocol, unguarded }) => ({
+        .map(({ id, folder, within, label, started, agent, host, ssh, status, unknown, otherProtocol, unguarded }) => ({
           id,
           folder,
+          ...(within && { within }),
           label,
           started,
           ...(agent && { agent }),
+          ...(host && { host }),
+          ...(ssh && { connecting: true as const }),
           ...(status && { says: status.now.read(this.now()) }),
           ...(unknown && { unknown }),
           ...(otherProtocol && { otherProtocol }),
@@ -380,6 +436,8 @@ export class Terminals {
         install: this.has(a) ? null : a.install,
         ...(a.id === 'codex' && { worktreeOnly: true }),
       })),
+      hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
+      ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
       mainMoved: [...this.mainMoved],
       ...(here && !this.off() && { mayUnguard: true as const }),
       max: MAX_TERMINALS,
@@ -404,22 +462,35 @@ export class Terminals {
    * buttons' commands are made for the guard.
    */
   async open(input: Record<string, unknown>, device: string, here = false): Promise<{ id: string; waits: boolean }> {
-    const { folder, agent: agentId, cols = 80, rows = 24 } = input;
-    if (
-      Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows', 'unguarded'].includes(k)) ||
-      !isSize(cols, rows)
-    )
-      throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
+    const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
     const unguarded = 'unguarded' in input;
-    if (unguarded && (input.unguarded !== true || 'agent' in input))
-      throw new TerminalRefused(400, 'Only a plain terminal opens without the guard.');
+    if (unguarded && (input.unguarded !== true || ['agent', 'host', 'within'].some((k) => k in input)))
+      throw new TerminalRefused(400, 'Only a plain terminal in a listed folder opens without the guard.');
     if (unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
+    // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
+    const remote = 'host' in input;
+    // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
+    const takes = unguarded
+      ? ['folder', 'unguarded']
+      : remote
+        ? ['host']
+        : 'within' in input
+          ? ['folder', 'within']
+          : ['folder', 'agent'];
+    if (Object.keys(input).some((k) => ![...takes, 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
+      throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
+    const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
+    if (remote && !saved) throw new TerminalRefused(400, 'No saved host has that label.');
+    const folder = remote ? 'home' : input.folder;
     if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
     if (this.rejoining) throw new TerminalRefused(503, 'NERV is joining its terminals again. Try again in a moment.');
     if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
     const { guard } = this.deps;
     if (!guard || this.off()) throw new TerminalRefused(503, `Terminals are off on this base (${this.off()}).`);
-    const place = this.deps.folders().find((f) => f.id === folder);
+    const place: (TerminalFolder & { within?: string }) | undefined =
+      'within' in input
+        ? await this.placeWithin(folder, input.within)
+        : this.deps.folders().find((f) => f.id === folder);
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
     const agent = TERMINAL_AGENTS.find((a) => a.id === agentId);
     if ('agent' in input && !agent) throw new TerminalRefused(400, 'No such agent.');
@@ -434,8 +505,15 @@ export class Terminals {
     const env = terminalEnv(this.deps.env ?? process.env, unguarded);
     let command: string[];
     try {
-      const shell = [loginShell(env), '-l'];
-      command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : unguarded ? shell : guard(shell);
+      if (saved) {
+        // The agent's socket reaches this process only; ssh itself holds the keys and judges the host key.
+        const socket = (this.deps.env ?? process.env).SSH_AUTH_SOCK;
+        if (socket) env.SSH_AUTH_SOCK = socket;
+        command = guard(sshCommand(saved.alias));
+      } else {
+        const shell = [loginShell(env), '-l'];
+        command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : unguarded ? shell : guard(shell);
+      }
     } catch {
       throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
     }
@@ -446,7 +524,9 @@ export class Terminals {
     const entry: Entry = {
       id,
       folder: place.id,
-      label: place.label,
+      ...('within' in place && { within: place.within }),
+      label: saved?.label ?? place.label,
+      ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
       ...(unguarded && { unguarded }),
       path: place.path,
@@ -461,9 +541,10 @@ export class Terminals {
       bytesIn: 0,
       bytesOut: 0,
       viewers: new Set(),
+      size: { cols: cols as number, rows: rows as number },
       mains: new Map(),
     };
-    const label = agent ? `${agent.name} · ${place.label}` : place.label;
+    const label = agent ? `${agent.name} · ${place.label}` : (saved?.label ?? place.label);
     this.entries.set(id, entry);
     try {
       // Without the guard `main` may move: a pull in a primary checkout is what it is for.
@@ -511,9 +592,11 @@ export class Terminals {
     const waits = entry.toType?.enter === false;
     const note = encodeNote({
       folder: place.id,
-      label: place.label,
+      ...('within' in place && { within: place.within }),
+      label: saved?.label ?? place.label,
       path: place.path,
       ...(agent && { agent: agent.id }),
+      ...(saved && { host: saved.label }),
       device,
       started: entry.started,
       sortieId: entry.sortieId,
@@ -524,6 +607,41 @@ export class Terminals {
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
     return { id, waits };
+  }
+
+  /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
+  private async find(place: unknown, path: unknown): Promise<string> {
+    if (!this.deps.find) throw new TerminalRefused(404, 'This base shows no files.');
+    try {
+      return await this.deps.find({ place, path });
+    } catch (e) {
+      if (!(e instanceof FilesRefused)) throw e;
+      // The page reads a 403 as "sign in".
+      throw new TerminalRefused(e.status === 403 ? 400 : e.status, e.message);
+    }
+  }
+
+  /**
+   * F-174-T66: the folder at `within` from a listed one. It counts as part of the innermost listed folder its real path
+   * is in, so one reached through home inside a primary checkout is marked read-only too.
+   */
+  private async placeWithin(
+    folder: unknown,
+    within: unknown,
+  ): Promise<(TerminalFolder & { within?: string }) | undefined> {
+    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    if (path.length > MAX_FOLDER)
+      throw new TerminalRefused(
+        400,
+        `This folder's path is longer than ${MAX_FOLDER} characters: no terminal opens there.`,
+      );
+    const [around] = this.deps
+      .folders()
+      .filter((f) => inside(path, f.path))
+      .sort((a, b) => b.path.length - a.path.length);
+    if (!around) return undefined;
+    const rest = path.slice(around.path.length + 1);
+    return { ...around, path, ...(rest && { within: rest, label: shortLabel(`${around.label}/${rest}`) }) };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
@@ -587,6 +705,7 @@ export class Terminals {
     client.once('close', () => {
       clearInterval(check);
       entry.viewers.delete(client);
+      if (entry.typist === client) entry.typist = undefined;
     });
     client.on('message', (data, binary) => {
       if (client.readyState !== WebSocket.OPEN || !entry.open) return;
@@ -595,6 +714,8 @@ export class Terminals {
         return;
       }
       if (binary) {
+        // Dropped, not an error: a key may cross with another view that takes over.
+        if (entry.typist !== client) return;
         const bytes = Buffer.isBuffer(data) ? data : Buffer.concat([data].flat() as Buffer[]);
         entry.bytesIn += bytes.length;
         entry.status?.now.typed(bytes, this.now());
@@ -603,12 +724,27 @@ export class Terminals {
         this.host?.send({ type: 'input', id, data: bytes });
         return;
       }
-      const size = readSize(String(data));
-      if (size) {
+      const text = String(data);
+      if (text === TAKE) {
+        const { typist } = entry;
+        entry.typist = client;
+        if (typist && typist !== client) typist.send(watch(entry));
+        client.send(JSON.stringify({ typing: true }));
+        return;
+      }
+      const size = readSize(text);
+      if (!size) client.close(1003, 'Send bytes, or the size.');
+      else if (entry.typist === client) {
+        entry.size = size;
         entry.status?.now.resized(this.now());
         this.host?.send({ type: 'resize', id, ...size });
-      } else client.close(1003, 'Send bytes, or the size.');
+        for (const viewer of entry.viewers) if (viewer !== client) viewer.send(watch(entry));
+      }
     });
+    // The only view types; one that joins others watches, so a phone that looks changes nothing. First of all, so its
+    // emulator has the size before the kept output.
+    if (entry.viewers.size) client.send(watch(entry));
+    else entry.typist = client;
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
     // at its start; a later one after the kept output, whose questions nobody asks any more.
     const live = () => client.send(JSON.stringify({ live: true }));
@@ -617,6 +753,8 @@ export class Terminals {
     if (entry.joined) live();
     if (this.rejoining) client.send(JSON.stringify({ rejoining: true }));
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
+    // It may have answered after the page read the list.
+    if (entry.host && !entry.ssh) client.send(CONNECTED);
     entry.joined = true;
     entry.viewers.add(client);
   }
@@ -679,6 +817,12 @@ export class Terminals {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
     if (entry.unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
+    const there = readRemotePath(input);
+    if (there !== undefined) {
+      const quoted = quotePath(there, loginShell(terminalEnv(this.deps.env ?? process.env)));
+      const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
+      return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
+    }
     const file = readDropped(input);
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
@@ -708,8 +852,11 @@ export class Terminals {
   }
 
   close(id: string): void {
-    if (!this.entries.get(id)?.open) throw new TerminalRefused(404, 'No such terminal.');
-    this.host?.send({ type: 'close', id });
+    const entry = this.entries.get(id);
+    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    // Its `ssh` has ended already: only the look at the key keeps it.
+    if (entry.ssh?.look) entry.ssh.look.abort();
+    else this.host?.send({ type: 'close', id });
   }
 
   /** The service stops: on a lasting host every terminal goes on; on the pipe they end with it. */
@@ -728,6 +875,8 @@ export class Terminals {
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
+    clearTimeout(entry.ssh?.answered);
+    entry.ssh?.look?.abort();
     entry.opened.fail(new TerminalRefused(503, why));
     for (const client of entry.viewers) client.close(1001, why);
   }
@@ -821,7 +970,10 @@ export class Terminals {
     } else if (event.type === 'exit') {
       // The base sends no output, so of another host's terminal only the host knows the counts.
       if (entry.otherProtocol) Object.assign(entry, { bytesIn: event.bytesIn ?? 0, bytesOut: event.bytesOut ?? 0 });
-      this.ended(entry, event.code, undefined, true);
+      const { ssh } = entry;
+      const state = ssh && !ssh.look && hostKeyTrouble(ssh.start.text);
+      if (state) void this.keyRefused(entry, state).finally(() => this.ended(entry, event.code, undefined, true));
+      else if (!ssh?.look) this.ended(entry, event.code, undefined, true);
     } else if (event.type === 'kept') {
       // Only an entry made at this join lacks it.
       if (entry.unknown || entry.keeps) return;
@@ -842,6 +994,35 @@ export class Terminals {
       }
       if (again < event.data.length) this.show(entry, event.data.subarray(again));
     }
+  }
+
+  /** F-174-T25: `ssh` refused the host's key: what the page needs to say so. Only the owner's own `ssh` can accept one. */
+  private async keyRefused(entry: Entry, state: HostKeyTrouble['state']): Promise<void> {
+    const { id, label, path: cwd } = entry;
+    const { alias, env, answered } = entry.ssh!;
+    clearTimeout(answered);
+    const look = (entry.ssh!.look = new AbortController());
+    let key: Awaited<ReturnType<typeof lookAtHostKey>>;
+    if (state === 'unknown')
+      try {
+        key = await lookAtHostKey(this.deps.guard!(hostKeyCommand(alias)), { cwd, env, signal: look.signal });
+      } catch {
+        // Without the guard, or without the program, there is no fingerprint to show.
+      }
+    this.hostKeys.set(id, { id, label, alias, state, ...key });
+    if (this.hostKeys.size > MAX_TERMINALS) this.hostKeys.delete(this.hostKeys.keys().next().value!);
+  }
+
+  /** The other side counts as answered once its words stand: a `ssh` that failed ends right after its own. */
+  private answering(entry: Entry, data: Buffer): void {
+    const { ssh } = entry;
+    if (!ssh || !ssh.start.see(data) || ssh.answered) return;
+    ssh.answered = setTimeout(() => {
+      if (entry.ssh?.look) return;
+      entry.ssh = undefined;
+      for (const client of entry.viewers) client.send(CONNECTED);
+    }, ANSWERED_MS);
+    ssh.answered.unref();
   }
 
   /** A login shell may call itself "-zsh". */
@@ -899,7 +1080,9 @@ export class Terminals {
     return {
       id: t.id,
       folder: note?.folder ?? '',
+      ...(note?.within && { within: note.within }),
       label: note?.label ?? known?.label ?? '',
+      ...(note?.host && { host: note.host }),
       ...(agent && { agent }),
       ...(status && { status }),
       ...(!known && { unknown: true as const }),
@@ -919,6 +1102,7 @@ export class Terminals {
       bytesIn: t.bytesIn,
       bytesOut: t.bytesOut,
       viewers: new Set(),
+      size: { cols: t.cols, rows: t.rows },
       mains: new Map(Object.entries(known?.mains ?? {})),
     };
   }
@@ -999,6 +1183,7 @@ export class Terminals {
       entry.status.quiet = setTimeout(() => this.says(entry), WORKING_MS + 50);
       entry.status.quiet.unref();
     }
+    this.answering(entry, data);
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     this.appendKept(entry, data);
@@ -1024,6 +1209,8 @@ export class Terminals {
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
+    clearTimeout(entry.ssh?.answered);
+    entry.ssh?.look?.abort();
     entry.opened.fail(new TerminalRefused(503, error ?? 'The terminal ended.'));
     for (const client of entry.viewers) {
       client.send(JSON.stringify({ exit: exitCode }));

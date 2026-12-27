@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Night runs v2: a model from the list, start and end, several night queues, visible slots, picking steps",
   "goal": "You set nights the way you plan them: pick a model, choose when the night starts and ends, see the free slots and fill them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 (screenshot): \"model local simple input? one model at night? where do i pick items to put? needs to be separate from other calendar?\"; \"Hours a night from 23:00 not configurable? to? should see slots to fill? if small, in the same nite too?\"",
     "Model: a pick list of the models NERV knows (the configured local and cloud models), not free text",
@@ -27,7 +27,8 @@
     "2026-12-14 (agent, owner pick): implemented on #1650's branch, tests failing first. A night queue is a numbered queue marked night in NERV's queue state (SQLite queue_nights: runner, a model from that runner's list, From and To, 23:00 to 05:00 by default; a To at or before the From is the next morning); drafts in queue_drafts (Run at night, Remove), Confirm batch freezes the drafts that fit the next night not yet started (packed by hours: small steps share a night until it is full, the next goes to the next night with room, a step longer than a night takes an empty one), at most a batch; the rest stay drafts. A night queue's batch is only what the owner confirms (next is refused there) and a day queue's next batch leaves drafts out. Routes: GET /api/queues/nights, PUT/DELETE /api/queues/N/night, POST/DELETE /api/queues/N/drafts, POST /api/queues/N/confirm (admin token or owner session). The forecast places only each night queue's open batch (from the night running now) and its drafts (from the next night) on nights, marked draft; no other step goes to a night; each night queue's next night shows with its free hours as the calendar's slot to fill, at its From and To, with its model. The Timeline's night setting (hours and a typed model) is replaced by the night queue form (queue, agent, model pick list, From, To; Back to day); an older saved night setting is dropped. The River leaves night steps out of the day queues' batches. Not here, moved to F-170-T33: Run at night and Remove in the cards' ⋯ menus, dashed drafts with their night ('→ Mon 23:00') and the Confirm batch button. Assumptions, cheap to undo: the queues count stays the day queues; a night step's blockers outside its night queue are not waited for (the owner chose the step)",
     "2026-12-15: #1722's own F-170-T15 (branch work/f-170-t15) was dropped as a duplicate of #1670, which main already has (reviewed); #1722 keeps its other steps (B-312-T01, B-377-T01, B-378, B-389-T01, F-174-T10, F-185-T23, F-192-T01, F-193-T01, F-049-T12). Compared with main's acceptance: #1722 also had Run at night and Not at night in the River's step menu, drafts dashed with their night and a Confirm batch bar; main moved these to F-170-T33 (planned), so they are not a gap and no code was ported.",
     "2026-12-18 (closing sweep #1920), kept implemented: #1670 and #1722 merged on green CI; left: a look at the calendar's night lanes and drafts on a running build.",
-    "2026-12-26, verified on main, kept implemented. Left: Look at the Timeline's calendar on the running NERV: the night lanes, their free hours and the drafts."
+    "2026-12-26, verified on main, kept implemented. Left: Look at the Timeline's calendar on the running NERV: the night lanes, their free hours and the drafts.",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/night-queue.test.ts (model from the runner's list, From and To, small steps share a night until it is full, the clock change), test/queue-night.test.ts (drafts, Confirm, the routes), test/forecast.test.ts (only the night queue's batch and drafts go to a night) and test/workshop-timeline.browser.mjs (the form and the night in the calendar, English and Italian). Looked at in a picture of a build of main, with invented steps: the night from 22:00 to 05:00 the next morning with its model, three drafts packed in it and '1 h free'. The live NERV has no night queue to look at. Picking from the cards, the dashed drafts and Confirm in the page are F-170-T33."
   ],
   "dependsOn": [
     "F-170-T14",
@@ -63,10 +64,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.75 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 2.75,
     "ownerHours": 0
@@ -130,6 +131,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2844,
+      "note": "Verified on main and closed"
     }
   ]
 }

@@ -412,7 +412,7 @@ async function endLeftRuns(
   targets: ReadonlyMap<string, HeadlessResumeTarget>,
 ): Promise<void> {
   const runs = intents.runs();
-  const table = runs.length && process.platform !== 'win32' ? await listProcesses(undefined, SLOW_PS_MS) : null;
+  const table = runs.length && process.platform !== 'win32' ? await listProcesses(options.psPath, SLOW_PS_MS) : null;
   // Without the process table nothing is known: the next pass looks again.
   if (!table) return;
   for (const { intentId, pid, processes, owner } of runs) {
@@ -427,6 +427,7 @@ async function endLeftRuns(
         pid,
         ours.map((e) => [e.pid, e.started] as const),
         LEFT_GRACE_MS,
+        options.psPath,
       ));
     // The end, the telling and the note of the run at once: a NERV that dies in between does all of it again.
     intents.atOnce(() => {

@@ -4,14 +4,15 @@
   "parent": "F-181",
   "title": "Pass RiverTrain.at (the train's mergedAt) to bx-river so past batches sit in time order",
   "goal": "A past batch in no train sits in time order across days, before the first train landed after its start",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-15 reviewing 🧱 Bricks:F-033-T28 (bricks#430), which adds the optional RiverTrain.at (epoch ms): without it a past batch in no train only goes after the last train of its day",
     "Once the Bricks release that carries #430 (the next after 0.34.1, 0.35.0 expected) is adopted: NERV passes each landed train's mergedAt as at; a unit test on the served trains and a browser test, failing first, en and it; axe clean; the River picture beside docs/design/river-v2/mock2-1440.png",
     "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
     "2026-12-21: external prerequisite bricks:F-033-T28 met: shipped in Bricks 0.38.0 (bricks#430), which NERV uses",
     "2026-12-23, Implemented: a landed train passes its mergedAt as at (web/src/river-trains.ts), and a past batch its own end, which Bricks compares it with. test/workshop-river-past.browser.mjs, committed failing first, en and it, axe. No new picture: only the order of past rows changed.",
-    "2026-12-26, read on main: the step stays open. Left: The River picture beside docs/design/river-v2/mock2-1440.png that the acceptance names was not made, and no owner decision drops it."
+    "2026-12-26, read on main: the step stays open. Left: The River picture beside docs/design/river-v2/mock2-1440.png that the acceptance names was not made, and no owner decision drops it.",
+    "2026-12-27, closed: Side-by-side, built left and approved right: docs/design/river-v2/side-by-side-2026-12-27-past-order-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png; invented data. Trains and batches in no train stand in time order under their days; the drawing shows one landed train."
   ],
   "dependsOn": [
     "F-181-T31",
@@ -41,9 +42,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-23. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -63,6 +64,10 @@
     {
       "pr": 2550,
       "note": "recorded"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

@@ -16,7 +16,7 @@ import {
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { stepHours, type Forecast } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { unplannedSteps } from '../../src/river-assign.ts';
+import { nightRunSteps, unplannedSteps } from '../../src/river-assign.ts';
 import { nightGroup, sessionGroup, slotFill, type StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
 import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
@@ -34,7 +34,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
  * with today picked, Planned (slot cards with their steps as chips) and Unplanned. The cards use Bricks' quiet head and the
  * fitted slot card (F-181-T54, 🧱 Bricks:F-033-T29). F-181-T26: framed like the
  * batch panel, the calendar fixed at the top and only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
- * Unplanned lists the owner's steps with no kept session, one line each; a card drags to a day or a session on the
+ * Unplanned lists the owner's steps with no kept session and the night-run steps in no night, one line each; a card drags to a day or a session on the
  * calendar, and its right-click, context-menu key or Shift+F10 (a long press on a phone) asks for Assign to….
  */
 @Component({
@@ -191,11 +191,20 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       box-sizing: border-box;
       inline-size: 100%;
     }
+    /* One row with Week | Month in the column's 320 px, as drawn: their letters, and room for a font wider than macOS'. */
+    .rp-cal ::ng-deep .bx-cal-head {
+      gap: var(--bx-space-1);
+    }
+    .rp-cal ::ng-deep .bx-cal-btn {
+      padding-inline: calc(var(--bx-space-1) * 1.5);
+    }
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--bx-space-3);
+      gap: var(--bx-space-1);
+      --bx-font-size-md: var(--bx-font-size-xs);
+      --bx-space-2: var(--bx-space-1);
     }
     .rp-scroll {
       display: flex;
@@ -260,6 +269,8 @@ export class PlanColumn {
   readonly forecast = input.required<Forecast>();
   readonly nodes = input.required<readonly WorkGraphNode[]>();
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-181-T21: with a what-if drawn, the steps it puts on another day, each with the day it had (null: in no slot). */
+  readonly moves = input<ReadonlyMap<string, string | null>>(new Map());
   readonly working = input<ReadonlyMap<string, WorkingMarker>>(new Map());
   /** Today as YYYY-MM-DD, where the calendar opens. */
   readonly today = input.required<string>();
@@ -295,21 +306,23 @@ export class PlanColumn {
     this.groups().filter((g) => (g.kind === 'night' ? this.nights() : this.me())),
   );
   protected readonly dayGroups = computed(() => this.shown().filter((g) => g.day === this.day()));
-  /** F-181-T15: the owner's steps with no kept session, as one-line cards. */
+  /** F-181-T15: the owner's steps with no kept session and the night-run steps in no night, as one-line cards. */
   protected readonly unplanned = computed(() => {
     const repos = this.repos();
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
-    return unplannedSteps(this.forecast(), this.store.saved().confirmed).flatMap((id) => {
+    const nightRun = nightRunSteps(this.nodes(), this.store.batches());
+    return unplannedSteps(this.forecast(), this.store.saved().confirmed, nightRun).flatMap((id) => {
       const n = byId.get(id);
       if (!n) return [];
       const hours = stepHours(n);
+      const meta = [...(nightRun.has(id) ? [this.t().gpNight] : []), ...(hours === null ? [] : [hours + ' h'])];
       // The block card's one line (ellipsis, the whole text as its title) reads "Alpha:F-001-T02 Title".
       const item: StepCardItem = {
         id: refName(repos, id),
         title: `${refName(repos, id)} ${n.title}`,
         projectMark: repos.find((r) => r.id === n.repo)?.emoji ?? undefined,
         projectLabel: repoMark(repos, n.repo).name,
-        ...(hours === null ? {} : { meta: hours + ' h' }),
+        ...(meta.length ? { meta: meta.join(' · ') } : {}),
       };
       return [{ id, item }];
     });
@@ -333,6 +346,13 @@ export class PlanColumn {
   private stateOf(g: SlotGroup): CalendarSlotState {
     return g.kind === 'session' && g.kept ? 'kept' : 'planned';
   }
+  /** F-181-T21: " · was ~Mon 7 Dec" or " · new" on a step the what-if moved; empty on any other. */
+  private moved(id: string): string {
+    const was = this.moves().get(id);
+    if (was === undefined) return '';
+    const t = this.t();
+    return ' · ' + (was === null ? t.rvWhatIfNew : t.rvWhatIfWas.replace('{day}', dayLabel(was, this.language())));
+  }
   private items(g: SlotGroup): string[] {
     return g.steps.map((s) => `${refName(this.repos(), s.id)} · ${s.title}`);
   }
@@ -348,7 +368,9 @@ export class PlanColumn {
               id: g.id,
               date: g.day,
               time: this.slotTime(g),
-              label: `${this.t().gpSession} · ${this.t().gpMinutes.replace('{n}', String(g.minutes))}`,
+              label:
+                `${this.t().gpSession} · ${this.t().gpMinutes.replace('{n}', String(g.minutes))}` +
+                [...new Set(g.steps.map((s) => this.moved(s.id)))].join(''),
               items: this.items(g),
               state: this.stateOf(g),
             },
@@ -405,7 +427,9 @@ export class PlanColumn {
       title,
       meta,
       item: { id: title, title: meta } satisfies StepCardItem,
-      chips: g.steps.map((s) => `${refName(this.repos(), s.id)}${s.hours === null ? '' : ` · ${s.hours} h`}`),
+      chips: g.steps.map(
+        (s) => `${refName(this.repos(), s.id)}${s.hours === null ? '' : ` · ${s.hours} h`}${this.moved(s.id)}`,
+      ),
     };
   }
   protected readonly plannedSlots = computed(() => this.shown().map((g) => this.slotView(g, true)));

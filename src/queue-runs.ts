@@ -323,6 +323,17 @@ export function removeLaterRun<S extends RunSettings>(settings: S, now: number, 
 export interface QueueControlState {
   queue: number;
   control: 'paused' | 'stopped';
+  /** F-185-T43: stopped and off the River until it is brought back. */
+  removed?: true;
+}
+/** What a queue can be told (F-164-T93, F-185-T43). */
+export type QueueControlAction = 'pause' | 'stop' | 'resume' | 'remove';
+
+/** The control a queue has after an action; null when it runs. */
+export function controlAfter(queue: number, action: QueueControlAction): QueueControlState | null {
+  if (action === 'resume') return null;
+  if (action === 'remove') return { queue, control: 'stopped', removed: true };
+  return { queue, control: action === 'pause' ? 'paused' : 'stopped' };
 }
 
 /**
@@ -355,11 +366,10 @@ export interface QueueControls {
   models: readonly string[];
   /** Its stored control (F-164-T93): paused or stopped offers Resume; null offers Pause. */
   control: QueueControlState['control'] | null;
-  /**
-   * The last queue still running (by number) while another runs (F-185-T24); the river drops the stopped queues by
-   * number (B-434), so a queue stopped from the API before it keeps its lane apart.
-   */
+  /** F-221-T04: any queue of now that is not stopped, as in its row on the Timeline. */
   stop: boolean;
+  /** F-185-T43: nothing of it runs and another queue is left; above the number (B-612) only that nothing runs. */
+  remove: boolean;
   /** B-612: above the number and still drawn: it starts nothing, so it offers no Pause. */
   above?: true;
 }
@@ -370,22 +380,19 @@ export function queueControls(
   now: number,
   controls: readonly QueueControlState[],
   above = false,
+  busy = false,
 ): QueueControls {
   const queues = settings.queues ?? 1;
   const control = controls.find((c) => c.queue === queue)?.control ?? null;
-  if (above) return { later: false, models: [], control, stop: control !== 'stopped', above };
+  if (above) return { later: false, models: [], control, stop: control !== 'stopped', remove: !busy, above };
   const run = queueRun(settings, queue, now);
   const later = queue > queues;
-  const left = forecastQueues(queues, controls);
-  // B-434: the last queue not stopped, by number (an earlier queue may be the stopped one).
-  const stoppedQueues = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
-  let last = queues;
-  while (last > 0 && stoppedQueues.has(last)) last--;
   return {
     later,
     models: run ? runnerModels(run.runner) : [],
     control,
-    stop: !later && control !== 'stopped' && queue === last && left > 1,
+    stop: !later && control !== 'stopped',
+    remove: !later && !busy && queues - controls.filter((c) => c.removed && c.queue <= queues).length > 1,
   };
 }
 

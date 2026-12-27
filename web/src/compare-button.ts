@@ -1,6 +1,6 @@
 import { Component, ElementRef, inject } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
-import { CompareOpener } from './compare-opener.ts';
+import { codingScroll, CompareOpener } from './compare-opener.ts';
 import { Language } from './language.ts';
 
 /** F-174-T33: opens and closes the compare window (compare-panel.ts), which stands below the page's columns. */
@@ -18,7 +18,7 @@ export class CompareButton {
 
   protected press(): void {
     this.opener.button = this.host.querySelector('button') ?? undefined;
-    this.opener.from = scrollY;
+    this.opener.from = codingScroll().scrollTop;
     this.opener.open.update((open) => !open);
   }
 }

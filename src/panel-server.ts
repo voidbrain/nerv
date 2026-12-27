@@ -59,8 +59,20 @@ class Refusal extends Error {
   }
 }
 
+/** The connections one address may hold at once; a panel needs one or two. */
+const PER_ADDRESS = 4;
+
 /** Only this machine and the private IPv4 ranges: a router that forwards the port opens nothing. */
 export const panelAddress = (address = ''): boolean => address.startsWith('127.') || privateIpv4(address);
+
+/**
+ * Any character but those that surely show and read left to right: Latin letters, the usual signs, emoji (U+FE0F right
+ * after one only makes it a picture), one space or line break. A list of what hides would never be complete.
+ */
+const UNSURE =
+  /(?![\n -~\u00a1-\u00ac\u00ae-\u00ff\u2010-\u2027\u2030-\u205e\u20ac\u2122\u2190-\u21ff\u2212\u2248\u2260\u2264\u2265]|\p{Script=Latin}|(?=\P{C})\p{Extended_Pictographic}|(?<=\p{Extended_Pictographic})\ufe0f)[^]/u;
+/** Space the panel would shorten: more than one, but for an empty line. */
+const SPACES = /[^\S\n]\s|\n[^\S\n]|\n{3}/u;
 
 /** One line of plain text within `max`; `whole` is false when the owner would not see all of it as it is. */
 function line(text: string, max: number, home: string): { text: string; whole: boolean } {
@@ -80,9 +92,9 @@ function line(text: string, max: number, home: string): { text: string; whole: b
       else break;
     cut += '…';
   }
-  // What the owner cannot judge: a hidden secret, NERV's own data, a character that shows nothing or turns the text around.
-  const odd = /[^\P{C}\t\n\r]/u.test(text);
-  return { text: cut, whole: fits && shown === text && !odd && !text.includes(home) };
+  // What the owner cannot judge: a hidden secret, NERV's own data, space that is shortened, a character that may not show.
+  const all = text.length <= max && !SPACES.test(text) && !UNSURE.test(text);
+  return { text: cut, whole: fits && all && shown === text && !text.includes(home) };
 }
 
 /** The strongest class, what removes or cannot be undone, what outside text asked for, and any tool not NERV's own. */
@@ -94,7 +106,9 @@ const dashboardOnly = (card: Card): boolean => {
     card.tool === 'kaji.run' ||
     card.pattern === 'blue' ||
     !['read', 'write-local', 'write-external'].includes(card.effect) ||
-    card.outside !== undefined
+    card.outside !== undefined ||
+    // B-598: the card's secret was hidden when it was kept, so the text alone does not say that one is there.
+    JSON.stringify(card.args).includes('[redacted]')
   );
 };
 
@@ -366,8 +380,15 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
         throw refused.status === 429 ? refused : new Refusal(400, 'Invalid, expired or used invitation.');
       }
     }
-    const panel = options.auth.panel(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '');
+    const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+    const panel = options.auth.panel(token);
     if (!panel) throw wrongKey(address, 'Pair this panel again.');
+    // The owner may withdraw the panel while its request is still coming in.
+    const sent = async () => {
+      const value = await read();
+      if (!options.auth.panel(token)) throw new Refusal(401, 'Pair this panel again.');
+      return value;
+    };
     const allow = (scope: 'read' | 'decide' | 'ask') => {
       if (!panel.scopes.includes(scope)) throw new Refusal(403, 'This panel may not do that.');
       if (over(panel.id, scope)) throw new Refusal(429, 'Too many requests. Wait a minute.');
@@ -384,11 +405,11 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     const card = /^POST \/api\/panel\/approvals\/([a-f0-9-]{1,64})$/.exec(route)?.[1];
     if (card) {
       allow('decide');
-      return [200, await decide(card, panel, await read())];
+      return [200, await decide(card, panel, await sent())];
     }
     if (route === 'POST /api/panel/ask') {
       allow('ask');
-      return ask(panel, await read());
+      return ask(panel, await sent());
     }
     if (route === 'GET /api/panel/answer') {
       if (!panel.scopes.includes('ask')) throw new Refusal(403, 'This panel may not do that.');
@@ -408,6 +429,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       headersTimeout: 10_000,
       requestTimeout: 15_000,
       keepAliveTimeout: 15_000,
+      // Node looks for connections past these times every 30 seconds unless told.
+      connectionsCheckingInterval: 2000,
       maxHeaderSize: 4096,
     },
     (req, res) => {
@@ -430,8 +453,18 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     },
   );
   server.maxConnections = 16;
+  // One device on the network cannot take every connection from the panels.
+  const held = new Map<string, number>();
   server.on('connection', (socket: Socket) => {
-    if (!panelAddress(socket.remoteAddress)) socket.destroy();
+    const address = socket.remoteAddress ?? '';
+    const mine = held.get(address) ?? 0;
+    if (!panelAddress(address) || mine >= PER_ADDRESS) return void socket.destroy();
+    held.set(address, mine + 1);
+    socket.once('close', () => {
+      const left = held.get(address)! - 1;
+      if (left) held.set(address, left);
+      else held.delete(address);
+    });
   });
   return server;
 }

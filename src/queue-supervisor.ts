@@ -30,7 +30,15 @@ import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type NervHold, type StepBlock } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
-import { queueName, runnerAgent, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
+import {
+  queueName,
+  runnerAgent,
+  runRows,
+  type QueueControlAction,
+  type QueueRun,
+  type Runner,
+  type RunnerChoice,
+} from './queue-runs.ts';
 import {
   cardRequest,
   ownCardNote,
@@ -42,7 +50,7 @@ import {
 import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
+import { SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -568,12 +576,29 @@ export class QueueSupervisor {
   private lateDigest?: number;
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
   private readonly started: string;
+  private readonly weeks: WeekNotices;
 
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
+    this.weeks = new WeekNotices(deps.db);
+  }
+
+  /** F-272-T05: a subscription's week at 80%: one ordinary notice, held in quiet hours, said again if the inbox refused it. */
+  private sayWeeks(now: Date): void {
+    const { notify, allowances } = this.deps;
+    if (!notify || !allowances || this.deps.quiet?.(now)) return;
+    const timeZone = this.deps.timeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    for (const { key, message } of this.weeks.due(allowances(), now.getTime(), this.deps.language(), timeZone)) {
+      const refused = () => this.weeks.unsay(key);
+      try {
+        Promise.resolve(notify(message, 'important')).catch(refused);
+      } catch {
+        refused();
+      }
+    }
   }
 
   /** Each queue's state after the last pass. */
@@ -617,13 +642,13 @@ export class QueueSupervisor {
    * (a card the owner declined stays declined). The Stop reaches the running job in the pass that follows, and again in
    * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
-  async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+  async control(queue: number | 'all', action: QueueControlAction): Promise<void> {
     this.setControl(queue, action);
     return this.tick();
   }
 
   /** B-545: the control stored, without the pass that obeys it. */
-  setControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): void {
+  setControl(queue: number | 'all', action: QueueControlAction): void {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
@@ -632,7 +657,7 @@ export class QueueSupervisor {
           this.resumed.add(q);
           this.freezeWait.delete(q);
         }
-      else throw new Error('Stop acts on one queue; all queues take Pause or Resume.');
+      else throw new Error('Stop and Remove act on one queue; all queues take Pause or Resume.');
     } else if (action === 'resume') {
       this.store.setControl(queue, null);
       this.resumed.add(queue);
@@ -640,7 +665,8 @@ export class QueueSupervisor {
       this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
-    else throw new Error('A queue takes pause, stop or resume.');
+    else if (action === 'remove') this.store.remove(queue, now);
+    else throw new Error('A queue takes pause, stop, resume or remove.');
   }
 
   /** One pass at a time; a tick asked for during a pass runs once after it. */
@@ -681,6 +707,7 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     this.takeBackUnsaid();
+    this.sayWeeks(now);
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
     this.busyRead = undefined;
@@ -741,6 +768,9 @@ export class QueueSupervisor {
           ? [this.words.pausedAbove, this.words.stoppedAbove]
           : [this.words.paused, this.words.stopped];
         st.wait = st.control === 'stopped' ? stopped : running ? this.words.pausing : paused;
+        // B-622: it completes the steps already finished, so it holds only work still to do; the pass that follows
+        // closes a batch with none left.
+        if (!running && (await this.settleOld(queue, b, graph, now, true)) === 'settled') this.again = true;
         continue;
       }
       if (st.drains) {
@@ -832,12 +862,15 @@ export class QueueSupervisor {
    * verify-and-close step only once closed) has nothing to start and would never end. Its steps are marked done and its
    * own approval ends, so it closes as any finished batch. Never while a job, an open PR or a claim is on one of its
    * steps, or while that cannot be read: `why` says what holds it. Null: the batch has work, or its jobs are not settled.
+   * B-622: a paused or stopped queue (`controlled`) also completes the finished steps of a batch with work left, which
+   * keeps its approval; only what is on those steps holds them.
    */
   private async settleOld(
     queue: number,
     b: QueueBatch,
     graph: () => Promise<readonly WorkGraphNode[] | null>,
     now: Date,
+    controlled = false,
   ): Promise<'settled' | { why: string; cause: QueueCause; approval?: string } | null> {
     const open = b.steps.filter((s) => s.state === 'open');
     const nodes = open.length ? await graph() : null;
@@ -848,8 +881,11 @@ export class QueueSupervisor {
       if (n?.state === 'done') return 'closed';
       return n && toVerify(n) && !s.brief?.startsWith('verify and close') ? 'implemented' : null;
     };
-    const finished = open.map((s) => ({ step: s.step, how: how(s) }));
-    if (finished.some((f) => !f.how)) return null;
+    const finished = open.map((s) => ({ step: s.step, how: how(s) })).filter((f) => f.how);
+    const all = finished.length === open.length;
+    if (!finished.length || (!all && !controlled)) return null;
+    /** The steps something may be on: the batch's, or only the finished ones when it goes on. */
+    const watched = all ? b.steps : b.steps.filter((s) => finished.some((f) => f.step === s.step));
     // A job of this batch that has not been told as ended, or whose own session goes on after a limit, is settled first.
     const jobs = this.store.grants.jobs(queue, b.batch);
     for (const s of open) {
@@ -861,7 +897,7 @@ export class QueueSupervisor {
       if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
       const cards = this.jobCards(now);
       const locks = this.locks();
-      for (const { step } of b.steps) {
+      for (const { step } of watched) {
         const card = cards.get(step);
         if (card?.opening) return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
         if (card) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
@@ -880,7 +916,7 @@ export class QueueSupervisor {
     };
     const before = local();
     if (before) return before;
-    const steps = b.steps.map(
+    const steps = watched.map(
       (s) => byId.get(s.step) ?? ({ id: s.step, prs: [], claim: null } as never as WorkGraphNode),
     );
     for (const n of steps) {
@@ -910,7 +946,7 @@ export class QueueSupervisor {
     const done = transaction(this.deps.db, () => {
       const agent = this.store.agent(queue, b.batch);
       if (
-        this.store.control(queue) ||
+        (!controlled && this.store.control(queue)) ||
         this.store.grants.running(queue) ||
         (agent && !agent.ended) ||
         !isDeepStrictEqual(this.store.current(queue), b)
@@ -920,6 +956,7 @@ export class QueueSupervisor {
       if (after) return after;
       for (const f of finished)
         this.store.progress(queue, f.step, { state: 'done', note: w.finishedOutside(f.how!) }, now);
+      if (!all) return { card: null };
       const g = this.store.grants.get(queue, b.batch);
       this.store.grants.end(queue, b.batch, w.done(b.batch));
       this.store.grants.refuse(queue, b.batch, w.done(b.batch), now);
@@ -1470,6 +1507,17 @@ export class QueueSupervisor {
     const { st } = ctx;
     const open = b.steps.some((s) => s.state === 'open');
     if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
+    // B-602-T03: a queue on opencode-local runs on its own cards, but its end and its job limit hold as any queue's: once
+    // they do, no job starts and no card is made, until the owner saves it again.
+    const terms = this.queueTerms(queue, ctx.settings, ctx.now);
+    if (terms.runner === 'opencode-local' && !st.job) {
+      if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+      if (this.jobsLeft(queue, ctx.now) === 0) {
+        st.causes = ['approval-limit'];
+        st.agent = terms.runner;
+        return void (st.wait = this.words.jobsUsed);
+      }
+    }
     const propose = () => {
       if (!open) return void (st.wait = this.words.done(b.batch));
       const busy = this.askLater.get(queue);

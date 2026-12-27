@@ -1,4 +1,5 @@
 import type { Actor } from './actor.ts';
+import type { CodingRunResult } from './coding-job-history.ts';
 /**
  * F-090-T10: a coding job's live output (docs/decisions/coding-jobs.md, Stage 2): read-only, bounded to the newest
  * OUTPUT_BOUND characters, with tokens and secrets redacted before anything is kept. Text is kept by whole lines so a
@@ -27,6 +28,8 @@ export interface CodingJobSummary {
   tokensSoFar?: number;
   /** B-387: `not_started` when the job was refused before its agent ran. */
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
+  /** F-216-T17: what the run came to, once the history keeps it (a job that ran to its end with failing tests is `failed`). */
+  result?: CodingRunResult;
   /** F-173-T04: who acted, from the job record. */
   actor?: Actor;
   /** B-368-T03: an agent outside NERV's runner (`nerv queue N start`): listed read-only, with no output, stop or follow-up. */
@@ -135,6 +138,11 @@ const SECRET_PATTERNS: RegExp[] = [
   /^([ \t]*(?:[-*] )?(?:password|passwd|passphrase)[ \t]{0,20}:[ \t]{0,20})[^\s()[\]{}<>|&?"'`=;]+(?: [^\s()[\]{}<>|&?"'`=;]+)+$/gim,
   // F-174-T13: DB_PASS as an env file or YAML has it; `const MAX_PASS = 3` is code.
   /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_PASS[ \t]*=[ \t]*|_PASS(?:=|:[ \t]+)))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  // F-174-T69: DB_PASSPHRASE and DB_PWD likewise; `START_PWD=$(pwd)` keeps a folder and `const MAX_PWD = 3` is code.
+  /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_(?:PASSPHRASE|PWD)[ \t]*=[ \t]*|_(?:PASSPHRASE|PWD)(?:=|:[ \t]+)))(?!"?\$(?:\(pwd\)|\{?PWD\b))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  // F-174-T69: db_pass= at the start of a line, as an env file has it, takes any value; elsewhere `f(db_pass=given)` is code.
+  /^((?:export[ \t]+)?[a-z0-9_]*_(?:pass|pwd|passphrase)=)(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  /(_(?:pass|pwd|passphrase)=)(?:"[^"\n]+"|'[^'\n]+'|[^\s=,;()[\]{}"'`]+={0,2}(?=[\s"'`&]|$))/gm,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
@@ -153,6 +161,12 @@ const SECRET_PATTERNS: RegExp[] = [
 /** A secret's name up to where its value starts, which may come with the next line. */
 const NAME =
   /(?:\bBearer[*`]{0,3}\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?[*`]{0,3})\s{0,200}(?:[=:][*`]{0,3}\s{0,200}(?:\\*"\s{0,200})?)?/gi;
+/**
+ * B-550-T07: a JSON value whose closing quote has not come. That quote can come on a later line, and hides all before
+ * it: the text waits for it, up to PENDING_BOUND characters.
+ */
+const UNCLOSED =
+  /(?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}(?:"\s*:\s*"[^"\\]*(?:\\[^][^"\\]*)*\\?|\\*"\s*:\s*\\*"[^"]*)$/i;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -199,6 +213,8 @@ function safeCut(text: string, cut: number): number {
   for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
     for (const m of text.matchAll(pattern)) spans.push({ from: m.index, to: m.index + m[0].length - 1 });
   for (const m of text.matchAll(KEY_UNDECIDED)) spans.push({ from: m.index, to: m.index + m[0].length });
+  const open = UNCLOSED.exec(text);
+  if (open && text.length - open.index <= PENDING_BOUND) spans.push({ from: open.index, to: text.length });
   // From the last to the first: a step back can only land in one that starts earlier.
   spans.sort((a, b) => b.from - a.from);
   for (const { from, to } of spans) if (from < at && at <= to) at = from;
@@ -268,6 +284,23 @@ export function redactOutput(text: string): string {
       return `${before}[redacted]${after}`;
     });
   return out;
+}
+
+const SECRET_NAME = /(?:token|secret|password|passwd|api_?key)$/i;
+
+/** B-598: `redactOutput` for each text in a JSON value; under a name that says it is a secret, the whole text. */
+export function redactValue<T>(value: T, name = ''): T {
+  const hide = (v: unknown, k: string): unknown =>
+    typeof v === 'string'
+      ? v && SECRET_NAME.test(k)
+        ? '[redacted]'
+        : redactOutput(v)
+      : Array.isArray(v)
+        ? v.map((item) => hide(item, k))
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([key, item]) => [key, hide(item, key)]))
+          : v;
+  return hide(value, name) as T;
 }
 
 /** What of a match stays: a secret's name before it, its closing quote after it. */
@@ -423,6 +456,85 @@ function secretSpans(text: string): [from: number, to: number][] {
   }
   return apart;
 }
+/**
+ * F-216-T07: a secret that the end of a text may have cut in two, too short for the patterns above: a token's own first
+ * letters, or a value right after its name (a group, which stays). None is how a text of ordinary words ends.
+ */
+const CUT_PATTERNS: RegExp[] = [
+  /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza)[\w-]*$/,
+  /(?<![\w-])eyJ[\w-]*(?:\.[\w-]*){0,2}$/,
+  // `sk-learn` is a word: a key has a digit, or its maker's name.
+  /(?<![A-Za-z0-9])sk-(?:ant-|proj-|(?=[\w-]*\d))[\w-]*$/,
+  /\b((?:Bearer|token)\s{1,20})(?=\S*\d)(?=\S*[a-z])[\w.~+/=-]{6,}$/i,
+  /\b((?:PrivateKey|PresharedKey|secret_?access_?key|session_?token|client-key-data)["']?\s{0,20}[=:]\s{0,20}["']?)[A-Za-z0-9+/]{4,}$/i,
+  // A number there is a port.
+  /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]{0,200}:)(?!\d+$)[^\s/"'`]+$/i,
+];
+
+function cutSpan(text: string): [from: number, to: number][] {
+  const start = Math.max(text.length - HELD_BACK, 0);
+  const end = text.slice(start);
+  for (const pattern of CUT_PATTERNS) {
+    const m = pattern.exec(end);
+    if (m) return [[start + m.index + (m[1]?.length ?? 0), text.length]];
+  }
+  return [];
+}
+
+/**
+ * F-216-T07: the text messages of one job, each shown apart from the one before it: hides the parts of a secret that
+ * runs from one into the next. The rest of a secret already whole before the break is hidden only when it reads like
+ * one (a digit, or a capital after a small letter), for a message often starts with an ordinary word.
+ */
+export class SplitSecrets {
+  private before = '';
+  private lastIn = '';
+  private lastOut = '';
+
+  /**
+   * F-216-T22: a run's end result repeats its last message: `text` as `next` showed it, when it is that message, so that
+   * the half of a secret begun in the message before stays hidden in the summary too.
+   */
+  final(text: string): string {
+    return this.lastIn && text === this.lastIn ? this.lastOut : text;
+  }
+
+  /** `text`, the next message, without what is part of a split secret; the caller hides the whole ones as ever. */
+  next(text: string): string {
+    this.lastOut = this.hide(text);
+    this.lastIn = text;
+    return this.lastOut;
+  }
+
+  private hide(text: string): string {
+    const before = this.before;
+    const at = before.length;
+    const joined = before + text;
+    this.before = (/\s/.test(text) ? text : joined).slice(-PENDING_BOUND);
+    const unfinished = cutSpan(before).length > 0 && !secretSpans(before).some(([, to]) => to === at);
+    const spans = [...secretSpans(joined), ...cutSpan(joined)].flatMap(([from, to]): [number, number][] => {
+      if (to <= at) return [];
+      // It starts further on: a secret of this message alone, or a line of a key that began before.
+      if (joined.slice(at, from).trim()) return [[from - at, to - at]];
+      const begin = Math.max(from, at);
+      // Without a quote before it the value is one word: what follows is the message.
+      const end = /["'`]/.test(joined[from - 1] ?? '')
+        ? to
+        : Math.min(to, begin + /^\S*/.exec(joined.slice(begin))![0].length);
+      return unfinished || /\d|[a-z][A-Z]/.test(joined.slice(begin, end)) ? [[begin - at, end - at]] : [];
+    });
+    spans.push(...cutSpan(text));
+    spans.sort((a, b) => a[0] - b[0]);
+    let out = '';
+    let done = 0;
+    for (const [from, to] of spans) {
+      if (from >= done && from < to) out += `${text.slice(done, from)}[redacted]`;
+      done = Math.max(done, to);
+    }
+    return out + text.slice(done);
+  }
+}
+
 const endOfLine = (text: string, from: number): number => {
   const at = text.indexOf('\n', from);
   return at < 0 ? text.length : at;

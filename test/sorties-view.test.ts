@@ -133,7 +133,9 @@ test('F-130-T42 join: a row says where its sortie came from and the last line of
       if (conversation) store.ledger.note(id, 'misato.request', { text: title, conversation });
       return id;
     };
-    const phone = open('misato', 'Neutral phone request', 'telegram:4242');
+    // Long enough never to be part of a sortie's random id, which the answer carries too.
+    const chat = '987654321012';
+    const phone = open('misato', 'Neutral phone request', `telegram:${chat}`);
     const base = open('misato', 'Neutral base request', 'kaji:base-02-7f');
     const brief = open('hyuga', 'Neutral brief');
     const page = open('misato', 'Neutral page request', 'dashboard');
@@ -145,7 +147,7 @@ test('F-130-T42 join: a row says where its sortie came from and the last line of
       headers: { authorization: 'Bearer ' + token },
     });
     const body = await response.text();
-    assert.ok(!body.includes('4242'), 'the chat id stays in the service');
+    assert.ok(!body.includes(chat), 'the chat id stays in the service');
     const rows = new Map((JSON.parse(body) as FeedSortie[]).map((s) => [s.id, toSortie(s)]));
     const origins = (language: 'en' | 'it', eva: boolean) =>
       [phone, base, brief, page].map((id) => originLabel(rows.get(id)!.origin, language, eva));

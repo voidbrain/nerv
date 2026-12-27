@@ -4,7 +4,7 @@
   "parent": "B-405",
   "title": "Under Eva the full dashboard has the old page's three columns",
   "goal": "The same parts in the same columns as the old page",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23: \"the old page has three columns on a wide screen: same, for eva theme at least\". Under Eva, above 1200 px: three columns 3.2, 6 and 3.6 wide as on the old page, each scrolling by itself; up to 1200 px two, the middle one on top; up to 720 px one",
     "Left: Needs you, Sorties, Coming up, agenda (batteries when Home has landed); middle: Sephirot, plan detail, Comms, live index, running agents; right: Debrief, Health, Settings, push, Models, usage, modules, Bases, EVA cages, Pilots, Tools, Skills, Lilith",
@@ -12,7 +12,8 @@
     "Each column is a named area the keyboard reaches and scrolls; nothing at a column's end is under the chat button",
     "Simple is unchanged; one picture of Simple with three columns for the owner",
     "test/eva-columns.browser.mjs, failing first; pictures old beside new at 1440, 1920 and 390 px",
-    "2026-12-26, read on main: the step stays open. Left: No trace of the promised pictures at 1920 px, nor of the picture of Simple with three columns for the owner."
+    "2026-12-26, read on main: the step stays open. Left: No trace of the promised pictures at 1920 px, nor of the picture of Simple with three columns for the owner.",
+    "2026-12-27, closed: old beside new under Eva at 1440, 1920 and 390 px, docs/design/B-405/old-new-dark-1440.png, old-new-dark-1920.png and old-new-dark-390.png; Simple with three columns, a drawing and not built, simple-three-columns-1920.png; test/eva-columns.browser.mjs passes on a27273746."
   ],
   "dependsOn": [
     "B-405-T01"
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

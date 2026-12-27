@@ -1,6 +1,6 @@
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
-import { Service, inject, signal } from '@angular/core';
+import { Service, inject, linkedSignal, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
 import {
@@ -14,15 +14,17 @@ import {
   type LandingReason,
   type Speed,
 } from '../../src/forecast.ts';
-import { forecastPlan, type HeldBatchInput } from '../../src/forecast-plan.ts';
+import type { PastBatchInput, ServedLane } from '../../src/batch-river.ts';
+import { forecastPlan } from '../../src/forecast-plan.ts';
 import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
-import type { QueueControlState } from '../../src/queue-runs.ts';
+import { MAX_QUEUES, controlAfter, type QueueControlAction, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
 const LEGACY_KEY = 'nerv.workshop.forecast';
@@ -36,9 +38,7 @@ function legacy(): Partial<ForecastSettings> {
   }
 }
 
-export type QueueControlAction = 'pause' | 'stop' | 'resume';
-
-interface StoredQueueBatch extends HeldBatchInput {
+interface StoredQueueBatch extends ServedLane {
   agent?: { ended: string | null } | null;
   prWait?: PrWait | null;
   budget?: BatchBudget;
@@ -46,9 +46,6 @@ interface StoredQueueBatch extends HeldBatchInput {
 
 /** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
 const CONTROL_LIMIT_MS = 10_000;
-
-/** B-545: the control a queue holds after each action. */
-export const CONTROL_AFTER = { pause: 'paused', stop: 'stopped', resume: null } as const;
 
 function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
   const next = new Map(map);
@@ -82,8 +79,15 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
-  /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
-  readonly usage = signal<readonly UsageProvider[]>([]);
+  /**
+   * F-170-T25: each provider's allowance windows, from the header's one reading (GET /api/usage): none until read or
+   * with no snapshot; a read that fails keeps the last ones, and one that says the same changes nothing.
+   */
+  readonly usage = linkedSignal<UsageView | null, readonly UsageProvider[]>({
+    source: inject(UsageReading).view,
+    computation: (view, last) => (view?.state === 'ready' ? view.providers : (last?.value ?? [])),
+    equal: sameValue,
+  }).asReadonly();
   /**
    * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
    * sets them when it reads the job list. None: every landed step counts for Claude.
@@ -95,11 +99,16 @@ export class ForecastStore {
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-612-T04: each queue's latest store batch, for queues above the saved number, PR waits and budgets. */
   readonly batches = signal<readonly StoredQueueBatch[]>([]);
+  /** F-191-T20: the batches before them that ended in the last day (F-181-T31), from the same read. */
+  readonly pastBatches = signal<readonly PastBatchInput[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
   readonly controlsRead = signal<boolean | null>(null);
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
   readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
   readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
+  /** F-221-T03: Pause all or Resume all on its way, and the last one that did not happen. */
+  readonly pendingAll = signal<'pause' | 'resume' | null>(null);
+  readonly failedAll = signal<{ action: 'pause' | 'resume'; answered: boolean } | null>(null);
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
   /** F-268-T03: the API credit's limits the service holds jobs to; null until read. */
@@ -137,15 +146,6 @@ export class ForecastStore {
     void this.loadNights();
     void this.readControls();
     void this.readBatches();
-    void this.session
-      .request('usage')
-      .then((r) => {
-        const v = r as UsageView;
-        if (v.state === 'ready') this.usage.set(v.providers);
-      })
-      .catch(() => {
-        /* not read: every provider's allowance is unknown and nothing caps the forecast */
-      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       this.served = stored;
@@ -181,6 +181,17 @@ export class ForecastStore {
       this.nightError.set(e instanceof Error ? e.message : String(e));
     }
     await this.loadNights();
+  }
+
+  /** F-181-T15: adds a step to a night queue's draft (F-170-T15); the service's words when it refuses, else null. */
+  async draftNight(queue: number, step: string): Promise<string | null> {
+    try {
+      await this.session.request(`queues/${queue}/drafts`, { method: 'POST', body: JSON.stringify({ step }) });
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    await this.loadNights();
+    return null;
   }
 
   /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
@@ -290,8 +301,12 @@ export class ForecastStore {
   /** B-612-T04: each queue's latest store batch as the service holds it now. */
   async readBatches(): Promise<void> {
     try {
-      const r = (await this.session.request('live-index/queue-batches')) as { batches?: StoredQueueBatch[] };
+      const r = (await this.session.request('live-index/queue-batches')) as {
+        batches?: StoredQueueBatch[];
+        past?: PastBatchInput[];
+      };
       this.batches.set(r.batches ?? []);
+      this.pastBatches.set(r.past ?? []);
     } catch {
       /* not read: the forecast and queue rows use no stored batches */
     }
@@ -317,8 +332,12 @@ export class ForecastStore {
       this.credit.set(v.credit ?? null);
       this.controlsRead.set(true);
       // A change said to have failed that the service holds after all.
-      const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;
-      this.failed.update((m) => new Map([...m].filter(([q, f]) => held(q) !== CONTROL_AFTER[f.action])));
+      const happened = (queue: number, action: QueueControlAction) => {
+        const held = v.controls.find((c) => c.queue === queue);
+        const want = controlAfter(queue, action);
+        return held?.control === want?.control && !held?.removed === !want?.removed;
+      };
+      this.failed.update((m) => new Map([...m].filter(([q, f]) => !happened(q, f.action))));
     } catch {
       if (before === this.controlChanges) this.controlsRead.set(false);
     }
@@ -350,20 +369,35 @@ export class ForecastStore {
     return mine;
   }
 
+  /** F-221-T03: Pause or Resume every queue in one change, after the changes on their way and before the next ones. */
+  controlAll(action: 'pause' | 'resume'): Promise<void> {
+    this.failedAll.set(null);
+    this.pendingAll.set(action);
+    const queues = Array.from({ length: MAX_QUEUES }, (_, i) => i + 1);
+    const mine: Promise<void> = Promise.all(queues.map((q) => this.asked.get(q)))
+      .then(() => this.sendControl('all', action))
+      .then((outcome) => {
+        for (const q of queues) if (this.asked.get(q) === mine) this.asked.delete(q);
+        this.failedAll.set(outcome === 'done' ? null : { action, answered: outcome === 'refused' });
+        this.pendingAll.set(null);
+        void this.readControls();
+      });
+    for (const q of queues) this.asked.set(q, mine);
+    return mine;
+  }
+
   /** B-545: whether the service took the change, refused it or said nothing in time. */
-  private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
-    const want = CONTROL_AFTER[action];
+  private async sendControl(queue: number | 'all', action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
+    const want = queue === 'all' ? null : controlAfter(queue, action);
     this.controlChanges++;
     try {
-      await this.session.request('queues/controls', {
+      const answer = await this.session.request('queues/controls', {
         method: 'POST',
         body: JSON.stringify({ queue, action }),
         signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
       });
-      this.controls.update((all) => [
-        ...all.filter((c) => c.queue !== queue),
-        ...(want ? [{ queue, control: want }] : []),
-      ]);
+      if (queue === 'all') this.controls.set((answer as { controls: QueueControlState[] }).controls);
+      else this.controls.update((all) => [...all.filter((c) => c.queue !== queue), ...(want ? [want] : [])]);
       return 'done';
     } catch (e) {
       return e instanceof RequestError && e.status ? 'refused' : 'silent';
@@ -447,12 +481,14 @@ type BasisWords = Record<
   string
 >;
 
-/**
- * F-170-T22: the queue count is the saved setting, not the agents running: the Timeline and the river say so in words
- * until 𖣂 NERV:F-185-T04 makes the running queues the source.
- */
-export function plannedText(queues: number, t: Record<'tlPlanned' | 'tlPlannedOne', string>): string {
-  return queues === 1 ? t.tlPlannedOne : t.tlPlanned.replace('{n}', String(queues));
+/** F-185-T21: "3 queues · 2 running now", in the Timeline and the River's Run block; the queues alone when the health was not read. */
+export function queuesText(
+  queues: number,
+  working: number | null,
+  t: Record<'queuesOne' | 'queuesMany' | 'queuesWorking', string>,
+): string {
+  const set = queues === 1 ? t.queuesOne : t.queuesMany.replace('{n}', String(queues));
+  return working === null ? set : `${set} · ${t.queuesWorking.replace('{n}', String(working))}`;
 }
 
 /** B-283: the queues and hours a day a forecast uses, and where the hours come from, in words (Timeline, Summary). */

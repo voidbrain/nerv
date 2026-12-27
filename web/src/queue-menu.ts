@@ -41,7 +41,7 @@ export interface MenuControls extends QueueControls {
  * F-181-T39: a River queue head's ⋯ (the approved mock), a 🧱 Bricks bx-menu at the button. A queue running now offers
  * Stack or Unstack (a band's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
  * River does the action. F-185-T24: a queue + Queue added offers Change agent…, Change length… (F-185-T44) and Change model… (a 🧱 Bricks bx-dialog with its
- * runner's models), a queue running now Pause or Resume and the last queue still running Stop, through the queue's one
+ * runner's models), a queue running now Pause or Resume and Stop, through the queue's one
  * stored control (F-164-T93, /api/queues/controls; src/queue-runs.ts queueControls).
  */
 @Component({
@@ -182,6 +182,7 @@ export class QueueMenu {
                 ...(c.control ? [{ value: 'resume', label: c.above ? t.rvResumeAbove : t.rvResume }] : []),
                 ...(c.control || c.above ? [] : [{ value: 'pause', label: t.rvPause }]),
                 ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
+                ...(c.remove ? [{ value: 'remove', label: t.rvRemoveQueue }] : []),
               ]
             : []),
         ]

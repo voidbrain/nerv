@@ -4,7 +4,7 @@
 // does not wait on it again. Invented data only.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ShippedReader } from '../src/shipped-work.ts';
+import { filesUnread, ShippedReader } from '../src/shipped-work.ts';
 
 const repoOf = (args: string[]) => args[args.indexOf('--repo') + 1]!.replace('voidbrain/', '');
 const merged = (n: number) =>
@@ -84,6 +84,42 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     }).readOpen(['alpha']);
     assert.equal(calls.length, 1);
     assert.ok(calls[0]!.some((a) => a.split(',').includes('changedFiles')));
+  });
+
+  describe('an open PR of more files than the list gives', () => {
+    const first = Array.from({ length: 100 }, (_, i) => `docs/a/${String(i).padStart(3, '0')}.md`);
+    const big = { number: 7, title: 'B-900: invented', body: '', headRefName: 'x', changedFiles: 102 };
+    const list = JSON.stringify([{ ...big, files: first.map((path) => ({ path })) }]);
+    const task = (id: string) => `docs/work/tasks/${id}.json`;
+
+    it('is read whole, page by page: it names the steps in it, and holds no other', async () => {
+      const calls: string[][] = [];
+      const { sources } = await new ShippedReader(async (args) => {
+        calls.push(args);
+        return args[0] === 'pr' ? list : [...first, task('B-001-T01'), 'src/a.ts', ''].join('\n');
+      }).readOpen(['alpha']);
+      assert.equal(calls.length, 2, 'one more call, for that PR only');
+      assert.ok(calls[1]!.includes('repos/voidbrain/alpha/pulls/7/files?per_page=100'));
+      assert.ok(calls[1]!.includes('--paginate'));
+      assert.match(sources[0]!.text, /^B-001-T01$/m);
+      assert.equal(filesUnread('alpha:B-001-T02', sources), undefined);
+    });
+
+    it('still holds what sorts after the cut when the pages fail, come late, or give fewer files than it changes', async () => {
+      const failing: (() => Promise<string>)[] = [
+        () => Promise.reject(new Error('invented: 502')),
+        () => new Promise(() => {}),
+        async () => first.join('\n'),
+      ];
+      for (const pages of failing) {
+        const reader = new ShippedReader((args) => (args[0] === 'pr' ? Promise.resolve(list) : pages()), {
+          deadlineMs: 200,
+        });
+        const { sources, unread } = await reader.readOpen(['alpha']);
+        assert.deepEqual(unread, []);
+        assert.equal(filesUnread('alpha:B-001-T02', sources)?.ref, 'PR #7');
+      }
+    });
   });
 
   it('keeps a failed read for a while, then reads again', async () => {

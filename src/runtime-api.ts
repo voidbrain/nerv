@@ -326,7 +326,7 @@ export interface StoreApi {
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
-    action: 'pause' | 'stop' | 'resume',
+    action: import('./queue-runs.ts').QueueControlAction,
   ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
@@ -475,6 +475,8 @@ export interface StoreApi {
   deletePushSubscription?(endpoint: string): Promise<boolean> | boolean;
   /** B-170: removes a revoked paired device's subscriptions. */
   forgetPushDevice?(deviceId: string): Promise<number> | number;
+  /** F-174-T68: deletes the terminal layouts of devices that are no longer paired. */
+  forgetUnpairedLayouts?(paired: string[]): Promise<void>;
   listPushSubscriptions?(): Promise<PushSubscriptionRecord[]> | PushSubscriptionRecord[];
   pushStatus?(): Promise<{ subscribed: boolean; count: number }> | { subscribed: boolean; count: number };
   inbox(): unknown | Promise<unknown>;

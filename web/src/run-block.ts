@@ -2,17 +2,17 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { ForecastStore, queuesText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
+import { QueueHealthReading } from './queue-health.ts';
 import { QueueForm } from './queue-form.ts';
 
 /**
  * F-181-T17 (river v2, second pass): the Run block on top of the river's right column. Queues in parallel, the
  * Timeline's one setting (changing one changes the other), then one row per run: the queues that run now, and each
  * queue + Queue set for later; a row opens to its queues, each with its runner and model when + Queue added it and
- * the batch and step it runs. "Planned" in one word, the sentence behind its info button, until 𖣂 NERV:F-185-T04
- * drives the running queues.
+ * the batch and step it runs. Its last line counts the queues and those that run an agent now (F-185-T21).
  */
 @Component({
   selector: 'nerv-run-block',
@@ -52,6 +52,12 @@ import { QueueForm } from './queue-form.ts';
       @if (!running()) {
         <p class="rb-idle" data-testid="rv-idle" [attr.title]="t().rvIdle">{{ t().rvIdle }}</p>
       }
+      @for (gone of removed(); track gone.queue) {
+        <p class="rb-removed" data-testid="rv-removed">
+          {{ gone.words }}
+          <bx-button size="sm" variant="secondary" (click)="bringBack.emit(gone.queue)">{{ gone.back }}</bx-button>
+        </p>
+      }
       <div class="rb-add">
         <nerv-queue-form [today]="today()" [label]="t().rvAddRun" />
         <bx-button
@@ -66,7 +72,7 @@ import { QueueForm } from './queue-form.ts';
       @if (creditWords(); as words) {
         <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
       }
-      <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
+      <p class="rb-plan" data-testid="rv-run-plan">{{ count() }}</p>
     </bx-card>
   `,
   styles: `
@@ -127,6 +133,13 @@ import { QueueForm } from './queue-form.ts';
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    .rb-removed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-2);
+      margin: 0;
+    }
     .rb-add {
       display: flex;
       flex-wrap: wrap;
@@ -152,12 +165,16 @@ export class RunBlock {
   readonly previewing = input(false);
   /** F-181-T21: What if: +1 agent now, previewed in the river before it changes the Run rows. */
   readonly whatIf = output<void>();
+  /** F-185-T43: a removed queue's Bring back: its number. */
+  readonly bringBack = output<number>();
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
 
   protected readonly chat = inject(MisatoChat);
+  private readonly health = inject(QueueHealthReading);
+  protected readonly count = computed(() => queuesText(this.queues(), this.health.working(), this.t()));
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
   protected readonly choices = computed<MenuItem[]>(() =>
     Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
@@ -199,9 +216,32 @@ export class RunBlock {
     ].join(' · ');
   }
 
+  /** F-185-T43: the queues off the River, each with its way back. */
+  protected readonly removed = computed(() =>
+    this.store
+      .controls()
+      .filter((c) => c.removed)
+      .map(({ queue }) => {
+        const name = this.t().rvQueue.replace('{n}', queueName(queue));
+        return {
+          queue,
+          words: this.t().rvRemoved.replace('{queue}', name),
+          back: this.t().rvBringBack.replace('{queue}', name),
+        };
+      }),
+  );
+
   protected readonly rows = computed(() => {
     const t = this.t();
-    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now(), this.last())
+    // The stopped queues are left out by number: any of them may be stopped or removed, not only the last.
+    const stopped = new Set(
+      this.store
+        .controls()
+        .filter((c) => c.control === 'stopped')
+        .map((c) => c.queue),
+    );
+    return runRows({ ...this.store.saved(), queues: this.store.saved().queues ?? 1 }, this.now(), this.last())
+      .map((row) => (row.start === 'now' ? { ...row, agents: row.agents.filter((a) => !stopped.has(a.queue)) } : row))
       .map((row, i) => ({
         key: i,
         summary: runRowSummary(

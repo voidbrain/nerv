@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import {
   queueHealth,
   queueHealthHead,
+  queueHealthTone,
   queueHealthWait,
   trackIdle,
   type QueueCause,
@@ -87,7 +88,9 @@ describe('B-441-T01 queue health', () => {
       assert.equal(h!.wait, 'paused');
       assert.equal(h!.action, null);
     }
-    const job = [status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01' } })];
+    const job = [
+      status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01', jobId: 'j', runner: 'claude' } }),
+    ];
     const busy = trackIdle(new Map([[1, T0.toISOString()]]), job, 1, at(30));
     assert.equal(queueHealth(job, busy, at(30), 'en')[0]!.state, 'working');
     // The first pass of a queue that should work: no since recorded yet, no job: not working.
@@ -187,6 +190,11 @@ describe('B-441-T06 queue health words for the River', () => {
     rvHealthIdle: 'stuck since {time}',
     rvHealthPaused: 'paused',
     rvHealthStopped: 'stopped',
+    rvHealthOwner: 'needs you',
+    rvHealthOwnerSince: 'needs you since {time}',
+    rvHealthOwnerDay: 'needs you since {day}',
+    rvHealthWaitingDay: 'waiting since {day}',
+    rvHealthIdleDay: 'stuck since {day}',
   };
   const when = (iso: string) => iso.slice(11, 16);
   const health = (over: Partial<QueueHealth>): QueueHealth => ({
@@ -206,6 +214,33 @@ describe('B-441-T06 queue health words for the River', () => {
     const since = '2026-12-19T12:40:00.000Z';
     assert.equal(queueHealthHead(health({ state: 'waiting', since }), words, when), 'waiting since 12:40');
     assert.equal(queueHealthHead(health({ state: 'idle', since }), words, when), 'stuck since 12:40');
+  });
+  it('B-441-T06: needs you for what waits on the owner, never stuck; a limit stays stuck; each has its tone', () => {
+    const since = '2026-12-19T10:08:00.000Z';
+    for (const cause of ['owner', 'card', 'needs-save', 'approval-limit', 'update-uncertain'] as const) {
+      const h = health({ state: 'idle', since, causes: [cause] });
+      assert.equal(queueHealthHead(h, words, when), 'needs you since 10:08', cause);
+      assert.equal(queueHealthTone(h), 'owner', cause);
+    }
+    assert.equal(queueHealthHead(health({ state: 'waiting', causes: ['owner'] }), words, when), 'needs you');
+    const limit = health({ state: 'idle', since, causes: ['pr-limit'] });
+    assert.equal(queueHealthHead(limit, words, when), 'stuck since 10:08');
+    assert.equal(queueHealthTone(limit), 'stuck');
+    assert.equal(queueHealthTone(health({ state: 'waiting', causes: ['pr-limit'] })), 'waiting');
+    assert.equal(queueHealthTone(health({})), 'ok');
+    assert.equal(queueHealthTone(health({ state: 'paused', causes: ['owner'] })), 'waiting');
+  });
+  it('B-441-T06: a wait since another day says the day alone, short enough for the head', () => {
+    const since = '2026-12-18T10:08:00.000Z';
+    const day = () => '18 Dec';
+    const head = (over: Partial<QueueHealth>) => queueHealthHead(health({ since, ...over }), words, when, day);
+    assert.equal(head({ state: 'waiting' }), 'waiting since 18 Dec');
+    assert.equal(head({ state: 'idle' }), 'stuck since 18 Dec');
+    assert.equal(head({ state: 'idle', causes: ['owner'] }), 'needs you since 18 Dec');
+    assert.equal(
+      queueHealthHead(health({ state: 'idle', since }), words, when, () => null),
+      'stuck since 10:08',
+    );
   });
   it('B-471-T01: says paused and stopped on the head', () => {
     assert.equal(queueHealthHead(health({ state: 'paused' }), words, when), 'paused');

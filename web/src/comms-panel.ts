@@ -96,37 +96,10 @@ import { Panel } from './ui.ts';
         --bx-font-size-md: var(--control-font);
       }
     }
-    /* bx-message and bx-composer read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-message-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-listbox-bg: var(--panel);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      /* A reply's checklist (bx-surface in a bx-card): Bricks declares the card tokens on :root, so map them here. */
-      --bx-card-bg: var(--panel2);
-      --bx-card-fg: var(--text);
-      --bx-card-border: var(--border);
-      --bx-card-title: var(--text);
-      --bx-card-header-fg: var(--muted);
-    }
     /* bx-message-log keeps the end in view while the reader is there, and stays put once they scroll up. */
     bx-message-log {
       --bx-log-max-height: 22rem;
       --bx-log-padding: 0;
-      --bx-log-border: transparent;
-      --bx-log-bg: transparent;
       gap: 8px;
       margin-bottom: 12px;
       overflow-wrap: anywhere;

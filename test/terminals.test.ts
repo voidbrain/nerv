@@ -7,7 +7,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { WebSocket } from 'ws';
+import { DEVICE_IDLE_MS, DeviceBook } from '../src/device-book.ts';
+import { filesApart } from '../src/files.ts';
 import { makeServer } from '../src/server.ts';
+import { validateParams } from '../src/rpc.ts';
 import { Store } from '../src/store.ts';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
@@ -29,6 +32,7 @@ import {
   type HostEvent,
   type HostRequest,
 } from '../src/terminals.ts';
+import { setup } from './fixtures/watch-runtime.ts';
 
 /** What the routes used here answer; each test reads the fields its route has. */
 interface Answer {
@@ -528,6 +532,88 @@ test('the page may type at once in a new terminal, and after the kept output whe
   assert.deepEqual(await order(), ['question', live]);
 });
 
+/** What reached the shell since the terminal opened: typed text and sizes, in order. */
+const reached = (host: FakeHost) =>
+  host.asked.flatMap((m) =>
+    m.type === 'input' ? [String(m.data)] : m.type === 'resize' ? [`${m.cols}x${m.rows}`] : [],
+  );
+const TAKE = '{"take":true}';
+
+test('F-174-T44: one view types and sets the size, the others watch until one asks', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const first = await joined(b, id);
+  first.client.send('{"cols":100,"rows":30}');
+  await until(() => reached(b.host).length === 1);
+  const second = await joined(b, id);
+  await until(() => second.text.includes('{"watch":{"cols":100,"rows":30}}'));
+
+  // Refused, and the view stays: a key pressed while another view takes over is no mistake.
+  second.client.send(Buffer.from('no'));
+  second.client.send('{"cols":40,"rows":20}');
+  second.client.send(TAKE);
+  await until(() => second.text.includes('{"typing":true}'));
+  assert.deepEqual(reached(b.host), ['100x30'], 'nothing of the watching view reached the shell');
+  await until(() => first.text.includes('{"watch":{"cols":100,"rows":30}}'));
+
+  first.client.send(Buffer.from('late'));
+  first.client.send('{"cols":101,"rows":31}');
+  second.client.send('{"cols":40,"rows":20}');
+  await until(() => first.text.includes('{"watch":{"cols":40,"rows":20}}'));
+  second.client.send(Buffer.from('yes'));
+  await until(() => first.out() === 'yes' && second.out() === 'yes');
+  assert.deepEqual(reached(b.host), ['100x30', '40x20', 'yes']);
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'the program is never started again');
+});
+
+test('F-174-T44: when the typing view goes away, the next one that asks gets it', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const typing = await joined(b, id);
+  const watching = await joined(b, id);
+  await until(() => watching.text.some((x) => x.includes('watch')));
+  typing.client.close();
+  await once(typing.client, 'close');
+  const third = await joined(b, id);
+  await until(() => third.text.some((x) => x.includes('watch')));
+  watching.client.send(Buffer.from('no'));
+  third.client.send(Buffer.from('no'));
+  third.client.send(TAKE);
+  await until(() => third.text.includes('{"typing":true}'));
+  third.client.send(Buffer.from('yes'));
+  await until(() => watching.out() === 'yes');
+  assert.deepEqual(reached(b.host), ['yes']);
+
+  for (const { client } of [watching, third]) {
+    client.close();
+    await once(client, 'close');
+  }
+  const alone = await joined(b, id);
+  alone.client.send(Buffer.from('alone'));
+  await until(() => alone.out().endsWith('alone'));
+  assert.ok(!alone.text.some((x) => x.includes('watch')), 'the only view types without asking');
+});
+
+test("F-174-T44: a paired phone that looks does not type or change the Mac's size until it asks", async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const mac = await joined(b, id);
+  mac.client.send('{"cols":120,"rows":40}');
+  await until(() => reached(b.host).length === 1);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const device = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  const { ticket } = (await b.call('POST', `/api/terminals/${id}/ticket`, device)).body;
+  const phone = await b.connect('?ticket=' + ticket);
+  assert.ok('client' in phone);
+  phone.client.send('{"cols":40,"rows":20}');
+  phone.client.send(Buffer.from('no'));
+  phone.client.send(TAKE);
+  await until(() => phone.text.includes('{"typing":true}'));
+  assert.deepEqual(reached(b.host), ['120x40']);
+  phone.client.send(Buffer.from('ls'));
+  await until(() => mac.out() === 'ls');
+});
+
 test('the RPC socket still refuses a browser, and /terminal is unknown without terminals', async (t) => {
   const store = new Store(':memory:');
   const server = makeServer(store, TOKEN, {});
@@ -615,6 +701,37 @@ test('F-174-T13: a layout that arrives while its device is removed is not kept',
   assert.deepEqual(b.store.db.prepare('SELECT device FROM terminal_layouts').all(), []);
 });
 
+test('F-174-T68: at its start the base deletes the layouts of devices no longer paired', async (t) => {
+  const { runtime, close } = await setup([], { triggers: [] });
+  t.after(() => close());
+  const folder = mkdtempSync(join(tmpdir(), 'nerv-devices-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const deviceFile = join(folder, 'devices.json');
+  const now = Date.now();
+  let clock = now - DEVICE_IDLE_MS;
+  const book = new DeviceBook(() => TOKEN, deviceFile, { now: () => clock });
+  const lapsed = book.pair('Old phone')!.id;
+  // Not yet lapsed when the other pairs, so the file names both.
+  clock = now - 1000;
+  const paired = book.pair('Phone')!.id;
+  for (const device of [lapsed, paired, 'dashboard']) await runtime.saveTerminalLayout(device, [LEFT]);
+  const kept = async () => {
+    const devices = [];
+    for (const device of [lapsed, paired, 'dashboard'])
+      if ((await runtime.terminalLayout(device)).length) devices.push(device);
+    return devices;
+  };
+
+  // The phone apps' own listener knows no paired devices.
+  makeServer(runtime, TOKEN, { tls: {} as never, native: {} as never });
+  assert.deepEqual(await kept(), [lapsed, paired, 'dashboard']);
+  makeServer(runtime, TOKEN, { deviceFile });
+  assert.deepEqual(await kept(), [paired, 'dashboard']);
+  // A new admin token ends every device.
+  makeServer(runtime, 'n'.repeat(32), { deviceFile });
+  assert.deepEqual(await kept(), ['dashboard']);
+});
+
 test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
   const b = await base(t);
   const outside = [
@@ -657,6 +774,46 @@ test('F-174-T13: the Files window and a file keep their place too, and nothing e
     assert.equal(await put(odd), 400, JSON.stringify(odd).slice(0, 200));
   const { path: _path, ...none } = file;
   assert.equal(await put(none), 400);
+});
+
+test('F-174-T18: the Database window keeps its place and the database that was open', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const none = { id: '00000000-0000-4000-8000-000000000003', folder: 'database', show: 'database', ...at };
+  const open = { ...none, folder: 'project:relay', path: 'data/parts.db' };
+  const put = async (window: unknown) => (await b.call('PUT', LAYOUT, b.session, { windows: [window] })).status;
+  for (const window of [none, open]) {
+    assert.equal(await put(window), 200);
+    assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [window]);
+  }
+  for (const odd of [
+    { ...open, path: '' },
+    { ...open, path: 7 },
+    { ...open, agent: 'claude' },
+    { ...open, sql: 'x' },
+  ])
+    assert.equal(await put(odd), 400, JSON.stringify(odd));
+});
+
+test('F-174-T31: minimized, maximized and the folder of a Files window come back with the layout', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = {
+    id: '00000000-0000-4000-8000-000000000011',
+    folder: 'project:relay',
+    show: 'files',
+    path: 'src',
+    ...at,
+  };
+  const windows = [
+    { ...files, state: 'minimized' },
+    { ...LEFT, state: 'maximized' },
+  ];
+  const put = async (...sent: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows: sent })).status;
+  assert.equal(await put(...windows), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows);
+  assert.equal(await put({ ...LEFT, state: 'gone' }), 400);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, windows, 'a refused one changes nothing');
 });
 
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
@@ -1090,4 +1247,171 @@ test('B-618: inputLost reaches only connected pages of affected terminals, with 
   await until(() => late.text.includes('{"live":true}'));
   await new Promise((done) => setTimeout(done, 30));
   assert.deepEqual(late.text, ['{"live":true}']);
+});
+
+// F-174-T25 (docs/decisions/coding-remote-hosts.md, section 3): a terminal over SSH to a saved host.
+const SAVED = [{ label: 'NERV-02', alias: 'nerv-02' }];
+
+test('F-174-T25: a saved host opens `ssh -tt` with the alias, never trusting a new key or forwarding the agent', async (t) => {
+  const b = await base(t, {
+    sshHosts: () => SAVED,
+    env: { PATH: '/usr/bin', SSH_AUTH_SOCK: '/tmp/agent.sock', NERV_TOKEN: SECRET },
+  });
+  const r = await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' });
+  assert.equal(r.status, 201);
+  const open = b.host.asked.find((m) => m.type === 'open') as Extract<HostRequest, { type: 'open' }>;
+  const line = open.command.join(' ');
+  assert.equal(open.command.at(-1), 'nerv-02', 'the alias comes last, as one word');
+  for (const part of ['ssh', '-tt', 'BatchMode=yes', 'ConnectTimeout=10', 'ServerAliveInterval=30', 'ForwardAgent=no'])
+    assert.ok(line.includes(part), part);
+  assert.ok(!/StrictHostKeyChecking/i.test(line), 'the owner config decides about host keys');
+  assert.equal(open.env.SSH_AUTH_SOCK, '/tmp/agent.sock', 'the agent socket reaches this process only');
+  assert.ok(!JSON.stringify(open.env).includes(SECRET), 'NERV secrets are never passed');
+  const list = (await b.call('GET', '/api/terminals', b.session)).body.terminals as { label: string; host?: string }[];
+  assert.equal(list[0]!.label, 'NERV-02');
+  assert.equal(list[0]!.host, 'NERV-02', 'the window header says which computer it runs on');
+  const [sortie] = b.store.ledger.sorties(1) as { id: string }[];
+  assert.ok(JSON.stringify(b.store.ledger.events(sortie!.id)).includes('NERV-02'), 'the ledger keeps the label');
+});
+
+test('F-174-T25: only a saved host opens, and a host is not a folder or an agent', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  for (const value of [{ host: 'other' }, { host: 'nerv-02' }, { host: 'NERV-02', agent: 'claude' }, { host: 7 }])
+    assert.equal((await b.call('POST', '/api/terminals', b.session, value)).status, 400, JSON.stringify(value));
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 0);
+});
+
+test('F-174-T25: a remote terminal counts in the same limit as a local one', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  for (let i = 0; i < MAX_TERMINALS; i++)
+    assert.equal((await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).status, 201);
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).status, 409);
+});
+
+test('F-174-T25: a dropped link ends the window and nothing reconnects by itself', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  const id = (await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).body.id;
+  b.host.say({ type: 'exit', id, code: 255 });
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 0, 'the window ended');
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'no second open came by itself');
+});
+
+/** A base with a repository "relay" (guarded) under home, whose Files window and terminals know the same folders. */
+async function withFiles(t: TestContext) {
+  let home = '';
+  const folders = () => [
+    { id: 'home', label: '~', path: home },
+    { id: 'relay', label: 'relay', path: join(home, 'code/relay'), readOnly: true as const },
+  ];
+  const b = await base(t, {
+    env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' },
+    folders,
+    find: (asked) =>
+      filesApart(
+        'folder',
+        { home, projects: folders().slice(1), denied: [join(home, 'nerv-app')] },
+        asked,
+      ) as Promise<string>,
+  });
+  home = b.home;
+  for (const at of ['code/relay/src', 'Desktop/parts', '.ssh', 'nerv-app/x', 'Library/x'])
+    mkdirSync(join(home, at), { recursive: true });
+  return b;
+}
+
+test(
+  'F-174-T66: a deep folder is recorded, a path over the limit is refused in true words, capitals do not matter',
+  noTerminal,
+  async (t) => {
+    let found = '';
+    const saved: string[] = [];
+    const b = await base(t, {
+      folders: () => [
+        { id: 'home', label: '~', path: '/h' },
+        { id: 'relay', label: 'relay', path: '/h/Code/Relay', readOnly: true },
+      ],
+      find: async () => found,
+      // What each record passes on its way to the process that keeps it.
+      record: {
+        open: async (x) => {
+          validateParams('terminal.opened', { ...x });
+          return 'sortie';
+        },
+        close: async () => {},
+      },
+      open: {
+        list: async () => [],
+        save: async (x) => {
+          validateParams('terminal.openSave', { ...x });
+          saved.push(x.label);
+        },
+        forget: async () => {},
+      },
+    });
+    const open = async (path: string) => {
+      found = path;
+      return b.call('POST', '/api/terminals', b.session, { folder: 'home', within: 'x' });
+    };
+    const deep = '/h' + '/a folder with an ordinary long name'.repeat(8);
+    assert.equal((await open(deep)).status, 201);
+    assert.equal(saved[0]!.length, 200);
+    assert.match(saved[0]!, /^~\/a folder with .+….+ long name$/);
+    assert.equal((await open('/h/' + 'a'.repeat(997))).status, 201, 'the longest path');
+    const before = b.host.asked.length;
+    const long = await open('/h/' + 'a'.repeat(998));
+    assert.deepEqual(
+      [long.status, long.body.error],
+      [400, "This folder's path is longer than 1000 characters: no terminal opens there."],
+    );
+    assert.equal(b.host.asked.length, before);
+    assert.equal((await open('/h/code/relay/Src')).status, 201);
+    const last = (await b.call('GET', '/api/terminals', b.session)).body.terminals.at(-1)!;
+    assert.deepEqual([last.folder, last.within, last.label], ['relay', 'Src', 'relay/Src']);
+  },
+);
+
+test('F-174-T66: a terminal opens in any folder the tree may show, inside the guard', noTerminal, async (t) => {
+  const b = await withFiles(t);
+  const open = (value: object, bearer = b.session) => b.call('POST', '/api/terminals', bearer, value);
+  const last = async () => (await b.call('GET', '/api/terminals', b.session)).body.terminals.at(-1)!;
+  const asked = () => b.host.asked.flatMap((m) => (m.type === 'open' ? [m] : [])).at(-1)!;
+
+  const { id } = (await open({ folder: 'home', within: 'Desktop/parts' })).body;
+  assert.equal(asked().cwd, join(b.home, 'Desktop/parts'));
+  assert.equal(asked().command[0], 'guard');
+  const { folder, within, label } = await last();
+  assert.deepEqual({ folder, within, label }, { folder: 'home', within: 'Desktop/parts', label: '~/Desktop/parts' });
+
+  assert.equal((await open({ folder: 'home', within: 'code/relay/src' })).status, 201);
+  assert.deepEqual([(await last()).folder, (await last()).within], ['relay', 'src'], 'the guarded folder it is in');
+  assert.equal((await open({ folder: 'home', within: 'code/relay' })).status, 201);
+  assert.deepEqual([(await last()).folder, (await last()).within], ['relay', undefined]);
+
+  symlinkSync(join(b.home, '.ssh'), join(b.home, 'Desktop/keys'));
+  writeFileSync(join(b.home, 'Desktop/a.txt'), 'invented');
+  const before = b.host.asked.length;
+  for (const [wrong, status] of [
+    ['.ssh', 400],
+    ['Desktop/keys', 400],
+    ['nerv-app/x', 400],
+    ['Library/x', 400],
+    ['..', 400],
+    ['/', 400],
+    [7, 400],
+    ['Desktop/a.txt', 404],
+    ['none', 404],
+  ] as const)
+    assert.equal((await open({ folder: 'home', within: wrong })).status, status, String(wrong));
+  assert.equal((await open({ folder: 'none', within: 'src' })).status, 404);
+  assert.equal((await open({ folder: 'home', within: 'Desktop', agent: 'claude' })).status, 400, 'no agent there');
+  assert.equal((await open({ folder: 'home', within: 'Desktop' }, TOKEN)).status, 403, 'the admin token');
+  assert.equal(b.host.asked.length, before, 'nothing refused reached the host');
+
+  const window = { id, folder: 'home', within: 'Desktop/parts', x: 0, y: 0, width: 1, height: 1 };
+  const save = (w: object) => b.call('PUT', '/api/terminals/layout', b.session, { windows: [w] });
+  assert.equal((await save(window)).status, 200);
+  assert.deepEqual((await b.call('GET', '/api/terminals/layout', b.session)).body.windows, [window]);
+  for (const odd of [{ within: '' }, { within: 1 }, { host: 'NERV-02' }, { show: 'files' }])
+    assert.equal((await save({ ...window, ...odd })).status, 400, JSON.stringify(odd));
 });

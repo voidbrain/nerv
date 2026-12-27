@@ -206,7 +206,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
         'anthropic-version': '2023-06-01',
         'anthropic-beta': 'effort-2025-11-24',
         cookie: 'session=1',
-        'x-forwarded-for': '10.0.0.1',
+        'x-forwarded-for': '192.0.2.1',
       },
       body: JSON.stringify(ASK),
     });

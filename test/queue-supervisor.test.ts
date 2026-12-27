@@ -1166,7 +1166,7 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
       h.supervisor.status().map((s) => s.state),
       ['paused', 'paused'],
     );
-    await assert.rejects(h.supervisor.control('all', 'stop'), /Stop acts on one queue/);
+    await assert.rejects(h.supervisor.control('all', 'stop'), /Stop and Remove act on one queue/);
     await h.supervisor.control('all', 'resume');
     assert.deepEqual(
       h.cards.map((c) => c.args.queue),
@@ -1206,8 +1206,11 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     await h.supervisor.tick();
     h.approve(0);
     const nodes = h.deps.nodes;
+    let pressed = false;
     h.deps.nodes = async () => {
-      void h.supervisor.control(1, 'stop');
+      // B-622 (changed on purpose): a stopped queue reads the graph too, so the Stop is pressed once.
+      if (!pressed) void h.supervisor.control(1, 'stop');
+      pressed = true;
       return nodes();
     };
     await h.supervisor.tick();
@@ -1730,8 +1733,10 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     const h = await started([{ ...at(95), buckets: [week] }]);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
-    assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used/);
+    // F-272-T05 adds the second one: this week is at 95%, and from 80% the owner is told, also once.
+    assert.equal(h.notes.length, 2, h.notes.join('\n'));
+    assert.equal(h.notes.filter((n) => /cannot read how much of Claude’s 5-hour limit is used/.test(n)).length, 1);
+    assert.equal(h.notes.filter((n) => /^Claude has used 95% of its weekly window/.test(n)).length, 1);
   });
 
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {

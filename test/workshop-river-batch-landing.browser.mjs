@@ -71,7 +71,16 @@ function setup(store) {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`a batch card says its steps finished apart from its landing (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
-    const fixture = await riverMock({ language, clock: CLOCK, past, setup, prs: PRS, implemented: [11, 12, 13] });
+    // No train is drawn: the landing line links GitHub; the case below opens a drawn one's panel.
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      past,
+      setup,
+      prs: PRS,
+      implemented: [11, 12, 13],
+      trains: () => [],
+    });
     const river = `document.querySelector('[data-testid="wg-river"]')`;
     const b2 = `${river}.querySelector('[data-batch-id="q2-b1"]')`;
     const panel = `document.querySelector('[data-testid="rv-landing"]')`;
@@ -114,9 +123,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Waiting, never Finished, while a PR waits; the steps line apart from the landing line, with the train.
           assert.equal(await text(`${b2}.querySelector('bx-badge')`), w.waiting);
+          // On a line of its own, above the landing line (🧱 Bricks:F-033-T70).
+          assert.equal(await text(`${b2}.querySelector('.bx-bb-note-lead')`), w.finished);
           const note = await text(`${b2}.querySelector('.bx-bb-note')`);
-          assert.ok(note.startsWith(w.finished + ' · '), note);
+          assert.ok(note.startsWith(w.line), note);
           assert.ok(note.endsWith(w.train), note);
+          assert.ok(
+            await evaluate(
+              `${b2}.querySelector('.bx-bb-note-lead').getBoundingClientRect().bottom <= ${b2}.querySelector('.bx-bb-note').getBoundingClientRect().top + 1`,
+            ),
+            'the steps line stands above the landing line',
+          );
           // F-238-T03: a done step's tick names its PR and the PR's state, on hover and to a screen reader; a skipped
           // step has no PR to name. The batch before says its PR merged.
           const ticks = await evaluate(
@@ -158,6 +175,59 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
           await until(`!${panel}`, 5000);
+        }
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}
+
+// F-238-T02: with the train on the River, the landing line opens the train's own panel in the column, not GitHub.
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the batch panel opens its train's panel (${language})`, { timeout: 180000 }, async () => {
+    const w = WORDS[language];
+    const fixture = await riverMock({ language, clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13] });
+    const b2 = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q2-b1"]')`;
+    const panel = `document.querySelector('[data-testid="rv-landing"]')`;
+    const train = `document.querySelector('[data-testid="rv-train-panel"]')`;
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await fixture.open(b);
+        await evaluate(AXE_SOURCE);
+        for (const width of [1440, 390]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+          if (width < 600) {
+            const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === 'Q-02')`;
+            await until(`!!${tab}`, 10000);
+            await evaluate(`${tab}.click()`);
+          }
+          await until(`(${b2}?.querySelector('.bx-bb-note')?.textContent ?? '').includes('#78')`, 15000);
+          await evaluate(`${b2}.querySelector('button.bx-bb').click()`);
+          const open = `${panel}?.querySelector('button')`;
+          await until(`!!${open}`, 5000);
+          assert.equal(await evaluate(`${open}.textContent.trim()`), w.train);
+          assert.equal(await evaluate(`!!${panel}.querySelector('a')`), false, 'no link to GitHub beside it');
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+            { violations: [], undecided: [] },
+            `axe at ${width}`,
+          );
+          await evaluate(`${open}.click()`);
+          await until(`!!${train} && !${panel}`, 5000);
+          assert.match(await evaluate(`${train}.textContent`), /#78[^]*#76/, 'the train and its PRs');
+          await until(`${train}.contains(document.activeElement)`, 5000);
+          await evaluate(
+            `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          // The focus goes back to the batch the train was opened from.
+          await until(`!${train} && !!${b2}?.contains(document.activeElement)`, 5000);
         }
       });
     } finally {

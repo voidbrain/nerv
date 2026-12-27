@@ -1,0 +1,113 @@
+/** F-174-T18: what the base tells the Database window (src/database.ts), and the names its editor suggests. */
+
+/** The place of NERV's own databases; every other one is a project of the Files window. */
+export const OWN_DATA = 'nerv';
+export const PAGE_ROWS = 100;
+
+export interface DatabasePlace {
+  id: string;
+  /** None for NERV's own data: the page names it. */
+  label?: string;
+}
+export interface FoundDatabases {
+  /** From the place, with `/`. */
+  files: string[];
+  /** The search stopped before it saw everything. */
+  more: boolean;
+}
+export type PlaceKind = 'checkout' | 'own' | 'worktree' | 'job';
+/** F-174-T86: what a search in all places, or a path, found. */
+export interface FoundAnywhere {
+  files: { place: string; path: string; label?: string; kind?: PlaceKind }[];
+  more: boolean;
+  /** The names of the places that were not searched to the end. */
+  unfinished: string[];
+}
+/** How a SQLite file is named; what it is its first bytes say. */
+export const DATABASE_NAME = /\.(?:db3?|sqlite3?)$/i;
+/** Whether the owner typed where a file is, not a part of its name. */
+export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());
+export interface DatabaseColumn {
+  name: string;
+  type: string;
+  key?: true;
+  /** The column it points to, as "table.column". */
+  to?: string;
+}
+export interface DatabaseTable {
+  name: string;
+  kind: 'table' | 'view';
+  /** None when they were not counted: a view, or the time was up. */
+  rows?: number;
+  /** There are more than `rows`. */
+  more?: true;
+  columns: DatabaseColumn[];
+}
+/** Numbers come as text, with every digit. */
+export type DatabaseCell = string | null | { blob: number };
+export interface QueryResult {
+  columns: string[];
+  rows: DatabaseCell[][];
+  /** There are more rows than came. */
+  more: boolean;
+  ms: number;
+}
+
+export interface Suggestion {
+  kind: 'table' | 'column' | 'keyword';
+  label: string;
+  insert: string;
+  detail?: string;
+}
+
+const KEYWORDS =
+  'SELECT FROM WHERE AND OR NOT NULL IS IN LIKE BETWEEN EXISTS AS DISTINCT JOIN LEFT INNER CROSS ON USING GROUP BY HAVING ORDER ASC DESC LIMIT OFFSET UNION ALL EXCEPT INTERSECT WITH RECURSIVE CASE WHEN THEN ELSE END CAST COUNT SUM AVG MIN MAX COALESCE EXPLAIN QUERY PLAN VALUES'.split(
+    ' ',
+  );
+/** Texts and remarks, also one that is not closed yet; a name in quotes is none. */
+const SAID = /'(?:[^']|'')*(?:'|$)|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+const NAME = String.raw`(?:"((?:[^"]|"")+)"|([\p{L}_][\p{L}\p{N}_$]*))`;
+/** A keyword after a table is not its short name. */
+const NAMED = new RegExp(
+  String.raw`\b(?:from|join)\s+${NAME}(?:\s+(?:as\s+)?(?!(?:${KEYWORDS.join('|')})\b)${NAME})?`,
+  'giu',
+);
+const DOT = new RegExp(String.raw`${NAME}\.[\p{L}\p{N}_$]*$`, 'u');
+
+const plain = (quoted?: string, word?: string): string => (quoted ? quoted.replaceAll('""', '"') : (word ?? ''));
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+export const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+const written = (name: string): string =>
+  /^[a-z_][a-z0-9_]*$/i.test(name) && !KEYWORDS.includes(name.toUpperCase()) ? name : quoted(name);
+
+/** What fits at the end of `before`; `text` is the whole statement, whose tables may come after it. */
+export function suggestions(before: string, text: string, tables: readonly DatabaseTable[]): Suggestion[] {
+  const last = [...before.matchAll(SAID)].at(-1);
+  if (last && last.index + last[0].length === before.length && !/^'[\s\S]*'$|\*\/$/.test(last[0])) return [];
+  const named = [...text.replace(SAID, ' ').matchAll(NAMED)].flatMap((m) => {
+    const table = tables.find((x) => same(x.name, plain(m[1], m[2])));
+    return table ? [{ table, as: plain(m[3], m[4]) }] : [];
+  });
+  /** A name that several tables have comes once, with all of them behind it. */
+  const columns = (list: readonly DatabaseTable[]): Suggestion[] => {
+    const found = new Map<string, string[]>();
+    for (const x of list) for (const c of x.columns) found.set(c.name, [...(found.get(c.name) ?? []), x.name]);
+    return [...found].map(([name, of]) => ({
+      kind: 'column',
+      label: name,
+      insert: written(name),
+      detail: of.join(', '),
+    }));
+  };
+  const dot = DOT.exec(before);
+  if (dot) {
+    const name = plain(dot[1], dot[2]);
+    const table = named.find((n) => same(n.as, name))?.table ?? tables.find((x) => same(x.name, name));
+    return table ? columns([table]) : [];
+  }
+  return [
+    ...columns([...new Set(named.map((n) => n.table))]),
+    ...tables.map((x) => ({ kind: 'table' as const, label: x.name, insert: written(x.name) })),
+    ...KEYWORDS.map((word) => ({ kind: 'keyword' as const, label: word, insert: word })),
+  ];
+}

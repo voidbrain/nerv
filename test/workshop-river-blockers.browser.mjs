@@ -10,9 +10,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { tokenStyle } from '../src/dashboard-theme.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { blocked: 'Blocked (2)' },
@@ -107,6 +108,41 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
             { violations: [], undecided: [] },
           );
+          // The group reads at 4.5:1 in every theme and mode, not only in the one the page opens with.
+          for (const theme of /** @type {const} */ (['simple', 'eva']))
+            for (const mode of /** @type {const} */ (['dark', 'light'])) {
+              await evaluate(
+                `localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify({ theme, mode, accent: 'orange' }))})`,
+              );
+              await page('Page.navigate', { url: origin + '/workshop' });
+              await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+              await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
+              await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
+              await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+              await until(`document.querySelectorAll(${JSON.stringify(rows)}).length === 2`, 10000);
+              // Open, as the reader sees its rows.
+              await evaluate(`document.querySelector(${JSON.stringify(rows)}).closest('details').open = true`);
+              assert.equal(
+                await evaluate(
+                  `[...document.querySelectorAll(${JSON.stringify(rows)})].filter((r) => r.checkVisibility()).length`,
+                ),
+                2,
+                'both blocked rows show',
+              );
+              const tokens = tokenStyle({ theme, mode, accent: 'orange' });
+              assert.deepEqual(
+                await evaluate(
+                  `Object.fromEntries(${JSON.stringify(Object.keys(tokens))}.map((n) => [n, document.documentElement.style.getPropertyValue(n)]))`,
+                ),
+                tokens,
+                `the page has the colours of ${theme}, ${mode}`,
+              );
+              assert.deepEqual(
+                await evaluate(textContrast('[data-testid="wg-river"] bx-river')),
+                [],
+                `contrast in ${theme}, ${mode}`,
+              );
+            }
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

@@ -116,7 +116,7 @@ with `extensions.worktreeConfig` is refused, and NERV commits only when the job'
 tip NERV adopted after the run (B-392), then moves the branch from that tip to the WIP commit. B-409: git's ref store follows a `commondir` file in `GIT_DIR` even when `GIT_COMMON_DIR` is set, so while `<repo>/.git/commondir` exists every ref write through the repository's environment (`repositoryGitEnv`, and the job environments built on it) is refused by git itself (`GIT_QUARANTINE_PATH` set: "ref updates forbidden inside quarantine environment"), and the push, the push's branch delete and adoptJobCommits' branch move (`refWriteGitEnv`) refuse before git starts, so the push reaches no remote; NERV writes nothing then, and reads still ignore the file. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
-fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is the registered admin folder `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`; while the job runs it stays at the start commit, B-452-T03, so git about a running job sees its commits as uncommitted files) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
+fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; git never goes into a repository nested in the worktree: its `status` and `diff` take `--ignore-submodules=all` and its `add` leaves those paths out, so NERV's own commit keeps the nested commit as it was. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is the registered admin folder `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`; while the job runs it stays at the start commit, B-452-T03, so git about a running job sees its commits as uncommitted files) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
@@ -176,8 +176,10 @@ has the tool to enter another worktree (B-614).
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
    process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
-   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
-   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
+   with more than one link (a hard link) is refused, before any object is copied, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). The index is read before the
+   objects are copied, so a refused one leaves none; a `tmp_obj_*` name git left for an object is deleted from the lent
+   folder first and does not count as a second link (B-493-T14). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -307,6 +309,20 @@ looks for the rest:
 - A repository in a temp folder is refused, because agy lets every job write there.
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
 
+**What a stopped job of another agent leaves running** (B-493-T10, `endAgent` in `src/process-tree.ts`): a process that
+the agent starts on SIGTERM just before it ends, in a group of its own, has no parent that leads back to the agent. NERV
+looks at what came in that moment: not in the last table read while the agent ran, in the first one asked for after, and begun
+before the agent's end. Other programs come then too, so NERV names one only with a tie to the job: `NERV_JOB_RUN` in its
+environment, a random mark that every run gives its agent, or a working folder in the job's worktree (Linux: `/proc`; a
+Mac: `ps -E` and `lsof`, asked only when something came). The result then says "something it started may still run" with
+its number. It is a reason to name a program and never to end it: the owner's own program can be in the worktree.
+Without a tie it is not named, and the result does not say so: a program that the agent started with an emptied environment
+and in a folder outside the worktree; on a Mac also one of Apple's own programs (`/bin/sleep`, `/bin/sh`) outside the
+worktree, whose environment macOS hides. When the table or the ties could not be read, the result says that NERV could not
+check. Two failed readings in a row, of 2 s each at most, are the last before the final try, so a `ps` that hangs holds a
+stop for seconds only; an agy job then also waits up to 20 s for the look by its note. Still not found, and not said: a
+process in a group of its own that had lost its parent before the stop.
+
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
 route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
 
@@ -418,7 +434,7 @@ times per job.
 ## Sandbox and limits
 
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
-- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
+- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables, and `NERV_JOB_RUN`, the run's random mark); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job

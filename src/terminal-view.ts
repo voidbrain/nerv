@@ -15,10 +15,16 @@ export interface AgentSays {
 export interface TerminalView {
   id: string;
   folder: string;
+  /** F-174-T66: the way from `folder` to the one it was opened in from the Files window; none is `folder` itself. */
+  within?: string;
   label: string;
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
   agent?: string;
+  /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
+  host?: string;
+  /** F-174-T25: `ssh` runs, and the other side has not answered yet. */
+  connecting?: true;
   says?: AgentSays;
   /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
   unknown?: true;
@@ -34,14 +40,37 @@ export interface TerminalView {
 export interface SavedWindow {
   id: string;
   folder: string;
+  /** F-174-T66: as in `TerminalView`. */
+  within?: string;
   agent?: string;
-  /** F-174-T13: a window that is no terminal: the tree of files, or one file, `path` from the place `folder` names. */
-  show?: 'files' | 'file';
+  /** F-174-T25: the label of the saved SSH host its terminal ran on, for the header and for Reopen. */
+  host?: string;
+  /**
+   * A window that is no terminal: the tree of files or one file (F-174-T13), or a database (F-174-T18), whose `path` is
+   * missing while none is picked. `path` starts from the place `folder` names; for a tree they are the folder that was
+   * opened last (F-174-T31), and `folder` is `files` while there is none. The Git window (F-174-T16) has no `path`.
+   */
+  show?: 'files' | 'file' | 'database' | 'git';
   path?: string;
+  /** F-174-T31: missing for a window at its place, which it keeps in the other two. */
+  state?: 'minimized' | 'maximized';
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+/** F-174-T25: `ssh` refused the key of a saved host, so terminal `id` ended before it connected. NERV accepts none. */
+export interface HostKeyTrouble {
+  id: string;
+  label: string;
+  /** Its `Host` name in `~/.ssh/config`, for the owner's own `ssh`. */
+  alias: string;
+  /** `changed`: another key than the known one, or one that was revoked. */
+  state: 'unknown' | 'changed';
+  /** The unknown key; missing when it could not be read. */
+  type?: string;
+  fingerprint?: string;
 }
 
 /** F-174-T04: where a dropped file may lie. */
@@ -66,6 +95,10 @@ export interface TerminalList {
   folders: { id: string; label: string; readOnly?: true; worktree?: true }[];
   /** F-174-T12: `install` is the command that installs a missing one. */
   agents: { id: string; name: string; install: string | null; worktreeOnly?: true }[];
+  /** F-174-T25: the labels of the saved SSH hosts a terminal can open on, besides this Mac. */
+  hosts: string[];
+  /** F-174-T25: the terminals that ended on a host's key since NERV started, the last ones only. */
+  hostKeys?: HostKeyTrouble[];
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
   /** F-174-T73: this page may open a terminal without the guard: it is on the base's own Mac, with the owner signed in. */

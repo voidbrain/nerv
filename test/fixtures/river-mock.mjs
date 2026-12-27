@@ -1,15 +1,14 @@
 // @ts-check
 // The live-shaped River fixture of the mock suites (F-181-T33, B-361): real store batches with running steps and an
 // owner check, a landed train and a landing one with their PRs, a queue set for later. Neutral invented data.
-import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { Store } from '../../src/store.ts';
 import { databasePath } from '../../src/config.ts';
 import { makeServer } from '../../src/server.ts';
 import { readWorkGraphAnswer } from '../../src/live-index.ts';
+import { queueCommands } from './queue-commands.mjs';
 
 /**
  * F-238-T07: opens every card, as the toolbar's Stack all does; the River itself opens compact.
@@ -56,14 +55,15 @@ export const GATE = `(() => {
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]> }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[], night?: boolean }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
  *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
  *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
  *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id);
- *   F-238-T11: `dependsOn` (what a step still needs, by its id).
+ *   F-238-T11: `dependsOn` (what a step still needs, by its id); F-181-T15: `nightRun` (the steps, by number, that run
+ *   at night); F-238-T15: `night` (false: no night queue, which is queue 8).
  */
 export async function riverMock({
   language,
@@ -81,6 +81,8 @@ export async function riverMock({
   landingRead,
   openPrs = {},
   dependsOn = {},
+  nightRun = [],
+  night = true,
 }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
@@ -98,7 +100,7 @@ export async function riverMock({
     areas: ['core'],
     area: 'core',
     remainingHours: 1,
-    category: n === 12 ? 'docs' : n === 6 ? null : 'code',
+    category: nightRun.includes(n) ? 'night-run' : n === 12 ? 'docs' : n === 6 ? null : 'code',
     dependsOn: [],
     placement: n,
     source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
@@ -138,18 +140,17 @@ export async function riverMock({
     edges: [],
     repos,
   });
-  const cli = (/** @type {number} */ q, /** @type {string[]} */ ...a) => {
-    const r = spawnSync(
-      process.execPath,
-      ['--import', 'data:text/javascript,' + encodeURIComponent(clock), 'src/cli.ts', 'queue', String(q), ...a],
-      { env: { ...process.env, HOME: home, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
-    );
-    assert.equal(r.status, 0, r.stderr);
-  };
-  cli(1, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
-  for (const n of [1, 2, 3]) cli(1, 'done', `alpha:${id(n)}`, '--pr', '9');
-  cli(2, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`));
-  batches.forEach((steps, i) => cli(3 + i, 'freeze', ...steps));
+  queueCommands({
+    home,
+    clock,
+    commands: [
+      ['1', 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`)],
+      ...[1, 2, 3].map((n) => ['1', 'done', `alpha:${id(n)}`, '--pr', '9']),
+      ['2', 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`)],
+    ],
+  });
+  // Each a start of its own, as before: with three or more in one list the process was killed on the owner's Mac.
+  batches.forEach((steps, i) => queueCommands({ home, clock, commands: [[String(3 + i), 'freeze', ...steps]] }));
   const store = new Store(databasePath(home), undefined, { home });
   store.forecastSettings().save({
     queues: 2 + batches.length,
@@ -162,17 +163,20 @@ export async function riverMock({
     ],
   });
   // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
-  store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
-  store.queues().addDraft(8, `alpha:${id(60)}`);
-  store.queues().addDraft(8, `alpha:${id(61)}`);
+  if (night) {
+    store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
+    store.queues().addDraft(8, `alpha:${id(60)}`);
+    store.queues().addDraft(8, `alpha:${id(61)}`);
+  }
   setup?.(store);
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
     ...(past ? { queuePast: () => past(Date.now()) } : {}),
     // F-164-T93: each queue's one stored control, as the service's supervisor keeps it (no supervisor runs here).
     queueControls: () => store.queues().controls(),
-    queueControl: async (/** @type {number} */ queue, /** @type {'pause' | 'stop' | 'resume'} */ action) => {
-      store.queues().setControl(queue, action === 'resume' ? null : action === 'pause' ? 'paused' : 'stopped');
+    queueControl: async (/** @type {number} */ queue, /** @type {'pause' | 'stop' | 'resume' | 'remove'} */ action) => {
+      if (action === 'remove') store.queues().remove(queue);
+      else store.queues().setControl(queue, action === 'resume' ? null : action === 'pause' ? 'paused' : 'stopped');
       return store.queues().controls();
     },
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -246,7 +250,7 @@ export async function riverMock({
       return store
         .queues()
         .controls()
-        .map(({ queue, control }) => ({ queue, control }));
+        .map(({ since: _since, ...c }) => c);
     },
     /** F-185-T33: the saved forecast settings. */
     settings() {

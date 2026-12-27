@@ -22,6 +22,7 @@ import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { pageFeed } from '../page-feed.ts';
 import { UsageRings } from '../usage-rings.ts';
+import { PauseAll } from '../pause-all.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
@@ -133,11 +134,13 @@ function wideScreen() {
     BaseSwitcher,
     UpdatePrompt,
     UsageRings,
+    PauseAll,
     RunningAgents,
   ],
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
+    '[class.fits]': 'fits()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
     '[class.eva-old]': 'evaOld()',
@@ -204,6 +207,7 @@ function wideScreen() {
       <ng-template #links>
         @if (session.token()) {
           <nerv-usage-rings />
+          <nerv-pause-all />
           <nerv-running-agents />
         }
         @if (!workshop) {
@@ -260,7 +264,7 @@ function wideScreen() {
       </p>
     </header>
     <nerv-crt-overlay />
-    <main>
+    <main [attr.tabindex]="fits() && coding ? 0 : null">
       <nerv-update-prompt [t]="t()" />
       <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
       @if (!session.token()) {
@@ -316,7 +320,7 @@ function wideScreen() {
           }
         </section>
         <!-- Simple's order; under Eva the old page's three columns (eva-columns.ts). -->
-        <div [nervEvaColumns]="evaOld()">
+        <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
               <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
@@ -414,12 +418,50 @@ function wideScreen() {
         flex-direction: column;
       }
     }
-    /* Bricks stat drawn with the workspace tokens, so it looks as the old nerv-stat did. */
+    /* On a wide screen the Dashboard under Simple and Coding are the window's height too: under the bar the
+       Dashboard's panels, below the glance strip, and Coding's page scroll inside. Positioned as the Workshop's. */
+    :host(.fits) {
+      position: relative;
+      box-sizing: border-box;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    :host(.fits) main {
+      flex: 1 1 auto;
+      min-height: 0;
+      align-content: start;
+      overflow-y: auto;
+    }
+    :host(.fits) main:has(> .board) {
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+    /* Positioned, so that text for screen readers only, which is absolute, scrolls with it and never stretches the frame. */
+    :host(.fits) :is(main, .board) {
+      position: relative;
+    }
+    :host(.fits) .board {
+      flex: 1 1 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 16px;
+      /* The round chat button stands over the end. */
+      padding-bottom: 80px;
+      overflow-y: auto;
+    }
+    :host(.fits) :is(main, .board):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    /* Bricks' stat at the old nerv-stat's sizes. */
     bx-stat {
-      --bx-stat-bg: var(--panel2);
-      --bx-stat-fg: var(--text);
-      --bx-stat-muted: var(--muted);
-      --bx-stat-border: var(--border);
       --bx-stat-padding: 10px 12px;
       --bx-stat-radius: 6px;
       --bx-line-height-tight: normal;
@@ -444,6 +486,10 @@ function wideScreen() {
     .dash-head p,
     .dash-head label {
       color: var(--hdr-fg);
+    }
+    /* The queues' buttons and the agents strip, in the bar's own colour: Eva's bar is a filled band. */
+    .dash-head :is(nerv-pause-all, nerv-running-agents) {
+      --bar-fg: var(--hdr-fg);
     }
     .dash-brand {
       font-weight: 700;
@@ -529,15 +575,8 @@ function wideScreen() {
     .clock b {
       font-variant-numeric: tabular-nums;
     }
-    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's (Bricks tokens mapped). */
+    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's. */
     .ws-display {
-      --bx-control-bg: transparent;
-      --bx-control-fg: var(--hdr-fg);
-      --bx-control-border: currentColor;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
       --nerv-display-fg: var(--text);
     }
     .theme {
@@ -588,10 +627,8 @@ function wideScreen() {
       text-decoration: none;
     }
     .glance-tile[data-tone='alert'] bx-stat {
-      --bx-stat-border: var(--danger);
     }
     .glance-tile[data-tone='attn'] bx-stat {
-      --bx-stat-border: var(--warn);
     }
     .board,
     .col,
@@ -652,6 +689,12 @@ export class DashboardShell {
   /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
   private readonly wide = wideScreen();
   protected readonly columns = computed(() => (this.evaOld() && this.wide() ? 'region' : null));
+  /** F-130-T22: Simple's Dashboard and Coding are the window's height on a wide screen; what is longer scrolls inside. */
+  protected readonly fits = computed(
+    () => this.wide() && !this.evaOld() && !this.workshop && !this.gauntlet && !this.apps,
+  );
+  /** Simple's panels scroll as one named area, which the keyboard reaches. */
+  protected readonly panels = computed(() => (this.fits() ? 'region' : null));
   /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   protected readonly codingJobs = computed(() => this.params().getAll('job'));
@@ -731,9 +774,9 @@ export class DashboardShell {
       // F-164-T30: the dashboard reads the modules through its Modules panel; the Workshop page reads them here.
       if (signedIn && this.workshop) untracked(() => void this.modules.load());
     });
-    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their columns.
+    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their places.
     const target = this.route.snapshot.fragment;
-    if (target && this.columns()) {
+    if (target && this.wide()) {
       const first = afterRenderEffect(() => {
         if (!this.session.token()) return;
         this.reach(target);
@@ -742,9 +785,9 @@ export class DashboardShell {
     }
   }
 
-  /** The router scrolls the page to a link's panel, not the column it stands in. */
+  /** The router scrolls the page to a link's panel, not the part of it that scrolls. */
   protected reach(id: string): void {
-    if (this.columns()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    if (this.wide()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
   }
 
   protected async copyBuild(commit: string): Promise<void> {

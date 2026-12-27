@@ -333,6 +333,65 @@ describe('F-090-T10 redaction', () => {
     assert.doesNotMatch(redactOutput(text), /inventedI/);
   });
 
+  /** What the live output shows of a text that comes in chunks of `size`, or line by line (0). */
+  const live = (text: string, size: number): string => {
+    const out = new JobOutput();
+    for (const chunk of size ? text.match(new RegExp(`[^]{1,${size}}`, 'g'))! : text.split(/(?<=\n)/))
+      out.append(chunk);
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('B-550-T07: secrets after an unclosed quote are as hidden in the live output as in the whole text', () => {
+    for (const text of [
+      `"token": "${x}\n${x}\n"password": "${x}"\nafter\n`,
+      `\\"password\\": \\"${x}\n\n${x}\\"\nafter\n`,
+      `"token": "${x}\npassword='${x} ${x}", "token": "${x}"\nafter\n`,
+      `"key": "ab\\"\n${x}\\"\n${x}"\nafter\n`,
+    ]) {
+      assert.doesNotMatch(redactOutput(text), /inventedI/);
+      for (const size of [0, 1, 7, 20, 60]) assert.equal(live(text, size), redactOutput(text), `chunks of ${size}`);
+    }
+  });
+
+  it('B-550-T07: random malformed text shows no more in the live output than in the whole text', () => {
+    let seed = 7;
+    const random = (n: number): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return (seed >> 8) % n;
+    };
+    // Each S becomes a secret of its own.
+    const parts =
+      `"token": "S|"token": "S"|\\"password\\": \\"S|\\"password\\": \\"S\\"|password: "S|password='S S|api_key=S|` +
+      `INVENTED_SECRET=S|ghp_S|Bearer S|https://u:S@host.invalid|"key": "S S"|S|password: S S|"|"|\\"|\\|'|, | word |\n|\n|\n|}`;
+    const pieces = parts.split('|');
+    for (let round = 0; round < 2500; round++) {
+      let count = 0;
+      const text = `${Array.from({ length: 3 + random(12) }, () => pieces[random(pieces.length)]!)
+        .join('')
+        .replace(/S(?![A-Z])/g, () => `inv${count++}ENTED0123456789abcd`)}\n`;
+      const whole = redactOutput(text);
+      const shown = live(text, [0, 1, 7, 20, 60][random(5)]!);
+      for (let i = 0; i < count; i++)
+        if (!whole.includes(`inv${i}E`)) assert.ok(!shown.includes(`inv${i}E`), JSON.stringify({ text, whole, shown }));
+    }
+  });
+
+  it('B-550-T07: an unclosed quote holds the live output back for 4,096 characters at most, and is read fast', () => {
+    const out = new JobOutput();
+    out.append(`"token": "${x}\n`);
+    for (let i = 0; i < 500; i++) out.append(`line ${i}\n`);
+    assert.match(out.read(0).text, /^"token": "\[redacted\]\nline 0\n[^]*\nline 499\n$/);
+    for (const part of ['plain line\n', '\\"\n', '\\"key\\": \\"b\n', 'key\n', '\\\n', '\\"key']) {
+      const text = `"token": "a${part.repeat(Math.ceil(24_000 / part.length))}`;
+      for (const size of [12, 8000]) {
+        const start = performance.now();
+        live(text, size);
+        assert.ok(performance.now() - start < 1000, `${JSON.stringify(part)} in chunks of ${size}`);
+      }
+    }
+  });
+
   it('B-550-T02: odd text is read at once', () => {
     for (const part of [
       'TOKEN',
@@ -687,6 +746,15 @@ describe('F-174-T13 more secrets in files', () => {
     ['DB_PASS=invented1', 'invented1'],
     ['export DB_PASS = invented1', 'invented1'],
     ['  MYSQL_PASS: "invented one"', 'one'],
+    ['db_pass=invented1', 'invented1'],
+    ['export db_pwd=invented(1),two', 'two'],
+    ['docker run -e db_passphrase=invented1 image', 'invented1'],
+    ['https://db.invalid/?db_pass=invented1&v=1', 'invented1'],
+    [`connect(host, db_pass="invented one")`, 'one'],
+    ['DB_PWD=invented1', 'invented1'],
+    ['  DB_PWD: "invented one"', 'one'],
+    ['DB_PASSPHRASE=invented1', 'invented1'],
+    ['export DB_PASSPHRASE = invented1', 'invented1'],
     ['  - Password: correct horse, battery', 'battery'],
     [`password = "correct horse battery"`, 'horse'],
     [`password: 'correct horse battery'`, 'battery'],
@@ -711,6 +779,15 @@ describe('F-174-T13 more secrets in files', () => {
       'client-key-data is a field of kubeconfig',
       'const MAX_PASS = 3;',
       'PASS: 12 tests, BYPASS=1',
+      'const db_pass = readFrom(profile);',
+      'connect(host, db_pass=given)',
+      '    db_pass=settings.db_pass,',
+      'def connect(host, db_pwd=None, db_passphrase=None):',
+      'if (db_pass === given || db_pwd == given) return;',
+      'const MAX_PWD = 3;',
+      'PWD=/work OLDPWD=/work/web',
+      'START_PWD=$(pwd)',
+      'START_PWD="$PWD"',
       'aws_secret_access_key is read from the profile',
       'const secretAccessKey = await readFromTheProfileOfTheAccount(profileOfTheAccount);',
     ].join('\n');
@@ -727,6 +804,9 @@ describe('F-174-T13 more secrets in files', () => {
       'password:"',
       'client-key-data: ',
       'SecretAccessKey=',
+      '_pass=',
+      'db_pass=a(',
+      'a_',
     ]) {
       const started = performance.now();
       redactFile(piece.repeat(Math.ceil((256 * 1024) / piece.length)));

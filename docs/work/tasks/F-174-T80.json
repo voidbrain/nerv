@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-174-T80",
+  "parent": "F-174",
+  "title": "Database window: PostgreSQL and MySQL, read-only",
+  "goal": "Database window: PostgreSQL and MySQL, read-only",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, sections 2, 3 and 5: the drivers pg and mysql2, each with its exact version through the owner's npm gate before it is installed; they run in the terminal host process, never in the service",
+    "TLS is required, but for 127.0.0.1 through an SSH forward; a server without TLS elsewhere is refused with the reason",
+    "Each statement runs in a read-only transaction, one statement for each Run, with the limits of the SQLite window (F-174-T18: 1,000 rows, 5 MB, 10 seconds); a query ends when its window closes; at most 2 open connections",
+    "Tables, columns, keys and rows as for SQLite; an error is redacted before it reaches the page; the ledger holds the label and counts, never the statement or the rows",
+    "A failing test first against a local throwaway server or a stand-in, never a database of the owner: a DELETE inside a WITH is refused by the engine"
+  ],
+  "dependsOn": [
+    "F-174-T18",
+    "F-174-T79"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

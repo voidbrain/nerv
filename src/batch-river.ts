@@ -184,6 +184,20 @@ export function overQueues<T extends ServedLane>(
   );
 }
 
+/** B-602: overQueues with what is known of each step (`working`, src/working-marker.ts) and of NERV's jobs. */
+export function idleOverQueues<T extends ServedLane & { agent?: { ended: string | null } | null }>(
+  served: readonly T[],
+  nodes: readonly WorkGraphNode[],
+  working: ReadonlyMap<string, { source: string }>,
+  jobs: readonly { repoId: string; stepId: string | null; state: string }[],
+): Set<number> {
+  const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
+  return overQueues(served, new Map(nodes.map((n) => [n.id, n])), (b) => {
+    const steps = b.steps.map((s) => s.step);
+    return laneRuns(steps, { active: steps.find(active), agent: b.agent, jobs });
+  });
+}
+
 /**
  * B-602: what a queue still needs from the owner before it starts a job: a waiting start card ('waits'), a start card
  * NERV has yet to make ('next', opencode-local only), or the owner's Save in the River ('save'); null once covered,
@@ -337,11 +351,14 @@ export function overNumberText(
     runs,
     steps,
     prs = 0,
+    badged = false,
   }: {
     control?: 'paused' | 'stopped';
     runs: boolean;
     steps: number;
     prs?: number;
+    /** F-181-T62: a badge beside these words says the control already. */
+    badged?: boolean;
   },
   t: Record<
     | 'rvOver'
@@ -362,7 +379,7 @@ export function overNumberText(
       : steps
         ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
         : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
-  const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
+  const words = [...(control && !badged ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
   return t.rvOver.replace('{why}', words.join(', '));
 }
 

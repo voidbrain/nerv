@@ -11,7 +11,9 @@
     "2026-12-13 (Queue A batch 57): test/workshop-river-phone-height.browser.mjs committed failing first (the River's scroll area 96 px tall at 390 × 844), then fixed: on a phone the area that scrolls the River follows its content up to its max height, and the River measured that height, so a short River kept itself short; it now takes the max height as its room. At 390 × 844 and 390 × 1600 the area reaches the window's bottom and the running batch's head shows. Picture beside mock2-390.png: docs/design/river-v2/built-2026-12-13-390.png.",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-22 (sweep #2391), kept implemented: missing: the phone picture still differs: at 390 x 667 (side by side of 2026-12-21) the running batch is below the first screen (F-181-T56, then the owner's F-181-T58).",
-    "2026-12-26, read on main: the step stays open. Left: The phone River does not match the mock's first screen, and the check against the new drawing river-phone.png has not been made."
+    "2026-12-26, read on main: the step stays open. Left: The phone River does not match the mock's first screen, and the check against the new drawing river-phone.png has not been made.",
+    "2026-12-27, kept implemented: checked against docs/design/river-v2/river-phone.png at 390 px (docs/design/river-v2/side-by-side-2026-12-27-phone-en-dark-390.png). As drawn: Find, Now, Plan and ⋯ in one row, past, trains and lander above the now line, one queue at a time by tabs, the batch full width. Different: the app's and the Workshop's heads and the view row stand above it, so the first screen ends at the running batch's head (the owner's F-181-T61: \"First screen: keep the River's first screen as it is, or make the app's and Workshop's heads above it smaller?\"); a batch opens folded, its cards one press on Stack away; a waiting band counts \"0/10\" (🧱 Bricks:F-033-T70); the steps in no batch are open, not one line. Nothing to build here before that answer.",
+    "2026-12-27: a waiting band on the phone now says \"11:00 · 10 steps · 10 h left\" as drawn (🧱 Bricks:F-033-T70; docs/design/river-v2/side-by-side-2026-12-27-note-lead-en-dark-390.png). The other differences wait for the owner's F-181-T61."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,9 +31,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "2 h agent, after F-181-T61",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
+    "reviewed": "2026-12-27",
     "agentHours": 2
   },
   "category": "code",
@@ -50,6 +52,14 @@
     },
     {
       "pr": 2406,
+      "note": "recorded"
+    },
+    {
+      "pr": 2820,
+      "note": "kept: what is left is named"
+    },
+    {
+      "pr": 2833,
       "note": "recorded"
     }
   ],

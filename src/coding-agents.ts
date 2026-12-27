@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -22,7 +23,7 @@ import {
   agyTokens,
   type AgySelfCheckInput,
 } from './agy-self-check.ts';
-import { JobOutput, redactOutput } from './coding-job-output.ts';
+import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   CodingAgentError,
   gitCommandEnv,
@@ -37,7 +38,7 @@ import {
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
-import { DescendantTracker, endAgent } from './process-tree.ts';
+import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -383,6 +384,8 @@ export interface AgentRunnerOptions {
   findLeft?: typeof findJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
   stopGraceMs?: number;
+  /** Replaced in tests: the `ps` that a stop reads the process table with. */
+  psPath?: string;
 }
 
 /**
@@ -409,6 +412,7 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   let other = '';
   let cut = '';
   const reported = new Map<string, { usage: Record<string, unknown>; tokens: number }>();
+  const split = new SplitSecrets();
   const line = (text: string) => {
     if (!text.trim()) return;
     let message: { type?: string; message?: { content?: unknown } } | null;
@@ -431,7 +435,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
     const content = message?.type === 'assistant' ? message.message?.content : undefined;
     if (Array.isArray(content))
       for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
-        if (block?.type === 'text' && typeof block.text === 'string' && block.text) onOutput?.(`${block.text}\n`);
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text) {
+          // Read with or without a listener: the end result repeats the last message (F-216-T22).
+          const shown = split.next(block.text);
+          onOutput?.(`${shown}\n`);
+        }
   };
   const hold = (part: string) => {
     length += part.length;
@@ -458,9 +466,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
       other: string;
       cut: string;
       reported: ReadonlyMap<string, { usage: Record<string, unknown>; tokens: number }>;
+      /** F-216-T22: the result's text as the last message showed it. */
+      final: (text: string) => string;
     } {
       lineEnd();
-      return { result, other, cut, reported };
+      return { result, other, cut, reported, final: (text: string) => split.final(text) };
     },
   };
 }
@@ -525,6 +535,13 @@ function reportedBeforeStop(
 
 /** B-591: how long a stopped agent and what it started have to end by themselves. */
 const STOP_GRACE_MS = 5000;
+
+/** B-493-T10: what a stop may have left running, for the job's result; undefined: nothing that NERV knows of. */
+function leftByStop({ left, maybe, known }: LeftByStop): string | undefined {
+  const pids = [...left, ...maybe];
+  if (pids.length) return `something it started may still run: pid ${pids.join(', ')}`;
+  return known ? undefined : 'NERV could not check whether something it started still runs';
+}
 
 export function createAgentRunner(
   kind: CodingAgentKind,
@@ -645,10 +662,12 @@ export function createAgentRunner(
         ...(options.resume ? { resume: options.resume } : {}),
       });
       const bin = agy ?? options.bin ?? command.file;
+      // B-493-T10: what the agent starts inherits this, so that a stop can tell it from another program.
+      const tie: JobTie = { mark: randomUUID(), folder: realpathSync(worktree) };
       const child = spawn(...notedStart(note, bin, command.args), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
-        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
+        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}), NERV_JOB_RUN: tie.mark },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -669,7 +688,7 @@ export function createAgentRunner(
         errors.append(d.toString());
         onOutput?.(d.toString());
       });
-      let stopping: Promise<void> = Promise.resolve();
+      let stopping: Promise<LeftByStop | undefined> = Promise.resolve(undefined);
       let endedAt: number | undefined;
       child.once('exit', () => (endedAt = Date.now()));
       // B-493-T10: what agy starts is followed from its own start, and only that is ended when agy is over.
@@ -689,7 +708,14 @@ export function createAgentRunner(
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
-        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, () => endedAt).finally(() => {
+        stopping = endAgent(
+          child,
+          options.stopGraceMs ?? STOP_GRACE_MS,
+          options.psPath,
+          () => endedAt,
+          undefined,
+          (pids) => tiedToJob(pids, tie, options.psPath),
+        ).finally(() => {
           child.stdout?.destroy();
           child.stderr?.destroy();
         });
@@ -731,13 +757,23 @@ export function createAgentRunner(
       });
       // At the exit, not the close: a process left running may hold the output open.
       const leftovers = new Promise<string | undefined>((ready) =>
-        child.once('exit', () => ready(stopping.then(() => followed?.endAll()).then(leftRunning))),
+        child.once('exit', () =>
+          ready(
+            stopping
+              .then(() => {
+                if (stopped) followed?.hurry();
+                return followed?.endAll();
+              })
+              .then(leftRunning),
+          ),
+        ),
       );
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (
         code: number | null,
-        read: { result: string; other: string; cut: string } | undefined,
+        read: { result: string; other: string; cut: string; final: (text: string) => string } | undefined,
       ): CodingJobAgentOutput => {
+        const shown = (text: string) => kept(read ? read.final(text) : text);
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
@@ -754,7 +790,7 @@ export function createAgentRunner(
             if (r.limitResetAt !== undefined && r.sessionId)
               return {
                 testPassed: false,
-                testSummary: kept(r.text),
+                testSummary: shown(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.costUsd === null ? { costUnknown: true as const } : {}),
@@ -790,7 +826,7 @@ export function createAgentRunner(
           const result = parseAgentOutput(kind, stdout);
           return {
             testPassed: result.ok,
-            testSummary: kept(result.text),
+            testSummary: shown(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),
@@ -812,7 +848,9 @@ export function createAgentRunner(
       };
       const closed = async (code: number | null) => {
         clearTimeout(timer);
-        await stopping;
+        const stop = await stopping;
+        // An agy job is looked for by its mark instead, which knows more (`leftovers`).
+        const remains = stop && note === undefined ? leftByStop(stop) : undefined;
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
@@ -821,6 +859,7 @@ export function createAgentRunner(
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [
           stopped && `${kind} ${stopped}`,
+          remains,
           changed && `antigravity: ${changed}; NERV takes no commit from it, the job's files are in ${worktree}`,
           back?.message,
         ]
@@ -834,6 +873,7 @@ export function createAgentRunner(
           return reject(new CodingAgentError(`${why}; ${note}`, before!.spend, undefined, incomplete));
         }
         const out = limited ? atLimit(before!) : outcome(code, read);
+        if (remains) out.testSummary += ` ${remains[0]!.toUpperCase()}${remains.slice(1)}.`;
         if (!changed && !back) return resolve(out);
         // What the run used, and answered if it finished, is kept though nothing is taken from it.
         const spend: CodingJobResult['spend'] = {

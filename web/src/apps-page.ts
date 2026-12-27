@@ -116,7 +116,6 @@ const OPEN_LIMIT_MS = 70_000;
     </bx-dialog>
   `,
   styles: `
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
     :host {
       display: grid;
       gap: var(--bx-space-3);
@@ -124,26 +123,6 @@ const OPEN_LIMIT_MS = 70_000;
       max-inline-size: 1360px;
       margin-inline: auto;
       min-inline-size: 0;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-info: var(--info);
-      --bx-on-status: var(--on-danger);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel);
-      --bx-surface-sunken: var(--bg);
-      --bx-card-bg: var(--panel);
-      --bx-card-fg: var(--text);
-      --bx-card-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
     }
     h2 {
       margin: 0;

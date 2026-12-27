@@ -10,10 +10,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { DEFAULT_THEME, palette } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const port = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+const rgb = (/** @type {string} */ hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const BUTTON = `document.querySelector('[data-testid="base-switcher"]')`;
 const ITEMS = `[...document.querySelectorAll('nerv-base-switcher [role="menuitem"]')]`;
 
@@ -37,8 +39,8 @@ test(
     const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
     let betaOn = true;
     store.bases = async () => [
-      base('NERV-01', 'Alpha', { self: true }),
-      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin }),
+      base('NERV-01', 'Alpha', { self: true, version: '1.482' }),
+      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin, version: '1.401' }),
       base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
     ];
     const token = 's'.repeat(32);
@@ -64,11 +66,21 @@ test(
               `${ITEMS}.map((i) => [i.textContent.trim(), i.getAttribute('aria-disabled') === 'true' || !!i.disabled])`,
             ),
             [
-              ['NERV-01 · Alpha (this base)', true],
-              ['NERV-02 · Beta', false],
+              ['NERV-01 · Alpha · v1.482 (this base)', true],
+              ['NERV-02 · Beta · v1.401', false],
               ['NERV-03 · Gamma (off)', true],
             ],
             path,
+          );
+          // Each base in its own colour, as this page's theme draws it: orange, ochre and green by their ids.
+          assert.deepEqual(
+            await evaluate(
+              `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
+            ),
+            ['orange', 'ochre', 'green'].map((accent) =>
+              rgb(palette({ ...DEFAULT_THEME, mode: 'dark', accent: /** @type {any} */ (accent) }).accent),
+            ),
+            `the colours on ${path}`,
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(

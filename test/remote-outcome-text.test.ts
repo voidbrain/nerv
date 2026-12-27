@@ -49,7 +49,7 @@ test('B-094: a reply after kaji.run carries the results already recorded, and ke
 // B-456-T02: sortie S-CF2B: Misato wrote "Il lavoro è già stato inviato alla stampante su NERV-02 ed è in coda" above
 // the failure line. A failed result leads the reply in the request's language, and a claim that it was sent goes.
 const S_CF2B =
-  'NERV-02 could not run printer.start: The device at 192.168.0.50 is not printer 00M00A000000000: nothing was sent.';
+  'NERV-02 could not run printer.start: The device at 192.0.2.50 is not printer 00M00A000000000: nothing was sent.';
 
 test('B-456-T02: a failed remote result leads the reply and drops the claim that the job was sent (Italian)', async () => {
   const { withRemoteResults } = await import('../src/runtime-api.ts');

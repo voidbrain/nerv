@@ -1160,7 +1160,8 @@ test(
         // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
         // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
         // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
-        assert.equal(recorded.length, win32 ? 139 : 143);
+        // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
+        assert.equal(recorded.length, win32 ? 143 : 147);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1224,8 +1225,9 @@ test(
     // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
     // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
     // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
+    // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
     // B-615-T01 (deliberate): the planner's print phrases are eight more model cases.
-    assert.equal(listed.stdout.trim().split('\n').length, 366);
+    assert.equal(listed.stdout.trim().split('\n').length, 370);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1606,8 +1608,9 @@ test(
       // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
       // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
       // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
+      // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
       // B-615-T01 (deliberate): the planner's print phrases add eight model cases (356).
-      assert.equal(scenarioChanged.pendingLines.length, 356);
+      assert.equal(scenarioChanged.pendingLines.length, 360);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
