@@ -4,42 +4,47 @@
   "parent": "F-239",
   "title": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
   "goal": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes."
+    "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes.",
+    "2026-12-27, evidence: test/jobs-per-repo.test.ts (supervisor, store, queue.startStep and job runner over a real Git repository: three run and a fourth waits with the count, a limit of 1 as before, starts at the same moment, same record, same area, expected files, changed files, add-only files, unread files, an interrupted job, an update, two fetches at once, a planted config), test/job-neighbours.test.ts (the rules and their texts), test/lanes.test.ts (a lane's second job and its cap), test/queue-idle.test.ts (the health action of each cause)."
   ],
   "dependsOn": [
     "F-239-T05",
     "F-239-T03"
   ],
   "resources": [
-    "src/eva-jobs.ts",
-    "src/job-neighbours.ts",
+    "docs/decisions/coding-jobs.md",
+    "docs/decisions/lane-approval.md",
+    "docs/work/records/F-239.md",
+    "docs/work/tasks/F-239-T02.json",
+    "src/batch-river.ts",
     "src/coding-job-runner.ts",
     "src/coding-job.ts",
-    "src/queue-supervisor.ts",
-    "src/queue-start.ts",
-    "src/queues.ts",
-    "src/queue-idle.ts",
-    "src/lanes.ts",
-    "src/store.ts",
-    "src/runtime.ts",
     "src/config.ts",
+    "src/eva-jobs.ts",
+    "src/job-neighbours.ts",
+    "src/job-rules.ts",
+    "src/lanes.ts",
     "src/nervous-process.ts",
-    "src/executors.ts",
-    "src/rpc-schemas.ts",
-    "src/batch-river.ts",
+    "src/queue-idle.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "src/queues.ts",
+    "src/runtime-tools.ts",
+    "src/runtime.ts",
+    "src/store.ts",
+    "test/b614-queue-limit-resume.test.ts",
     "test/job-neighbours.test.ts",
     "test/jobs-per-repo.test.ts",
-    "test/queue-same-repo.test.ts",
-    "test/queues.test.ts",
     "test/lanes.test.ts",
-    "test/eva-jobs.test.ts",
-    "test/coding-job-runner.test.ts",
-    "docs/decisions/lane-approval.md",
-    "docs/decisions/coding-jobs.md",
-    "docs/work/records/F-239.md",
-    "docs/work/tasks/F-239-T02.json"
+    "test/queue-draft-cap.test.ts",
+    "test/queue-idle.test.ts",
+    "test/queue-open-prs.test.ts",
+    "test/queue-same-repo.test.ts",
+    "test/queue-start-step.test.ts",
+    "test/queue-verify-run.test.ts",
+    "test/queues.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -53,10 +58,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 4
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

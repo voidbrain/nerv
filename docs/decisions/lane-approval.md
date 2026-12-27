@@ -29,8 +29,8 @@ created and decided by). Approving it is itself a ledger entry.
 **Each job is still its own action.** No queue starts jobs in the service today (agents run queues through
 `queue_batch` and `queue_progress`; `coding.start_job` comes only from the CLI, chat and Workshop health). So the lane
 proposes its own starts: a **lane starter** in the service (F-223-T06) proposes `coding.start_job` for the lane's next
-ref in each of its repositories, with source `lane:<id>` and `trust: trusted`, once that repository's previous lane
-job has ended and settled. The gate checks it
+ref in each of its repositories, with source `lane:<id>` and `trust: trusted`, while a place is free there ("Per-repository
+job limit", below). The gate checks it
 against the lane and grants it with the reason `covered by lane <id>` instead of making a card. The ledger entry, the
 job row and the Blue card history name the lane. The job's arguments are those of `codingJobArgs` for that step: the
 fixed "work on backlog step …" prompt, never free text. A start from anywhere else (chat, CLI, Workshop) is never
@@ -48,7 +48,8 @@ the miss named on it:
 4. The gate fetches once and resolves one commit of `origin/<default>`; at that commit the step's task file and record
    have the blob hashes stored with the lane. The job's worktree starts at exactly that commit (`startRef`), not at a
    second fetch, so nothing pushed between the check and the start runs unchecked.
-5. The lane is active, not expired, has no job running in that repository, and its remaining cap (settled cost plus
+5. The lane is active, not expired, runs fewer jobs in that repository than the limit and none of the step's record, and
+   its remaining cap (settled cost plus
    the reservations its running jobs hold) is at least the per-job floor (below).
 
 The lane **stops** (state `stopped`, reason in words, per-job cards return) when:
@@ -96,9 +97,9 @@ repositories runs that many local jobs at once on the one machine.
 nerv lane propose <repo:STEP>... --agent opencode --model <local-model> --jobs N [--until HH:MM]
 ```
 
-## Per-repository job limit (F-239-T01; design, not built)
+## Per-repository job limit (F-239-T01; built, F-239-T02)
 
-Status: **reviewed by the owner 2026-12-18 (F-239-T05); not built.** The owner decided in
+Status: **reviewed by the owner 2026-12-18 (F-239-T05); built 2026-12-27, "As built" below.** The owner decided in
 chat 2026-12-18 ~08:00 CET: three coding jobs at once per repository, one lander per repository unchanged. Today
 `src/queue-supervisor.ts` `locks()` holds a repository while any `eva_jobs` row with `lock_key coding:<repo>` is
 `running` or `uncertain`, so with three queues on NERV steps one job runs and the others show the `repo-held` cause.
@@ -157,6 +158,26 @@ reservations of three jobs together never pass the lane cap.
 generated backlog views. (b) `same-area` stays; it is loosened only if the measured day (F-239-T04) shows jobs waiting
 on it. (c) The quick CI for job PRs (F-239-T03) is built before the limit is raised (F-239-T02). Spend for three jobs at
 once is B-447-T04's open decision, not this note's.
+
+### As built (F-239-T02, 2026-12-27)
+
+- **Settings** in config.json, read at each start: `codingJobsPerRepo` (1 to 8, default 3; 1 is one job after the other,
+  with the texts of before) and `codingAddOnlyFiles` (default `web/src/i18n.ts`, `docs/BACKLOG.md`, `docs/work/**`: the
+  generated views and the record lists named above; a step's own record files are kept apart by `same-record`).
+- **One rule** (`src/job-rules.ts`), asked by the supervisor, `queue.startStep`, the lane starter and, in the write
+  transaction that takes the place, the job runner (`EvaJobs.begin`): two starts at once never both take the last place.
+  A job that a restart interrupted keeps its place, record and area until the owner reconciles it.
+- **Files** (`src/job-neighbours.ts`) are read before a queue's or a lane's start only while another job runs there: the
+  files of the merged PRs of the step's record, from GitHub, and each running worktree against the commit its branch left
+  the default branch at. A PR of more than 100 files (a train, a sweep) says nothing about one step and is left out.
+  Files that are not read yet hold the start (`repo-held`), as strict as one job at a time. The owner's own start (chat,
+  a job's page) compares the count, record and area; it compares files only when they were read already.
+- **A lane** starts a job beside its own only when its cap and the day's have room for a whole job, counting one that has
+  not reserved its money yet: with less the runner would refuse it and the lane would stop at its cap too early.
+- **The shared Git folder:** fetches for new worktrees run one after the other, as do new branches and the checks of the
+  shared config. A later job begins from the config as it was before the running ones, so what one of them planted is
+  never saved and put back by another; each job that ran meanwhile fails.
+- **Not counted:** jobs over all repositories together (F-239-T06).
 
 ## Threat model
 
@@ -227,7 +248,7 @@ Policy and store (plain TypeScript, `test/`):
    not stopping it); revoke; all refs started gives `done`.
 4. `coding.push_pr`, `coding.followup_job`, `coding.approve_pr` and a non-coding Blue action are never granted by an
    active lane.
-5. A second start in a repository while its lane job runs gets a card; starts in two repositories of the lane run
+5. A start past the per-repository limit, or of a running job's record, gets a card; starts in two repositories of the lane run
    together and their reservations together never pass the lane cap; two concurrent starts claim the ref once; a
    revoke racing a start leaves the ref unstarted.
 8. A start with no model, with a queue's `default`, or with `sonnet` matches a lane stored with the full model ID.
