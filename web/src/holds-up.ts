@@ -2,14 +2,14 @@ import { Component, computed, effect, inject, input, model, output, signal } fro
 import { BxToggle } from '@voidbrain/bricks/components';
 import { coarseWhen } from '../../src/dates.ts';
 import type { Forecast } from '../../src/forecast.ts';
-import { holdsUp, lateRoom, type HeldArea, type Room } from '../../src/holds-up.ts';
+import { holdsUp, lateRoom, type Room } from '../../src/holds-up.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
 
 /**
  * F-275-T01: in a picked step's panel, how many open steps wait for it, the areas whose closing it holds up with the
- * Summary's dates, and how late it can be before each date moves (src/holds-up.ts). Only its chain draws its chain alone.
+ * Summary's dates in full, and how much more work it can take before each moves (src/holds-up.ts). Only its chain draws its chain alone.
  */
 @Component({
   selector: 'nerv-holds-up',
@@ -25,7 +25,7 @@ import { Language } from './language.ts';
             <li data-testid="hu-area" [attr.data-area]="a.ref">
               <strong>{{ a.title }}</strong
               >,
-              <span data-testid="hu-date" [title]="a.full">{{ a.date }}</span
+              <span data-testid="hu-date">{{ a.date }}</span
               >:
               @if (a.room) {
                 <span data-testid="hu-room">{{ a.room }}</span
@@ -109,15 +109,14 @@ export class HoldsUpPanel {
   protected readonly lines = computed(() => {
     const [t, rooms] = [this.t(), this.rooms()];
     return (this.held()?.areas ?? []).map((a) => {
-      const when = coarseWhen(a.end, a.endHigh, this.now(), this.language.lang());
-      const least = a.atLeast ? `${t.wgAtLeast} ` : '';
+      // The whole day, however far: the day is what moves, so a month alone could stay as it is.
+      const { full } = coarseWhen(a.end, a.endHigh, this.now(), this.language.lang());
       const room = rooms.step === this.step() ? rooms.of.get(a.ref) : undefined;
       return {
         ref: a.ref,
         title: a.title,
-        date: least + when.short,
-        full: least + when.full,
-        room: room ? this.roomWords(a, room) : '',
+        date: (a.atLeast ? `${t.wgAtLeast} ` : '') + full,
+        room: room ? this.roomWords(room) : '',
         rest: a.rest === 1 ? t.huRestOne : a.rest ? t.huRest.replace('{n}', String(a.rest)) : '',
       };
     });
@@ -157,11 +156,11 @@ export class HoldsUpPanel {
     });
   }
 
-  /** A date the forecast gives as "at least" gives its room as "at least" too. */
-  private roomWords(area: HeldArea, room: Room): string {
+  private roomWords(room: Room): string {
     const t = this.t();
-    if (!room.hours) return t.huLateNone;
-    return (room.limit || area.atLeast ? t.huLateAtLeast : t.huLate).replace('{h}', String(room.hours));
+    if ('missing' in room) return t.huRoomMissing.replace('{step}', () => room.missing);
+    if (!room.hours) return t.huRoomNone;
+    return (room.limit ? t.huRoomAtLeast : t.huRoom).replace('{h}', String(room.hours));
   }
 }
 

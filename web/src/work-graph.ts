@@ -540,7 +540,7 @@ function readRiverLines(): boolean {
             <span>{{ countText(t().wgCountSelected, sel) }}</span>
           }
         </p>
-        <nerv-graph-picks [areas]="areaPicks()" [chain]="chainOf()" (areaOff)="areaOff.emit($event)" (chainOff)="chainOf.set('')" />
+        <nerv-graph-picks [areas]="areaPicks()" [chain]="chainOf()" (areaOff)="areaOff.emit($event)" (chainOff)="endChain()" />
         @if (moveUsed()) {
           <button
             type="button"
@@ -3458,7 +3458,7 @@ export class WorkGraphView {
     afterNextRender(
       () => {
         if (document.activeElement && document.activeElement !== document.body) return;
-        this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
+        this.focusCard(id);
       },
       { injector: this.injector },
     );
@@ -4829,6 +4829,17 @@ export class WorkGraphView {
       this.copyTimer = null;
       if (this.copiedId() === id) this.copiedId.set(null);
     }, 1800);
+  }
+
+  private focusCard(id: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
+  }
+
+  /** The chip that ends the chain goes with it, so the focus goes to the step's card, as after Escape. */
+  protected endChain(): void {
+    const id = this.chainOf();
+    this.chainOf.set('');
+    afterNextRender(() => this.focusCard(id), { injector: this.injector });
   }
 
   protected closePanel(): void {
