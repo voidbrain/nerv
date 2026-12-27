@@ -20,6 +20,7 @@ const skip = process.platform === 'win32' ? 'the fake gh is a shell script' : fa
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const HEAD = 'c'.repeat(40);
 const PR = { repo: 'sample', pr: 7, head: HEAD };
+const APPROVE = { ...PR, jobId: 'job-1' };
 const UPDATE = 'github.update_branch';
 const RERUN = 'github.rerun_failed';
 
@@ -58,7 +59,7 @@ async function bench(name: string) {
     mergeable: 'MERGEABLE',
     mergeStateStatus: 'BEHIND',
     headRefOid: HEAD,
-    headRefName: 'feature/invented',
+    headRefName: 'coding/job-1',
     baseRefName: 'main',
     headRepositoryOwner: { login: 'voidbrain' },
     statusCheckRollup: [],
@@ -69,7 +70,7 @@ async function bench(name: string) {
     event: 'pull_request',
     status: 'completed',
     conclusion: 'failure',
-    head_branch: 'feature/invented',
+    head_branch: 'coding/job-1',
     head_repository: { full_name: 'voidbrain/sample' },
     pull_requests: [{ number: 7 }],
   });
@@ -163,7 +164,7 @@ for (const [tool, args] of [
   [UPDATE, PR],
   [RERUN, PR],
   ['github.land_pr', PR],
-  ['coding.approve_pr', { jobId: 'job-1' }],
+  ['coding.approve_pr', APPROVE],
 ] as const)
   test(`B-436-T12: while gh is slow for ${tool}, the nervous process answers every other call`, { skip }, async () => {
     const b = await bench('github-slow');
@@ -175,7 +176,7 @@ for (const [tool, args] of [
         approvalId?: string;
       };
       assert.ok(card.approvalId, 'it waits on a card');
-      const kind = tool === 'coding.approve_pr' ? 'write' : 'read';
+      const kind = 'read';
       b.hold(kind);
       const decided = runtime.decide(card.approvalId, 'approve', 'cli');
       await b.until(() => b.calls(kind).length);
@@ -425,7 +426,7 @@ test('B-436-T12: a gh that ends well after its limit was cut off all the same', 
     writeFileSync(join(b.root, 'traps'), '');
     for (const [tool, args] of [
       [UPDATE, PR],
-      ['coding.approve_pr', { jobId: 'job-1' }],
+      ['coding.approve_pr', APPROVE],
     ] as const) {
       b.hold('write');
       const out = await b.approve(b.card(tool, args).approvalId);
@@ -511,4 +512,49 @@ test('B-436-T12: a push that another process started is not told as one that was
     Promise.resolve(openPr('coding.push_pr', request, undefined, line, () => 'opened')),
     StartedElsewhere,
   );
+});
+
+test('B-632: the approval of a PR names the commit on the card, and only that one', { skip }, async () => {
+  const b = await withStore('approve-head');
+  const pr = (over: Record<string, unknown>) => {
+    const file = join(b.root, 'pr.json');
+    const now = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    writeFileSync(file, JSON.stringify({ ...now, ...over }));
+  };
+  const approve = async (args: Record<string, unknown>) =>
+    String((await b.approve(b.card('coding.approve_pr', args).approvalId)).error);
+  try {
+    assert.equal(await approve(APPROVE), 'undefined');
+    assert.deepEqual(b.calls('write'), [
+      `write api -X POST repos/voidbrain/sample/pulls/7/reviews -f commit_id=${HEAD} -f event=APPROVE`,
+    ]);
+    pr({ headRefOid: 'd'.repeat(40) });
+    assert.match(await approve(APPROVE), /new head \(dddddddd\) since the card/);
+    pr({ headRefOid: HEAD, headRefName: 'coding/job-2' });
+    assert.match(await approve(APPROVE), /not the PR of job job-1/);
+    pr({ headRefName: 'coding/job-1', state: 'MERGED' });
+    assert.match(await approve(APPROVE), /is merged/);
+    pr({ state: 'OPEN' });
+    assert.match(await approve({ jobId: 'job-1' }), /names no commit/, 'a card made before');
+    assert.match(await approve({ ...APPROVE, repo: 'other' }), /not in the owner's coding allowlist/);
+    assert.equal(b.calls('write').length, 1, 'nothing else was sent');
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-632: a commit pushed while NERV reads the PR is not approved', { skip }, async () => {
+  const b = await withStore('approve-moved');
+  try {
+    b.hold('read');
+    const answer = b.approve(b.card('coding.approve_pr', APPROVE).approvalId);
+    await b.until(() => b.calls('read').length);
+    const file = join(b.root, 'pr.json');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(HEAD, 'd'.repeat(40)));
+    b.go('read');
+    assert.match(String((await answer).error), /new head/);
+    assert.deepEqual(b.calls('write'), []);
+  } finally {
+    await b.close();
+  }
 });

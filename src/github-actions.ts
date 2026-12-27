@@ -18,6 +18,9 @@ export const GITHUB_WRITE_TOOLS: readonly string[] = [
   'github.train_add',
 ];
 
+/** B-632: every action whose card is bound to a PR's head; the runtime checks that head when it is proposed. */
+export const HEAD_BOUND_TOOLS: readonly string[] = [...GITHUB_WRITE_TOOLS, 'coding.approve_pr'];
+
 export interface PrTarget {
   repo: string;
   pr: number;
@@ -25,7 +28,7 @@ export interface PrTarget {
 }
 
 /** gh with argv only, and without GH_REPO or GH_HOST, so every call goes to the explicit voidbrain path. */
-async function gh(args: string[], timeout: number): Promise<string> {
+export async function gh(args: string[], timeout: number): Promise<string> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
@@ -46,6 +49,15 @@ export function parsePrTarget(args: Record<string, unknown>, allowlist: readonly
   return { repo, pr, head };
 }
 
+/** The PR a head-bound card names; the approval of a job's PR names its job too. */
+export function cardTarget(tool: string, args: Record<string, unknown>, allowlist: readonly string[]): PrTarget {
+  if (tool !== 'coding.approve_pr') return parsePrTarget(args, allowlist);
+  const { jobId, ...target } = args;
+  const parsed = parsePrTarget(target, allowlist);
+  if (typeof jobId !== 'string' || !jobId) throw new Error('jobId must name the coding job.');
+  return parsed;
+}
+
 /** Why the PR may not be written to now, or null: open, not draft, not a fork, on the default branch, same head. */
 export function writeRefusal(state: PrState, head: string, defaultBranch: string): string | null {
   const at = `${state.repo}#${state.pr}`;
@@ -58,9 +70,14 @@ export function writeRefusal(state: PrState, head: string, defaultBranch: string
   return null;
 }
 
-async function readForWrite(turn: GithubTurn, target: PrTarget, defaultBranch: string): Promise<PrState> {
+export async function readForWrite(
+  turn: GithubTurn,
+  target: PrTarget,
+  defaultBranch: string,
+  run: (args: string[], timeoutMs: number) => Promise<string> = gh,
+): Promise<PrState> {
   const view = ['pr', 'view', String(target.pr), '--repo', `voidbrain/${target.repo}`, '--json', PR_VIEW_FIELDS];
-  const out = await turn.gh((ms) => gh(view, ms));
+  const out = await turn.gh((ms) => run(view, ms));
   const state = parsePrState(target.repo, target.pr, JSON.parse(out));
   const why = writeRefusal(state, target.head, defaultBranch);
   if (why) throw new Error(why);

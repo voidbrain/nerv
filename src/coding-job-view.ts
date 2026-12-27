@@ -29,7 +29,7 @@ export interface CodingJobView {
   /** F-090-T12: what the job view's Open PR card (coding.push_pr) needs. */
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the Open PR card approves this one. */
+  /** F-191-T19: the commit the diff describes; the PR cards approve this one. */
   head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];

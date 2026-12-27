@@ -320,7 +320,7 @@ export const builtinTools: Tool[] = [
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
-  // job's own worktree and branch) and approve the job's PR (gh pr review --approve). No tool merges: merge-when-green.
+  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). No tool merges: merge-when-green.
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
@@ -862,8 +862,9 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about: "Approves a coding job's open PR with the owner's gh login after approval. Never merges.",
-    args: '{"jobId": string}',
+    about:
+      "Approves a coding job's open PR, at the commit on the card, with the owner's gh login after approval. Never merges.",
+    args: '{"jobId": string, "repo": string, "pr": number, "head": string (40-character commit)}',
   },
   {
     name: 'bambu.handoff',
@@ -1975,9 +1976,8 @@ function executeRaw(
       return askToLand(backend.lander, target, base, tool === 'github.land_pr' ? 'one' : 'train', context.line);
     }
     case 'coding.approve_pr': {
-      only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.approvePr(text(args, 'jobId'), context.line);
+      return backend.codingJobs.approvePr(args, context.line);
     }
     case 'queue.start_batch': {
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');
