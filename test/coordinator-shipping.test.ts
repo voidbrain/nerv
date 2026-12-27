@@ -27,6 +27,7 @@ import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
 import { pinKajiRoot, readConfig, setBase } from '../src/config.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { Registry, baseKey, signRecord, type RegistryBody } from '../src/kaji.ts';
+import { pruneRetention } from '../src/retention.ts';
 import { Store } from '../src/store.ts';
 import type { Stall } from '../src/stall-notices.ts';
 import { StallLedger, checkStalls } from '../src/stall-watch.ts';
@@ -321,6 +322,44 @@ describe('F-016-T20: the standby store is seeded and kept current while serve ru
       assert.equal(await shipper.tick(), 'current');
       assert.equal(readStandby(b.home, headOf).head_seq, head);
       assert.equal(replicationStatus(x.store.db).lag, 0);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('F-137-T03: a standby that was away hears of a prune from the kept batches, without a new seed', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      const { db, ledger } = x.store;
+      const old = (days: number) => new Date(Date.now() - days * 86_400_000);
+      const ids = Array.from({ length: 300 }, (_, i) => {
+        const id = ledger.openSortie('owner', `Neutral errand ${i}`, 'trusted', old(200));
+        ledger.close(id, 'done', old(199));
+        return id;
+      });
+      db.prepare("INSERT INTO milestones(at,kind,subject) VALUES(?,'nerv.updated','x')").run(old(400).toISOString());
+      await kaji(x.home, x.store, ['standby', B]);
+      const seeds = () =>
+        readStandby(b.home, (s) => s.prepare("SELECT count(*) AS n FROM sorties WHERE title<>''").get());
+      assert.equal(seeds()!.n, 300);
+      const shipper = x.lease.shipper(x.link);
+      await b.link.stop();
+      await pruneRetention(db);
+      assert.equal(await shipper.tick(), 'unreachable');
+      await t.restartB();
+      const outcomes = [];
+      for (let i = 0; i < 10; i++) outcomes.push(await shipper.tick());
+      assert.equal(outcomes.at(-1), 'current');
+      assert.ok(!outcomes.includes('seeded'), outcomes.join(' '));
+      const there = readStandby(b.home, (s) => ({
+        titles: s.prepare("SELECT count(*) AS n FROM sorties WHERE title<>''").get()!.n,
+        said: s.prepare("SELECT count(*) AS n FROM events WHERE payload LIKE '%Neutral%'").get()!.n,
+        milestones: s.prepare('SELECT count(*) AS n FROM milestones').get()!.n,
+        requests: s.prepare('SELECT count(*) AS n FROM sorties').get()!.n,
+      }));
+      assert.deepEqual({ ...there }, { titles: 0, said: 0, milestones: 0, requests: ids.length });
+      assert.deepEqual(readStandby(b.home, headOf), headOf(db));
     } finally {
       await t.close();
     }
