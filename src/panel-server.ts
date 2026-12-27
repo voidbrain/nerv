@@ -4,6 +4,7 @@
  * routes of `makeServer`: it knows a panel's key and nothing else (no admin token, session, companion, page or socket),
  * and answers the operations below. Its answers are short plain text without secrets or folders of this machine.
  */
+import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { homedir } from 'node:os';
@@ -36,6 +37,8 @@ const MINUTE = 60_000;
 const KEEP = 10 * MINUTE;
 /** Per panel and minute; wrong keys count per address. */
 const LIMITS = { read: 60, decide: 10, ask: 6, queue: 10, 'wrong key': 10 };
+/** F-011-T17: how long the number a panel gets with its queues is good for an order; after it the panel reads them again. */
+const ORDER_MS = MINUTE;
 /** F-011-T09: a new key needs the owner at this computer, so a panel says this long before that its own ends. */
 const KEY_SOON_S = 5 * 86_400;
 
@@ -241,6 +244,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   const counts = new Map<string, { since: number; n: number }>();
   /** The last question of each panel. */
   const asked = new Map<string, Asked>();
+  /** F-011-T17: the numbers not used yet, each for one order of one panel. A restart ends them all. */
+  const orders = new Map<string, { panel: string; ends: number }>();
   let last: { at: number; approvals: number; queues: QueueCounts } | undefined;
 
   let usage: { at: number; view: UsageView | null } | undefined;
@@ -332,19 +337,38 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     throw done || !(await shown()) ? changed : new Refusal(503, 'NERV is busy. Look at the card again.');
   };
 
+  /** The queues, and for a panel that may order the number its next order carries. */
+  const shownQueues = (panel: PanelClient) => {
+    const queues = panelQueues(store, panel);
+    if (!panel.scopes.some((s) => s === 'queues' || s === 'resume')) return { queues };
+    const now = Date.now();
+    for (const [number, o] of orders) if (now >= o.ends) orders.delete(number);
+    const order = randomBytes(8).toString('hex');
+    orders.set(order, { panel: panel.id, ends: now + ORDER_MS });
+    return { queues, order };
+  };
+
   /**
+   * F-011-T17: `order` is the number this panel got with the queues; it is used up here, also by an order refused below.
    * `control` and `since` are what the panel showed: a queue the owner paused, stopped or resumed since is left as it is,
    * and an order kept from before is not taken again after another resume and pause.
    */
   const control = async (queue: number, panel: PanelClient, b: Record<string, unknown>) => {
-    const { action, control: shown, since } = b;
+    const { action, control: shown, since, order } = b;
+    if (!Object.hasOwn(b, 'order'))
+      throw new Refusal(400, "This panel's program is older than NERV. Update it to pause or resume queues.");
     if (
-      Object.keys(b).sort().join() !== 'action,control,since' ||
+      Object.keys(b).sort().join() !== 'action,control,order,since' ||
+      typeof order !== 'string' ||
       (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
       (shown !== null && shown !== 'paused' && shown !== 'stopped') ||
       (since !== null && typeof since !== 'string')
     )
-      throw new Refusal(400, 'Give action (pause, stop or resume), and control and since as shown.');
+      throw new Refusal(400, 'Give action (pause, stop or resume), and control, since and order as shown.');
+    const given = orders.get(order);
+    if (given?.panel !== panel.id || Date.now() >= given.ends)
+      throw new Refusal(409, 'This order was sent before or is too old. Look at the queue again.');
+    orders.delete(order);
     if (!panel.scopes.includes(QUEUE_SCOPES[action])) throw new Refusal(403, 'This panel may not do that.');
     const now = panelQueues(store, panel)?.find((q) => q.queue === queue);
     if (!store.queueControl || !now || now.control !== shown || now.since !== since || !now.can.includes(action))
@@ -468,7 +492,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     }
     if (route === 'GET /api/panel/queues') {
       allow('read');
-      return [200, { queues: panelQueues(store, panel) }];
+      return [200, shownQueues(panel)];
     }
     const queue = /^POST \/api\/panel\/queues\/([1-8])$/.exec(route)?.[1];
     if (queue) {
