@@ -211,6 +211,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // F-174-T79: saved connections; the password is nowhere in the page once it is sent.
+          await evaluate(AXE_SOURCE);
           await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
           // The browser is told not to remember what is typed: an address may hold a password.
           assert.equal(await evaluate(`${at('dc-saved')}.querySelector('form').autocomplete`), 'off');
@@ -223,7 +224,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fill('dc-address', 'postgres://reader:Invented-9@db.example.test/parts');
           await press('dc-save');
           await until(`${rows} === 1`, 10000);
-          assert.equal(passwords.get('Parts'), 'Invented-9');
+          assert.equal(await connections.password('Parts'), 'Invented-9');
           const shown = `document.body.innerText + [...document.querySelectorAll('input')].map((x) => x.value).join()`;
           assert.ok(!(await evaluate(shown)).includes('Invented-9'));
           await fill('dc-name', 'Relay');
@@ -251,7 +252,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...document.querySelectorAll('[data-testid="fw-tree"] [role="treeitem"]')].find((r) => r.querySelector('.bx-sr-only').textContent === ${JSON.stringify(name)})`;
           for (const name of ['relay', 'data', 'parts.db']) {
             await until(`!!${row(name)}`, 10000);
-            await evaluate(`${row(name)}.click()`);
+            // It starts at the folder of the database that was open, whose folders are open already.
+            await evaluate(`${row(name)}.getAttribute('aria-expanded') === 'true' || ${row(name)}.click()`);
           }
           // From the menu of the file in the tree.
           await evaluate(`(() => {
