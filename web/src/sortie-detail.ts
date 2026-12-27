@@ -10,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import type { Speared } from '../../src/speared.ts';
 import {
@@ -28,7 +29,6 @@ import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T06: Misato's plan for the sortie picked in Sorties (GET /api/sorties/:id, read again on each feed change): the
@@ -41,9 +41,9 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-sortie-detail',
-  imports: [Panel],
+  imports: [BxCard],
   template: `
-    <nerv-panel [heading]="t().sdTitle" headingId="dash-detail" id="detail">
+    <bx-card class="nerv-panel" flow [heading]="t().sdTitle" headingId="dash-detail" id="detail">
       @if (!sortie()) {
         <p class="sd-muted">{{ t().sdNone }}</p>
       } @else if (problem()) {
@@ -165,7 +165,7 @@ import { Panel } from './ui.ts';
       } @else {
         <p role="status" class="sd-muted">{{ t().soLoading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

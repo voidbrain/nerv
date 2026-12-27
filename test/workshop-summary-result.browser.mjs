@@ -242,9 +242,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${count} === ${JSON.stringify(words.none)}`, 10000);
         // The card scrolls inside itself on a wide screen and focus went back to Open result further down; axe cannot
         // decide the contrast of text the scroll edge cuts, so it reads the tab from its top, as the other Summary tests do.
-        await evaluate(
-          `document.querySelectorAll('nerv-live-index-card nerv-panel').forEach((p) => (p.scrollTop = 0))`,
-        );
+        await evaluate(`document.querySelectorAll('nerv-live-index-card .li-body').forEach((p) => (p.scrollTop = 0))`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

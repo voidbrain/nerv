@@ -102,9 +102,68 @@ nerv-compare-view,
 nerv-terminals-panel {
   --bx-surface-sunken: var(--panel);
 }
-nerv-jobs-list,
-nerv-comms-panel {
+/*
+ * F-178-T08: a panel is Bricks' card in plain flow, with the look of NERV's panels: no line under its title, the space
+ * under that folded with the first text's. The Dashboard under Eva has its own (eva-dashboard.css). The parts of a
+ * panel that hold cards of their own have plain cards again: the first rule keeps what a card has where the theme starts.
+ */
+:root,
+html [data-bx-theme][data-bx-mode] {
+  --nerv-card-radius: var(--bx-card-radius);
+  --nerv-card-padding: var(--bx-card-padding);
+  --nerv-card-title: var(--bx-card-title);
+  --nerv-card-title-letter-spacing: var(--bx-card-title-letter-spacing);
+  --nerv-card-glow: var(--bx-card-glow);
+  --nerv-card-header-bg: var(--bx-card-header-bg);
+  --nerv-card-header-fg: var(--bx-card-header-fg);
+  --nerv-card-header-padding: var(--bx-card-header-padding);
+}
+.nerv-panel {
+  --bx-card-bg: var(--panel);
+  --bx-card-radius: 8px;
+  --bx-card-glow: none;
+  --bx-card-header-align: baseline;
+  --bx-card-header-bg: transparent;
+  --bx-card-header-fg: var(--muted);
+  --bx-card-header-gap: 12px;
+  --bx-card-header-line: none;
+  --bx-card-header-padding: 16px 16px 0;
+  --bx-card-padding: 0 16px 16px;
+  --bx-card-title: var(--title);
+  --bx-card-title-letter-spacing: 0.08em;
+  --bx-card-title-size: 13px;
+  --bx-card-title-weight: 600;
+  --bx-card-title-line-height: normal;
+  --bx-font-display: var(--font, system-ui, sans-serif);
+}
+/* What stands on the title line, unless it has a size of its own. */
+:where(.nerv-panel) [bx-card-meta] {
+  font-size: 10px;
+}
+.nerv-panel :is(.li-body, .cards, bx-surface) {
+  --bx-card-radius: var(--nerv-card-radius);
+  --bx-card-glow: var(--nerv-card-glow);
+  --bx-card-header-align: initial;
+  --bx-card-header-bg: var(--nerv-card-header-bg);
+  --bx-card-header-fg: var(--nerv-card-header-fg);
+  --bx-card-header-line: initial;
+  --bx-card-header-padding: var(--nerv-card-header-padding);
+  --bx-card-padding: var(--nerv-card-padding);
+  --bx-card-title: var(--nerv-card-title);
+  --bx-card-title-letter-spacing: var(--nerv-card-title-letter-spacing);
+  --bx-card-title-size: initial;
+  --bx-card-title-weight: initial;
+  --bx-card-title-line-height: initial;
+}
+:is(nerv-jobs-list, nerv-comms-panel) .nerv-panel :is(.cards, bx-surface) {
   --bx-card-bg: var(--panel2);
+}
+/* The Workshop's content is one part of its card: it takes the height left and scrolls to the frame's edge. */
+nerv-live-index-card.page .nerv-panel {
+  --bx-card-padding: 0;
+  & .li-body {
+    padding: 0 16px 16px;
+  }
 }
 nerv-job-page bx-stat {
   --bx-stat-bg: var(--panel);

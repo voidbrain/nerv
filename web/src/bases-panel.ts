@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   BxBadge,
+  BxCard,
   BxDisclosure,
   BxTabPanel,
   BxTabs,
@@ -15,7 +16,6 @@ import { sameValue } from '../../src/dashboard-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** Heartbeats arrive every few seconds: read the bases as often as the old page's feed. */
 const POLL_MS = 10_000;
@@ -30,10 +30,10 @@ const POLL_MS = 10_000;
  */
 @Component({
   selector: 'nerv-bases-panel',
-  imports: [Panel, BxBadge, BxDisclosure, BxTabs, BxTabPanel, BxTopologyMap, NgTemplateOutlet],
+  imports: [BxCard, BxBadge, BxDisclosure, BxTabs, BxTabPanel, BxTopologyMap, NgTemplateOutlet],
   template: `
-    <nerv-panel [heading]="w().title" headingId="dash-bases" id="bases">
-      <span panel-meta class="meta" data-testid="ba-sub">
+    <bx-card class="nerv-panel" flow [heading]="w().title" headingId="dash-bases" id="bases">
+      <span bx-card-meta class="meta" data-testid="ba-sub">
         {{ view().online }} · <span [class]="view().midori.tone">● {{ view().midori.text }}</span>
       </span>
       @if (failure()) {
@@ -71,7 +71,7 @@ const POLL_MS = 10_000;
           <p class="meta" data-testid="ba-chronicle">{{ w().chroniclePlanned }}</p>
         </ng-template>
       </bx-tabs>
-    </nerv-panel>
+    </bx-card>
     <ng-template #base let-b>
       <div class="base" [class.picked]="picked() === b.id" [attr.data-base]="b.id">
         <p class="head">

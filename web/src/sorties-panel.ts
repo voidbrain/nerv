@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { keyed, sameValue, toSortie, type FeedSortie, type SortieRow } from '../../src/dashboard-view.ts';
 import { elapsed, pilotsWords, thinkingBySortie } from '../../src/pilots-view.ts';
 import {
@@ -36,7 +37,6 @@ import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** How often who thinks now is read while a sortie is open. */
 const THINKING_MS = 3_000;
@@ -51,11 +51,11 @@ const THINKING_MS = 3_000;
  */
 @Component({
   selector: 'nerv-sorties-panel',
-  imports: [NgTemplateOutlet, Panel],
+  imports: [NgTemplateOutlet, BxCard],
   host: { '(document:keydown)': 'find($event)' },
   template: `
-    <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties" id="sorties">
-      <span panel-meta class="so-meta">{{ line() }}</span>
+    <bx-card class="nerv-panel" flow [heading]="t().sortiesTitle" headingId="dash-sorties" id="sorties">
+      <span bx-card-meta class="so-meta">{{ line() }}</span>
       <div class="so-filters" role="group" [attr.aria-label]="t().soFilter">
         @for (f of filters; track f) {
           <button type="button" class="so-btn" [attr.aria-pressed]="filter() === f" (click)="filter.set(f)">
@@ -121,7 +121,7 @@ const THINKING_MS = 3_000;
           {{ loadingOlder() ? t().soLoading : t().soOlder }}
         </button>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

@@ -228,25 +228,22 @@
 
   /* A panel under its filled title bar. */
   & .nerv-panel {
-    padding: 0 8px 8px;
-    border-radius: 0;
-    box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent) 7%, transparent);
+    --bx-card-radius: 0;
+    --bx-card-glow: inset 0 0 14px color-mix(in srgb, var(--accent) 7%, transparent);
+    --bx-card-header-align: center;
+    --bx-card-header-bg: var(--hdr-bg);
+    --bx-card-header-fg: var(--hdr-fg);
+    --bx-card-header-gap: 8px;
+    --bx-card-header-line: 1px solid var(--border);
+    --bx-card-header-padding: 5px 10px;
+    --bx-card-padding: 0 8px 8px;
+    --bx-card-title: var(--hdr-fg);
+    --bx-card-title-letter-spacing: 0.12em;
+    --bx-card-title-size: 10px;
+    --bx-card-title-weight: 700;
+    --bx-card-title-line-height: 1.4;
   }
-  & .panel-head {
-    align-items: center;
-    margin: 0 -8px 8px;
-    padding: 5px 10px;
-    border-bottom: 1px solid var(--border);
-    background: var(--hdr-bg);
-    color: var(--hdr-fg);
-  }
-  & .panel-head h2 {
-    color: var(--hdr-fg);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-  }
-  & .panel-head > [panel-meta]:not(button, bx-button, bx-icon-button, :empty, :has(button)) {
+  & .nerv-panel [bx-card-meta]:not(button, bx-button, bx-icon-button, :empty, :has(button)) {
     padding: 1px 6px;
     background: var(--panel2);
     color: var(--orange);
@@ -254,10 +251,10 @@
     letter-spacing: 0.04em;
   }
 
-  & .panel-head > [panel-meta]:has(button) {
+  & .nerv-panel [bx-card-meta]:has(button) {
     color: inherit;
   }
-  & .nerv-panel .panel-head button {
+  & .nerv-panel :is([bx-card-meta] button, button[bx-card-meta]) {
     min-height: 24px;
     padding: 2px 6px;
     border: 1px solid currentColor;
@@ -267,7 +264,7 @@
     font-weight: 400;
     letter-spacing: 0.04em;
   }
-  & .nerv-panel .panel-head button:is(:hover, :focus-visible) {
+  & .nerv-panel :is([bx-card-meta] button, button[bx-card-meta]):is(:hover, :focus-visible) {
     border-color: currentColor;
     outline-color: currentColor;
     color: inherit;
