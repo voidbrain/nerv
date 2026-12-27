@@ -321,9 +321,9 @@ export class DatabaseWindow {
     { id: 'query', label: this.t().dbQuery, controls: 'db-view' },
   ]);
   /** F-174-T82: NERV's own data has no switch at all; the base refuses it too. */
-  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.why());
+  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.locked());
   /** Why the base lets nobody write here. */
-  private readonly why = signal<ReadOnlyWhy | ''>('');
+  private readonly locked = signal<ReadOnlyWhy | ''>('');
   protected readonly writes = signal(false);
   /** What the base gave for the switch: for this database, this sign-in and this window. */
   protected readonly grant = signal('');
@@ -527,7 +527,7 @@ export class DatabaseWindow {
     if (!path) return;
     const got = await this.read<{ tables: DatabaseTable[]; why?: ReadOnlyWhy }>('databases/tables', { place, path });
     if (!got || place !== this.place() || path !== this.path()) return;
-    this.why.set(got.why ?? '');
+    this.locked.set(got.why ?? '');
     this.tables.set(got.tables);
   }
 
@@ -579,7 +579,7 @@ export class DatabaseWindow {
     } catch (e) {
       if (signal.aborted) return;
       const { dbCheckout, dbPhone } = this.t();
-      const why = { primary: dbCheckout, phone: dbPhone, own: '' }[this.why() || 'own'];
+      const why = { primary: dbCheckout, phone: dbPhone, own: '' }[this.locked() || 'own'];
       if (!(e instanceof RequestError && e.code === 'write')) this.said.set(this.problem(e));
       else if (!this.writable()) this.said.set(why || this.problem(e));
       else if (this.grant()) await this.plan(this.sql(), signal);
