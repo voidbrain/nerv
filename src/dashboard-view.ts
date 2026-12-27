@@ -19,6 +19,7 @@ export interface FeedSortie {
   patterns: string[];
   why: string;
   origin?: string;
+  spent?: number;
   reply?: string;
   question?: { text: string; expires: string };
 }
@@ -61,9 +62,32 @@ export interface SortieRow {
   waiting: number;
   /** The pattern of each action the MAGI voted on: green, orange or blue. */
   patterns: readonly string[];
-  /** F-130-T42: `telegram`, `brief` or `base:<id>`; and the last line of the reply. */
+  /** F-130-T42: `telegram`, `terminal`, `page`, `brief` or `base:<id>`; and the last line of the reply. */
   origin?: string;
+  /** B-405-T03: in dollars, when known. */
+  spent?: number;
   reply?: string;
+}
+
+/** F-130-T49: the sortie the flow and the plan show, and who picked it: the page itself, a request just sent, or the owner. */
+export interface SortiePick {
+  readonly id: string | null;
+  readonly by: 'page' | 'sent' | 'owner';
+}
+
+/**
+ * F-130-T49 (live.js poll; owner 2026-11-05: by default the dashboard shows the real state): with nothing picked, the
+ * sortie that runs, let go when it no longer does. After a request goes out (`before`: the sorties there were), its new
+ * sortie. What the owner picked stays; what he let go stays so until the next request.
+ */
+export function nextPick(pick: SortiePick, sorties: readonly SortieRow[], before?: ReadonlySet<string>): SortiePick {
+  if (before && !(pick.by === 'owner' && pick.id)) {
+    const sent = sorties.find((s) => !before.has(s.realId) && s.origin === 'page');
+    if (sent) return { id: sent.realId, by: 'sent' };
+  }
+  const active = sorties.filter((s) => s.status === 'active');
+  if (pick.by !== 'page' || active.some((s) => s.realId === pick.id)) return pick;
+  return { id: active[0]?.realId ?? null, by: 'page' };
 }
 
 export interface ApprovalRow {
@@ -115,6 +139,7 @@ export function toSortie(s: FeedSortie): SortieRow {
     waiting: s.waiting,
     patterns: s.patterns,
     ...(s.origin ? { origin: s.origin } : {}),
+    ...(s.spent ? { spent: s.spent } : {}),
     ...(s.reply ? { reply: s.reply } : {}),
   };
 }

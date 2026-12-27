@@ -2,6 +2,8 @@
  * F-130-T40: the model settings of the old dashboard on /full: how long the local model stays loaded (F-144-T07) and the
  * first reply cold and warm (F-144-T05). Plain TypeScript, no framework and no Node built-ins, so web/src/ imports it.
  */
+import { cloudCategoryAllowed, type CloudCategories } from './cloud-categories.ts';
+import type { DateLanguage } from './dates.ts';
 import type { FirstTokenMedian } from './first-token.ts';
 import type { LocalRoute } from './model.ts';
 
@@ -40,4 +42,32 @@ export function firstReplyRows(firstToken: unknown): FirstReplyRow[] {
       warmSamples: warm.samples,
     }),
   );
+}
+
+/** F-216-T18: the one cloud privacy switch shown in Models settings (`code`, denied by default). */
+const CODE_COPY: Record<DateLanguage, { label: string; description: string }> = {
+  en: {
+    label: 'Code',
+    description: "A job's changes and its step's goal go to the cloud provider, secrets hidden.",
+  },
+  it: {
+    label: 'Codice',
+    description: 'Le modifiche di un lavoro e lo scopo del passo vanno al fornitore cloud, con i segreti nascosti.',
+  },
+};
+
+export interface CloudCodeRow {
+  id: 'code';
+  label: string;
+  description: string;
+  allowed: boolean;
+}
+
+/** The `code` cloud privacy switch with its bilingual wording and current allow/deny state. */
+export function cloudCodeRow(categories: CloudCategories | undefined, lang: DateLanguage): CloudCodeRow {
+  return {
+    id: 'code',
+    ...CODE_COPY[lang],
+    allowed: cloudCategoryAllowed(categories, 'code'),
+  };
 }

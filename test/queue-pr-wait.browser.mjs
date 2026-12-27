@@ -115,8 +115,8 @@ for (const [language, words] of /** @type {const} */ ([
           // The Timeline's rows by queue: a queue's heading says its wait (the forecast runs this fixture on Queue 1
           // and the night, so Queue 2's row is not drawn; the River said its uncountable wait above).
           await evaluate(`${button('wg-view-timeline')}.click()`);
-          await until(`!!document.querySelector('[data-testid="tl-rows"]')`, 10000);
-          await evaluate(pick('[data-testid="tl-rows"]', 'queue'));
+          await until(`!!document.querySelector('[data-testid="tl-rows"] select')`, 10000);
+          await evaluate(pick('[data-testid="tl-rows"] select', 'queue'));
           await until(`${gantt}.includes(${JSON.stringify(words.counted)})`, 15000);
           // On the phone the page's sticky toolbar covers what is scrolled under it: axe reads the rows themselves.
           await evaluate(

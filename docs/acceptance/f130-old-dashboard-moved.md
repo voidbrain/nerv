@@ -14,13 +14,11 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 
 | What | Step |
 |---|---|
-| The page picks the running request by itself, and the one you just sent; on `/full` you click it | F-130-T49 |
-| Under Eva: the words of the LIVE line, Comms as one line each with portraits, a sortie's channel and cost | B-405-T03 |
 | The Mac menu's approvals entry, `nerv launch` and `nerv open dashboard` still open the old page; so does the app installed from it | F-130-T13, only after your yes |
 
 **Left out, for your yes** (F-130-T36): the Spear for everything at once, which only worked in the demo (one sortie at a time has it), and the Executor on an approval card, which was always "—" (the plan names it).
 
-**Yours to do**: try the new app on the phone, about 15 minutes ([F-130-T46](f130-t46-new-app-on-the-phone.md)); then say whether everything has moved (F-130-T36).
+**Yours to do**: look at the old and the new page side by side under Eva ([dark](../design/B-405-T03/old-new-dark-1440.png), [light](../design/B-405-T03/old-new-light-1440.png); B-405-T01 waits for it); try the new app on the phone, about 15 minutes ([F-130-T46](f130-t46-new-app-on-the-phone.md)); then say whether everything has moved (F-130-T36).
 
 ## Header and strip
 
@@ -28,7 +26,7 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 |---|---|---|
 | NERV, clock, date, theme, mode, colour (the base's own until you choose one), CRT | There | [picture](../design/F-130-T35/header.png), [CRT](../design/F-130/header-crt-dark.png) |
 | 特務機関, AGENCY, TACTICAL COMMAND // 中央作戦司令部, the line below it | There, under Eva | [picture](../design/F-130-T35/header.png) |
-| LIVE line: this base, the main base or none, recent sorties, time of the last read; that a read failed | Under Eva a line stands there with the connection, the links and the language. Its other words: step B-405-T03 | [picture](../design/F-130-T35/live-line.png) |
+| LIVE line: this base, the main base or none, recent sorties, time of the last read; that a read failed | There, under Eva, in the page's language, with the links and the language beside it (B-405-T03). A screen reader hears the connection, not every new time | [old and new](../design/B-405-T03/old-new-dark-1440.png) |
 | Build number, copied on a press | There | [picture](../design/F-130-T35/header.png) |
 | Spear of Longinus for everything | Dropped: hidden on the live page, it only worked in the demo. To be confirmed by the owner in F-130-T36. One sortie: see its plan | — |
 | Demo: Simulate model outage, Reset demo, the Dummy Plug banner | Dropped (owner, 2026-12-09: "drop demo", F-130-T27) | — |
@@ -52,8 +50,8 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 | Filters, search in all history, Load older sorties, status, number of actions, why; a second click lets a sortie go | There | [picture](../design/F-130-T35/sorties.png) |
 | The / key to the search, Esc to empty it | There | [picture](../design/F-130-T35/sorties.png) |
 | Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | There (F-130-T42). Comms and Lilith say when the search filters them | [picture](../design/F-130-T35/sorties.png) |
-| The running sortie is picked by itself, and so is the one of a request just sent | Step: F-130-T49. On the new page a click picks it | — |
-| Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known | — |
+| The running sortie is picked by itself, and so is the one of a request just sent | There (F-130-T49). One you picked is not taken away; the page neither jumps nor replays for its own pick | — |
+| Cost "$0.000" and "Aoba", the same on every row | Under Eva the row says the true channel, and the cost where NERV has one; today no tool records a cost, so none is shown (B-405-T03) | [old and new](../design/B-405-T03/old-new-dark-1440.png) |
 | Sephirot, the MAGI at its heart, times, the way a picked sortie took, played stage by stage | There (F-130-T07) | [picture](../design/F-130-T35/flow.png) |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There | [picture](../design/F-130-T35/plan.png) |
 | Spear this sortie, its question and what it did | There | [picture](../design/F-130-T35/plan.png) |
@@ -64,7 +62,7 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 
 | Old page | New page | Picture |
 |---|---|---|
-| Waiting requests with Cancel, delivered reminders with Done, the next reminders | There | [picture](../design/F-130-T35/coming-up.png) |
+| Waiting requests with Cancel (the old page also puts them on top of its sorties), delivered reminders with Done, the next reminders | There | [picture](../design/F-130-T35/coming-up.png) |
 | Edit and Cancel a reminder, "in 5 min", all-day and from–to, that there are more | There: on Home (F-130-T33) and on the full page, with the same parts (F-130-T39) | [picture](../design/F-130-T35/coming-up.png) |
 
 ## Comms
@@ -73,7 +71,9 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 |---|---|---|
 | Trace; All, This sortie and Chat only; ask Misato; New conversation; "queued, 2 ahead"; checklists in a reply | There | [picture](../design/F-130-T35/comms.png) |
 | Commands: /help, /status, /cards, /reminders, /why, /brief, /pilots, /bases, /spear, /log | There, from the same list of the service | [picture](../design/F-130-T35/commands.png) |
-| One line each with its small portrait, colour by kind, filters in the title bar | Step: B-405-T03, under Eva | — |
+| One line each with its small portrait, colour by kind, filters in the title bar | There, under Eva (B-405-T03) | [dark](../design/B-405-T03/old-new-dark-1440.png), [light](../design/B-405-T03/old-new-light-1440.png), [390 px](../design/B-405-T03/old-new-dark-390.png) |
+
+Only on the new page: the older messages of every conversation, page by page, in Comms, on Home and in the chat (F-250-T03).
 
 ## Debrief, Health, Settings
 

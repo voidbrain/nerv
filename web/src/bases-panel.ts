@@ -148,6 +148,8 @@ export class BasesPanel {
   private readonly theme = inject(ThemeService);
   protected readonly tab = signal<string>('bases');
   private readonly body = signal<unknown>(null, { equal: sameValue });
+  /** B-405-T03: the list as last read, for the LIVE line. */
+  readonly list = this.body.asReadonly();
   private readonly now = signal(Date.now());
   private readonly heard = new Map<string, string>();
   protected readonly packets = signal<readonly TopologyPacket[]>([]);

@@ -1,3 +1,5 @@
+import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
@@ -15,7 +17,7 @@ import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
-import { watchQuiet, type WatchWork } from './watch.ts';
+import { watchQuiet } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -60,6 +62,7 @@ import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsV
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import { ModelCallStops } from './model-call-stops.ts';
 import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
@@ -151,7 +154,7 @@ import {
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
-import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
+import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
 import type { LiveIndexRunwayView } from './workshop-runway.ts';
@@ -253,6 +256,7 @@ import { LaneStarter } from './lane-starter.ts';
 import { Lanes, type LaneStart } from './lanes.ts';
 import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
+import { olderMessages, stillSeen } from './conversation-reads.ts';
 /** B-586-T04: growing pauses before trying the tools process again after a failed start (5 retries, then give up). */
 const TOOLS_RETRY_PAUSES_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
 
@@ -286,6 +290,8 @@ export class Runtime implements StoreApi {
       freeGB?: () => number;
       /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
       modelsApi?: string;
+      /** F-216-T18 (tests only): the brain sends cloud completions to this address instead of Anthropic. */
+      cloudApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
       /** B-586-T04 (tests only): stand-in tools process, short retry pauses and log sink. */
@@ -317,12 +323,7 @@ export class Runtime implements StoreApi {
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(
-      brainEntry,
-      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
-      'brain',
-      1500,
-    );
+    this.brain = new ProcessClient(brainEntry, brainArgs(home, test), 'brain', 1500);
     if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
@@ -344,6 +345,7 @@ export class Runtime implements StoreApi {
     }
   }
   private readonly thinkingNow = new ThinkingRegistry();
+  private readonly callStops = new ModelCallStops(async (id) => (await this.sortie(id))?.status === 'revoked');
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
   async thinking(): Promise<ThinkingEntry[]> {
     return this.thinkingNow.snapshot();
@@ -366,17 +368,19 @@ export class Runtime implements StoreApi {
     onUsage?: (observation: UsageObservation | null) => void,
     model?: ModelCall,
   ): Promise<unknown> {
-    return callModelWithUsage({
-      home: this.home,
-      nervous: this.nervous,
-      brain: this.brain,
-      method,
-      params,
-      timeoutMs,
-      onPromptMetrics: (m) => this.recordPromptSample(m),
-      ...(onUsage ? { onUsage } : {}),
-      ...(model ? { model } : {}),
-    });
+    return this.callStops.run(params.sortieId, model, (followed) =>
+      callModelWithUsage({
+        home: this.home,
+        nervous: this.nervous,
+        brain: this.brain,
+        method,
+        params,
+        timeoutMs,
+        onPromptMetrics: (m) => this.recordPromptSample(m),
+        ...(onUsage ? { onUsage } : {}),
+        ...(followed ? { model: followed } : {}),
+      }),
+    );
   }
   async modelUsage(before?: number, limit?: number) {
     return (await this.nervous.call('usage.page', {
@@ -592,12 +596,17 @@ export class Runtime implements StoreApi {
       gateCallTimeoutMs('browser.click'),
     )) as RetriedSortie | null;
   }
-  /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
-  async spear(id: string, reason: string) {
+  /**
+   * Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it, end its model call;
+   * executed effects are reported. `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses
+   * trust (F-011-T18).
+   */
+  async spear(id: string, reason: string, takenBack = false) {
     if (!(await this.sortie(id))) return null;
     const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
+    this.callStops.stop(id);
     if (result.remotePending) this.peersController.triggerCancelRemote();
-    if (result.ended) return result;
+    if (result.ended || takenBack) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {
@@ -912,35 +921,19 @@ export class Runtime implements StoreApi {
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
-  chat(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      quoted?: boolean;
-      about?: string;
-    },
-  ): Promise<ChatReply> {
+  chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
   }
   handsFree(message: string, conversation?: string): boolean {
     return this.chatController.handsFree(message, conversation);
   }
-  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
-  async chatHistory(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]> {
-    const turns = (await this.nervous.call('misato.context', { conversation })) as {
-      request: string;
-      reply?: string;
-      source?: string;
-    }[];
-    return turns.map(({ request, reply, source }) => ({
-      request,
-      ...(reply ? { reply } : {}),
-      ...(source ? { sortieId: source } : {}),
-    }));
+  /** F-250-T01: what Misato still sees of a conversation, its words only. */
+  chatHistory(conversation: string) {
+    return stillSeen(this.nervous, conversation);
+  }
+  /** F-250-T03: a page of what was said with her, before `before`. */
+  chatOlder(conversation: string, before?: number) {
+    return olderMessages(this, conversation, before);
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
@@ -985,7 +978,8 @@ export class Runtime implements StoreApi {
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       spear: (id, reason) => this.spear(id, reason),
-      chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
+      chatOnce: (message, conversation, about, stop) =>
+        this.chatController.chatOnce(message, conversation, about, stop),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
       resumePrinter: (sortieId) =>
         this.approvalsController.resumePrinter(sortieId, async (base) =>
@@ -999,21 +993,7 @@ export class Runtime implements StoreApi {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      said?: string[];
-      asked?: string;
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
   }
@@ -1301,9 +1281,9 @@ export class Runtime implements StoreApi {
       );
     return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
   }
-  /** F-164-T26: the Now pins, area positions and area order as the coordinator's origin has them now. */
-  async liveIndexPositions(): Promise<PositionsView> {
-    return showPositionsFromOrigin({ checkout: this.solutionCheckout() });
+  /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
+  async liveIndexPositions() {
+    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
     return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
@@ -2112,7 +2092,7 @@ export class Runtime implements StoreApi {
       const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
       return stepGoal(job.repoPath, run?.stepId);
     };
-    return explainChange({ job, goal, ask: this.ask.bind(this) }, input, this.changeExplanations);
+    return explainChange({ job, goal, ...this.routesController.explainModel() }, input, this.changeExplanations);
   }
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);

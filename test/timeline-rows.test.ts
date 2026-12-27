@@ -2,9 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { overNumberText } from '../src/batch-river.ts';
-import { forecast, type ForecastSettings } from '../src/forecast.ts';
+import { forecast, macroAreaForecast, sortAreaGroups, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { localInstant, readTimelineRows, timelineBars, type TimelineRows } from '../src/timeline-rows.ts';
+import {
+  localInstant,
+  readTimelineOrder,
+  readTimelineRows,
+  timelineBars,
+  type TimelineOrder,
+  type TimelineRows,
+} from '../src/timeline-rows.ts';
 import { areaTokens } from '../src/workshop-cards.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -63,14 +70,19 @@ const words = {
   atLeast: 'at least',
   toVerify: '{n} to verify',
   closed: 'closed',
+  closedAreas: 'Closed',
   critical: 'critical path',
 };
 const bars = (
   nodes: WorkGraphNode[],
   rows: TimelineRows,
   settings: ForecastSettings = { queues: 2, hoursPerDay: 24 },
+  order: TimelineOrder = 'solution',
+  running: string[] = [],
 ) =>
   timelineBars({
+    order,
+    running: new Set(running.map((id) => 'alpha:' + id)),
     forecast: forecast(nodes, settings, speed, now),
     nodes,
     rows,
@@ -124,7 +136,7 @@ test('an area waiting for verification shows it in words and starts at its first
   assert.equal(area[0]!.groupLabel, 'Core work · 2 to verify');
 });
 
-test('closed areas follow the open ones, in the order they closed (F-170-T11)', () => {
+test('closed areas share one muted row, Closed, after the open ones, in the order they closed (F-170-T37)', () => {
   const done = (id: string, area: string, closedOn: string) =>
     node(id, { state: 'done', status: 'closed', area, areas: [area], closedOn, implementedOn: closedOn });
   const nodes = [
@@ -134,17 +146,89 @@ test('closed areas follow the open ones, in the order they closed (F-170-T11)', 
     done('F-003-T02', 'early', '2029-12-03'),
     done('F-004-T01', 'core', '2029-12-02'),
   ];
-  const area = bars(nodes, 'area');
+  for (const order of ['solution', 'starts', 'closes'] as const) {
+    const area = bars(nodes, 'area', undefined, order);
+    assert.deepEqual(
+      area.map((b) => [b.group, b.groupLabel, b.short, b.start, b.end]),
+      [
+        ['core', 'Core work', 'F-001-T01', '2030-01-07T09:00', '2030-01-07T11:00'],
+        ['closed', 'Closed', 'early', '2029-12-01', '2029-12-03'],
+        ['closed', 'Closed', 'later', '2029-12-20', '2029-12-20'],
+      ],
+      order,
+    );
+    assert.deepEqual([area[1]!.tone, area[1]!.colorToken], ['neutral', '--muted'], 'never the look of running work');
+    assert.equal(area[1]!.detail, 'early · closed 2029-12-03');
+  }
+});
+
+test('the rows go by what starts next or closes next, Pinned first (F-170-T37)', () => {
+  const in_ = (area: string, areaRank: number) => ({ area, areas: [area], areaRank });
+  // One queue: the steps run in placement order; "long" starts first and closes last.
+  const nodes = [
+    node('F-001-T01', { placement: 1, ...in_('long', 4), agentHours: 1 }),
+    node('F-001-T02', { placement: 2, ...in_('quick', 3), agentHours: 1 }),
+    node('F-001-T03', { placement: 3, ...in_('mid', 2), agentHours: 1 }),
+    node('F-001-T04', { placement: 4, ...in_('long', 4), agentHours: 1 }),
+    node('F-001-T05', { placement: 5, ...in_('pins', 1), agentHours: 1, pinned: true }),
+    node('F-001-T06', { placement: 6, ...in_('last', 1), agentHours: 1 }),
+  ];
+  const one = { queues: 1, hoursPerDay: 24 };
+  const groups = (order: TimelineOrder, running: string[] = []) => [
+    ...new Set(bars(nodes, 'area', one, order, running).map((b) => b.group)),
+  ];
+  assert.deepEqual(groups('solution'), ['now', 'last', 'mid', 'quick', 'long']);
+  assert.deepEqual(groups('starts'), ['now', 'long', 'quick', 'mid', 'last']);
+  assert.deepEqual(groups('closes'), ['now', 'quick', 'mid', 'long', 'last']);
   assert.deepEqual(
-    area.map((b) => [b.group, b.start, b.end]),
-    [
-      ['core', '2030-01-07T09:00', '2030-01-07T11:00'],
-      ['early', '2029-12-01', '2029-12-03'],
-      ['later', '2029-12-20', '2029-12-20'],
-    ],
+    groups('starts', ['F-001-T06']),
+    ['now', 'last', 'long', 'quick', 'mid'],
+    'running now starts first',
   );
-  assert.equal(area[1]!.groupLabel, 'early · closed');
-  assert.equal(area[1]!.tone, 'ok');
+
+  // Inside a row, and for the rows by step and by queue, the same choice.
+  const steps = (rows: TimelineRows, order: TimelineOrder, settings: ForecastSettings, running: string[] = []) =>
+    bars(nodes, rows, settings, order, running).map((b) => `${b.group} ${b.short.slice(-3)}`);
+  assert.deepEqual(steps('step', 'starts', one, ['F-001-T03']).slice(0, 3), ['steps T03', 'steps T01', 'steps T02']);
+  const two = [
+    node('F-002-T01', { placement: 1, agentHours: 8 }),
+    node('F-002-T02', { placement: 2, agentHours: 1 }),
+    node('F-002-T03', { placement: 3, ownerKind: 'check', ownerHours: 0.25, agentHours: 0, lane: 'owner' }),
+  ];
+  const queues = (order: TimelineOrder) =>
+    bars(two, 'queue', { queues: 2, hoursPerDay: 24 }, order).map((b) => b.groupLabel);
+  assert.deepEqual(queues('solution'), ['You', 'Q-01', 'Q-02']);
+  assert.deepEqual(queues('starts'), ['Q-01', 'Q-02', 'You']);
+  assert.deepEqual(queues('closes'), ['Q-02', 'Q-01', 'You']);
+  assert.deepEqual([undefined, 'closes', 'x'].map(readTimelineOrder), ['solution', 'closes', 'solution']);
+});
+
+test("what closes next is the Summary's order too: both go by the date the bar ends (F-170-T37)", () => {
+  // The same median end, another high end: the bar is drawn to the high one.
+  const day = 86_400_000;
+  const area = (id: string, end: number, endHigh: number) => ({
+    ref: 'alpha:' + id,
+    repo: 'alpha',
+    title: id,
+    done: 0,
+    implemented: 0,
+    total: 1,
+    percent: 0,
+    hoursLeft: 1,
+    start: now,
+    end,
+    endHigh,
+    atLeast: false,
+    owner: false,
+  });
+  const groups = macroAreaForecast(
+    [area('wide', now + day, now + 9 * day), area('sure', now + 2 * day, now + 3 * day)],
+    () => 'm',
+  );
+  assert.deepEqual(
+    sortAreaGroups(groups, 'end', false)[0]!.areas.map((a) => a.title),
+    ['sure', 'wide'],
+  );
 });
 
 test('bars start at their instant: a queue when it frees, your session at 19:00, a night run at 23:00 (F-170-T12)', () => {
@@ -176,7 +260,7 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
   assert.equal(night[0]!.start, '2030-01-07T23:00', 'the night run');
 });
 
-test('a bar, open or closed, takes the colour its area has on the cards (F-170-T36)', () => {
+test('an open bar takes the colour its area has on the cards (F-170-T36), a closed area is muted (F-170-T37)', () => {
   const nodes = [
     node('F-001-T01', { placement: 1 }),
     node('F-001-T02', { placement: 2, area: 'docs', areas: ['docs'], areaRank: 2 }),
@@ -193,8 +277,9 @@ test('a bar, open or closed, takes the colour its area has on the cards (F-170-T
   const cards = areaTokens(nodes);
   assert.equal(cards.get('docs'), '--eva01');
   for (const rows of ['step', 'queue', 'area'] as const)
-    for (const b of bars(nodes, rows)) assert.equal(b.colorToken, cards.get(b.colorKey!), `${rows}: ${b.id}`);
-  assert.ok(bars(nodes, 'area').some((b) => b.id === 'closed:later' && b.colorToken === '--orange'));
+    for (const b of bars(nodes, rows).filter((b) => b.group !== 'closed'))
+      assert.equal(b.colorToken, cards.get(b.colorKey!), `${rows}: ${b.id}`);
+  assert.equal(bars(nodes, 'area').find((b) => b.id === 'closed:later')!.colorToken, '--muted');
 });
 
 test('the rows choice reads back, areas by default', () => {
@@ -224,6 +309,8 @@ test('B-612-T04: held steps show on their queue row and detail with the River wo
       forecast: f,
       nodes,
       rows,
+      order: 'solution',
+      running: new Set(),
       areaTokens: areaTokens(nodes),
       words,
       areaTitle: (_repo, area) => area,

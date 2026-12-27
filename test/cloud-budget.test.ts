@@ -72,12 +72,44 @@ test('the month starts on the first day at 00:00 UTC, so a new month resets the 
   call('2026-12-01T12:00:00.000Z', { outcome: 'error', inputTokens: null }); // no usage report: not billed
   assert.deepEqual(usage.cloudSpend('2026-12-01T00:00:00.000Z'), { USD: 2 }, 'November is not counted in December');
   assert.deepEqual(usage.cloudSpend('2026-11-01T00:00:00.000Z'), { USD: 4 });
+  // F-216-T18 review: a sent cloud call that was stopped/timed out is recorded as an estimate and counts toward spend.
+  call('2026-12-01T13:00:00.000Z', {
+    outcome: 'error',
+    returnedModel: null,
+    inputTokens: 500_000,
+    outputTokens: 4096,
+    estimated: true,
+  });
+  const afterEstimate = usage.cloudSpend('2026-12-01T00:00:00.000Z');
+  assert.ok(afterEstimate && Math.abs((afterEstimate.USD ?? 0) - (2 + 1 + (4096 * 10) / 1_000_000)) < 1e-12);
   call('2026-12-02T10:00:00.000Z', { returnedModel: 'unpriced' });
   assert.equal(
     usage.cloudSpend('2026-12-01T00:00:00.000Z'),
     null,
     'a finished cloud call without a cost makes the spend unknown',
   );
+  // An estimated cloud call without a matching price snapshot also makes spend unknown (fails closed).
+  const db2 = new DatabaseSync(':memory:');
+  const usage2 = new UsageStore(db2);
+  const unpricedId = usage2.begin('model.complete');
+  db2.prepare('UPDATE model_usage SET started=? WHERE id=?').run('2026-12-01T14:00:00.000Z', unpricedId);
+  usage2.finish(
+    unpricedId,
+    {
+      route: 'cloud',
+      requestedModel: 'unpriced-model',
+      returnedModel: null,
+      inputTokens: 100,
+      outputTokens: 4096,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      durationMs: 50,
+      outcome: 'error',
+      estimated: true,
+    },
+    prices,
+  );
+  assert.equal(usage2.cloudSpend('2026-12-01T00:00:00.000Z'), null);
 });
 test('the limit, the rate and turning the cloud on: limit unset is refused at enable time; invalid values refused', () => {
   assert.throws(() => planModels({}, { cloud: { enabled: true } }), /monthly limit/);

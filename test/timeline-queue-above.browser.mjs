@@ -98,7 +98,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(overLine.includes(`Q-03: ${w.job}`), overLine);
 
           // In Batches, each held queue has its own row with the River's words, and Q-01 takes only the unheld step.
-          await evaluate(pick('[data-testid="tl-rows"]', 'queue'));
+          await evaluate(pick('[data-testid="tl-rows"] select', 'queue'));
           await until(
             `!!${q(`${gantt} [data-gantt-group="q2"]`)} && !!${q(`${gantt} [data-gantt-group="q3"]`)}`,
             10000,

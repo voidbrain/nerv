@@ -31,6 +31,7 @@ export const MACOS_NODE_TESTS = [
   'test/terminal-host-job.test.ts',
   'test/terminal-host.test.ts',
   'test/terminal-stop-paths.test.ts',
+  'test/terminal-unguarded.test.ts',
   'test/update-doctor-slow.test.ts',
   'test/update-foreground-runtime.test.ts',
   'test/update-progress.test.ts',

@@ -5,7 +5,8 @@ import { explainSortie, type WhyRecord } from './why.ts';
 import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
 import { type SortieEvent } from './events.ts';
 import { traceSpans, type TraceJob, type TraceSpan } from './run-trace.ts';
-import type { ActionDetail, SortieOrigin, SortieSummary } from './ledger.ts';
+import type { ActionDetail, SortieSummary } from './ledger.ts';
+import { sortieOrigin } from './sortie-origin.ts';
 
 export interface LedgerQueryHost {
   readonly db: DatabaseSync;
@@ -58,6 +59,7 @@ export class LedgerQueries {
     status: string;
     created: string;
     closed: string | null;
+    spent: number;
   }): SortieSummary {
     const actions = this.host.db
       .prepare('SELECT id,tool,ballot FROM actions WHERE sortie_id=? ORDER BY created, rowid')
@@ -77,10 +79,12 @@ export class LedgerQueries {
       .get(r.id, r.id) as { payload: string } | undefined;
     const question =
       r.status === 'open' && q ? (JSON.parse(q.payload) as { text: string; expires: string }) : undefined;
-    const origin = this.origin(r.id, r.source);
+    const origin = sortieOrigin(this.host.db, r.id, r.source);
     const reply = this.lastReplyLine(r.id);
+    const { spent, ...row } = r;
     return {
-      ...r,
+      ...row,
+      ...(spent > 0 ? { spent } : {}),
       ...(origin ? { origin } : {}),
       ...(reply ? { reply } : {}),
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
@@ -93,19 +97,6 @@ export class LedgerQueries {
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
-  }
-  /** F-130-T42: Telegram, the brief or another base, from the first request; the conversation's own id is left out. */
-  private origin(id: string, source: string): SortieOrigin | undefined {
-    if (source === 'hyuga') return 'brief';
-    const asked = this.host.db
-      .prepare(
-        "SELECT json_extract(payload,'$.conversation') AS conversation FROM events WHERE sortie_id=? AND kind='misato.request' ORDER BY sequence LIMIT 1",
-      )
-      .get(id) as { conversation: unknown } | undefined;
-    const conversation = String(asked?.conversation ?? '');
-    if (conversation.startsWith('telegram:')) return 'telegram';
-    if (conversation.startsWith('kaji:')) return `base:${conversation.slice(5).split('-').slice(0, 2).join('-')}`;
-    return undefined;
   }
   private lastReplyLine(id: string): string | undefined {
     const said = this.host.db
@@ -229,7 +220,7 @@ export class LedgerQueries {
     const like = q ? '%' + q.trim().replace(/[\\%_]/g, (c) => '\\' + c) + '%' : undefined;
     const rows = this.host.db
       .prepare(
-        `SELECT id,source,title,trust,status,created,closed FROM sorties ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created DESC LIMIT ?`,
+        `SELECT id,source,title,trust,status,created,closed,spent FROM sorties ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created DESC LIMIT ?`,
       )
       .all(...(before ? [before] : []), ...(like ? [like] : []), limit) as Parameters<LedgerQueries['summarize']>[0][];
     return rows.map((r) => this.summarize(r));
@@ -242,7 +233,7 @@ export class LedgerQueries {
     | undefined {
     if (typeof id !== 'string' || !id || id.length > 100) throw new Error('Invalid sortie.');
     const row = this.host.db
-      .prepare('SELECT id,source,title,trust,status,created,closed FROM sorties WHERE id=?')
+      .prepare('SELECT id,source,title,trust,status,created,closed,spent FROM sorties WHERE id=?')
       .get(id) as Parameters<LedgerQueries['summarize']>[0] | undefined;
     if (!row) return undefined;
     const actions = this.host.db

@@ -102,6 +102,7 @@ const columns: { table: string; column: string; drop?: string }[] = [
   { table: 'episodes', column: 'forgotten' },
   { table: 'events', column: 'v' },
   { table: 'push_subscriptions', column: 'device_id' },
+  { table: 'terminal_open', column: 'unguarded' },
 ];
 for (const { table, column, drop } of columns) {
   test(`B-444-T12: another process cannot add ${table}.${column} between the look and the ALTER while the Store opens`, () => {

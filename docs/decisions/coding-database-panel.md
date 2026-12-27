@@ -44,8 +44,8 @@ and the diagram (F-174-T19).
 
 **Writes** (F-174-T82: `src/database-write.ts`, `web/src/database-write-card.ts`), for any database but NERV's own and
 copies of them, where a rename or a DROP would open what is closed (`isOwn`, asked again inside the write's transaction),
-and but those of a main checkout, decided by the innermost project around the file's real path. Only the dashboard on
-this Mac writes; a paired phone reads. The window says which of these it is:
+and but those of a main checkout or of the folder NERV runs from, decided by the innermost project around the file's
+real path. Only the dashboard on this Mac writes; a paired phone reads. The window says which of these it is:
 
 - "Allow writes" is off in each new window. The base gives the switch to one sign-in for one database, keeps it in memory,
   and ends it when the window closes or shows another database, when the sign-in ends, after 30 minutes without use, and

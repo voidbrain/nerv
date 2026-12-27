@@ -3,6 +3,8 @@ import { OFFER_NAME } from './mcp.ts';
 import { ownerUseSchemas } from './rpc-schemas-owner.ts';
 import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
+import { terminalSchemas } from './rpc-schemas-terminals.ts';
+import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -25,6 +27,9 @@ const answerShape = (properties: Record<string, unknown>) => ({
   required: Object.keys(properties),
   properties,
   additionalProperties: false,
+});
+const inConversation = answerShape({
+  conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 },
 });
 const inboxAnswer = {
   anyOf: [
@@ -109,26 +114,8 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
-/** F-090-T14: local model slots held by running coding jobs, per model name. */
-const codingLeases = {
-  type: 'object',
-  maxProperties: 50,
-  propertyNames: { maxLength: 200 },
-  additionalProperties: { type: 'integer', minimum: 0, maximum: 100 },
-};
-/** F-156: the month's estimated cloud spend by currency, passed to each model call; null when it cannot be estimated. */
-const cloudSpend = {
-  anyOf: [
-    { type: 'null' },
-    {
-      type: 'object',
-      maxProperties: 10,
-      propertyNames: { pattern: '^[A-Z]{3}$' },
-      additionalProperties: { type: 'number', minimum: 0 },
-    },
-  ],
-};
 export const methodSchemas = {
+  ...terminalSchemas,
   'coding.modelLeases': { type: 'object', additionalProperties: false },
   'coding.list': { type: 'object', additionalProperties: false },
   'lanes.next': { type: 'object', additionalProperties: false },
@@ -302,6 +289,7 @@ export const methodSchemas = {
               cacheWriteTokens: { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               durationMs: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               outcome: { enum: ['success', 'refused', 'error'] },
+              estimated: { enum: [true] },
             },
             additionalProperties: false,
           },
@@ -620,20 +608,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'model.complete': {
-    type: 'object',
-    required: ['prompt', 'privacy'],
-    properties: {
-      cloudSpend,
-      codingLeases,
-      prompt: { type: 'string', minLength: 1, maxLength: 16000 },
-      system: { type: 'string', maxLength: 8000 },
-      privacy: { enum: ['local-only', 'any'] },
-      route: { enum: ['local', 'cloud'] },
-      think: { enum: [false] },
-    },
-    additionalProperties: false,
-  },
+  'model.complete': modelComplete,
   'sorties.list': {
     type: 'object',
     properties: {
@@ -1105,12 +1080,7 @@ export const methodSchemas = {
     properties: { text: { type: 'string', minLength: 1, maxLength: 8000 } },
     additionalProperties: false,
   },
-  'misato.question': {
-    type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
-    additionalProperties: false,
-  },
+  'misato.question': inConversation,
   'misato.ask': {
     type: 'object',
     required: ['sortieId', 'text', 'conversation'],
@@ -1140,10 +1110,10 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'misato.context': {
+  'misato.context': inConversation,
+  'misato.older': {
     type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
+    properties: { before: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
     additionalProperties: false,
   },
   'misato.said': {
@@ -1274,120 +1244,8 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
-  'terminal.opened': {
-    type: 'object',
-    required: ['folder', 'label', 'device'],
-    properties: {
-      folder: { type: 'string', minLength: 1, maxLength: 1000 },
-      label: { type: 'string', minLength: 1, maxLength: 200 },
-      device: { type: 'string', minLength: 1, maxLength: 100 },
-    },
-    additionalProperties: false,
-  },
-  'terminal.closed': {
-    type: 'object',
-    required: ['id', 'sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
-    properties: {
-      id: { type: 'string', minLength: 36, maxLength: 36 },
-      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
-      folder: { type: 'string', minLength: 1, maxLength: 1000 },
-      device: { type: 'string', minLength: 1, maxLength: 100 },
-      started: { type: 'string', minLength: 20, maxLength: 30 },
-      ended: { type: 'string', minLength: 20, maxLength: 30 },
-      exitCode: { type: ['integer', 'null'] },
-      bytesIn: { type: ['integer', 'null'], minimum: 0 },
-      bytesOut: { type: ['integer', 'null'], minimum: 0 },
-      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
-    },
-    additionalProperties: false,
-  },
   ...ownerUseSchemas,
   ...gitSchemas,
-  // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
-  'terminal.unknown': {
-    type: 'object',
-    required: ['id', 'seenAt'],
-    properties: {
-      id: { type: 'string', minLength: 1, maxLength: 100 },
-      seenAt: { type: 'string', minLength: 20, maxLength: 30 },
-    },
-    additionalProperties: false,
-  },
-  'terminal.openList': { type: 'object', properties: {}, additionalProperties: false },
-  'terminal.openSave': {
-    type: 'object',
-    required: ['id', 'sortieId', 'folder', 'device', 'started', 'mains', 'label'],
-    properties: {
-      id: { type: 'string', minLength: 36, maxLength: 36 },
-      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
-      folder: { type: 'string', minLength: 1, maxLength: 1000 },
-      device: { type: 'string', minLength: 1, maxLength: 100 },
-      started: { type: 'string', minLength: 20, maxLength: 30 },
-      mains: { type: 'object', maxProperties: 200, additionalProperties: { type: 'string', maxLength: 100 } },
-      label: { type: 'string', minLength: 1, maxLength: 300 },
-    },
-    additionalProperties: false,
-  },
-  'terminal.openForget': {
-    type: 'object',
-    required: ['id'],
-    properties: { id: { type: 'string', minLength: 36, maxLength: 36 } },
-    additionalProperties: false,
-  },
-  // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path; the page's list was checked before (src/terminal-layout.ts).
-  'terminal.layout': {
-    type: 'object',
-    required: ['device'],
-    properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
-    additionalProperties: false,
-  },
-  'terminal.forgetUnpaired': {
-    type: 'object',
-    required: ['paired'],
-    properties: { paired: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 } } },
-    additionalProperties: false,
-  },
-  'terminal.saveLayout': {
-    type: 'object',
-    required: ['device', 'windows'],
-    properties: {
-      device: { type: 'string', minLength: 1, maxLength: 100 },
-      windows: {
-        type: 'array',
-        maxItems: 48,
-        items: {
-          type: 'object',
-          required: ['id', 'folder', 'x', 'y', 'width', 'height'],
-          properties: {
-            id: { type: 'string', minLength: 36, maxLength: 36 },
-            folder: { type: 'string', minLength: 1, maxLength: 200 },
-            agent: { type: 'string', minLength: 1, maxLength: 20 },
-            conversation: { type: 'string', minLength: 1, maxLength: 100 },
-            host: { type: 'string', minLength: 1, maxLength: 100 },
-            show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
-            path: { type: 'string', minLength: 1, maxLength: 4096 },
-            within: { type: 'string', minLength: 1, maxLength: 4096 },
-            state: { type: 'string', enum: ['minimized', 'maximized'] },
-            x: { type: 'number', minimum: 0, maximum: 1 },
-            y: { type: 'number', minimum: 0, maximum: 1 },
-            width: { type: 'number', minimum: 0, maximum: 1 },
-            height: { type: 'number', minimum: 0, maximum: 1 },
-          },
-          additionalProperties: false,
-        },
-      },
-    },
-    additionalProperties: false,
-  },
-  // F-174-T12: one of the launch buttons' fixed commands (src/terminal-agents.ts).
-  'terminal.usedCommands': { type: 'object', properties: {}, additionalProperties: false },
-  'terminal.useCommand': {
-    type: 'object',
-    required: ['line'],
-    properties: { line: { type: 'string', minLength: 1, maxLength: 200 } },
-    additionalProperties: false,
-  },
   // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
   'printer.pause': {
     type: 'object',

@@ -14,22 +14,8 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 /** Each page: its address, its look, what says it is drawn, its scrolling part ('' = its own test covers it), its last part. */
 const PAGES = /** @type {const} */ ([
   ['Home', '/', 'light', `[data-inbox-id]`, 'nerv-home .side', 'nerv-home nerv-inbox bx-card'],
-  [
-    'Dashboard',
-    '/full',
-    'light',
-    'nerv-dashboard .moving li',
-    'nerv-dashboard .board',
-    '.moving-here .moving li:last-child',
-  ],
-  [
-    'Dashboard, Eva',
-    '/full',
-    'eva',
-    'nerv-dashboard .moving li',
-    '.board > .col-right',
-    '.moving-here .moving li:last-child',
-  ],
+  ['Dashboard', '/full', 'light', 'nerv-eva-cages-panel', 'nerv-dashboard .board', 'nerv-eva-cages-panel'],
+  ['Dashboard, Eva', '/full', 'eva', 'nerv-eva-cages-panel', '.board > .col-right', 'nerv-eva-cages-panel'],
   ['Workshop', '/workshop', 'light', 'nerv-work-graph .wg-node[data-node-id]', '', ''],
   [
     'Coding',

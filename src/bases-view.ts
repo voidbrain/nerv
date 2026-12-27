@@ -187,17 +187,32 @@ function telegram(b: Entry, all: Entry[], language: BasesLanguage, when: When): 
   ];
 }
 
+/** The entries of GET /api/bases; anything malformed is left out. */
+export function basesOf(body: unknown): Entry[] {
+  return (Array.isArray(body) ? body : []).filter(
+    (b): b is Entry => !!b && typeof b === 'object' && typeof (b as Entry).baseId === 'string',
+  );
+}
+
+function toneOf(b: Entry): BaseTone {
+  if (b.status === 'revoked' || !b.online) return 'muted';
+  return (b.health as { state?: string } | null | undefined)?.state === 'degraded' ? 'warn' : 'ok';
+}
+
+/** Online, degraded or offline, in words. */
+export function baseState(b: Entry, language: BasesLanguage): string {
+  return WORDS[language].states[toneOf(b)];
+}
+
 /** GET /api/bases as the header line, the enrolled bases' rows and the revoked ones folded away. */
 export function basesView(body: unknown, language: BasesLanguage, when: When) {
   const w = WORDS[language];
-  const all = (Array.isArray(body) ? body : []).filter(
-    (b): b is Entry => !!b && typeof b === 'object' && typeof (b as Entry).baseId === 'string',
-  );
+  const all = basesOf(body);
   const enrolled = all.filter((b) => b.status !== 'revoked');
   const revoked = all.filter((b) => b.status === 'revoked');
   const row = (b: Entry): BaseRow => {
     const health = b.health as { state?: string; reasons?: unknown[] } | null | undefined;
-    const tone: BaseTone = b.status === 'revoked' || !b.online ? 'muted' : health?.state === 'degraded' ? 'warn' : 'ok';
+    const tone = toneOf(b);
     return {
       id: str(b.baseId),
       title: `${str(b.baseId)} · ${str(b.name)}`,

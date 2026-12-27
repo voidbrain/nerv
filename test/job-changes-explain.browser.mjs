@@ -33,6 +33,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const told = (sel) => text(box(sel));
         const one = `${file(sort)} .bar bx-button button`;
         assert.equal(await evaluate(text(one)), W.explain[1]);
+        // F-216-T18: with today's settings (code denied), no cloud button is offered and no cloud call is made.
+        assert.equal(await evaluate(`document.querySelector('[data-testid="jc-explain-cloud"]')`), null);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="jc-explain-all-cloud"]')`), null);
         await press(one);
         const works = (sel, words = W.writing, note = '') =>
           `new RegExp(${JSON.stringify(`^${words} \\d+ s ${note}${W.stop}$`)}).test(${told(sel)})`;
@@ -101,8 +104,86 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           10000,
         );
         await fits('all explained');
+        assert.equal(calls.filter((c) => c.route === 'cloud').length, 0, 'today settings send nothing to cloud');
         calls.length = 0;
       },
+    ),
+  );
+
+  // F-216-T18: cloud explain when the owner allows code: explicit press, kept answer, monthly limit, local fallback;
+  // Italian and English, axe clean, 1440 and 390 px.
+  test(`the job panel explains with a cloud model when code is allowed (${language})`, { timeout: 240000 }, () =>
+    onJobChanges(
+      language,
+      async ({ W, li, tab, file, text, texts, code, press, fits, evaluate, until, calls, kept }) => {
+        await press(`${tab}:nth-child(2)`);
+        await until(`${texts(`${li} .file`)}.length === 7`, 15000);
+        const sort = at('src/reminders/sort.ts');
+        await press(`${file(sort)} .file`);
+        await until(`${code(sort)}.includes('byDueDay')`, 30000);
+        kept.answers.clear();
+        kept.runs.clear();
+        calls.length = 0;
+
+        const box = (sel) => `:is(${sel}, ${sel} > nerv-file-view) > [data-testid="jc-explained"]`;
+        const told = (sel) => text(box(sel));
+        const oneCloud = `${file(sort)} [data-testid="jc-explain-cloud"] button`;
+        const allCloud = `${li} [data-testid="jc-explain-all-cloud"] button`;
+        await until(`!!document.querySelector(${JSON.stringify(oneCloud)})`, 10000);
+        assert.equal(await evaluate(text(oneCloud)), W.explainCloud[1]);
+        assert.equal(await evaluate(text(allCloud)), W.explainCloud[0]);
+
+        // Explicit cloud press: names the cloud model, says it is cloud, shows counted cost.
+        await press(oneCloud);
+        while (!calls.length) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(calls[0].route, 'cloud');
+        assert.equal(calls[0].category, 'code');
+        calls[0].began();
+        await until(`new RegExp(${JSON.stringify(`^${W.writingCloud} \\d+ s`)}).test(${told(file(sort))})`, 10000);
+        calls[0].answer({
+          text: SAID,
+          model: 'claude-sonnet-5-5',
+          cloud: true,
+          cost: { amount: 0.0123, currency: 'EUR' },
+        });
+        const said = SAID.replace(/\s+/g, ' ');
+        await until(`${told(file(sort))} === ${JSON.stringify(`${said} ${W.byCloud}`)}`, 10000);
+        await fits('cloud explained');
+
+        // Re-asking after a kept cloud answer sends no new request and says it cost nothing.
+        await press(oneCloud);
+        await until(`${told(file(sort))} === ${JSON.stringify(`${said} ${W.byCloudKept}`)}`, 10000);
+        assert.equal(calls.length, 1, 'kept cloud answer sends no second request');
+
+        // Monthly limit refusal shows clear bilingual message.
+        await press(allCloud);
+        while (calls.length < 2) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(calls[1].route, 'cloud');
+        calls[1].fail(new Error('Cloud route refused: reached the monthly limit of €5.'));
+        await until(`${told(`${li} nerv-job-changes`)} === ${JSON.stringify(`${W.limitCloud} ${W.again}`)}`, 10000);
+        await fits('cloud limit');
+
+        // Local first: on another file, pressing local Explain asks local first; when local fails, cloud answers.
+        const readme = at('docs/reminders.md');
+        await press(`${file(readme)} .file`);
+        await until(`${code(readme)}.includes('soonest first')`, 30000);
+        await press(`${file(readme)} .bar bx-button button`);
+        while (calls.length < 3) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(calls[2].route, 'local');
+        calls[2].fail();
+        while (calls.length < 4) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(calls[3].route, 'cloud');
+        calls[3].answer({
+          text: SAID,
+          model: 'claude-sonnet-5-5',
+          cloud: true,
+          cost: { amount: 0.0123, currency: 'EUR' },
+        });
+        await until(`${told(file(readme))} === ${JSON.stringify(`${said} ${W.byCloud}`)}`, 10000);
+        await fits('cloud fallback');
+        calls.length = 0;
+      },
+      { cloudAllowed: true },
     ),
   );
 }

@@ -620,3 +620,44 @@ test("one of NERV's own tables is enough: a copy that was changed is not written
   );
   assert.equal((await b.ask('query', { ...at, sql: 'SELECT private_key FROM push_vapid' })).body.code, 'closed');
 });
+
+test('the folder the service runs from is not written, listed or not; a worktree inside it is', async (t) => {
+  const b = await base(t);
+  const running = join(b.home, 'code/nerv');
+  const inner = join(running, 'trees/fix');
+  b.roots.installs = [running];
+  b.roots.projects = [...b.roots.projects, { id: 'nerv/fix', label: 'nerv · fix', path: inner }];
+  b.make(join(running, 'p.db'));
+  b.make(join(inner, 'p.db'));
+  const at = { place: 'home', path: 'code/nerv/p.db' };
+  const { body } = await b.ask('tables', at);
+  assert.deepEqual([body.readOnly, body.why], [true, 'primary']);
+  assert.equal((await b.ask('plan', { ...at, grant: await b.allow(at), sql: DELETE })).body.code, 'primary');
+  await assert.rejects(databaseApart('write', b.roots, { ...at, sql: DELETE }), { code: 'primary' });
+  const tree = { place: 'project:nerv/fix', path: 'p.db' };
+  await b.plan(await b.allow(tree), DELETE, tree);
+});
+
+test('a refusal reaches the page with its reason, also when the ledger does not take its line', async (t) => {
+  const b = await base(t);
+  const grant = await b.allow();
+  t.mock.method(b.store.ledger, 'note', () => {
+    throw new Error('the disk is full');
+  });
+  const { status, body } = await b.ask('plan', { grant, sql: 'VACUUM' });
+  assert.deepEqual([status, body.code], [403, 'never']);
+});
+
+test('a main checkout listed twice stays closed, whichever of its places comes last', async (t) => {
+  const b = await base(t);
+  const [open] = b.roots.projects;
+  const closed = { ...open!, id: 'main', label: 'relay · main', readOnly: true as const };
+  const grant = await b.allow();
+  for (const projects of [
+    [open!, closed],
+    [closed, open!],
+  ]) {
+    b.roots.projects = projects;
+    assert.equal((await b.ask('plan', { grant, sql: DELETE })).body.code, 'primary');
+  }
+});

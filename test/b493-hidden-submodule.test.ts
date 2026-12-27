@@ -73,6 +73,6 @@ describe('B-493-T16: a submodule a job adds is named wherever its push is decide
     });
     assert.match(view.diff, /b\/\.agents[\s\S]*\+Subproject commit [0-9a-f]{40}/);
     const repoOf = { id: 'alpha', localPath: repo, defaultBranch: 'main' };
-    assert.match(jobBranchCommits(repoOf, job.branch).stat, /\.agents/);
+    assert.match((await jobBranchCommits(repoOf, job.branch)).stat, /\.agents/);
   });
 });
