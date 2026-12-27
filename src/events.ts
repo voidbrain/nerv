@@ -6,6 +6,7 @@ import type { StepTokens } from './run-trace.ts';
  * a later OpenTelemetry export) consumes. Each stored event records the schema version it was written under.
  * Version 2 is the shape below (version 1 grant events also carried the grant ID, which readers never receive: it is removed on read); a change to a payload that a reader could misread bumps it, and readers branch on `v`.
  * A new kind does not bump it: readers skip kinds they do not know.
+ * B-598-T02: a payload with `hidden: true` had a secret, which is `[redacted]` in it.
  */
 export const EVENT_SCHEMA_VERSION = 2;
 /** F-049-T13: what the ledger keeps of one EVA-03 job event. */
@@ -224,6 +225,8 @@ export type SortieEvent = {
     created: string;
   };
 }[EventKind];
+/** B-598-T02: this payload had a secret, which is hidden in it. */
+export const hides = (payload: unknown): boolean => (payload as { hidden?: unknown } | null)?.hidden === true;
 /** Serialises a payload for storage, refusing unknown kinds and oversized payloads so the ledger never stores an unbounded event. */
 /** Grant IDs never leave the scheduler process; version 1 rows stored them, so every read drops them. */
 export function readPayload(kind: string, text: string): unknown {

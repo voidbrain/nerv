@@ -5,6 +5,7 @@ import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Verdict } from './policy.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { Effect, Pattern } from './policy.ts';
+import { cutText } from './coding-job-output.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import { GITHUB_WRITE_TOOLS, parsePrTarget } from './github-actions.ts';
 import type { PrStateView } from './pr-state.ts';
@@ -89,6 +90,7 @@ export interface RuntimeApprovalsHost {
     advice?: string;
     conversation?: string;
     original: string;
+    secretGone?: boolean;
   }>;
   loop(
     sortieId: string,
@@ -102,6 +104,7 @@ export interface RuntimeApprovalsHost {
       watch?: WatchWork;
       skillRequest?: string;
       alone?: string;
+      secretGone?: boolean;
     },
   ): Promise<ChatReply>;
   /** B-537: the main base's name when it is another one: a resumed sortie, too, then only reads. */
@@ -611,7 +614,7 @@ export class RuntimeApprovals {
             actionId: result.actionId,
             seat: s.seat,
             vote: v.vote,
-            reason: v.reason.slice(0, 500),
+            reason: cutText(v.reason, 500),
             ...(typeof v.confidence === 'number' ? { confidence: v.confidence } : {}),
             durationMs: v.durationMs ?? Math.max(0, Math.round(performance.now() - lateT0)),
             ...(typeof v.transferMs === 'number' ? { transferMs: v.transferMs } : {}),
@@ -762,6 +765,7 @@ export class RuntimeApprovals {
   private async resumeCore(sortieId: string, proactive?: WatchWork): Promise<ChatReply | null> {
     const claim = (await this.host.nervous.call('misato.claim', { sortieId })) as {
       request: string;
+      secretGone?: true;
       steps: { step: Step }[];
       decisions: {
         actionId: string;
@@ -810,6 +814,7 @@ export class RuntimeApprovals {
       advice: history.advice,
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
+      ...(claim.secretGone || history.secretGone ? { secretGone: true } : {}),
       ...(proactive ? { watch: proactive } : {}),
       ...(await this.host.alone()),
     });

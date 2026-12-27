@@ -281,6 +281,11 @@ export function redactOutput(text: string): string {
   return out;
 }
 
+/** B-598-T02: a text cut to a length. One that is too long is hidden first: a part of a secret no longer looks like one. */
+export function cutText(text: string, max: number): string {
+  return text.length <= max ? text : redactOutput(text).slice(0, max);
+}
+
 const SECRET_NAME = /(?:token|secret|password|passwd|api_?key)$/i;
 
 /** B-598: `redactOutput` for each text in a JSON value; under a name that says it is a secret, the whole text. */

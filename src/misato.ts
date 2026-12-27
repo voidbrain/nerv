@@ -1,3 +1,4 @@
+import { cutText } from './coding-job-output.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
@@ -382,13 +383,19 @@ export function consultantAsk(
     route: 'local',
   };
 }
+/** B-598-T02: the request's secret is gone (a restart, or an earlier request that ended): the owner is asked for it. */
+export function secretGoneText(language: 'it' | 'en'): string {
+  return language === 'it'
+    ? 'Per continuare mi serve un dato segreto, come un token o una password, che NERV non ha più: non salva i segreti su disco. Mandamelo di nuovo e continuo.'
+    : 'To go on I need a secret, such as a token or a password, that NERV no longer has: it does not keep secrets on disk. Send it again and I will go on.';
+}
 /** The advice kept: plain text up to 600 characters, or nothing when the consultant had none. */
 export function parseAdvice(text: string): string | undefined {
   const t = text
     .trim()
     .replace(/^["'`]+|["'`]+$/g, '')
     .trim();
-  return !t || /^none\.?$/i.test(t) ? undefined : t.slice(0, 600);
+  return !t || /^none\.?$/i.test(t) ? undefined : cutText(t, 600);
 }
 /**
  * Filters what a consultant may receive according to the Scrolls (F-025-T03):
@@ -725,9 +732,9 @@ export function parsePlan(text: string): Plan | undefined {
   const keys = Object.keys(v);
   if (keys.length === 1 && v.newRequest === true) return { newRequest: true };
   if (keys.length === 1 && typeof v.ask === 'string' && v.ask.trim())
-    return { ask: v.ask.trim().slice(0, MAX_REPLY_CHARS) };
+    return { ask: cutText(v.ask.trim(), MAX_REPLY_CHARS) };
   if (keys.length === 1 && typeof v.reply === 'string' && v.reply.trim())
-    return { reply: v.reply.trim().slice(0, MAX_REPLY_CHARS) };
+    return { reply: cutText(v.reply.trim(), MAX_REPLY_CHARS) };
   if (
     keys.length === 1 &&
     typeof v.script === 'string' &&

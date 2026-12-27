@@ -716,6 +716,8 @@ process.on('message', (value: unknown) => {
         return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);
       case 'misato.context':
         return store.ledger.conversation(params.conversation as string);
+      case 'misato.said':
+        return store.ledger.said(params.sortieId as string, params.after as number | undefined);
       case 'misato.claim':
         return store.claimResume(params.sortieId as string);
       case 'worker.refuseApproval':
