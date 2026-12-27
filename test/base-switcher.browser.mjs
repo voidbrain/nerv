@@ -35,9 +35,10 @@ test(
     const otherOrigin = `http://127.0.0.1:${port(other)}`;
     const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
     const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
+    let betaOn = true;
     store.bases = async () => [
       base('NERV-01', 'Alpha', { self: true, version: '1.482' }),
-      base('NERV-02', 'Beta', { dashboard: otherOrigin, version: '1.401' }),
+      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin, version: '1.401' }),
       base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
     ];
     const token = 's'.repeat(32);
@@ -75,6 +76,30 @@ test(
             { violations: [], undecided: [] },
             `axe on ${path}`,
           );
+          // F-178-T21: with every other base off nothing can be chosen; the menu itself takes the focus, and Escape
+          // closes it and gives the focus back to the button, which says whether the menu is open.
+          const escape = async () => {
+            for (const type of ['keyDown', 'keyUp'])
+              await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+            await until(`${ITEMS}.length === 0`, 5000);
+          };
+          const enabled = `${ITEMS}.filter((i) => i.getAttribute('aria-disabled') !== 'true').length`;
+          betaOn = false;
+          await escape();
+          await evaluate(`${BUTTON}.focus(), ${BUTTON}.click()`);
+          await until(`${ITEMS}.length === 3 && ${enabled} === 0`, 10000); // the list is read again on opening
+          await escape();
+          await evaluate(`${BUTTON}.click()`);
+          await until(`document.activeElement === document.querySelector('nerv-base-switcher [role="menu"]')`, 5000);
+          assert.equal(await evaluate(enabled), 0, path);
+          await until(`${BUTTON}.getAttribute('aria-expanded') === 'true'`, 5000);
+          await escape();
+          await until(`document.activeElement === ${BUTTON}`, 5000);
+          await until(`${BUTTON}.getAttribute('aria-expanded') === 'false'`, 5000);
+          assert.equal(await evaluate(`${BUTTON}.getAttribute('aria-haspopup')`), 'menu', path);
+          betaOn = true;
+          await evaluate(`${BUTTON}.click()`);
+          await until(`${ITEMS}.length === 3 && ${enabled} === 1`, 10000);
           assert.equal(await evaluate('location.origin'), origin);
           assert.deepEqual(seen, [], 'nothing reached the other base before the choice');
         }

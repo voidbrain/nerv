@@ -218,13 +218,61 @@ describe('B-602-T02 a batch from before, finished elsewhere', () => {
     });
 
   for (const control of ['paused', 'stopped'] as const)
-    it(`a ${control} queue is left as it is`, async () => {
+    // B-622 (changed on purpose, owner 2026-12-26: "when i pause a queue it should complete or handover the finished
+    // step"): it was left with its finished steps open for ever.
+    it(`B-622 a ${control} queue completes its finished steps and closes that batch, and starts nothing`, async () => {
       const h = queue();
       h.save();
       h.queues.setControl(5, control, NOW);
       await h.supervisor.tick();
-      held({ ...h, status: () => ({ ...h.status(), causes: ['other'] }) }, /paused|stopped/);
+      assert.equal(h.batch().batch, 1, 'no next batch');
+      assert.deepEqual(
+        h.batch().steps.map((s) => s.state),
+        ['skipped', 'skipped', 'skipped', 'done', 'done'],
+      );
+      assert.ok(h.queues.closing(5, 1)!.report, 'its batch is closed');
+      assert.equal(h.starts.length, 0);
+      assert.match(h.status().wait!, /paused|stopped/);
+      assert.equal(h.queues.control(5), control);
     });
+});
+
+describe('B-622 a paused queue with a finished step and one still to do', () => {
+  const paused = (change: Record<number, Partial<WorkGraphNode>> = {}) => {
+    const h = queue({ 4: { status: 'planned', remainingHours: 1 }, ...change });
+    h.save();
+    h.queues.setControl(5, 'paused', NOW);
+    return h;
+  };
+  const states = (h: Queue) => h.batch().steps.map((s) => s.state);
+
+  it('completes the finished one; the other waits for Resume, which starts it', async () => {
+    const h = paused();
+    await h.supervisor.tick();
+    assert.deepEqual(states(h), ['skipped', 'skipped', 'skipped', 'open', 'done']);
+    assert.equal(h.starts.length, 0);
+    await h.supervisor.control(5, 'resume');
+    assert.deepEqual(
+      h.starts.map((s) => [s.batch, s.step]),
+      [[1, id(4)]],
+    );
+  });
+
+  it('leaves a finished one an open PR still names', async () => {
+    const h = paused({
+      5: { state: 'done', status: 'closed', prs: [{ number: 9, state: 'open' }] as WorkGraphNode['prs'] },
+    });
+    await h.supervisor.tick();
+    assert.deepEqual(states(h), ['skipped', 'skipped', 'skipped', 'open', 'open']);
+  });
+
+  it('is not held by an open PR on the step still to do', async () => {
+    const h = paused({
+      4: { status: 'planned', remainingHours: 1, prs: [{ number: 9, state: 'open' }] as WorkGraphNode['prs'] },
+    });
+    await h.supervisor.tick();
+    assert.deepEqual(states(h), ['skipped', 'skipped', 'skipped', 'open', 'done']);
+  });
 });
 
 describe('B-602-T02 what holds the old batch, and is said', () => {

@@ -21,6 +21,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const OCCLUDED = {
   '[data-role="casper"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
   '[data-role="consultant"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
+  '[aria-label="Modello locale e via cloud"]':
+    'behind the open pilot popup at phone width; the closed-panel axe there measures its contrast',
 };
 const AXE = axeRun('nerv-models-panel', OCCLUDED);
 const AXE_CLOSED = axeRun('nerv-models-panel');
@@ -420,6 +422,57 @@ test(
         );
         assert.equal(readConfig(home).models.roles?.casper?.model, 'aurora:12b', 'failed choice never writes config');
 
+        // F-130-T40: the old page's model settings. Keep loaded (15 min to 24 h, or Always), the first reply cold and
+        // warm, the cloud route (state, key, Turn on or off), how many local models and Ollama's address.
+        const setting = (name, rest = '') => `nerv-models-panel [data-setting="${name}"] ${rest}`.trim();
+        const textOf = (name) =>
+          evaluate(`document.querySelector('${setting(name)}')?.textContent.replace(/\\s+/g, ' ').trim()`);
+        assert.match(await textOf('local'), /Local models: 3/);
+        assert.ok((await textOf('local')).includes(ollamaUrl), 'Ollama address');
+        assert.equal(await evaluate(`document.querySelector('${setting('keep-loaded', 'select')}').value`), '30m');
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('${setting('keep-loaded', 'option')}')].map((o) => o.value)`),
+          ['15m', '30m', '1h', '2h', '4h', '8h', '12h', '24h', 'always'],
+        );
+        assert.match(await textOf('keep-loaded'), /holds its memory/);
+        assert.match(await textOf('first-reply'), /No reply measured yet/);
+        const doctor = runtime.doctor.bind(runtime);
+        Object.assign(runtime, {
+          doctor: async () => ({
+            ...(await doctor()),
+            firstToken: {
+              'aurora:12b': { cold: { medianMs: 4200, samples: 1 }, warm: { medianMs: 320, samples: 2 } },
+            },
+          }),
+        });
+        assert.match(await textOf('cloud'), /Cloud route: on · key missing/);
+        for (const [value, saved] of [
+          ['2h', { keepAlive: '2h', alwaysLoaded: undefined }],
+          ['always', { keepAlive: '2h', alwaysLoaded: true }],
+        ]) {
+          await evaluate(
+            `(() => { const s = document.querySelector('${setting('keep-loaded', 'select')}'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+          );
+          await until(
+            `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('${setting('keep-loaded', 'select')}').disabled`,
+            10000,
+          );
+          const { keepAlive, alwaysLoaded } = readConfig(home).models.local ?? {};
+          assert.deepEqual({ keepAlive, alwaysLoaded }, saved, `Keep loaded ${value} is in config.json`);
+        }
+        await evaluate(`document.querySelector('${setting('cloud', 'button')}').click()`);
+        await until(`/Cloud route: off/.test(document.querySelector('${setting('cloud')}')?.textContent)`, 10000);
+        assert.equal(readConfig(home).models.cloud?.enabled, false);
+        assert.equal(await textOf('cloud').then((t) => /Turn on/.test(t)), true);
+        // Turning it on needs a monthly limit: the service refuses and the panel says why.
+        await evaluate(`document.querySelector('${setting('cloud', 'button')}').click()`);
+        await until(`!!document.querySelector('nerv-models-panel [role="alert"]')`, 10000);
+        assert.match(
+          await evaluate(`document.querySelector('nerv-models-panel [role="alert"]').textContent`),
+          /monthly limit/,
+        );
+        assert.equal(readConfig(home).models.cloud?.enabled, false);
+
         // Axe in all 4 Theme x Mode combinations (with combobox open too) + Italian + 320px phone width
         await evaluate(AXE_SOURCE);
         for (const theme of ['simple', 'eva']) {
@@ -440,6 +493,15 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await choose(evaluate, SELECT.theme, 'simple');
         assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');
+        assert.match(await textOf('local'), /Modelli locali: 3/);
+        // The language change read doctor again, so the measured replies are there.
+        await until(`/aurora/.test(document.querySelector('${setting('first-reply')}')?.textContent)`, 10000);
+        assert.match(
+          await textOf('first-reply'),
+          /aurora:12b: a freddo: 4,2 s \(1 risposta\) · a caldo: 0,3 s \(2 risposte\)/,
+        );
+        assert.match(await textOf('keep-loaded'), /Tieni in memoria/);
+        assert.match(await textOf('cloud'), /Via cloud: spenta · chiave mancante/);
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
           `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Spento')`,
@@ -475,6 +537,24 @@ test(
           'no horizontal scroll at 320 px',
         );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
+        await evaluate(
+          `document.querySelector('nerv-models-panel [data-pilot="printer"] input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await new Promise((done) => setTimeout(done, 100));
+        assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe at phone width (closed)');
+
+        // F-130-T40: models that cannot be read are said in the panel; it does not hide.
+        Object.assign(runtime, { modelCatalogue: undefined });
+        const again = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/?again' });
+        await page('Page.navigate', { url: origin + '/full#code=' + again.code });
+        await until(`!!document.querySelector('nerv-models-panel [role="alert"]')`, 30000);
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [role="alert"]').textContent.trim()`),
+          'Impossibile leggere i modelli: Model catalogue unavailable.',
+        );
 
         assert.deepEqual(errors, [], 'no page errors');
       });

@@ -56,9 +56,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'session-limit',
-        args: 'list|record',
-        about: 'Resume a coding session after its limit resets',
-        usage: ['session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]'],
+        args: 'read|list|record',
+        about: "What a session may do now at its subscription's limits; resume one after its reset",
+        usage: [
+          'session-limit read (free, slow or stop for the 5 hours and the week, with the reset and the age of the reading)',
+          'session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]',
+        ],
       },
     ],
   },

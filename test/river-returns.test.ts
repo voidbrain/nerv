@@ -40,6 +40,30 @@ describe('F-238-T08 the River’s return lines', () => {
     assert.deepEqual(riverReturns(trains, [own(6, 'browser 3'), own(17, 'browser 3')], fixing, []), []);
     assert.deepEqual(riverReturns(trains, [own(17, 'unit')], fixing, []), []);
   });
+  it('the broken PR not known: from the train, naming no PR, to the one batch that has all it can be', () => {
+    const trains = [train([6, 17])];
+    const unnamed = { ...FIX, pr: null };
+    const both = [batch('q1-b1', [{}]), batch('q2-b1', [{ pr: 6 }, { pr: 17 }])];
+    // none fails the check on its own, or more than one does
+    assert.deepEqual(riverReturns(trains, [], both, []), [unnamed]);
+    assert.deepEqual(riverReturns(trains, [own(6, 'browser 3'), own(17, 'browser 3')], both, []), [unnamed]);
+    // two of three fail it: the third is not one of them, whoever has it
+    const three = [own(6, 'browser 3'), own(17, 'browser 3'), own(11)];
+    assert.deepEqual(riverReturns([train([6, 11, 17])], three, both, []), [unnamed]);
+    assert.deepEqual(riverReturns([train([6, 11, 17])], [], both, []), []);
+    // with two batches it can be either
+    assert.deepEqual(riverReturns(trains, [], [batch('q1-b1', [{ pr: 6 }]), batch('q2-b1', [{ pr: 17 }])], []), []);
+  });
+  it('the broken PR not known, a job on the train itself: it has the fix', () => {
+    const batches = [batch('q1-b1', [{ pr: 6 }]), batch('q2-b1', [{ id: 'beta:F-001-T09' }])];
+    const job = { repoId: 'beta', state: 'running', stepId: 'beta:F-001-T09', pr: 12 };
+    assert.deepEqual(riverReturns([train([6, 17])], [], batches, [job]), [{ ...FIX, pr: null }]);
+    const agent = { ...job, stepId: 'F-009-T09' };
+    const outside = { ...FIX, pr: null, to: null, outside: true };
+    assert.deepEqual(riverReturns([train([6, 17])], [], batches, [agent], []), [outside]);
+    // nobody known on it: nothing is said
+    assert.deepEqual(riverReturns([train([6, 17])], [], [], [], []), []);
+  });
   it('says nothing when no batch is known to fix it: the step that opened the PR, done or skipped, is not a fix', () => {
     for (const over of [{ done: true }, { skipped: true }, { id: 'alpha:F-001-T01' }])
       assert.deepEqual(riverReturns([train([17])], [], [batch('q2-b1', [{ pr: 17, ...over }])], []), []);

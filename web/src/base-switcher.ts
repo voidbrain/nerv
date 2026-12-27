@@ -14,15 +14,8 @@ import { Session } from './session.ts';
   imports: [BxMenu],
   template: `
     @if (session.token() && bases.listed().length > 1) {
-      <button
-        #trigger
-        type="button"
-        class="switch"
-        data-testid="base-switcher"
-        aria-haspopup="menu"
-        [attr.aria-expanded]="open()"
-        (click)="show()"
-      >
+      <!-- bx-menu says on its anchor that it is a menu button and whether it is open, unless the button does. -->
+      <button #trigger type="button" class="switch" data-testid="base-switcher" (click)="show()">
         {{ t().baseSwitcher }}
       </button>
       <bx-menu

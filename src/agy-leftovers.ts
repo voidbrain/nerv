@@ -23,7 +23,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { jobGitDirs } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
-import { processStarted, START_ENV } from './process-tree.ts';
+import { isRunning, listProcesses, SLOW_PS_MS, START_ENV, startTime, type KnownProcess } from './process-tree.ts';
 
 /**
  * B-493-T10: what an agy job left running, looked for before NERV reads its lent Git folder (docs/decisions/coding-jobs.md,
@@ -227,29 +227,23 @@ export async function findJobProcesses(mark: JobMark, groups?: readonly number[]
   }
 }
 
-/** A process by its number and its start: a number alone can be another program's by now. */
-interface Run {
-  pid: number;
-  started: string;
-}
-
 /** Those of agy's own processes that still run, which no mark shows: agy is outside its sandbox. */
-async function stillThere(runs: readonly Run[]): Promise<LeftProcess[]> {
+async function stillThere(runs: readonly KnownProcess[]): Promise<LeftProcess[]> {
   // One that was just ended is listed for a moment.
   for (const until = Date.now() + LOOK.foundMs; ; await wait(100)) {
-    const left: LeftProcess[] = [];
-    for (const { pid, started } of runs) {
-      const now = await processStarted(pid);
-      if (now === undefined)
-        throw new Error("NERV could not check whether the job's agy still runs: ps did not answer");
-      if (now === started) left.push({ pid, name: 'agy' });
-    }
+    const table = runs.length ? await listProcesses(undefined, SLOW_PS_MS) : [];
+    if (!table) throw new Error("NERV could not check whether the job's agy still runs: ps did not answer");
+    const left = runs.filter((run) => isRunning(table, run)).map(([pid]): LeftProcess => ({ pid, name: 'agy' }));
     if (!left.length || Date.now() > until) return left;
   }
 }
 
 /** Why nothing may be taken from the job or lent to it: something of it still runs, or NERV could not check. */
-async function stillRunning(mark: JobMark, runs: readonly Run[], find = findJobProcesses): Promise<string | undefined> {
+async function stillRunning(
+  mark: JobMark,
+  runs: readonly KnownProcess[],
+  find = findJobProcesses,
+): Promise<string | undefined> {
   try {
     // agy first: while it runs, it can start a command after the look for those.
     const agy = await stillThere(runs);
@@ -279,8 +273,8 @@ const noteOf = (worktree: string) => join(jobGitDirs(worktree).admin, NOTE);
 
 interface Note {
   mark: JobMark;
-  nerv: Run;
-  runs: Run[];
+  nerv: KnownProcess;
+  runs: KnownProcess[];
   text: string;
 }
 
@@ -294,7 +288,7 @@ function readNote(file: string): Note | undefined {
   const unknown = () => new Error(`NERV cannot read its note ${file}, so the worktree stays closed`);
   if (!text.endsWith('\n')) throw unknown();
   const [first, ...lines] = text.trimEnd().split('\n');
-  let head: JobMark & { nerv: Run };
+  let head: JobMark & { nerv: { pid: number; started: number } };
   try {
     head = JSON.parse(first!) as typeof head;
   } catch {
@@ -302,16 +296,16 @@ function readNote(file: string): Note | undefined {
   }
   const { closed, open, nerv } = head;
   const marks = [closed, open].every((path) => /^\/[\w/]+\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}$/.test(path));
-  if (!marks || !Number.isInteger(nerv?.pid) || typeof nerv.started !== 'string') throw unknown();
-  const runs = lines.map((line) => {
+  if (!marks || !Number.isInteger(nerv?.pid) || !Number.isInteger(nerv.started)) throw unknown();
+  const runs = lines.map((line): KnownProcess => {
     const [, pid, started] = RUN_LINE.exec(line) ?? [];
     if (!pid) throw unknown();
-    return { pid: Number(pid), started: started! };
+    return [Number(pid), startTime(started!)];
   });
-  return { mark: { closed, open }, nerv, runs, text };
+  return { mark: { closed, open }, nerv: [nerv.pid, nerv.started], runs, text };
 }
 
-let own: Promise<string | null | undefined> | undefined;
+let own: number | undefined;
 
 /**
  * Before agy first starts: keeps the worktree closed to a later job until a look finds nothing of this one, also when
@@ -319,13 +313,10 @@ let own: Promise<string | null | undefined> | undefined;
  * file, for `notedStart`.
  */
 export async function closeLentFolder(worktree: string, { closed, open }: JobMark): Promise<string> {
-  const started = await (own ??= processStarted(process.pid));
-  if (!started) {
-    own = undefined;
-    throw new Error('this machine does not say when NERV started');
-  }
+  own ??= (await listProcesses(undefined, SLOW_PS_MS))?.find((e) => e.pid === process.pid)?.started;
+  if (own === undefined) throw new Error('this machine does not say when NERV started');
   const note = noteOf(worktree);
-  const text = `${JSON.stringify({ closed, open, nerv: { pid: process.pid, started } })}\n`;
+  const text = `${JSON.stringify({ closed, open, nerv: { pid: process.pid, started: own } })}\n`;
   writeFileSync(`${note}.tmp`, text, { mode: 0o600 });
   renameSync(`${note}.tmp`, note);
   return note;
@@ -447,9 +438,9 @@ export async function lookAgain(
         const why = await inTurn(file, async () => {
           const note = readNote(file);
           if (!note) return undefined;
-          const now = await processStarted(note.nerv.pid);
-          if (now === undefined) throw new Error('ps did not answer');
-          if (now === note.nerv.started) return undefined;
+          const table = await listProcesses(undefined, SLOW_PS_MS);
+          if (!table) throw new Error('ps did not answer');
+          if (isRunning(table, note.nerv)) return undefined;
           return lookOnceMore(file, note, find);
         });
         if (why)
