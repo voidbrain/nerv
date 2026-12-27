@@ -12,6 +12,7 @@ import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
+import { runnerModels } from '../src/queue-runs.ts';
 
 const CLOCK = pinClock();
 
@@ -298,4 +299,115 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       fixture.close();
     }
   });
+}
+
+// F-181-T38 (mock2-1440.png): a slot's chips are the pool's, "▪ 🅰 F-001-T60 · 1 h": a square in the area's colour, the
+// project's icon for its name (which a screen reader still hears); a night says what it runs on, a session how many of
+// its checks are done.
+const NIGHT_MODEL = runnerModels('antigravity')[1];
+const SLOT_WORDS = {
+  en: { night: /^Night run /, session: /^Owner session /, one: / · 1 check done$/ },
+  it: { night: /^Notte /, session: /^Sessione tua /, one: / · 1 controllo fatto$/ },
+};
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `slot cards name the project, the area, the model and the checks done (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = SLOT_WORDS[language];
+      const step = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        checked: [70, 71, 72],
+        setup(store) {
+          store.queues().setNight(8, { runner: 'antigravity', model: NIGHT_MODEL, from: '23:00', to: '00:00' });
+          store.queues().setNight(7, { runner: 'claude', from: '22:00', to: '01:00' });
+          store.forecastSettings().save({
+            ...store.forecastSettings().get(),
+            confirmed: {
+              'alpha:F-001-T06': '2026-12-07',
+              [step(70)]: '2026-12-07',
+              // Kept for another hour, and for another day: not this session's.
+              [step(71)]: '2026-12-07',
+              [step(72)]: '2026-12-08',
+            },
+            times: { [step(71)]: '10:00' },
+          });
+        },
+      });
+      const slotsIn = (/** @type {string} */ id) =>
+        `[...document.querySelectorAll('[data-testid="${id}"] [data-testid="rv-slot"]')].map((s) => ({
+        head: s.querySelector('.rp-slot-head').textContent.trim(),
+        chips: [...s.querySelectorAll('bx-tag')].map((c) => {
+          const square = c.querySelector('.rp-chip-area'), hidden = c.querySelector('.sr-only');
+          return { text: c.textContent.replace(/\\s+/g, ' ').trim(), hidden: hidden?.textContent ?? '',
+            icon: c.querySelector('[aria-hidden="true"]:not(.rp-chip-area)')?.textContent ?? '',
+            colour: square ? getComputedStyle(square).backgroundColor : '', width: square?.getBoundingClientRect().width ?? 0 };
+        }),
+      }))`;
+      try {
+        await browser(async (b) => {
+          const { evaluate, until } = b;
+          const looks = async (/** @type {string} */ where) => {
+            await until(`${slotsIn('rv-plan-planned')}.length >= 3`, 10000);
+            // The area's colour is the one the pool's chips of the same area have: read in one go with the slots, since the
+            // page takes a new colour scheme a moment after the browser has it.
+            const POOL = `(() => { const e = document.createElement('i'); e.style.color = 'var(--bx-series-blue)'; document.querySelector('[data-testid="rv-plan-planned"]').append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`;
+            for (const zone of ['rv-plan-planned', 'rv-plan-day']) {
+              const { pool, slots } = await evaluate(`({ pool: ${POOL}, slots: ${slotsIn(zone)} })`);
+              const said = `${where} ${zone} ${JSON.stringify(slots)}`;
+              const chips = slots.flatMap((/** @type {{ chips: object[] }} */ s) => s.chips);
+              assert.ok(chips.length >= 2, said);
+              for (const c of chips) {
+                assert.match(c.text, /^🅰 Alpha:F-001-T\d\d · [\d.]+ h$/, said);
+                assert.deepEqual([c.icon, c.hidden, c.colour], ['🅰', 'Alpha:', pool], said);
+                assert.ok(c.width >= 8, said);
+              }
+              for (const s of slots) assert.match(s.head, /\d · /, said);
+              const heads = slots.map((/** @type {{ head: string }} */ s) => s.head);
+              const nights = heads.filter((/** @type {string} */ h) => w.night.test(h));
+              // A runner's own default model has no name: the runner is said alone, as in the Run block.
+              assert.ok(
+                nights.some((/** @type {string} */ h) => h.endsWith(` · antigravity · ${NIGHT_MODEL}`)),
+                said,
+              );
+              assert.ok(
+                nights.some((/** @type {string} */ h) => h.endsWith(' · claude')),
+                said,
+              );
+              const sessions = heads.filter((/** @type {string} */ h) => w.session.test(h));
+              assert.equal(sessions.length, 1, said);
+              assert.match(sessions[0], w.one, said);
+            }
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
+            const wide = await evaluate(
+              `[...document.querySelectorAll('[data-testid="rv-slot"]')].filter((s) => s.scrollWidth > s.clientWidth + 1).length`,
+            );
+            assert.equal(wide, 0, `${where}: a slot card scrolls sideways`);
+          };
+          await fixture.open(b);
+          await looks('1440');
+          for (const scheme of ['light', 'dark']) {
+            await b.page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+            await until(`getComputedStyle(document.documentElement).colorScheme === '${scheme}'`, 5000);
+            await looks(scheme);
+          }
+          await b.page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await until(`!!document.querySelector('[data-testid="rv-plan-open"]')`, 10000);
+          await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
+          await until(`!!document.querySelector('.rv-plan-full [data-testid="rv-slot"]')`, 5000);
+          await looks('390');
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
 }

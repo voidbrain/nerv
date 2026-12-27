@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-130-T50",
+  "parent": "F-130",
+  "title": "A stopped sortie ends there, wherever it was stopped from",
+  "goal": "The owner stops a sortie from the dashboard, Telegram or the command line, and nothing of it comes after",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"can i stop a sortie in dashboard\". The Spear closed the sortie and its gate, but the model was asked again and its late reply was still recorded and shown",
+    "After a stop from the dashboard, Telegram or the command line (its own process) the model call ends, no further turn starts, no action runs, and no late reply is recorded or shown",
+    "When another main base answers, only its late reply is left out here: the request goes on there, its actions can still run, and the stopped words stay in that base's conversation",
+    "It lands together with F-216-T18, which counts a cloud call that was stopped",
+    "The chat then says that it was stopped and names what had already run, or may have run; the Spear's own report stays as it was",
+    "Failing first: test/stopped-sortie-reply.test.ts, a real Runtime with a stand-in model, the dashboard's requests, a stand-in Telegram and the real command"
+  ],
+  "dependsOn": [
+    "F-011-T18",
+    "F-130-T37"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "Reading and the tests",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2905,
+      "note": "built"
+    }
+  ]
+}

@@ -191,6 +191,8 @@ describe(
             ? readFileSync(log, 'utf8')
                 .trim()
                 .split('\n')
+                // The file is there before its first line.
+                .filter(Boolean)
                 .map((l) => JSON.parse(l) as { agent: string; worktree: string; prompt: string })
             : [];
         const first = await until('the first fake agent', () => lines()[0]);

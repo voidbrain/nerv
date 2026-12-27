@@ -1,4 +1,14 @@
-import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -41,7 +51,9 @@ import { ComingUp } from '../coming-up-panel.ts';
 import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
+import { liveLine } from '../../../src/live-line.ts';
 import { shortId } from '../../../src/dashboard-view.ts';
+import { sortiePick } from '../sortie-pick.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { SshHostsPanel } from '../ssh-hosts-panel.ts';
@@ -56,12 +68,6 @@ import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { EvaColumns } from './eva-columns.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
-
-/**
- * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
- * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
- */
-const MOVING = ['moveDetails'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -153,7 +159,11 @@ function wideScreen() {
     @if (evaOld()) {
       <!-- The old page's LIVE line, over its header: what the old header did not have stands here, so it keeps one line. -->
       <div class="eva-live">
-        <p class="feed" role="status">{{ feedLabel() }}</p>
+        <p class="feed" role="status" [class.sr-only]="live()">{{ feedLabel() }}</p>
+        @if (live(); as line) {
+          <!-- Not a live region: its time changes with every read. -->
+          <p class="live"><b>{{ line.head }}</b>&ngsp;<span>— {{ line.text }}</span></p>
+        }
         <ng-container [ngTemplateOutlet]="links" />
         <nerv-language-control />
       </div>
@@ -323,12 +333,12 @@ function wideScreen() {
         <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
-              <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
+              <nerv-sorties-panel #sortiesPanel [selected]="picked()" (selectedChange)="pick.choose($event)" />
               <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
           <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
-            <nerv-sortie-flow [sortie]="picked()" />
+            <nerv-sortie-flow [sortie]="picked()" [quiet]="pick().by !== 'owner'" />
             <nerv-sortie-detail [sortie]="picked()" />
             <div class="later">
               <nerv-coming-up />
@@ -347,7 +357,7 @@ function wideScreen() {
             <nerv-comms-panel [sortie]="picked()" [find]="sortiesPanel.q()" />
           </div>
           <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
-            <nerv-away-panel [(selected)]="picked" />
+            <nerv-away-panel [selected]="picked()" (selectedChange)="pick.choose($event)" />
             <nerv-health-panel />
             <nerv-settings-panel />
             <nerv-push-panel />
@@ -363,16 +373,6 @@ function wideScreen() {
               <nerv-bases-panel />
             </div>
             <nerv-eva-cages-panel />
-            <nerv-panel class="moving-here" [heading]="t().movingHere" headingId="dash-moving">
-              <p class="meta">
-                {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
-              </p>
-              <ul class="moving">
-                @for (m of moving; track m) {
-                  <li>{{ t()[m] }}</li>
-                }
-              </ul>
-            </nerv-panel>
           </div>
         </div>
       }
@@ -641,21 +641,9 @@ function wideScreen() {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
-    .moving {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
     .meta {
       color: var(--muted);
       font-size: 12px;
-    }
-    .moving li {
-      padding: 2px 0;
-      font-size: 14px;
-    }
-    p.meta a {
-      color: var(--accent);
     }
     .problem {
       margin: 0;
@@ -709,7 +697,6 @@ export class DashboardShell {
   protected readonly status = inject(WorkshopStatus);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  protected readonly moving = MOVING;
   protected readonly page = pageFeed(() => !!this.status.stale());
   private readonly timeZone = localTimeZone();
   protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
@@ -721,7 +708,8 @@ export class DashboardShell {
   }
   private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
-  protected readonly picked = signal<string | null>(null);
+  protected readonly pick = sortiePick();
+  protected readonly picked = computed(() => this.pick().id);
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
@@ -745,6 +733,17 @@ export class DashboardShell {
     ];
   });
   protected readonly feedLabel = this.page.label;
+  private readonly basesPanel = viewChild(BasesPanel);
+  /** B-405-T03: what the old page's LIVE line says, once the page has read. */
+  protected readonly live = computed(() => {
+    const read = this.feed.readAt();
+    const problem = this.feed.problem();
+    if (!this.session.token() || (read === null && !problem)) return null;
+    return liveLine(
+      { bases: this.basesPanel()?.list(), recent: this.feed.sorties().length, read, problem },
+      this.lang.lang(),
+    );
+  });
   protected readonly problemText = this.page.problem;
 
   constructor() {
@@ -765,7 +764,8 @@ export class DashboardShell {
                 ? t.appsBrand
                 : t.dashBrand,
       );
-      const sortie = this.picked();
+      // Only what the owner picked: a message must not be about a sortie that the page shows by itself.
+      const sortie = this.pick().by === 'owner' && this.picked();
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');
     });

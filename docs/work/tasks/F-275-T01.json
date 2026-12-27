@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "F-275-T01",
+  "parent": "F-275",
+  "title": "The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates",
+  "goal": "A click on a step answers in words what waits for it and which areas cannot close without it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat, after a clickable preview with invented steps (previews/nerv/workshop-graph/index.html in the solution's folder): \"ok plan\"",
+    "A click on a step in the Graph keeps its chain lit until it is cleared (a second click, Escape, or the panel's X), with the highlight that exists (lineageRoles, F-164-T19): what waits for it, what must be done before it, the rest muted at the theme's text contrast. Hover and focus stay as they are",
+    "The step's panel says in a sentence how many open steps wait for it and which areas have an open step among them, each with its forecast closing date from areaForecast (src/forecast.ts), the same date the Summary shows. An area with other open work left says so; it is not said to close with this step",
+    "For each area: how many hours late the step can be before the date moves, computed by running the same forecast with a longer step, never from the slack alone, because the queues share the work. Where the forecast only knows \"at least\", the sentence says at least",
+    "\"Only its chain\" draws the picked step's own chain and nothing else, so hundreds of steps stay readable; the pages of 50 (F-205-T02) hold for it too",
+    "The answer is a pure function with unit tests: no dependants, a cycle, a dependant in another project, a step whose area it closes itself, done and implemented steps left out",
+    "Browser tests committed failing first, in en and it, at 1440 and 390 px, keyboard only, axe; the live region speaks the sentence once per pick; no motion with prefers-reduced-motion"
+  ],
+  "dependsOn": [
+    "F-205-T02"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "src/forecast.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: the highlight, the slack and the forecast exist; new are the answer, the panel's lines and the chain-only view. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 5
+  },
+  "category": "code",
+  "relates": [
+    {
+      "step": "F-164-T19",
+      "kind": "distinct",
+      "why": "F-164-T19 lights the chain on hover and focus; this step keeps it for a picked step and says in words what it means for the areas' dates"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2909,
+      "note": "recorded"
+    }
+  ]
+}

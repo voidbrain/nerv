@@ -4,13 +4,14 @@
   "parent": "F-216",
   "title": "Explain a change with a cloud model, when the owner allows it for code",
   "goal": "A clearer explanation than a local model gives, only by the owner's choice",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-23, split from F-216-T13, which asks a local model only: NERV has no permission for code to leave the machine. src/cloud-privacy.ts knows eight kinds of data (the question, the conversation, tool results and so on) and code is none of them",
     "A new kind, code, denied unless the owner allows it, in the settings page and in nerv models cloud; its words say that a job's changes and its step's goal go to the cloud provider, secrets hidden",
     "Local first: a cloud model is asked when code is allowed and the local model failed or was slow, or when the owner presses for it; the monthly limit holds",
     "The answer names the model, says that it is a cloud one, and what it cost. A kept answer costs nothing",
-    "Failing tests first: with today's settings no cloud model is asked; allowed, denied, over the limit; Italian and English; axe; 390 px"
+    "Failing tests first: with today's settings no cloud model is asked; allowed, denied, over the limit; Italian and English; axe; 390 px",
+    "2026-12-27, implemented (written by Antigravity, Gemini 4 Neon; reviewed, repaired and tested by Claude; no claim, because the step was still `planned`). `code` is a kind of its own in src/cloud-categories.ts, denied unless allowed; the switch is on the settings page (web/src/cloud-route.ts), can be turned on from the page or the phone only, and one press saves once. A cloud answer names its model and its cost; a kept one costs nothing. src/model-call-usage.ts holds the new accounting: a cloud request that was stopped, ran out of time or lost its connection after it was sent counts at its estimate toward the monthly limit; one that never left, or that got an HTTP error, does not. Tests: change-explain, cloud-budget, cloud-privacy, coding-job-output, model-usage, and the browser tests job-changes-explain and models-panel in Italian and English at 1440 and 390 px with axe. No real cloud model was asked"
   ],
   "dependsOn": [
     "F-216-T13"
@@ -30,13 +31,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2905,
+      "note": "built"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

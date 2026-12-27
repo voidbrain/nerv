@@ -5,6 +5,7 @@ import {
   Router,
   RouterOutlet,
   withInMemoryScrolling,
+  withRouterConfig,
   type Routes,
 } from '@angular/router';
 import { SwUpdate, provideServiceWorker } from '@angular/service-worker';
@@ -17,6 +18,7 @@ import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { GitSettingsLine } from './git-settings-line.ts';
+import { asksForUnsavedText } from './unsaved-text.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -59,6 +61,7 @@ export const routes: Routes = [
     path: 'coding',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
     data: { coding: true },
+    canDeactivate: [asksForUnsavedText],
     title: 'NERV · Coding',
   },
   {
@@ -126,7 +129,12 @@ function browserStorage(kind: 'localStorage' | 'sessionStorage'): Storage | unde
 export function appConfig(code: string | null): ApplicationConfig {
   return {
     providers: [
-      provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
+      provideRouter(
+        routes,
+        withInMemoryScrolling({ anchorScrolling: 'enabled' }),
+        // F-174-T96: a Back that a page refuses goes forward again, instead of writing that page over the earlier one.
+        withRouterConfig({ canceledNavigationResolution: 'computed' }),
+      ),
       // F-004-T01: the production build registers the service worker (offline shell, update prompt); `ng serve` does not.
       // F-004-T09: workspace-sw.js runs ngsw-worker.js and posts a tapped reminder push's receipt.
       provideServiceWorker('workspace-sw.js', { enabled: !isDevMode() }),

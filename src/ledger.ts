@@ -1,6 +1,8 @@
+import type { SortieSource } from './sortie-origin.ts';
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
-import { LedgerApprovals } from './ledger-approvals.ts';
+import { HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
+import { withStopped } from './stopped-request.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -47,7 +49,7 @@ export const LEDGER_SCHEMA = `
  CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY, action_id TEXT NOT NULL UNIQUE REFERENCES actions(id), tool TEXT NOT NULL, args_hash TEXT NOT NULL, expires TEXT NOT NULL, used TEXT, revoked TEXT);
  CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY, action_id TEXT NOT NULL UNIQUE REFERENCES actions(id), card TEXT NOT NULL, expires TEXT NOT NULL, decision TEXT, decided TEXT, source TEXT);
  CREATE TABLE IF NOT EXISTS events(sequence INTEGER PRIMARY KEY AUTOINCREMENT, sortie_id TEXT NOT NULL, action_id TEXT, kind TEXT NOT NULL, payload TEXT NOT NULL, created TEXT NOT NULL, v INTEGER NOT NULL DEFAULT 1);
- CREATE INDEX IF NOT EXISTS events_sortie ON events(sortie_id, sequence);
+ CREATE INDEX IF NOT EXISTS events_sortie ON events(sortie_id, sequence); CREATE INDEX IF NOT EXISTS actions_sortie ON actions(sortie_id);
  CREATE INDEX IF NOT EXISTS approvals_pending ON approvals(expires) WHERE decision IS NULL;
  CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END;
  CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END;`;
@@ -113,8 +115,7 @@ export interface Approval {
   /** B-405: the tool that undoes the action, or null when nothing does. */
   undo?: string | null;
 }
-export type SortieOrigin = 'telegram' | 'brief' | `base:${string}`;
-export interface SortieSummary {
+export interface SortieSummary extends SortieSource {
   id: string;
   source: string;
   title: string;
@@ -126,8 +127,6 @@ export interface SortieSummary {
   waiting: number;
   patterns: string[];
   why: string;
-  /** F-130-T42: where the request came from, when it is not this base's own chat; never the chat's id. */
-  origin?: SortieOrigin;
   /** F-130-T42: the last line of Misato's latest reply. */
   reply?: string;
   question?: { text: string; expires: string };
@@ -234,10 +233,6 @@ export class Ledger {
     const kept = JSON.stringify(this.hideArgs(sortie_id, args));
     if (this.unkept.has(actionId)) this.unkept.set(actionId, args);
     this.db.prepare('UPDATE actions SET args=? WHERE id=?').run(kept, actionId);
-  }
-  /** Whether a text of this request holds a secret, one the owner answered with included. */
-  hidesIn(sortieId: string, text: string): boolean {
-    return this.hide(sortieId, text) !== text;
   }
   hidesSecret(actionId: string): boolean {
     const row = this.db.prepare('SELECT ballot FROM actions WHERE id=?').get(actionId) as
@@ -481,8 +476,8 @@ export class Ledger {
         .all(id, id === sortieId ? before : Number.MAX_SAFE_INTEGER) as { kind: string; payload: string }[];
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
-        const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
-        if (trust !== 'tainted') continue;
+        const { source = 'somewhere unknown', trust } = JSON.parse(e.payload) as { source?: string; trust?: Trust };
+        if (trust === 'trusted') continue;
         if (e.kind === 'sortie.opened') {
           const first = this.sentAgain(id, id === sortieId ? action : undefined);
           const names = first ? this.outsideText(first.of, action, first.before) : [`a request from ${source}`];
@@ -529,7 +524,7 @@ export class Ledger {
       .all(sortieId, tool) as { payload: string }[];
     const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
     const documents = results
-      .flatMap((r) => DOCUMENTS_IN[tool]?.(r) ?? [])
+      .flatMap((r) => (r ? DOCUMENTS_IN[tool]?.(r) : undefined) ?? [])
       .flatMap((id) => (id && this.savedDocument(id)) || [])
       .filter((d) => d.requests.length || d.unknown);
     // A request it was saved or edited in may be this one: the queue visits each once.
@@ -892,13 +887,11 @@ export class Ledger {
       throw new Error('Invalid conversation.');
     const rows = this.db
       .prepare(
-        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND json_extract(payload,'$.conversation')=? AND created>? ORDER BY sequence DESC LIMIT ?",
+        `SELECT sequence,sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
       )
-      .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
-    const hidden = this.db.prepare(
-      "SELECT 1 FROM events WHERE sortie_id=? AND kind IN ('misato.request','misato.reply','action.done') AND json_extract(payload,'$.hidden')=1 LIMIT 1",
-    );
-    return rows.reverse().map((r) => ({
+      .all(key, iso(now, -withinMs), limit) as { sequence: number; sortie_id: string; payload: string }[];
+    const hidden = this.db.prepare(HIDES_SECRET);
+    return withStopped(this.db, key, iso(now, -withinMs), [this.tools, this.external], rows.reverse(), (r) => ({
       ...this.exchange(r.sortie_id, r.payload),
       ...(hidden.get(r.sortie_id) ? { secretGone: true as const } : {}),
     }));
@@ -917,7 +910,7 @@ export class Ledger {
   ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
     const rows = this.db
       .prepare(
-        "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? ORDER BY sequence LIMIT ?",
+        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? AND ${NOT_TAKEN_BACK} ORDER BY sequence LIMIT ?`,
       )
       .all(since, until, limit) as { sortie_id: string; payload: string }[];
     return rows.map((r) => this.exchange(r.sortie_id, r.payload));

@@ -115,6 +115,21 @@ test(
         await until(`document.documentElement.lang === 'en'`, 10000);
         assert.deepEqual(await evaluate(`window.seen`), ['it', 'en']);
         assert.equal((await save('it')).status, 200);
+        // B-633: so does the first page on a device that keeps no language, signed out or in, while the status waits.
+        for (const path of ['/full', '/workshop', '/']) {
+          await evaluate(`localStorage.removeItem('nerv.language')`);
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + path });
+          await until(`window.seen?.length > 0`, 30000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.deepEqual(await evaluate(`[window.seen, document.documentElement.lang]`), [['it'], 'it'], path);
+        }
+        const signedIn = await evaluate(`JSON.stringify({ ...sessionStorage })`);
+        await evaluate(`(localStorage.removeItem('nerv.language'), sessionStorage.clear())`);
+        await page('Page.navigate', { url: origin + '/full' });
+        await until(`!!document.querySelector('nerv-sign-in h2')`, 30000);
+        assert.equal(await evaluate(`document.querySelector('nerv-sign-in h2').textContent.trim()`), 'Accedi');
+        await evaluate(`Object.assign(sessionStorage, ${signedIn})`);
         await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 
         // The Workshop page has the same control.

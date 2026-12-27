@@ -2250,7 +2250,7 @@ describe('B-412-T01 jobBranchCommits reads the head once', () => {
   it(
     'describes one commit even when the branch moves between its git calls',
     { skip: process.platform === 'win32' },
-    () => {
+    async () => {
       const repoPath = makeRepo();
       const run = (...args: string[]) =>
         execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -2280,7 +2280,7 @@ describe('B-412-T01 jobBranchCommits reads the head once', () => {
       process.env.PATH = `${bin}:${saved ?? ''}`;
       let commits;
       try {
-        commits = jobBranchCommits({ id: 'sample', localPath: repoPath, defaultBranch: 'main' }, 'job');
+        commits = await jobBranchCommits({ id: 'sample', localPath: repoPath, defaultBranch: 'main' }, 'job');
       } finally {
         process.env.PATH = saved;
       }

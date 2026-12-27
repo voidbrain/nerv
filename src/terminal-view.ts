@@ -34,6 +34,10 @@ export interface TerminalView {
   unknown?: true;
   /** F-174-T72: held by a host of another protocol number; listed and closable only, never shown. */
   otherProtocol?: true;
+  /** F-174-T73: opened without the guard: nothing is protected there. */
+  unguarded?: true;
+  /** F-174-T73: without the guard, and asked from elsewhere than its own Mac: listed and closable only, never shown. */
+  elsewhere?: true;
 }
 
 /** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */
@@ -115,6 +119,8 @@ export interface TerminalList {
   hostKeys?: HostKeyTrouble[];
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
+  /** F-174-T73: this page may open a terminal without the guard: it is on the base's own Mac, with the owner signed in. */
+  mayUnguard?: true;
   max: number;
   /** F-174-T72: the host link dropped while the host may still live; entries stay while rejoining. */
   rejoining?: true;

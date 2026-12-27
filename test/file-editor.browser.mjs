@@ -209,6 +209,53 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await pick('part.js');
         await says('fv-note', words.packages);
         assert.equal(await evaluate(`!!${at('fv-edit')}`), false);
+
+        // F-174-T94: nor with the Coding page, by a link or by the browser's Back; the windows come back to ask.
+        const path = () => evaluate('location.pathname');
+        const leaves = async () => {
+          await says('fv-leave', words.leave);
+          await until(`location.pathname === '/coding'`, 10000);
+          // The editor draws its lines again when its place changes.
+          await until(`${at('fv-editor')}.textContent.includes('four')`, 10000);
+        };
+        await evaluate(`document.querySelector('[data-testid="nav-workshop"]').click()`);
+        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
+        await evaluate(`${at('nav-coding')}.click()`);
+        await press('tm-files');
+        // A new Files window starts in the folder used last (F-174-T92), so it is open: a press would close it.
+        await pick('a.md');
+        await press('fv-edit');
+        await press('fv-job-yes');
+        await type('four ');
+        await press('tm-hide');
+        await evaluate(`${at('nav-workshop')}.click()`);
+        await leaves();
+        await until(`${at('fv-leave')}.checkVisibility({ visibilityProperty: true })`, 10000);
+        await check('leaving-page');
+        await press('fv-stay');
+        await gone('fv-leave');
+        assert.equal(await path(), '/coding');
+        await evaluate('history.back()');
+        await leaves();
+        await press('fv-stay');
+        // Nothing typed was lost on the way: it is what a save writes.
+        await press('fv-save');
+        await says('fv-note', words.saved);
+        assert.equal(disk('a.md'), 'four two one invented\n');
+        // F-174-T96: that Back changed no page the browser remembers: the next one goes where it was going.
+        await evaluate('history.back()');
+        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
+        await evaluate('history.forward()');
+        await until(`location.pathname === '/coding'`, 20000);
+        await press('tm-files');
+        await pick('a.md');
+        await press('fv-edit');
+        await press('fv-job-yes');
+        await type('five ');
+        await evaluate(`${at('nav-workshop')}.click()`);
+        await press('fv-drop');
+        await until(`location.pathname === '/workshop' && !${at('fv-editor')}`, 20000);
+        assert.equal(disk('a.md'), 'four two one invented\n');
         assert.deepEqual(errors, []);
       });
     } finally {

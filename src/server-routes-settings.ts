@@ -11,7 +11,7 @@ import type { RouteContext } from './server-route-context.ts';
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
-  const { store, options, req, url, path, reply, body } = c;
+  const { store, options, req, url, path, reply, body, root } = c;
   if (await handleCompareRoute(store.compare?.(), req, url, reply)) {
     // F-174-T32: answered there.
   } else if (req.method === 'GET' && path === '/api/eva/instances') {
@@ -184,6 +184,13 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
       cloud = b.cloud as Record<string, unknown> | undefined;
     const consultant = b.consultant as Record<string, unknown> | null | undefined;
     const warm = b.warm as Record<string, unknown> | undefined;
+    const validCloudCategories = (v: unknown) => {
+      if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+      const entries = Object.entries(v as Record<string, unknown>);
+      return (
+        entries.length === 1 && entries[0]![0] === 'code' && (entries[0]![1] === 'allow' || entries[0]![1] === 'deny')
+      );
+    };
     if (
       !Object.keys(b).length ||
       Object.keys(b).some((k) => !['misato', 'casper', 'cloud', 'consultant', 'warm'].includes(k)) ||
@@ -214,13 +221,21 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
       (cloud !== undefined &&
         (typeof cloud !== 'object' ||
           !cloud ||
-          Object.keys(cloud).some((k) => !['enabled', 'model'].includes(k)) ||
-          typeof cloud.enabled !== 'boolean' ||
-          (cloud.model !== undefined && !str(cloud.model))))
+          Array.isArray(cloud) ||
+          !Object.keys(cloud).length ||
+          Object.keys(cloud).some((k) => !['enabled', 'model', 'categories'].includes(k)) ||
+          (cloud.enabled !== undefined && typeof cloud.enabled !== 'boolean') ||
+          (cloud.model !== undefined && !str(cloud.model)) ||
+          (cloud.categories !== undefined && !validCloudCategories(cloud.categories))))
     )
       throw new Error(
-        'Give misato {route, model?}, casper {model}, consultant {route?, model} or null, cloud {enabled, model?}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
+        'Give misato {route, model?}, casper {model}, consultant {route?, model} or null, cloud {enabled?, model?, categories?}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
       );
+    const cloudCategories = cloud?.categories as Record<string, unknown> | undefined;
+    if (root && cloudCategories?.code === 'allow') {
+      reply(403, { error: 'Not allowed: turn Code on from the page or the phone, not with the admin token.' });
+      return true;
+    }
     const result = await store.changeModels(b as ModelChange);
     reply(result.error ? 400 : 200, result);
   } else if (req.method === 'POST' && path === '/api/models/reload') {

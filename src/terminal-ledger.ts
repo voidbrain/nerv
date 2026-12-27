@@ -15,6 +15,8 @@ export interface TerminalOpening {
   folder: string;
   label: string;
   device: string;
+  /** F-174-T73: opened without the guard. */
+  unguarded?: true;
 }
 export interface TerminalEnd {
   id: string;
@@ -33,16 +35,20 @@ export interface TerminalEnd {
 }
 
 /** Puts the opening through the gate and uses its grant; throws when the owner's rules refuse it. */
-export function recordTerminalOpen(ledger: Ledger, { folder, label, device }: TerminalOpening): string {
-  const sortieId = ledger.openSortie(OWNER_SOURCE, `Terminal: ${label}`.slice(0, 200), 'trusted');
+export function recordTerminalOpen(ledger: Ledger, { folder, label, device, unguarded }: TerminalOpening): string {
+  const sortieId = ledger.openSortie(
+    OWNER_SOURCE,
+    `Terminal${unguarded ? ' without the guard' : ''}: ${label}`.slice(0, 200),
+    'trusted',
+  );
   const tool = 'terminal.open';
-  const args = { folder, device };
+  const args = { folder, device, ...(unguarded && { unguarded }) };
   try {
     const { actionId, ballot, approvalId, grantId } = ledger.propose(sortieId, { tool, args, stage: 'production' });
     const grant = approvalId ? ledger.decide(approvalId, 'approve', 'owner-click').grantId : grantId;
     if (ballot.outcome === 'reject' || !grant) throw new Error(`The terminal was refused: ${ballot.reason}`);
     ledger.authorize(grant, tool, args);
-    ledger.finished(sortieId, actionId, tool, { result: { folder, device } });
+    ledger.finished(sortieId, actionId, tool, { result: args });
     ledger.close(sortieId, 'done');
     return sortieId;
   } catch (e) {

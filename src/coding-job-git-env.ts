@@ -60,11 +60,14 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
 export async function repositoryGitEnvAsync(
   repoPath: string,
   base: NodeJS.ProcessEnv = gitCommandEnv(),
+  signal?: AbortSignal,
 ): Promise<NodeJS.ProcessEnv> {
   const gitDir = repositoryOwnGitDir(repoPath);
   const used = goodGitFolder(gitDir) ?? gitDir;
   const config = async (key: string, fallback: string, ...type: string[]) =>
-    (await execFileAsync('git', repositoryConfigArgs(used, key, fallback, type), { encoding: 'utf8' })).stdout.trim();
+    (
+      await execFileAsync('git', repositoryConfigArgs(used, key, fallback, type), { encoding: 'utf8', signal })
+    ).stdout.trim();
   const [worktreeConfig, refStorage] = await Promise.all([
     config('extensions.worktreeConfig', 'false', '--type=bool'),
     config('extensions.refStorage', 'files'),
@@ -246,9 +249,9 @@ export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
 }
 
 /** B-436-T05: `jobWorktreeGitEnv` without waiting for git's config reads on the event loop. */
-export async function jobWorktreeGitEnvAsync(worktreePath: string): Promise<NodeJS.ProcessEnv> {
+export async function jobWorktreeGitEnvAsync(worktreePath: string, signal?: AbortSignal): Promise<NodeJS.ProcessEnv> {
   const { repoPath } = jobGitDirs(worktreePath);
-  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, jobBase()));
+  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, jobBase(), signal));
 }
 
 /** All that git about a job's worktree has of NERV's environment. */
@@ -291,10 +294,16 @@ const NOT_FOR_A_JOB = /^(?:index|hooks|worktrees)$/;
  */
 export async function withOwnGitFolder<T>(
   repoPath: string,
-  options: { base?: NodeJS.ProcessEnv; worktree?: string; filters?: false; dataDir?: string | undefined },
+  options: {
+    base?: NodeJS.ProcessEnv;
+    worktree?: string;
+    filters?: false;
+    dataDir?: string | undefined;
+    signal?: AbortSignal | undefined;
+  },
   use: (env: NodeJS.ProcessEnv) => Promise<T>,
 ): Promise<T> {
-  const { GIT_COMMON_DIR: _c, ...repoEnv } = await repositoryGitEnvAsync(repoPath, options.base);
+  const { GIT_COMMON_DIR: _c, ...repoEnv } = await repositoryGitEnvAsync(repoPath, options.base, options.signal);
   // No coding agent runs on Windows, and links need a right there that the owner may not have.
   if (process.platform === 'win32') return use(options.worktree ? jobEnvFrom(options.worktree, repoEnv) : repoEnv);
   const common = realpathSync.native(join(repoPath, '.git'));
@@ -313,11 +322,12 @@ export async function withOwnGitFolder<T>(
       },
     );
     if (options.worktree) {
-      const jobEnv = await jobWorktreeGitEnvAsync(options.worktree);
+      const jobEnv = await jobWorktreeGitEnvAsync(options.worktree, options.signal);
       const head = await execFileAsync('git', ['rev-parse', '--verify', 'HEAD^{commit}'], {
         cwd: options.worktree,
         encoding: 'utf8',
         env: jobEnv,
+        signal: options.signal,
       });
       writeFileSync(join(own, 'HEAD'), head.stdout);
       env = {
@@ -331,6 +341,7 @@ export async function withOwnGitFolder<T>(
         cwd: options.worktree ?? repoPath,
         encoding: 'utf8',
         env,
+        signal: options.signal,
       });
       const names = stdout.split('\0').filter((key) => /^filter\./i.test(key));
       const off = [...new Set(names.map((key) => key.slice(0, key.lastIndexOf('.'))))];

@@ -65,14 +65,7 @@ import {
   latestFindings,
   type Finding,
 } from '../../src/workshop-health.ts';
-import {
-  adoptionEffect,
-  markOf,
-  resultsToCheck,
-  type Measure,
-  type ReviewJobTokens,
-  type ReviewMark,
-} from '../../src/review-marks.ts';
+import { adoptionEffect, markOf, type Measure, type ReviewJobTokens, type ReviewMark } from '../../src/review-marks.ts';
 import type { FindingMeasure } from '../../src/finding-decisions.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
@@ -108,6 +101,7 @@ import { ownerFace, ownerKindCounts } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
+import { SummaryToCheck } from './summary-to-check.ts';
 
 /**
  * F-166-T02, F-166-T07: the Workshop's Summary tab: one table with a row per project (open steps, yours, agent runway,
@@ -146,6 +140,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    SummaryToCheck,
   ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
@@ -377,7 +372,13 @@ export const underDialog = (html: string): string =>
           }
         }
         @if (view()?.state === 'ready') {
-          <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
+          <nerv-summary-to-check
+            [view]="view()"
+            [marks]="marks()"
+            [declined]="declinedNow()"
+            [nodes]="nodes()"
+            (opened)="openArea.emit('')"
+          />
           <h3 class="name">{{ t().smSolution }}</h3>
           <bx-data-table
             data-testid="li-summary-solution"
@@ -1193,7 +1194,7 @@ export class SummaryPanel {
   readonly areas = input<readonly { repo: string; id: string; title: string }[]>([]);
   /** F-166-T28: the solution areas in the Workshop order (the live index's solution_areas). */
   readonly areaView = input<LiveIndexAreasView | null>(null);
-  /** F-166-T28: a row's area ("repo:area") to open in the Workshop. */
+  /** F-166-T28: a row's area ("repo:area") to open in the Workshop; empty: every area (F-166-T31). */
   readonly openArea = output<string>();
   private readonly forecastStore = inject(ForecastStore);
   private readonly now = Date.now();
@@ -1525,7 +1526,7 @@ export class SummaryPanel {
     note: string;
   } | null>(null);
   /** F-166-T10: the owner's marks on review results, and the note typed beside Mark as evaluated (F-166-T36). */
-  private readonly marks = signal<readonly ReviewMark[]>([]);
+  protected readonly marks = signal<readonly ReviewMark[]>([]);
   /** F-166-T36: the accepted findings' measures, one per run. */
   private readonly measures = signal<readonly FindingMeasure[]>([]);
   /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
@@ -1542,10 +1543,6 @@ export class SummaryPanel {
     ];
   });
   protected readonly markState = signal('');
-  protected readonly toCheck = computed(() => {
-    const v = this.view();
-    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declinedNow().keys())) : 0;
-  });
 
   /** F-166-T31: the sections the bar jumps to, in the tab's order; each fold is kept on this device. */
   protected readonly shownSections = computed((): SummarySection[] => [

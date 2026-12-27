@@ -19,21 +19,16 @@ import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-v
 import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { droppedFiles } from './terminal-dropped.ts';
+import { typingElsewhere } from './terminal-focus.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
+import { TerminalUnguarded } from './terminal-unguarded.ts';
 
 const FRAME = 32 * 1024;
-/** Files looked for in one drop. */
-const MAX_DROPPED = 20;
 /** F-174-T72: the pauses before each further try to join again; the last one repeats. */
 const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
 /** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
 const REFUSED = [4401, 1013, 1003];
-
-/** Whether the owner is in a field outside the terminals. */
-function typingElsewhere(): boolean {
-  const at = document.activeElement;
-  return !!at?.matches('input, textarea, select, [contenteditable="true"]') && !at.closest('[data-testid="tm-screen"]');
-}
 
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
@@ -43,11 +38,16 @@ function typingElsewhere(): boolean {
  */
 @Component({
   selector: 'nerv-terminal-window',
-  imports: [BxButton, BxTerminal],
+  imports: [BxButton, BxTerminal, TerminalUnguarded],
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
     <ng-content />
-    @if (!running() || lost() || joining()) {
+    @if (unguarded()) {
+      <nerv-terminal-unguarded [terminal]="terminal()" [locked]="running() && locked()" (confirmed)="confirmed.emit($event)" />
+    }
+    @if (running() && locked()) {
+      <!-- Nothing is connected yet: the line above asks. -->
+    } @else if (!running() || lost() || joining()) {
       <div class="bar" role="status" data-testid="tm-state">
         <span>{{ !running() ? ended() || t().tmEnded : joining() ? t().tmJoining : t().tmLost }}</span>
         @if (running() && joining() !== 'host') {
@@ -200,6 +200,10 @@ export class TerminalWindow {
   readonly busy = input(false);
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
+  /** F-174-T73: a terminal without the guard; `key` is the owner's yes at the Mac, which only this page holds. */
+  readonly unguarded = input(false);
+  readonly key = input<string>();
+  readonly confirmed = output<string>();
   /**
    * F-174-T51: the agent it was opened for, by name, and whether its conversation can be continued (`TerminalList`);
    * `gone` when the program did not find it. None for a plain shell.
@@ -258,6 +262,8 @@ export class TerminalWindow {
   /** Which press of Connect is the newest: only that one connects. */
   private turn = 0;
   private readonly tickets = new TicketWaiter();
+  /** Without the guard, and the base wants the owner's yes first. */
+  protected readonly locked = signal(false);
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -277,6 +283,10 @@ export class TerminalWindow {
         this.filed.emit();
         this.dropFile(file);
       });
+    });
+    // The key may come after the window: the list can name the terminal before the answer to its opening is here.
+    effect(() => {
+      if (this.key()) untracked(() => this.locked() && void this.connect());
     });
     // Before the emulator, which would send it to the program.
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
@@ -310,14 +320,22 @@ export class TerminalWindow {
   }
 
   protected async connect(): Promise<void> {
+    const key = this.key();
     this.disconnect();
+    // A dialog comes only when the owner asks for it, never by itself with a page that comes back.
+    this.locked.set(this.unguarded() && !key);
+    if (this.locked()) return;
     this.lost.set(false);
     this.inputLost.set(false);
     this.watching.set(undefined);
     const turn = ++this.turn;
     const path = `terminals/${this.terminal()}/ticket`;
     const asked = await this.tickets.ask(async (signal) => {
-      const { ticket } = (await this.session.request(path, { method: 'POST', signal }, true)) as { ticket: string };
+      const { ticket } = (await this.session.request(
+        path,
+        { method: 'POST', signal, ...(this.unguarded() && { body: JSON.stringify({ key }) }) },
+        true,
+      )) as { ticket: string };
       return ticket;
     });
     if (this.gone || turn !== this.turn || asked.kind === 'cancelled') return;
@@ -334,7 +352,9 @@ export class TerminalWindow {
         return;
       }
       this.joining.set('');
-      if (status !== 404) this.lost.set(true);
+      // NERV started again meanwhile: the yes of before is over.
+      if (this.unguarded() && status === 409) this.locked.set(true);
+      else if (status !== 404) this.lost.set(true);
       this.dropped.emit();
       return;
     }
@@ -463,16 +483,7 @@ export class TerminalWindow {
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
     if (!this.takes(all.length)) return;
-    const items = all.slice(0, MAX_DROPPED);
-    // Read now: they are gone once this event is over.
-    const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
-    const said = new Set<string>();
-    if (files.length < items.length) said.add(this.t().tmDropFolder);
-    if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
-    const asks = files.map(({ name, size, lastModified }) => ({
-      name,
-      ask: JSON.stringify({ name, size, modified: lastModified }),
-    }));
+    const { asks, said } = droppedFiles(all, this.t());
     void this.paste(asks, said);
   }
   /** F-174-T85: a file of the Files window; the base looks again whether that may show it. */

@@ -6,6 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readCodingJobDiff } from './coding-job-changes.ts';
+import { redactOutput } from './coding-job-output.ts';
 import type { CodingJobLocation } from './coding-job-view.ts';
 import type { Ask } from './model.ts';
 import { SLOW, type ModelCall } from './rpc.ts';
@@ -22,22 +23,30 @@ const HOLD_MS = 1000;
 const RUNS_MAX = 50;
 const LANGUAGES = { it: 'Italian', en: 'English' } as const;
 
-interface Explanation {
+export interface ExplainCost {
+  amount: number;
+  currency: string;
+}
+
+export interface Explanation {
   text: string;
   model: string;
+  cloud?: true;
+  cost?: ExplainCost | null;
 }
 
 export type ChangeAnswer =
-  | ({ state: 'ready'; goal: boolean; left: string[] } & Explanation)
+  | ({ state: 'ready'; goal: boolean; left: string[]; kept?: true } & Explanation)
   /** For `ms` so far; `writing`: the model has begun, before that the question waits for its turn. */
-  | { state: 'working'; ms: number; writing: boolean }
-  /** `large`: no file fits, or none has a text; `slow`: no answer in time; `model`: no answer; `stopped`: by the owner. */
-  | { state: 'failed'; reason: 'large' | 'slow' | 'model' | 'stopped' };
+  | { state: 'working'; ms: number; writing: boolean; cloud?: true }
+  /** `large`: no file fits, or none has a text; `slow`: no answer in time; `model`: no answer; `stopped`: by the owner; `denied`: cloud code not allowed; `limit`: monthly cloud limit or unknown price. */
+  | { state: 'failed'; reason: 'large' | 'slow' | 'model' | 'stopped' | 'denied' | 'limit'; cloud?: true };
 
 /** One question from its press to its end, whoever asks for it meanwhile. */
 interface Run {
   since: number;
   writing: boolean;
+  cloud: boolean;
   ended: boolean;
   stop: AbortController;
   answer: Promise<ChangeAnswer | 'moved'>;
@@ -64,19 +73,32 @@ interface Question {
   language: keyof typeof LANGUAGES;
   /** Only look at the question, or stop it; without it, ask. */
   do: 'watch' | 'stop' | undefined;
+  /** F-216-T18: explicit cloud request when the owner presses for a cloud explanation. */
+  route: 'cloud' | undefined;
 }
 
 function parse(value: unknown): Question {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Object.keys(v).some((k) => !['head', 'file', 'language', 'do'].includes(k)))
-    throw new Error('Explain takes head, file, language and do.');
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Object.keys(v).some((k) => !['head', 'file', 'language', 'do', 'route'].includes(k))
+  )
+    throw new Error('Explain takes head, file, language, do and route.');
   if (typeof v.head !== 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v.head))
     throw new Error('head must be a full commit.');
   if (v.file !== undefined && (!Number.isSafeInteger(v.file) || (v.file as number) < 0))
     throw new Error("file must be a place in the job's list of changed files.");
   if (v.language !== 'it' && v.language !== 'en') throw new Error('language must be it or en.');
   if (v.do !== undefined && v.do !== 'watch' && v.do !== 'stop') throw new Error('do must be watch or stop.');
-  return { head: v.head, file: (v.file as number | undefined) ?? null, language: v.language, do: v.do };
+  if (v.route !== undefined && v.route !== 'cloud') throw new Error('route must be cloud.');
+  return {
+    head: v.head,
+    file: (v.file as number | undefined) ?? null,
+    language: v.language,
+    do: v.do,
+    route: v.route,
+  };
 }
 
 function question(language: keyof typeof LANGUAGES, goal: string | null, change: string) {
@@ -98,53 +120,111 @@ interface Asking {
   job: CodingJobLocation;
   /** The step's title and goal, read for a new question only; null when the job has no step. */
   goal(): Promise<string | null>;
+  /** F-216-T18: true only when the cloud route is enabled and the owner allowed `code`. Defaults to false. */
+  cloudAllowed?: () => boolean;
   ask(ask: Ask, call: ModelCall): Promise<Explanation>;
 }
 
-/** Asks the model once, and says how it ended. */
-async function answer(
+function cloudFailureReason(error: unknown): 'denied' | 'limit' | 'model' {
+  const msg = error instanceof Error ? error.message : '';
+  if (/monthly limit|no price snapshot|cannot be estimated/i.test(msg)) return 'limit';
+  if (/may not be sent to the cloud|not allowed|denied/i.test(msg)) return 'denied';
+  return 'model';
+}
+
+type AttemptResult =
+  { ok: true; value: Explanation } | { ok: false; reason: 'slow' | 'stopped' | 'denied' | 'limit' | 'model' };
+
+/** Runs one attempt (local or cloud) against the model, stopping on `limitMs` or owner abort. */
+async function callOnce(
   from: Asking,
-  { head, file, language }: Question,
-  kept: ChangeExplanations,
+  ask: Ask,
   run: Pick<Run, 'stop' | 'writing'>,
   limitMs: number,
-): Promise<ChangeAnswer | 'moved'> {
-  const change = await readCodingJobDiff(from.job, head, file, CHANGE_MAX);
-  if (change === 'moved') return change;
-  if (!change.text) return { state: 'failed', reason: 'large' };
-  const goal = await from.goal();
-  const asked = question(language, goal, change.text);
-  const about = { state: 'ready' as const, goal: goal !== null, left: change.left };
-  const key = createHash('sha256')
-    .update(JSON.stringify([change.base, head, asked]))
-    .digest('hex');
-  const before = kept.answers.get(key);
-  if (before) return { ...about, ...before };
-  const { signal } = run.stop;
-  if (signal.aborted) return { state: 'failed', reason: 'stopped' };
+  isCloud: boolean,
+): Promise<AttemptResult> {
+  const outer = run.stop.signal;
+  if (outer.aborted) return { ok: false, reason: 'stopped' };
+  const attempt = new AbortController();
+  const onOuterAbort = () => attempt.abort(outer.reason);
+  outer.addEventListener('abort', onOuterAbort, { once: true });
+  const { signal } = attempt;
   const why = () => (signal.reason === SLOW ? 'slow' : 'stopped');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopped = new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
   const began = () => {
     run.writing = true;
-    timer ??= setTimeout(() => run.stop.abort(SLOW), limitMs);
+    timer ??= setTimeout(() => attempt.abort(SLOW), limitMs);
   };
   try {
-    // F-216-T18 lets the owner allow a cloud model for code; until then the change stays on this machine.
-    const reply = await Promise.race([
-      from.ask({ ...asked, privacy: 'local-only', think: false }, { signal, began }),
-      stopped,
-    ]);
-    if (!reply) return { state: 'failed', reason: why() };
-    const said = { text: reply.text.trim().slice(0, ANSWER_MAX), model: reply.model };
-    if (!said.text) return { state: 'failed', reason: 'model' };
-    kept.keep(key, said);
-    return { ...about, ...said };
-  } catch {
-    return { state: 'failed', reason: signal.aborted ? why() : 'model' };
+    const reply = await Promise.race([from.ask(ask, { signal, began }), stopped]);
+    if (!reply) return { ok: false, reason: why() };
+    const text = reply.text.trim().slice(0, ANSWER_MAX);
+    if (!text) return { ok: false, reason: 'model' };
+    const value: Explanation = isCloud
+      ? { text, model: reply.model, cloud: true, cost: reply.cost ?? null }
+      : { text, model: reply.model };
+    return { ok: true, value };
+  } catch (error) {
+    if (signal.aborted) return { ok: false, reason: why() };
+    return { ok: false, reason: isCloud ? cloudFailureReason(error) : 'model' };
   } finally {
     clearTimeout(timer);
+    outer.removeEventListener('abort', onOuterAbort);
   }
+}
+
+/** Asks local first (falling back to cloud only when `code` is allowed and local failed or was slow), or cloud on press. */
+async function answer(
+  from: Asking,
+  { head, file, language, route }: Question,
+  kept: ChangeExplanations,
+  run: Pick<Run, 'stop' | 'writing' | 'cloud'>,
+  limitMs: number,
+): Promise<ChangeAnswer | 'moved'> {
+  const change = await readCodingJobDiff(from.job, head, file, CHANGE_MAX);
+  if (change === 'moved') return change;
+  if (!change.text) return { state: 'failed', reason: 'large' };
+  const rawGoal = await from.goal();
+  const goal = rawGoal === null ? null : redactOutput(rawGoal);
+  const asked = question(language, goal, change.text);
+  const about = { state: 'ready' as const, goal: goal !== null, left: change.left };
+  const baseKey = createHash('sha256')
+    .update(JSON.stringify([change.base, head, asked]))
+    .digest('hex');
+  const localKey = 'local:' + baseKey;
+  const cloudKey = 'cloud:' + baseKey;
+
+  const askCloud = async (): Promise<ChangeAnswer> => {
+    if (!from.cloudAllowed?.()) return { state: 'failed', reason: 'denied', cloud: true };
+    const cachedCloud = kept.answers.get(cloudKey);
+    if (cachedCloud) return { ...about, ...cachedCloud, kept: true };
+    run.cloud = true;
+    run.writing = false;
+    const cloudAsk: Ask = { ...asked, privacy: 'any', route: 'cloud', category: 'code' };
+    const res = await callOnce(from, cloudAsk, run, limitMs, true);
+    if (!res.ok) return { state: 'failed', reason: res.reason, cloud: true };
+    kept.keep(cloudKey, res.value);
+    return { ...about, ...res.value };
+  };
+
+  if (route === 'cloud') return askCloud();
+
+  const beforeLocal = kept.answers.get(localKey);
+  if (beforeLocal) return { ...about, ...beforeLocal };
+  if (from.cloudAllowed?.()) {
+    const beforeCloud = kept.answers.get(cloudKey);
+    if (beforeCloud) return { ...about, ...beforeCloud, kept: true };
+  }
+
+  const localRes = await callOnce(from, { ...asked, privacy: 'local-only', think: false }, run, limitMs, false);
+  if (localRes.ok) {
+    kept.keep(localKey, localRes.value);
+    return { ...about, ...localRes.value };
+  }
+  if ((localRes.reason === 'slow' || localRes.reason === 'model') && !run.stop.signal.aborted && from.cloudAllowed?.())
+    return askCloud();
+  return { state: 'failed', reason: localRes.reason };
 }
 
 /**
@@ -159,13 +239,19 @@ export async function explainChange(
   { limitMs = LIMIT_MS, holdMs = HOLD_MS } = {},
 ): Promise<ChangeAnswer | 'moved'> {
   const asked = parse(input);
-  const key = JSON.stringify([from.job.worktreePath, asked.head, asked.file, asked.language]);
+  const key = JSON.stringify([from.job.worktreePath, asked.head, asked.file, asked.language, asked.route ?? 'auto']);
   let run = kept.runs.get(key);
   if (asked.do === 'stop') run?.stop.abort();
   // The service has started again since, or the question is an old one.
   if (asked.do && !run) return { state: 'failed', reason: asked.do === 'stop' ? 'stopped' : 'model' };
   if (!run || (!asked.do && run.ended)) {
-    const state = { since: Date.now(), writing: false, ended: false, stop: new AbortController() };
+    const state = {
+      since: Date.now(),
+      writing: false,
+      cloud: asked.route === 'cloud',
+      ended: false,
+      stop: new AbortController(),
+    };
     const end = answer(from, asked, kept, state, limitMs).finally(() => (state.ended = true));
     // A wrong question fails for the one who waits; nobody may be.
     end.catch(() => {});
@@ -175,5 +261,14 @@ export async function explainChange(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const soon = new Promise<null>((done) => (timer = setTimeout(() => done(null), holdMs)));
   const said = await Promise.race([run.answer, soon]).finally(() => clearTimeout(timer));
-  return said ?? { state: 'working', ms: Date.now() - run.since, writing: run.writing };
+  if (said && said !== 'moved' && said.state === 'ready' && said.cloud && !from.cloudAllowed?.())
+    return { state: 'failed', reason: 'denied', cloud: true };
+  return (
+    said ?? {
+      state: 'working',
+      ms: Date.now() - run.since,
+      writing: run.writing,
+      ...(run.cloud ? { cloud: true as const } : {}),
+    }
+  );
 }

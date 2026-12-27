@@ -25,7 +25,6 @@ import {
   repositoryGitEnv,
   runCodingJobInWorktree,
   standingPushRefusal,
-  testFirstRefusal,
 } from '../src/coding-job.ts';
 import { checkCoordinatorLiveness } from '../src/coordinator-liveness.ts';
 import { Lander } from '../src/lander.ts';
@@ -35,6 +34,7 @@ import { openPr } from '../src/pr-worker.ts';
 import { readTaskTexts } from '../src/queue-undoable.ts';
 import { openReorderPr } from '../src/solution-order-job.ts';
 import { Store } from '../src/store.ts';
+import { testFirstRefusal } from '../src/test-first.ts';
 import { mainMoved } from '../src/terminal-guard.ts';
 
 const OK = { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 };
@@ -194,10 +194,10 @@ describe(
       try {
         const request = await s.finished('b-900-t01-0123abcd');
         s.forget();
-        await s.beside(() => {
+        await s.beside(async () => {
           assert.equal(standingPushRefusal(request), null);
-          assert.equal(testFirstRefusal(s.allow[0]!, request.branch), null);
-          assert.equal(jobBranchCommits(s.allow[0]!, request.branch).count, 2);
+          assert.equal(await testFirstRefusal(s.allow[0]!, request.branch), null);
+          assert.equal((await jobBranchCommits(s.allow[0]!, request.branch)).count, 2);
           const pushed = pushBranchAndOpenPr(request);
           assert.equal(pushed.prUrl, PR);
           assert.ok(pushed.namedHead, JSON.stringify(pushed.unnamed));
