@@ -759,7 +759,8 @@
         "test/workshop-river-queue-lanes.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/workshop-done-area.browser.mjs",
-        "test/workshop-search.browser.mjs"
+        "test/workshop-search.browser.mjs",
+        "test/git-window.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -768,7 +769,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-ad",
