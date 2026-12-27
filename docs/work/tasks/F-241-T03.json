@@ -34,16 +34,20 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
+    "estimate": "1 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 5
+    "reviewed": "2026-12-27",
+    "agentHours": 1
   },
   "category": "code",
   "prs": [
     {
       "pr": 1958,
       "note": "records PR"
+    },
+    {
+      "pr": 2890,
+      "note": "built"
     }
   ],
   "areas": [
