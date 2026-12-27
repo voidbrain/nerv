@@ -386,6 +386,7 @@
         "test/workshop-river-carried-card.browser.mjs",
         "test/database-window.browser.mjs",
         "test/file-editor.browser.mjs",
+        "test/page-history.browser.mjs",
         "test/open-database.browser.mjs",
         "test/database-writes.browser.mjs",
         "test/window-start.browser.mjs"
