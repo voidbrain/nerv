@@ -172,7 +172,13 @@ test('F-130-T49: the page picks what runs and what was just sent; what the owner
 
   // A request just sent: its sortie is the one that was not there, and not one that came from elsewhere.
   const before = new Set(['a']);
-  const rows = [row('t', { origin: 'telegram' }), row('n', { status: 'done' }), row('a')];
+  const rows = [
+    row('t', { origin: 'telegram' }),
+    row('p', { origin: 'panel' }),
+    row('u'), // its channel is not known (yet)
+    row('n', { status: 'done', origin: 'page' }),
+    row('a'),
+  ];
   for (const pick of [none, a, letGo, { id: 'z', by: 'sent' } as const])
     assert.deepEqual(nextPick(pick, rows, before), { id: 'n', by: 'sent' });
   assert.deepEqual(nextPick(own, rows, before), own, 'a sortie the owner picked is not taken away');

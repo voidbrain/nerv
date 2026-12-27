@@ -37,6 +37,7 @@ for (const [language, theme, mode, width] of LOOKS)
       Object.assign(store, {
         chat: async () => {
           sent = open('Neutral sent request');
+          store.ledger.note(sent, 'misato.request', { text: 'Neutral sent request', conversation: 'dashboard:7f' });
           return new Promise((done) => (answer = done));
         },
       });
@@ -118,6 +119,22 @@ for (const [language, theme, mode, width] of LOOKS)
           for (let i = 0; i < 100 && sent === before; i++) await new Promise((done) => setTimeout(done, 50));
           await until(`!!${button(sent)}`, 15000);
           assert.equal(await evaluate(picked), ended, "the owner's choice stays");
+
+          // A request that ends without a sortie waits for none: the next one, from another page, is not taken for it.
+          await evaluate(`${button(ended)}.click()`);
+          await until(`${picked} === ''`, 15000);
+          Object.assign(store, {
+            chat: async () => {
+              throw new Error('Neutral failure');
+            },
+          });
+          await send();
+          await until(`document.querySelector('nerv-comms-panel').textContent.includes('Neutral failure')`, 15000);
+          const other = open('Neutral request of another page');
+          store.ledger.note(other, 'misato.request', { text: 'Neutral request', conversation: 'dashboard:8a' });
+          await until(`!!${button(other)}`, 15000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.equal(await evaluate(picked), '', 'the request of another page is not the one that failed');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

@@ -20,8 +20,13 @@ test('B-405-T03: the LIVE line says this base, the others with their state, the 
   });
   assert.deepEqual(liveLine({ bases: null, recent: 1, read: null, problem: null }, 'en'), {
     head: 'LIVE · this base',
-    text: 'no other base on the Kaji line · 1 recent sortie',
+    text: '1 recent sortie',
   });
+  assert.equal(
+    liveLine({ bases: [base({ self: true })], recent: 1, read: null, problem: null }, 'en').text,
+    'no other base on the Kaji line · 1 recent sortie',
+    'only a list that was read says that there is no other base',
+  );
   assert.deepEqual(liveLine({ bases, recent: 2, read, problem: null }, 'it'), {
     head: 'LIVE · B1 · One',
     text: 'linea Kaji: Two in linea, Three degradata, Four fuori linea · 2 sortite recenti · letta 09:05:07',
