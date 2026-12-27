@@ -150,9 +150,11 @@ html [data-bx-theme][data-bx-mode] {
   --bx-control-radius: 4px;
   --bx-font-size-sm: 1em;
   --bx-font-weight-medium: 600;
-  --bx-line-height-tight: normal;
   &.danger {
     --bx-text: var(--danger);
+  }
+  & button.bx-button {
+    line-height: inherit;
   }
   & button:is(:hover:not(:disabled), :focus-visible) {
     border-color: var(--accent);

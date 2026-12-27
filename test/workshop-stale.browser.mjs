@@ -123,7 +123,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Writing the notes into their records opens a PR: it waits, and says why.
           await until(`!!${q('wg-notes-commit')}`, 10000);
-          assert.equal(await evaluate(`${q('wg-notes-commit')}.querySelector('button').disabled`), true, 'the notes PR waits');
+          assert.equal(
+            await evaluate(`${q('wg-notes-commit')}.querySelector('button').disabled`),
+            true,
+            'the notes PR waits',
+          );
           assert.equal(await evaluate(`${q('wg-notes-state')}.textContent.trim()`), words.waits);
           await evaluate(`${q('wg-notes-commit')}.querySelector('button').click()`);
           assert.equal(proposed.length, 0, 'nothing is sent or queued');
