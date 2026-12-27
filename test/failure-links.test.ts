@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { codingJobWorktree } from '../src/coding-job-view.ts';
+import { jobFailurePlaces } from '../src/failure-links-job.ts';
 import { resolveFailureLinks, validatePlacesRequest } from '../src/failure-links.ts';
+import { candidatePaths } from '../src/failure-places.ts';
 import { authorize, validateParams } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -301,5 +303,192 @@ test('POST /api/coding/jobs/:id/places enforces auth, validation and returns res
     await new Promise<void>((done) => server.close(() => done()));
     store.close();
     env.cleanup();
+  }
+});
+
+test('POST /api/coding/jobs/:id/places accepts candidatePaths with over-long or 200 long paths', async () => {
+  const env = setupRepo();
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  Object.assign(store, {
+    codingJobPlaces: (
+      jobId: string,
+      paths: readonly string[],
+      opts: { filesReady: boolean; filePlaces?: readonly string[] },
+    ) =>
+      jobId === env.jobId
+        ? resolveFailureLinks(
+            {
+              repoId: 'sample',
+              repoPath: env.repoPath,
+              worktreeJob: env.jobId,
+              worktreePath: env.worktreePath,
+              worktreeExists: true,
+              branch: env.branch,
+              baseBranch: 'main',
+              filesReady: opts.filesReady,
+              filePlaces: opts.filePlaces,
+            },
+            paths,
+          )
+        : Promise.resolve(undefined),
+  });
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    const overLong = `${'a'.repeat(1025)}.ts:1:1`;
+    const withOverLong = candidatePaths([overLong, 'src/dates.ts:48:11']);
+    const r1 = await fetch(`${origin}/api/coding/jobs/${env.jobId}/places`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ paths: withOverLong }),
+    });
+    assert.equal(r1.status, 200);
+    const b1 = (await r1.json()) as { places: Record<string, { kind: string; path: string }> };
+    assert.equal(b1.places['src/dates.ts']?.kind, 'changes');
+
+    const many = Array.from({ length: 200 }, (_, i) => `p${String(i).padStart(3, '0')}/${'x'.repeat(162)}.ts:1:1`);
+    const withMany = candidatePaths(['src/dates.ts:48:11', ...many]);
+    const r2 = await fetch(`${origin}/api/coding/jobs/${env.jobId}/places`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ paths: withMany }),
+    });
+    assert.equal(r2.status, 200);
+    const b2 = (await r2.json()) as { places: Record<string, { kind: string; path: string }> };
+    assert.equal(b2.places['src/dates.ts']?.kind, 'changes');
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+    env.cleanup();
+  }
+});
+
+test('rejects a bare filename matching root and subfolder while keeping explicit folder paths', async () => {
+  const env = setupRepo();
+  try {
+    mkdirSync(join(env.worktreePath, 'pkg'), { recursive: true });
+    mkdirSync(join(env.worktreePath, 'other/pkg'), { recursive: true });
+    writeFileSync(join(env.worktreePath, 'index.ts'), 'export const root = 1;\n');
+    writeFileSync(join(env.worktreePath, 'pkg/index.ts'), 'export const pkg = 1;\n');
+    writeFileSync(join(env.worktreePath, 'other/pkg/index.ts'), 'export const other = 1;\n');
+    writeFileSync(join(env.worktreePath, 'unique-root.ts'), 'export const only = 1;\n');
+    env.git(env.worktreePath, 'add', 'index.ts', 'pkg/index.ts', 'other/pkg/index.ts', 'unique-root.ts');
+    env.git(env.worktreePath, 'commit', '-qm', 'add index files');
+
+    const res = await resolveFailureLinks(
+      {
+        repoId: 'sample',
+        repoPath: env.repoPath,
+        worktreeJob: env.jobId,
+        worktreePath: env.worktreePath,
+        worktreeExists: true,
+        branch: env.branch,
+        baseBranch: 'main',
+        filesReady: true,
+        filePlaces: [`project:sample/job-${env.jobId}`],
+      },
+      [
+        'index.ts',
+        './index.ts',
+        'pkg/index.ts',
+        'pkg\\index.ts',
+        'other/pkg/index.ts',
+        join(env.worktreePath, 'index.ts'),
+        'unique-root.ts',
+      ],
+    );
+
+    assert.equal(res.places['index.ts'], undefined);
+    assert.equal(res.places['./index.ts'], undefined);
+    assert.equal(res.places['pkg/index.ts']?.kind, 'changes');
+    assert.equal(res.places['pkg/index.ts']?.path, 'pkg/index.ts');
+    assert.equal(res.places['pkg\\index.ts']?.path, 'pkg/index.ts');
+    assert.equal(res.places['other/pkg/index.ts']?.path, 'other/pkg/index.ts');
+    assert.equal(res.places[join(env.worktreePath, 'index.ts')]?.path, 'index.ts');
+    assert.equal(res.places['unique-root.ts']?.path, 'unique-root.ts');
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('jobFailurePlaces prefers run.repoId across projects and refuses another project folder', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-failure-links-job-'));
+  const jobId = 'job-12345678';
+  const branch = `coding/${jobId}`;
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+
+  const makeProject = (name: string, file: string, extraFile: string) => {
+    const repoPath = join(root, name);
+    const worktreePath = codingJobWorktree(repoPath, jobId);
+    mkdirSync(join(repoPath, 'src'), { recursive: true });
+    writeFileSync(join(repoPath, file), 'export const v = 1;\n');
+    writeFileSync(join(repoPath, extraFile), 'export const e = 1;\n');
+    git(repoPath, 'init', '-q', '-b', 'main');
+    git(repoPath, 'remote', 'add', 'origin', `https://github.com/example/${name}.git`);
+    git(repoPath, 'add', '.');
+    git(repoPath, 'commit', '-qm', 'base');
+    mkdirSync(join(root, `${name}.worktrees`), { recursive: true });
+    git(repoPath, 'worktree', 'add', '-q', '-b', branch, worktreePath, 'main');
+    writeFileSync(join(worktreePath, file), 'export const v = 2;\n');
+    git(worktreePath, 'add', file);
+    git(worktreePath, 'commit', '-qm', 'job work');
+    const head = git(repoPath, 'rev-parse', `refs/heads/${branch}`);
+    return { id: name, localPath: repoPath, defaultBranch: 'main', worktreePath, head };
+  };
+
+  try {
+    const alpha = makeProject('alpha', 'src/alpha.ts', 'src/alpha-keep.ts');
+    const beta = makeProject('beta', 'src/beta.ts', 'src/beta-keep.ts');
+    const repos = [alpha, beta];
+    const options = {
+      filesReady: true,
+      filePlaces: [`project:alpha/job-${jobId}`, `project:beta/job-${jobId}`],
+    };
+    const betaRun = { runId: jobId, worktreeJob: jobId, repoId: 'beta', head: beta.head };
+    const wanted = ['src/alpha.ts', 'src/beta.ts', 'src/beta-keep.ts'];
+
+    // Both projects have a folder for the same job id: beta's run links beta's files, never alpha's.
+    const both = await jobFailurePlaces(repos, betaRun, jobId, wanted, options);
+    assert.ok(both);
+    assert.equal(both.head, beta.head);
+    assert.equal(both.places['src/alpha.ts'], undefined);
+    assert.equal(both.places['src/beta.ts']?.kind, 'changes');
+    assert.deepEqual(both.places['src/beta-keep.ts'], {
+      kind: 'file',
+      path: 'src/beta-keep.ts',
+      place: `project:beta/job-${jobId}`,
+    });
+
+    // When beta's folder is gone while alpha still has one for the same job id, beta's run gets no folder links.
+    git(beta.localPath, 'worktree', 'remove', '--force', beta.worktreePath);
+    const onlyAlphaFolder = await jobFailurePlaces(repos, betaRun, jobId, wanted, options);
+    assert.ok(onlyAlphaFolder);
+    assert.equal(onlyAlphaFolder.head, beta.head);
+    assert.equal(Object.keys(onlyAlphaFolder.places).length, 0);
+
+    // Once beta's own commit is pushed, it falls back to beta on GitHub (never alpha's folder).
+    git(beta.localPath, 'update-ref', `refs/remotes/origin/${branch}`, beta.head);
+    const betaPushed = await jobFailurePlaces(repos, betaRun, jobId, ['src/alpha.ts', 'src/beta.ts'], options);
+    assert.ok(betaPushed);
+    assert.equal(betaPushed.places['src/alpha.ts'], undefined);
+    assert.deepEqual(betaPushed.places['src/beta.ts'], {
+      kind: 'github',
+      path: 'src/beta.ts',
+      url: `https://github.com/example/beta/blob/${beta.head}/src/beta.ts`,
+    });
+
+    // When the run's project is unknown while another project has the folder, return no links.
+    const otherRun = { runId: jobId, worktreeJob: jobId, repoId: 'gamma' };
+    const unknownRepo = await jobFailurePlaces([alpha], otherRun, jobId, ['src/alpha.ts'], options);
+    assert.equal(unknownRepo, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
