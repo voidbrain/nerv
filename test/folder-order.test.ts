@@ -76,7 +76,7 @@ test('the folders in use come first, the finished ones last, and each once', () 
   // The window's own folder is not one that another window has open, unless another has it too.
   assert.equal(order('relay/c')[1], 'working relay/d');
   assert.equal(order('relay/c')[2], 'working relay/c');
-  assert.equal(order('relay/e')[0], 'open relay/e');
+  assert.deepEqual(order('relay/e').slice(0, 2), ['open relay/c', 'open relay/e']);
   // A list that names its places otherwise.
   const places = [{ id: 'nerv' }, { id: 'project:relay/a' }, { id: 'project:relay/d' }];
   assert.deepEqual(
