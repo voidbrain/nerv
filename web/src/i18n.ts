@@ -632,6 +632,8 @@ export const messages = {
       'NERV non riesce a dividere questo indirizzo in modo sicuro. Togli la password e scrivila nel campo Password.',
     dcBadPassword: 'Una password ha al massimo 1024 byte, e un file SQLite non ne ha.',
     dcKeychain: 'Il Portachiavi di macOS ha rifiutato: non è cambiato niente.',
+    dcNoKeychain:
+      'Questa base non ha il Portachiavi di macOS, e NERV non tiene una password altrove: qui un server si salva senza.',
     dcGone: 'Questa connessione era già stata rimossa.',
     gitTitle: 'Git',
     foFind: 'Scrivi per cercare',
@@ -2952,6 +2954,8 @@ export const messages = {
       'NERV cannot split this address safely. Leave the password out of it, and write it in the Password field.',
     dcBadPassword: 'A password has at most 1024 bytes, and a SQLite file has none.',
     dcKeychain: 'The macOS Keychain refused, so nothing was changed.',
+    dcNoKeychain:
+      'This base has no macOS Keychain, and NERV keeps a password nowhere else: here a server is saved without one.',
     dcGone: 'This connection was already removed.',
     gitTitle: 'Git',
     foFind: 'Type to search',

@@ -33,16 +33,22 @@ const KINDS = { sqlite: 'SQLite', postgresql: 'PostgreSQL', mysql: 'MySQL' };
         }
       </ul>
       <p class="meta">{{ t().dcAbout }}</p>
-      <form (submit)="$event.preventDefault(); save()">
+      @if (!keychain()) {
+        <p class="meta" data-testid="dc-no-keychain">{{ t().dcNoKeychain }}</p>
+      }
+      <!-- The browser keeps nothing that is typed here: an address may hold a password. -->
+      <form autocomplete="off" (submit)="$event.preventDefault(); save()">
         <bx-form-field [label]="t().dcName">
           <bx-input data-testid="dc-name" [value]="name()" (valueChange)="name.set($event)" />
         </bx-form-field>
         <bx-form-field [label]="t().dcAddress" [hint]="t().dcAddressHint">
           <bx-input data-testid="dc-address" [value]="address()" (valueChange)="address.set($event)" />
         </bx-form-field>
-        <bx-form-field [label]="t().dcPassword" [hint]="t().dcPasswordHint">
-          <bx-input data-testid="dc-password" type="password" [value]="password()" (valueChange)="password.set($event)" />
-        </bx-form-field>
+        @if (keychain()) {
+          <bx-form-field [label]="t().dcPassword" [hint]="t().dcPasswordHint">
+            <bx-input data-testid="dc-password" type="password" [value]="password()" (valueChange)="password.set($event)" />
+          </bx-form-field>
+        }
         <bx-button type="submit" size="sm" variant="primary" data-testid="dc-save" [disabled]="busy() || !name().trim() || !address().trim()">{{ t().dcSave }}</bx-button>
       </form>
       <p class="meta" role="status" data-testid="dc-said">{{ said() }}</p>
@@ -87,6 +93,8 @@ export class DatabaseConnectionsList {
   /** The path of the file to open. */
   readonly open = output<string>();
   protected readonly saved = signal<SavedConnection[]>([]);
+  /** False on a base without the macOS Keychain, where a server is saved without its password. */
+  protected readonly keychain = signal(true);
   protected readonly name = signal('');
   protected readonly address = signal('');
   protected readonly password = signal('');
@@ -120,8 +128,12 @@ export class DatabaseConnectionsList {
     this.said.set('');
     try {
       const init = { method, ...(asked && { body: JSON.stringify(asked) }) };
-      const got = (await this.session.request('databases/connections', init)) as { connections: SavedConnection[] };
+      const got = (await this.session.request('databases/connections', init)) as {
+        connections: SavedConnection[];
+        keychain: boolean;
+      };
       this.saved.set(got.connections);
+      this.keychain.set(got.keychain);
       return true;
     } catch (e) {
       this.said.set(this.problem(e));
@@ -138,6 +150,7 @@ export class DatabaseConnectionsList {
       'label-used': t.dcNameUsed,
       address: t.dcBadAddress,
       password: t.dcBadPassword,
+      'no-keychain': t.dcNoKeychain,
       keychain: t.dcKeychain,
       gone: t.dcGone,
       off: t.tmSignIn,

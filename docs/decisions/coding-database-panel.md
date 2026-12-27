@@ -74,7 +74,11 @@ list by its path; servers are saved and open with F-174-T80. The password goes t
 - its end code is cut to a byte, so what was saved is read back and compared. It is kept as Base64, since the program
   prints a password that is not plain ASCII as hexadecimal digits without saying so;
 - an entry made by `security` opens to any program of the same user that starts `security`: the Keychain keeps the
-  password out of files, copies and logs, not from a program already running as the owner.
+  password out of files, copies and logs, not from a program already running as the owner;
+- the entry holds with the password a digest of the server, port, database, user and SSH host it was typed for. When the
+  name comes to mean another one, `password()` gives nothing and the owner types it again: the old password never goes to
+  a new address;
+- a base without a Keychain says so, saves servers without a password, and keeps a password nowhere else.
 
 An address where `@`, `/`, `#`, `?` or `%` in the password may have moved a piece of it into another part is refused.
 

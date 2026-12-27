@@ -3,6 +3,7 @@
  * base's SQLite, and their passwords in the Keychain (src/database-keychain.ts). The table is not one a new main copies
  * (`REPLICATED_COORDINATOR_TABLES`): the Keychain entries stay on this Mac.
  */
+import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { isLabel, LABEL_MAX, splitAddress, type SavedConnection } from './database-address.ts';
@@ -15,7 +16,9 @@ const REFUSALS = {
   address: 'This is no address NERV can split safely. Leave the password out of it and give it on its own.',
   password: `A password has at most ${PASSWORD_MAX_BYTES} bytes, and a file has none.`,
   host: 'That is no name of an SSH host.',
+  'no-keychain': 'This base has no macOS Keychain, and NERV keeps a password nowhere else: save it without one.',
   keychain: 'The macOS Keychain did not do this, so nothing was changed.',
+  unread: 'NERV could not read what was sent.',
   gone: 'No saved connection has that name.',
   off: 'Databases open only from the dashboard or a paired phone, while terminals are on.',
 } as const;
@@ -29,6 +32,15 @@ export class ConnectionRefused extends Error {
   }
 }
 
+/**
+ * The server and the user a password was typed for. It is kept with the password, so that a name which comes to mean
+ * another server never sends the old password there.
+ */
+const targetOf = (c: SavedConnection): string =>
+  createHash('sha256')
+    .update(JSON.stringify([c.kind, c.host, c.port, c.database, c.user, c.hostAlias ?? null]))
+    .digest('hex');
+
 export class DatabaseConnections {
   private readonly db: DatabaseSync;
   private readonly keychain: Keychain;
@@ -41,6 +53,19 @@ export class DatabaseConnections {
       'CREATE TABLE IF NOT EXISTS database_connections(label TEXT PRIMARY KEY, kind TEXT NOT NULL, host TEXT, ' +
         'port INTEGER, database TEXT, user TEXT, path TEXT, host_alias TEXT)',
     );
+  }
+
+  get hasKeychain(): boolean {
+    return this.keychain.here();
+  }
+
+  /** For the moment a server's connection opens (F-174-T80), held in memory only. Undefined when none was typed for it. */
+  async password(label: string): Promise<string | undefined> {
+    const saved = this.list().find((c) => c.label === label);
+    if (!saved || saved.kind === 'sqlite' || !this.hasKeychain) return undefined;
+    const kept = await this.keychain.read(label);
+    const target = targetOf(saved) + ' ';
+    return kept?.startsWith(target) ? kept.slice(target.length) : undefined;
   }
 
   list(): SavedConnection[] {
@@ -70,20 +95,27 @@ export class DatabaseConnections {
       const password = given || split.password;
       if (password) {
         if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) throw new ConnectionRefused('password');
+        if (!this.hasKeychain) throw new ConnectionRefused('no-keychain');
+        const target = targetOf({ label, ...split.saved, ...(hostAlias !== null && { hostAlias }) });
         try {
-          await this.keychain.save(label, password);
+          await this.keychain.save(label, `${target} ${password}`);
         } catch {
           // Whatever it kept is not the password of anything.
           await this.keychain.remove(label).catch(() => {});
           throw new ConnectionRefused('keychain');
         }
       }
-      this.db
-        .prepare(
-          'INSERT INTO database_connections(label, kind, host, port, database, user, path, host_alias) ' +
-            'VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
-        )
-        .run(label, kind, host, port, database, user, path, hostAlias);
+      try {
+        this.db
+          .prepare(
+            'INSERT INTO database_connections(label, kind, host, port, database, user, path, host_alias) ' +
+              'VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
+          )
+          .run(label, kind, host, port, database, user, path, hostAlias);
+      } catch (e) {
+        if (password) await this.keychain.remove(label).catch(() => {});
+        throw e;
+      }
       return this.list();
     });
   }
@@ -92,8 +124,8 @@ export class DatabaseConnections {
     return this.inTurn(async () => {
       const saved = this.list().find((c) => c.label === label);
       if (!saved) throw new ConnectionRefused('gone');
-      // A file never had a password, so a base without a Keychain can remove it.
-      if (saved.kind !== 'sqlite') {
+      // A file never had a password, and a base without a Keychain has none to remove.
+      if (saved.kind !== 'sqlite' && this.hasKeychain) {
         await this.keychain.remove(saved.label).catch(() => {
           throw new ConnectionRefused('keychain');
         });
@@ -120,11 +152,16 @@ export async function handleConnectionRoute(
 ): Promise<void> {
   try {
     if (!may()) throw new ConnectionRefused('off');
-    if (req.method === 'GET') return reply(200, { connections: connections.list() });
+    const keychain = connections.hasKeychain;
+    if (req.method === 'GET') return reply(200, { connections: connections.list(), keychain });
     if (req.method !== 'POST' && req.method !== 'DELETE') return reply(404, { error: 'Unknown operation.' });
-    const input = await readBody(req);
+    // The reason names a piece of the text it could not read, which may be a password.
+    const input = await readBody(req).catch(() => {
+      throw new ConnectionRefused('unread');
+    });
     if (!may()) throw new ConnectionRefused('off');
-    reply(200, { connections: await (req.method === 'POST' ? connections.save(input) : connections.remove(input)) });
+    const saved = await (req.method === 'POST' ? connections.save(input) : connections.remove(input));
+    reply(200, { connections: saved, keychain });
   } catch (e) {
     if (!(e instanceof ConnectionRefused)) throw e;
     reply(e.code === 'off' ? 403 : 400, { error: e.message, code: e.code });

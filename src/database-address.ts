@@ -35,7 +35,8 @@ export function splitAddress(text: string): { saved: Omit<SavedConnection, 'labe
     const [user, database] = [decodeURIComponent(url.username), decodeURIComponent(url.pathname.slice(1))];
     const password = decodeURIComponent(url.password) || url.searchParams.get('password');
     if (url.hash || /@/.test(url.pathname + url.search)) return undefined;
-    if (!/^(?:[\w.-]+|\[[\da-f:.]+\])$/i.test(url.hostname) || !PLAIN.test(user) || !PLAIN.test(database))
+    // No host starts with "-": a program could take it for an option.
+    if (!/^(?:\w[\w.-]*|\[[\da-f:.]+\])$/i.test(url.hostname) || !PLAIN.test(user) || !PLAIN.test(database))
       return undefined;
     const port = url.port ? Number(url.port) : PORTS[kind];
     return { saved: { kind, host: url.hostname, port, database, user }, ...(password && { password }) };

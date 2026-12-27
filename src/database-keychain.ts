@@ -9,6 +9,7 @@
  * not plain ASCII as hexadecimal digits, without saying so.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 const SERVICE = 'nerv-db';
 /** `errSecItemNotFound`. */
@@ -18,6 +19,8 @@ const WAIT_MS = 60_000;
 export const PASSWORD_MAX_BYTES = 1024;
 
 export interface Keychain {
+  /** Whether this base has one. */
+  here(): boolean;
   /** Each throws, without a word of the program, when the Keychain did not do it. */
   save(label: string, password: string): Promise<void>;
   /** For the moment a connection opens; whoever asks holds it in memory only. Undefined when there is none. */
@@ -40,6 +43,7 @@ export function keychainOf(program = '/usr/bin/security'): Keychain {
   const item = (label: string) => ['-a', label, '-s', SERVICE];
   const failed = () => new Error('The Keychain refused.');
   const keychain: Keychain = {
+    here: () => existsSync(program),
     async save(label, password) {
       const kept = Buffer.from(password).toString('base64');
       await run(['-i'], `add-generic-password -U -a "${label}" -s ${SERVICE} -w "${kept}"\n`);

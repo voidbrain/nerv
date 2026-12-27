@@ -2189,8 +2189,7 @@ export class Runtime implements StoreApi {
   /** F-174-T79: the saved database connections, on the same connection as the order draft; passwords in the Keychain. */
   databaseConnections(): DatabaseConnections {
     this.orderDrafts();
-    this.connectionStore ??= new DatabaseConnections(this.healthDb!, keychainOf());
-    return this.connectionStore;
+    return (this.connectionStore ??= new DatabaseConnections(this.healthDb!, keychainOf()));
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
