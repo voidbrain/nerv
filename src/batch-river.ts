@@ -47,7 +47,7 @@ export interface RiverPlanStep {
   /** F-181-T40: its kind of work (code, docs, owner check…), said on its card; null when the index gives none. */
   category: StepCategory | null;
   /** F-185-T25: its model tier; null when it has none. */
-  tier: StepTier | null;
+  tier?: StepTier | null;
 }
 
 export interface RiverPlanBatch {
