@@ -73,7 +73,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Old page | New page |
 |---|---|
 | Each role's and pilot's model | There, in Models |
-| Keep loaded, first reply cold and warm, the cloud route on or off, how many local models, Ollama's address, the error when they cannot be read | Step: F-130-T40 |
+| Keep loaded, first reply cold and warm, the cloud route on or off, how many local models, Ollama's address, the error when they cannot be read | There, in Models (F-130-T40) |
 | Model usage with Older and Newer | There |
 | Battery and fleet | Dropped: they are FPVBuddy's (owner, 2026-11-25) and show through it |
 | Bases: state, main, address, key, last heard, reasons, Telegram route and API; revoked ones folded; Chronicle | There |
