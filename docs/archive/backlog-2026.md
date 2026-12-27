@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 146 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 149 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -21819,6 +21819,114 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-299
+
+**White Bricks buttons in dark themes keep coming back: twelve hand-copied token maps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: B-299-T01 (#1520) and B-299-T02 (#2832, on main with #2833): one map of Bricks' colours, no component has its own copy. test/bricks-tokens.test.ts (2) and test/control-theme.browser.mjs (1) pass. The browser test opens both themes and all accents in dark mode only; light mode rests on the token-map test. No review: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-10: in Simple, dark, orange accent, the Summary areas table's area buttons are white, "why this continues happening?". Same class as B-227 (white Workshop counters) and B-292 (theme-coloured buttons): twelve NERV components each copy their own --bx-… token map (bases, comms, lilith, pilots, river, skills, summary panels, styles.css …); a component, theme or new Bricks token the copy misses falls back to Bricks' light default, and no test looks at every theme, mode and accent |
+| **Reproduce** | Settings: Simple, dark, orange; open Workshop, Summary: the Areas table's area name buttons are white |
+| **Check** | Browser test over every theme, mode and accent |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: B-299-T01 (#1520) and B-299-T02 (#2832, on main with #2833): one map of Bricks' colours, no component has its own copy. test/bricks-tokens.test.ts (2) and test/control-theme.browser.mjs (1) pass. The browser test opens both themes and all accents in dark mode only; light mode rests on the token-map test. No review: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only. 2026-12-27: B-299-T02 implemented (branch river-code-dash): Bricks' colours come from one map in web/src/styles.css and a test refuses a component's own copy. Pictures: docs/design/B-299-T02. 2026-12-11: owner screenshot of the river's white Zoom select ("this is not the first time. didn't we have a fail first test?"): cause and the missed guard recorded in B-299-T01. 2026-12-09: opened; first step B-299-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-565
+
+**The coding job view shows secrets in the diff, the rendered docs and the file names**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2468, #2743, #2766: the job view hides secrets in the diff, the documents and the file names. test/coding-job-view.test.ts (34), test/coding-job-output.test.ts (152) and test/coding-jobs-card.browser.mjs (1) pass. Review of the first fix: in the notes. No review of this closing: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only.
+
+| | |
+|---|---|
+| **Issue** | The coding job view (`GET /api/coding/jobs/<id>`) gives the page the job's diff, its rendered Markdown files, the PR's comments and the file names as they are. The raw output of the same job hides tokens, keys and passwords (B-550), so a secret a job wrote into a file is hidden in one place and shown in the other. The page is behind the owner's sign-in; it can be open on a shared screen or a phone. |
+| **Reproduce** | On main fe08b835a: a job whose branch adds a file with an invented GitHub token. `readCodingJobView` (src/coding-job-view.ts) returns the token in `diff`, and in `docs` when the file is Markdown. |
+| **Check** | The new tests in test/coding-job-view.test.ts pass and failed before the fix; every B-550 test passes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2468, #2743, #2766: the job view hides secrets in the diff, the documents and the file names. test/coding-job-view.test.ts (34), test/coding-job-output.test.ts (152) and test/coding-jobs-card.browser.mjs (1) pass. Review of the first fix: in the notes. No review of this closing: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only. 2026-12-22: found by reading while planning F-216-T04, which will show each file's two texts and hides secrets the same way. Review: independent, fresh context: CHANGES at f44a68e71 (an open key hid the files after it; five smaller points), all fixed; APPROVE at 2baa2035fdb766a455fadc3c5018401230f26dfa, 109 of 109 related tests with main merged. 2026-12-26: B-565-T02 and B-565-T03. The patterns of before run first (two now take the marks in `**password:** x` as marks, not as the value); those that read through Markdown marks (`MARKED_PATTERNS`) run after them, so they only add. Tried on 0.96 million random texts against the version before: nothing hidden there shows here; of 1.4 million secrets written with marks none shows, whole or in chunks. Between a key's first and last line, and after a lone first line, only what reads like a key is hidden (`keySpans`), in the raw output and the actions too. Accepted: a mark that cuts a token in two goes with the token, so a later bold word in the same paragraph can lose its bold. A secret glued with no space to another secret's name, or to an unfinished quote that a private key follows, was hidden by luck before and may show.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-581
+
+**A queue whose start fails because NERV is busy stays refused until someone saves a number**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2511, test added by #2769: a queue whose start meets a busy NERV asks again by itself and makes no second card. The busy cases of test/queue-standing-grant.test.ts pass (12 of 12 selected; skipped on Windows). queue.allow and queue.allow_night are no longer on main: only queue.start_batch is left to ask. Review: fresh-context design review of #2511, CHANGES, all fixed (in the notes of B-582). No review of this closing: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23: all four queues stood still from 01:17. Q-02 to Q-04 had a queue approval refused as 'no card: Process queue is full' or 'nervous … timed out after 5000 ms'. B-490 made queue.coverBatch try again after these two answers; the queue.allow, queue.allow_night and queue.start_batch proposals (src/queue-supervisor.ts proposeAllow, proposeNight, propose) still write them as a refusal, which only a save asks again. |
+| **Reproduce** | Let deps.act answer RpcFault -32004 (full) or -32001 (timed out) once while the supervisor proposes; the next passes never ask again. |
+| **Check** | After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2511, test added by #2769: a queue whose start meets a busy NERV asks again by itself and makes no second card. The busy cases of test/queue-standing-grant.test.ts pass (12 of 12 selected; skipped on Windows). queue.allow and queue.allow_night are no longer on main: only queue.start_batch is left to ask. Review: fresh-context design review of #2511, CHANGES, all fixed (in the notes of B-582). No review of this closing: records only; a separate agent that did not write it ran the checks below on main cdce25cb8 (CI green); this closing changes records only. 2026-12-23: opened; first step B-581-T01. Review: with B-582, see its notes.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
 
 </details>
 
