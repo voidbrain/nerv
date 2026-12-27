@@ -307,6 +307,15 @@ looks for the rest:
 - A repository in a temp folder is refused, because agy lets every job write there.
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
 
+**What a stopped job of another agent leaves running** (B-493-T10, `endAgent` in `src/process-tree.ts`): a process that
+the agent starts on SIGTERM just before it ends, in a group of its own, has nothing that leads back to the agent. NERV
+tells it by the moment: it was not in the last table read while the agent ran, it is in the first one after, it began
+before the agent's end and has no parent. Another program can fit that too, so NERV never ends it; the job's result says
+"something it started may still run" with its number. When the table could not be read, the result says that NERV could not
+check. Two failed readings in a row, of 2 s each at most, are the last before the final try, so a `ps` that hangs holds a
+stop for seconds only; an agy job then also waits up to 20 s for the look by its note. Still not found, and not said: a
+process in a group of its own that had lost its parent before the stop.
+
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
 route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
 
