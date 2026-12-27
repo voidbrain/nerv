@@ -12,7 +12,7 @@
     "An old QR or link gives a clear answer: a code that ran out or was used says so and how to get a new one; an old /dashboard/#pair= link still shows its code",
     "Installed from there, the app is the new one (start address /), and a typed code signs it in; an old link to /dashboard/ still works until F-130-T13",
     "Failing first: a test across the link and the page; Italian and English, axe clean, 390 px",
-    "2026-12-27, implemented on the job branch coding/f-130-t45-9d4d88e3: pairingLink now ends in /#pair=…; web/src/pair-fragment.ts reads and removes the fragment at start (main.ts); web/src/pair-code.ts shows the code, minutes left and the install steps on Home, or says the code ran out; no pairing. Tests: test/pair-fragment.test.ts, test/pairing-qr.test.ts. Not done, for CI or the owner: a browser test of the page (Italian, English, axe, 390 px); saying that a code was already used (the page cannot know: it says a code works once and how to get a new one); the old /dashboard/#pair= page is untouched"
+    "2026-12-27, implemented on the job branch coding/f-130-t45-9d4d88e3: pairingLink now ends in /#pair=…; web/src/pair-fragment.ts reads and removes the fragment at start (main.ts); web/src/pair-code.ts shows the code, minutes left and the install steps on Home, or says the code ran out; no pairing. Tests: test/pair-fragment.test.ts, test/pairing-qr.test.ts. test/home-pair-code.browser.mjs (Italian, English, axe, 390 px; the time left counts down, a code that runs out goes, a second scan in the open tab is read). The page cannot know that a code was already used: it says a code works once and how to get a new one. The old /dashboard/#pair= page is untouched."
   ],
   "dependsOn": [
     "F-130-T33"

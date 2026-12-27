@@ -1,10 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Language } from './language.ts';
 import { pairHandOver, pairLeft } from './pair-fragment.ts';
 
 /** F-130-T45: what a scanned pairing QR opens: the code, how long it is valid, how to install the app. It never pairs. */
 @Component({
   selector: 'nerv-pair-code',
+  host: { '(window:hashchange)': 'scanned()' },
   template: `
     @if (pair; as p) {
       <section aria-labelledby="pair-title">
@@ -67,5 +68,16 @@ export class PairCode {
   protected readonly t = inject(Language).t;
   /** Read once at start: the address no longer holds it. */
   protected readonly pair = pairHandOver.value;
-  protected readonly minutes = computed(() => (this.pair ? pairLeft(this.pair.until, Date.now()) : 0));
+  private readonly now = signal(Date.now());
+  protected readonly minutes = computed(() => (this.pair ? pairLeft(this.pair.until, this.now()) : 0));
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** A scan while the page is open in that tab only changes the fragment: load the page again to read it. */
+  protected scanned(): void {
+    if (location.hash.startsWith('#pair=')) location.reload();
+  }
 }
