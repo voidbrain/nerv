@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { validatePrintPath } from './fleet.ts';
-import { flat } from './outside-text.ts';
 import type { ToolsConfig } from './mcp.ts';
 import {
   MAX_PLATE_COPIES,
@@ -13,6 +12,17 @@ import {
 } from './print-job.ts';
 import type { ProcessClient } from './process-client.ts';
 import { knownColour } from './print-colour.ts';
+import {
+  fold,
+  italianName,
+  label,
+  listed,
+  partTerms,
+  platePerPart,
+  stem,
+  type PartFile,
+  type PrintedPart,
+} from './print-part-names.ts';
 
 /**
  * F-121-T05: "print Smoke's left foot" through 🚁 FPVBuddy and 🏗️ Blueprints. FPVBuddy's `get_drone` names the
@@ -89,21 +99,6 @@ interface Drone {
   colour?: string;
   blueprint?: { id: string; version: string };
 }
-interface PrintedPart {
-  part: string;
-  name: string;
-  qty: number;
-  positions: string[];
-  material?: string;
-  /** B-457-T01: the part's nicknames, as Blueprints lists them (blueprints:F-025). */
-  aliases?: string[];
-}
-interface PartFile extends PrintedPart {
-  side: 'left' | 'right' | 'none';
-  printProfile: string | null;
-  files: { name: string; sha256: string; base64?: string }[];
-}
-
 const SIDES: Record<string, 'left' | 'right'> = {
   left: 'left',
   sinistro: 'left',
@@ -210,8 +205,6 @@ const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli
 const OF = new Set('di del dei della dello delle degli of per for'.split(' '));
 /** Slicer input in order of preference; Blueprints may also keep drawings and photos beside it. */
 const PRINTABLE = ['.3mf', '.stl', '.obj', '.step'];
-const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase().trim();
-const stem = (word: string) => (word.length > 3 ? word.replace(/(?:es|s|i|e|o|a)$/u, '') : word);
 const ask = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, needsAnswer: true, reply } });
 const notSliced = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, sliced: false, reply } });
 
@@ -387,10 +380,6 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
   );
 }
 
-const label = (part: PartFile) => `${flat(part.name, 80)}${part.side !== 'none' ? ` (${part.side})` : ''}`;
-const listed = (items: string[], and = 'and') =>
-  items.length > 1 ? `${items.slice(0, -1).join(', ')} ${and} ${items.at(-1)}` : (items[0] ?? '');
-
 async function preparePlate(
   drone: Drone,
   partWords: string,
@@ -500,12 +489,14 @@ async function preparePlate(
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
     if (!plate.length || total < 1)
       return ask(it ? `Quale parte stampata di ${who} stampo?` : `Which printed part of ${who} should I print?`);
-    if (total > MAX_PLATE_COPIES || plate.length > MAX_PLATE_PARTS)
-      return notSliced(
-        it
-          ? `${total} pezzi di ${plate.length} parti sono troppi per un piatto dell'A1 (al massimo ${MAX_PLATE_COPIES} pezzi di ${MAX_PLATE_PARTS} parti); chiedi meno copie.`
-          : `${total} pieces of ${plate.length} parts are too many for one plate of the A1 (at most ${MAX_PLATE_COPIES} pieces of ${MAX_PLATE_PARTS} parts); ask for fewer copies.`,
-      );
+    const perPart = platePerPart(plate, drone.name, lang);
+    if (total > MAX_PLATE_COPIES || plate.length > MAX_PLATE_PARTS) {
+      const limit = it
+        ? `${total} pezzi di ${plate.length} parti sono troppi per un piatto dell'A1 (al massimo ${MAX_PLATE_COPIES} pezzi di ${MAX_PLATE_PARTS} parti)`
+        : `${total} pieces of ${plate.length} parts are too many for one plate of the A1 (at most ${MAX_PLATE_COPIES} pieces of ${MAX_PLATE_PARTS} parts)`;
+      if (perPart) return ask(`${limit}. ${perPart}`);
+      return notSliced(`${limit}; ${it ? 'chiedi meno copie' : 'ask for fewer copies'}.`);
+    }
     const what = listed(plate.map((p) => `${label(p.part)} x${p.copies}`));
     // F-121-T06: one plate, one profile and one material: else the owner picks.
     const profiles = new Set(plate.map((p) => `${p.part.printProfile ?? ''}\u0000${p.part.material ?? ''}`));
@@ -561,38 +552,22 @@ async function preparePlate(
         externalSpool,
         label: { parts: what, drone: who },
         named: plate.map((p) => ({ name: label(p.part), said: p.said })),
+        ...(perPart
+          ? {
+              perPart: it
+                ? `${listed(
+                    plate.map((p) => `${italianName(p.part)} x${p.copies}`),
+                    'e',
+                  )} per ${who} non stanno su un solo piatto dell'A1 (256 x 256 mm). ${perPart}`
+                : `${what} for ${who} do not fit on one plate of the A1 (256 x 256 mm). ${perPart}`,
+            }
+          : {}),
       },
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };
   } catch (e) {
     return notSliced(`Blueprints could not be read: ${(e as Error).message} Nothing was sliced.`);
   }
-}
-
-/** The words a part goes by: its id, its name and the nicknames Blueprints lists, without their endings. */
-const partTerms = (p: PrintedPart) =>
-  fold(
-    `${p.part.replace(/-/g, ' ')} ${p.name} ${(Array.isArray(p.aliases) ? p.aliases.filter((a) => typeof a === 'string') : []).join(' ')}`,
-  )
-    .split(/[\s,]+/u)
-    .map(stem);
-
-/** B-615: a part as the owner calls it, with its name in Blueprints: "paraurti posteriore (O4 antennas, back bumper)". */
-function italianName(p: PrintedPart & { side?: string }): string {
-  const words = partTerms({ ...p, aliases: [] });
-  const has = (...all: string[]) => all.every((w) => words.includes(stem(w)));
-  const side = p.side === 'left' || has('left') ? ' sinistro' : p.side === 'right' || has('right') ? ' destro' : '';
-  const detail = [p.name, ...p.positions].join(', ');
-  const name = has('foot')
-    ? `piedino${side}`
-    : has('fin')
-      ? 'pinna'
-      : has('back', 'bumper')
-        ? 'paraurti posteriore'
-        : has('camera', 'bumper')
-          ? 'paraurti anteriore'
-          : '';
-  return name ? `${name} (${detail})` : detail;
 }
 
 const described = (parts: PartFile[], lang: 'it' | 'en') =>
