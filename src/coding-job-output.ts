@@ -143,6 +143,11 @@ const SECRET_PATTERNS: RegExp[] = [
   /^([ \t]*(?:[-*] )?(?:password|passwd|passphrase)[ \t]{0,20}:[ \t]{0,20})[^\s()[\]{}<>|&?"'`=;]+(?: [^\s()[\]{}<>|&?"'`=;]+)+$/gim,
   // F-174-T13: DB_PASS as an env file or YAML has it; `const MAX_PASS = 3` is code.
   /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_PASS[ \t]*=[ \t]*|_PASS(?:=|:[ \t]+)))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  // F-174-T69: DB_PASSPHRASE and DB_PWD likewise; `START_PWD=$(pwd)` keeps a folder and `const MAX_PWD = 3` is code.
+  /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_(?:PASSPHRASE|PWD)[ \t]*=[ \t]*|_(?:PASSPHRASE|PWD)(?:=|:[ \t]+)))(?!"?\$(?:\(pwd\)|\{?PWD\b))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  // F-174-T69: db_pass= at the start of a line, as an env file has it, takes any value; elsewhere `f(db_pass=given)` is code.
+  /^((?:export[ \t]+)?[a-z0-9_]*_(?:pass|pwd|passphrase)=)(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
+  /(_(?:pass|pwd|passphrase)=)(?:"[^"\n]+"|'[^'\n]+'|[^\s=,;()[\]{}"'`]+={0,2}(?=[\s"'`&]|$))/gm,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
@@ -496,9 +501,25 @@ function cutSpan(text: string): [from: number, to: number][] {
  */
 export class SplitSecrets {
   private before = '';
+  private lastIn = '';
+  private lastOut = '';
+
+  /**
+   * F-216-T22: a run's end result repeats its last message: `text` as `next` showed it, when it is that message, so that
+   * the half of a secret begun in the message before stays hidden in the summary too.
+   */
+  final(text: string): string {
+    return this.lastIn && text === this.lastIn ? this.lastOut : text;
+  }
 
   /** `text`, the next message, without what is part of a split secret; the caller hides the whole ones as ever. */
   next(text: string): string {
+    this.lastOut = this.hide(text);
+    this.lastIn = text;
+    return this.lastOut;
+  }
+
+  private hide(text: string): string {
     const before = this.before;
     const at = before.length;
     const joined = before + text;

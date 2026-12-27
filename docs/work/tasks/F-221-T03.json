@@ -4,7 +4,7 @@
   "parent": "F-221",
   "title": "Pause, Stop and Resume buttons on the Timeline's queue rows, its calendar's night lane, and Pause all in the header",
   "goal": "Pause, Stop and Resume buttons on the Timeline's queue rows, its calendar's night lane, and Pause all in the header",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Bricks icon buttons with names; Stop asks once to confirm in a bx-dialog; the header's Pause all agents (with Resume all) pauses every queue",
     "Browser test: pause from the Timeline and see Paused; en and it, axe, 390 px",
@@ -13,7 +13,8 @@
     "2026-12-16 (queue 1, batch 22): skipped, waits on Bricks. BxCalendar (@voidbrain/bricks as installed) gives a night slot only nightSelect: a CalendarNightSlot has no actions and the calendar no slot for buttons on a night, so Pause, Stop and Resume on the night lane need a Bricks part first (named icon-button actions on a night slot, emitted with the slot and the action). Not worked around locally. The Timeline queue rows and the header's Pause all can ship once that Bricks part is released, in the same step.",
     "2026-12-18: queue 1 froze this step twice (batches 36 and 37) and both runs were skipped for the same reason: the night-lane buttons wait on Bricks. Recorded as bricks:F-033-T38 (a night slot carries named icon-button actions and emits the chosen action with the slot); this step is frozen until that part is released.",
     "2026-12-27: the freeze was out of date: bricks:F-033-T38 closed 2026-12-22 and ships since @voidbrain/bricks 0.40.0 (CalendarNightSlot.actions, nightAction); NERV pins a newer build. The claim tool still refused the step (status planned, that dependency not known as done); no other claim, branch with work or open PR held it. Already there: the stored controls and their API (F-164-T93), the Stuck fix texts that name Resume, and Pause, Stop and Resume in the River's queue menu, where Stop is offered on the last queue only and asks nothing (F-221-T04 has that page).",
-    "2026-12-27, implemented (branch feat/queue-buttons): one row per queue over the Timeline's chart, with its state in words and Pause or Resume and Stop; Stop asks once in a bx-dialog. They stand over the chart because bx-gantt's group rows take no buttons. The same buttons are on each night queue's next night in the calendar. Pause all agents is on the header line of every page, with Resume all once a queue is held; both act on one press. Every row not stopped has a Stop, as the acceptance asks and the API allows. Until the controls are read, no button shows and the page says so; a queue NERV has no word of reads \"state not known\"; a change NERV refused or did not answer is said in words with Try again. Tested: test/queue-rows.test.ts (6) and test/queue-buttons.browser.mjs (en and it: from the keyboard and the calendar, a refused change, axe and text contrast in Simple dark, Simple light and Eva at 1440 and 390 px), looked at in screenshots."
+    "2026-12-27, implemented (branch feat/queue-buttons): one row per queue over the Timeline's chart, with its state in words and Pause or Resume and Stop; Stop asks once in a bx-dialog. They stand over the chart because bx-gantt's group rows take no buttons. The same buttons are on each night queue's next night in the calendar. Pause all agents is on the header line of every page, with Resume all once a queue is held; both act on one press. Every row not stopped has a Stop, as the acceptance asks and the API allows. Until the controls are read, no button shows and the page says so; a queue NERV has no word of reads \"state not known\"; a change NERV refused or did not answer is said in words with Try again. Tested: test/queue-rows.test.ts (6) and test/queue-buttons.browser.mjs (en and it: from the keyboard and the calendar, a refused change, axe and text contrast in Simple dark, Simple light and Eva at 1440 and 390 px), looked at in screenshots.",
+    "2026-12-27, closed: checked again on the base of the 19 PRs (bf8b4d220): test/queue-buttons.browser.mjs 2 of 2 (en and it, axe, 1440 and 390 px) and the queue-rows and queue-agents unit tests. #2803 was built by an agent and reviewed by the coordinator."
   ],
   "dependsOn": [
     "F-164-T93",
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

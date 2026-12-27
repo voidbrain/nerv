@@ -45,7 +45,7 @@ export function fakeEncoder(): QrEncoder & { texts: string[] } {
 
 test('F-118-T05: the link carries the code and its expiry only in the fragment', () => {
   const link = pairingLink('https://base.tailnet-fixture.ts.net/some/path?x=1', 'ABCD-EFGH', 1_700_000_600_000);
-  assert.equal(link, 'https://base.tailnet-fixture.ts.net/dashboard/#pair=ABCD-EFGH&until=1700000600000');
+  assert.equal(link, 'https://base.tailnet-fixture.ts.net/#pair=ABCD-EFGH&until=1700000600000');
   const url = new URL(link);
   assert.equal(url.search, '', 'nothing in the query');
   assert.ok(!url.pathname.includes('ABCD'), 'nothing in the path');
@@ -171,10 +171,7 @@ test('F-118-T05 join: nerv open --phone --qr prints a QR of the fragment link an
         assert.match(out, /valid 10 minutes/);
         assert.equal(encoder.texts.length, 1, 'the server encoded one link');
         const link = encoder.texts[0]!;
-        assert.match(
-          link,
-          new RegExp(`^https://base\\.tailnet-fixture\\.ts\\.net/dashboard/#pair=${code}&until=\\d+$`),
-        );
+        assert.match(link, new RegExp(`^https://base\\.tailnet-fixture\\.ts\\.net/#pair=${code}&until=\\d+$`));
         assert.ok(out.includes(link), 'the link is printed too');
         // The QR block: 21 modules + quiet zone = 25 columns, 13 lines of half blocks.
         const block = out.split('\n').filter((l) => /^[█▀▄ ]{25}$/.test(l));
@@ -213,10 +210,7 @@ test('F-118-T05 join: Settings (a dashboard session) mints a QR code; a paired d
       };
       assert.match(minted.code, CODE);
       assert.equal(minted.expiresInMs, 10 * MINUTE);
-      assert.equal(
-        minted.link,
-        `https://base.tailnet-fixture.ts.net/dashboard/#pair=${minted.code}&until=${minted.expiresAt}`,
-      );
+      assert.equal(minted.link, `https://base.tailnet-fixture.ts.net/#pair=${minted.code}&until=${minted.expiresAt}`);
       assert.equal(minted.qr.length, 21);
       assert.ok(minted.qr.every((row) => /^[01]{21}$/.test(row)));
       // A bad address is refused before a code is minted.
@@ -353,7 +347,7 @@ test('B-128 join: Settings on a loopback page gets a QR of the tailnet address; 
           const r = await post(url + '/api/device/codes', session, { base: page });
           assert.equal(r.status, 201);
           const minted = (await r.json()) as Minted;
-          assert.equal(minted.link, `${tailnet}/dashboard/#pair=${minted.code}&until=${minted.expiresAt}`, page);
+          assert.equal(minted.link, `${tailnet}/#pair=${minted.code}&until=${minted.expiresAt}`, page);
           assert.equal(encoder.texts.at(-1), minted.link, 'the QR encodes the tailnet link');
           assert.equal(minted.phoneHint, undefined);
           // Spend it: at most three codes may be pending.
@@ -364,7 +358,7 @@ test('B-128 join: Settings on a loopback page gets a QR of the tailnet address; 
         const own = (await (
           await post(url + '/api/device/codes', session, { base: 'https://other.tailnet-fixture.ts.net' })
         ).json()) as Minted;
-        assert.ok(own.link.startsWith('https://other.tailnet-fixture.ts.net/dashboard/#pair='), own.link);
+        assert.ok(own.link.startsWith('https://other.tailnet-fixture.ts.net/#pair='), own.link);
         assert.equal(asked, before);
         // The client still cannot send an arbitrary origin.
         assert.equal((await post(url + '/api/device/codes', session, { base: 'javascript:alert(1)' })).status, 400);
@@ -385,7 +379,7 @@ test('B-128 join: Settings on a loopback page gets a QR of the tailnet address; 
       async (url) => {
         const session = await sessionOf(url);
         const minted = (await (await post(url + '/api/device/codes', session, { base: url })).json()) as Minted;
-        assert.equal(minted.link, `${url}/dashboard/#pair=${minted.code}&until=${minted.expiresAt}`);
+        assert.equal(minted.link, `${url}/#pair=${minted.code}&until=${minted.expiresAt}`);
         assert.match(minted.phoneHint ?? '', /tailscale serve/);
         assert.match(minted.phoneHint ?? '', /"phone": \{ ?"url"/);
       },

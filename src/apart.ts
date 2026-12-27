@@ -24,6 +24,8 @@ export interface ApartOptions {
   ms: number;
   threads: number;
   execArgv?: string[];
+  /** Ends the process: nobody waits for the answer any more. */
+  signal?: AbortSignal;
 }
 /**
  * Asks `answerApart` in the file `url`. The process is killed once it answered; `gone` is when it has really ended, which
@@ -33,7 +35,7 @@ export function askApart<T>(
   url: string,
   flag: string,
   request: object,
-  { ms, threads, execArgv = [] }: ApartOptions,
+  { ms, threads, execArgv = [], signal }: ApartOptions,
 ): { answer: Promise<T>; gone: Promise<void> } {
   const child = fork(fileURLToPath(url), [flag], {
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
@@ -50,7 +52,11 @@ export function askApart<T>(
     child.once('exit', () => fail(new Error('The process ended early.')));
   });
   child.send(request, () => {});
-  return { answer: within(ms + START_MS, heard).finally(() => killChild(child, 'SIGKILL')), gone };
+  const end = () => killChild(child, 'SIGKILL');
+  if (signal?.aborted) end();
+  signal?.addEventListener('abort', end, { once: true });
+  void gone.then(() => signal?.removeEventListener('abort', end));
+  return { answer: within(ms + START_MS, heard).finally(end), gone };
 }
 
 /** The other side: answers the one request when this process was started with `flag`. */

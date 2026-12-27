@@ -107,7 +107,6 @@ export function blockText(t: Texts, b: StepBlock): string {
       min-width: 0;
     }
     bx-disclosure {
-      --bx-disclosure-fg: var(--muted);
       --bx-disclosure-indent: 0;
     }
     .what {

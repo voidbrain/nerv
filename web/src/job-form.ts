@@ -70,12 +70,7 @@ type ReadyUsage = Extract<UsageView, { state: 'ready' }>;
     }
   `,
   styles: `
-    /* The dialog on the workspace's panel, as the rest of the page. */
     :host {
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-      --bx-form-field-hint: var(--muted);
       --bx-form-field-gap: 8px;
     }
     form {

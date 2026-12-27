@@ -2,7 +2,9 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { DatabaseUse } from './database-ledger.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
@@ -71,6 +73,7 @@ import {
   type WorkerInferRequest,
 } from './model.ts';
 import type { Effect, Stage } from './policy.ts';
+import type { SortieStory } from './sortie-story.ts';
 import type { ModelRound, RoleTimingStats, SortieTiming } from './timing.ts';
 import type {
   PilotRegistry,
@@ -620,7 +623,13 @@ export class Runtime implements StoreApi {
   }
   async sortie(id: string) {
     return (await this.nervous.call('sorties.get', { id })) as
-      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | null;
+      | (SortieSummary & {
+          detail: ActionDetail[];
+          timings?: SortieTiming[];
+          rounds?: ModelRound[];
+          story?: SortieStory;
+        })
+      | null;
   }
   async events(sortieId: string, after = 0, limit = 50) {
     return (await this.nervous.call('events.page', { sortieId, after, limit })) as SortieEvent[];
@@ -867,6 +876,17 @@ export class Runtime implements StoreApi {
   async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
     await this.nervous.call('terminal.unknown', { ...info });
   }
+  /** F-174-T18: one look at a database, for the ledger (src/database-ledger.ts). */
+  recordDatabaseUse(use: DatabaseUse): Promise<string> {
+    return this.nervous.call('database.used', { ...use }) as Promise<string>;
+  }
+  /** F-174-T16: what the Git window does, through the gate before and written down after. */
+  recordGitStart(use: GitUse): Promise<GitUseStarted> {
+    return this.nervous.call('git.start', { ...use }) as Promise<GitUseStarted>;
+  }
+  async recordGitEnd(use: GitUseEnd): Promise<void> {
+    await this.nervous.call('git.end', { ...use });
+  }
   /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
   openTerminals(): Promise<OpenTerminalRecord[]> {
     return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;
@@ -883,6 +903,10 @@ export class Runtime implements StoreApi {
   }
   async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
     await this.nervous.call('terminal.saveLayout', { device, windows });
+  }
+  /** F-174-T68: deletes the layouts of devices that are no longer paired. */
+  async forgetUnpairedLayouts(paired: string[]): Promise<void> {
+    await this.nervous.call('terminal.forgetUnpaired', { paired });
   }
   /** F-174-T12: the launch buttons' commands the owner has run once. */
   terminalCommandsUsed(): Promise<string[]> {

@@ -157,7 +157,8 @@ test(
         await evaluate(click('[data-testid="wg-layout-treemap"] button'));
         await until(`document.querySelectorAll('[data-testid="wg-head-project"]').length === 2`, 10000);
         for (const kind of ['project', 'area', 'record']) await evaluate(click(`[data-testid="wg-head-${kind}"]`));
-        await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]')`, 10000);
+        const tile = (id) => `document.querySelector('.wg-tile[data-node-id="${id}"]')`;
+        await until(`!!${tile('alpha:F-001-T02')}`, 10000);
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="wg-stage"]').dataset.lines`),
           '0 dependency · 0 flow',
@@ -169,16 +170,12 @@ test(
           ),
           'true',
         );
-        await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
-        await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
+        await evaluate(`${tile('alpha:F-001-T02')}.querySelector('button').focus()`);
+        await until(`!!${tile('alpha:F-001-T01')}.querySelector('[data-highlight="lineage"]')`, 5000);
         await evaluate(`document.activeElement?.blur()`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the treemap');
-        assert.deepEqual(
-          await evaluate(textContrast('nerv-live-index-card .wg-node')),
-          [],
-          'striped card text on the treemap',
-        );
+        assert.deepEqual(await evaluate(textContrast('nerv-live-index-card .wg-tile')), [], 'tile text');
 
         // Phone width: the treemap fits the screen.
         await page('Emulation.setDeviceMetricsOverride', {

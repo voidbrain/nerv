@@ -245,17 +245,6 @@ const ANSWER_MS = 20_000;
     .block {
       min-width: 0;
     }
-    .workshop {
-      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-    }
     .grid {
       display: grid;
       grid-template-columns: fit-content(55%) minmax(0, 1fr);

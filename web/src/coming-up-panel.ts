@@ -76,21 +76,6 @@ import { Panel } from './ui.ts';
     }
     nerv-reminders {
       display: block;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-focus: var(--accent);
-      --bx-danger: var(--danger);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
     }
     .cu-rows {
       list-style: none;

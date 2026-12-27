@@ -201,6 +201,13 @@ export function searchDropped(
   return mine;
 }
 
+/** F-174-T26: the whole path of a file on another computer, or undefined. It is only quoted: nothing is looked for. */
+export function readRemotePath(input: Record<string, unknown>): string | undefined {
+  const { path } = input;
+  if (Object.keys(input).join() !== 'path' || typeof path !== 'string') return undefined;
+  return path.startsWith('/') && path.length <= 5000 ? path : undefined;
+}
+
 /** What the page sent, or undefined. */
 export function readDropped(input: Record<string, unknown>): DroppedFile | undefined {
   const { name, size, modified } = input;

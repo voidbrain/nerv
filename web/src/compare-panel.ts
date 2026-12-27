@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject } from '@angular/core';
-import { CompareOpener } from './compare-opener.ts';
+import { codingScroll, CompareOpener } from './compare-opener.ts';
 import { HeldKey } from './held-key.ts';
 import { CompareView } from './compare-view.ts';
 
@@ -53,7 +53,7 @@ export class ComparePanel {
   protected close(): void {
     this.opener.open.set(false);
     this.drawn(() => {
-      scrollTo(0, this.opener.from);
+      codingScroll().scrollTo(0, this.opener.from);
       this.heldKey.whenUp(() => {
         // Not when the owner opened it again or went on elsewhere meanwhile.
         if (!this.opener.open() && document.activeElement === document.body)

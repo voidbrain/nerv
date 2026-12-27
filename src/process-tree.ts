@@ -1,4 +1,6 @@
 import { execFile, type ChildProcess } from 'node:child_process';
+import { readFileSync, readlinkSync } from 'node:fs';
+import { join, sep } from 'node:path';
 
 /** One process as `ps` lists it; `started` (epoch ms) tells a reused pid from the process that had it before. */
 export interface ProcessEntry {
@@ -25,11 +27,11 @@ export const startTime = (printed: string): number => Date.parse(`${printed} UTC
 
 /** The process table, or null when it could not be read (a missing or hung `ps`, a full process table). */
 export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<ProcessEntry[] | null> {
-  return new Promise((resolve) => {
+  return new Promise<ProcessEntry[] | null>((resolve) => {
     execFile(
       psPath,
       ['-A', '-o', 'pid=,ppid=,pgid=,lstart='],
-      { maxBuffer: 8 * 1024 * 1024, timeout, env: { ...process.env, ...START_ENV } },
+      { maxBuffer: 8 * 1024 * 1024, timeout, killSignal: 'SIGKILL', env: { ...process.env, ...START_ENV } },
       (err, out) => {
         if (err) return resolve(null);
         resolve(
@@ -41,7 +43,72 @@ export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<Proce
         );
       },
     );
-  });
+    // Some errors of a start are thrown (EPERM), others come later.
+  }).catch(() => null);
+}
+
+/** What a program prints, also when it fails; null when it cannot be started or hangs. */
+const printed = (file: string, args: string[]) =>
+  new Promise<string | null>((resolve) => {
+    execFile(file, args, { maxBuffer: 8 * 1024 * 1024, timeout: 2000, killSignal: 'SIGKILL' }, (err, out) =>
+      resolve(err && typeof err.code !== 'number' ? null : out),
+    );
+  }).catch(() => null);
+
+/** B-493-T10: what a program of a job has: `mark` in the environment that its agent was started with, or a working folder in `folder`. */
+export interface JobTie {
+  readonly mark: string;
+  /** The job's worktree, its real path. */
+  readonly folder: string;
+}
+
+/**
+ * B-493-T10: those of `pids` with a tie to the job; null when that cannot be asked. Linux has both ties in /proc. macOS
+ * shows the environment of this user's programs, but not of its own (/bin/sleep), and the folder of both.
+ */
+export async function tiedToJob(
+  pids: readonly number[],
+  { mark, folder }: JobTie,
+  psPath = '/bin/ps',
+  from: { readonly proc: string } | { readonly lsof: string } = process.platform === 'darwin'
+    ? { lsof: '/usr/sbin/lsof' }
+    : { proc: '/proc' },
+): Promise<Set<number> | null> {
+  const inside = (cwd: string) => cwd === folder || cwd.startsWith(folder + sep);
+  if ('proc' in from) {
+    /** One that has ended, or another user's, gives nothing. */
+    const read = (get: () => string) => {
+      try {
+        return get();
+      } catch {
+        return '';
+      }
+    };
+    return new Set(
+      pids.filter(
+        (pid) =>
+          read(() => readFileSync(join(from.proc, String(pid), 'environ'), 'utf8')).includes(mark) ||
+          inside(read(() => readlinkSync(join(from.proc, String(pid), 'cwd')))),
+      ),
+    );
+  }
+  const [environments, folders] = await Promise.all([
+    printed(psPath, ['-E', '-ww', '-o', 'pid=,command=', '-p', pids.join()]),
+    printed(from.lsof, ['-nPw', '-a', '-d', 'cwd', '-Fn', '-p', pids.join()]),
+  ]);
+  if (environments === null || folders === null) return null;
+  const marked = environments.split('\n').filter((line) => line.includes(mark));
+  const there = [...folders.matchAll(/^p(\d+)\n(?:f.*\n)?n(.*)$/gm)].filter((m) => inside(m[2]!));
+  return new Set([...marked.map((line) => parseInt(line, 10)), ...there.map((m) => Number(m[1]))]);
+}
+
+/** What a stop left: `known` false when the process table could not tell. */
+export interface LeftByStop {
+  /** Processes of the agent that did not end. */
+  readonly left: number[];
+  /** Came as the agent ended and have a tie to the job (`tiedToJob`). That is a reason to name them, never to signal them. */
+  readonly maybe: number[];
+  readonly known: boolean;
 }
 
 const signal = (pids: number[], sig: NodeJS.Signals) => {
@@ -62,6 +129,8 @@ interface TrackerOptions {
   readonly onChange?: (processes: KnownProcess[], self: KnownProcess) => void;
   /** Processes of the job known from before, each just found in the table with this start time. */
   readonly known?: Iterable<KnownProcess>;
+  /** Tells which programs have a tie to the job, null when it cannot; without it none is looked for. */
+  readonly tied?: ((pids: number[]) => Promise<Set<number> | null>) | undefined;
 }
 
 /**
@@ -87,12 +156,20 @@ export class DescendantTracker {
   private readonly group: { readonly endedAt: number | undefined } | undefined;
   private readonly onChange: TrackerOptions['onChange'];
   private readonly psTimeoutMs: number | undefined;
+  private readonly tied: TrackerOptions['tied'];
   private waiting = 0;
   private noted = '';
   /** When the table was last read, and which of the known were then in a process group of their own. */
   private readAt = -Infinity;
   private outside = new Set<number>();
   private stopped = false;
+  /** Readings that failed in a row, and whether two of them are enough. */
+  private failed = 0;
+  private hurried = false;
+  /** All processes at the last reading while the job ran; undefined: it never was read then. */
+  private before: Set<number> | undefined;
+  /** What came between that reading and the job's end, whoever started it. */
+  private late: KnownProcess[] | undefined;
   /**
    * `group`: the job leads a process group, whose members count as its descendants also with their parent gone. With the
    * job gone, its number names that group only while a process of the job is in it, or for one started before `endedAt`.
@@ -101,7 +178,7 @@ export class DescendantTracker {
     rootPid: number,
     psPath: string,
     runs: () => boolean,
-    { intervalMs = 100, group, onChange, known, psTimeoutMs }: TrackerOptions = {},
+    { intervalMs = 100, group, onChange, known, psTimeoutMs, tied }: TrackerOptions = {},
   ) {
     this.rootPid = rootPid;
     this.psPath = psPath;
@@ -109,28 +186,46 @@ export class DescendantTracker {
     this.group = group;
     this.onChange = onChange;
     this.psTimeoutMs = psTimeoutMs;
+    this.tied = tied;
     if (known) this.known = new Map(known);
     // One at a time: slow readings would queue up, and the one that counts would wait behind them.
     this.timer = setInterval(() => this.waiting === 0 && void this.sample(), intervalMs);
     this.timer.unref();
     void this.sample();
   }
+  /** From now on two failed readings in a row are the last: a `ps` that hangs must not hold a stop. */
+  hurry(): void {
+    this.hurried = true;
+    this.failed = Math.min(this.failed, 1);
+  }
+  /** A failed reading keeps what is known: it never counts as "everything ended". */
+  private async read(): Promise<ProcessEntry[] | null> {
+    if (this.hurried && this.failed > 1) return null;
+    const table = await listProcesses(this.psPath, this.psTimeoutMs);
+    this.failed = table ? 0 : this.failed + 1;
+    if (!table) this.tracked = false;
+    return table;
+  }
   /** Adds the job's descendants; returns how many were new, or null when the table could not be read. */
   sample(): Promise<number | null> {
     this.waiting++;
     const next = this.sampling.then(async () => {
-      const table = await listProcesses(this.psPath, this.psTimeoutMs);
-      // A failed listing keeps what is known: it never counts as "everything ended".
-      if (!table) {
-        this.tracked = false;
-        return null;
-      }
+      const over = !this.runs();
+      const table = await this.read();
+      if (!table) return null;
       let added = 0;
       const live = new Map(table.map((e) => [e.pid, e.started]));
       for (const [pid, started] of this.known) if (live.get(pid) !== started) this.known.delete(pid);
-      const root = live.get(this.rootPid);
+      const agent = table.find((e) => e.pid === this.rootPid);
+      const root = agent?.started;
       const runs = this.runs();
-      if (runs) this.rootStarted ??= root;
+      // B-614-T04: an agent that ended during the first look can still be in that table as NERV's own child.
+      const ownBeforeEnd =
+        agent !== undefined &&
+        agent.ppid === process.pid &&
+        this.group?.endedAt !== undefined &&
+        agent.started <= this.group.endedAt;
+      if (runs || ownBeforeEnd) this.rootStarted ??= root;
       const own = runs || (root !== undefined && root === this.rootStarted);
       const parents = new Set([...(own ? [this.rootPid] : []), ...this.known.keys()]);
       let held = own || table.some((e) => e.pgid === this.rootPid && this.known.has(e.pid));
@@ -151,6 +246,9 @@ export class DescendantTracker {
             grew = true;
           }
       }
+      if (runs) this.before = new Set(live.keys());
+      // A table asked for before the end can lack what came at the end.
+      else if (over) this.late ??= this.cameAtTheEnd(table);
       this.readAt = Date.now();
       this.outside = new Set(table.filter((e) => this.known.has(e.pid) && e.pgid !== this.rootPid).map((e) => e.pid));
       this.note(live.get(process.pid));
@@ -158,6 +256,27 @@ export class DescendantTracker {
     });
     this.sampling = next.then(() => void this.waiting--);
     return next;
+  }
+  private cameAtTheEnd(table: readonly ProcessEntry[]): KnownProcess[] {
+    const [before, endedAt] = [this.before, this.group?.endedAt];
+    if (!before || endedAt === undefined) return [];
+    return table
+      .filter((e) => !before.has(e.pid) && !this.known.has(e.pid) && e.pgid !== this.rootPid)
+      .filter((e) => e.started <= endedAt + 1000) // `ps` gives whole seconds, on Linux up to one too late
+      .map((e): KnownProcess => [e.pid, e.started]);
+  }
+  /** After `endAll`: what is left, with a second for what was killed to go. */
+  async leftOver(): Promise<LeftByStop> {
+    let left = await this.running();
+    for (const until = Date.now() + 1000; left?.length && Date.now() < until; left = await this.running())
+      await new Promise((done) => setTimeout(done, 100));
+    const late = this.late ?? [];
+    const tied = late.length && this.tied ? await this.tied(late.map(([pid]) => pid)) : new Set<number>();
+    const of = late.filter(([pid]) => tied?.has(pid));
+    // Read after their tie was asked: what still runs then had its number all the time.
+    const table = of.length ? await this.read() : [];
+    const maybe = table ? of.filter((e) => isRunning(table, e)).map(([pid]) => pid) : [];
+    return { left: left ?? [], maybe, known: this.tracked && this.before !== undefined && tied !== null };
   }
   private note(self: number | undefined): void {
     if (!this.onChange || this.stopped || this.rootStarted === undefined || self === undefined) return;
@@ -192,11 +311,8 @@ export class DescendantTracker {
   }
   /** The known descendants still running (`outsideGroup`: not in the job's process group); null: no table read. */
   async running(outsideGroup = false): Promise<number[] | null> {
-    const table = await listProcesses(this.psPath, this.psTimeoutMs);
-    if (!table) {
-      this.tracked = false;
-      return null;
-    }
+    const table = await this.read();
+    if (!table) return null;
     const live = new Map(table.map((e) => [e.pid, e.started]));
     const group = new Set(outsideGroup ? table.filter((e) => e.pgid === this.rootPid).map((e) => e.pid) : []);
     return [...this.known].filter(([pid, started]) => live.get(pid) === started && !group.has(pid)).map(([pid]) => pid);
@@ -235,8 +351,9 @@ export class DescendantTracker {
  * its `exit` event, once it has; a time taken after a slow reading could make another program's process count as its own.
  *
  * B-614-T03: the agent can start a process between that note and the signal. So its group is read again once it has
- * ended; one it started then in a group of its own is found only while the agent still runs (B-493-T10). `known`: what
- * another tracker of the job has seen, because it cannot be found by its parent any more.
+ * ended. One it started then in a group of its own has no parent that leads back to the agent: of what came in that
+ * moment, `tied` tells what has a tie to the job, given as `maybe` and never signalled (B-493-T10).
+ * `known`: what another tracker of the job has seen, because it cannot be found by its parent any more.
  */
 export async function endAgent(
   child: ChildProcess,
@@ -244,16 +361,18 @@ export async function endAgent(
   psPath = '/bin/ps',
   endedAt: () => number | undefined = () => undefined,
   known?: TrackerOptions['known'],
-): Promise<void> {
+  tied?: TrackerOptions['tied'],
+): Promise<LeftByStop> {
   const pid = child.pid;
-  if (pid === undefined) return;
+  if (pid === undefined) return { left: [], maybe: [], known: true };
   const runs = () => child.exitCode === null && child.signalCode === null;
   const group = {
     get endedAt() {
       return endedAt();
     },
   };
-  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group, known });
+  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group, known, tied });
+  tracker.hurry();
   /** All it left, read now that it has ended; null: no table read. */
   const left = async () => ((await tracker.sample()) === null ? null : tracker.lastSeen());
   await tracker.sample();
@@ -268,7 +387,10 @@ export async function endAgent(
   // What it started since the last look is found by it only now.
   if (runs()) await tracker.sample();
   if (runs()) signal([-pid], 'SIGKILL');
+  // One more try for a `ps` that did not answer before.
+  tracker.hurry();
   await tracker.endAll();
+  return tracker.leftOver();
 }
 
 /** What `work` gives, or undefined when it takes longer than `ms`. */
@@ -339,8 +461,13 @@ export async function endWithin(
  * B-608-T04: ends what a job left running when the NERV that had started it was killed. `known`: its processes that were
  * just found in the table with the start time written down for them. True when none is left.
  */
-export async function endLeftOver(rootPid: number, known: Iterable<KnownProcess>, graceMs: number): Promise<boolean> {
-  const tracker = new DescendantTracker(rootPid, '/bin/ps', () => false, {
+export async function endLeftOver(
+  rootPid: number,
+  known: Iterable<KnownProcess>,
+  graceMs: number,
+  psPath = '/bin/ps',
+): Promise<boolean> {
+  const tracker = new DescendantTracker(rootPid, psPath, () => false, {
     intervalMs: 250,
     group: { endedAt: undefined },
     known,

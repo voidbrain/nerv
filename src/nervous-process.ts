@@ -15,6 +15,7 @@ import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import {
   forgetOpenTerminal,
+  forgetUnpairedLayouts,
   listOpenTerminals,
   readTerminalLayout,
   saveOpenTerminal,
@@ -31,6 +32,8 @@ import {
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
+import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
+import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -50,6 +53,7 @@ import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import { AUTO_LAND_MS } from './auto-land.ts';
 import { landFailure } from './queue-land.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
@@ -126,6 +130,20 @@ const prPoller = new PrPoller(store.prThreads, undefined, {
   notify: (message) => store.addCodingJobNotice(message, undefined, undefined, 'info'),
 });
 prPoller.start();
+// F-191-T11: automatic landing, now and every few minutes, one pass at a time.
+let landing = false;
+const autoLand = () => {
+  if (landing) return;
+  landing = true;
+  void store
+    .autoLand()
+    .catch((e: unknown) => console.error(`Automatic landing failed: ${e instanceof Error ? e.message : String(e)}`))
+    .finally(() => {
+      landing = false;
+    });
+};
+const landTimer = setInterval(autoLand, AUTO_LAND_MS);
+autoLand();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
 // F-135-T03: when the scheduler last finished a tick; the ping reports it, and the Kaji heartbeat stops when it is old.
@@ -755,6 +773,13 @@ process.on('message', (value: unknown) => {
       case 'terminal.unknown':
         recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
         return {};
+      case 'database.used':
+        return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
+      case 'git.start':
+        return recordGitStart(store.ledger, params as unknown as GitUse);
+      case 'git.end':
+        recordGitEnd(store.ledger, params as unknown as GitUseEnd);
+        return {};
       case 'terminal.openList':
         return listOpenTerminals(store.db);
       case 'terminal.openSave':
@@ -767,6 +792,9 @@ process.on('message', (value: unknown) => {
         return readTerminalLayout(store.db, params.device as string);
       case 'terminal.saveLayout':
         saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
+        return {};
+      case 'terminal.forgetUnpaired':
+        forgetUnpairedLayouts(store.db, params.paired as string[]);
         return {};
       case 'terminal.usedCommands':
         return usedCommands(store.db);
@@ -831,6 +859,7 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  clearInterval(landTimer);
   stopResumes.abort();
   prPoller.stop();
   endMacHelpers();

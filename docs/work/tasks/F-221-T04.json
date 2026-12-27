@@ -4,13 +4,14 @@
   "parent": "F-221",
   "title": "Pause, Stop and Resume on the batch river and on a running card in the Workshop graph",
   "goal": "Pause, Stop and Resume on the batch river and on a running card in the Workshop graph",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The same three buttons as F-221-T03, one source of state; browser test en and it, axe, 390 px",
     "Starts after #1633 (F-164-T81, F-164-T63) and the River PRs (#1625, #1626, #1628) land, which edit the same files",
     "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T93",
     "Owner 2026-12-16 in chat: \"if batch is inside queue and queue is paused why the fuck batch says running? where do i see queue is paused??\": the queue head shows Paused or Stopped (a Bricks badge beside its runner), and its batch's badge says Paused (or Stopped) instead of Running while the queue's stored control is set, Running only while a job of that queue runs; a browser test pauses a queue with an open batch and reads both, en and it. Today only the ⋯ menu shows it (Resume in place of Pause)",
-    "Owner 2026-12-17: 'should be able to know what is running what is paused, what is stuck, what is stopped. and why': the queue head also says Stuck with its reason in plain words when it has an approved batch and no step can run (B-435-T01 gives the reason), and Waiting with the reason when held (open-PR limit, start card not approved)"
+    "Owner 2026-12-17: 'should be able to know what is running what is paused, what is stuck, what is stopped. and why': the queue head also says Stuck with its reason in plain words when it has an approved batch and no step can run (B-435-T01 gives the reason), and Waiting with the reason when held (open-PR limit, start card not approved)",
+    "2026-12-27, implemented: every running queue's River head has Pause and Stop, a held one Resume; the card and the panel of a step an agent is on have the buttons of its queue; Stop asks first in one shared dialog, and a control NERV refuses says so in the step's panel. test/queue-buttons-steps.browser.mjs: en and it, axe, 1440 and 390 px, three themes. The 2026-12-16 and 2026-12-17 points (Paused and Stopped on head and batch, the reasons) were built by B-471, B-441-T06 and F-181-T62: river-queue-health 12 of 12 and quiet-queue 2 of 2 ran again."
   ],
   "dependsOn": [
     "F-221-T03",
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +46,10 @@
     {
       "pr": 1853,
       "note": "owner requirement recorded"
+    },
+    {
+      "pr": 2833,
+      "note": "recorded"
     }
   ],
   "areas": [

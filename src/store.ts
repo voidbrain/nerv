@@ -95,10 +95,13 @@ import {
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
-import { Lander } from './lander.ts';
+import { ghPr, Lander } from './lander.ts';
+import { parsePrState } from './pr-state.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
+import { approvedPushes } from './auto-land.ts';
 import {
   ghViewer,
+  landFailure,
   landGreenPrs,
   outsideLander,
   readOpenPrList,
@@ -708,6 +711,30 @@ export class Store {
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
   }
   /**
+   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
+   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
+   * runs before the owner approves it.
+   */
+  proposeFollowupCard(jobId: string, prompt: string): boolean {
+    this.assertActiveCoordinator();
+    if (!this.codingJobs) return false;
+    this.codingJobs.changeable(jobId);
+    const waiting = this.db
+      .prepare(
+        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
+         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
+      )
+      .get(new Date().toISOString(), jobId);
+    if (waiting) return true;
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
+    const result = this.runAction(sortieId, {
+      tool: 'coding.followup_job',
+      stage: 'production',
+      args: { jobId, prompt },
+    });
+    return result.outcome === 'approval' && !!result.approvalId;
+  }
+  /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
    * grant or a lane). The approval shows in the approvals view and, once approved, installs and restarts the job.
    */
@@ -959,6 +986,9 @@ export class Store {
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
+      autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
+      language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
+      proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
     });
     return this.landerValue;
   }
@@ -2248,8 +2278,14 @@ export class Store {
         if (off || was.runner !== t.runner) grants.clearGoOn(queue);
         if (off || t.runner === 'opencode-local') {
           grants.endStanding(queue, ended, now);
-          if (off || !isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]))
-            endOwnBatch(queue);
+          // B-602-T03: a Save starts the run of a queue on opencode-local: its limit counts from here, and a batch card
+          // approved before it counts for no job of the new run. The same setting with jobs left goes on with its run.
+          const goesOn =
+            !off &&
+            isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]) &&
+            grants.runJobsLeft(queue, t.steps) !== 0;
+          if (!off) grants.startRun(queue, goesOn);
+          if (!goesOn) endOwnBatch(queue);
           continue;
         }
         const cap = was.capUsd;
@@ -2417,6 +2453,62 @@ export class Store {
       aggregates: Object.keys(this.knownFlakes.aggregates),
       rerun: (target) => this.flakeRerunner.rerun(target),
     });
+  }
+  /**
+   * F-191-T11: one pass of automatic landing: each repository's green, reviewed PRs whose push the owner approved, at
+   * that push's head, are asked for together. A push under a queue grant counts while the grant holds.
+   */
+  async autoLand(): Promise<void> {
+    const lander = this.lander;
+    if (!lander || !this.home) return;
+    const config = readConfig(this.home);
+    if (config.autoLand === false) return;
+    try {
+      this.assertActiveCoordinator();
+    } catch (e) {
+      if (e instanceof CoordinatorAuthorityError) return; // only the active main lands
+      throw e;
+    }
+    const pushes = approvedPushes(this.db).filter((p) => this.queueGrantHolds(p.approvalId));
+    for (const { id: repo, defaultBranch } of config.codingRepos ?? []) {
+      // Review of #2758: approved for the default branch and still going there; a PR moved to another base keeps its head.
+      const mine = pushes.filter((p) => p.repo === repo && p.base === defaultBranch);
+      if (!mine.length) continue;
+      try {
+        await landGreenPrs(repo, {
+          lander,
+          list: readOpenPrList,
+          outside: outsideLander,
+          viewer: ghViewer,
+          only: (g) => g.base === defaultBranch && mine.some((p) => p.pr === g.pr && p.heads.includes(g.head)),
+        });
+      } catch (e) {
+        if (this.stopping()) return;
+        console.error(`Automatic landing did not read ${repo}'s PRs: ${landFailure(e)}.`);
+      }
+    }
+  }
+  /**
+   * Review of #2758: why a PR automatic landing asked for may not land any more, read just before its lander starts: a
+   * row may have waited for hours. A lander already at work is not stopped by the switch.
+   */
+  private async autoLandRefusal(repo: string, pr: number, head: string): Promise<string | null> {
+    const config = this.home ? readConfig(this.home) : undefined;
+    if (!config || config.autoLand === false) return 'automatic landing is off';
+    const base = config.codingRepos?.find((r) => r.id === repo)?.defaultBranch;
+    const approved = approvedPushes(this.db).some(
+      (p) =>
+        p.repo === repo &&
+        p.pr === pr &&
+        p.heads.includes(head) &&
+        p.base === base &&
+        this.queueGrantHolds(p.approvalId),
+    );
+    if (!base || !approved) return 'its approval no longer holds';
+    const raw = await ghPr(repo, pr);
+    const now = parsePrState(repo, pr, raw);
+    if (now.base !== base) return `it goes to ${now.base || 'an unknown branch'}, not to ${base}`;
+    return (raw as { reviewDecision?: unknown }).reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : null;
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

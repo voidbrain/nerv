@@ -48,8 +48,14 @@ export class RequestError extends Error {
   readonly waits: boolean;
   /** B-436-T07: it waits because the service did not answer in time, not because its queue was full. */
   readonly late: boolean;
-  constructor(status: number, message: string, waits = false, late = false) {
+  /** The base's own word for a refusal, where it gives one (src/database.ts). */
+  readonly code: string | undefined;
+  /** What a program the base ran said about it (src/git-panel.ts). */
+  readonly detail: string | undefined;
+  constructor(status: number, message: string, waits = false, late = false, code?: string, detail?: string) {
     super(message);
+    this.detail = detail;
+    this.code = code;
     this.status = status;
     this.waits = waits;
     this.late = late;
@@ -311,8 +317,8 @@ export class Session {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
       });
     } catch (e) {
-      // A time limit that passed is a slow answer, not a NERV that went away.
-      if ((e as Error).name !== 'TimeoutError') this.gone();
+      // A time limit that passed is a slow answer, and one the page ended itself is none: NERV did not go away.
+      if (!['TimeoutError', 'AbortError'].includes((e as Error).name)) this.gone();
       throw new RequestError(0, 'Service not reached.', this.updating() === 'off');
     }
     const data: unknown = await response.json().catch(() => ({}));
@@ -325,6 +331,8 @@ export class Session {
         (response.status === 503 && (data as { waiting?: unknown }).waiting === true) ||
           (this.updating() === 'off' && ![401, 403, 404].includes(response.status)),
         (data as { late?: unknown }).late === true,
+        (data as { code?: string }).code,
+        (data as { detail?: string }).detail,
       );
     }
     return data;

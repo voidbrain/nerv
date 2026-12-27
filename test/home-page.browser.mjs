@@ -219,6 +219,35 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
   }),
 );
 
+test('B-625: a card whose only field has no name shows it as text, not as a list', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    const ask = (/** @type {string} */ tool, /** @type {object} */ args) =>
+      store.runAction(store.ledger.openSortie('owner', 'Neutral request', 'trusted'), {
+        tool,
+        args,
+        stage: 'prototype',
+      });
+    ask('memory.remember', { text: 'Ada likes tea' });
+    ask('reminders.add', { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 2`, 30000);
+      assert.deepEqual(
+        await evaluate(
+          `[...document.querySelectorAll('nerv-home-needs [data-card]')].map((c) => [c.querySelector('.detail').textContent, c.querySelectorAll('dl').length, c.querySelectorAll('dt').length])`,
+        ),
+        [
+          ['Ada likes tea', 0, 0],
+          ['Neutral reminder', 1, 2],
+        ],
+      );
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(await evaluate(axeRun('nerv-home-needs')), NO_FINDINGS, 'axe with both cards');
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
+
 test('F-130-T33: a second press never decides the card that moved up', { timeout: 180000 }, () =>
   homeService(async ({ store, origin, code }) => {
     const errand = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');

@@ -11,6 +11,7 @@
 // F-185-T44 (changed on purpose, the menu grew): Change length… beside Change model….
 // F-185-T43 (changed on purpose, the menu grew): Remove takes a queue with nothing running off the River; the Run block
 // names it with Bring back.
+// F-221-T04 (changed on purpose): every running queue offers Stop, and Stop asks once first.
 // Italian and English; axe clean with the menu open. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,8 +25,8 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     more: 'Actions for Q-01',
-    running: ['Unstack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Remove', 'Ask Misato'],
-    folded: ['Stack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Remove', 'Ask Misato'],
+    running: ['Unstack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
+    folded: ['Stack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
     last: ['Unstack', 'Change agent…', 'Change model…', 'Change length…', 'Pause', 'Stop', 'Remove', 'Ask Misato'],
     lastPaused: [
       'Unstack',
@@ -53,6 +54,7 @@ const WORDS = {
       'Cambia modello…',
       'Cambia durata…',
       'Metti in pausa',
+      'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
@@ -62,6 +64,7 @@ const WORDS = {
       'Cambia modello…',
       'Cambia durata…',
       'Metti in pausa',
+      'Ferma',
       'Rimuovi',
       'Chiedi a Misato',
     ],
@@ -190,7 +193,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
         assert.deepEqual(await evaluate(items), w.folded);
         // Ask Misato opens the Workshop's chat, as the Run block's link does.
-        await evaluate(choose(w.folded[6]));
+        await evaluate(choose(w.folded[7]));
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 
@@ -339,6 +342,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
         await evaluate(choose(w.last[5]));
+        const yes = `document.querySelector('[data-testid="wg-river"] [data-testid="queue-stop"] dialog[open] [data-testid="queue-stop-yes"] button')`;
+        await until(`!!${yes}`, 5000);
+        await evaluate(`${yes}.click()`);
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);

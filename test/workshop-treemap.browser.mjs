@@ -15,15 +15,11 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
-// The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
-const AXE_STEPS = axeRun('nerv-live-index-card', {
-  '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
-});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { all: 'All projects', colour: 'Colour by' }],
-  ['it', { all: 'Tutti i progetti', colour: 'Colora per' }],
+  ['en', { all: 'All projects', colour: 'Colour by', pr: 'In PR #4', code: 'Code' }],
+  ['it', { all: 'Tutti i progetti', colour: 'Colora per', pr: 'In PR #4', code: 'Codice' }],
 ])) {
   test(
     `the treemap opens projects, areas, records and steps one level at a time (${language})`,
@@ -49,7 +45,7 @@ for (const [language, words] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
-          step('alpha:F-001-T01'),
+          step('alpha:F-001-T01', { category: 'code', runner: 'claude' }),
           step('alpha:F-001-T02', {
             state: 'locked',
             dependsOn: ['alpha:F-001-T01'],
@@ -64,9 +60,17 @@ for (const [language, words] of /** @type {const} */ ([
           { id: 'grover', emoji: null, label: 'Beta' },
         ],
       });
+      const batch = {
+        queue: 1,
+        batch: 1,
+        frozen: new Date().toISOString(),
+        note: '',
+        steps: [{ step: 'alpha:F-001-T01', state: 'open', pr: null, note: null }],
+      };
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        queueBatches: () => [batch],
         liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
       });
       const token = 't'.repeat(32);
@@ -90,7 +94,7 @@ for (const [language, words] of /** @type {const} */ ([
 
           // Projects first: two boxes, each a button that names itself; no steps, no zoom.
           await until(`${heads('project')}.length === 2`, 10000);
-          assert.equal(await evaluate(`document.querySelectorAll('.wg-node').length`), 0);
+          assert.equal(await evaluate(`document.querySelectorAll('.wg-tile').length`), 0);
           // F-205-T03 (requirement changed, owner 2026-12-11): the zoom is the Graph's only; no zoom control here.
           assert.equal(await evaluate(`!!document.querySelector('[data-testid^="wg-zoom"]')`), false, 'zoom is off');
           assert.deepEqual(await evaluate(`${heads('project')}.map((h) => [h.tagName, h.getAttribute('title')])`), [
@@ -141,18 +145,44 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(drill('area', 'alpha:core'));
           await until(`${heads('record')}.length === 1`, 5000);
           await evaluate(drill('record', 'alpha:F-001'));
-          await until(`document.querySelectorAll('.wg-node').length === 2`, 5000);
+          await until(`document.querySelectorAll('.wg-tile').length === 2`, 5000);
           assert.deepEqual(await evaluate(crumbs), [words.all, 'Alpha', 'core', 'F-001']);
-          assert.match(
-            await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').getAttribute('title')`),
-            /alpha:F-001-T02/,
-          );
+          // Every tile is Bricks' step card in its box size, filling the room its hours give it, in the colour the
+          // switch gives its area (the legend's), and says what NERV knows of the step.
+          const tile = (id) => `document.querySelector('.wg-tile[data-node-id="${id}"]')`;
+          const box = (id) => `${tile(id)}.querySelector('.bx-sc[data-size="box"]')`;
+          const tiles = await evaluate(`[...document.querySelectorAll('.wg-tile')].map((e) => {
+            const card = e.querySelector('.bx-sc[data-size="box"]'), a = e.getBoundingClientRect(), b = card?.getBoundingClientRect();
+            return [e.tagName, !!b && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1]; })`);
+          assert.deepEqual(tiles, Array(2).fill(['BX-STEP-CARD', true]));
+          const fill = (id) => evaluate(`getComputedStyle(${box(id)}).backgroundColor`);
+          const mixed = (colour) =>
+            evaluate(`(() => { const p = document.createElement('i'); p.style.background = 'color-mix(in srgb, ${colour} 38%, var(--panel))';
+              ${tile('alpha:F-001-T01')}.parentElement.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()`);
+          const swatch = `document.querySelector('[data-testid="wg-tm-legend"] .wg-tm-swatch').style.background`;
+          assert.equal(await fill('alpha:F-001-T01'), await mixed(await evaluate(swatch)), 'the legend colour');
+          await evaluate(colourBy('area'));
+          await until(`/core/.test(document.querySelector('[data-testid="wg-tm-legend"]').textContent)`, 5000);
+          assert.equal(await fill('alpha:F-001-T01'), await mixed(await evaluate(swatch)), 'by area too');
+          const button = (id) => `${tile(id)}.querySelector('button')`;
+          const name = await evaluate(`${button('alpha:F-001-T01')}.getAttribute('aria-label')`);
+          for (const part of ['Alpha', words.code, 'F-001-T01', 'Invented step', '2h', 'Q-01', 'claude'])
+            assert.ok(name.includes(part), `${part} in ${name}`);
+          assert.ok((await evaluate(`${tile('alpha:F-001-T01')}.textContent`)).includes('Q-01'), 'the queue shows');
+          assert.ok((await evaluate(`${tile('alpha:F-001-T02')}.textContent`)).includes(words.pr));
+          assert.match(await evaluate(`${button('alpha:F-001-T02')}.getAttribute('title')`), /alpha:F-001-T02/);
 
           // A focused step still highlights its lineage.
-          await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
-          await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
+          await evaluate(`${button('alpha:F-001-T02')}.focus()`);
+          await until(`${box('alpha:F-001-T01')}.dataset.highlight === 'lineage'`, 5000);
           await evaluate(`document.activeElement?.blur()`);
-          assert.deepEqual(await evaluate(AXE_STEPS), NO_FINDINGS, 'axe on the steps');
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the steps');
+
+          // A press opens the task panel; closing it gives the focus back to the tile.
+          await evaluate(`${button('alpha:F-001-T01')}.click()`);
+          await until(`!!document.querySelector('[data-testid="wg-panel-close"]')`, 5000);
+          await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+          await until(`document.activeElement === ${button('alpha:F-001-T01')}`, 5000);
 
           // The breadcrumb goes back a level, or to all projects.
           await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[1].click()`);

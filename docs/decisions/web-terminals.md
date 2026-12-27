@@ -20,7 +20,8 @@ FPVBuddy and Grover get no page: chat cards link to each project's own app (coor
 | Agent status, last report line and the usage bar on each agent window (F-174-T05, F-170-T06) | herdr's pane header |
 | Later: folder tree and code viewer, git graph, language servers (F-174-T07 to T09) | the owner's 2026-12-04 editor choice |
 
-The Dashboard keeps one line per running job (agent, step, state) that links to `/coding`; the full card moves.
+The Dashboard keeps how many jobs run, wait and failed (F-216-T05) and one line per running job (agent, step, state), all
+links to `/coding`; the full card moves.
 
 Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job view moved, and the Dashboard's lines.
 
@@ -50,6 +51,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **The shell.** The owner's login shell (`$SHELL -l`) as the owner's user, in a folder chosen from: an allowlisted
   repository's worktree, a coding job's worktree ("open in a terminal" on the job view), or the home folder. The
   primary checkouts and `~/.nerv-app` are offered read-only once the guard is there, and never used as a default.
+  From the Files window (F-174-T66) also any folder its tree may show: the page names a listed folder and the way from
+  there, the base finds the real path by the rules of `src/files.ts` and refuses the rest, and the same guard holds. A
+  folder inside a primary checkout is marked read-only, however it was reached. No agent's button opens there.
 - **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
   primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
   writable. It stops mistakes; it is not a wall against a program that asks another app to write or read. Without it NERV
@@ -167,7 +171,8 @@ A browser never gives a page the absolute path of a file dropped from Finder: it
 So, by source:
 
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
-  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T66).
+  it quoted. No question. No file can be dragged out of the tree yet: 🧱 Bricks' `bx-file-tree` has no
+  drag, so this comes with F-174-T85.
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
   Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads

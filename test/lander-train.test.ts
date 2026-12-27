@@ -66,7 +66,8 @@ else if (a[0] === 'api' && /\\/commits\\/\\w+$/.test(a[1])) {
   log('create ' + n + ' ' + opt('--head'));
   st.prs[n] = { number: Number(n), train: members, state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
     isDraft: false, isCrossRepository: false, headRefName: opt('--head'), baseRefName: 'main', title: opt('--title'),
-    headRepositoryOwner: { login: 'voidbrain' }, statusCheckRollup: green };
+    headRepositoryOwner: { login: 'voidbrain' },
+    statusCheckRollup: st.pending ? [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }] : green };
   save();
   console.log('https://github.com/voidbrain/alpha/pull/' + n);
 } else if (a[0] === 'pr' && a[1] === 'close') {
@@ -209,4 +210,60 @@ describe('F-191-T14 NERV lands a real train', () => {
       [[23, 'merged', 0]],
     );
   });
+
+  // F-191-T24: the tool leaves its train on GitHub when it is stopped, and lands nothing beside it (exit 9), as after a
+  // restart of NERV. Nothing of the train merges; its other member waits until the branch is deleted (F-191-T26).
+  it(
+    'a CHANGES verdict while a train waits for its checks: the train never merges',
+    { skip, timeout: 120_000 },
+    async () => {
+      const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'));
+      git('fetch', '-q', 'origin');
+      const heads: Record<number, string> = {};
+      for (const n of [25, 26]) {
+        git('checkout', '-q', '-b', `pr-${n}`, 'origin/main');
+        writeFileSync(join(checkout, `file-${n}.txt`), `change ${n}\n`);
+        git('add', '-A');
+        git('commit', '-q', '-m', `change ${n}`);
+        heads[n] = git('rev-parse', 'HEAD');
+        git('push', '-q', 'origin', `HEAD:refs/pull/${n}/head`);
+        st.prs[n] = { ...st.prs[21], number: n, title: `change ${n}`, state: 'OPEN', headRefName: `pr-${n}` };
+        st.prs[n].headRefOid = heads[n];
+      }
+      git('checkout', '-q', 'main');
+      st.prs[24].state = 'CLOSED';
+      writeFileSync(join(root, 'state.json'), JSON.stringify({ ...st, pending: true }));
+      writeFileSync(join(root, 'log'), '');
+      const log = () => readFileSync(join(root, 'log'), 'utf8');
+      const notices: string[] = [];
+      const lander = new Lander({
+        db: new DatabaseSync(':memory:'),
+        checkout: () => checkout,
+        notify: (m) => notices.push(m),
+        every: 1,
+        verdictEveryMs: 100,
+        readVerdict: async (_repo, n) => ({
+          verdict: n === 25 && log().includes('train/25-26') ? 'CHANGES' : 'APPROVE',
+          head: heads[n]!,
+        }),
+      });
+      for (const n of [25, 26]) lander.request({ repo: 'alpha', pr: n, head: heads[n]! }, 'one', 'queue');
+      for (let i = 0; i < 1000 && lander.rows().some((r) => ['waiting', 'running'].includes(r.state)); i++)
+        await new Promise((r) => setTimeout(r, 100));
+      lander.stop();
+      assert.match(log(), /create \d+ train\/25-26/);
+      assert.doesNotMatch(log(), /merge/);
+      assert.deepEqual(
+        lander.rows().map((r) => [r.pr, r.state, r.exit_code]),
+        [
+          [25, 'not-ready', null],
+          [26, 'failed', 9],
+        ],
+      );
+      assert.ok(
+        notices.some((n) => /Delete that branch, then land #26 again/.test(n)),
+        notices.join('\n'),
+      );
+    },
+  );
 });

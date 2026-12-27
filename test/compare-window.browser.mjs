@@ -306,8 +306,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           });
         };
         const press = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
-        /** The window's title has the focus and stands at the top of the screen. */
-        const titled = `document.activeElement.id === 'vc-title' && (({ top }) => top >= 0 && top < 40)(document.activeElement.getBoundingClientRect())`;
+        // F-130-T22: on a wide screen the page's own part scrolls under the bar.
+        const scroller = `(document.querySelector('nerv-dashboard.fits > main') ?? document.scrollingElement)`;
+        /** The window's title has the focus and stands at the top of what scrolls. */
+        const titled = `document.activeElement.id === 'vc-title' && ((top) => top >= 0 && top < 40)(document.activeElement.getBoundingClientRect().top - Math.max(0, ${scroller}.getBoundingClientRect().top))`;
         const shot = async (name) => {
           if (!SHOTS) return;
           mkdirSync(SHOTS, { recursive: true });
@@ -379,7 +381,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 for (let was = null, now = drawn(); was !== now; was = now, now = drawn()) await new Promise((done) => setTimeout(done, 500));
               })()`);
             // At the page's end nothing lies under the chat button, which floats over the rows elsewhere.
-            await evaluate(`scrollTo(0, document.documentElement.scrollHeight)`);
+            await evaluate(`${scroller}.scrollTo(0, ${scroller}.scrollHeight)`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun('nerv-compare-panel', MEASURED)),
@@ -426,7 +428,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // At the end of the page the chat button leaves the last row free.
           assert.equal(
             await evaluate(`(() => {
-              scrollTo(0, document.documentElement.scrollHeight);
+              ${scroller}.scrollTo(0, ${scroller}.scrollHeight);
               const last = [...document.querySelectorAll('${rows}')].at(-1);
               const { right, top, height } = last.getBoundingClientRect();
               return last.contains(document.elementFromPoint(right - 12, top + height / 2));
@@ -706,7 +708,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `!!document.querySelector('[data-testid="tm-screen"] .xterm-rows')?.textContent.includes('ready>')`,
             30000,
           );
-          await evaluate(`(document.activeElement.blur(), scrollTo(0, 0))`);
+          await evaluate(`(document.activeElement.blur(), ${scroller}.scrollTo(0, 0))`);
           const place = await box(button);
           assert.ok(place.top >= 0 && place.bottom <= (wide ? 900 : 844) - 60, `on the first screen at ${width} px`);
           const beside = await box(`[data-testid="${wide ? 'tm-open' : 'tm-plus'}"] button`);
@@ -715,7 +717,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(wide ? gap > 24 : gap > 0 && gap <= 16, `${gap} px from the button beside it at ${width} px`);
           await shot('button');
           // A little down the page, as an owner who scrolled; a picture may move the page, so after it.
-          const from = await evaluate(`(document.body.style.minHeight = '1800px', scrollTo(0, 60), scrollY)`);
+          const from = await evaluate(
+            `(document.querySelector('.coding').style.minHeight = '1800px', ${scroller}.scrollTo(0, 60), ${scroller}.scrollTop)`,
+          );
           assert.ok(from > 0, 'scrolled');
           await press(button);
           await until(`${texts(rows)}.length === 9`, 30000).catch(async () => {
@@ -733,7 +737,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `!!document.activeElement.closest('[data-testid="vc-open"]') && !document.querySelector('nerv-compare-view')`,
             5000,
           );
-          assert.equal(await evaluate('scrollY'), from, `back where the page was at ${width} px`);
+          assert.equal(await evaluate(`${scroller}.scrollTop`), from, `back where the page was at ${width} px`);
           assert.equal(await evaluate(aside), false, `the windows are back at ${width} px`);
           // The button closes its window too.
           await press(button);

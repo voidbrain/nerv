@@ -4,23 +4,13 @@ import { BxTabs } from '@voidbrain/bricks/components';
 import type { ChangedFile } from '../../src/file-texts.ts';
 import { fileViews, plainName, viewHeight, viewOf, type ShownTexts } from '../../src/job-changes.ts';
 import { CODE_THEME } from './code-theme.ts';
+import './code-worker.ts';
 import { Language } from './language.ts';
 
 /** The owner's chosen view, the same for every file on this device. */
 const VIEW_KEY = 'nerv.code.view';
 /** Two texts beside each other need this much room, in px. */
 const WIDE = 800;
-
-// Comparing two texts can take the editor its limit of 5 s: in a worker, so that the page goes on meanwhile. The path is
-// relative because Angular's build only takes such a one.
-Object.assign(globalThis, {
-  MonacoEnvironment: {
-    getWorker: () =>
-      new Worker(new URL('../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js', import.meta.url), {
-        type: 'module',
-      }),
-  },
-});
 
 /**
  * F-216-T04, F-174-T33: a changed file's two texts in 🧱 Bricks' code view, loaded with the first one: beside each other,

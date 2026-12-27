@@ -91,29 +91,8 @@ const TYPING_MS = 300;
   `,
   styles: `
     :host {
-      /* The Bricks parts read the Bricks tokens: map them to the workspace's, as the backlog does. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-form-field-label: var(--muted);
-      --bx-card-bg: var(--panel2);
-      --bx-card-fg: var(--text);
-      --bx-card-border: var(--border);
       --bx-card-padding: 12px;
       --bx-card-gap: 4px;
-      --bx-focus: var(--accent);
     }
     a {
       color: var(--accent);
@@ -162,11 +141,6 @@ const TYPING_MS = 300;
     }
     bx-data-table {
       font-size: 13px;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
     }
     .cards {
       display: grid;

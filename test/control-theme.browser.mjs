@@ -4,8 +4,8 @@
 // button on each Workshop view (Graph, Tree, River with its group panel and plan column, Timeline, Summary, Your turn)
 // and on the dashboard, native or Bricks, has a background no lighter than its panel unless it is one of the theme's
 // own colours (an accent button), and a text colour from the theme or lighter than its panel: never the user agent's
-// or Bricks' light base, which a component falls back to when its --bx-… token map misses a token. In Chrome (run
-// `npm run build` first). Neutral invented data.
+// or Bricks' light base, which a component falls back to when its --bx-… token map misses a token. B-299-T02: and the
+// tip of every Bricks icon button is readable (4.5:1). In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -51,6 +51,12 @@ const offenders = (scope, tokens) => `(() => {
       out.push(where(el) + ' "' + name(el) + '": background ' + cs.backgroundColor + ' on ' + 'rgb(' + panel.slice(0, 3).join(', ') + ')');
     if (!tokens.has(cs.color) && lum(over(fg, back)) <= lum(back))
       out.push(where(el) + ' "' + name(el) + '": text ' + cs.color + ' on ' + 'rgb(' + back.map(Math.round).join(', ') + ')');
+  }
+  for (const tip of document.querySelectorAll(${JSON.stringify(scope)} + ' bx-icon-button [role=tooltip]')) {
+    if (!tip.parentElement.getClientRects().length) continue;
+    // Its colours are the same shown or not, so the pointer does not visit each button of each view.
+    const cs = getComputedStyle(tip), [a, b] = [cs.color, cs.backgroundColor].map((c) => lum(rgba(c))).sort((x, y) => y - x);
+    if ((a + 0.05) / (b + 0.05) < 4.5) out.push(where(tip.parentElement) + ' "' + name(tip) + '": tip ' + cs.color + ' on ' + cs.backgroundColor);
   }
   return [...new Set(out)];
 })()`;
@@ -100,6 +106,9 @@ test(
     store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      // The header offers Pause all agents once the page knows what is paused.
+      queueControls: () => store.queues().controls(),
+      queueControl: async () => store.queues().controls(),
     });
     const token = 'c'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });

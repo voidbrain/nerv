@@ -131,7 +131,7 @@ export class CompareError extends Error {
 }
 
 /** No range, reflog, option or path: `refs/heads/` goes before it, and git still resolves it to a commit. */
-const BRANCH = /^(?![-./])(?!.*(?:\.\.|\/\/|@\{))[\p{L}\p{N}._/+@#=,%!-]{1,200}$/u;
+export const BRANCH = /^(?![-./])(?!.*(?:\.\.|\/\/|@\{))[\p{L}\p{N}._/+@#=,%!-]{1,200}$/u;
 const COMMIT = /^[0-9a-f]{7,64}$/;
 const WORKTREE = /^(?!\.)[\p{L}\p{N}._+@#=-]{1,120}$/u;
 
@@ -204,6 +204,19 @@ function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget, maxOutput =
   };
 }
 
+/** Settings that switch off every filter among these names of settings (`filter.<name>.clean` and the like). */
+export function filtersOff(names: readonly string[]): Record<string, string> {
+  const filters = new Set(names.flatMap((n) => (n ? [n.slice(0, n.lastIndexOf('.'))] : [])));
+  if (filters.size > MAX_FILTERS) throw new CompareError(409, 'This project has too many filters to compare.');
+  const off = [...filters].flatMap((f) => [
+    [`${f}.clean`, ''],
+    [`${f}.smudge`, ''],
+    [`${f}.process`, ''],
+    [`${f}.required`, 'false'],
+  ]);
+  return Object.fromEntries(off) as Record<string, string>;
+}
+
 const emptyTree = (algorithm: string) => createHash(algorithm).update('tree 0\0').digest('hex');
 
 /** Git about this repository with nothing of its own running, and without another machine (a missing object is an error). */
@@ -239,17 +252,9 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
   const algorithm = (await first.git(['rev-parse', '--show-object-format'])).trim();
   // Attributes come from an empty tree, so no `.gitattributes` names a filter; `info/attributes` still could.
   const names = (await first.ask(['config', '--name-only', '-z', '--get-regexp', '^filter\\.'])) ?? '';
-  const filters = new Set(names.split('\0').flatMap((n) => (n ? [n.slice(0, n.lastIndexOf('.'))] : [])));
-  if (filters.size > MAX_FILTERS) throw new CompareError(409, 'This project has too many filters to compare.');
-  const off = [...filters].flatMap((f) => [
-    [`${f}.clean`, ''],
-    [`${f}.smudge`, ''],
-    [`${f}.process`, ''],
-    [`${f}.required`, 'false'],
-  ]);
   return {
     algorithm,
-    run: first.with({ ...withGitConfig(env, Object.fromEntries(off)), GIT_ATTR_SOURCE: emptyTree(algorithm) }),
+    run: first.with({ ...withGitConfig(env, filtersOff(names.split('\0'))), GIT_ATTR_SOURCE: emptyTree(algorithm) }),
   };
 }
 
@@ -286,7 +291,7 @@ async function readPlain(path: string, max: number): Promise<{ data: Buffer; sta
   }
 }
 
-interface Worktree {
+export interface Worktree {
   name: string;
   path: string;
   admin: string;
@@ -305,7 +310,7 @@ async function worktreeAt(name: string, path: string, admin: string): Promise<Wo
  * The project's worktrees in its own worktree folders. A coding job can write the entries of the shared Git folder, so
  * an entry that points anywhere else, or at a link, is none of them.
  */
-async function worktrees(repoPath: string): Promise<Worktree[]> {
+export async function worktrees(repoPath: string): Promise<Worktree[]> {
   const repo = resolve(repoPath);
   const homes: string[] = [];
   for (const home of [join(dirname(repo), `${basename(repo)}.worktrees`), join(repo, '.claude', 'worktrees')])

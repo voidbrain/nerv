@@ -23,7 +23,7 @@ const WORDS = {
     starts: /starts/,
     dflt: 'default',
     retires: 'claude-opus-5-5 (retires 2030-06-15)',
-    planned: /^A plan, set here or in the Timeline/,
+    planned: /^2 queues$/,
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
     agent: /^Q-02 · claude · claude-opus-5-5/,
@@ -38,7 +38,7 @@ const WORDS = {
     starts: /parte/,
     dflt: 'predefinito',
     retires: 'claude-opus-5-5 (si ritira il 2030-06-15)',
-    planned: /^Un piano, impostato qui o nella Timeline/,
+    planned: /^2 code$/,
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
     agent: /^Q-02 · claude · claude-opus-5-5/,
@@ -178,7 +178,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(await evaluate(`!${q('[data-testid="rv-tools"] [data-testid="rv-queues"]')}`), 'not in the toolbar');
         assert.ok(await evaluate(`!${q('[data-testid="wg-river"] .rv-planned')}`), 'no Planned line above the river');
-        // F-181-T33 (the mock): one muted line says it is a plan, in place of F-181-T17's Planned word and info button.
+        // F-181-T33 (the mock): one muted line in place of F-181-T17's Planned word and info button. F-185-T21 (deliberate change): the queues follow the setting now, so the line counts them and says no plan.
         assert.match(await evaluate(`${q(`${run} [data-testid="rv-run-plan"]`)}.textContent.trim()`), w.planned);
         const rows = `[...document.querySelectorAll('${run} [data-testid="rv-run-row"] summary')]`;
         assert.deepEqual(await evaluate(`${rows}.map((s) => s.textContent.trim())`), [w.two]);

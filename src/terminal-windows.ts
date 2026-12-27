@@ -3,6 +3,32 @@ import type { SavedWindow } from './terminal-view.ts';
 
 export type Place = Pick<SavedWindow, 'x' | 'y' | 'width' | 'height'>;
 
+/**
+ * The windows that are no terminals have fixed ids. F-174-T31: up to eight Files windows, each with a file window of its
+ * own; the first pair has the ids it had when there was one.
+ */
+export const MAX_FILES = 8;
+const fixedId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const FILES_IDS: readonly string[] = Array.from({ length: MAX_FILES }, (_, i) => fixedId(i ? 10 + i : 1));
+export const DATABASE_ID = fixedId(3);
+export const GIT_ID = fixedId(4);
+/** Where a file picked in the Files window `id` shows. */
+export const fileWindowOf = (id: string): string => {
+  const i = FILES_IDS.indexOf(id);
+  return fixedId(i ? 20 + i : 2);
+};
+/** The `folder` of a Files window in which none was opened. */
+export const NO_FOLDER = 'files';
+
+/** F-174-T31: a minimized window keeps its place and takes no room there. */
+export const onScreen = (windows: readonly SavedWindow[]): SavedWindow[] =>
+  windows.filter((w) => w.state !== 'minimized');
+/** `windows` with those on screen as they stand in `shown`, in the order they had; what is new comes last. */
+export const withAway = (windows: readonly SavedWindow[], shown: readonly SavedWindow[]): SavedWindow[] => [
+  ...windows.flatMap((w) => (w.state === 'minimized' ? w : (shown.find((x) => x.id === w.id) ?? []))),
+  ...shown.filter((x) => !windows.some((w) => w.id === x.id)),
+];
+
 /** Places are shares of the area; sums of them may be off by this much. */
 export const HAIR = 0.001;
 const overlap = (a: Place, b: Place): boolean =>

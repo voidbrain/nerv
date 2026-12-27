@@ -664,9 +664,6 @@ function readSideHidden(): boolean {
       display: block;
       margin: 0 0 8px;
       color: var(--text);
-      --bx-text: var(--text);
-      --bx-disclosure-fg: var(--warn);
-      --bx-accent: var(--accent);
     }
     .wg-problem-list {
       margin: 4px 0 0;
@@ -701,18 +698,6 @@ function readSideHidden(): boolean {
     }
     .li-head-off {
       display: none;
-    }
-    /* The project chip reads the Bricks tokens: map them to the workspace's, as the search does. */
-    bx-filter-chip {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     .li-head nerv-live-index-search {
       flex: 1 1 32rem;
@@ -786,14 +771,6 @@ function readSideHidden(): boolean {
     .wg-filters bx-combobox {
       flex: 1 1 auto;
       min-width: 0;
-      --bx-control-border: transparent;
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--panel2);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
       font-size: var(--control-font, 13px);
     }
     .wg-sr {

@@ -67,24 +67,6 @@ const VISIT = 'nerv.dashboard.lastVisit';
     .aw-summary {
       margin: 0 0 6px;
     }
-    /* bx-status-row, bx-badge and bx-button read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-control-border: var(--border);
-      --bx-list-row-bg: transparent;
-      --bx-list-row-border: transparent;
-      --bx-list-row-detail: var(--muted);
-    }
     .aw-rows {
       list-style: none;
       margin: 0 0 6px;

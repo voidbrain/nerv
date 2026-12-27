@@ -11,6 +11,7 @@ import { HomeNeeds } from './home-needs.ts';
 import { InboxPanel } from './inbox-panel.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { PairCode } from './pair-code.ts';
 import { pageFeed } from './page-feed.ts';
 import { PushSwitch } from './push-switch.ts';
 import { RemindersPanel } from './reminders-panel.ts';
@@ -33,6 +34,7 @@ import { UpdatePrompt } from './update-prompt';
     HomeChat,
     HomeNeeds,
     InboxPanel,
+    PairCode,
     RemindersPanel,
     RouterLink,
     SignIn,
@@ -56,6 +58,7 @@ import { UpdatePrompt } from './update-prompt';
     <main>
       <nerv-update-prompt [t]="t()" />
       <h1 class="bx-sr-only">NERV {{ t().hmBrand }}</h1>
+      <nerv-pair-code />
       @if (!session.token()) {
         <nerv-sign-in />
       } @else {
@@ -86,7 +89,6 @@ import { UpdatePrompt } from './update-prompt';
     </main>
   `,
   styles: `
-    /* Bricks' parts on the workspace tokens: Bricks declares its own on :root, so they are mapped where they are used. */
     :host {
       display: flex;
       flex-direction: column;
@@ -98,33 +100,6 @@ import { UpdatePrompt } from './update-prompt';
       color: var(--text);
       font-family: system-ui, sans-serif;
       font-size: 14px;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-focus: var(--accent);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-on-status: var(--brand-fg);
-      --bx-message-muted: var(--muted);
-      --bx-card-bg: var(--panel);
-      --bx-card-fg: var(--text);
-      --bx-card-border: var(--border);
-      --bx-card-title: var(--title);
-      --bx-card-header-fg: var(--muted);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
-      --bx-listbox-bg: var(--panel);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
     }
     p {
       margin: 0;
@@ -176,9 +151,6 @@ import { UpdatePrompt } from './update-prompt';
     }
     /* The Display menu: its button on the header's colours, its popover on the panel's. */
     .display {
-      --bx-control-bg: transparent;
-      --bx-control-fg: var(--hdr-fg);
-      --bx-control-border: currentColor;
       --nerv-display-fg: var(--text);
     }
     .clock b {
@@ -234,6 +206,29 @@ import { UpdatePrompt } from './update-prompt';
       flex-direction: column;
       gap: 16px;
       min-width: 0;
+    }
+    /* On a desktop window the page is the window's height; each column scrolls when it holds more. */
+    @media (min-width: 701px) and (min-height: 600px) {
+      :host {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        position: relative;
+        overflow: hidden;
+      }
+      .cols {
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .side > * {
+        flex: none;
+      }
+      /* Positioned: absolute text for screen readers scrolls with it and never stretches the frame. */
+      .side,
+      nerv-home-chat {
+        position: relative;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
     }
     a:focus-visible {
       outline: 3px solid var(--accent);

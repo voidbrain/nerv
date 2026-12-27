@@ -176,8 +176,10 @@ has the tool to enter another worktree (B-614).
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
    process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
-   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
-   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
+   with more than one link (a hard link) is refused, before any object is copied, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). The index is read before the
+   objects are copied, so a refused one leaves none; a `tmp_obj_*` name git left for an object is deleted from the lent
+   folder first and does not count as a second link (B-493-T14). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -307,6 +309,20 @@ looks for the rest:
 - A repository in a temp folder is refused, because agy lets every job write there.
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
 
+**What a stopped job of another agent leaves running** (B-493-T10, `endAgent` in `src/process-tree.ts`): a process that
+the agent starts on SIGTERM just before it ends, in a group of its own, has no parent that leads back to the agent. NERV
+looks at what came in that moment: not in the last table read while the agent ran, in the first one asked for after, and begun
+before the agent's end. Other programs come then too, so NERV names one only with a tie to the job: `NERV_JOB_RUN` in its
+environment, a random mark that every run gives its agent, or a working folder in the job's worktree (Linux: `/proc`; a
+Mac: `ps -E` and `lsof`, asked only when something came). The result then says "something it started may still run" with
+its number. It is a reason to name a program and never to end it: the owner's own program can be in the worktree.
+Without a tie it is not named, and the result does not say so: a program that the agent started with an emptied environment
+and in a folder outside the worktree; on a Mac also one of Apple's own programs (`/bin/sleep`, `/bin/sh`) outside the
+worktree, whose environment macOS hides. When the table or the ties could not be read, the result says that NERV could not
+check. Two failed readings in a row, of 2 s each at most, are the last before the final try, so a `ps` that hangs holds a
+stop for seconds only; an agy job then also waits up to 20 s for the look by its note. Still not found, and not said: a
+process in a group of its own that had lost its parent before the stop.
+
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
 route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
 
@@ -418,7 +434,7 @@ times per job.
 ## Sandbox and limits
 
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
-- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
+- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables, and `NERV_JOB_RUN`, the run's random mark); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
