@@ -347,6 +347,7 @@ it('a question asks for a secret when it names one, or when the answer to "which
     ['Mi dai la chiave della cassaforte?', 'casa'],
   ] as const)
     assert.equal(asksForSecret(question, answer), true, `${question} ${answer}`);
+  assert.equal(asksForSecret('Which PR has the door code?', '4829'), true, 'what it opens is said');
   for (const [question, answer] of [
     ['In which repository should the code go?', 'alpha'],
     ['In which repository should the code go?', 'alpha-2'],
@@ -359,6 +360,12 @@ it('a question asks for a secret when it names one, or when the answer to "which
     ['Quanti token può usare?', '200000'],
     ['Where is the key?', 'under the vase'],
     ['Which repository?', 'alpha'],
+    ['Which commit has the code?', 'a1b2c3d'],
+    ['In quale commit è il codice?', 'a1b2c3d'],
+    ['Which PR has the code?', '#2861'],
+    ['Quale PR contiene il codice?', '#2861'],
+    ['Which code style should I use?', 'standard17'],
+    ['Quale stile di codice uso?', 'standard17'],
   ] as const)
     assert.equal(asksForSecret(question, answer), false, `${question} ${answer}`);
 });
