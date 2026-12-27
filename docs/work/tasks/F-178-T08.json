@@ -4,16 +4,20 @@
   "parent": "F-178",
   "title": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
   "goal": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "From F-178-T06: the 20 panels share one Bricks shell (title line, count line, actions, body, folded state), so a panel looks and behaves the same on every page; a Bricks step first if no part fits (Bricks first)",
-    "Browser tests; axe; en and it; the style guide names the shell"
+    "Browser tests; axe; en and it; the style guide names the shell",
+    "From F-130-T24, superseded by this step on 2026-12-27: Simple and Eva look as before; the Workshop page keeps its full-height layout; `web/src/ui.ts` goes, with no dead code. Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". Nothing of the swap lands before the owner has seen the before and after pictures of the panels, side by side (Simple and Eva, light and dark, 1440 and 390 px), and accepts what still differs"
   ],
   "dependsOn": [
     "F-178-T06"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/design/ui-families.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -47,5 +51,12 @@
   ],
   "areas": [
     "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T24",
+      "kind": "supersedes",
+      "why": "the same swap of nerv-panel for bx-card, planned twice; its owner check is a condition here"
+    }
   ]
 }
