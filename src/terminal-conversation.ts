@@ -64,7 +64,6 @@ export function agentCommand(agent: TerminalAgent, id?: string, again = false): 
 }
 
 /** Colours, titles, places of the cursor and frames, and every space: a program breaks its line at the window's width. */
-// eslint-disable-next-line no-control-regex
 const DRAWN = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[\s\u2500-\u259f]/g;
 
 /** Whether the program wrote that it does not find conversation `id`. */
