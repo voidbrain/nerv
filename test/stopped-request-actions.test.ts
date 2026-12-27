@@ -2,6 +2,7 @@
 // and the ID of what it made: none of the owner's words, which were wrong or taken back. Invented data only.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { fillLcl } from '../src/misato.ts';
 import { STOPPED } from '../src/stopped-request.ts';
 import { Store } from '../src/store.ts';
 
@@ -123,4 +124,27 @@ test('F-130-T51: an ID that is not one is not passed on', (t) => {
   b.done(id, 'docs.save', { id: 'some misheard words', title: 'Misheard' });
   b.store.spear(id, 'panel');
   assert.deepEqual(b.context()[0]!.actions, ['In a request the owner stopped: docs.save → ran, no ID known']);
+});
+
+test('F-130-T51: Misato reads it also after an answered request with ten actions, and still some of those', (t) => {
+  const b = bench(t);
+  const add = (id: string, day: number) =>
+    String(
+      b.run(id, 'reminders.add', {
+        title: `Invented ${day}`,
+        due: DUE.replace('-01T', `-${String(day).padStart(2, '0')}T`),
+      }).id,
+    );
+  const answered = b.answered('ten reminders');
+  for (let day = 1; day <= 10; day++) add(answered, day);
+  const id = b.ask('misheard');
+  const made = [11, 12, 13, 14, 15, 16, 17].map((day) => add(id, day));
+  b.store.spear(id, 'panel');
+  const read = fillLcl([], b.context(), 'local').earlier[0]!.actions!;
+  assert.equal(read.length, 10);
+  assert.deepEqual(
+    read.slice(0, 5),
+    made.slice(-5).map((x) => `Later, in a request the owner stopped: reminders.add → reminder ${x}`),
+  );
+  assert.match(read[5]!, /^reminders\.add → .*Invented 1"/);
 });
