@@ -161,7 +161,7 @@ const schedule = () => {
 };
 await step('first scheduler tick');
 schedule();
-const { run: timed, dispatch } = watchThisProcess((line) => console.error(line));
+const { dispatch, run: timed } = watchThisProcess((line) => console.error(line));
 const timer = setInterval(() => {
   try {
     timed('the scheduler', schedule);
