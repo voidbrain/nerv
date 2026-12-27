@@ -45,7 +45,11 @@ it(
   { skip: process.platform === 'win32' },
   async (t) => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sweep-real-')));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const shut = join(root, 'relay.worktrees', 'half', 'shut');
+    t.after(() => {
+      if (existsSync(shut)) chmodSync(shut, 0o700);
+      rmSync(root, { recursive: true, force: true });
+    });
     const [temp, bin, repo] = ['T', 'bin', 'relay'].map((n) => join(root, n)) as [string, string, string];
     for (const dir of [temp, bin, join(repo, 'tools')]) mkdirSync(dir, { recursive: true });
     writeFileSync(join(bin, 'getconf'), `#!/bin/sh\necho '${temp}/'\n`);
@@ -55,14 +59,12 @@ it(
       join(repo, '.harness.json'),
       JSON.stringify({ worktreeSweep: { leftovers: stamp.worktreeSweep.leftovers ?? [] } }),
     );
-    // A worktree nobody can read: the tool keeps it and cannot judge it.
+    // One folder of a worktree cannot be read: the tool keeps that worktree and cannot judge it.
     const git = (...args: string[]) =>
       spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd: repo });
     git('commit', '-q', '--allow-empty', '-m', 'invented');
-    const shut = join(root, 'relay.worktrees', 'shut');
-    git('worktree', 'add', '-q', shut);
-    chmodSync(shut, 0o000);
-    t.after(() => chmodSync(shut, 0o700));
+    git('worktree', 'add', '-q', join(root, 'relay.worktrees', 'half'));
+    mkdirSync(shut, { mode: 0o000 });
     // The real tool as on a Mac; it does not start unless the invented folder is the one it will be told.
     const tool = resolve('tools/worktree-sweep.mjs');
     writeFileSync(
@@ -109,7 +111,7 @@ it(
     const line = lines.find((l) => l.startsWith('nerv-photos-*'))!;
     assert.match(line, /^nerv-photos-\* \(made by src\/photos\.ts\): 1 removed, .*3 stay: /);
     assert.match(line, /1 in use/);
-    assert.match(lines[0]!, /^1 worktree kept, not judged: ./);
+    assert.match(lines[0]!, /^1 worktree kept, not judged: EACCES.*relay\.worktrees\/half\/shut/);
     assert.equal(lines.length, 1 + stamp.worktreeSweep.leftovers!.length, 'one line for each entry');
     assert.ok(lines.every((l) => !l.includes(root)));
   },
