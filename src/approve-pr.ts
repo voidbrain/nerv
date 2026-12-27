@@ -3,7 +3,7 @@
  * before it sends, refuses any other commit, and the review itself names the commit (`gh pr review` cannot).
  */
 import { findCodingJob, type GhRunner } from './coding-job-view.ts';
-import type { ActionLine } from './executors.ts';
+import type { ActionLine } from './late-action.ts';
 import { cardTarget, gh as github, readForWrite } from './github-actions.ts';
 import { inGithubTurn } from './github-turn.ts';
 
