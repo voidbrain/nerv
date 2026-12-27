@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, Injector, input, signal, untracked } from '@angular/core';
 import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker } from '../../src/comms-view.ts';
@@ -172,6 +172,7 @@ import { Panel } from './ui.ts';
 })
 export class CommsPanel {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly session = inject(Session);
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
@@ -249,7 +250,7 @@ export class CommsPanel {
   }
 
   protected older(): void {
-    void showOlder(this.host, () => this.chat.older());
+    void showOlder(this.host, this.injector, () => this.chat.older());
   }
 
   protected iso(at: number): string {
