@@ -340,7 +340,7 @@ const ask = (answer: Promise<string>): Promise<string | null> =>
     throw e;
   });
 
-async function openRepository(folder: GitFolder): Promise<Repository> {
+export async function openRepository(folder: GitFolder): Promise<Repository> {
   const primary = realpathSync(folder.repo.localPath);
   let base: NodeJS.ProcessEnv;
   try {

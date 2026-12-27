@@ -10,6 +10,8 @@ import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import type { CodingRunInfo } from './coding-run-info.ts';
+import { jobFailurePlaces, type PlacesOptions } from './failure-links-job.ts';
 import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
@@ -2126,6 +2128,10 @@ export class Runtime implements StoreApi {
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);
     return job && readCodingJobFile(job, head, n);
+  }
+  async codingJobPlaces(jobId: string, paths: readonly string[], options: PlacesOptions) {
+    const run = (await this.nervous.call('coding.runInfo', { jobId })) as CodingRunInfo | null;
+    return jobFailurePlaces(this.home ? (readConfig(this.home).codingRepos ?? []) : [], run, jobId, paths, options);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */

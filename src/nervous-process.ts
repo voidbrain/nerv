@@ -308,6 +308,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'coding.actions':
         return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
+      case 'coding.runInfo':
+        return store.codingRunInfo(params.jobId as string) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':

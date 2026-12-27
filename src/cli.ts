@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { FinishedFolders, finishedFolders } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -129,6 +130,8 @@ import {
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { lastingNode, launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { hasProgram } from './terminal-agents.ts';
+import { terminalFirstLine } from './terminal-first-line.ts';
 import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
@@ -892,8 +895,11 @@ try {
             projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
             denied: [home, installFolder(homedir())],
           });
+          const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
+          const finished = new FinishedFolders(() => finishedFolders(gitPlaces()));
           terminals = new Terminals({
             folders,
+            finished: () => finished.now(),
             find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
@@ -909,6 +915,12 @@ try {
               read: (device) => runtime.terminalLayout(device),
               save: (device, windows) => runtime.saveTerminalLayout(device, windows),
             },
+            about: (folder) =>
+              terminalFirstLine(folder, {
+                runs: async (q, project) => (await runtime.codingRuns({ q, project })).runs,
+                language: () => runtime.language(),
+                hasClaude: () => hasProgram('claude'),
+              }),
             sshHosts: () => runtime.sshHosts().list(),
             commands: {
               used: () => runtime.terminalCommandsUsed(),
@@ -940,14 +952,14 @@ try {
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
             files: fileRoots,
-            // F-174-T18: read-only, NERV's own databases too (owner 2026-12-19).
+            // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),
             },
             // F-174-T16: git in the projects and their worktrees; never in an install.
             git: {
-              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
+              folders: gitPlaces,
               record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
             },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.

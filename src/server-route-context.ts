@@ -88,6 +88,8 @@ export interface RouteContext {
   host: string | undefined;
   reply: (status: number, value: unknown) => void;
   body: (req: IncomingMessage, limit?: number) => Promise<Record<string, unknown>>;
+  /** This sign-in may open the Files window now: it is on, and the owner's own page or phone asks. */
+  filesReady: () => boolean;
   /** The admin token itself, not a session or a device. */
   root: boolean;
   admin: boolean;

@@ -217,7 +217,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${pick}.querySelector('[data-testid="tm-drop-no"] button').click()`);
         say({ type: 'exit', id, code: 0 });
         await until(`!!document.querySelector('[data-testid="tm-state"]')`, 10000);
+        // The window is drawn anew once NERV's list says that the terminal ended: a word said just before that is gone.
         await drop(first);
+        await until(`${said} === ${JSON.stringify(words.closed)}`, 4000).catch(() => drop(first));
         await until(`${said} === ${JSON.stringify(words.closed)}`, 10000);
         assert.equal(typed.length, 5);
         assert.deepEqual(errors, []);
