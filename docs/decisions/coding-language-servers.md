@@ -1,7 +1,8 @@
 # Suggestions and errors in the editor: language servers, TypeScript first (F-174-T09)
 
 Status: **proposed, the owner decides** (2026-12-27). Nothing here is built and nothing was run for it: every memory and
-speed figure is an expectation to measure in step 1, not a measurement. Owner 2026-12-04 in chat: "future coding page:
+speed figure is an expectation to measure in step 1, not a measurement. One thing was tried in its review: how a
+project's plugin loads (section 5). Owner 2026-12-04 in chat: "future coding page:
 can have code styles, suggestions, etc? can work on folders? can have tree view?"; he chose the full editor ("2 but we
 can start with 1": tree and viewer first). Owner 2026-12-19: "ok" to [text suggestions](../design/F-174-T20.md), whose
 editor answer is language servers only, no model for now.
@@ -29,8 +30,8 @@ nothing.
 
 How B works:
 
-- **Server.** TypeScript's own `tsserver`, started from the project's `node_modules/typescript` when it has one, else
-  the one NERV ships. One server per open project (a repository or a job worktree), started on the first TypeScript file
+- **Server.** TypeScript's own `tsserver`, the copy NERV ships, whatever version the project has (section 5 and question
+  4). One server per open project (a repository or a job worktree), started on the first TypeScript file
   the owner opens there. It speaks its JSON protocol over stdio, which NERV does not expose.
 - **Bridge.** A new route, `/api/language/<project>`, upgrades to a socket on the same signed-in channel the terminals
   use. The browser sends only a small, fixed set of requests (open, change and close a file; completion, hover,
@@ -77,12 +78,16 @@ A language server reads project files and, for TypeScript, runs **no project cod
 Three things can still reach code, and the design closes each:
 
 - **Plugins.** `tsconfig.json` can name `compilerOptions.plugins`, which `tsserver` loads from the project's
-  `node_modules` and runs as JavaScript on the base. NERV starts `tsserver` with `--globalPlugins` empty and
-  `--allowLocalPluginLoads` **not** set, so a project's plugin never loads. This is a requirement with a test, not a
-  default to trust.
-- **A project's own TypeScript.** Using `node_modules/typescript` of an untrusted project runs that package. The server
-  therefore uses the project's copy only for a project the owner registered in NERV (an allowlisted repository or one of
-  NERV's own job worktrees); any other folder gets the copy NERV ships.
+  `node_modules` and runs as JavaScript on the base. `tsserver` also looks for them beside its own package. So leaving
+  out `--allowLocalPluginLoads` is not enough: tried on 2026-12-27 with TypeScript 6.0.3 and an invented project, its
+  plugin ran when `tsserver` came from the project's `node_modules`, and did not when it came from NERV's. NERV therefore
+  starts its own copy, without `--globalPlugins` and `--allowLocalPluginLoads`. A requirement with a test, not a default
+  to trust.
+- **A project's own TypeScript.** Using a project's `node_modules/typescript` runs that package, and its plugins with it.
+  The recommendation is not to; the price is that a project on another version of TypeScript can see other errors here
+  than in its own build.
+- **Types from the network.** `tsserver` can run `npm` to fetch missing types: it is started with
+  `--disableAutomaticTypingAcquisition`.
 - **The process itself.** It starts inside the terminal guard of [web terminals](web-terminals.md) section 2 (the same
   macOS sandbox profile: no writes to `~/.nerv-app` or the primary checkouts, no access to NERV's data folder), with
   no network, and with the environment emptied of NERV's tokens. It is a child of the terminal host, so a crash ends the
@@ -115,7 +120,7 @@ About 4 to 5 days for TypeScript; no step is over 2 days.
 2. Is a limit of 2 servers at once, stopped after 10 idle minutes and over 2 GB, right for this Mac, or should it be
    tighter beside the models?
 3. Which language after TypeScript, if any: Python, Rust, Go, or none until you ask?
-4. May a project's own `node_modules/typescript` run for a project registered in NERV (recommended), or only the
-   copy NERV ships?
+4. Only the copy of TypeScript NERV ships (recommended), or also a registered project's own? With its own, the errors are
+   those of its build, but its plugins run as code on the base.
 
 The owner approves before any step starts. No step is queued from this note until he answers.
