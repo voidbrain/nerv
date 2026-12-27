@@ -4,7 +4,7 @@
   "parent": "F-275",
   "title": "The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates",
   "goal": "A click on a step answers in words what waits for it and which areas cannot close without it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-27 in chat, after a clickable preview with invented steps (previews/nerv/workshop-graph/index.html in the solution's folder): \"ok plan\"",
     "A click on a step in the Graph keeps its chain lit until it is cleared (a second click, Escape, or the panel's X), with the highlight that exists (lineageRoles, F-164-T19): what waits for it, what must be done before it, the rest muted at the theme's text contrast. Hover and focus stay as they are",
@@ -12,7 +12,9 @@
     "For each area: how many hours late the step can be before the date moves, computed by running the same forecast with a longer step, never from the slack alone, because the queues share the work. Where the forecast only knows \"at least\", the sentence says at least",
     "\"Only its chain\" draws the picked step's own chain and nothing else, so hundreds of steps stay readable; the pages of 50 (F-205-T02) hold for it too",
     "The answer is a pure function with unit tests: no dependants, a cycle, a dependant in another project, a step whose area it closes itself, done and implemented steps left out",
-    "Browser tests committed failing first, in en and it, at 1440 and 390 px, keyboard only, axe; the live region speaks the sentence once per pick; no motion with prefers-reduced-motion"
+    "Browser tests committed failing first, in en and it, at 1440 and 390 px, keyboard only, axe; the live region speaks the sentence once per pick; no motion with prefers-reduced-motion",
+    "2026-12-27, how it is built: src/holds-up.ts (test/holds-up.test.ts) and web/src/holds-up.ts (test/workshop-holds-up.browser.mjs). A date moves when its day moves, the median's or the late one's; the step is made longer one hour at a time up to 40 hours, past which the answer is \"at least 40 h\". Only its chain draws the whole chain whatever areas or search are picked, and stays when the panel closes, since on a phone the panel covers the graph: a chip on the toolbar ends it",
+    "2026-12-27, after the review: the hours are named as what they are, work on top of the estimate, not lateness; where a step without an estimate counts in an area's end no hours are promised and that step is named; the panel shows whole dates, since the day is what is tested; ending the chain with its chip puts the focus on the step's card"
   ],
   "dependsOn": [
     "F-205-T02"

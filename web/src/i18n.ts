@@ -1,5 +1,6 @@
 import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
+import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 
@@ -530,6 +531,7 @@ export const messages = {
     ...FILE_WINDOW_WORDS.it,
     ...OWN_WINDOW_WORDS.it,
     ...CONNECTION_WORDS.it,
+    ...HOLDS_UP_WORDS.it,
     fwHere: 'Apri un terminale qui',
     fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
@@ -1219,8 +1221,6 @@ export const messages = {
     wgListKind: 'Tipo',
     wgListAllKinds: 'Tutti',
     wgProcedure: 'Procedura',
-    wgRoleNeeded: 'serve',
-    wgRoleWaits: 'attende',
     wgLayout: 'Disposizione',
     wgLayoutKanban: 'Kanban',
     wgLayoutTreemap: 'Mappa ad albero',
@@ -2830,6 +2830,7 @@ export const messages = {
     ...FILE_WINDOW_WORDS.en,
     ...OWN_WINDOW_WORDS.en,
     ...CONNECTION_WORDS.en,
+    ...HOLDS_UP_WORDS.en,
     fwHere: 'Open a terminal here',
     fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',
@@ -3511,8 +3512,6 @@ export const messages = {
     wgListKind: 'Kind',
     wgListAllKinds: 'All',
     wgProcedure: 'Procedure',
-    wgRoleNeeded: 'needed',
-    wgRoleWaits: 'waits',
     wgLayout: 'Layout',
     wgLayoutKanban: 'Kanban',
     wgLayoutTreemap: 'Treemap',
