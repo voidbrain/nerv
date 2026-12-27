@@ -64,6 +64,14 @@
       "note": "recorded"
     },
     {
+      "pr": 2862,
+      "note": "an agent's window goes on after an update; merged with #2885"
+    },
+    {
+      "pr": 2865,
+      "note": "a stop asks about working agents; merged with #2885"
+    },
+    {
       "pr": 2885,
       "note": "one more look before the stop"
     }
