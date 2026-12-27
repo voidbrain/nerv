@@ -26,6 +26,9 @@ import { Language } from './language.ts';
       @if (card().heavy) {
         <p class="heavy" data-testid="db-card-heavy">{{ t().dbCardHeavy }}</p>
       }
+      @if (card().replaces) {
+        <p class="heavy" data-testid="db-card-replaces">{{ t().dbCardReplaces }}</p>
+      }
     </bx-approval-card>
   `,
   styles: `
@@ -61,8 +64,11 @@ export class DatabaseWriteCard {
   /** What it does and to how many rows, for example "DELETE part, DELETE photo. 12 rows would change." */
   protected readonly effect = computed(() => {
     const t = this.t();
-    const { acts, rows } = this.card();
-    const does = acts.map((a) => `${a.act} ${a.on}`).join(', ');
+    const { acts, moreActs, rows } = this.card();
+    const does = [
+      ...acts.map((a) => `${a.act} ${a.on}`),
+      ...(moreActs ? [t.dbCardMore.replace('{n}', String(moreActs))] : []),
+    ].join(', ');
     const many =
       rows === undefined ? t.dbCardUnknown : rows === 1 ? t.dbCardOne : t.dbCardRows.replace('{n}', String(rows));
     return does ? `${does}. ${many}` : many;

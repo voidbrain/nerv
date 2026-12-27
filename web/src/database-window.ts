@@ -33,6 +33,7 @@ import {
 } from '@voidbrain/bricks/patterns';
 import {
   isPath,
+  MAX_SQL,
   OWN_DATA,
   PAGE_ROWS,
   suggestions,
@@ -43,6 +44,7 @@ import {
   type FoundDatabases,
   type PlaceKind,
   type QueryResult,
+  type ReadOnlyWhy,
   type WriteCard,
   type WriteResult,
 } from '../../src/database-view.ts';
@@ -319,9 +321,9 @@ export class DatabaseWindow {
     { id: 'query', label: this.t().dbQuery, controls: 'db-view' },
   ]);
   /** F-174-T82: NERV's own data has no switch at all; the base refuses it too. */
-  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.copy());
-  /** A copy of NERV's own databases, which the base knows by its tables. */
-  private readonly copy = signal(false);
+  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.why());
+  /** Why the base lets nobody write here. */
+  private readonly why = signal<ReadOnlyWhy | ''>('');
   protected readonly writes = signal(false);
   /** What the base gave for the switch: for this database, this sign-in and this window. */
   protected readonly grant = signal('');
@@ -523,9 +525,9 @@ export class DatabaseWindow {
     this.said.set('');
     this.busy.set(false);
     if (!path) return;
-    const got = await this.read<{ tables: DatabaseTable[]; readOnly?: true }>('databases/tables', { place, path });
+    const got = await this.read<{ tables: DatabaseTable[]; why?: ReadOnlyWhy }>('databases/tables', { place, path });
     if (!got || place !== this.place() || path !== this.path()) return;
-    this.copy.set(!!got.readOnly);
+    this.why.set(got.why ?? '');
     this.tables.set(got.tables);
   }
 
@@ -559,6 +561,7 @@ export class DatabaseWindow {
 
   protected async run(): Promise<void> {
     if (!this.sql().trim() || this.busy()) return;
+    if (this.sql().length > MAX_SQL) return this.said.set(this.t().dbLong);
     this.busy.set(true);
     this.result.set(null);
     this.card.set(null);
@@ -575,7 +578,10 @@ export class DatabaseWindow {
       this.said.set(`${found} · ${t.dbTook.replace('{ms}', String(got.ms))}`);
     } catch (e) {
       if (signal.aborted) return;
-      if (!(e instanceof RequestError && e.code === 'write' && this.writable())) this.said.set(this.problem(e));
+      const { dbPrimary, dbPhone } = this.t();
+      const why = { primary: dbPrimary, phone: dbPhone, own: '' }[this.why() || 'own'];
+      if (!(e instanceof RequestError && e.code === 'write')) this.said.set(this.problem(e));
+      else if (!this.writable()) this.said.set(why || this.problem(e));
       else if (this.grant()) await this.plan(this.sql(), signal);
       else this.said.set(this.t().dbAsk);
     } finally {
@@ -687,6 +693,10 @@ export class DatabaseWindow {
       closed: t.dbClosed,
       using: t.dbUsing,
       never: t.dbNever,
+      primary: t.dbPrimary,
+      phone: t.dbPhone,
+      long: t.dbLong,
+      unnoted: t.dbUnnoted,
       'not-allowed': t.dbNotAllowed,
       'no-card': t.dbNoCard,
       changed: t.dbOther,

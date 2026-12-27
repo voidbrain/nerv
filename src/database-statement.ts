@@ -1,6 +1,6 @@
 /** F-174-T18, F-174-T82: what reading and writing one statement of the Database window have in common. */
 import { constants, type DatabaseSync, type StatementSync } from 'node:sqlite';
-import type { DatabaseCell, QueryResult } from './database-view.ts';
+import { MAX_SQL, type DatabaseCell, type QueryResult } from './database-view.ts';
 
 export const MAX_ROWS = 1000;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -13,6 +13,10 @@ const WHY = {
   using: [403, "On NERV's own data write ON for a join, not USING or NATURAL."],
   write: [403, 'This window only reads: the statement was not run.'],
   never: [403, 'NERV does not run this here.'],
+  primary: [403, 'This database belongs to a main checkout, where nothing is written. Open it in a worktree.'],
+  phone: [403, 'Only the dashboard on this Mac writes to a database.'],
+  long: [400, `A statement has at most ${MAX_SQL.toLocaleString('en')} characters.`],
+  unnoted: [503, 'NERV could not write this down in its ledger, so nothing was written.'],
   'not-allowed': [403, 'Allow writes is off for this database.'],
   'no-card': [409, 'This is not the statement of the card any more.'],
   changed: [409, 'The database has changed since the card: nothing was written.'],
@@ -84,9 +88,17 @@ export function mistake(e: unknown): DatabaseRefused {
   return new DatabaseRefused('sql', said.slice(0, 500));
 }
 
-/** A database with all tables of one of these is NERV's own or a copy: its store, and the file of its sign-ins. */
+/**
+ * A database with all tables of one of these is NERV's own or a copy. One of its own names is enough, so that a copy
+ * that was changed stays one; the last three are ordinary names, which only together are the file of the sign-ins.
+ */
 const OWN_TABLES = [
-  ['push_vapid', 'registry'],
+  ['push_vapid'],
+  ['push_subscriptions'],
+  ['worker_sessions'],
+  ['kaji_outbox_approvals'],
+  ['panel_tickets'],
+  ['root_migrations'],
   ['identity', 'tickets', 'clients'],
 ];
 export function isOwn(db: DatabaseSync): boolean {

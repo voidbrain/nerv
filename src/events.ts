@@ -37,6 +37,8 @@ interface DatabaseLook {
   ms: number;
   rows: number;
   ok: boolean;
+  /** Written down before a write; the line after it says how it ended. */
+  started?: true;
 }
 export interface EventPayloads {
   'sortie.opened': { source: string; title: string; trust: Trust };

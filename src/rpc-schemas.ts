@@ -1290,6 +1290,7 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       kind: { type: 'string', enum: ['db.connect', 'db.query', 'db.write'] },
+      started: { type: 'boolean', const: true },
       label: { type: 'string', minLength: 1, maxLength: 200 },
       device: { type: 'string', minLength: 1, maxLength: 100 },
       ms: { type: 'integer', minimum: 0 },

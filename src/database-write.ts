@@ -10,7 +10,7 @@ import { stat } from 'node:fs/promises';
 import { DatabaseSync, constants as c, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { allowed, DatabaseRefused, isOwn, MAX_ROWS, nothingIn, READS, resultOf } from './database-statement.ts';
-import { quoted, type QueryResult, type WriteAct, type WriteCard, type WriteResult } from './database-view.ts';
+import { bare, quoted, type QueryResult, type WriteAct, type WriteCard, type WriteResult } from './database-view.ts';
 
 /** A switch that nobody uses goes off; a page that closes says so itself, when it can. */
 const IDLE_MS = 30 * 60_000;
@@ -20,11 +20,12 @@ const MAX_COPY = 64 * 1024 * 1024;
 const MAX_ACTS = 20;
 
 /** What the card says, and which file it is about. */
-export type Planned = Omit<WriteCard, 'card' | 'sql' | 'database'> & { file: string };
+export type Planned = Omit<WriteCard, 'card' | 'sql' | 'database' | 'moreActs'> & { file: string };
 interface Card {
   id: string;
   sql: string;
   file: string;
+  acts: WriteAct[];
   rows?: number;
 }
 interface Permit {
@@ -59,10 +60,11 @@ export class Permits {
     return permit;
   }
   /** Keeps what the owner is about to see; an earlier card runs no more. */
-  card(permit: Permit, sql: string, database: string, { file, ...shown }: Planned): WriteCard {
+  card(permit: Permit, sql: string, database: string, { file, acts, ...shown }: Planned): WriteCard {
     const id = randomBytes(24).toString('base64url');
-    permit.card = { id, sql, file, ...(shown.rows !== undefined && { rows: shown.rows }) };
-    return { card: id, sql, database, ...shown };
+    permit.card = { id, sql, file, acts, ...(shown.rows !== undefined && { rows: shown.rows }) };
+    const moreActs = acts.length - MAX_ACTS;
+    return { card: id, sql, database, ...shown, acts: acts.slice(0, MAX_ACTS), ...(moreActs > 0 && { moreActs }) };
   }
   /** The card that was clicked, once. Any other card or statement ends it too. */
   take(input: Record<string, unknown>, bearer: string): Card {
@@ -123,14 +125,15 @@ class Listener {
     });
   }
   private add(act: string, on: string): void {
-    // SQLite's own tables change with every CREATE and DROP; the card names what the owner knows.
-    if (/^sqlite_/i.test(on) && act !== 'REINDEX') return;
     if (!this.acts.some((a) => a.act === act && a.on === on)) this.acts.push({ act, on });
   }
   /** Dropping a table deletes its rows too, and a new index is filled: that is one act. */
   told(): WriteAct[] {
     const whole = new Set(this.acts.filter((a) => /^(?:DROP|CREATE)/.test(a.act)).map((a) => a.on));
-    return this.acts.filter((a) => !(ON_ROWS.test(a.act) && whole.has(a.on)));
+    const all = this.acts.filter((a) => !(ON_ROWS.test(a.act) && whole.has(a.on)));
+    // SQLite's own tables change with much else; alone, one is what the statement is about.
+    const known = all.filter((a) => !/^sqlite_/i.test(a.on));
+    return known.length ? known : all;
   }
 }
 
@@ -151,9 +154,17 @@ function prepared(db: DatabaseSync, sql: string): { statement: StatementSync; ac
 const failed = (e: unknown): DatabaseRefused =>
   e instanceof DatabaseRefused ? e : new DatabaseRefused('sql', (e as Error).message.slice(0, 500));
 
-/** Runs it in a transaction that the caller ends. `changed` has what triggers, foreign keys and a DROP take along. */
-function run(db: DatabaseSync, sql: string): { acts: WriteAct[]; changed: number; result: QueryResult } {
+/**
+ * Runs it in a transaction that the caller ends. `changed` has what triggers, foreign keys and a DROP take along. With
+ * `said` it runs only when it still does what the card said: a trigger may have come since.
+ */
+function run(
+  db: DatabaseSync,
+  sql: string,
+  said?: readonly WriteAct[],
+): { acts: WriteAct[]; changed: number; result: QueryResult } {
   const { statement, acts } = prepared(db, sql);
+  if (said && inOrder(said) !== inOrder(acts)) throw new DatabaseRefused('changed');
   const one = (ask: string) => Number((db.prepare(ask).get() as { n: number | bigint }).n);
   try {
     const dropped = acts
@@ -165,6 +176,21 @@ function run(db: DatabaseSync, sql: string): { acts: WriteAct[]; changed: number
   } catch (e) {
     throw failed(e);
   }
+}
+
+const inOrder = (acts: readonly WriteAct[]): string =>
+  acts
+    .map((a) => JSON.stringify([a.act, a.on]))
+    .sort()
+    .join();
+
+/** In a statement, or in a table or trigger that another one sets off. */
+const REPLACES = /\breplace\s+into\b|\b(?:or|conflict)\s+replace\b/i;
+function canReplace(db: DatabaseSync, sql: string, acts: readonly WriteAct[]): boolean {
+  if (REPLACES.test(bare(sql))) return true;
+  const filled = new Set(acts.flatMap((a) => (/^(?:INSERT|UPDATE)$/.test(a.act) ? [a.on.toLowerCase()] : [])));
+  const made = db.prepare("SELECT tbl_name, sql FROM sqlite_schema WHERE type IN ('table', 'trigger')").all();
+  return made.some((x) => filled.has(String(x.tbl_name).toLowerCase()) && REPLACES.test(bare(String(x.sql ?? ''))));
 }
 
 const fileOf = async (path: string): Promise<string> => {
@@ -182,11 +208,15 @@ export async function planned(db: DatabaseSync, path: string, sql: string, tried
   closedToWrites(db);
   const pages = db.prepare('SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()').get();
   const size = Number((pages as { n: bigint }).n);
-  const said = (acts: WriteAct[]) => ({
-    acts: acts.slice(0, MAX_ACTS),
-    heavy: acts.some((a) => HEAVY.test(a.act)),
-    file,
-  });
+  const said = (acts: WriteAct[]) => {
+    db.setAuthorizer(null);
+    return {
+      acts,
+      ...(canReplace(db, sql, acts) && { replaces: true as const }),
+      heavy: acts.some((a) => HEAVY.test(a.act)),
+      file,
+    };
+  };
   const copy = new DatabaseSync(':memory:') as Copied;
   try {
     if (!tried || size > MAX_COPY || !copy.deserialize) return said(prepared(db, sql).acts);
@@ -216,7 +246,11 @@ function closedToWrites(db: DatabaseSync): void {
 const openWriting = (path: string): DatabaseSync =>
   new DatabaseSync(`${pathToFileURL(path).href}?mode=rw`, { readBigInts: true, timeout: 2000 });
 
-export async function written(path: string, sql: string, card: { file?: string; rows?: number }): Promise<WriteResult> {
+export async function written(
+  path: string,
+  sql: string,
+  card: { file?: string; rows?: number; acts?: WriteAct[] },
+): Promise<WriteResult> {
   const file = await fileOf(path);
   if (card.file !== undefined && card.file !== file) throw new DatabaseRefused('changed');
   const db = openWriting(path);
@@ -225,7 +259,7 @@ export async function written(path: string, sql: string, card: { file?: string; 
     // Another file may have taken the name before it was open.
     if ((await fileOf(path)) !== file) throw new DatabaseRefused('changed');
     closedToWrites(db);
-    const { changed, result } = run(db, sql);
+    const { changed, result } = run(db, sql, card.acts);
     if (card.rows !== undefined && card.rows !== changed) throw new DatabaseRefused('changed');
     db.setAuthorizer(null);
     told(db, 'COMMIT');

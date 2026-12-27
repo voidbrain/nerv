@@ -27,6 +27,8 @@ const WORDS = {
     left: 'Not run.',
     changed: '2 rows changed',
     heavy: 'It drops or alters a part of the database.',
+    primary: 'This database belongs to a main checkout, where nothing is written. Open it in a worktree.',
+    replaces: 'REPLACE can also delete rows that are already there. They are not counted.',
     only: 'This window only reads: the statement was not run.',
     badge: 'This Mac',
   },
@@ -41,6 +43,8 @@ const WORDS = {
     left: 'Non eseguita.',
     changed: '2 righe cambiate',
     heavy: 'Elimina o modifica la struttura del database.',
+    primary: 'Questo database è di un checkout principale, dove non si scrive. Aprilo in un worktree.',
+    replaces: 'REPLACE può anche eliminare righe che ci sono già. Non sono nel conto.',
     only: 'Questa finestra legge soltanto: l’istruzione non è stata eseguita.',
     badge: 'Questo Mac',
   },
@@ -64,6 +68,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       "CREATE TABLE part(name TEXT, maker TEXT); INSERT INTO part VALUES ('bolt', 'a'), ('nut', 'a'), ('cog', 'b')",
     );
     make('.nerv/nerv.sqlite', 'CREATE TABLE note(words TEXT)');
+    make('code/atlas/gears.db', 'CREATE TABLE gear(name TEXT)');
     const parts = () => {
       const db = new DatabaseSync(join(home, 'code/relay/data/parts.db'), { readOnly: true });
       const names = db
@@ -75,7 +80,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     };
     const store = new Store(':memory:', undefined, { home });
     const projects = [
-      { id: 'relay', label: 'relay', path: join(home, 'code/relay'), readOnly: /** @type {const} */ (true) },
+      { id: 'relay', label: 'relay', path: join(home, 'code/relay') },
+      { id: 'atlas', label: 'atlas', path: join(home, 'code/atlas'), readOnly: /** @type {const} */ (true) },
     ];
     /** @type {import('../src/terminal-view.ts').SavedWindow[]} */
     let kept = [];
@@ -234,6 +240,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await write('DROP TABLE part');
         await press('db-run');
         await says('db-card-heavy', words.heavy);
+
+        await write("REPLACE INTO part VALUES ('pin', 'b')");
+        await press('db-run');
+        await says('db-card-replaces', words.replaces);
+
+        // A main checkout's database has no switch either, and the refusal says why.
+        await open('gears');
+        await query();
+        await until(`!!${at('db-run')} && !${at('db-allow')}`, 15000);
+        await write('DELETE FROM gear');
+        await press('db-run');
+        await says('db-said', words.primary);
 
         // NERV's own data has no switch, and the one that was on is off.
         await open('nerv.sqlite');

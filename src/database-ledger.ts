@@ -14,6 +14,7 @@ export interface DatabaseUse {
   ms: number;
   rows: number;
   ok: boolean;
+  started?: true;
 }
 
 /** Writes one look down and answers its sortie. */
