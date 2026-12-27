@@ -10,7 +10,9 @@
     "A clean conversation, his own data and a server marked as his ask for no more cards than before, however long the conversation is; reading stays free",
     "A fact proposed at night from such a question names the source on its card",
     "Failing tests first; a security review in a fresh context before it lands",
-    "2026-12-27, implemented: `Ledger.follow` (src/ledger.ts) also follows an earlier exchange that was carried without a mark, so no card is added where that exchange has none now; the night's facts (src/runtime-instrumentality.ts) take the sources of every exchange with text from outside. test/later-mark.test.ts, failing before. Unchanged: which model may read a request, and whether an outside tool still runs in it, go by the mark of the request itself"
+    "2026-12-27, implemented: `Ledger.follow` (src/ledger.ts) also follows an earlier exchange that was carried without a mark, so no card is added where that exchange has none now; the night's facts (src/runtime-instrumentality.ts) take the sources of every exchange with text from outside. test/later-mark.test.ts, failing before. Unchanged: which model may read a request, and whether an outside tool still runs in it, go by the mark of the request itself",
+    "2026-12-27, repaired after review (failing tests first): a request that goes on after his answer or his card carries its own earlier words without an ID; they ask for no card, unless they are marked",
+    "Open, no hurry: at night each exchange is followed on its own; one shared walk would keep very long conversations quick"
   ],
   "dependsOn": [
     "B-585-T05"
