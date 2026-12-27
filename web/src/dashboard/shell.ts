@@ -418,7 +418,7 @@ function wideScreen() {
         flex-direction: column;
       }
     }
-    /* F-130-T22: on a wide screen the Dashboard under Simple and Coding are the window's height too: under the bar the
+    /* On a wide screen the Dashboard under Simple and Coding are the window's height too: under the bar the
        Dashboard's panels, below the glance strip, and Coding's page scroll inside. Positioned as the Workshop's. */
     :host(.fits) {
       position: relative;
@@ -440,6 +440,10 @@ function wideScreen() {
       display: flex;
       flex-direction: column;
       overflow: visible;
+    }
+    /* Positioned, so that text for screen readers only, which is absolute, scrolls with it and never stretches the frame. */
+    :host(.fits) :is(main, .board) {
+      position: relative;
     }
     :host(.fits) .board {
       flex: 1 1 0;

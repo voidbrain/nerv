@@ -207,7 +207,7 @@ import { UpdatePrompt } from './update-prompt';
       gap: 16px;
       min-width: 0;
     }
-    /* F-130-T22: on a desktop window the page is the window's height; each column scrolls when it holds more. */
+    /* On a desktop window the page is the window's height; each column scrolls when it holds more. */
     @media (min-width: 701px) and (min-height: 600px) {
       :host {
         height: 100vh;
@@ -222,8 +222,10 @@ import { UpdatePrompt } from './update-prompt';
       .side > * {
         flex: none;
       }
+      /* Positioned: absolute text for screen readers scrolls with it and never stretches the frame. */
       .side,
       nerv-home-chat {
+        position: relative;
         overflow-y: auto;
         scrollbar-width: thin;
       }

@@ -43,7 +43,7 @@ import { UpdateWatch } from './update-watch.ts';
     p {
       margin: var(--bx-space-2) 0;
     }
-    /* F-163-T07: each base named in the line, in its own colour; the words name it. */
+    /* Each base named in the line, in its own colour; the words name it. */
     .mark {
       display: inline-block;
       inline-size: 0.75em;

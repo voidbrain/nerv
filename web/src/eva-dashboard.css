@@ -619,6 +619,8 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
       min-height: 0;
     }
     & .col {
+      /* Positioned: absolute text for screen readers scrolls with its column and never stretches the page. */
+      position: relative;
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;

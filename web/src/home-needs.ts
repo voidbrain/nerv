@@ -27,7 +27,7 @@ import { SteadyCards } from './steady-cards.ts';
               <b>{{ ask.title }}</b>
               <bx-badge tone="warn">{{ c.approveOnlyIn ?? t().hmYourYes }}</bx-badge>
             </p>
-            <!-- The named fields come first; one without a name is text: a list may not hold a value alone (B-625). -->
+            <!-- The named fields come first; one without a name is text: a list may not hold a value alone. -->
             @if (ask.fields[0]?.name) {
               <dl class="fields">
                 @for (f of ask.fields; track $index) {
