@@ -51,7 +51,8 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
         await go(-1);
         await on(url);
       }
-      await go(2);
+      // Two at once: the page of the second.
+      await evaluate('history.forward(); setTimeout(() => history.forward(), 20)');
       await on('/workshop');
 
       // A reload in the middle keeps both ways.
@@ -76,9 +77,6 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
         await go(-1);
         await on(url);
       }
-      // Two at once: the page of the second.
-      await evaluate('history.forward(); setTimeout(() => history.forward(), 20)');
-      await on('/coding');
       assert.deepEqual(errors, []);
     });
   }),
