@@ -8,8 +8,9 @@ export async function inPrimary(roots: DatabaseRoots, at: string): Promise<boole
   const installs = (roots.installs ?? []).map((path) => ({ path, readOnly: true }));
   for (const { path, readOnly } of [...roots.projects, ...installs]) {
     const real = await realpath(path).catch(() => path);
-    if (at.startsWith(real + sep) && real.length >= (inner?.path.length ?? 0))
-      inner = { path: real, readOnly: !!readOnly };
+    if (!at.startsWith(real + sep) || (inner && real.length < inner.path.length)) continue;
+    // The same folder can be listed twice: closed in one is closed.
+    inner = { path: real, readOnly: !!readOnly || (inner?.path.length === real.length && inner.readOnly) };
   }
   return inner?.readOnly === true;
 }
