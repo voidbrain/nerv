@@ -4,11 +4,12 @@
   "parent": "F-216",
   "title": "Changes tab on a phone: a file's name on its own line, its note and numbers below",
   "goal": "Read a file's whole name in the list of changes at 390 px",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-23 by the coordinator on the pictures of F-216-T13: at 390 px a file's name breaks inside a word when the note beside it is long (\"docs/reminders.pn|g\", \"src/reminders/s|ervice.ts\")",
     "At phone width the name has its own line and breaks at a slash first; the note (new, deleted, hides secret values) and the added and removed lines stand below it. On a wide screen the row stays as drawn",
-    "The row is NERV's own (web/src/job-changes.ts), no Bricks part; the changes browser test measures it at 390 px, in English and Italian"
+    "The row is NERV's own (web/src/job-changes.ts), no Bricks part; the changes browser test measures it at 390 px, in English and Italian",
+    "2026-12-27, implemented on branch coding/job-f-216-t19-1ba985d8: the row is web/src/changed-file.ts (shared with the version compare); under 600 px a grid gives the name its own line, the note and the lines below. test/job-changes.browser.mjs measures it at 390 px, English and Italian; the browser test runs in CI only, not run in the job."
   ],
   "dependsOn": [
     "F-216-T04"
@@ -32,10 +33,17 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "agentHours": 0.25
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2821,
+      "note": "opened by NERV"
+    }
   ]
 }

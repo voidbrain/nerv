@@ -24,7 +24,7 @@ import { Language } from './language.ts';
         }
       </span>
       @if (file().added !== undefined) {
-        <span class="plus">+{{ number(file().added) }}</span><span class="minus">−{{ number(file().removed) }}</span>
+        <span class="counts"><span class="plus">+{{ number(file().added) }}</span><span class="minus">−{{ number(file().removed) }}</span></span>
       }
     </button>
   `,
@@ -75,9 +75,43 @@ import { Language } from './language.ts';
       font-size: 12px;
       overflow-wrap: anywhere;
     }
+    /* On a phone the name has a line of its own, breaking at a slash first; its note and lines stand below. */
+    @media (max-width: 600px) {
+      .file {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 2px 0;
+        align-items: start;
+      }
+      .file bx-icon {
+        grid-column: 1;
+        grid-row: 1;
+        margin-inline-end: 8px;
+      }
+      .what {
+        display: contents;
+      }
+      .path,
+      .word,
+      .counts {
+        grid-column: 2;
+      }
+      .file:not(:has(bx-icon)) .path,
+      .file:not(:has(bx-icon)) .word,
+      .file:not(:has(bx-icon)) .counts {
+        grid-column: 1 / -1;
+      }
+      .path {
+        overflow-wrap: break-word;
+      }
+    }
     .plus,
     .minus {
       font-variant-numeric: tabular-nums;
+    }
+    .counts {
+      display: inline-flex;
+      gap: 8px;
     }
     .plus {
       color: var(--ok);
