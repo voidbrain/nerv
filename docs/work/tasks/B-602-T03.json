@@ -41,7 +41,12 @@
     "estimateAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2836,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
