@@ -5,7 +5,7 @@
  * the coding allowlist, the bound head and the PR's state through gh. Plain TypeScript.
  */
 import { gitCommandEnv } from './coding-job.ts';
-import { OutcomeUnknown, type ActionLine } from './executors.ts';
+import { OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { ghCall } from './gh-call.ts';
 import { inGithubTurn, saidBy, type GithubTurn } from './github-turn.ts';
 import type { LandingMode, LandingRow } from './lander.ts';

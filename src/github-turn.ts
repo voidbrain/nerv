@@ -1,4 +1,4 @@
-import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './executors.ts';
+import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 
 /**
  * B-436-T12: an approved action on GitHub. Its gh calls are child processes that nobody waits for on the event loop, so

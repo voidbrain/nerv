@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ActionLine } from './executors.ts';
+import type { ActionLine } from './late-action.ts';
 import type { Ledger } from './ledger.ts';
 import type { Store } from './store.ts';
 
