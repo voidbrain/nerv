@@ -18,7 +18,6 @@
   "src/coordinator-promote.ts": 792,
   "src/coordinator-shipping.ts": 1082,
   "src/coordinator-snapshot.ts": 760,
-  "src/database.ts": 624,
   "src/documents.ts": 619,
   "src/engine-lifecycle.ts": 691,
   "src/engine-provider.ts": 864,
