@@ -48,6 +48,7 @@ import { installApprovedPackage, type InstallInput, type InstallOutcome } from '
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepFile } from './step-file.ts';
+import { prCard } from './job-pr.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -120,6 +121,7 @@ export interface CodingPrProposal {
     baseBranch: string;
     title: string;
     body: string;
+    draft?: true;
     diffSummary: string;
     head: string;
   };
@@ -858,7 +860,10 @@ export class CodingJobs {
           const completed = res.status === 'completed' && !res.limit && !asked && res.testResult.passed;
           const { stepId } = input;
           const lacking = completed && stepId ? this.testFirst(repo, stepId, res.branch) : null;
-          const skipped = lacking?.cause === 'fix-missing' && queue !== undefined ? this.skippedStep(queueRow) : null;
+          // Read before the job's row ends. B-467-T06: a step its job skipped, or one no queue started, is not judged.
+          const saidSkipped = queue !== undefined ? this.skippedStep(queueRow) : null;
+          const judged = queue !== undefined && !saidSkipped;
+          const skipped = lacking?.cause === 'fix-missing' ? saidSkipped : null;
           const refusal = skipped ? null : lacking;
           const skippedNote = skipped ? (skipped.note ? `skipped: ${skipped.note}` : 'skipped') : null;
           const sentBack = refusal?.reason ?? null;
@@ -970,7 +975,7 @@ export class CodingJobs {
             const done = res.status === 'completed' && res.testResult.passed;
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
+            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine, judged))
               this.deps.notify(
                 line,
                 actor,
@@ -1216,24 +1221,14 @@ export class CodingJobs {
     res: CodingJobResult,
     actedBy: string,
     line: CodingJobLine,
+    judged: boolean,
   ): boolean {
     if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
     try {
       const branch = jobBranchCommits(repo, res.branch);
       if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
-      this.deps.proposePr({
-        jobId,
-        args: {
-          worktreePath: res.worktreePath,
-          branch: res.branch,
-          baseBranch: repo.defaultBranch,
-          title: `${stepId ?? jobId}: coding job ${jobId}`,
-          body: actedBy,
-          diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
-          head: branch.head,
-        },
-        line,
-      });
+      const args = prCard({ repo, jobId, stepId, res, branch, actedBy, judged });
+      this.deps.proposePr({ jobId, args, line });
       return true;
     } catch (e) {
       this.deps.notify(

@@ -29,7 +29,9 @@ import {
   type Dirent,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { gitCommandEnv, toolDirs } from './tool-path.ts';
+export { gitCommandEnv, toolDirs };
 
 export interface AllowedCodingRepo {
   id: string;
@@ -48,6 +50,8 @@ export interface CodingJobRequest {
 export interface CodingJobAgentOutput {
   testPassed: boolean;
   testSummary: string;
+  /** B-467-T06: the agent's whole last message, for the PR's text; the summary is its end only. */
+  report?: string;
   tokens: number;
   costUsd: number;
   /** B-591-T02: the agent reported no tokens before a stop: `tokens` is 0 and says nothing. */
@@ -117,6 +121,7 @@ export interface CodingJobResult {
   testResult: {
     passed: boolean;
     summary: string;
+    report?: string;
   };
   spend: {
     tokens: number;
@@ -148,6 +153,8 @@ export interface CodingJobPushRequest {
   title: string;
   body?: string;
   remote?: string;
+  /** B-467-T06: opens it as a draft: the step's record does not fit the job's result. */
+  draft?: boolean;
   /** B-376: the repository's own checkout; by default the one a coding job's worktree (`<repo>.worktrees/job-<id>`) belongs to. */
   repoPath?: string;
   /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
@@ -163,6 +170,7 @@ export type CodingJobPrOpener = (opts: {
   remote: string;
   title: string;
   body: string;
+  draft?: boolean;
 }) => string;
 
 export interface CodingJobPushResult {
@@ -188,31 +196,6 @@ export interface PrNaming {
   prUrl: string;
 }
 
-/**
- * B-196, B-199: where gh, git and the coding agents usually live when a service manager's PATH does not list them: the
- * system folders, then the user's own (`~/.local/bin` for Claude's installer, `~/.opencode/bin` for opencode's).
- */
-export function toolDirs(home: string | undefined = process.env.HOME): string[] {
-  // Linux only: on macOS a look into /home waits for its automounter, 16 to 81 ms each time (B-564-T02).
-  const linux = process.platform === 'linux' ? ['/home/linuxbrew/.linuxbrew/bin'] : [];
-  const system = ['/opt/homebrew/bin', '/usr/local/bin', ...linux];
-  return home ? [...system, join(home, '.local', 'bin'), join(home, '.opencode', 'bin')] : system;
-}
-
-/**
- * B-192, B-196: the environment for git and gh commands NERV runs for PRs: NERV's own node directory first on PATH, so a
- * repository hook that runs `node` (the harness push guard) works under a service manager whose PATH has no node, and
- * the known tool folders that exist after it, so `gh` is found when the service's PATH lacks Homebrew.
- */
-export function gitCommandEnv(
-  base: NodeJS.ProcessEnv = process.env,
-  dirs: readonly string[] = toolDirs(base.HOME),
-): NodeJS.ProcessEnv {
-  const listed = (base.PATH ?? '').split(delimiter).filter(Boolean);
-  const extra = dirs.filter((d) => !listed.includes(d) && existsSync(d));
-  return { ...base, PATH: [dirname(process.execPath), ...listed, ...extra].join(delimiter) };
-}
-
 /** B-196: what the owner reads when the GitHub CLI cannot be found. */
 export const GH_MISSING =
   'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
@@ -232,14 +215,17 @@ function timedOut(what: string, ms: number, e: unknown): unknown {
 
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
-  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
+  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string; draft?: boolean },
   dirs: readonly string[] = toolDirs(),
   timeoutMs = GH_TIMEOUT_MS,
 ): string {
   try {
     return execFileSync(
       'gh',
-      ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
+      [
+        ...['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title],
+        ...['--body', opts.body, ...(opts.draft ? ['--draft'] : [])],
+      ],
       {
         cwd: opts.repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1330,7 +1316,8 @@ export function pushBranchAndOpenPr(
     throw timedOut('git push', pushTimeoutMs, e);
   }
   try {
-    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
+    const draft = request.draft ? { draft: true } : {};
+    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body, ...draft }).trim();
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
@@ -1452,7 +1439,10 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     if (step ? task.id !== step && !ownerCheck : task.status !== 'implemented') continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
     if (prs.some((p) => p?.pr === pr)) continue;
-    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+    named.set(
+      file,
+      JSON.stringify({ ...task, prs: [...prs, { pr, note: `opened by NERV from ${branch}` }] }, null, 2) + '\n',
+    );
   }
   if (step ? named.size < 1 : named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
@@ -2263,7 +2253,11 @@ export async function runCodingJobInWorktree(
       worktreePath,
       branch,
       diffSummary,
-      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}${kept ? ` ${kept}` : ''}` },
+      testResult: {
+        passed: out.testPassed,
+        summary: `${out.testSummary}${note}${kept ? ` ${kept}` : ''}`,
+        ...(out.report === undefined ? {} : { report: out.report }),
+      },
       ...(kept ? { leftover: kept } : {}),
       spend,
       ...(out.cut === 'day' ? { dayCredit: true } : {}),
