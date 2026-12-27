@@ -10,6 +10,7 @@
     "A model still thinking when its sortie is speared is hung up on and not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
     "A question that waits for its turn never starts; a sortie opened while the first is being stopped is stopped too",
     "The words taken back are in no later question's context and no digest; the answer of another main base to them is not written here",
+    "When another main base answers, the question goes on there: the words taken back stay in that base's conversation, and what it does with them is not stopped here",
     "The spear says that the owner took the question back, and a pilot consulted on it keeps its trust; any other spear still lowers it",
     "The Mosaico asks for this when its owner takes a question back (its own repository)"
   ],
@@ -40,5 +41,11 @@
   "category": "code",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2893,
+      "note": "recorded"
+    }
   ]
 }
