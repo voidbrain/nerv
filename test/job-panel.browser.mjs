@@ -21,7 +21,7 @@ const SHOTS = process.env.JOB_PANEL_SHOTS;
 const WORDS = {
   en: {
     tabs: ['Actions', 'Changes', 'PR', 'Raw output'],
-    state: ['running', 'failed'],
+    state: ['Running', 'Failed'],
     fold: 'read 12 files',
     failed: 'failed 12 passed, 2 failed',
     opened: 'opened #9001',
@@ -34,7 +34,7 @@ const WORDS = {
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
-    state: ['in corso', 'non riuscito'],
+    state: ['In corso', 'Fallito'],
     fold: '12 file letti',
     failed: 'falliti 12 superati, 2 falliti',
     opened: 'aperta #9001',
