@@ -17,6 +17,7 @@ import { redactOutput } from './coding-job-output.ts';
 import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
+import type { ReviewClass } from './review-class.ts';
 
 export interface LandGreenResult {
   /** The PRs this call asked the lander to land. */
@@ -74,6 +75,12 @@ const REASON = 200;
 /** How much of a verdict is read for its first finding: a comment may have 65,536 characters, on the service's thread. */
 const READ = 4000;
 
+/** The newest verdict by the repository's own account in a PR row of gh's list; undefined when the comments were cut. */
+function listVerdict(row: Record<string, unknown>) {
+  const all = Array.isArray(row.comments) ? row.comments : [];
+  return all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : undefined;
+}
+
 /**
  * F-241-T08: a PR row of gh's list (PR_VIEW_FIELDS and `comments`) that was sent back: the newest verdict by the
  * repository's own account says CHANGES on its current head, or GitHub's review decision asks for changes with no such
@@ -83,11 +90,29 @@ const READ = 4000;
  */
 export function prSentBack(row: Record<string, unknown>): { reason: string | null } | null {
   if (String(row.state).toUpperCase() !== 'OPEN') return null;
-  const all = Array.isArray(row.comments) ? row.comments : [];
-  const review = all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : null;
+  const review = listVerdict(row) ?? null;
   const verdict = review && review.head === row.headRefOid ? review : null;
   if (verdict?.verdict === 'CHANGES') return { reason: firstFinding(verdict.body) };
   return row.reviewDecision === 'CHANGES_REQUESTED' && !verdict ? { reason: null } : null;
+}
+
+/**
+ * F-241-T03: where an open PR of the same list stands with its review: approved on its current head, `outdated` when the
+ * head moved after the newest verdict, `needed` when GitHub or the class NERV stored for it asks for one. Undefined when
+ * it was sent back (`prSentBack`), needs none, or nothing says. That a review is running nobody writes down, so it is
+ * never said.
+ */
+export function prReviewed(
+  row: Record<string, unknown>,
+  kind?: ReviewClass,
+): 'needed' | 'approved' | 'outdated' | undefined {
+  if (String(row.state).toUpperCase() !== 'OPEN' || prSentBack(row)) return undefined;
+  const review = listVerdict(row);
+  // Without all the comments an approval may be missing.
+  if (review === undefined) return undefined;
+  if (review?.head) return review.head === row.headRefOid ? 'approved' : 'outdated';
+  if (row.reviewDecision === 'APPROVED') return 'approved';
+  return row.reviewDecision === 'REVIEW_REQUIRED' || (kind && kind !== 'none') ? 'needed' : undefined;
 }
 
 /**

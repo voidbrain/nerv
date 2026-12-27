@@ -4,7 +4,8 @@
  * Read from the Landing zone's own gh lists (src/landing-zone.ts, kept 5 minutes): no read of its own. Plain TypeScript.
  */
 import { failedChecks, outcome, parsePrState, type PrStatus } from './pr-state.ts';
-import { prSentBack } from './queue-land.ts';
+import { prReviewed, prSentBack } from './queue-land.ts';
+import type { ReviewClass } from './review-class.ts';
 
 /** One PR of a repository's recent list, as a step's landing reads it. */
 export interface PrLanding {
@@ -24,6 +25,8 @@ export interface PrLanding {
   review?: 'required' | 'changes' | 'approved';
   /** F-241-T08: a review sent it back on its current head, with its first finding (null: not known); absent otherwise. */
   sentBack?: { reason: string | null };
+  /** F-241-T03: where it stands with its review; absent when it was sent back, needs none, or nothing says. */
+  reviewed?: 'needed' | 'approved' | 'outdated';
 }
 
 const REVIEW: Record<string, PrLanding['review']> = {
@@ -43,7 +46,11 @@ export interface StepLanding {
 export const TRAIN = /^train\/(\d+(?:-\d+)*)$/;
 
 /** A repository's gh PR list (number, mergedAt and the PR view fields) to each PR's landing; a row not a PR is left out. */
-export function prLandings(repo: string, list: unknown): PrLanding[] {
+export function prLandings(
+  repo: string,
+  list: unknown,
+  classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
+): PrLanding[] {
   const rows = (Array.isArray(list) ? list : []).filter(
     (r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof r.number === 'number',
   );
@@ -65,6 +72,7 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
     const rollup = (Array.isArray(r.statusCheckRollup) ? r.statusCheckRollup : []) as Record<string, unknown>[];
     const runs = failedChecks(pr, r).filter((c) => c.url);
     const back = prSentBack(r);
+    const reviewed = prReviewed(r, classOf(repo, pr.pr));
     const passed = rollup.filter((c) => !!c && typeof c === 'object' && outcome(c) === 'passed').length;
     return [
       {
@@ -78,6 +86,7 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
         train: trainOf.get(pr.pr) ?? null,
         ...(REVIEW[String(r.reviewDecision)] ? { review: REVIEW[String(r.reviewDecision)]! } : {}),
         ...(back ? { sentBack: back } : {}),
+        ...(reviewed ? { reviewed } : {}),
       },
     ];
   });

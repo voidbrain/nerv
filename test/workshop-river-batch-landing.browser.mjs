@@ -26,7 +26,7 @@ const landing = (/** @type {number} */ number, /** @type {string} */ status, ove
   ...over,
 });
 const PRS = [
-  landing(81, 'green', { train: 78 }),
+  landing(81, 'green', { train: 78, reviewed: 'approved' }),
   landing(82, 'pending', { checks: { passed: 9, total: 14 } }),
   landing(83, 'draft'),
   landing(84, 'merged'),
@@ -42,7 +42,7 @@ const WORDS = {
   en: {
     waiting: 'waiting',
     finished: 'Steps finished',
-    line: '1 waiting for review · 1 PR checks 9/14 ⏳ · 1 sent back ✋',
+    line: '1 PR checks 9/14 ⏳ · 1 sent back ✋ · 1 approved ✓',
     train: 'Train #78',
     newTab: 'opens in a new tab',
     prs: ['PR #81: checks passed', 'PR #82: checks 9/14', 'PR #83: sent back'],
@@ -51,7 +51,7 @@ const WORDS = {
   it: {
     waiting: 'in attesa',
     finished: 'Passi finiti',
-    line: '1 in attesa di revisione · 1 PR con controlli 9/14 ⏳ · 1 da rifare ✋',
+    line: '1 PR con controlli 9/14 ⏳ · 1 da rifare ✋ · 1 approvata ✓',
     train: 'Treno #78',
     newTab: 'si apre in una nuova scheda',
     prs: ['PR #81: controlli superati', 'PR #82: controlli 9/14', 'PR #83: da rifare'],
