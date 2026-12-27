@@ -1382,6 +1382,7 @@ export const methodSchemas = {
             id: { type: 'string', minLength: 36, maxLength: 36 },
             folder: { type: 'string', minLength: 1, maxLength: 200 },
             agent: { type: 'string', minLength: 1, maxLength: 20 },
+            conversation: { type: 'string', minLength: 1, maxLength: 100 },
             host: { type: 'string', minLength: 1, maxLength: 100 },
             show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
             path: { type: 'string', minLength: 1, maxLength: 4096 },

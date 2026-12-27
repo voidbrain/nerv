@@ -39,7 +39,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
 - **After a restart of NERV** each window joins its terminal again by itself. After a restart of the Mac the terminals
   have ended; the saved layout shows them closed, with a Reopen button for the same folder (section 4, F-174-T03).
-  Continuing an agent's conversation there is F-174-T51.
+  A window that ran an agent offers to continue its conversation (F-174-T51, section 4).
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |
@@ -110,6 +110,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     paste marks (zsh's `vared`, or one after a program that left mode 2004 on) still gets the command, and Enter on it
     then counts as a run. A shell that asks for none within 10 seconds (macOS's own bash 3.2) gets no command, and the
     page shows it for the owner to type.
+  - The conversation ID that some of these commands end with (F-174-T51) is checked against its program's own form
+    before it is part of the line; "run once" counts for the button, whatever the ID.
   - "Run once" counts for the whole base: a later press in a coding job's worktree starts the agent at once, with
     whatever project settings that job left there.
   - NERV passes no key to that shell, but a key that the owner's own shell start-up files export does reach the agent,
@@ -215,6 +217,28 @@ that still holds, from the header's reading and with its age from 15 minutes on,
 Readings do not record their account: when two of one provider contradict each other (a window with two resets), the
 terminal shows no bar. Two accounts whose windows never overlapped are not noticed. No real agent was run to build this;
 which signs each agent really gives is the owner's check, F-174-T06.
+
+**Continue the conversation** (F-174-T51). A window that ran an agent and whose terminal ended offers "Continue the
+conversation" and "Start new". Nothing continues by itself, and never "the last conversation" (`--continue`, `--last`):
+with two windows in one folder that can be the wrong one. NERV chooses the ID when it starts the program and keeps only
+the ID, with the saved window and in the terminal host's note; it opens none of the programs' saved conversations. Each
+program was tried once on 2026-12-27, in an empty folder with one short prompt:
+
+| Program | Start | Continue | A conversation it does not find |
+|---|---|---|---|
+| Claude Code 2.1.358 | `--session-id <uuid>` | `--resume <uuid>` | says so and ends; the window says it too |
+| Qwen Code 1.0.0-preview.2 | `--session-id <uuid>` | `--resume <uuid>` | shows its own list, with none in it; the window says it |
+| OpenCode 2.1.2 | `--session ses_…` | the same | opens an empty one without a word; the window warns of that beforehand |
+| Codex 0.171.0-alpha.13.2 | takes none | `codex resume <uuid>` | not offered |
+| agy 1.6.4 | takes none | `--conversation <uuid>` | not offered |
+
+Codex and agy print their ID only when the owner ends them, so never when a terminal ends under them, and any program in
+the terminal could print the same line: NERV does not take an ID from what a terminal shows. Their windows say that the
+conversation is not known and offer to start new. A folder that is gone is said, and nothing starts. A conversation that
+is open in one terminal does not open in a second one. **Known limits:** the ID is that of the conversation the window
+began with, which the window says: after `/clear` or `/resume` inside the program, or another start of it in the same
+shell, that one is continued. The start command run again from the shell's history is refused by Claude Code, because its
+ID is taken. A conversation in which nothing was ever asked may not be found.
 
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).

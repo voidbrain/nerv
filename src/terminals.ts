@@ -15,6 +15,7 @@ import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
+import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
 import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
@@ -47,6 +48,8 @@ const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
 /** A failing `ssh` says why and ends at once; what stands for this long came from the other side. */
 const ANSWERED_MS = 300;
+/** F-174-T51: a program says at its start that a conversation is gone; in more output than this it is not looked for. */
+const MAX_SEEK = 64 * 1024;
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -162,12 +165,21 @@ interface Entry extends TerminalView {
     rows: number;
     note: string;
   };
-  /** The agent's command, until it is typed; `enter` when the owner ran it before. */
-  toType?: { line: string; enter: boolean; shell: PasteMode; quiet?: NodeJS.Timeout; end?: NodeJS.Timeout };
+  /** The agent's command, until it is typed; `enter` when the owner ran its button before, which is kept as `button`. */
+  toType?: {
+    line: string;
+    button: string;
+    enter: boolean;
+    shell: PasteMode;
+    quiet?: NodeJS.Timeout;
+    end?: NodeJS.Timeout;
+  };
   /** F-174-T05: an agent's state and line, what of them the pages know, and when it counts as quiet. */
   status?: { now: AgentStatus; told: string; quiet?: NodeJS.Timeout; hold?: NodeJS.Timeout };
-  /** The command typed that waits for the owner's Enter. */
+  /** The button whose command is typed and waits for the owner's Enter. */
   waits?: string;
+  /** F-174-T51: looks for the words of a program that does not find its conversation, in the first `left` bytes. */
+  seeks?: { look: (data: Buffer) => boolean; left: number };
   /** F-174-T25: until the other side answers: what `ssh` said, and how to look at a key it refused. */
   ssh?: {
     start: SshStart;
@@ -409,19 +421,37 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, within, label, started, agent, host, ssh, status, unknown, otherProtocol }) => ({
-          id,
-          folder,
-          ...(within && { within }),
-          label,
-          started,
-          ...(agent && { agent }),
-          ...(host && { host }),
-          ...(ssh && { connecting: true as const }),
-          ...(status && { says: status.now.read(this.now()) }),
-          ...(unknown && { unknown }),
-          ...(otherProtocol && { otherProtocol }),
-        })),
+        .map(
+          ({
+            id,
+            folder,
+            within,
+            label,
+            started,
+            agent,
+            conversation,
+            gone,
+            host,
+            ssh,
+            status,
+            unknown,
+            otherProtocol,
+          }) => ({
+            id,
+            folder,
+            ...(within && { within }),
+            label,
+            started,
+            ...(agent && { agent }),
+            ...(conversation && { conversation }),
+            ...(gone && { gone }),
+            ...(host && { host }),
+            ...(ssh && { connecting: true as const }),
+            ...(status && { says: status.now.read(this.now()) }),
+            ...(unknown && { unknown }),
+            ...(otherProtocol && { otherProtocol }),
+          }),
+        ),
       folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
         label,
@@ -433,6 +463,7 @@ export class Terminals {
         name: a.name,
         install: this.has(a) ? null : a.install,
         ...(a.id === 'codex' && { worktreeOnly: true }),
+        ...(continues(a.id) && { continues: continues(a.id) }),
       })),
       hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
       ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
@@ -453,13 +484,19 @@ export class Terminals {
     await this.deps.layouts?.save(device, windows);
   }
 
-  /** Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell runs. */
-  async open(input: Record<string, unknown>, device: string): Promise<{ id: string; waits: boolean }> {
+  /**
+   * Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell
+   * runs. F-174-T51: with `conversation` the agent continues that one.
+   */
+  async open(
+    input: Record<string, unknown>,
+    device: string,
+  ): Promise<{ id: string; waits: boolean; conversation?: string }> {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
     // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
     const remote = 'host' in input;
     // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
-    const takes = remote ? ['host'] : 'within' in input ? ['folder', 'within'] : ['folder', 'agent'];
+    const takes = remote ? ['host'] : 'within' in input ? ['folder', 'within'] : ['folder', 'agent', 'conversation'];
     if (Object.keys(input).some((k) => ![...takes, 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
@@ -477,6 +514,13 @@ export class Terminals {
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
     const agent = TERMINAL_AGENTS.find((a) => a.id === agentId);
     if ('agent' in input && !agent) throw new TerminalRefused(400, 'No such agent.');
+    const again = 'conversation' in input;
+    if (again && !(agent && isConversation(agent.id, input.conversation)))
+      throw new TerminalRefused(400, 'That is no conversation this agent can continue.');
+    const conversation = again ? (input.conversation as string) : agent && conversationOf(agent.id);
+    const look = again && agent ? lookForGone(agent.id, input.conversation as string) : undefined;
+    if (again && [...this.entries.values()].some((e) => e.conversation === conversation))
+      throw new TerminalRefused(409, 'This conversation is open in another terminal.');
     if (agent && !this.has(agent)) throw new TerminalRefused(409, `${agent.name} is not installed: ${agent.install}`);
     const { repo } = place;
     const { codex } = this.deps;
@@ -511,6 +555,8 @@ export class Terminals {
       label: saved?.label ?? place.label,
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
+      ...(conversation && { conversation }),
+      ...(look && { seeks: { look, left: MAX_SEEK } }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -532,7 +578,12 @@ export class Terminals {
       if (this.deps.mains) entry.mains = await this.deps.mains.mains();
       if (agent) {
         const used = (await this.deps.commands?.used()) ?? [];
-        entry.toType = { line: agent.line, enter: used.includes(agent.line), shell: new PasteMode() };
+        entry.toType = {
+          line: agentCommand(agent, conversation, again),
+          button: agent.line,
+          enter: used.includes(agent.line),
+          shell: new PasteMode(),
+        };
       }
       entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
     } catch (e) {
@@ -571,6 +622,7 @@ export class Terminals {
       label: saved?.label ?? place.label,
       path: place.path,
       ...(agent && { agent: agent.id }),
+      ...(conversation && { conversation }),
       ...(saved && { host: saved.label }),
       device,
       started: entry.started,
@@ -581,7 +633,7 @@ export class Terminals {
     this.host ??= this.deps.startHost((e) => this.heard(e));
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
-    return { id, waits };
+    return { id, waits, ...(conversation && { conversation }) };
   }
 
   /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
@@ -748,7 +800,7 @@ export class Terminals {
   private typeNow(entry: Entry): void {
     const toType = this.untype(entry);
     if (!toType) return;
-    if (!toType.enter) entry.waits = toType.line;
+    if (!toType.enter) entry.waits = toType.button;
     this.host?.send({ type: 'input', id: entry.id, data: Buffer.from(toType.line + (toType.enter ? '\r' : '')) });
   }
 
@@ -777,11 +829,11 @@ export class Terminals {
       this.notTyped(entry);
       return;
     }
-    const line = entry.waits!;
+    const button = entry.waits!;
     entry.waits = undefined;
     if (bytes.toString() !== '\r') return;
     void this.deps.commands
-      ?.use(line)
+      ?.use(button)
       .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
   }
 
@@ -1056,6 +1108,7 @@ export class Terminals {
       label: note?.label ?? known?.label ?? '',
       ...(note?.host && { host: note.host }),
       ...(agent && { agent }),
+      ...(agent && note?.conversation && { conversation: note.conversation }),
       ...(status && { status }),
       ...(!known && { unknown: true as const }),
       ...(otherProtocol && { otherProtocol: true as const }),
@@ -1146,6 +1199,18 @@ export class Terminals {
     status.hold.unref();
   }
 
+  /** F-174-T51: tells the pages when the program does not find the conversation it was asked to continue. */
+  private seeking(entry: Entry, data: Buffer): void {
+    const { seeks } = entry;
+    if (!seeks) return;
+    seeks.left -= data.length;
+    if (seeks.look(data)) {
+      entry.gone = true;
+      for (const client of entry.viewers) client.send(JSON.stringify({ gone: true }));
+    } else if (seeks.left > 0) return;
+    entry.seeks = undefined;
+  }
+
   private show(entry: Entry, data: Buffer): void {
     if (entry.status) {
       entry.status.now.see(data, this.now());
@@ -1155,6 +1220,7 @@ export class Terminals {
       entry.status.quiet.unref();
     }
     this.answering(entry, data);
+    this.seeking(entry, data);
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     this.appendKept(entry, data);
