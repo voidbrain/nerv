@@ -360,6 +360,7 @@ CREATE TABLE queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner 
 CREATE TABLE queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_steps(queue INTEGER NOT NULL, batch INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, since TEXT NOT NULL, said TEXT);
+CREATE TABLE queue_sweep_prs(step TEXT NOT NULL, pr INTEGER NOT NULL, queue INTEGER NOT NULL, batch INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('waiting','opening','opened','left','closed')), branch TEXT, approval TEXT, sweep_pr INTEGER, why TEXT, updated TEXT NOT NULL, PRIMARY KEY(step, pr));
 CREATE TABLE queue_verified_landings(landing INTEGER PRIMARY KEY);
 CREATE TABLE queue_windows(provider TEXT PRIMARY KEY, unread TEXT);
 CREATE TABLE registry(id TEXT PRIMARY KEY, serial INTEGER NOT NULL, kind TEXT NOT NULL, base_id TEXT NOT NULL, body TEXT NOT NULL, signature TEXT NOT NULL, received TEXT NOT NULL);

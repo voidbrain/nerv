@@ -13,7 +13,7 @@ import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
-import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
+import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import {
   afterRunFailure,
   classifyRunFailure,
@@ -22,7 +22,6 @@ import {
   allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
-  type QueueState,
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
@@ -56,18 +55,18 @@ import {
   QueueStore,
   VERIFY_BRIEF,
   type QueueBatch,
-  type QueueControl,
   type QueueNext,
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import { SweepPrAsks } from './queue-sweep-prs.ts';
 import type { SweepPrResult } from './sweep-pr.ts';
+import type { QueueStatus } from './queue-status.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { busyText, jobWaitText } from './job-rules.ts';
-import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait } from './queues.ts';
+import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import {
   TakenUnread,
@@ -80,6 +79,7 @@ import {
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
+export type { QueueStatus } from './queue-status.ts';
 
 export interface QueueSupervisorDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
@@ -196,37 +196,6 @@ const NIGHT_SWEEP_HOUR = 3;
 /** F-185-T37: the first wait before a closed batch's freeze that found nothing or failed is asked again; it doubles. */
 const FREEZE_RETRY_MS = 5 * 60_000;
 const FREEZE_RETRY_MAX_MS = 60 * 60_000;
-
-/** What a queue is doing, for the views (F-185-T21). */
-export interface QueueStatus {
-  queue: number;
-  /** F-221-T01: Running, Waiting, Stuck or Idle; F-164-T93: Paused while the owner's control holds it. */
-  state: QueueState;
-  /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
-  control: QueueControl | null;
-  /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
-  held: string | null;
-  /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
-  heldStuck?: boolean;
-  /** B-505-T02: the queue is above the count: its running job finishes and nothing new starts. */
-  drains?: boolean;
-  batch: number | null;
-  grant: GrantState | null;
-  job: { step: string; jobId: string; runner: string } | null;
-  /** Why it starts nothing now, in NERV's language; null while a job runs or nothing is pending. */
-  wait: string | null;
-  /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
-  causes: QueueCause[];
-  /** B-545: the approval id of the card behind the cause 'card'. */
-  approval?: string | null;
-  /** F-268-T07: the subscription's window behind the cause 'window'. */
-  window?: QueueHealth['window'];
-  /** B-604: the queue's latest approval as this pass read it, once it waits for the owner's Save (null: none). */
-  standing?: string | null;
-  /** B-604: with it, the agent that Save approves. */
-  agent?: Runner;
-  waiting: QueueWait[];
-}
 
 /** F-221-T01: a queue's run failure in this pass: Stuck on one, or waiting until a limit resets. */
 interface Health {
