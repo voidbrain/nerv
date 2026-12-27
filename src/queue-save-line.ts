@@ -96,13 +96,15 @@ export interface QueueChange {
   until?: string;
   /** Its own dollar cap, which a claude-sdk queue keeps. */
   capUsd?: number;
+  /** The daily limit of the API credit, for a claude-sdk queue. */
+  dayUsd?: number;
   was: QueueRun | null;
   grant: string | null;
 }
 
 /** The card's words: the queue as it will be, and as it is now. */
 export function queueChangeText(args: Record<string, unknown>, language: DateLanguage, now = Date.now()): string {
-  const { queue, was, capUsd, ...to } = args as unknown as QueueChange;
+  const { queue, was, capUsd, dayUsd, ...to } = args as unknown as QueueChange;
   const it = language === 'it';
   const say = (runner: string, model: string, until: RunUntil | undefined) =>
     [
@@ -113,12 +115,36 @@ export function queueChangeText(args: Record<string, unknown>, language: DateLan
   const until = to.jobs ? { steps: to.jobs } : to.until ? { at: Date.parse(to.until) } : undefined;
   const name = queueName(queue);
   const next = say(to.runner, to.model, until);
-  const paid =
-    to.runner !== 'claude-sdk'
-      ? []
-      : [
-          `${it ? 'Lavoro con API a pagamento' : 'Paid API work'}${capUsd === undefined ? '' : it ? `, fino a $${capUsd.toFixed(2)} in tutto` : `, up to $${capUsd.toFixed(2)} in all`}.`,
-        ];
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  const more: [when: boolean, en: string, it: string][] = [
+    [
+      to.runner !== 'opencode-local',
+      'Once approved it works with no further cards.',
+      'Una volta approvata lavora senza altre carte.',
+    ],
+    [
+      to.runner === 'opencode-local',
+      'Each of its batches still asks with a card of its own.',
+      'Ogni suo lotto chiede ancora con una carta sua.',
+    ],
+    [
+      !!was?.steps,
+      `It takes these steps first: ${was?.steps?.join(', ')}.`,
+      `Prima prende questi passi: ${was?.steps?.join(', ')}.`,
+    ],
+    [!!was?.verify, 'It only verifies and closes implemented steps.', 'Verifica e chiude soltanto passi implementati.'],
+    [
+      was?.capUsd !== undefined && capUsd === undefined,
+      `Its cap of ${usd(was?.capUsd ?? 0)} ends.`,
+      `Il suo tetto di ${usd(was?.capUsd ?? 0)} finisce.`,
+    ],
+    [
+      capUsd !== undefined,
+      `Its own cap: up to ${usd(capUsd ?? 0)} in all.`,
+      `Il suo tetto: ${usd(capUsd ?? 0)} in tutto.`,
+    ],
+    [to.runner === 'claude-sdk' && capUsd === undefined, 'It has no cap of its own.', 'Non ha un tetto suo.'],
+  ];
   return [
     was === null
       ? it
@@ -127,7 +153,8 @@ export function queueChangeText(args: Record<string, unknown>, language: DateLan
       : it
         ? `Cambia ${name}: ${next}. Adesso: ${say(was.runner, was.model, was.until)}.`
         : `Changes ${name}: ${next}. Now: ${say(was.runner, was.model, was.until)}.`,
-    ...paid,
+    ...more.filter(([when]) => when).map(([, en, ital]) => (it ? ital : en)),
+    ...(to.runner === 'claude-sdk' ? [WORDS[language].day(dayUsd === undefined ? null : usd(dayUsd))] : []),
     it
       ? 'Si approva solo sulla pagina o sul telefono, come il suo Salva; un numero di job conta da allora.'
       : 'Only the page or the phone approves it, as its Save; a number of jobs counts from then.',

@@ -4,6 +4,7 @@
  * approval on the signed-in page or phone saves it as the River's Save does (src/store.ts saveQueueSetting).
  */
 import { isDeepStrictEqual } from 'node:util';
+import { DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import {
   addRun,
   changeQueueAgent,
@@ -21,7 +22,7 @@ import {
 import type { QueueChange } from './queue-save-line.ts';
 import type { Store } from './store.ts';
 
-export type QueueBackend = Pick<Store, 'forecastSettings' | 'queues' | 'queueNow' | 'saveQueueSetting'>;
+export type QueueBackend = Pick<Store, 'home' | 'forecastSettings' | 'queues' | 'queueNow' | 'saveQueueSetting'>;
 interface Settings {
   queues: number;
   runs: readonly QueueRun[];
@@ -56,6 +57,10 @@ function changed(settings: Settings, args: Record<string, unknown>, now: number)
     // A name that is no runner is refused by parseQueueRuns, with the list.
     if (RUNNERS.includes(runner)) run.model = modelChoice(runner, settings.runs, model);
     const next = addRun(settings, parseQueueRuns([{ ...run, model: run.model ?? '' }])[0]!);
+    // addRun makes room by dropping the queue set for the earliest time: never without the owner's word.
+    const later = (all: readonly QueueRun[]) => all.filter((r) => r.start !== 'now').length;
+    if (later(next.runs) < later(settings.runs))
+      throw new Error('The list of queues is full: ask the owner to remove one set for later on the River first.');
     return { ...next, queue: next.queues };
   }
   const queue = args.queue as number;
@@ -95,13 +100,16 @@ export function bindQueueChange(store: QueueBackend, args: Record<string, unknow
     ...(run.until && 'steps' in run.until ? { jobs: run.until.steps } : {}),
     ...(run.until && 'at' in run.until ? { until: new Date(run.until.at).toISOString() } : {}),
     ...(run.capUsd === undefined ? {} : { capUsd: run.capUsd }),
+    ...(run.runner === 'claude-sdk'
+      ? { dayUsd: ((store.home && readConfig(store.home).apiCredit) || DEFAULT_API_CREDIT_CAPS).dayUsd }
+      : {}),
     was: args.queue === undefined ? null : runOf(settings, next.queue, now),
     grant: store.queues().grants.standing(next.queue)?.id ?? null,
   };
 }
 
 /** F-257-T01: what was proposed, without what {@link bindQueueChange} added. */
-export function asAsked({ was, grant: _grant, capUsd: _cap, queue, ...asked }: Record<string, unknown>) {
+export function asAsked({ was, grant: _grant, capUsd: _cap, dayUsd: _day, queue, ...asked }: Record<string, unknown>) {
   const limited = asked.jobs !== undefined || asked.until !== undefined;
   return { ...asked, ...(was === null ? {} : { queue }), ...(limited ? {} : { noLimit: true }) };
 }
