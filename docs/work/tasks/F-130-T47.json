@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Health on /full: a folded \"All the details\" with what the service reports",
   "goal": "Nothing the old diagnostics showed is lost",
-  "status": "implemented",
+  "status": "closed",
   "history": [
     {
       "date": "2026-12-27",
@@ -16,7 +16,8 @@
     "It shows each thing the new pages do not show yet: the last Instrumentality run, the prompt sizes, the silent usage sources, desktop control, the MCP server list (only its errors show today, under Degraded), and the coordinator's epoch and fence. The first-reply times and the local models have F-130-T40",
     "The Degraded banner gets back its general hint: review the system notices in config.json, or run \"nerv doctor\"",
     "Secrets are blanked as before: at any depth, also inside lists, a value whose name holds token, secret, password, bearer, auth or privateKey reads [redacted]",
-    "Failing first: a unit test of the blanking, lists included, and a browser test that opens the block and finds each thing named above; Italian and English; axe clean; no sideways scroll at 390 px; a picture before it lands"
+    "Failing first: a unit test of the blanking, lists included, and a browser test that opens the block and finds each thing named above; Italian and English; axe clean; no sideways scroll at 390 px; a picture before it lands",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/health-view.test.ts (blanking at any depth, in lists too) and test/health-panel.browser.mjs (en, it, axe, 390 px) pass; the picture it asks for was missing and is now docs/design/F-130-T47, with invented data, so most parts read 'not reported' there."
   ],
   "dependsOn": [
     "F-130-T33"
@@ -43,7 +44,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Implemented 2026-12-27. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -55,6 +56,10 @@
     {
       "pr": 2823,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ]
 }

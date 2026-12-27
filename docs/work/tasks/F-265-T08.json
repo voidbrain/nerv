@@ -8,13 +8,15 @@
   "acceptance": [
     "The implementing agent writes the page with exact commands and expected results: install and register the invented stand-in app that NERV's own tests use (F-265-T02), register OpenBando's public address, and remove the stand-in at the end. No other project's app has to be installed for this step",
     "With no terminal open: Open on the stand-in, which is off, opens its page; Stop turns it off; unused, it stops by itself (the page sets a short time for the check); Update brings its next version. On the phone OpenBando opens and the stand-in shows no Open. The result is recorded",
-    "Not needed to pass: if a real on-demand app is installed by then, the owner also opens and stops that one, and the result is a dated note in the record"
+    "Not needed to pass: if a real on-demand app is installed by then, the owner also opens and stops that one, and the result is a dated note in the record",
+    "2026-12-27: its page is F-265-T15, so this step waits for that one."
   ],
   "dependsOn": [
     "F-265-T05",
     "F-265-T06",
     "F-265-T07",
-    "F-265-T10"
+    "F-265-T10",
+    "F-265-T15"
   ],
   "resources": [
     "docs/acceptance/f-265-t08-apps.md"
@@ -47,6 +49,10 @@
   "prs": [
     {
       "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2867,
       "note": "recorded"
     }
   ]

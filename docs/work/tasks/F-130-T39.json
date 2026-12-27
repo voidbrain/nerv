@@ -4,13 +4,14 @@
   "parent": "F-130",
   "title": "Coming up on /full: edit and cancel a reminder",
   "goal": "The full dashboard changes a reminder as Home does",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "Each coming reminder has Edit (title and time) and Cancel, with the parts Home uses (web/src/reminders-panel.ts, F-130-T33), not a second copy; an all-day, from, until or from-to reminder keeps its kind",
     "It says how far away it is (in 5 min) as the old page did, and that there are more than the ones shown",
     "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
-    "2026-12-27, implemented on branch coding/f-130-t39-a5e20fa0: Coming up on /full draws Home's panel (web/src/reminders-panel.ts, input embedded: no card of its own, and each reminder says how far away it is, reminderIn in src/home-view.ts), so Edit, Cancel, the kinds and Show all are Home's. Tests: test/home-view.test.ts (run, failed first), test/coming-up.browser.mjs (CI only: not run in the job)"
+    "2026-12-27, implemented on branch coding/f-130-t39-a5e20fa0: Coming up on /full draws Home's panel (web/src/reminders-panel.ts, input embedded: no card of its own, and each reminder says how far away it is, reminderIn in src/home-view.ts), so Edit, Cancel, the kinds and Show all are Home's. Tests: test/home-view.test.ts (run, failed first), test/coming-up.browser.mjs (CI only: not run in the job)",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/home-view.test.ts and test/coming-up.browser.mjs (en, it, axe, 390 px) pass; /full draws Home's own panel, whose adding, editing, cancelling, kinds and Show all are tested on Home (test/home-page.browser.mjs)."
   ],
   "dependsOn": [
     "F-130-T33"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -49,6 +50,10 @@
     {
       "pr": 2811,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ],
   "areas": [

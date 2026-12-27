@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "The pairing QR opens the new page, which shows the code and how to install the app",
   "goal": "A phone is paired with the new app, not the old one",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing the two installed apps for docs/acceptance/f130-old-dashboard-moved.md",
     "The link of Pair a device and of nerv open --phone --qr (src/pairing-qr.ts) opens / and not /dashboard/. In a browser tab that page shows the code, how long it is valid and Share, Add to Home Screen, as the old page does; it never pairs and takes the code out of the address",
@@ -12,7 +12,8 @@
     "An old QR or link gives a clear answer: a code that ran out or was used says so and how to get a new one; an old /dashboard/#pair= link still shows its code",
     "Installed from there, the app is the new one (start address /), and a typed code signs it in; an old link to /dashboard/ still works until F-130-T13",
     "Failing first: a test across the link and the page; Italian and English, axe clean, 390 px",
-    "2026-12-27, implemented on the job branch coding/f-130-t45-9d4d88e3: pairingLink now ends in /#pair=…; web/src/pair-fragment.ts reads and removes the fragment at start (main.ts); web/src/pair-code.ts shows the code, minutes left and the install steps on Home, or says the code ran out; no pairing. Tests: test/pair-fragment.test.ts, test/pairing-qr.test.ts. test/home-pair-code.browser.mjs (Italian, English, axe, 390 px; the time left counts down, a code that runs out goes, a second scan in the open tab is read). The page cannot know that a code was already used: it says a code works once and how to get a new one. The old /dashboard/#pair= page is untouched."
+    "2026-12-27, implemented on the job branch coding/f-130-t45-9d4d88e3: pairingLink now ends in /#pair=…; web/src/pair-fragment.ts reads and removes the fragment at start (main.ts); web/src/pair-code.ts shows the code, minutes left and the install steps on Home, or says the code ran out; no pairing. Tests: test/pair-fragment.test.ts, test/pairing-qr.test.ts. test/home-pair-code.browser.mjs (Italian, English, axe, 390 px; the time left counts down, a code that runs out goes, a second scan in the open tab is read). The page cannot know that a code was already used: it says a code works once and how to get a new one. The old /dashboard/#pair= page is untouched.",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/pair-fragment.test.ts, test/pairing-qr.test.ts and test/home-pair-code.browser.mjs (en, it, axe, 390 px) pass: no request carries the code, the address is clean, the page never pairs. The page cannot know that a code was used, so it says that a code works once. The owner's try on the phone is F-130-T46, with its page docs/acceptance/f130-t46-new-app-on-the-phone.md."
   ],
   "dependsOn": [
     "F-130-T33"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. 2026-12-27: the browser test of the page remains.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. 2026-12-27: the browser test of the page remains. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -51,6 +52,10 @@
     {
       "pr": 2822,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ],
   "areas": [
