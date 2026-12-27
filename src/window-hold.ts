@@ -37,9 +37,16 @@ type Windowed = { windowMinutes: number | null };
 /** 28 to 31 days. */
 export const isMonth = ({ windowMinutes: m }: Windowed): boolean => m !== null && m >= 40_320 && m <= 44_640;
 const isSession = (w: Windowed): boolean => w.windowMinutes === WINDOW_MINUTES;
-/** The window that holds the queues: the five hours; B-439-T10: the month, of an account that has no other. */
-export const holdingWindow = <T extends Windowed>(windows: readonly T[]): T | undefined =>
-  windows.find(isSession) ?? (windows.every(isMonth) ? windows[0] : undefined);
+/**
+ * The window that holds the queues: the five hours; B-439-T10: the month, of an account that has no other. Codex's
+ * reading can hold other limits beside the account's own (`default:`), and those say nothing here; nor does a window
+ * with no length.
+ */
+export function holdingWindow<T extends Windowed & { bucket: string }>(windows: readonly T[]): T | undefined {
+  const own = windows.filter((w) => w.bucket.startsWith('default:'));
+  const known = (own.length ? own : windows).filter((w) => w.windowMinutes !== null);
+  return known.find(isSession) ?? (known.every(isMonth) ? known[0] : undefined);
+}
 
 /** B-439-T10: the limit that holds, in words: "Claude’s 5-hour limit", "limite di 30 giorni di Codex". */
 export const limitLength = (use: { month?: true | undefined } | undefined, language: 'en' | 'it'): string =>

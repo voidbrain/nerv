@@ -48,7 +48,7 @@ type Tool = { main: (args: string[], cwd: string) => Record<string, unknown> };
 const loadTool = (): Promise<Tool> => import(new URL('../tools/work-usage.mjs', import.meta.url).href) as Promise<Tool>;
 
 let codexJobEnded: (() => void) | undefined;
-/** B-439-T10: what follows the end of each Codex job, whichever way it ends; undefined takes it back. */
+/** B-439-T10: what follows the end of each Codex job the store recorded, however it ended; undefined takes it back. */
 export const whenCodexJobEnds = (then: (() => void) | undefined): void => {
   codexJobEnded = then;
 };
