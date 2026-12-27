@@ -22,9 +22,14 @@ const ownCpu = () => {
   return (user + system) / 1000;
 };
 
+/** A command in one string: settings without quotes before it, then a bare name or one in a system folder. */
+const ONE_STRING =
+  /^\s*(?:[A-Za-z_]\w*=[^\s"'\\$`]*\s+)*(?:(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/s?bin\/)?([\w.+-]+)(?:\s|$)/;
+
 /** The program and its command word (`git rev-list`), never a path, a branch or another argument. */
 export function syncChildName(file: string, args: readonly string[] | undefined): string {
-  const program = basename(file);
+  const program = /\s/.test(file) ? ONE_STRING.exec(file)?.[1] : /^[\w.+-]+$/.exec(basename(file))?.[0];
+  if (!program) return 'a command';
   if (program !== 'git' && program !== 'gh') return program;
   const rest = [...(args ?? [])];
   while (rest[0]?.startsWith('-')) rest.splice(0, rest[0] === '-C' || rest[0] === '-c' ? 2 : 1);

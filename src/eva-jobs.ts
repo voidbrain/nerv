@@ -113,6 +113,7 @@ export function activeDrain(
 /** Takes the drain for this process (`owner` in tests); refused while another live updater holds one. */
 export function requestDrain(db: DatabaseSync, reason: string, now = new Date(), owner = process.pid): EvaDrain {
   db.exec(DRAIN_SCHEMA);
+  const ownerStarted = processStarted(owner) ?? '';
   return transaction(db, () => {
     const held = activeDrain(db);
     if (held && held.owner !== owner)
@@ -121,7 +122,7 @@ export function requestDrain(db: DatabaseSync, reason: string, now = new Date(),
       );
     db.prepare(
       "INSERT OR REPLACE INTO eva_drain(id,reason,started,owner,owner_started,phase) VALUES(1,?,?,?,?,'waiting')",
-    ).run(reason, now.toISOString(), owner, processStarted(owner) ?? '');
+    ).run(reason, now.toISOString(), owner, ownerStarted);
     return { reason, started: now.toISOString(), owner };
   });
 }
@@ -224,6 +225,7 @@ export function lockHolder(db: DatabaseSync, key: string): EvaReceipt | undefine
 
 /** B-436-T11: this process's start time never changes, and asking `ps` for it holds every answer: once is enough. */
 let ownStart: string | null | undefined;
+const ownStarted = () => (ownStart ??= processStarted(process.pid)) ?? '';
 
 export class EvaJobs {
   private readonly db: DatabaseSync;
@@ -250,6 +252,7 @@ export class EvaJobs {
 
   /** Writes the receipt and takes the lock before anything runs; refuses a drain, a replay and a held resource. */
   begin(job: { id: string; sortieId: string; key: string; hash: string }, now = new Date()): EvaReceipt {
+    const runnerStarted = ownStarted();
     return transaction(this.db, () => {
       // F-226: read in the same write transaction as the insert, so a job either began before the drain (and the
       // updater waits for it) or is refused.
@@ -261,15 +264,7 @@ export class EvaJobs {
       if (holder) throw new EvaLockedError(holder);
       this.db
         .prepare("INSERT INTO eva_jobs VALUES(?,?,?,?,'running',?,NULL,NULL,?,?)")
-        .run(
-          job.id,
-          job.sortieId,
-          job.key,
-          job.hash,
-          now.toISOString(),
-          process.pid,
-          (ownStart ??= processStarted(process.pid)) ?? '',
-        );
+        .run(job.id, job.sortieId, job.key, job.hash, now.toISOString(), process.pid, runnerStarted);
       return this.receipt(job.id)!;
     });
   }
@@ -301,6 +296,8 @@ export class EvaJobs {
     now = new Date(),
     runnerRunning: (pid: number, started: string) => boolean = sameProcessRunning,
   ): EvaReceipt[] {
+    // At the service's start, before any job: a job that begins inside its caller's transaction finds it known.
+    ownStarted();
     return transaction(this.db, () => {
       const rows = (this.db.prepare("SELECT * FROM eva_jobs WHERE state='running'").all() as unknown as Row[]).filter(
         (r) => !runnerRunning(r.runner, r.runner_started),
@@ -337,12 +334,17 @@ export class EvaJobs {
 
 /**
  * A process's start time as `ps` prints it; null when no process has that pid; undefined when it cannot be read
- * (no `ps`, as on Windows, or it failed).
+ * (no `ps`, as on Windows, or it failed). Always in UTC and in English, so that every process of NERV reads the same
+ * text; `local`: as this process's own time zone and language print it.
  */
-function processStarted(pid: number): string | null | undefined {
+function processStarted(pid: number, local = false): string | null | undefined {
   if (!pid) return null;
   try {
-    const out = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+    const out = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: 2000,
+      ...(local ? {} : { env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' } }),
+    });
     return out.trim() || null;
   } catch (e) {
     // ps exits 1 with no output when the pid is not running; anything else means it could not tell.
@@ -367,7 +369,9 @@ function pidAlive(pid: number): boolean {
 function sameProcessRunning(pid: number, started: string): boolean {
   const now = processStarted(pid);
   if (now === undefined) return pidAlive(pid);
-  return now !== null && (started === '' || now === started);
+  if (now === null) return false;
+  // A job or a drain that began before B-436-T11 has its text in local time.
+  return started === '' || now === started || processStarted(pid, true) === started;
 }
 
 const event = (jobId: string, uncertain: boolean, detail?: string) => ({
