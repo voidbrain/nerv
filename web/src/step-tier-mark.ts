@@ -8,36 +8,42 @@ import { tierTitle } from './step-tier-words.ts';
   selector: 'nerv-step-tier',
   template: `
     @if (tier(); as own) {
-      <span class="bars" role="img" [attr.aria-label]="title()" [attr.title]="title()"
-        >@for (t of tiers; track t) {<i [attr.data-on]="$index <= tiers.indexOf(own) ? '' : null"></i>}</span
-      >
+      <span role="img" [attr.aria-label]="title()" [attr.title]="title()"
+        ><svg viewBox="0 0 14 10" aria-hidden="true" focusable="false">
+          @for (t of tiers; track t) {
+            <rect
+              [attr.x]="$index * 5 + 0.5"
+              [attr.y]="6.5 - $index * 3"
+              width="3"
+              [attr.height]="3 + $index * 3"
+              [attr.data-on]="$index <= tiers.indexOf(own) ? '' : null"
+            />
+          }</svg
+      ></span>
     }
   `,
   styles: `
     :host {
       display: contents;
     }
-    .bars {
+    span {
       display: inline-flex;
       flex: none;
-      align-items: flex-end;
-      gap: 1px;
+    }
+    /* Drawn as SVG: the page's own rules for small elements do not reach it. */
+    svg {
+      display: block;
+      flex: none;
+      inline-size: 14px;
       block-size: 10px;
     }
-    i {
-      box-sizing: border-box;
-      inline-size: 3px;
-      block-size: 10px;
-      border: 1px solid var(--muted);
+    rect {
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 1;
     }
-    i:nth-child(1) {
-      block-size: 4px;
-    }
-    i:nth-child(2) {
-      block-size: 7px;
-    }
-    i[data-on] {
-      background: var(--muted);
+    rect[data-on] {
+      fill: var(--muted);
     }
   `,
 })

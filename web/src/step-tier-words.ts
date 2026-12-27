@@ -10,10 +10,13 @@ const DEFAULT = { en: "the agent's default", it: "predefinito dell'agente" } as 
 export const tierTitle = (tier: StepTier, language: PageLanguage): string =>
   `${TITLE[language]}: ${TIER_WORDS[language][tier]}`;
 
+/** The short words, for a narrow line: "strong tier". */
+const shortTier = (tier: StepTier, language: PageLanguage): string =>
+  language === 'it' ? `livello ${TIER_WORDS.it[tier]}` : `${TIER_WORDS.en[tier]} tier`;
+
 /** A step card's line of words, its tier last; a step without one keeps its words as they are. */
 export function cardWords(tier: StepTier | null | undefined, language: PageLanguage, words: readonly string[]): string {
-  const word = tier && TIER_WORDS[language][tier];
-  return [...words, ...(word ? [language === 'it' ? `livello ${word}` : `${word} tier`] : [])].join(' · ');
+  return [...words, ...(tier ? [shortTier(tier, language)] : [])].join(' · ');
 }
 
 /** A band's lines, with the batch's tier and the model its queue runs it on first; a first line of its own stays. */
@@ -30,5 +33,5 @@ export function withTier<T extends { noteLead?: string; note?: string }>(
     .find((a) => a.queue === batch.queue)?.run;
   const model = run && (run.model === 'default' ? tierModel(run.runner, batch.tier) : run.model);
   const words = model ? ` · ${model === 'default' ? DEFAULT[language] : model}` : '';
-  return { ...lines, noteLead: tierTitle(batch.tier, language) + words };
+  return { ...lines, noteLead: shortTier(batch.tier, language) + words };
 }

@@ -21,28 +21,22 @@ describe('F-185-T25 the words of a model tier', () => {
 
   it("a batch says its tier and its queue's model for it", () => {
     assert.deepEqual(lead('small', settings('antigravity')), {
-      noteLead: 'Model tier: small · gemini-4-hydrogen-medium',
+      noteLead: 'small tier · gemini-4-hydrogen-medium',
       note: 'as it was',
     });
   });
 
   it('the model the owner chose for the queue is the one named', () => {
-    assert.equal(
-      lead('strong', settings('claude', 'claude-haiku-5-5')).noteLead,
-      'Model tier: strong · claude-haiku-5-5',
-    );
+    assert.equal(lead('strong', settings('claude', 'claude-haiku-5-5')).noteLead, 'strong tier · claude-haiku-5-5');
   });
 
   it('an agent without a model for the tier says that its default runs', () => {
-    assert.equal(lead('small', settings('codex')).noteLead, "Model tier: small · the agent's default");
-    assert.equal(
-      lead('small', settings('codex'), 'it').noteLead,
-      "Livello del modello: piccolo · predefinito dell'agente",
-    );
+    assert.equal(lead('small', settings('codex')).noteLead, "small tier · the agent's default");
+    assert.equal(lead('small', settings('codex'), 'it').noteLead, "livello piccolo · predefinito dell'agente");
   });
 
   it('a queue without a run names no model', () => {
-    assert.equal(lead('small', settings('codex'), 'en', 7).noteLead, 'Model tier: small');
+    assert.equal(lead('small', settings('codex'), 'en', 7).noteLead, 'small tier');
   });
 
   it('a batch without a tier, or with a first line of its own, is as before', () => {
