@@ -624,6 +624,16 @@ export const gitFetch = (folder: GitFolder): Promise<GitStatus> =>
     return (await look(r)).status;
   });
 
+/** Each said outright, since settings of the owner or of the branch may add their opposite. */
+const FORWARD = [
+  'merge',
+  '--ff-only',
+  '--no-squash',
+  '--no-autostash',
+  '--no-verify-signatures',
+  '--no-stat',
+  '--quiet',
+];
 /** Fetches, then moves the branch forward to the origin's; never a merge. */
 export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
   alone(folder, async () => {
@@ -642,7 +652,7 @@ export const gitPull = (folder: GitFolder): Promise<GitStatus> =>
     ).trim();
     await canWrite(r, to);
     noLinks(r, branch);
-    await r.here(['merge', '--ff-only', '--no-stat', '--quiet', to], { ms: WRITE_MS });
+    await r.here([...FORWARD, to], { ms: WRITE_MS });
     return (await look(r)).status;
   });
 
