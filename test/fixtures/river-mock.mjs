@@ -55,7 +55,7 @@ export const GATE = `(() => {
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[], night?: boolean }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[], night?: boolean, owners?: Record<number, string> }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:

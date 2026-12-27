@@ -39,7 +39,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await fixture.open(b);
         const icons = (/** @type {string} */ batch) =>
           evaluate(
-            `[...${river}.querySelectorAll('[data-batch-id="${batch}"] .bx-bb-steps li[data-owner]')].map((l) => [l.querySelector('.bx-bb-glyph[aria-hidden="true"]')?.textContent.trim() ?? null, l.textContent.replace(/\\s+/g, ' ').trim()])`,
+            `[...${river}.querySelectorAll('[data-batch-id="${batch}"] .bx-bb-steps li[data-owner]')].map((l) => [l.querySelector('.bx-bb-glyph[aria-hidden="true"]')?.textContent.trim() ?? null, l.querySelector('button')?.getAttribute('aria-label')])`,
           );
         await until(`${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-steps li').length === 10`, 10000);
         const kinds = await icons('q2-b1');
