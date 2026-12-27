@@ -154,6 +154,22 @@ describe('B-602-T03 a queue on opencode-local limited to its jobs', () => {
     assert.equal(h.cards.length, 2, 'the new run asks with a card of its own');
   });
 
+  it('a Save of the same setting while jobs are left goes on with the run: its card, and its count', async () => {
+    const h = queue();
+    h.save({ steps: 2 });
+    await h.supervisor.tick();
+    assert.ok(h.queues.grants.approve(5, 1, 'card-1', NOW));
+    await h.supervisor.tick();
+    h.save({ steps: 2 });
+    h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2, 'the approved batch goes on');
+    h.queues.grants.endJob('job-2', 'ended', 'done', NOW);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2, 'two jobs in all');
+    assert.equal(h.cards.length, 1, 'no second card');
+  });
+
   it('past the run end no job starts and no card is made', async () => {
     const h = queue();
     h.save({ at: Date.parse('2030-01-08T09:30:00.000Z') });
