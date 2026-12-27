@@ -444,6 +444,7 @@ test('B-436-T12: a refusal of GitHub is known; a lost connection while it is sen
     for (const [says, unknown] of [
       ['gh: Forbidden (HTTP 403)', undefined],
       ['GraphQL: Can not approve your own pull request (addPullRequestReview)', undefined],
+      ['gh: Request Timeout (HTTP 408)', true],
       ['gh: Bad Gateway (HTTP 502)', true],
       ['non-200 OK status code: 502 Bad Gateway', true],
       ['Put "https://api.example.invalid/x": read tcp: connection reset by peer', true],
