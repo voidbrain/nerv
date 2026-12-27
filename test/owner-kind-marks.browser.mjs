@@ -1,8 +1,9 @@
 // @ts-check
 // F-178-T10 (owner 2026-12-11, "different icons for do and decide, wasnt this way with backlog md?"): an owner step
 // shows 🧑‍🔧 to do or 🤔 to decide, as BACKLOG.md does (docs/backlog/steps.md), in Chrome (run `npm run build` first):
-// the Summary areas table says "waits on you: 🧑‍🔧 1 to do, 🤔 1 to decide", the Your turn rows and the agenda's to-dos draw
-// the step's face beside its words; the face is hidden from screen readers, the words say it. Italian and English;
+// the Summary areas table marks an end that waits on the owner with 🧑‍🔧 and 🤔, each with its name ("waits on you: 1 to
+// do"; F-166-T41, deliberate: beside the date, no longer in its text), the Your turn rows and the agenda's to-dos draw the
+// step's face beside its words; the face is hidden from screen readers, the words say it. Italian and English;
 // axe clean. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Summary',
       turn: 'Your turn',
-      waits: 'waits on you: 🧑‍🔧 2 to do, 🤔 2 to decide',
+      waits: '🧑‍🔧 waits on you: 2 to do 🤔 waits on you: 2 to decide',
       todo: 'to do',
       decide: 'to decide',
     },
@@ -34,7 +35,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Riepilogo',
       turn: 'Tocca a te',
-      waits: 'attende te: 🧑‍🔧 2 da fare, 🤔 2 da decidere',
+      waits: '🧑‍🔧 attende te: 2 da fare 🤔 attende te: 2 da decidere',
       todo: 'da fare',
       decide: 'da decidere',
     },
