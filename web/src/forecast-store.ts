@@ -1,6 +1,6 @@
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
-import { Service, inject, signal } from '@angular/core';
+import { Service, inject, linkedSignal, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
 import {
@@ -82,8 +82,15 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
-  /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
-  readonly usage = signal<readonly UsageProvider[]>([]);
+  /**
+   * F-170-T25: each provider's allowance windows, from the header's one reading (GET /api/usage): none until read or
+   * with no snapshot; a read that fails keeps the last ones, and one that says the same changes nothing.
+   */
+  readonly usage = linkedSignal<UsageView | null, readonly UsageProvider[]>({
+    source: inject(UsageReading).view,
+    computation: (view, last) => (view?.state === 'ready' ? view.providers : (last?.value ?? [])),
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  }).asReadonly();
   /**
    * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
    * sets them when it reads the job list. None: every landed step counts for Claude.
@@ -140,15 +147,6 @@ export class ForecastStore {
     void this.loadNights();
     void this.readControls();
     void this.readBatches();
-    void this.session
-      .request('usage')
-      .then((r) => {
-        const v = r as UsageView;
-        if (v.state === 'ready') this.usage.set(v.providers);
-      })
-      .catch(() => {
-        /* not read: every provider's allowance is unknown and nothing caps the forecast */
-      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       this.served = stored;
