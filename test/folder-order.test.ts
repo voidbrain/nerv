@@ -18,6 +18,8 @@ test('the place a window works in; none for another computer, an install or a wi
   assert.equal(place({ show: 'git', folder: 'git' }), null);
   assert.deepEqual(place({ show: 'files', folder: 'documents', path: 'a' }), { place: 'documents', path: 'a' });
   assert.equal(place({ show: 'files', folder: 'files' }), null);
+  assert.equal(place({ show: 'files', folder: 'ssh:studio', path: 'src' }), null);
+  assert.equal(place({ show: 'file', folder: 'ssh:studio', path: 'src/a.ts' }), null);
   assert.deepEqual(place({ show: 'file', folder: 'project:relay', path: 'src/a.ts' }), {
     place: 'project:relay',
     path: 'src',
@@ -41,6 +43,8 @@ test('a new window starts where the owner was last, else in the last folder used
   assert.deepEqual(startPlace(home, recent, there), home);
   assert.deepEqual(startPlace(home, recent, there, true), { place: 'project:relay/lane', path: '' }, 'projects only');
   assert.deepEqual(startPlace(null, recent, there), { place: 'documents', path: '' });
+  // A window that starts by itself asks nothing of another computer.
+  assert.deepEqual(startPlace(null, ['ssh:studio', ...recent], there), { place: 'documents', path: '' });
   assert.deepEqual(startPlace({ place: 'project:relay/gone', path: '' }, [], there), null);
   assert.equal(startPlace(null, [], there), null);
 });

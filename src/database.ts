@@ -37,6 +37,7 @@ import {
   type ReadOnlyWhy,
   type WriteAct,
 } from './database-view.ts';
+import { inPrimary } from './database-primary.ts';
 import { filePlaces, filesOfProject, FilesRefused, shownFile, SQLITE_HEAD, type FileRoots } from './files.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 
@@ -45,6 +46,8 @@ export { DatabaseRefused };
 export interface DatabaseRoots extends FileRoots {
   /** NERV's data folder; the Files window shows nothing of it. */
   data: string;
+  /** The folders NERV is installed in or runs from: as closed to writes as a main checkout. */
+  installs?: readonly string[];
 }
 type What = 'files' | 'find' | 'tables' | 'rows' | 'query' | 'plan' | 'write' | 'settle';
 
@@ -239,17 +242,6 @@ async function located(roots: DatabaseRoots, place: string, path: string): Promi
   const at = join(await realpath(roots.data), path);
   if ((await realpath(at)) !== at) throw new DatabaseRefused('not-shown');
   return at;
-}
-
-/** Whether the innermost project around a real path is a main checkout, by whatever place it was reached. */
-async function inPrimary(roots: DatabaseRoots, at: string): Promise<boolean> {
-  let inner: { path: string; readOnly: boolean } | undefined;
-  for (const { path, readOnly } of roots.projects) {
-    const real = await realpath(path).catch(() => path);
-    if (at.startsWith(real + sep) && real.length > (inner?.path.length ?? 0))
-      inner = { path: real, readOnly: !!readOnly };
-  }
-  return inner?.readOnly === true;
 }
 
 const allowedOfOwn = (action: number, what: string | null, column: string | null): number =>
@@ -618,7 +610,10 @@ export async function handleDatabaseRoute(
       await note(true, rows.length);
       reply(200, what === 'tables' && phone ? { ...done, readOnly: true, why: 'phone' } : done);
     } catch (e) {
-      if (e instanceof DatabaseRefused && e.code !== 'unnoted') await note(false, 0);
+      if (e instanceof DatabaseRefused && e.code !== 'unnoted')
+        await note(false, 0).catch((failed: unknown) =>
+          console.error('The ledger does not take a refusal of the Database window:', failed),
+        );
       throw e;
     }
   } catch (e) {
