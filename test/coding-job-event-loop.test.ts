@@ -17,7 +17,10 @@ import {
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { promisify } from 'node:util';
+import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import {
   adoptJobCommits,
   runCodingJobInWorktree,
@@ -188,5 +191,65 @@ describe(
         assert.deepEqual(blocking, [], 'no child process blocks the event loop');
         assert.equal(unanswered, '');
       });
+
+    it('B-564-T03: from a job’s end to its Open PR card this process answers, and the card comes before the repository is free', async () => {
+      const repoPath = makeRepo();
+      mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+      writeFileSync(
+        join(repoPath, 'docs/work/tasks/F-001-T01.json'),
+        JSON.stringify({ id: 'F-001-T01', title: 'Failing test first: an invented step' }),
+      );
+      execFileSync('git', ['-C', repoPath, 'add', '.']);
+      execFileSync('git', ['-C', repoPath, 'commit', '-qm', 'an invented step']);
+      const db = new DatabaseSync(':memory:');
+      const held = () => db.prepare("SELECT 1 FROM eva_jobs WHERE state = 'running'").all().length;
+      const cards: { proposal: CodingPrProposal; held: number }[] = [];
+      let reached = () => {};
+      const atAgent = new Promise<void>((done) => (reached = done));
+      let finish = () => {};
+      const told = new Promise<void>((done) => (finish = done));
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        runnerFor: () => async (worktree) => {
+          reached();
+          await told;
+          const git = (...args: string[]) =>
+            promisify(childProcess.execFile)('git', [
+              ...['-C', worktree, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t'],
+              ...args,
+            ]);
+          for (const [dir, file] of [
+            ['test', 'a.test.ts'],
+            ['docs/design', 'F-001.md'],
+            ['src', 'a.ts'],
+          ] as const) {
+            mkdirSync(join(worktree, dir), { recursive: true });
+            writeFileSync(join(worktree, dir, file), '// invented\n');
+            await git('add', '.');
+            await git('commit', '-qm', `add ${file}`);
+          }
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+        notify: () => {},
+        proposePr: (proposal) => cards.push({ proposal, held: held() }),
+      });
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'x', stepId: 'F-001-T01' }, 's1');
+      await Promise.race([atAgent, jobs.settled(jobId)]);
+      const { unanswered, blocking } = await askingGit(async () => {
+        finish();
+        await jobs.settled(jobId);
+      });
+      assert.equal(cards.length, 1, 'one Open PR card');
+      const { args } = cards[0]!.proposal;
+      assert.match(args.diffSummary, /src\/a\.ts/);
+      assert.match(args.diffSummary, /docs\/work\/tasks\/F-001-T02\.json/, 'the owner’s check is on the branch');
+      const tip = execFileSync('git', ['-C', repoPath, 'rev-parse', args.branch], { encoding: 'utf8' }).trim();
+      assert.equal(args.head, tip);
+      assert.deepEqual(blocking, [], 'no child process blocks the event loop');
+      assert.equal(unanswered, '');
+      assert.deepEqual([cards[0]!.held, held()], [1, 0], 'the job keeps the repository until its card exists');
+      db.close();
+    });
   },
 );

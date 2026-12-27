@@ -2442,39 +2442,40 @@ export interface JobBranchCommits {
 
 /**
  * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
- * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment.
+ * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment. B-564-T03:
+ * without waiting on the event loop.
  */
-export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBranchCommits {
+export async function jobBranchCommits(repo: AllowedCodingRepo, branch: string): Promise<JobBranchCommits> {
   const repoPath = resolve(repo.localPath);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-  const run = (args: string[]) =>
-    execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
+  const run = async (args: string[]) =>
+    (await execFileAsync('git', ['-C', repoPath, ...args], { encoding: 'utf8', env })).stdout.trim();
   let base = repo.defaultBranch;
   try {
-    run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${repo.defaultBranch}`]);
+    await run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${repo.defaultBranch}`]);
     base = `origin/${repo.defaultBranch}`;
   } catch {
     // No origin copy of the default branch: the job started from the local one.
   }
   // B-412-T01: the branch is read once; the count and the stat run over that commit, so all describe the same head.
   // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
-  const read = run(['for-each-ref', '--format=%(objectname) %(subject)', `refs/heads/${branch}`]);
+  const read = await run(['for-each-ref', '--format=%(objectname) %(subject)', `refs/heads/${branch}`]);
   const space = read.indexOf(' ');
   const head = space < 0 ? read : read.slice(0, space);
   if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) throw new Error(`Branch ${branch} has no commit.`);
   return {
     base,
-    count: Number(run(['rev-list', '--count', `${base}..${head}`])),
+    count: Number(await run(['rev-list', '--count', `${base}..${head}`])),
     tip: space < 0 ? '' : read.slice(space + 1),
-    stat: run(['diff', ...SUBMODULES_TOO, '--stat', `${base}...${head}`]),
+    stat: await run(['diff', ...SUBMODULES_TOO, '--stat', `${base}...${head}`]),
     head,
   };
 }
 
 /**
  * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
- * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop. The job's end waits
- * for this, so all of it has one time limit.
+ * files and lines they change. Git runs as in `jobBranchCommits`. The job's end waits for this, so all of it has one time
+ * limit.
  */
 export async function jobBranchWork(
   repo: AllowedCodingRepo,
@@ -2533,26 +2534,22 @@ export function isTestOnlyStep(resources: readonly string[]): boolean {
  * step is only a test (`testOnly`). A branch with no test and no source is not refused. Git runs in the repository's
  * own checkout, as jobBranchCommits does.
  */
-export function testFirstRefusal(
+export async function testFirstRefusal(
   repo: AllowedCodingRepo,
   branch: string,
   testOnly = false,
-): { cause: 'test-first' | 'fix-missing'; reason: string } | null {
-  const { base, head } = jobBranchCommits(repo, branch);
+): Promise<{ cause: 'test-first' | 'fix-missing'; reason: string } | null> {
+  const { base, head } = await jobBranchCommits(repo, branch);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-  const run = (args: string[]) =>
-    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env,
-    }).trim();
-  const commits = run(['rev-list', '--reverse', `${base}..${head}`])
-    .split('\n')
-    .filter(Boolean);
+  const run = async (args: string[]) =>
+    (await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env })).stdout.trim();
+  const commits = (await run(['rev-list', '--reverse', `${base}..${head}`])).split('\n').filter(Boolean);
   let testSeen = false;
   let fixSeen = false;
   for (const sha of commits) {
-    const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
+    const files = (await run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]))
+      .split('\0')
+      .filter(Boolean);
     const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
     if (source && !testSeen)
       return {

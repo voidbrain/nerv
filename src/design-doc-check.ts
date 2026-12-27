@@ -1,6 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { commitOnJobTip, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 
 /**
@@ -80,17 +81,15 @@ export async function leaveOwnerCheck(
   res: CodingJobResult,
   stepId: string,
 ): Promise<string | undefined> {
-  const branch = jobBranchCommits(repo, res.branch);
+  const branch = await jobBranchCommits(repo, res.branch);
   if (branch.count < 1) return undefined;
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-  const changed = execFileSync(
+  const { stdout } = await promisify(execFile)(
     'git',
     ['-C', resolve(repo.localPath), 'diff', '--name-only', '--diff-filter=AM', '-z', `${branch.base}...${branch.head}`],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env },
-  )
-    .split('\0')
-    .filter(Boolean);
-  const docs = designDocsIn(changed);
+    { encoding: 'utf8', env },
+  );
+  const docs = designDocsIn(stdout.split('\0').filter(Boolean));
   if (!docs.length) return undefined;
   const dir = join(res.worktreePath, 'docs/work/tasks');
   const tasks: TaskRef[] = [];
