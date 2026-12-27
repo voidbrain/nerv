@@ -254,6 +254,8 @@ describe('F-238-T02 a batch card: its steps finished apart from its landing', ()
     const t = messages[language];
     return {
       review: t.rvLandReview,
+      approved: t.rvLandApproved,
+      outdated: t.rvLandOutdated,
       checks: t.rvLandChecks,
       sentBack: t.rvLandSentBack,
       failed: t.rvLandFailed,

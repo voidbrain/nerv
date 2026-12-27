@@ -20,6 +20,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { besideJobsGitEnv } from './coding-job.ts';
 import { escapeSbString } from './eva-runner.ts';
 
 const SANDBOX = '/usr/bin/sandbox-exec';
@@ -292,7 +293,7 @@ export function terminalGuard(
 
 const run = promisify(execFile);
 const git = (repo: string, ...args: string[]): Promise<string | undefined> =>
-  run('git', ['-C', repo, ...args]).then(
+  run('git', ['-C', repo, ...args], { env: besideJobsGitEnv(repo, process.env) }).then(
     (r) => r.stdout.trim(),
     () => undefined,
   );

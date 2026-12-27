@@ -1,0 +1,256 @@
+/**
+ * F-239-T02: reads what the rules for a coding job beside others compare (src/job-rules.ts): the jobs that run in the
+ * repository, their steps' areas, and the files they and the new job change or are expected to. Plain TypeScript.
+ */
+import { execFile } from 'node:child_process';
+import type { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
+import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
+import { lockHolders } from './eva-jobs.ts';
+import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
+import { stepFile } from './step-file.ts';
+import { ghLater, type GhRun } from './released-prerequisites.ts';
+
+/** What `neighboursOf` is made from: the jobs' own dependencies (src/coding-job-runner.ts). */
+export interface NeighbourDeps {
+  db: DatabaseSync;
+  allowlist: () => readonly AllowedCodingRepo[];
+  /** F-239-T02: how many jobs may run in one repository at once (absent: 1), and the files two may both change. */
+  jobsPerRepo?: () => number;
+  addOnlyFiles?: () => readonly string[];
+  /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
+  gitSettings?: (repo: string) => boolean;
+  /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
+  neighbourGh?: GhRun;
+}
+export const neighboursOf = (deps: NeighbourDeps): JobNeighbours =>
+  new JobNeighbours({
+    db: deps.db,
+    repo: (id) => deps.allowlist().find((r) => r.id === id),
+    limit: () => deps.jobsPerRepo?.() ?? 1,
+    addOnlyFiles: () => deps.addOnlyFiles?.() ?? ADD_ONLY_FILES,
+    areas: (repo, step) => {
+      const { areas } = (stepFile(repo.localPath, step) ?? {}) as { areas?: unknown };
+      return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
+    },
+    ...(deps.gitSettings ? { asks: deps.gitSettings } : {}),
+    ...(deps.neighbourGh ? { gh: deps.neighbourGh } : {}),
+  });
+
+/** A PR with more files than this is a train or a sweep: it says nothing about one step's files. */
+const MAX_PR_FILES = 100;
+/** PRs asked of GitHub in one call. */
+const PRS_A_CALL = 25;
+/** A start waits this long for the files at most, under the 5 s of the call that asks; the reading goes on behind it. */
+const READ_WAIT_MS = 2500;
+/** What was read of the running jobs' files is too old for a start after this long. */
+const FRESH_MS = 5 * 60_000;
+
+/** The job of an EVA receipt (`coding-<run>`), whose run may be a later one of the job (a change asked, a resume). */
+export function receiptJob(id: string): { job: string; step: string | null } {
+  const run = id.replace(/^coding-/, '');
+  const job = /^(.*-[0-9a-f]{8})-[clpr][0-9a-f]{4}$/.exec(run)?.[1] ?? run;
+  return { job, step: branchStep(`coding/${job}`) ?? null };
+}
+
+/** The jobs that hold a place in `repo`: running, or interrupted and not reconciled. */
+export function repoJobs(db: DatabaseSync, repo: string): { id: string; job: string; step: string | null }[] {
+  return lockHolders(db, `coding:${repo}`).map((r) => ({ id: r.id, ...receiptJob(r.id) }));
+}
+
+interface Prepared {
+  at: number;
+  areas: readonly string[];
+  /** The step's expected files; absent when it waits for another reason, or they could not be read. */
+  files?: readonly string[];
+  /** By receipt: what each running job is on. */
+  others: Map<string, { areas: readonly string[]; files?: readonly string[] | 'many' }>;
+}
+
+const run = promisify(execFile);
+
+/** Reads the areas and files that `jobWait` compares: from the default branch, GitHub and the running jobs' worktrees. */
+export class JobNeighbours {
+  private readonly prepared = new Map<string, Prepared>();
+  private readonly reading = new Map<string, Promise<void>>();
+  /** A merged PR's files never change; one that is not merged is not kept. */
+  private readonly prFiles = new Map<string, readonly string[]>();
+  private readonly deps: {
+    db: DatabaseSync;
+    repo: (id: string) => AllowedCodingRepo | undefined;
+    limit: () => number;
+    addOnlyFiles: () => readonly string[];
+    /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
+    asks?: (repo: string) => boolean;
+    /** A step's areas in the repository's own checkout, for a start nobody prepared. */
+    areas: (repo: AllowedCodingRepo, step: string) => readonly string[];
+    gh?: GhRun;
+    waitMs?: number;
+  };
+  constructor(deps: JobNeighbours['deps']) {
+    this.deps = deps;
+  }
+
+  /**
+   * Reads what a start of `step` is compared with, when a job runs beside it; before a queue's or a lane's start. Returns
+   * after `READ_WAIT_MS` at most: until it is read, `wait` with `strict` lets nothing start.
+   */
+  async prepare(repo: string, step: string): Promise<void> {
+    const key = `${repo}:${step}`;
+    const running = repoJobs(this.deps.db, repo);
+    if (!running.length || running.length >= this.deps.limit()) return void this.prepared.delete(key);
+    const reading =
+      this.reading.get(key) ??
+      this.read(repo, step, running)
+        .catch((e: unknown) => {
+          this.prepared.delete(key);
+          console.error(
+            `The files of ${key} were not read: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`,
+          );
+        })
+        .finally(() => this.reading.delete(key));
+    this.reading.set(key, reading);
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      reading,
+      new Promise<void>((done) => (timer = setTimeout(done, this.deps.waitMs ?? READ_WAIT_MS))),
+    ]);
+    clearTimeout(timer);
+  }
+
+  /**
+   * Why a job of `step` does not start now, read in the caller's transaction. `strict`: a start that must have been
+   * prepared (a queue's, a lane's); the owner's own start compares the record and the area, and files when they are known.
+   */
+  wait(repo: string, me: { job: string; step: string | null }, strict: boolean): JobWait | null {
+    if (this.deps.asks?.(repo)) return { cause: 'git-settings', repo };
+    const allowed = this.deps.repo(repo);
+    const known = me.step ? this.prepared.get(`${repo}:${me.step}`) : undefined;
+    const ready = known && Math.abs(Date.now() - known.at) < FRESH_MS ? known : undefined;
+    const areas = (step: string | null) => (step && allowed ? this.deps.areas(allowed, step) : []);
+    const running = repoJobs(this.deps.db, repo).map((r) => ({
+      ...r,
+      areas: ready?.others.get(r.id)?.areas ?? areas(r.step),
+      ...(ready?.others.get(r.id)?.files ? { files: ready.others.get(r.id)!.files! } : {}),
+    }));
+    const files = ready?.files ?? (strict ? [] : undefined);
+    return jobWait(repo, { ...me, areas: ready?.areas ?? areas(me.step), ...(files ? { files } : {}) }, running, {
+      limit: this.deps.limit(),
+      addOnlyFiles: this.deps.addOnlyFiles(),
+    });
+  }
+
+  /** Why the owner's own start does not begin; undefined where the receipt's own words name the job that holds the place. */
+  refusal(repo: string, job: string, step: string | undefined): string | null | undefined {
+    const wait = this.wait(repo, { job, step: step ?? null }, false);
+    if (!wait) return null;
+    return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
+  }
+
+  private async read(repo: string, step: string, running: ReturnType<typeof repoJobs>): Promise<void> {
+    const allowed = this.deps.repo(repo);
+    if (!allowed) return;
+    const [areas, others] = await Promise.all([
+      this.areasOf(allowed, step),
+      Promise.all(
+        running.map(async (r) => [r.id, { ...r, areas: r.step ? await this.areasOf(allowed, r.step) : [] }] as const),
+      ),
+    ]);
+    const facts: Prepared = {
+      at: Date.now(),
+      areas,
+      others: new Map(others.map(([id, r]) => [id, { areas: r.areas }])),
+    };
+    const early = jobWait(
+      repo,
+      { job: '', step, areas },
+      others.map(([, r]) => r),
+      { limit: Infinity, addOnlyFiles: [] },
+    );
+    if (!early) {
+      const [mine, ...theirs] = await Promise.all([
+        this.forecast(allowed, step),
+        ...running.map(async (r) => {
+          const expected = r.step ? await this.forecast(allowed, r.step) : [];
+          const changed = await jobChangedFiles(allowed, r.job);
+          return changed === 'many' ? changed : [...expected, ...changed];
+        }),
+      ] as const);
+      facts.files = mine;
+      running.forEach((r, i) => facts.others.set(r.id, { ...facts.others.get(r.id)!, files: theirs[i]! }));
+    }
+    facts.at = Date.now();
+    this.prepared.set(`${repo}:${step}`, facts);
+  }
+
+  private async git(repo: AllowedCodingRepo, ...args: string[]): Promise<string> {
+    const env = await repositoryGitEnvAsync(repo.localPath);
+    return (await run('git', args, { cwd: repo.localPath, encoding: 'utf8', env, maxBuffer: 16 * 1024 * 1024 })).stdout;
+  }
+
+  /** The default branch as last fetched: the owner's checkout may stand on another branch. */
+  private async ref(repo: AllowedCodingRepo): Promise<string> {
+    const remote = `refs/remotes/origin/${repo.defaultBranch}`;
+    return this.git(repo, 'rev-parse', '--verify', '--quiet', remote).then(
+      () => remote,
+      () => `refs/heads/${repo.defaultBranch}`,
+    );
+  }
+
+  private async areasOf(repo: AllowedCodingRepo, step: string): Promise<string[]> {
+    const file = `${await this.ref(repo)}:docs/work/tasks/${step}.json`;
+    const text = await this.git(repo, 'show', file).catch(() => '{}');
+    const { areas } = JSON.parse(text) as { areas?: unknown };
+    return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
+  }
+
+  /** The files that the merged PRs of the step and of its record changed; none without such a PR. */
+  private async forecast(repo: AllowedCodingRepo, step: string): Promise<string[]> {
+    const tasks = `docs/work/tasks/${recordOf(step)}-T*.json`;
+    const found = await this.git(repo, 'grep', '-hoE', '"pr": *[0-9]+', await this.ref(repo), '--', tasks).catch(
+      (e: { code?: unknown }) => {
+        if (e.code === 1) return ''; // git grep found none
+        throw e;
+      },
+    );
+    const prs = [...new Set((found.match(/\d+/g) ?? []).map(Number))];
+    const files = await this.filesOf(repo.id, prs);
+    return [...new Set(files.flat())];
+  }
+
+  private async filesOf(repo: string, prs: readonly number[]): Promise<(readonly string[])[]> {
+    const missing = prs.filter((n) => !this.prFiles.has(`${repo}#${n}`));
+    for (let i = 0; i < missing.length; i += PRS_A_CALL) {
+      const asked = missing.slice(i, i + PRS_A_CALL);
+      const fields = asked.map(
+        (n) =>
+          `p${n}: pullRequest(number: ${n}) { merged changedFiles files(first: ${MAX_PR_FILES}) { nodes { path } } }`,
+      );
+      const query = `query { repository(owner: "voidbrain", name: "${repo}") { ${fields.join(' ')} } }`;
+      // A number that is no PR is an error beside the others' answers, which gh prints and then ends with 1.
+      const text = await (this.deps.gh ?? ghLater)(['api', 'graphql', '-f', `query=${query}`]).catch(
+        (e: { stdout?: string }) => {
+          if (e.stdout?.includes('"data"')) return e.stdout;
+          throw e;
+        },
+      );
+      const answer = JSON.parse(text) as {
+        data?: {
+          repository?: Record<
+            string,
+            { merged: boolean; changedFiles: number; files: { nodes: { path: string }[] } } | null
+          > | null;
+        };
+      };
+      const found = answer.data?.repository;
+      if (!found) throw new Error(`GitHub did not answer for ${repo}`);
+      for (const n of asked) {
+        const pr = found[`p${n}`];
+        if (pr && !pr.merged) continue;
+        const says = pr && pr.changedFiles <= MAX_PR_FILES ? pr.files.nodes.map((f) => f.path) : [];
+        this.prFiles.set(`${repo}#${n}`, says);
+      }
+    }
+    return prs.map((n) => this.prFiles.get(`${repo}#${n}`) ?? []);
+  }
+}

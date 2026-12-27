@@ -118,6 +118,71 @@ The two Claude runners give the agent these rules with the system prompt (`JOB_R
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; git never goes into a repository nested in the worktree: its `status` and `diff` take `--ignore-submodules=all` and its `add` leaves those paths out, so NERV's own commit keeps the nested commit as it was. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is the registered admin folder `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`; while the job runs it stays at the start commit, B-452-T03, so git about a running job sees its commits as uncommitted files) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
 
+**Jobs beside each other (F-239-T02).** Up to `codingJobsPerRepo` jobs (default 3) run at once in one repository, each in
+its own worktree, never two of one record, area or file (docs/decisions/lane-approval.md, "Per-repository job limit").
+What they do to the shared Git folder takes turns: the fetches for new worktrees (at most two minutes each), then the new
+branches and the checks of the shared config. While jobs run beside each other the config is compared with what it was
+before the first of them began: a change is put back before the next start and at each end, and every job that ran
+meanwhile fails, since NERV cannot tell whose it was. Where the branch of a running job pulls from (`remote`, `merge`)
+counts too; other branches' keys do not.
+
+**Which config NERV's git reads for a job** (`src/shared-git-config.ts`, `withOwnGitFolder` in `src/coding-job-git-env.ts`). A check and git's own read of
+the file are two moments, so NERV's git for a job never reads the shared file while jobs run: it runs in a Git folder of
+NERV's own, `<repo>/.git/nerv-runs/git-<process>-<random>`, which has the good copy of the config and links to the rest of the
+repository's folder (objects, refs, `info`, what a filter keeps there), and goes after the call (what a killed NERV left of one goes at the next job). This holds for the fetch
+before a start, the new worktree's files, taking the job's commits, the summary of its changes, NERV's own commit and
+the list of its changed files. The owner's own Git file and what the repository's config held before the jobs work as ever, filters
+and credential helpers too. What no longer happens: a `post-checkout` or `reference-transaction` hook of the owner runs at these
+calls, git's automatic `gc` follows a start's fetch, and a job's new branch has an upstream. The list of changed files runs no filter, so a file kept by one can count as changed when it was only touched.
+The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends.
+
+**After a stop that interrupted a job (`src/git-settings.ts`).** When the config is still the one of before the job, all
+goes on; other branches' keys, another order of keys where git gives it no meaning, and three keys that run nothing and
+lead nowhere else (gh's `base` mark on a remote, `lfs.repositoryformatversion`, `maintenance.auto`) do not count. When it
+is another one, NERV cannot tell whether the job or the owner changed it. It undoes nothing and goes by neither for a
+write, and asks the owner which settings stay: those of now, or those of before. NERV's reads (what a job changed, a fetch
+for a check) go by the copy meanwhile.
+
+- **One question for each repository**, however many queues, jobs and landings meet it, also after a restart: a notice in
+  the inbox and two buttons above every page. It names the keys that differ; a value only when it is on or off, since any
+  other could hold a secret, and an address inside a key is left out. The two answers come first in the text, so no
+  channel's cut removes them. An answer counts only for the settings it was asked about.
+- **Only the owner's own sign-in answers** (`/api/git-settings`: the dashboard or a paired device), through his rules and
+  into the ledger (`git.settings`); not the admin token, a program, a model or a queue.
+- **Work waits and goes on by itself.** A start is held with its own cause, `git-settings`, before a job exists, so no
+  try is used up; lanes and landings wait too (a waiting landing starts with the answer). An approved push is refused
+  with the question and is approved again after the answer.
+- **By hand** it works too: deleting the copy keeps the settings of now, copying the one of before over the file goes back.
+  When NERV's copy is damaged the question names the file; with the plain copy beside it gone as well, only the settings
+  of now can stay. Settings that git cannot read can only go back.
+
+Chosen over going on with the config of now, which could run a program that a job left there, and over putting the old one
+back, which undid the owner's change without a word. The first version only named the two files, which stopped all of a
+repository's queues until the owner repaired it in a terminal. NERV's other processes know a stop by the process that kept
+the copy being gone; when another program has taken its number, a push still goes by the copy, and the next job asks.
+
+A folder that git or a filter made in a Git folder of NERV's own comes back to the repository (a log, a filter's store),
+also out of a leftover one: never `hooks`, `worktrees`, `modules`, `info`, `remotes` or `branches`, in any case of letters.
+
+**NERV's other git in the repository (`goodGitFolder`).** What NERV does in the checkout itself goes by the same copy, from
+the start of the first job to the end of the last one, and for reads after a stop too: the push of an approved
+commit, its `gh pr create` and `gh` reads, the commit that names the PR, taking a branch back, `git worktree add`, the
+solution order's PRs, the packages another repository uses, the Git window and the compare window. The choice is made
+where the environment is (`repositoryGitEnv`, `besideJobsGitEnv`), so how git is then started does not matter. The folder
+is one for each repository, `shared-git-config/<id>.git` in NERV's data, with the good config and the checkout's `HEAD`;
+the index, the worktrees and the hooks are the repository's, so the checkout's own pre-push guard runs as ever. The PRs are
+opened on a thread of their own, which is told where the copy is. With no job, git reads the repository's own folder.
+
+NERV's lander runs for hours in the checkout, so a job may begin while it lands. It goes by the config of when it started,
+job or not (`landerGitEnv`): only the shared folder is named, since its git also works in worktrees that it makes itself.
+A branch it deletes leaves its `branch.<name>` lines in the repository's config, where they do nothing. Outside this are
+git in folders where no job runs (NERV's install folder, a clone NERV made itself), the owner's own terminals, and `gh`
+with its repository named, which asks git nothing.
+
+**Known limit.** All this is about the repository's shared config. An agent started without a sandbox has the owner's
+rights, so it could change the owner's own Git settings (`~/.gitconfig`), or NERV's data, as well; nothing here contains
+that. Only the sandbox does.
+
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
 and the same sandbox block), with an empty `--setting-sources=` (`settingSources: []` in the SDK) so no settings file loads: neither the

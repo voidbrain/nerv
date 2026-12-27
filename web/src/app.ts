@@ -16,6 +16,7 @@ import { LiveFeed } from './live-feed.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
+import { GitSettingsLine } from './git-settings-line.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -92,10 +93,10 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet, BaseOffer, ServiceWaiting, UpdateBannerLine],
-  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03) and their Bricks parts stay out of the initial bundle.
+  imports: [RouterOutlet, BaseOffer, GitSettingsLine, ServiceWaiting, UpdateBannerLine],
+  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03), the question about Git settings (F-239-T02) and their Bricks parts stay out of the initial bundle.
   template:
-    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
+    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting /><nerv-git-settings />}<router-outlet />',
 })
 export class App {
   constructor() {

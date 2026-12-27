@@ -2,9 +2,8 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
-import type { DatabaseUse } from './database-ledger.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
+import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
@@ -120,6 +119,7 @@ import {
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
 import type { InboxAnswerResult } from './inbox-surfaces.ts';
+import { DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import {
   listQuickCommands,
@@ -196,7 +196,8 @@ import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
+import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
@@ -878,17 +879,8 @@ export class Runtime implements StoreApi {
   async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
     await this.nervous.call('terminal.unknown', { ...info });
   }
-  /** F-174-T18: one look at a database, for the ledger (src/database-ledger.ts). */
-  recordDatabaseUse(use: DatabaseUse): Promise<string> {
-    return this.nervous.call('database.used', { ...use }) as Promise<string>;
-  }
-  /** F-174-T16: what the Git window does, through the gate before and written down after. */
-  recordGitStart(use: GitUse): Promise<GitUseStarted> {
-    return this.nervous.call('git.start', { ...use }) as Promise<GitUseStarted>;
-  }
-  async recordGitEnd(use: GitUseEnd): Promise<void> {
-    await this.nervous.call('git.end', { ...use });
-  }
+  /** F-239-T02: the questions about repositories' Git settings; the process that runs the jobs holds them. */
+  readonly gitSettings: GitSettingsApi = gitSettingsOver((method, params) => this.nervous.call(method, params));
   /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
   openTerminals(): Promise<OpenTerminalRecord[]> {
     return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;
@@ -1233,22 +1225,19 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
-  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
-  private ownLandings(): OwnLanding[] {
-    if (this.database === ':memory:') return [];
+  /** The serving process's own connection for the Landing zone's reads; null for a store in memory. */
+  private landingDb(): DatabaseSync | null {
+    if (this.database === ':memory:') return null;
     this.orderDrafts();
-    try {
-      return this.healthDb!.prepare(
-        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
-      ).all() as unknown as OwnLanding[];
-    } catch {
-      return [];
-    }
+    return this.healthDb!;
   }
+  /** F-241-T03: the review class kept when NERV opened a PR; undefined for another. */
+  prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
-    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
+    const own = () => readOwnLandings(this.landingDb());
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
     return this.landingTrains.read(
       {
         allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
@@ -2394,6 +2383,7 @@ export class Runtime implements StoreApi {
         : {}),
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
+      jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message, level) => this.notice(message, { level }),

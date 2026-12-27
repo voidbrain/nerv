@@ -21,7 +21,6 @@ const node = (id: string, repo: string): WorkGraphNode =>
 const next = (open: number, drafts: number) =>
   nextInQueue(1, [node('A1', 'alpha')], {
     batches: new Map([[1, ['alpha:A1']]]),
-    running: new Map(),
     openPrs: new Map([['alpha', { open, drafts }]]),
     prLimit: 20,
   });

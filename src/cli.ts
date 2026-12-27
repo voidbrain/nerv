@@ -137,6 +137,7 @@ import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
+import { ownerRecords } from './owner-records.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -152,6 +153,9 @@ import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import { OLLAMA_URL } from './model-setup.ts';
 import { setupAtInit } from './model-setup-store.ts';
+
+/** The CLI runs no agent by itself: the job ends saying so. */
+const noRunner = (testSummary: string) => async () => ({ testPassed: false, testSummary, tokens: 0, costUsd: 0 });
 const [command, ...args] = process.argv.slice(2);
 /** --base NERV-02 --name "Tabgha" (both, or neither). */
 function baseFlags(list: string[]): Base | undefined {
@@ -885,6 +889,7 @@ try {
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
+          const records = ownerRecords(runtime.nervous);
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
@@ -900,7 +905,7 @@ try {
           terminals = new Terminals({
             folders,
             finished: () => finished.now(),
-            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
+            find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
@@ -952,16 +957,11 @@ try {
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
             files: fileRoots,
+            fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
-            databases: {
-              roots: () => ({ ...fileRoots(), data: home }),
-              record: (use) => runtime.recordDatabaseUse(use),
-            },
+            databases: { roots: () => ({ ...fileRoots(), data: home }), record: records.database },
             // F-174-T16: git in the projects and their worktrees; never in an install.
-            git: {
-              folders: gitPlaces,
-              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
-            },
+            git: { folders: gitPlaces, record: records.git },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).
@@ -1518,12 +1518,8 @@ try {
                 maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
-            : async () => ({
-                testPassed: false,
-                testSummary: 'No live coding-agent runner bound in CLI (use --agent).',
-                tokens: 0,
-                costUsd: 0,
-              }),
+            : noRunner('No live coding-agent runner bound in CLI (use --agent).'),
+          { dataDir: home },
         );
         console.log(JSON.stringify(res, null, 2));
         break;
@@ -1536,12 +1532,8 @@ try {
         const res = await runHarnessJobInWorktree(
           { repoId: args[0], jobId: args[1], templateRepo: args[2], templateTag: args[3] },
           allowlist,
-          async () => ({
-            testPassed: false,
-            testSummary: 'No live coding-agent runner bound in CLI.',
-            tokens: 0,
-            costUsd: 0,
-          }),
+          noRunner('No live coding-agent runner bound in CLI.'),
+          { dataDir: home },
         );
         const proposal = buildHarnessPushProposal(res, { baseBranch: 'main' });
         console.log(JSON.stringify({ result: res, proposal }, null, 2));

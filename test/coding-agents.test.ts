@@ -350,6 +350,8 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.deepEqual(out, {
         testPassed: true,
         testSummary: 'ok',
+        // B-467-T06 (requirement changed: the whole last message is kept, for the PR's text).
+        report: 'ok',
         tokens: 7,
         costUsd: 0.1,
         usage: [
@@ -970,7 +972,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
         timeoutMs: 40000,
         env: { PATH: process.env.PATH ?? '', HOME: home, NERV_SECRET: 'no' },
       })(work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 530, costUsd: 0 });
+      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', report: 'Done', tokens: 530, costUsd: 0 });
       const rec = JSON.parse(readFileSync(join(work, 'env.json'), 'utf8')) as {
         argv: string[];
         env: Record<string, string>;

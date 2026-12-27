@@ -1,3 +1,4 @@
+import type { FileSaved } from './files-view.ts';
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
 import type { StepTokens } from './run-trace.ts';
@@ -165,6 +166,8 @@ export interface EventPayloads {
   'db.query': DatabaseLook;
   /** F-174-T82: `rows` are the rows changed. */
   'db.write': DatabaseLook;
+  /** F-174-T15: a file was saved in the Coding page's file window; `ok` is false when NERV does not know that it was. */
+  'file.save': FileSaved;
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -175,6 +178,8 @@ export interface EventPayloads {
   'sortie.failed': { reason?: string };
 }
 export type EventKind = keyof EventPayloads;
+/** What the owner does by hand on the Coding page, noted with no action of its own. */
+export type OwnerUseKind = 'db.connect' | 'db.query' | 'db.write' | 'file.save';
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
@@ -224,6 +229,7 @@ export const EVENT_KINDS = [
   'db.connect',
   'db.query',
   'db.write',
+  'file.save',
   'sortie.done',
   'sortie.retried',
   'owner.press',

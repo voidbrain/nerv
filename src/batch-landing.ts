@@ -13,9 +13,12 @@ export interface BatchLanding {
   merged: number;
   /** Checks passed, waiting for a review or the lander (green, or from a fork). */
   review: number;
+  /** F-241-T03: of those with their checks passed, approved on its head, or reviewed before its head moved. */
+  approved: number;
+  outdated: number;
   /** Checks still running: the PRs, and their checks passed of all, summed. */
   checks: { count: number; passed: number; total: number };
-  /** A draft: a review sent it back (owner rule). */
+  /** A draft (owner rule), or one whose review asks for changes. */
   sentBack: number;
   failed: number;
   conflict: number;
@@ -38,6 +41,8 @@ export function batchLanding(
     finished: true,
     merged: 0,
     review: 0,
+    approved: 0,
+    outdated: 0,
     checks: { count: 0, passed: 0, total: 0 },
     sentBack: 0,
     failed: 0,
@@ -55,6 +60,8 @@ export function batchLanding(
     if (p.train && (!l.train || p.train > l.train.number)) l.train = { repo: p.repo, number: p.train };
     const status = p.status;
     if (status === 'merged') l.merged++;
+    else if (p.sentBack && status !== 'closed') l.sentBack++;
+    else if (status === 'green' && (p.reviewed === 'approved' || p.reviewed === 'outdated')) l[p.reviewed]++;
     else if (status === 'green' || status === 'fork') l.review++;
     else if (status === 'pending') {
       l.checks.count++;
@@ -73,6 +80,8 @@ export function batchLanding(
  */
 export interface LandingWords {
   review: string;
+  approved: string;
+  outdated: string;
   checks: string;
   sentBack: string;
   failed: string;
@@ -86,12 +95,14 @@ export interface LandingWords {
 export function landingParts(l: BatchLanding, words: LandingWords): string[] {
   const counts: [keyof LandingWords, number][] = [
     ['review', l.review],
+    ['outdated', l.outdated],
     ['checks', l.checks.count],
     ['sentBack', l.sentBack],
     ['failed', l.failed],
     ['conflict', l.conflict],
     ['behind', l.behind],
     ['closed', l.closed],
+    ['approved', l.approved],
     ['merged', l.merged],
   ];
   return counts

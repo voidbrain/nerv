@@ -299,7 +299,9 @@ test('no path leaves its place, and nothing else is a path', async (t) => {
 test('a text comes with its secrets hidden; what is no text or too long says so', async (t) => {
   const m = mac(t);
   const read = (path: string) => readShownFile(m.roots, { place: 'project:relay', path });
-  assert.deepEqual(await read('src/due.ts'), { name: 'due.ts', text: 'export const due = 1;\n', hidden: false });
+  const { version, ...due } = (await read('src/due.ts')) as { version?: string };
+  assert.deepEqual(due, { name: 'due.ts', text: 'export const due = 1;\n', hidden: false });
+  assert.match(version!, /^[0-9a-f]{64}$/, 'it can be edited (F-174-T15)');
   const key = 'sk-ant-api03-' + 'a1B2'.repeat(12);
   m.put('home/code/relay/keys.ts', `const key = '${key}';\n`);
   const r = await read('keys.ts');

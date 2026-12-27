@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { axeRun, textContrast } from './fixtures/axe.mjs';
+import { testChrome } from '../tools/test-chrome.mjs';
 const require = createRequire(import.meta.url);
 /** axe found nothing: no violation and no colour contrast it could not decide (B-154). */
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -22,11 +23,7 @@ const MAGI_SEATS = { '.mseat': 'measured by textContrast against the seat polygo
  * floor a dark-mode CRT row still fails.
  */
 const CRT_DARK_ROWS = { floor: 3 };
-const chrome =
-  process.env.CHROME_BIN ||
-  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(
-    existsSync,
-  );
+const chrome = testChrome();
 
 test(
   'F-002/F-010: Home signs in, and the old dashboard is bilingual, responsive and accessible',

@@ -32,8 +32,8 @@ import {
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
-import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
-import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
+import { recordOwnerUse } from './owner-records.ts';
+import { gitCall } from './git-calls.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -283,7 +283,7 @@ process.on('message', (value: unknown) => {
         return true;
       case 'lanes.next':
         // F-223-T06: the lane starter's next starts (expired lanes stop here).
-        return store.laneStarts();
+        return store.prepareLaneStarts().then(() => store.laneStarts());
       case 'lanes.propose':
         // F-223-T05: a pending lane; its card is proposed by the coordinator through the gate.
         return store
@@ -311,7 +311,7 @@ process.on('message', (value: unknown) => {
       case 'coding.runInfo':
         return store.codingRunInfo(params.jobId as string) ?? null;
       case 'queue.startStep':
-        return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+        return store.queueStartPrepared(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
@@ -776,12 +776,13 @@ process.on('message', (value: unknown) => {
         recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
         return {};
       case 'database.used':
-        return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
+      case 'file.saved':
+        return recordOwnerUse(store.ledger, method, params);
       case 'git.start':
-        return recordGitStart(store.ledger, params as unknown as GitUse);
       case 'git.end':
-        recordGitEnd(store.ledger, params as unknown as GitUseEnd);
-        return {};
+      case 'gitSettings.open':
+      case 'gitSettings.answer':
+        return gitCall(store, method, params);
       case 'terminal.openList':
         return listOpenTerminals(store.db);
       case 'terminal.openSave':

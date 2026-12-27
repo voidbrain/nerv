@@ -138,34 +138,26 @@ test('F-164-T12: the next step of a queue is the first of its batch that can sta
     [1, ['alpha:A', 'alpha:B', 'alpha:C']],
     [2, ['alpha:X']],
   ]);
-  const next = nextInQueue(1, nodes, { batches, running: new Map() });
+  const next = nextInQueue(1, nodes, { batches });
   // A is done; B waits on X, open in queue 2, so queue 1 takes C.
   assert.equal(next.step, 'alpha:C');
   assert.deepEqual(next.waiting, [{ step: 'alpha:B', on: 'alpha:X', queue: 2 }]);
   // A finished batch has nothing next.
-  assert.deepEqual(
-    nextInQueue(1, [node('A', { state: 'done' })], { batches: new Map([[1, ['alpha:A']]]), running: new Map() }),
-    {
-      step: null,
-      waiting: [],
-      done: true,
-      skipped: [],
-    },
-  );
+  assert.deepEqual(nextInQueue(1, [node('A', { state: 'done' })], { batches: new Map([[1, ['alpha:A']]]) }), {
+    step: null,
+    waiting: [],
+    done: true,
+    skipped: [],
+  });
 });
 
-test('F-164-T12: never two jobs in one repository, except docs-only steps', () => {
-  const nodes = [
-    node('C1', { placement: 1, repo: 'beta', category: 'code' }),
-    node('D1', { placement: 2, repo: 'beta', category: 'docs' }),
-    node('G1', { placement: 3, repo: 'gamma' }),
-  ];
-  const batches = new Map([[2, ['beta:C1', 'beta:D1', 'gamma:G1']]]);
-  // beta runs a code step in queue 1: queue 2 skips beta's code step, and a docs step may share only with docs.
-  const busyCode = new Map([['beta', { queue: 1, step: 'beta:Z', docsOnly: false }]]);
-  assert.equal(nextInQueue(2, nodes, { batches, running: busyCode }).step, 'gamma:G1');
-  const busyDocs = new Map([['beta', { queue: 1, step: 'beta:Z', docsOnly: true }]]);
-  assert.equal(nextInQueue(2, nodes, { batches, running: busyDocs }).step, 'beta:D1');
+test('F-239-T02: a step that the jobs of its repository hold back is passed over, with the reason', () => {
+  const nodes = [node('C1', { placement: 1, repo: 'beta' }), node('G1', { placement: 2, repo: 'gamma' })];
+  const batches = new Map([[2, ['beta:C1', 'gamma:G1']]]);
+  const wait = { cause: 'same-record' as const, repo: 'beta', on: 'beta:C0' };
+  const next = nextInQueue(2, nodes, { batches, held: (n) => (n.repo === 'beta' ? wait : null) });
+  assert.equal(next.step, 'gamma:G1');
+  assert.deepEqual(next.skipped, [{ step: 'beta:C1', kind: 'job', wait }]);
 });
 
 test('F-164-T12: a parked step leaves its batch and blocks what depends on it', () => {
@@ -175,7 +167,7 @@ test('F-164-T12: a parked step leaves its batch and blocks what depends on it', 
     node('R', { placement: 3 }),
   ];
   const batches = new Map([[1, ['alpha:P', 'alpha:Q', 'alpha:R']]]);
-  const next = nextInQueue(1, nodes, { batches, running: new Map(), parked: new Set(['alpha:P']) });
+  const next = nextInQueue(1, nodes, { batches, parked: new Set(['alpha:P']) });
   assert.equal(next.step, 'alpha:R');
   assert.deepEqual(next.waiting, [{ step: 'alpha:Q', on: 'alpha:P', queue: 'parked' }]);
 });
@@ -187,10 +179,10 @@ test('B-294: a merged (Implemented) step, or one with 0 h left, is never next; t
     node('WORK', { placement: 3 }),
   ];
   const batches = new Map([[1, ['alpha:MERGED', 'alpha:ZERO', 'alpha:WORK']]]);
-  assert.equal(nextInQueue(1, nodes, { batches, running: new Map() }).step, 'alpha:WORK');
+  assert.equal(nextInQueue(1, nodes, { batches }).step, 'alpha:WORK');
   // With only steps waiting for verification left, the queue has nothing to run.
   const verifying = new Map([[1, ['alpha:MERGED', 'alpha:ZERO']]]);
-  assert.equal(nextInQueue(1, nodes, { batches: verifying, running: new Map() }).step, null);
+  assert.equal(nextInQueue(1, nodes, { batches: verifying }).step, null);
   assert.equal(awaitsVerification(nodes[0]!), true);
   assert.equal(awaitsVerification(nodes[1]!), true);
   assert.equal(awaitsVerification(nodes[2]!), false);
@@ -208,7 +200,7 @@ test('F-164-T63: a generated queue takes the next ready steps in order from repo
     node('B2', { repo: 'beta', placement: 8, remainingHours: 3 }),
     node('B3', { repo: 'beta', placement: 9, remainingHours: 3 }),
   ];
-  const g = generateQueue(nodes, { queues: [['alpha:Q1', 'alpha:A2']], parked: ['beta:PARK'] });
+  const g = generateQueue(nodes, { queues: [['alpha:Q1', 'alpha:A2']], parked: ['beta:PARK'], jobsPerRepo: 1 });
   assert.equal(g.queue, 2);
   assert.deepEqual(ids(g.steps), ['B1', 'B2', 'B3']);
   assert.equal(g.target, 8);
@@ -232,7 +224,7 @@ test('F-164-T63: a step in a busy repository or waiting on another queue is skip
     node('B4', { repo: 'beta', placement: 7, state: 'locked', dependsOn: ['beta:NOPE'], remainingHours: 2 }),
     node('NOPE', { repo: 'beta', placement: 8, state: 'blocked' }),
   ];
-  const g = generateQueue(nodes, { queues: [['alpha:Q1'], ['gamma:G1']] });
+  const g = generateQueue(nodes, { queues: [['alpha:Q1'], ['gamma:G1']], jobsPerRepo: 1 });
   assert.equal(g.queue, 3);
   assert.equal(g.target, 8);
   assert.deepEqual(ids(g.steps), ['DOC', 'B2', 'B3']);
@@ -243,6 +235,12 @@ test('F-164-T63: a step in a busy repository or waiting on another queue is skip
     { step: 'beta:B2', kind: 'taken', why: 'otherRepo' },
     { step: 'beta:B3', kind: 'taken', why: 'otherRepo' },
   ]);
+});
+
+test('F-239-T02: a generated queue takes steps of a repository until as many queues hold it as may run there', () => {
+  const nodes = [node('Q1', { placement: 1 }), node('Q2', { placement: 2 }), node('Q3', { placement: 3 })];
+  assert.deepEqual(ids(generateQueue(nodes, { queues: [['alpha:Q1'], ['alpha:Q2']] }).steps), ['Q3']);
+  assert.deepEqual(generateQueue(nodes, { queues: [['alpha:Q1'], ['alpha:Q2'], ['alpha:Q3']] }).steps, []);
 });
 
 test('F-164-T63: with no queue yet, the generated one takes the next ten ready steps', () => {
@@ -262,7 +260,7 @@ test('B-449-T01: a step waiting on a prerequisite implemented but not verified, 
     node('T34', { placement: 1, status: 'implemented', remainingHours: 0 }),
     node('T35', { placement: 2, dependsOn: ['alpha:T34'] }),
   ];
-  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:T35']]]), running: new Map() });
+  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:T35']]]) });
   assert.deepEqual(next, {
     step: null,
     waiting: [{ step: 'alpha:T35', on: 'alpha:T34', queue: 'verification' }],

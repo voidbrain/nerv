@@ -26,6 +26,17 @@ import { repoMark } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 
+/** B-629: the project picked in the Backlog view, remembered on this device. */
+const PROJECT_KEY = 'nerv.workshop.backlogProject';
+
+function readProject(): string {
+  try {
+    return localStorage.getItem(PROJECT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * F-200-T01: the Workshop's Backlog view. Pick a project and read its records in the solution order (their first placed
  * step), then by priority: each a disclosure whose line gives its ID, title, kind, priority, status, area, steps done,
@@ -46,7 +57,7 @@ import { Language } from './language.ts';
           selectId="bl-project"
           [options]="projects()"
           [value]="project()"
-          (valueChange)="pick.set($event)"
+          (valueChange)="pickProject($event)"
         />
       </div>
       <p class="bl-what">{{ all() ? t().blWhatAll : t().blWhat }}</p>
@@ -164,7 +175,7 @@ export class BacklogView {
   protected readonly t = this.language.t;
   private readonly store = inject(ForecastStore);
   private readonly now = Date.now();
-  protected readonly pick = signal('');
+  private readonly pick = signal(readProject());
   protected readonly projects = computed((): SelectOption[] => {
     const g = this.graph();
     const ids = [...new Set(g.records.map((r) => r.repo))];
@@ -220,6 +231,15 @@ export class BacklogView {
     update();
     media.addEventListener('change', update);
     inject(DestroyRef).onDestroy(() => media.removeEventListener('change', update));
+  }
+
+  protected pickProject(value: string): void {
+    this.pick.set(value);
+    try {
+      localStorage.setItem(PROJECT_KEY, value);
+    } catch {
+      // storage unavailable: the pick still works for this visit
+    }
   }
 
   protected record(id: string): BacklogRow | undefined {

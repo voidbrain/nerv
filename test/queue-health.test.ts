@@ -64,6 +64,16 @@ test('a rate limit is rate-limit; a timeout is timeout; anything else is a crash
   assert.equal(classifyRunFailure('claude', 'claude exit 137: segmentation fault').cause, 'crash');
 });
 
+test('F-239-T02: a job that met the Git settings question is no crash: it starts again after the answer, however often', () => {
+  for (const attempt of [1, 2, 5])
+    assert.deepEqual(afterRunFailure({ cause: 'git-settings', resetAt: null }, attempt, '', NOW), {
+      do: 'retry',
+      freshSession: true,
+    });
+  // What an agent prints never makes it that.
+  assert.equal(classifyRunFailure('claude', 'Keep the settings of now, git-settings').cause, 'crash');
+});
+
 test('cannot start: the queue is stuck, the step goes back to Ready and the owner gets one message', () => {
   for (const cause of ['runner-missing', 'signed-out', 'bad-config'] as const) {
     assert.deepEqual(afterRunFailure({ cause, resetAt: null }, 1, '', NOW), {

@@ -3,13 +3,8 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
-import {
-  CodingAgentError,
-  gitCommandEnv,
-  NO_CODING_ON_WINDOWS,
-  toolDirs,
-  type CodingJobAgentRunner,
-} from './coding-job.ts';
+import { CodingAgentError, NO_CODING_ON_WINDOWS, type CodingJobAgentRunner } from './coding-job.ts';
+import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   jobSystemRules,
@@ -577,7 +572,8 @@ export function createClaudeSdkRunner(
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
-      return { testPassed: !result.is_error, testSummary: tail(hide(split.final(text))), tokens, costUsd };
+      const report = hide(split.final(text));
+      return { testPassed: !result.is_error, testSummary: tail(report), report, tokens, costUsd };
     } catch (err) {
       // B-383: what the proxy counted travels with the failure, so the job's detail shows it.
       const { note, ...spend } = await endWithoutResult();

@@ -500,6 +500,34 @@ describe('F-181-T31 the past batches for the River', () => {
       store.close();
     }
   });
+
+  it('F-239-T02: says how many coding jobs the owner lets run in one repository, for a new queue', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-batches-'));
+    const store = new Store(':memory:', undefined, { home });
+    const token = 'p'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const said = async (config: object) => {
+      const all = { port: 4317, language: 'en', timeZone: 'Europe/Rome', ...config };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(all));
+      const r = await fetch(origin + '/api/live-index/queue-batches', {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      return ((await r.json()) as { jobsPerRepo?: number }).jobsPerRepo;
+    };
+    try {
+      assert.equal(await said({ codingJobsPerRepo: 2 }), 2);
+      assert.equal(await said({}), undefined);
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('F-185-T19 the steps skipped twice', () => {

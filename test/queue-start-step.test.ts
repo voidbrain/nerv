@@ -150,7 +150,8 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     approve();
     const jobs = new EvaJobs(store.db);
     jobs.begin({ id: 'coding-other-job', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
-    assert.deepEqual(start(A1), { state: 'held' });
+    // F-239-T02: nothing read which files that job changes, so nothing starts beside it.
+    assert.deepEqual(start(A1), { state: 'held', wait: { cause: 'repo-held', repo: 'alpha', unread: true } });
     assert.deepEqual(q.grants.jobs(1, 1), []);
     assert.equal(q.grants.get(1, 1)!.state, 'approved');
     jobs.finish('coding-other-job', 'completed');
@@ -168,7 +169,7 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
       jobs.begin({ id: 'coding-second', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
       return { jobId: 'never' };
     });
-    assert.deepEqual(out, { state: 'held' });
+    assert.deepEqual(out, { state: 'held', wait: { cause: 'repo-held', repo: 'alpha', running: 1, limit: 1 } });
     assert.deepEqual(q.grants.jobs(1, 1), []);
   });
 

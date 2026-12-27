@@ -362,6 +362,7 @@
         "test/home-pair-code.browser.mjs",
         "test/home-page.browser.mjs",
         "test/base-offer.browser.mjs",
+        "test/git-settings.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
@@ -383,6 +384,7 @@
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-carried-card.browser.mjs",
         "test/database-window.browser.mjs",
+        "test/file-editor.browser.mjs",
         "test/open-database.browser.mjs",
         "test/database-writes.browser.mjs",
         "test/window-start.browser.mjs"
@@ -392,7 +394,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 17
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-i",
@@ -526,6 +528,7 @@
     {
       "id": "browser-workshop-o",
       "files": [
+        "test/workshop-river-owner-kind.browser.mjs",
         "test/workshop-river-steady.browser.mjs",
         "test/workshop-river-four-queues.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
@@ -538,7 +541,7 @@
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "browser-workshop-v",

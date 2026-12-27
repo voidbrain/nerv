@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-629",
+  "kind": "bug",
+  "title": "The Backlog view forgets the picked project and always opens on the first one",
+  "priority": "P3",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

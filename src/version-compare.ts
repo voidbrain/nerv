@@ -14,7 +14,7 @@ import {
   withGitConfig,
   type AllowedCodingRepo,
 } from './coding-job.ts';
-import { closedByName } from './files.ts';
+import { closedByName } from './file-names.ts';
 import { MAX_TEXT, readFileTexts, turnedTo, type ChangedFile, type FileText, type RunGit } from './file-texts.ts';
 
 /**
