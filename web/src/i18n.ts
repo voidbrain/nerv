@@ -1,4 +1,5 @@
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
+import { OWN_WINDOW_WORDS } from './own-window-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 
 export const messages = {
@@ -526,6 +527,7 @@ export const messages = {
     fwLarge: 'Questo file è troppo grande per mostrarlo qui (oltre 256 KB).',
     fwBinary: 'Questo file non è un testo.',
     ...FILE_WINDOW_WORDS.it,
+    ...OWN_WINDOW_WORDS.it,
     fwHere: 'Apri un terminale qui',
     fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
@@ -2851,6 +2853,7 @@ export const messages = {
     fwLarge: 'This file is too large to show here (over 256 KB).',
     fwBinary: 'This file is no text.',
     ...FILE_WINDOW_WORDS.en,
+    ...OWN_WINDOW_WORDS.en,
     fwHere: 'Open a terminal here',
     fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',
