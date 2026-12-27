@@ -2,6 +2,7 @@
  * F-216-T03: a coding job as its panel says it, pure parts: each stored action as a row of 🧱 Bricks' action timeline,
  * what a row opens to, and the header's lines, in both languages. No framework, no I/O.
  */
+import type { CodingRunResult } from './coding-job-history.ts';
 import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import type { JobAction, JobActionsRead } from './job-events.ts';
@@ -176,6 +177,31 @@ export const usedWords = (run: CodingJobSummary, count: string, language: DateLa
 /** F-250-T01: how the chat with Misato names a job: its step, or the job itself. */
 export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
   job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
+
+/**
+ * F-216-T17: the one short state of a job: what the history says it came to, else what its state says. A result that
+ * still says running for an ended job is out of date. The list and the page of a job take the same words (`resultOf`).
+ */
+export function jobResultOf(job: Pick<CodingJobSummary, 'state' | 'result'>): CodingRunResult {
+  if (job.result && (job.result !== 'running' || job.state === 'running')) return job.result;
+  const byState: Partial<Record<CodingJobSummary['state'], CodingRunResult>> = {
+    running: 'running',
+    completed: 'finished',
+    cancelled: 'stopped',
+  };
+  return byState[job.state] ?? 'failed';
+}
+
+const REVIEWS = {
+  en: { COMMENTED: 'comment', APPROVED: 'approved', CHANGES_REQUESTED: 'asks for changes' },
+  it: { COMMENTED: 'commento', APPROVED: 'approvata', CHANGES_REQUESTED: 'chiede modifiche' },
+} as const;
+
+/** F-216-T17: a review's state in words, not GitHub's; another state is lowercased with its underscores gone. */
+export function reviewWord(state: string, language: DateLanguage): string {
+  const words: Record<string, string> = REVIEWS[language];
+  return words[state] ?? state.toLowerCase().replaceAll('_', ' ');
+}
 
 /** B-614: a job runs, or waits for its usage limit to go on by itself: the owner can stop either. */
 export const canStop = (job: CodingJobSummary): boolean => (job.state === 'running' || !!job.goesOn) && !job.external;

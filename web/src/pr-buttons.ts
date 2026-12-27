@@ -76,7 +76,7 @@ export class PrButtons {
   protected readonly said = computed(() => {
     const t = this.t();
     const v = this.view();
-    if (v?.state === 'failed') return t.prUnavailable.replace('{reason}', v.reason);
+    if (v?.state === 'failed') return t.prUnavailable;
     const w = prWord(this.state(), this.trains(), this.acted());
     if (!w) return '';
     switch (w.kind) {
