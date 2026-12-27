@@ -942,7 +942,7 @@ export class Runtime implements StoreApi {
   }
   /** F-250-T03: a page of what was said with her, before `before`. */
   chatOlder(conversation: string, before?: number) {
-    return olderMessages(this.nervous, conversation, before);
+    return olderMessages(this, conversation, before);
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
