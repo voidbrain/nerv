@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
@@ -132,6 +133,7 @@ import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
+import { filesApart } from './files.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -326,8 +328,13 @@ try {
       .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
     const host = flag('--host') ?? own;
     // Every word is checked: a mistyped --read-only must not make a panel that may do more.
-    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
-      throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
+    const more = (['queues', 'resume'] as const).filter((s) => args.includes(`--${s}`));
+    if (
+      !name ||
+      !/^--panel\n[^-\n].*(\n--(read-only|queues|resume)|\n--host\n[^-\n].*)*$/.test(args.join('\n')) ||
+      (args.includes('--read-only') && more.length)
+    )
+      throw new Error('Usage: pair --panel NAME [--read-only | --queues --resume] [--host ADDRESS]');
     if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
       throw new Error("Give this computer's address on the home network: --host ADDRESS.");
     const config = readConfig(home);
@@ -339,7 +346,7 @@ try {
       readToken(home),
       '/api/pairing/panel-tickets',
       'POST',
-      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask'] },
+      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask', ...more] },
     )) as { ticket: string; port: number; fingerprint: string };
     console.log(
       'Private invitation (expires in 2 minutes; paste only into the panel):\n' +
@@ -878,8 +885,16 @@ try {
           const repos = () => readConfig(home).codingRepos ?? [];
           const installs = [installFolder(homedir()), runningCheckout()];
           const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
+          const folders = () => terminalFolders({ home: homedir(), repos: repos(), installs });
+          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+          const fileRoots = () => ({
+            home: homedir(),
+            projects: folders().filter((f) => f.id !== 'home' && !f.id.startsWith('install/')),
+            denied: [home, installFolder(homedir())],
+          });
           terminals = new Terminals({
-            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
+            folders,
+            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
@@ -905,14 +920,6 @@ try {
             installed: terminalPackageInstalled,
             ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
           });
-          // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
-          const fileRoots = () => ({
-            home: homedir(),
-            projects: terminalFolders({ home: homedir(), repos: repos(), installs }).filter(
-              (f) => f.id !== 'home' && !f.id.startsWith('install/'),
-            ),
-            denied: [home, installFolder(homedir())],
-          });
           server = makeServer(runtime, () => readToken(home), {
             terminals,
             hostNames,
@@ -937,6 +944,11 @@ try {
             databases: {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),
+            },
+            // F-174-T16: git in the projects and their worktrees; never in an install.
+            git: {
+              folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
+              record: { start: (use) => runtime.recordGitStart(use), end: (use) => runtime.recordGitEnd(use) },
             },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
@@ -984,6 +996,8 @@ try {
               settings: live,
               home,
               onAttack: (detail) => attackAlert('panel-key', detail),
+              onControl: (detail) => console.log(`Panel ${detail}.`),
+              onResume: (message) => void runtime.notice(message, { level: 'info' }).catch(() => {}),
               // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
               printer: async () => {
                 const slicer = live().prints?.slicer;

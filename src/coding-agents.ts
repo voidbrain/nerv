@@ -435,8 +435,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
     const content = message?.type === 'assistant' ? message.message?.content : undefined;
     if (Array.isArray(content))
       for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
-        if (block?.type === 'text' && typeof block.text === 'string' && block.text)
-          onOutput?.(`${split.next(block.text)}\n`);
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text) {
+          // Read with or without a listener: the end result repeats the last message (F-216-T22).
+          const shown = split.next(block.text);
+          onOutput?.(`${shown}\n`);
+        }
   };
   const hold = (part: string) => {
     length += part.length;
@@ -463,9 +466,11 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
       other: string;
       cut: string;
       reported: ReadonlyMap<string, { usage: Record<string, unknown>; tokens: number }>;
+      /** F-216-T22: the result's text as the last message showed it. */
+      final: (text: string) => string;
     } {
       lineEnd();
-      return { result, other, cut, reported };
+      return { result, other, cut, reported, final: (text: string) => split.final(text) };
     },
   };
 }
@@ -611,9 +616,9 @@ export function createAgentRunner(
             deadline,
           };
     /** Ends the loan of the job's own Git folder, and says why when it cannot; `take` false takes no commit from it. */
-    const giveBack = (take: boolean): Error | undefined => {
+    const giveBack = async (take: boolean): Promise<Error | undefined> => {
       try {
-        lent?.giveBack(take);
+        await lent?.giveBack(take);
         return undefined;
       } catch (e) {
         return new Error(
@@ -630,7 +635,7 @@ export function createAgentRunner(
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const more = [await leftRunning(), giveBack(false)?.message].filter(Boolean);
+        const more = [await leftRunning(), (await giveBack(false))?.message].filter(Boolean);
         if (more.length && e instanceof CodingAgentError)
           throw new CodingAgentError([e.message, ...more].join('; '), e.spend, e.answer, e.incomplete);
         throw e;
@@ -730,10 +735,10 @@ export function createAgentRunner(
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
             : new Error(`setup: ${kind} could not start: ${err.message}`);
-        const settle = () => reject(done() ?? failed);
+        const settle = async () => reject((await done()) ?? failed);
         // The self-check ran agy: the note stays when that left something.
         if (note) void leftRunning().finally(settle);
-        else settle();
+        else void settle();
       });
       /** F-268-T05, B-591-T02: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
       const atLimit = (before: ReturnType<typeof reportedBeforeStop>): CodingJobAgentOutput => ({
@@ -766,8 +771,9 @@ export function createAgentRunner(
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (
         code: number | null,
-        read: { result: string; other: string; cut: string } | undefined,
+        read: { result: string; other: string; cut: string; final: (text: string) => string } | undefined,
       ): CodingJobAgentOutput => {
+        const shown = (text: string) => kept(read ? read.final(text) : text);
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
@@ -784,7 +790,7 @@ export function createAgentRunner(
             if (r.limitResetAt !== undefined && r.sessionId)
               return {
                 testPassed: false,
-                testSummary: kept(r.text),
+                testSummary: shown(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.costUsd === null ? { costUnknown: true as const } : {}),
@@ -820,7 +826,7 @@ export function createAgentRunner(
           const result = parseAgentOutput(kind, stdout);
           return {
             testPassed: result.ok,
-            testSummary: kept(result.text),
+            testSummary: shown(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),
@@ -849,7 +855,7 @@ export function createAgentRunner(
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
         const changed = (await leftovers) ?? (await changedAgy());
-        const back = done(!changed);
+        const back = await done(!changed);
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [
           stopped && `${kind} ${stopped}`,

@@ -32,6 +32,7 @@ import {
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
+import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
 import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
@@ -733,6 +734,8 @@ process.on('message', (value: unknown) => {
         return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);
       case 'misato.context':
         return store.ledger.conversation(params.conversation as string);
+      case 'misato.said':
+        return store.ledger.said(params.sortieId as string, params.after as number | undefined);
       case 'misato.claim':
         return store.claimResume(params.sortieId as string);
       case 'worker.refuseApproval':
@@ -772,6 +775,11 @@ process.on('message', (value: unknown) => {
         return {};
       case 'database.used':
         return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
+      case 'git.start':
+        return recordGitStart(store.ledger, params as unknown as GitUse);
+      case 'git.end':
+        recordGitEnd(store.ledger, params as unknown as GitUseEnd);
+        return {};
       case 'terminal.openList':
         return listOpenTerminals(store.db);
       case 'terminal.openSave':

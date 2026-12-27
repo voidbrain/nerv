@@ -657,6 +657,20 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(output, 'Found [redacted]\n[redacted] is it\n');
   });
 
+  it('F-216-T22: the end result, which repeats the last message, hides the half of a split token too', async () => {
+    const sdk = fakeSdk(
+      () => ({ ...success(), result: 'nted0123456789ABCDEF is it' }),
+      'Found ghp_inve12',
+      'nted0123456789ABCDEF is it',
+    );
+    const out = await createClaudeSdkRunner({ ...setup().deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testSummary, '[redacted] is it');
+  });
+
   it('the key never reaches the live output or the summary, even when the agent prints it', async () => {
     const sdk = fakeSdk(
       () => ({ ...success(), result: `done; key was ${FAKE_KEY}, token ${JOB_TOKEN}` }),

@@ -79,6 +79,7 @@ async function update(
     language?: 'en' | 'it';
     /** The service is seen stopped from this poll on. */
     stoppedAt?: number;
+    agents?: () => Promise<string[]>;
   } = {},
 ) {
   const applied: string[] = [];
@@ -114,6 +115,7 @@ async function update(
       drainForUpdate({
         open: s.open,
         stopped,
+        ...(o.agents ? { agents: o.agents } : {}),
         ...(o.language ? { language: o.language } : {}),
         onWait: (w) => waited.push(w),
         ...(o.now ? { now: o.now } : {}),
@@ -125,6 +127,37 @@ async function update(
   };
   return { ...(await executeManualUpdate(deps, { revision: REV })), applied, polls, waited };
 }
+
+describe('F-174-T51: an agent that begins while the running actions are waited for', () => {
+  /** An action runs; at the second look at the agents, which comes after it ended, `then` is the answer. */
+  const run = async (then: string[]) => {
+    const s = service();
+    s.approve(s.card());
+    let asked = 0;
+    const result = await update(s, {
+      agents: async () => (asked++ ? then : []),
+      sleep: async () => {
+        s.mails.shift()?.('sent');
+        await new Promise((done) => setTimeout(done, 5));
+      },
+    });
+    return { s, asked, result };
+  };
+  it('is asked about before the stop: a no stops nothing and lets actions start again', async () => {
+    const { s, asked, result } = await run(['Named.', 'Close them.']);
+    assert.equal(asked, 2);
+    assert.equal(result.outcome, 'refused');
+    assert.deepEqual(result.reasons, ['Named.']);
+    assert.ok(result.recovery.includes('Close them.'));
+    assert.deepEqual(result.applied, []);
+    assert.equal(activeDrain(s.store.db), undefined, 'the drain is let go');
+  });
+  it('a yes, or no agent, lets the update go on', async () => {
+    const { asked, result } = await run([]);
+    assert.equal(asked, 2);
+    assert.deepEqual(result.applied, ['stop', 'update']);
+  });
+});
 
 describe('F-249-T05: no action starts once the updater has decided', () => {
   for (const [language, words] of [

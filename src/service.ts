@@ -22,6 +22,8 @@ import { serviceSource } from './install-source.ts';
 import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
 import { PROMOTION_MARKER_FILE } from './coordinator-promote.ts';
 import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
+import { usesHostJob } from './terminal-launchd.ts';
+import { stopAllowed } from './terminal-working.ts';
 const ACTIONS = 'Use service install|start|stop|restart|status|uninstall|launcher.';
 const label = 'io.nerv.agent',
   unit = 'nerv.service';
@@ -388,7 +390,7 @@ export async function serviceCommand(
   action: string,
   home: string,
   run: (action: string, home: string) => void = service,
-  options: DrainOptions = {},
+  options: DrainOptions = { agents: stopAllowed(home) },
   ends: TerminalEnds = terminalEnds(home),
   stopCheck: StopCheckOptions = {},
 ): Promise<boolean> {
@@ -406,7 +408,10 @@ export async function serviceCommand(
   };
   // F-016-T17: mid-promotion no command opens the store (the swap may leave no nerv.sqlite), so the stop runs as is.
   if (existsSync(join(home, PROMOTION_MARKER_FILE))) return work();
-  return lifecycleDrained(home, action === 'restart' ? 'stop' : action, work, options);
+  // F-174-T51: on a host of their own the terminals go on through a restart, so nothing is asked.
+  const { agents, ...rest } = options;
+  const asks = agents && !(action === 'restart' && usesHostJob(home));
+  return lifecycleDrained(home, action === 'restart' ? 'stop' : action, work, { ...rest, ...(asks && { agents }) });
 }
 export function service(action: string, home: string): void {
   const platform = process.platform;

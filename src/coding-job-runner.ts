@@ -144,6 +144,8 @@ export interface PackageCard {
 
 export interface CodingJobDeps {
   db: DatabaseSync;
+  /** B-598-T02: whether a request's text holds a secret, one the owner answered with included: such a task is not kept. */
+  hidesIn?: (sortieId: string, text: string) => boolean;
   allowlist: () => readonly AllowedCodingRepo[];
   /**
    * The agent's runner. F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets;
@@ -518,6 +520,20 @@ export class CodingJobs {
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
+  /** The first run of a job that can be asked for changes now; throws why it cannot. */
+  changeable(jobId: string): CodingJobSummary {
+    // F-216-T11: also a job from before this start, from its row in the history.
+    const first =
+      [...this.recent.values()].find((r) => r.summary.worktreeJob === jobId)?.summary ?? this.history.firstOf(jobId);
+    if (!first) throw new Error(`Coding job ${jobId} is not known; start a new job.`);
+    if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
+    // Without its folder the runner would make a new one from the default branch, without the work done so far.
+    if (!this.hasFolder(first)) throw new Error(`Coding job ${jobId} has no folder any more; start a new job.`);
+    if (this.history.merged(jobId))
+      throw new Error(`The pull request of coding job ${jobId} is merged; start a new job.`);
+    return first;
+  }
+
   /**
    * F-090-T12: ask for changes: the owner's prompt runs again in the job's own worktree and branch (a new run with its
    * own receipt, the same repository lock), with the job's agent and model.
@@ -526,16 +542,7 @@ export class CodingJobs {
     input: { jobId: string; prompt: string },
     sortieId: string,
   ): { jobId: string; runId: string; state: 'running' } {
-    // F-216-T11: also a job from before this start, from its row in the history.
-    const first =
-      [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary ??
-      this.history.firstOf(input.jobId);
-    if (!first) throw new Error(`Coding job ${input.jobId} is not known; start a new job.`);
-    if (this.runningOn(input.jobId)) throw new Error(`Coding job ${input.jobId} is still running; stop it or wait.`);
-    // Without its folder the runner would make a new one from the default branch, without the work done so far.
-    if (!this.hasFolder(first)) throw new Error(`Coding job ${input.jobId} has no folder any more; start a new job.`);
-    if (this.history.merged(input.jobId))
-      throw new Error(`The pull request of coding job ${input.jobId} is merged; start a new job.`);
+    const first = this.changeable(input.jobId);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
     const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
@@ -715,7 +722,7 @@ export class CodingJobs {
     this.controllers.set(runId, controller);
     if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
-    const record = this.keepRun(input, title, summary, output, events, queue);
+    const record = this.keepRun(input, sortieId, title, summary, output, events, queue);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       summary.ended = new Date().toISOString();
@@ -1346,6 +1353,7 @@ export class CodingJobs {
   /** F-216-T06, T08: keeps a run's row, and its actions and output as they come; gives what writes its end, once. */
   private keepRun(
     input: CodingJobStart,
+    sortieId: string,
     title: string | undefined,
     summary: CodingJobSummary,
     output: JobOutput,
@@ -1357,7 +1365,7 @@ export class CodingJobs {
         ...(title ? { title } : {}),
         ...(queue === undefined ? {} : { queue: Number(queue) }),
         ...(input.laneId ? { lane: input.laneId } : {}),
-        prompt: input.prompt,
+        ...(this.deps.hidesIn?.(sortieId, input.prompt) ? {} : { prompt: input.prompt }),
       }),
     );
     const log = this.history.log(summary.jobId, events, () => output.read(0));

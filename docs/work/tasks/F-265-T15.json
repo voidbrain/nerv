@@ -4,11 +4,13 @@
   "parent": "F-265",
   "title": "The page for the owner's check of the apps",
   "goal": "F-265-T08 has a page the owner can follow line by line",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/acceptance has the page of F-265-T08, linked as its ownerLink, with exact commands and expected results for each of its points: install and register the stand-in app of test/fixtures/stand-in-app, Open, Stop, a short time without use and the stop by itself, Update to its next version, OpenBando's public address, the phone, and the removal of the stand-in with its folder and launchd file",
     "The Update needs a newer commit in a checkout: the page makes a small local repository for it, or says why it needs none",
-    "Every command was run once on a Mac with a data folder of its own, never the owner's; what could not be tried there is named"
+    "Every command was run once on a Mac with a data folder of its own, never the owner's; what could not be tried there is named",
+    "2026-12-27, built, not yet read by anyone else: docs/acceptance/f-265-t08-apps.md, with test/fixtures/stand-in-app/by-hand.ts, which installs the stand-in and makes its newer commit in a small repository inside ~/.standin (test/apps.test.ts). Every step was done once with a temporary home and NERV data folder, the real pages in English and Italian, real git and a real stand-in process: off, Open, Stop, off by itself 225 s after its tab was closed, Needs an update, Update to 1.3.0, the phone's view, the removal. Not tried, and named on the page: macOS's launchd (a stand-in launchctl was used, because a background service on the owner's Mac is the owner's to start) with the two launchctl lines of the removal, a real phone, OpenBando's site itself, and the commands from the install folder.",
+    "2026-12-27: the claim was refused only because the step was planned and not on main; built by the coordinator's assignment, with no queue job, claim or open pull request holding it besides #2867, which adds this step."
   ],
   "dependsOn": [
     "F-265-T07"
@@ -45,6 +47,10 @@
     {
       "pr": 2867,
       "note": "recorded"
+    },
+    {
+      "pr": 2872,
+      "note": "built"
     }
   ]
 }

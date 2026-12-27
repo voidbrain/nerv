@@ -3,7 +3,7 @@ import type { PrinterReading } from './printer-status.ts';
 const MINUTE = 60_000;
 /** The A1 may be asked for a full report every few minutes at most (docs/decisions/bambu-print-handoff.md). */
 const EVERY = 5 * MINUTE;
-/** A printer or a base that is off is not asked for a report: whether it is back is worth knowing sooner. */
+/** A printer or a base that does not answer is not asked for a report: whether it is back is worth knowing sooner. */
 const AWAY = MINUTE;
 /** Nobody looked for a while: a reading older than this is not shown. */
 const OLD = 15 * MINUTE;
@@ -14,10 +14,11 @@ export interface PanelPrinter {
   printerState: { state: PanelPrinterState; ageS: number } | null;
 }
 type PanelPrinterState =
-  'off' | 'ready' | 'preparing' | 'printing' | 'paused' | 'done' | 'stopped' | 'failed' | 'unknown';
+  'no-answer' | 'ready' | 'preparing' | 'printing' | 'paused' | 'done' | 'stopped' | 'failed' | 'unknown';
 
 const STATES: Record<string, PanelPrinterState> = {
-  OFFLINE: 'off',
+  // Off, or not on the network: NERV cannot know which. A panel of before shows a word it does not know as no reading.
+  OFFLINE: 'no-answer',
   IDLE: 'ready',
   PREPARE: 'preparing',
   SLICING: 'preparing',
@@ -36,7 +37,7 @@ const failed = ({ state, faults }: PrinterReading): boolean =>
 /** Only the state, the share and the minutes: no name of a print, address or error text goes to the panel. */
 export function panelPrinter(reading: PrinterReading | undefined, ageMs: number): PanelPrinter {
   if (!reading || reading.state === 'NONE') return { printer: null, printerState: null };
-  // A base that does not answer says nothing about its printer: that is not "off".
+  // A base that does not answer says nothing about its printer: that is "unknown".
   const known = failed(reading) ? 'failed' : Object.hasOwn(STATES, reading.state) && STATES[reading.state];
   const state = ageMs > OLD ? 'unknown' : known || 'unknown';
   const { percent, minutesLeft } = reading;

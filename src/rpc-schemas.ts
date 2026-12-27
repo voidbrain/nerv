@@ -1,5 +1,6 @@
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { GIT_ACTIONS } from './git-view.ts';
 import { HISTORY_LIMIT } from './history.ts';
 
 const history = {
@@ -1136,6 +1137,15 @@ export const methodSchemas = {
     properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
     additionalProperties: false,
   },
+  'misato.said': {
+    type: 'object',
+    required: ['sortieId'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      after: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+    },
+    additionalProperties: false,
+  },
   'misato.claim': {
     type: 'object',
     required: ['sortieId'],
@@ -1297,6 +1307,31 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T16: what the Git window is about to do, and how it ended.
+  'git.start': {
+    type: 'object',
+    required: ['action', 'label', 'device'],
+    properties: {
+      action: { type: 'string', enum: GIT_ACTIONS },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      branch: { type: 'string', maxLength: 200 },
+      files: { type: 'integer', minimum: 0, maximum: 1000 },
+    },
+    additionalProperties: false,
+  },
+  'git.end': {
+    type: 'object',
+    required: ['sortieId', 'actionId', 'action'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      actionId: { type: 'string', minLength: 1, maxLength: 100 },
+      action: { type: 'string', enum: GIT_ACTIONS },
+      commit: { type: 'string', pattern: '^[0-9a-f]{40,64}$' },
+      refused: { type: 'string', pattern: '^[a-z-]{1,20}$' },
+    },
+    additionalProperties: false,
+  },
   // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
   'terminal.unknown': {
     type: 'object',
@@ -1356,9 +1391,11 @@ export const methodSchemas = {
             id: { type: 'string', minLength: 36, maxLength: 36 },
             folder: { type: 'string', minLength: 1, maxLength: 200 },
             agent: { type: 'string', minLength: 1, maxLength: 20 },
+            conversation: { type: 'string', minLength: 1, maxLength: 100 },
             host: { type: 'string', minLength: 1, maxLength: 100 },
             show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
             path: { type: 'string', minLength: 1, maxLength: 4096 },
+            within: { type: 'string', minLength: 1, maxLength: 4096 },
             state: { type: 'string', enum: ['minimized', 'maximized'] },
             x: { type: 'number', minimum: 0, maximum: 1 },
             y: { type: 'number', minimum: 0, maximum: 1 },

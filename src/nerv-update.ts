@@ -16,6 +16,7 @@ import {
   type ServiceHost,
 } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
+import type { TerminalAsk } from './terminal-working.ts';
 import { terminalsAllow } from './terminal-update.ts';
 import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
@@ -56,7 +57,7 @@ export interface NervUpdateDeps {
   /** F-267: hears each step as it begins and ends. */
   progress?: UpdateProgress;
   /** F-174-T72: asks the owner a question in this terminal; missing where nobody can answer. */
-  ask?: (question: string) => Promise<string>;
+  ask?: TerminalAsk | undefined;
   /** B-555-T02: the free space where the update works; the real one by default. */
   freeGB?: () => number;
 }
@@ -89,11 +90,14 @@ export function outsideUpdaterDeps(
   deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
+  // The terminals he said yes to: he is not asked about them twice.
+  const allowed = new Set<string>();
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
-    drain: (stopped) =>
+    drain: (stopped, agents) =>
       drainLive(deps.host.context.home, 'update', {
         stopped,
+        agents,
         ...(deps.language ? { language: deps.language } : {}),
         ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
       }),
@@ -103,10 +107,18 @@ export function outsideUpdaterDeps(
     lifecycleHost: () => deps.host,
     stopFirst: true,
     shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
-    terminals: (revision) =>
+    terminals: (revision, signal) =>
       terminalsAllow(
-        { home: deps.host.context.home, source, git: deps.git, language: deps.language ?? 'en', ask: deps.ask },
+        {
+          home: deps.host.context.home,
+          source,
+          git: deps.git,
+          language: deps.language ?? 'en',
+          ask: deps.ask,
+          allowed,
+        },
         revision,
+        signal,
       ),
     // The lifecycle admits only a commit the install folder can read.
     fetchRevision: async (revision) => {

@@ -216,9 +216,16 @@ export class DescendantTracker {
       let added = 0;
       const live = new Map(table.map((e) => [e.pid, e.started]));
       for (const [pid, started] of this.known) if (live.get(pid) !== started) this.known.delete(pid);
-      const root = live.get(this.rootPid);
+      const agent = table.find((e) => e.pid === this.rootPid);
+      const root = agent?.started;
       const runs = this.runs();
-      if (runs) this.rootStarted ??= root;
+      // B-614-T04: an agent that ended during the first look can still be in that table as NERV's own child.
+      const ownBeforeEnd =
+        agent !== undefined &&
+        agent.ppid === process.pid &&
+        this.group?.endedAt !== undefined &&
+        agent.started <= this.group.endedAt;
+      if (runs || ownBeforeEnd) this.rootStarted ??= root;
       const own = runs || (root !== undefined && root === this.rootStarted);
       const parents = new Set([...(own ? [this.rootPid] : []), ...this.known.keys()]);
       let held = own || table.some((e) => e.pgid === this.rootPid && this.known.has(e.pid));
@@ -454,8 +461,13 @@ export async function endWithin(
  * B-608-T04: ends what a job left running when the NERV that had started it was killed. `known`: its processes that were
  * just found in the table with the start time written down for them. True when none is left.
  */
-export async function endLeftOver(rootPid: number, known: Iterable<KnownProcess>, graceMs: number): Promise<boolean> {
-  const tracker = new DescendantTracker(rootPid, '/bin/ps', () => false, {
+export async function endLeftOver(
+  rootPid: number,
+  known: Iterable<KnownProcess>,
+  graceMs: number,
+  psPath = '/bin/ps',
+): Promise<boolean> {
+  const tracker = new DescendantTracker(rootPid, psPath, () => false, {
     intervalMs: 250,
     group: { endedAt: undefined },
     known,
