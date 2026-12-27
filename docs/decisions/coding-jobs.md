@@ -663,12 +663,15 @@ on another machine) says itself what it does. NERV never looks for one.
   A name that starts again has gone on to its next work: the piece before ends then (`next`).
 - **One row a piece of work** (`outside_agent_runs`): start, last sign of life, end and how it ended, which the agent says
   (`finished`, `failed`, `stopped`). With no beat for 30 minutes it leaves the job list and reads "not heard from since",
-  never finished; nothing is written then, and a later beat or end still counts.
+  never finished; nothing is written then. A beat or an end reaches only the newest record of its name (or of its step), and
+  is refused when that one has ended: a late word never changes an older record.
 - **30 days** after its end or its last beat the night deletes it, as the detail of coding jobs (F-137-T03).
-- **Its words are text from outside:** one line, at most 200 characters (a name 60), secrets hidden before they are stored.
+- **Its words are text from outside:** one line, at most 200 characters, hidden characters
+  removed and secrets hidden before they are stored. A name over 60 characters, a step over 120, or either with a secret in
+  it is refused, not cut.
 - **A wrapper** runs its agent through `node tools/outside-agent.mjs --name NAME --what WORDS [--step REPO:ID] -- COMMAND`:
   start, a beat every 10 minutes and the end follow by themselves, with the command's own exit code. A NERV that is missing,
-  slow or refuses costs one line and never the work.
+  slow or refuses costs one line and never the work; after a beat that failed the end is still said.
 - `nerv agent list` says the last 24 hours.
 
 ## Out of scope

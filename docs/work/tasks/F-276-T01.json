@@ -35,7 +35,8 @@
     "test/outside-agents-live.test.ts",
     "test/outside-agents-times.test.ts",
     "tools/outside-agent.mjs",
-    "web/src/job-panel.ts"
+    "web/src/job-panel.ts",
+    "web/src/running-agents.ts"
   ],
   "capabilities": [
     "typescript",

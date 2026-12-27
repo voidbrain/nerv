@@ -40,12 +40,35 @@ export type OutsideAgentKey = string | { name?: string | null; step?: string | n
 const STEP = /^[a-z0-9][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9.-]*$/;
 const COLUMNS = 'id, name, step, what, pr, since, beat AS heard, ended, how';
 
-/** Text from outside: one line without control characters, its secrets hidden before it is cut. */
-const said = (text: string, max: number) =>
-  hideSecrets(text.replace(/[\s\p{C}]+/gu, ' ').trim())
-    .slice(0, max)
-    .trim();
-const nameOf = (name: string | null | undefined) => said(name ?? '', 60);
+const NAME_MAX = 60;
+const STEP_MAX = 120;
+const WORDS_MAX = 200;
+const HIDDEN = '[redacted]';
+
+/**
+ * Text from outside as one line: characters nobody sees are gone, and secrets are hidden. A secret that a line break or a
+ * control character cuts in two is seen only without it: then nothing of the text is kept.
+ */
+function oneLine(text: string): string {
+  const seen = text.replace(/[\p{Cf}\p{Cs}\p{Co}\p{DI}]+/gu, '').trim();
+  const joined = seen.replace(/(?<=\S)[\p{Cc}\p{Zl}\p{Zp}]+(?=\S)/gu, '');
+  if (joined !== seen && hideSecrets(joined) !== joined) return HIDDEN;
+  return hideSecrets(seen.replace(/[\s\p{Cc}]+/gu, ' '));
+}
+
+/** Who works. What is too long or holds a secret is refused, not cut: two agents would become one. */
+function whoOf(key: OutsideAgentKey): { name: string; step: string | null } {
+  const given = typeof key === 'string' ? { step: key } : key;
+  const name = oneLine(given.name ?? '').trim();
+  const step = given.step ?? null;
+  if (!name && step === null) throw new Error('Say who works: --name NAME, --step REPO:ID or both.');
+  if (name.length > NAME_MAX) throw new Error(`--name has at most ${NAME_MAX} characters.`);
+  if (step !== null && step.length > STEP_MAX) throw new Error(`--step has at most ${STEP_MAX} characters.`);
+  if (name.includes(HIDDEN) || (step !== null && hideSecrets(step) !== step))
+    throw new Error('--name and --step take no text that looks like a secret.');
+  if (step !== null && !STEP.test(step)) throw new Error('--step is REPO:ID: the repository, a colon, then the step.');
+  return { name, step };
+}
 
 export class OutsideAgents {
   private readonly db: DatabaseSync;
@@ -70,36 +93,35 @@ export class OutsideAgents {
 
   /** Registers what an agent does now. A name that runs already has gone on to this: its work before ends here. */
   start(step: string | null, what: string, pr: number | null, now = new Date(), name: string | null = null): void {
-    const who = nameOf(name);
-    if (step === null && !who) throw new Error('Say who works: --name NAME, --step REPO:ID or both.');
-    if (step !== null && !STEP.test(step))
-      throw new Error('--step is REPO:ID: the repository, a colon, then the step.');
+    const who = whoOf({ name, step });
     if (pr !== null && !(Number.isInteger(pr) && pr > 0)) throw new Error('--pr is a PR number.');
-    const words = said(what, 200);
+    // A cut inside an emoji would leave half of it.
+    const words = oneLine(what)
+      .slice(0, WORDS_MAX)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trim();
     if (!words) throw new Error('--what says in words what the agent is doing.');
     const t = now.toISOString();
     transaction(this.db, () => {
-      const before = this.open(who ? { name: who } : { step });
-      if (before && alive(before, now)) {
-        if (!who)
+      const before = this.newest(who.name, step);
+      if (before && !before.ended && alive(before, now)) {
+        if (!who.name)
           throw new Error(`An agent without a name already runs on ${step}: give this one a --name, or end that one.`);
         this.close(before.id, 'next', t);
       }
       this.db
         .prepare('INSERT INTO outside_agent_runs(name, step, what, pr, since, beat) VALUES(?, ?, ?, ?, ?, ?)')
-        .run(who, step, words, pr, t, t);
+        .run(who.name, step, words, pr, t, t);
     });
   }
 
   /** The agent is still working. */
   beat(key: OutsideAgentKey, now = new Date()): void {
-    this.db
-      .prepare('UPDATE outside_agent_runs SET beat = ? WHERE id = ?')
-      .run(now.toISOString(), this.openOrThrow(key).id);
+    this.db.prepare('UPDATE outside_agent_runs SET beat = ? WHERE id = ?').run(now.toISOString(), this.current(key).id);
   }
 
   end(key: OutsideAgentKey, how: AgentResult = 'finished', now = new Date()): void {
-    this.close(this.openOrThrow(key).id, how, now.toISOString());
+    this.close(this.current(key).id, how, now.toISOString());
   }
 
   /** The records that ended or were last heard from after `from`, oldest first, each as it reads at `now`. */
@@ -133,23 +155,24 @@ export class OutsideAgents {
       });
   }
 
-  /** The newest record without an end. A step alone finds only an agent without a name: never somebody else's. */
-  private open(key: OutsideAgentKey): OutsideAgentRun | undefined {
-    const { name, step } = typeof key === 'string' ? { name: null, step: key } : key;
+  /** The newest record of a name, or of a step whose agent gave no name: a step never finds somebody else's. */
+  private newest(name: string, step: string | null): OutsideAgentRun | undefined {
     return this.db
       .prepare(
-        `SELECT ${COLUMNS} FROM outside_agent_runs WHERE ended IS NULL AND name = ? AND (? IS NULL OR step = ?) ORDER BY id DESC LIMIT 1`,
+        `SELECT ${COLUMNS} FROM outside_agent_runs WHERE name = ? AND (name <> '' OR step = ?) ORDER BY id DESC LIMIT 1`,
       )
-      .get(nameOf(name), step ?? null, step ?? null) as OutsideAgentRun | undefined;
+      .get(name, step) as OutsideAgentRun | undefined;
   }
 
-  private openOrThrow(key: OutsideAgentKey): OutsideAgentRun {
-    const { name, step } = typeof key === 'string' ? { name: null, step: key } : key;
-    if (!nameOf(name) && !step) throw new Error('Say who works: --name NAME, --step REPO:ID or both.');
-    const run = this.open(key);
-    if (run) return run;
-    const who = [nameOf(name), step].filter(Boolean).join(' on ');
-    throw new Error(`No agent ${who} runs: start it with nerv agent start${name ? '' : ', or give its --name'}.`);
+  /** What the agent does now: only its newest record, so a late word never changes an older one that was lost. */
+  private current(key: OutsideAgentKey): OutsideAgentRun {
+    const { name, step } = whoOf(key);
+    const run = this.newest(name, step);
+    const who = [name, step].filter(Boolean).join(' on ');
+    if (!run || (step !== null && run.step !== step))
+      throw new Error(`No agent ${who} runs: start it with nerv agent start${name ? '' : ', or give its --name'}.`);
+    if (run.ended) throw new Error(`${who} has already ended: start it again with nerv agent start.`);
+    return run;
   }
 
   private close(id: number, how: OutsideAgentRun['how'], at: string): void {
