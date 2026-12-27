@@ -3,14 +3,16 @@
 // tree, a file in a window of its own, what is not shown, and both windows back after a reload. Invented names only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { recordFileSave } from '../src/file-ledger.ts';
 import { filesApart } from '../src/files.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
+import { dragWithMouse } from './fixtures/drag.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
@@ -22,6 +24,7 @@ const WORDS = {
     noRead: 'NERV may not read this',
     home: 'Home folder',
     here: 'Open a terminal here',
+    paste: 'Paste its path in the terminal',
     terminal: 'Terminal',
     binary: 'This file is no text.',
     unread:
@@ -36,6 +39,7 @@ const WORDS = {
     noRead: 'NERV non può leggerla',
     home: 'Cartella personale',
     here: 'Apri un terminale qui',
+    paste: 'Incolla il suo percorso nel terminale',
     terminal: 'Terminale',
     binary: 'Questo file non è un testo.',
     unread:
@@ -78,9 +82,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const files = () => ({ home, projects: folders.slice(1), denied: [join(home, '.nerv')] });
     /** @type {string[]} */
     const opened = [];
+    /** @type {string[]} */
+    const order = [];
+    /** What was typed, by terminal. @type {Map<string, string>} */
+    const typed = new Map();
     const terminals = new Terminals({
       folders: () => folders,
-      find: (asked) => /** @type {Promise<string>} */ (filesApart('folder', files(), asked)),
+      find: (asked, what) => /** @type {Promise<string>} */ (filesApart(what, files(), asked)),
       record: { open: async () => 'sortie', close: async () => {} },
       layouts: (() => {
         /** @type {import('../src/terminal-view.ts').SavedWindow[]} */
@@ -94,11 +102,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       env: { SHELL: '/bin/sh', PATH: '/usr/bin:/bin' },
       startHost: (hear) => ({
         send: (m) => {
+          if (m.type === 'input') typed.set(m.id, (typed.get(m.id) ?? '') + String(m.data));
           if (m.type !== 'open') return;
+          order.push(m.id);
           opened.push(m.cwd);
           queueMicrotask(() => {
             hear({ type: 'opened', id: m.id });
-            hear({ type: 'data', id: m.id, data: Buffer.from('ready> ') });
+            hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
           });
         },
         stop: async () => hear({ type: 'gone' }),
@@ -111,12 +121,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       timeZone: 'Europe/Rome',
       terminals,
       files,
+      fileSaves: { record: async (use) => recordFileSave(store.ledger, use) },
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const words = WORDS[language];
     try {
-      await browser(async ({ page, evaluate, until, errors }) => {
+      await browser(async ({ page, on, evaluate, until, errors }) => {
         const picture = async (/** @type {string} */ name) => {
           if (!PICTURES) return;
           const { data } = await page('Page.captureScreenshot', { format: 'png' });
@@ -211,6 +222,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('README.md');
         await until(`${text}.includes('Relay')`, 20000);
 
+        // F-174-T15: the primary checkout's file has no Edit; a worktree's file is edited and saved to disk.
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="fv-edit"]')`),
+          false,
+          'primary: read-only',
+        );
+        await press('relay · due-days');
+        const readmes = `${rows}.filter((r) => r.querySelector('.bx-sr-only').textContent === 'README.md')`;
+        await until(`${readmes}.length === 2`, 10000);
+        await evaluate(`${readmes}[0].click()`);
+        await until(`!!document.querySelector('[data-testid="fv-edit"] button')`, 20000);
+        await evaluate(`document.querySelector('[data-testid="fv-edit"] button').click()`);
+        // Where Chrome has EditContext, Monaco takes the typing there, and its only textarea is not the one to type in.
+        const typing = `document.querySelector('[data-testid="fv-editor"] :is(.native-edit-context, textarea.inputarea)')`;
+        await until(`!!${typing}`, 20000);
+        await evaluate(`${typing}.focus()`);
+        await page('Input.insertText', { text: 'edited ' });
+        await until(`!document.querySelector('[data-testid="fv-save"] button').disabled`, 10000);
+        await evaluate(`document.querySelector('[data-testid="fv-save"] button').click()`);
+        await until(`!document.querySelector('[data-testid="fv-editor"]')`, 10000);
+        assert.equal(readFileSync(join(fix, 'README.md'), 'utf8'), 'edited invented\n');
+        await evaluate(`${readmes}[1].click()`);
+        await until(`${text}.includes('Relay')`, 20000);
+
         await evaluate(`document.querySelector('[data-testid="tm-open"] button').click()`);
         await until(`(document.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
         await picture('with-terminal');
@@ -276,6 +311,48 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await count(6);
         assert.equal(opened.at(-1), join(home, 'Downloads'));
 
+        // F-174-T85: a file of the tree, dragged with the mouse onto a terminal, pastes its path; a folder stays.
+        await press('Desktop');
+        await until(`!!${named('plan.stl')}`, 10000);
+        const path = `\x1b[200~'${join(home, 'Desktop/plan.stl')}' \x1b[201~`;
+        const pasted = async (/** @type {string} */ id, /** @type {string} */ text) => {
+          for (let i = 0; i < 200 && typed.get(id) !== text; i++) await new Promise((done) => setTimeout(done, 50));
+          assert.equal(typed.get(id), text, 'between paste marks, with no Enter');
+        };
+        const last = /** @type {string} */ (order.at(-1));
+        const screen = `document.querySelector('.bx-wl-window[data-window-id="${last}"] [data-testid="tm-screen"]')`;
+        assert.equal(await evaluate(`${named('Desktop')}.hasAttribute('draggable')`), false);
+        await dragWithMouse({ page, on, evaluate }, named('plan.stl'), screen);
+        await pasted(last, path);
+
+        // The same from the file's menu, by the keyboard: in the terminal used last.
+        const fileMenu = `(() => {
+          const row = ${named('plan.stl')};
+          row.focus();
+          row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+        })()`;
+        const first = /** @type {string} */ (order[1]);
+        await evaluate(
+          `document.querySelector('.bx-wl-window[data-window-id="${first}"] .xterm-helper-textarea').focus()`,
+        );
+        await evaluate(fileMenu);
+        await until(`document.activeElement === ${item} && !!${item}`, 10000);
+        assert.equal(await evaluate(`${item}.textContent.trim()`), words.paste);
+        await picture('file-menu');
+        assert.deepEqual(await evaluate(axeRun('nerv-files-window', covered)), { violations: [], undecided: [] });
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`,
+        );
+        await pasted(first, path);
+        await until(
+          `document.activeElement?.closest('.bx-wl-window')?.getAttribute('data-window-id') === '${first}'`,
+          10000,
+        );
+        const shownFile = `${titles}.some((x) => x.startsWith('plan.stl'))`;
+        assert.equal(await evaluate(shownFile), false, 'asking for its menu does not open the file');
+        await press('plan.stl');
+        await until(shownFile, 10000);
+
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
@@ -287,6 +364,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
         await picture('narrow');
+        // On a phone the terminal comes in front and joins anew before it takes the path.
+        await until(`!!${named('plan.stl')}`, 10000);
+        await evaluate(fileMenu);
+        await until(`${item}?.textContent.trim() === ${JSON.stringify(words.paste)}`, 10000);
+        await evaluate(`${item}.click()`);
+        await pasted(first, path + path);
         assert.deepEqual(errors, []);
       });
     } finally {

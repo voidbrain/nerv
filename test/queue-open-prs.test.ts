@@ -30,7 +30,7 @@ test('F-185-T11: above the limit the queue waits and takes nothing; at the limit
   assert.equal(OPEN_PR_LIMIT, 10);
   const nodes = [node('A1', 'alpha'), node('B1', 'beta')];
   const batches = new Map([[1, ['alpha:A1', 'beta:B1']]]);
-  const busy = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 11 }]]) });
+  const busy = nextInQueue(1, nodes, { batches, openPrs: new Map([['alpha', { open: 11 }]]) });
   assert.deepEqual(busy, {
     step: null,
     waiting: [],
@@ -38,12 +38,11 @@ test('F-185-T11: above the limit the queue waits and takes nothing; at the limit
     prWait: { repo: 'alpha', open: 11, limit: 10 },
     skipped: [],
   });
-  const caught = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 10 }]]) });
+  const caught = nextInQueue(1, nodes, { batches, openPrs: new Map([['alpha', { open: 10 }]]) });
   assert.equal(caught.step, 'alpha:A1');
   assert.equal(caught.prWait, undefined);
   const lower = nextInQueue(1, nodes, {
     batches,
-    running: new Map(),
     openPrs: new Map([['alpha', { open: 4 }]]),
     prLimit: 3,
   });
@@ -58,7 +57,7 @@ test('F-185-T11: a count that cannot be read makes the queue wait and say why', 
     why: 'gh is not installed',
   });
   const nodes = [node('A1', 'alpha')];
-  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:A1']]]), running: new Map(), openPrs: new Map() });
+  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:A1']]]), openPrs: new Map() });
   assert.equal(next.step, null);
   assert.equal(next.prWait?.open, null);
 });

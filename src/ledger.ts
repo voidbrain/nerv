@@ -36,6 +36,7 @@ import {
   type EvaInstanceRef,
   type EventKind,
   type EventPayloads,
+  type OwnerUseKind,
   type SortieEvent,
 } from './events.ts';
 /** Central Dogma (F-024): sorties, actions, grants (A.T. Fields), approvals (Misato's apartment) and append-only events. */
@@ -762,9 +763,7 @@ export class Ledger {
       | 'owner.press_refused'
       | 'terminal.closed'
       | 'terminal.unknown'
-      | 'db.connect'
-      | 'db.query'
-      | 'db.write',
+      | OwnerUseKind,
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }

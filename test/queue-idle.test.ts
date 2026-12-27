@@ -43,7 +43,10 @@ describe('B-441-T01 queue health', () => {
   // Each 2026-12-17 cause, as the supervisor words it.
   const CASES: [QueueCause, string, RegExp][] = [
     ['pr-limit', 'Bricks has 21 open PRs (limit 20)', /open PRs fall under the limit/],
-    ['repo-held', 'repository nerv busy', /job or lander ends/],
+    ['repo-held', 'repository nerv busy', /a job or the lander of the repository ends/],
+    ['same-record', 'waits for nerv:B-1-T01, a step of the same record', /record's running job ends/],
+    ['same-area', 'waits for nerv:B-1-T01, a step of the same area (river)', /area's running job ends/],
+    ['file-overlap', 'waits for nerv:B-1-T01, which changes src/a.ts too', /changes the same file ends/],
     ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
     ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
     ['card', 'waits for your start card', /your card in the inbox/],
@@ -121,6 +124,17 @@ describe('B-441-T01 queue health', () => {
     assert.equal(queueHealth(held, new Map(), at(30), 'it')[0]!.state, 'waiting');
     const limit = [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')];
     assert.equal(queueHealth(limit, new Map(), at(30), 'it')[0]!.state, 'waiting');
+  });
+
+  it('F-239-T02: a wait for the answer about the Git settings needs the owner, and is no stall however long', () => {
+    const s = [status(['git-settings'], 'waits for your answer')];
+    const since = trackIdle(new Map([[1, T0.toISOString()]]), s, 1, at(300));
+    for (const language of ['en', 'it'] as const) {
+      const [h] = queueHealth(s, since, at(300), language);
+      assert.equal(h!.state, 'waiting');
+      assert.equal(queueHealthTone(h!), 'owner');
+      assert.match(h!.action!, language === 'en' ? /by itself after your answer/ : /da sola dopo la tua risposta/);
+    }
   });
 
   it('the idle stall names each idle queue with its cause instead of the bare list of ready steps', () => {

@@ -100,6 +100,19 @@ export function prLabel(pr: PrSnapshot): PrLabel {
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
 
+/** F-241-T03: the class stored with a PR of ours, read on another connection; undefined for a PR NERV did not open. */
+export function storedReviewClass(db: DatabaseSync | null, repo: string, pr: number): ReviewClass | undefined {
+  if (!db) return undefined;
+  try {
+    const row = db.prepare('SELECT class FROM pr_review_classes WHERE subject=?').get(`voidbrain/${repo}#${pr}`) as
+      { class: ReviewClass } | undefined;
+    return row?.class;
+  } catch {
+    // No PR thread was opened in this database yet: it has no such table.
+    return undefined;
+  }
+}
+
 export class PrThreads {
   private readonly db: DatabaseSync;
   private readonly waiters = new Map<string, { labels: readonly string[]; resolve: (label: string) => void }[]>();

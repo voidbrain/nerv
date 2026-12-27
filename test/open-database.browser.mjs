@@ -24,7 +24,6 @@ const WORDS = {
     readOnly: 'read-only',
     here: 'This file is a SQLite database.',
     open: 'Open as database',
-    badge: 'This Mac',
     unfinished: 'Not searched to the end: relay. Type more, or paste the path.',
   },
   it: {
@@ -35,7 +34,6 @@ const WORDS = {
     readOnly: 'sola lettura',
     here: 'Questo file è un database SQLite.',
     open: 'Apri come database',
-    badge: 'Questo Mac',
     unfinished: 'Non cercato fino in fondo: relay. Scrivi di più, o incolla il percorso.',
   },
 };
@@ -169,14 +167,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               { violations: [], undecided: [] },
               where,
             );
-            const faint = /** @type {{ text: string }[]} */ (await evaluate(textContrast(seen)));
-            // The badge on the active window's title bar is 4.34 to 1 in light: F-174-T87.
-            const known = (/** @type {{ text: string }} */ x) => where.startsWith('light') && x.text === words.badge;
-            assert.deepEqual(
-              faint.filter((x) => !known(x)),
-              [],
-              where,
-            );
+            assert.deepEqual(await evaluate(textContrast(seen)), [], where);
           };
           await clean('names');
           await key('Enter', 13);

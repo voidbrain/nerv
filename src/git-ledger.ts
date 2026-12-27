@@ -8,21 +8,26 @@ import type { GitAction } from './git-view.ts';
 import type { Ledger } from './ledger.ts';
 import { OWNER_SOURCE } from './store.ts';
 
+/** `settings`: the owner's answer about a repository's shared settings (src/git-settings.ts). */
+type GitLedgerAction = GitAction | 'settings';
+
 export interface GitUse {
-  action: GitAction;
+  action: GitLedgerAction;
   label: string;
   device: string;
   /** The new branch, or the one switched to. */
   branch?: string;
   /** How many files a commit takes. */
   files?: number;
+  /** Which settings stay. */
+  answer?: 'keep' | 'restore';
 }
 export interface GitUseStarted {
   sortieId: string;
   actionId: string;
 }
 export interface GitUseEnd extends GitUseStarted {
-  action: GitAction;
+  action: GitLedgerAction;
   /** Where the branch stands afterwards. */
   commit?: string;
   /** Why it was not done, as one word (`GitRefused.code`). */

@@ -15,9 +15,12 @@ import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { gitCommandEnv } from './coding-job.ts';
+import { gitCommandEnv, landerGitEnv } from './coding-job.ts';
+import { exitWords } from './lander-exit.ts';
+export { exitWords };
 import type { PrTarget } from './github-actions.ts';
 import { killChild } from './kill-child.ts';
+import { GitSettingsUndecided } from './shared-git-config.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
@@ -52,54 +55,6 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
 const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT)`;
-
-/** F-191-T23: the same exits in Italian, for the notices in the owner's language. */
-const EXIT_IT: Record<number, string> = {
-  0: 'ogni PR è integrata',
-  1: 'GitHub non ha risposto',
-  2: 'una PR è in conflitto con il ramo principale',
-  3: 'un controllo è fallito',
-  4: 'una PR è uscita dalla coda senza essere integrata',
-  5: 'GitHub ha rifiutato di aggiornare una PR rimasta indietro',
-  6: 'una PR è stata chiusa, messa in bozza o ha un nuovo commit',
-  7: 'GitHub non segna come integrata una PR del treno',
-  8: 'una PR è in conflitto con il treno',
-  9: 'un ramo di treno di un altro giro è ancora su GitHub',
-  10: 'un altro lander tiene questo repository',
-  11: 'i suoi controlli hanno provato solo una parte dei test, e serve un giro completo in un treno',
-  64: 'il lander è stato avviato male',
-  124: 'il lander ha superato il suo tempo massimo',
-  127: 'il lander non è partito',
-  130: 'il lander è stato fermato',
-  137: 'il lander è stato fermato',
-  143: 'il lander è stato fermato',
-};
-
-/** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
-export function exitWords(code: number | null, language: 'en' | 'it' = 'en'): string {
-  if (language === 'it') return EXIT_IT[code ?? 137] ?? `il lander è finito con il codice ${code}`;
-  const words: Record<number, string> = {
-    0: 'every PR landed',
-    1: 'GitHub did not answer',
-    2: 'a PR conflicts with the default branch',
-    3: 'a check failed',
-    4: 'a PR left the merge queue without merging',
-    5: 'GitHub refused to update a PR that is behind',
-    6: 'a PR was closed, made a draft or got a new head',
-    7: 'GitHub does not mark a member merged',
-    8: 'a PR conflicts with the train',
-    9: 'a train branch of another run is on the remote',
-    10: 'another lander holds this repository',
-    11: 'its checks ran only a selection of the tests, and it needs one full run in a train before it lands',
-    64: 'the lander was started wrongly',
-    124: 'the lander ran over its time limit',
-    127: 'the lander could not start',
-    130: 'the lander was stopped',
-    137: 'the lander was stopped',
-    143: 'the lander was stopped',
-  };
-  return code === null ? 'the lander was stopped' : (words[code] ?? `the lander ended with exit ${code}`);
-}
 
 /** A coding job's branch is coding/<jobId> (coding-job.ts): that job owns the PR. */
 export function jobOfBranch(branch: string): string | null {
@@ -166,6 +121,10 @@ export interface LanderDeps {
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
   notify(message: string, level: NoticeLevel): void;
+  /** NERV's data folder, where the shared Git config that a lander goes by is kept (`landerGitEnv`). */
+  dataDir?: string;
+  /** Asks the owner about the repository's Git settings (src/git-settings.ts); his answer ends in `again`. */
+  undecided?(repo: string): void;
   /** B-538-T02: NERV's quiet hours now: a message is held, not dropped, and looked at again every `quietEveryMs`. */
   quiet?(): boolean;
   quietEveryMs?: number;
@@ -312,6 +271,11 @@ export class Lander {
     }[])
       this.kick(repo);
     this.sendNotices();
+  }
+
+  /** The repository's waiting landings start now, unless one runs. */
+  again(repo: string): void {
+    this.kick(repo);
   }
 
   private waits(repo: string): { id: number; prs: number[]; cause: string | null }[] {
@@ -567,7 +531,24 @@ export class Lander {
       );
       return;
     }
-    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let gitEnv: NodeJS.ProcessEnv;
+    try {
+      gitEnv = landerGitEnv(cwd, env, this.deps.dataDir);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      if (!(e instanceof GitSettingsUndecided)) return this.fail(repo, ids, why);
+      // F-239-T02: they wait for the owner's answer, which he is asked once for the repository.
+      const wait = this.deps.db.prepare("UPDATE landings SET state='waiting', reason=?, updated=? WHERE id=?");
+      for (const id of ids) wait.run(why.slice(0, 500), new Date().toISOString(), id);
+      this.deps.undecided?.(repo);
+      setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+      return;
+    }
+    const child = spawn(process.execPath, args, {
+      cwd,
+      env: gitEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     this.children.set(repo, child);
     let tail = '';
     const keep = (b: Buffer) => (tail = (tail + b.toString('utf8')).slice(-4000));

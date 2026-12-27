@@ -16,6 +16,7 @@ import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
+import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
@@ -204,6 +205,10 @@ export class TerminalWindow {
    * `gone` when the program did not find it. None for a plain shell.
    */
   readonly past = input<{ agent: string; again?: 'says' | 'silent'; gone?: true }>();
+  /** F-174-T85: a file of the Files window to paste here once this terminal is connected, as `TREE_FILE` says it. */
+  readonly file = input('');
+  /** That one was taken, or refused. */
+  readonly filed = output<void>();
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
   /** F-174-T51: the owner's press on Continue. */
@@ -248,7 +253,7 @@ export class TerminalWindow {
   /** The emulator is being set to that size, which it reports as if the window had changed. */
   private following = false;
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
-  private live = false;
+  private readonly live = signal(false);
   private gone = false;
   /** Which press of Connect is the newest: only that one connects. */
   private turn = 0;
@@ -264,6 +269,14 @@ export class TerminalWindow {
       const running = this.running();
       if (running && !ran) untracked(() => void this.connect());
       ran = running;
+    });
+    effect(() => {
+      const file = this.file();
+      if (!file || !(this.live() || this.lost() || this.ended())) return;
+      untracked(() => {
+        this.filed.emit();
+        this.dropFile(file);
+      });
     });
     // Before the emulator, which would send it to the program.
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
@@ -283,7 +296,7 @@ export class TerminalWindow {
     this.tickets.cancel();
     const socket = this.socket;
     this.socket = undefined;
-    this.live = false;
+    this.live.set(false);
     this.pasting = new PasteMode();
     clearTimeout(this.again);
     socket?.close();
@@ -398,7 +411,7 @@ export class TerminalWindow {
         // The emulator loads on its own: focus works once it is there.
         void write('').then(() => {
           if (this.socket !== socket) return;
-          this.live = true;
+          this.live.set(true);
           // A new one takes the focus once: drawn anew, for a wider page say, it would take it from where the owner is
           // by then. Connected again it gets it back, unless the owner is in a field elsewhere.
           const fresh = this.fresh() === this.terminal();
@@ -414,7 +427,7 @@ export class TerminalWindow {
     socket.onclose = ({ code }) => {
       if (this.socket !== socket) return;
       this.socket = undefined;
-      this.live = false;
+      this.live.set(false);
       this.joining.set('');
       if (!this.ended()) {
         if (REFUSED.includes(code)) this.lost.set(true);
@@ -429,7 +442,7 @@ export class TerminalWindow {
   }
 
   protected type(text: string): void {
-    if (!this.live || this.watching()) return;
+    if (!this.live() || this.watching()) return;
     if (!this.joining() && isOwnerTyping(text)) this.inputLost.set(false);
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
@@ -443,30 +456,47 @@ export class TerminalWindow {
   }
   protected drop(event: DragEvent): void {
     event.preventDefault();
-    if (this.dropping) {
-      this.dropping.add(this.t().tmDropBusy);
-      this.said.set(this.t().tmDropBusy);
+    const file = event.dataTransfer?.getData(TREE_FILE);
+    if (file) {
+      this.dropFile(file);
       return;
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (!this.live || !all.length) {
-      this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
-      return;
-    }
-    if (this.watching()) {
-      this.said.set(this.t().tmDropWatch);
-      return;
-    }
+    if (!this.takes(all.length)) return;
     const items = all.slice(0, MAX_DROPPED);
     // Read now: they are gone once this event is over.
     const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
     const said = new Set<string>();
     if (files.length < items.length) said.add(this.t().tmDropFolder);
     if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
-    void this.paste(files, said);
+    const asks = files.map(({ name, size, lastModified }) => ({
+      name,
+      ask: JSON.stringify({ name, size, modified: lastModified }),
+    }));
+    void this.paste(asks, said);
+  }
+  /** F-174-T85: a file of the Files window; the base looks again whether that may show it. */
+  private dropFile(ask: string): void {
+    if (this.takes(1)) void this.paste([{ name: '', ask }], new Set());
+  }
+  /** Whether `files` files can be taken now; if not, it is said why. */
+  private takes(files: number): boolean {
+    const t = this.t();
+    if (this.dropping) this.dropping.add(t.tmDropBusy);
+    const why = this.dropping
+      ? t.tmDropBusy
+      : !this.live()
+        ? t.tmDropClosed
+        : !files
+          ? t.tmDropFiles
+          : this.watching()
+            ? t.tmDropWatch
+            : '';
+    if (why) this.said.set(why);
+    return !why;
   }
   /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: File[], said: Set<string>): Promise<void> {
+  private async paste(files: { name: string; ask: string }[], said: Set<string>): Promise<void> {
     this.dropping = said;
     this.said.set('');
     try {
@@ -487,12 +517,12 @@ export class TerminalWindow {
       this.said.set([...said].join(' '));
     }
   }
-  private async find(file: File, said: Set<string>): Promise<string | undefined> {
+  private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
     const { found, partial, unread, silent, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
-        body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
+        body: file.ask,
       },
     )) as DropAnswer;
     if (this.gone) return undefined;
