@@ -101,6 +101,7 @@ const columns: { table: string; column: string; drop?: string }[] = [
   { table: 'delivery_channels', column: 'attempt_at' },
   { table: 'episodes', column: 'tainted' },
   { table: 'episodes', column: 'forgotten' },
+  { table: 'episodes', column: 'requests' },
   { table: 'events', column: 'v' },
   { table: 'push_subscriptions', column: 'device_id' },
   { table: 'terminal_open', column: 'unguarded' },

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { cloudAllows } from '../src/cloud-privacy.ts';
 import { digestAsk } from '../src/instrumentality.ts';
 import { fillLcl, type Recalled } from '../src/misato.ts';
+import { pruneRetention } from '../src/retention.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -131,6 +132,48 @@ test(
     assert.match(missing.reason, /summary written on 2030-01-02/);
   }),
 );
+
+// F-137-T03 blanks a request's words after 90 days and deletes a summary after 365.
+test('B-585-T05: the mark stays when the nightly prune has blanked the requests of a summary, and his own part stays free', async () => {
+  const store = new Store(':memory:');
+  try {
+    const mail = exchange(store, 'What does the mail say?', day(1), true);
+    const own = exchange(store, 'I water the basil on Mondays', day(1));
+    for (const id of [mail, own]) store.ledger.close(id, 'done', day(1));
+    const marked = summary(store, 1, 'A fair for plants was announced.', 1, [mail]).id;
+    const free = summary(store, 1, 'He waters the basil.', 1, [own]).id;
+    const older = summary(store, 1, 'A fair for plants; the basil.', 2).id;
+    store.db.prepare('UPDATE episodes SET created=?').run(day(2).toISOString());
+    const pruned = await pruneRetention(store.db, day(120));
+    assert.deepEqual([pruned.sorties, pruned.episodes], [2, undefined]);
+    assert.equal(after(store, marked).outcome, 'approval');
+    assert.equal(after(store, older).outcome, 'approval');
+    assert.equal(after(store, free).outcome, 'grant');
+  } finally {
+    store.close();
+  }
+});
+
+test('B-585-T05: a conversation that recalled a summary keeps the mark once that summary is deleted; a saved fact has none', async () => {
+  const store = new Store(':memory:');
+  try {
+    const mail = exchange(store, 'What does the mail say?', day(1), true);
+    const first = summary(store, 1, 'A fair for plants was announced.', 1, [mail]).id;
+    const asked = exchange(store, 'When is the fair?', day(2));
+    store.ledger.intake(asked, `memory:${first}`, 'tainted', day(2));
+    const later = summary(store, 2, 'He asked about the fair.', 1, [asked]).id;
+    store.db.prepare('UPDATE episodes SET created=? WHERE id=?').run(day(1).toISOString(), first);
+    assert.equal((await pruneRetention(store.db, day(400))).episodes, 1);
+    assert.notDeepEqual(store.ledger.outsideText(asked), []);
+    assert.equal(after(store, later).outcome, 'approval');
+    const fact = store.memory.add('The owner likes basil', 'owner').id;
+    assert.equal(after(store, fact).outcome, 'grant');
+    store.memory.forget(fact, 'owner');
+    assert.equal(after(store, fact).outcome, 'grant');
+  } finally {
+    store.close();
+  }
+});
 
 test('B-585-T05: the copy on another base keeps the mark', () => {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
