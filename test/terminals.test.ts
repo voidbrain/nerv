@@ -271,6 +271,48 @@ test('typed bytes reach the shell, output reaches the page, and a reload sees th
   assert.ok(!two.out().includes('caff'), 'older output is gone');
 });
 
+test('F-174-T89: a terminal in a job folder starts with one line on the job, shown and never typed', async (t) => {
+  let asks: string[] = [];
+  let line: string | undefined | Error = 'Relay F-900-T02. The agent has finished.';
+  const b = await base(t, {
+    folders: () => ['home', 'relay/job-one'].map((id) => ({ id, label: id, path: tmpdir() })),
+    hasProgram: () => true,
+    about: async (folder) => {
+      asks.push(folder);
+      if (line instanceof Error) throw line;
+      return line;
+    },
+  });
+  const open = async (value: object) => (await b.call('POST', '/api/terminals', b.session, value)).body.id;
+  const id = await open({ folder: 'relay/job-one' });
+  b.host.say({ type: 'data', id, data: Buffer.from('% ') });
+  const first = await joined(b, id);
+  const shown = 'Relay F-900-T02. The agent has finished.\r\n% ';
+  await until(() => first.out() === shown);
+  first.client.send(Buffer.from('ls'));
+  await until(() => first.out() === shown + 'ls');
+  first.client.close();
+  const again = await joined(b, id);
+  await until(() => again.out() === shown + 'ls');
+  assert.deepEqual(
+    b.host.asked.filter((m) => m.type === 'input').map((m) => String(m.data)),
+    ['ls'],
+    'the shell gets only what the owner typed',
+  );
+  assert.deepEqual(asks, ['relay/job-one'], 'asked once, not at a reconnect');
+
+  asks = [];
+  await open({ folder: 'relay/job-one', agent: 'claude' });
+  assert.deepEqual(asks, [], "an agent's own window has none");
+  for (const none of [undefined, new Error('No answer.')]) {
+    line = none;
+    const plain = await open({ folder: 'home' });
+    b.host.say({ type: 'data', id: plain, data: Buffer.from('% ') });
+    const page = await joined(b, plain);
+    await until(() => page.out() === '% ');
+  }
+});
+
 test('a malformed frame closes the socket, not the terminal', async (t) => {
   const b = await base(t);
   const id = await b.open();
