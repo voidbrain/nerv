@@ -1111,7 +1111,8 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
-  const existing = request.existingPrUrl && existingPrUrlOf(request.existingPrUrl, branch, baseBranch);
+  const { existingPrUrl } = request;
+  const existing = existingPrUrl === undefined ? undefined : existingPrUrlOf(existingPrUrl, branch, baseBranch);
   if (existing) refuseOtherBranch({ prUrl: existing, branch, baseBranch, remote, repoPath }, readPr);
   else refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,

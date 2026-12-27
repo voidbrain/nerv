@@ -95,11 +95,13 @@ export function refuseOtherBranch(
   const refuse = (why: string): never => {
     throw new Error(`${prUrl} ${why}: nothing was pushed.`);
   };
+  // The remote comes from the card too: a name only, so git never reads it as an option, a command (ext::) or a URL.
+  if (!/^\w[\w.-]*$/.test(remote)) refuse('needs the name of a remote');
   let v: Record<string, unknown>;
   let refs: string;
   try {
     v = JSON.parse(read(prUrl, repoPath)) as Record<string, unknown>;
-    refs = runRemoteGitSync(['ls-remote', '--symref', remote, 'HEAD', `refs/heads/${branch}`], {
+    refs = runRemoteGitSync(['ls-remote', '--symref', '--', remote, 'HEAD', `refs/heads/${branch}`], {
       cwd: repoPath,
       env: repositoryGitEnv(repoPath),
       timeoutMs: PR_READ_TIMEOUT_MS,
