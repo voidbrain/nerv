@@ -35,7 +35,7 @@ export interface LiveLine {
 
 export function liveLine(
   now: {
-    /** GET /api/bases. */
+    /** GET /api/bases; anything but a list while it was not read. */
     bases: unknown;
     recent: number;
     /** When the page last read everything, in ms. */
@@ -58,7 +58,11 @@ export function liveLine(
   const others = bases.filter((b) => !b.self).map((b) => `${b.name} ${baseState(b, language)}`);
   return {
     head: `LIVE · ${self ? `${self.baseId} · ${self.name}` : w.here}`,
-    text: [others.length ? w.others(others.join(', ')) : w.alone, w.sorties(now.recent), at && w.read(at)]
+    text: [
+      others.length ? w.others(others.join(', ')) : Array.isArray(now.bases) && w.alone,
+      w.sorties(now.recent),
+      at && w.read(at),
+    ]
       .filter(Boolean)
       .join(' · '),
   };

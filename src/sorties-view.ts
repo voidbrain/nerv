@@ -31,6 +31,7 @@ const WORDS = {
     showAll: 'Show all',
     brief: 'the brief',
     terminal: 'terminal',
+    panel: 'panel',
     from: (base: string) => `from ${base}`,
     patterns: { green: 'ran without a card', orange: 'asked the MAGI', blue: 'needed you' },
     searched: (q: string, found: string) => `“${q}” from the search in Sorties: ${found} here.`,
@@ -112,6 +113,7 @@ const WORDS = {
     showAll: 'Mostra tutte',
     brief: 'il brief',
     terminal: 'terminale',
+    panel: 'pannello',
     from: (base: string) => `da ${base}`,
     patterns: { green: 'eseguita senza scheda', orange: 'ha chiesto ai MAGI', blue: 'serviva a te' },
     searched: (q: string, found: string) => `“${q}” dalla ricerca in Sortite: ${found} qui.`,
@@ -229,7 +231,7 @@ export function searchNote(q: string, found: number, language: DateLanguage): st
 export function originLabel(origin: string | undefined, language: DateLanguage, eva: boolean): string {
   if (origin === 'telegram') return 'Telegram';
   if (origin === 'page') return eva ? 'dashboard' : '';
-  if (origin === 'terminal') return eva ? WORDS[language].terminal : '';
+  if (origin === 'terminal' || origin === 'panel') return eva ? WORDS[language][origin] : '';
   if (origin === 'brief') return eva ? 'Hyuga' : WORDS[language].brief;
   return origin?.startsWith('base:') ? WORDS[language].from(origin.slice(5)) : '';
 }

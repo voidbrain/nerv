@@ -82,7 +82,7 @@ export interface SortiePick {
  */
 export function nextPick(pick: SortiePick, sorties: readonly SortieRow[], before?: ReadonlySet<string>): SortiePick {
   if (before && !(pick.by === 'owner' && pick.id)) {
-    const sent = sorties.find((s) => !before.has(s.realId) && (s.origin ?? 'page') === 'page');
+    const sent = sorties.find((s) => !before.has(s.realId) && s.origin === 'page');
     if (sent) return { id: sent.realId, by: 'sent' };
   }
   const active = sorties.filter((s) => s.status === 'active');

@@ -12,7 +12,12 @@ export function sortiePick(): Signal<SortiePick> & { choose(id: string | null): 
   let before: ReadonlySet<string> | undefined;
   const sent = chat.sent();
   effect(() => {
-    if (chat.sent() > sent) before = new Set(untracked(feed.sorties).map((s) => s.realId));
+    if (chat.sent() !== sent) before = new Set(untracked(feed.sorties).map((s) => s.realId));
+  });
+  // It ended with no sortie, or in one that was there (an answer to a question): there is no new one to wait for.
+  effect(() => {
+    const { request, sortie } = chat.ended();
+    if (request === untracked(chat.sent) && (!sortie || before?.has(sortie))) before = undefined;
   });
   effect(() => {
     const was = untracked(pick);

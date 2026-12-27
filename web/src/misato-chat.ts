@@ -77,8 +77,10 @@ export class MisatoChat {
   );
   /** The last answer Misato or Maya gave in this tab, for Read replies aloud. */
   readonly answered = signal<{ text: string } | null>(null);
-  /** F-130-T49: counts the requests sent to Misato (no slash command): the full dashboard then shows the new sortie. */
-  readonly sent = signal(0);
+  /** F-130-T49: the last request sent to Misato (no slash command): the full dashboard then shows its new sortie. */
+  readonly sent = signal('');
+  /** The last request that ended, with its sortie or ''. */
+  readonly ended = signal({ request: '', sortie: '' });
   /** F-250-T03: the exchanges Misato still sees, or null while that is not known. */
   private readonly seen = signal<ReadonlySet<string> | null>(null);
   /** The page of older messages to read next: null when there is none, undefined for the newest. */
@@ -138,8 +140,8 @@ export class MisatoChat {
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
     this.waiting.update((w) => [...w, conversation]);
-    if (!isCommand(message)) this.sent.update((n) => n + 1);
     const requestId = crypto.randomUUID();
+    if (!isCommand(message)) this.sent.set(requestId);
     let settled = false;
     // As live.js: a request still unanswered shortly after it went says how many requests wait ahead of it.
     const queueTimer = isCommand(message)
@@ -165,6 +167,7 @@ export class MisatoChat {
           });
       const sortie = (reply as { sortieId?: unknown } | null)?.sortieId;
       const sortieId = typeof sortie === 'string' ? sortie : '';
+      this.ended.set({ request: requestId, sortie: sortieId });
       const lines = replyLines(reply, lang);
       add(false, ...lines.map((l) => ({ ...l, answers: sortieId, exchange: sortieId })));
       if (signIn === this.signIn) this.settle(asked, sortieId, conversation);
@@ -175,6 +178,7 @@ export class MisatoChat {
       if (signIn === this.signIn && lines.length) this.answered.set({ text: lines[0]!.text });
       return sortieId;
     } catch (e) {
+      this.ended.set({ request: requestId, sortie: '' });
       add(false, failureLine(e instanceof RequestError ? e.message : String(e), lang));
       if (signIn === this.signIn) this.settle(asked, '', conversation);
       return '';
