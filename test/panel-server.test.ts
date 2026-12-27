@@ -555,6 +555,31 @@ test('a card with a character that shows nothing is decided in the dashboard onl
   assert.equal((await p.cards(token))[0]!.canDecide, true);
 });
 
+test('a card is decided on a panel only when each of its characters is one that surely shows', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const decides = async (title: string) => {
+    const id = p.card('reminders.add', reminder(title));
+    const card = (await p.cards(token)).find((c) => c.id === id)!;
+    p.store.decide(id, 'reject');
+    return card.canDecide;
+  };
+  const unsure = [
+    `Call${' '.repeat(260)}Anna`,
+    'Call  Anna',
+    'Call\tAnna',
+    'Call\u00a0Anna',
+    'Call\u3000Anna',
+    'Call\n\n\nAnna',
+    ...['\u{13441}', '\u{13442}', '\u{1d159}', '\u{16fe4}', '\ufffc', '\u05d0', '\u0336', '\u{1fffd}'].map(
+      (c) => `Call ${c} Anna`,
+    ),
+  ];
+  for (const title of unsure) assert.equal(await decides(title), false, JSON.stringify(title));
+  for (const title of ['Più caffè: è “già” l’ora… 5 × 3 € → 40 °C ☎\ufe0f 🚁', 'Call Anna\nand Bea\n\nthen Carl'])
+    assert.equal(await decides(title), true, title);
+});
+
 test('one address holds only some of the connections, and one that asks nothing is soon closed', async (t) => {
   const p = await panelLink(t);
   const { token } = await p.pair();
