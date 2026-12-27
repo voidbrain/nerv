@@ -183,6 +183,15 @@ test('nothing writes, whatever the statement, and no file is made or changed', a
   assert.deepEqual(files(m.root), before);
 });
 
+test('what follows the statement is read once, whatever it holds', async (t) => {
+  const m = mac(t);
+  await assert.rejects(m.query('SELECT 1; /* a */ SELECT 2 /* b */'), refused('several'));
+  const dashes = `SELECT 1; ${'--'.repeat(2000)}\n`;
+  await assert.rejects(m.query(`${dashes}SELECT 2`), refused('several'));
+  assert.equal((await m.query(dashes)).rows.length, 1);
+  assert.equal((await m.query('SELECT 1; /* left open')).rows.length, 1);
+});
+
 test('a database that is written meanwhile shows what was just written', async (t) => {
   const m = mac(t);
   const db = new DatabaseSync(join(m.data, 'nerv.sqlite'));
