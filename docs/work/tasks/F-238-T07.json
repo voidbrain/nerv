@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Landers and trains stack like the batches, and the River remembers the choice per card",
   "goal": "Landers and trains stack like the batches, and the River remembers the choice per card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "APPROVED look, owner 2026-12-22 in chat (\"nice\"): docs/design/river-v2/compact-1440.png (source compact.html). A lander and a train have the same Stack button as a batch: a stacked lander shows its PRs as chips with their state, a stacked train its name, checks and meter, and a failed one its failed PR and check",
     "Stack all switches the batches, landers and trains together; each card's own choice is remembered on this device the way a batch's is today, and an unknown card is ignored",
@@ -14,7 +14,8 @@
     "2026-12-22: built in the F-238-T04 PR (stackable, stacked, stackToggle of bx-landing-board; test/workshop-river-returns.browser.mjs); on the 🧱 Bricks next build next-054ae9a (bricks#614)",
     "2026-12-22 (coordinator's comparison with the drawing): the River opens compact, each card opens on its own button (it was the whole queue's), Stack all is pressed only while every card is open; the opened cards are kept in nerv.river.openCards, and the folds kept before (nerv.river.folded) are dropped once, since the default changed",
     "2026-12-22, landed with #2392 and checked on main 6308f270 by reading: each card's own Stack button, Stack all for batches, landers and trains together, the choice kept on the device and unknown cards dropped (web/src/river-view.ts, keepOpenCards; test/workshop-river-returns.browser.mjs, en and it, axe, 1440 and 390 px). The side-by-side with docs/design/river-v2/compact-1440.png and its named differences are in F-238-T04; the owner's look is F-238-T06.",
-    "2026-12-26, read on main: code and tests are there, the step stays open. Left: a side-by-side picture of the built page and its drawing."
+    "2026-12-26, read on main: code and tests are there, the step stays open. Left: a side-by-side picture of the built page and its drawing.",
+    "2026-12-27, closed: side-by-side docs/design/river-v2/side-by-side-2026-12-27-t07-en-dark-1440.png (the built River, compact, invented data) beside docs/design/river-v2/compact-1440.png. As drawn: a lander with its PRs as chips, a failed train with its PR and check, each card's own Stack button, batches as step boxes. Differences, named: the page's own header, tabs and view icons; one lander, one train and three queues in the test data; the failed train says × 1 and has no meter, the drawing \"1 check failed\" over a meter; a bar stays over the step boxes (owner, in F-238-T04); the return line is F-238-T08; the right column is F-261-T01. The other differences seen with real data are in F-238-T04. test/workshop-river-returns.browser.mjs passes (en and it, axe, 1440 and 390 px). The owner's look is F-238-T06."
   ],
   "dependsOn": [
     "F-238-T04"
@@ -35,9 +36,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h left: built and landed",
+    "estimate": "0 remaining",
     "basis": "Built and landed in #2392. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -49,6 +50,10 @@
     {
       "pr": 2392,
       "note": "built, on the Bricks next build next-054ae9a"
+    },
+    {
+      "pr": 2804,
+      "note": "Side-by-side picture stored"
     }
   ],
   "areas": [

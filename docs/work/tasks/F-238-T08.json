@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
   "goal": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "APPROVED with its arrows, owner 2026-12-22 in chat (\"yep\"): every line 2 px, red dashed, amber dotted with close dots, a dot only where lines join (the dots at the drawing's corners mean nothing). docs/design/river-v2/return-lines-1440.png (source return-lines.html). A red dashed line with an arrow runs from a PR sent back, or a failed train, down to the batch whose step fixes it, which says \"fixing\" and the PR; an amber dotted line from a batch to the one that took its carried step. Bricks first: 🧱 Bricks draws the lines, NERV gives the links",
     "Sent back, only when known: the newest \"Review verdict:\" comment by a trusted reviewer (src/queue-land.ts reads it for landing) or GitHub's review says CHANGES on the PR's current head; or the PR is a draft and its newest verdict is CHANGES. A draft with no such verdict, or a verdict on an older head of a PR that is not a draft, draws no line. The verdicts reach the River with F-241-T03",
@@ -18,7 +18,8 @@
     "2026-12-23, Implemented: the last part, \"being fixed outside the queues\": a PR sent back, or the PR that broke a train, that a live outside agent, a running job or a live claim works on while no drawn batch has it, says so on its card; said only when the queues and the jobs were read. A failed train still never says \"nobody\". src/river-returns.ts, test/river-returns.test.ts and test/workshop-river-returns.browser.mjs (an outside agent through the store to the page), committed failing first, en and it, axe, 1440 and 390 px. On 🧱 Bricks:B-121-T01 (the River's outside word).",
     "2026-12-23, side-by-side docs/design/river-v2/side-by-side-2026-12-23-t08-en-dark-1440.png beside docs/design/river-v2/return-lines-1440.png (built left, on the two Bricks heads together, with invented data). Differences, named: one project's lander and fewer queues in the test data; no carried step in this picture; the right column is F-261-T01.",
     "2026-12-23: a PR sent back that no queue has says \"not in a queue\" / \"in nessuna coda\", in place of \"nobody on it\", as 🧱 Bricks:B-121-T01 words it",
-    "2026-12-26, verified on main, kept implemented. Left: Item 3 promises that a failed train whose broken PR is unknown starts a line that names no PR; the code draws nothing, and no later item drops the promise."
+    "2026-12-26, verified on main, kept implemented. Left: Item 3 promises that a failed train whose broken PR is unknown starts a line that names no PR; the code draws nothing, and no later item drops the promise.",
+    "2026-12-27, closed: a failed train whose broken PR is not known has its line, from the train, naming the train and no PR (\"fixing 🧱 Train #12\"). Reading taken for its other end, since item 4 finds a fix by its PR: the batch with a step or job on the train's own PR, else the one batch that has every PR that can have broken it. With two batches it could be either, so nothing is drawn. src/river-returns.ts, test/river-returns.test.ts and test/workshop-river-returns.browser.mjs, committed failing first, en and it, axe."
   ],
   "dependsOn": [
     "F-238-T04",
@@ -49,9 +50,9 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "estimate": "0 remaining",
+    "basis": "Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -67,6 +68,10 @@
     {
       "pr": 2573,
       "note": "recorded"
+    },
+    {
+      "pr": 2804,
+      "note": "The return line of a train whose broken PR is not known"
     }
   ],
   "areas": [

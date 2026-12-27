@@ -344,7 +344,9 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-counts.browser.mjs"
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-window.browser.mjs",
+        "test/plan-column-panel.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -353,7 +355,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 39
+      "minimumTests": 43
     },
     {
       "id": "browser-workshop-g",
@@ -542,8 +544,6 @@
       "files": [
         "test/workshop-river-returns.browser.mjs",
         "test/work-graph.browser.mjs",
-        "test/workshop-window.browser.mjs",
-        "test/plan-column-panel.browser.mjs",
         "test/compare-window.browser.mjs"
       ],
       "families": [
@@ -552,7 +552,7 @@
         "accessibility",
         "coding-jobs"
       ],
-      "minimumTests": 13
+      "minimumTests": 11
     },
     {
       "id": "browser-workshop-w",

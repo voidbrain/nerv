@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queues added with + Queue, the rest: the queue menu, Misato in chat, the calendar lanes, after a step and until a step",
   "goal": "The owner changes, pauses or stops an added queue from its menu or in chat, and sees every queue in the calendar too",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-185-T10 (Queue A batch 49, 2026-12-12): F-185-T10 built the queue runs (src/queue-runs.ts, kept with the forecast settings), the + Queue form on the river and the Timeline (runner, model pick list, now or a day and time, without end, a number of steps or until a time) and the dashed head of a queue set for later; the rest of F-185-T10's acceptance is here",
     "Each queue column has a ⋯ menu, the same on right click (🧱 Bricks bx-menu): change the model, pause, resume, stop; a stopped later queue leaves the river",
@@ -21,7 +21,8 @@
     "2026-12-18 (closing sweep #1920), kept implemented: #1827 merged on green CI; left: the owner question on the Antigravity model names (no Pro or Flash in agy models).",
     "2026-12-22, kept implemented (closing sweep #2390): left: the Antigravity names question is answered (owner, 2026-12-13); left: B-430-T01, its browser test workshop-river-queue-menu still races the pause request.",
     "2026-12-26, verified on main, kept implemented. Left: B-430-T01 merged today (#2734), so its race is gone; no NERV test opens the menu by right click.",
-    "2026-12-27, read again on main, kept implemented. Left: a right click on a queue's head opens no menu. It is not only untested, as the line before says: neither web/src/river-view.ts nor 🧱 Bricks' bx-river listens for it, only the ⋯ button opens the menu."
+    "2026-12-27, read again on main, kept implemented. Left: a right click on a queue's head opens no menu. It is not only untested, as the line before says: neither web/src/river-view.ts nor 🧱 Bricks' bx-river listens for it, only the ⋯ button opens the menu.",
+    "2026-12-27, closed: the menu opens by right click anywhere on a queue's head, at the pointer, and by the menu key or Shift+F10 on its ⋯ (web/src/river-view.ts hears the browser's own events; nothing needed from 🧱 Bricks). test/workshop-river-queue-menu.browser.mjs, committed failing first, with a real right click and key press, en and it. What the first items name beyond the menu (Misato in chat, the calendar lanes, after a step and until a step) is F-185-T31."
   ],
   "dependsOn": [
     "F-185-T10"
@@ -50,10 +51,10 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 5
+    "estimate": "0 remaining",
+    "basis": "Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -92,6 +93,10 @@
     {
       "pr": 2802,
       "note": "Acceptance line added"
+    },
+    {
+      "pr": 2804,
+      "note": "Right click and Shift+F10 open the queue menu"
     }
   ],
   "areas": [
