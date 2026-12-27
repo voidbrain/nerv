@@ -1091,3 +1091,51 @@ test('B-618: inputLost reaches only connected pages of affected terminals, with 
   await new Promise((done) => setTimeout(done, 30));
   assert.deepEqual(late.text, ['{"live":true}']);
 });
+
+// F-174-T25 (docs/decisions/coding-remote-hosts.md, section 3): a terminal over SSH to a saved host.
+const SAVED = [{ label: 'NERV-02', alias: 'nerv-02' }];
+
+test('F-174-T25: a saved host opens `ssh -tt` with the alias, never trusting a new key or forwarding the agent', async (t) => {
+  const b = await base(t, {
+    sshHosts: () => SAVED,
+    env: { PATH: '/usr/bin', SSH_AUTH_SOCK: '/tmp/agent.sock', NERV_TOKEN: SECRET },
+  });
+  const r = await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' });
+  assert.equal(r.status, 201);
+  const open = b.host.asked.find((m) => m.type === 'open') as Extract<HostRequest, { type: 'open' }>;
+  const line = open.command.join(' ');
+  assert.equal(open.command.at(-1), 'nerv-02', 'the alias comes last, as one word');
+  for (const part of ['ssh', '-tt', 'BatchMode=yes', 'ConnectTimeout=10', 'ServerAliveInterval=30', 'ForwardAgent=no'])
+    assert.ok(line.includes(part), part);
+  assert.ok(!/StrictHostKeyChecking/i.test(line), 'the owner config decides about host keys');
+  assert.equal(open.env.SSH_AUTH_SOCK, '/tmp/agent.sock', 'the agent socket reaches this process only');
+  assert.ok(!JSON.stringify(open.env).includes(SECRET), 'NERV secrets are never passed');
+  const list = (await b.call('GET', '/api/terminals', b.session)).body.terminals as { label: string; host?: string }[];
+  assert.equal(list[0]!.label, 'NERV-02');
+  assert.equal(list[0]!.host, 'NERV-02', 'the window header says which computer it runs on');
+  const [sortie] = b.store.ledger.sorties(1) as { id: string }[];
+  assert.ok(JSON.stringify(b.store.ledger.events(sortie!.id)).includes('NERV-02'), 'the ledger keeps the label');
+});
+
+test('F-174-T25: only a saved host opens, and a host is not a folder or an agent', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  for (const value of [{ host: 'other' }, { host: 'nerv-02' }, { host: 'NERV-02', agent: 'claude' }, { host: 7 }])
+    assert.equal((await b.call('POST', '/api/terminals', b.session, value)).status, 400, JSON.stringify(value));
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 0);
+});
+
+test('F-174-T25: a remote terminal counts in the same limit as a local one', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  for (let i = 0; i < MAX_TERMINALS; i++)
+    assert.equal((await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).status, 201);
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).status, 409);
+});
+
+test('F-174-T25: a dropped link ends the window and nothing reconnects by itself', async (t) => {
+  const b = await base(t, { sshHosts: () => SAVED });
+  const id = (await b.call('POST', '/api/terminals', b.session, { host: 'NERV-02' })).body.id;
+  b.host.say({ type: 'exit', id, code: 255 });
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 0, 'the window ended');
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'no second open came by itself');
+});

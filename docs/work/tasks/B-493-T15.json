@@ -4,7 +4,7 @@
   "parent": "B-493",
   "title": "One way to find, check and start agy: the file that is compared is the file that starts, and an agy without a sign-in opens nothing",
   "goal": "NERV finds agy once, compares and starts exactly that file, and a signed-out agy ends the job with a setup error and no browser page",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "NERV looks for agy in one place, for its usage reading (findAgy in src/agy-usage.ts) and for jobs: the first file on the path that can run, by its real path. The self-check, the job and the comparison after it use that full path. Today a file agy that cannot run, in an earlier folder, is compared while another one starts, so a replaced agy of the same version is not noticed (reproduced in the review of #2379 at 4553b936, point 1; failing test first).",
     "A wrapper script in place of agy's own program is refused with a named setup error, because only the wrapper would be compared (reproduced there; failing test first).",
@@ -12,7 +12,8 @@
     "2026-12-24, built (src/agy-program.ts, test/b493-agy-self-check.test.ts, test/f232-agy-job-join.test.ts), tests first, with the fake agy. NERV asks with `agy usage --json`, which the usage reading already uses, not with agy login --status. The real agy was not run: whether its installed program passes as no script is seen at the first run (B-493-T08).",
     "2026-12-24, one start identity for processes kept over a restart of NERV: B-493-T10 has processStarted (src/process-tree.ts, one process, ps's text in UTC) and B-608-T04 (table resume_runs, branch fix/resume-limit-words-1224) has KnownProcess, isRunning and listProcesses in the same file (the whole table, epoch ms). The shared one is B-608-T04's: it reads many processes at once and also knows their groups. It takes two things from processStarted: the listing asks for the time in UTC and reads it as UTC, because ps uses the Mac's time zone, which can change while NERV runs or in between; and a table that cannot be read stays apart from a process that is gone. The note of an agy job then keeps epoch ms too, read from what the starting shell wrote. Whichever of the two lands second joins them.",
     "2026-12-24, review of #2607 at c6809f3b: a line of a job's note that is cut off keeps the worktree closed and says so, and a run noted during a look is looked for before the note goes (src/agy-leftovers.ts, test/b493-agy-leftovers.test.ts, failing first).",
-    "2026-12-26, verified on main, kept implemented. Left: The two process start identities were never joined, though B-493-T15 line 5 says that whichever lands second joins them and both are on main."
+    "2026-12-26, verified on main, kept implemented. Left: The two process start identities were never joined, though B-493-T15 line 5 says that whichever lands second joins them and both are on main.",
+    "2026-12-27, closed: one identity is left, KnownProcess (number and start in epoch ms), for the runs of a resume and for the note of an agy job; processStarted is gone from src/process-tree.ts. The listing asks ps for UTC and reads it as UTC; a table that cannot be read stays an error, apart from a process that is gone. A note written before this cannot be read and keeps its worktree closed; agy jobs are not switched on (B-493-T07), so there should be none. test/b591-process-tree.test.ts and test/b493-agy-leftovers.test.ts, committed failing first; test/b608-resume-stop.test.ts and test/f232-agy-job-join.test.ts pass unchanged. src/eva-jobs.ts has a reading of its own, which this step never named."
   ],
   "dependsOn": [
     "B-493-T06"
@@ -33,6 +34,13 @@
       "pr": 2616,
       "train": 2629,
       "commit": "6c3b59af69e8a4f0491a84ea83e81599a39b2d09"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2804,
+      "train": 2810,
+      "commit": "596e1881e999dd704f5cbfbf20f3172cb712a14c"
     }
   ],
   "validation": [
@@ -43,16 +51,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2616,
       "note": "the step"
+    },
+    {
+      "pr": 2804,
+      "note": "One start identity"
     }
   ],
   "areas": [

@@ -437,6 +437,8 @@ interface ServedBatch extends ServedLane {
         (stackToggle)="bandStackToggle($event)"
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
+        (contextmenu)="queueHeadMenu($event, $event.clientX, $event.clientY)"
+        (keydown)="queueHeadKey($event)"
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
@@ -1488,13 +1490,14 @@ export class RiverView {
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
       const failed = this.landing().find((x) => x.repo === r.repo && x.number === r.train)?.failed ?? [];
+      const what = r.pr === null ? label : `#${r.pr}`;
       return {
         kind: 'fix',
-        what: `#${r.pr}`,
+        what,
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
         ...(r.to ? { to: end(r.to) } : { outside: true }),
-        ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
+        ...why('failed', what, r.reason ?? failedWhy(failed, this.t())),
       };
     });
   });
@@ -2296,6 +2299,19 @@ export class RiverView {
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
   private readonly chat = inject(MisatoChat);
+  /** F-185-T24: a right click on a queue's head opens what its ⋯ opens, where it was made. */
+  protected queueHeadMenu(event: Event, x: number, y: number): void {
+    const name = (event.target as Element).closest<HTMLElement>('.bx-rv-head[data-queue]')?.dataset['queue'];
+    if (name === undefined) return;
+    event.preventDefault();
+    this.openQueueMenu(name, x, y);
+  }
+  /** The same with the menu key or Shift+F10 on the ⋯. */
+  protected queueHeadKey(event: KeyboardEvent): void {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    const box = (event.target as Element).getBoundingClientRect();
+    this.queueHeadMenu(event, box.left, box.bottom);
+  }
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);

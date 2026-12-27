@@ -6,7 +6,7 @@
 // lay beside docs/design/F-216/job-panel-v2-tabs.png. Explain has its own test, job-changes-explain.browser.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { at, onJobChanges } from './fixtures/job-changes.mjs';
+import { PR_HEAD, at, onJobChanges } from './fixtures/job-changes.mjs';
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the job panel shows what a job changed and its PR (${language})`, { timeout: 240000 }, () =>
@@ -30,6 +30,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         until,
         network,
         gate,
+        store,
       }) => {
         assert.deepEqual(await evaluate(texts(tab)), W.tabs);
         assert.equal(await evaluate(text(`${li} .what`)), 'Sort the reminders by due day');
@@ -163,6 +164,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await evaluate(text(`${li} .comment`)), /^reviewer · COMMENTED: Is a reminder/);
         assert.equal(await evaluate(text(`${li} [data-testid="cj-approve"]`)), W.approve);
         assert.equal(await evaluate(`!!document.querySelector('${li} [data-testid="cj-ask-changes"]')`), true);
+        // F-191-T08: the PR's own buttons are in this tab too; one makes the owner's card, bound to the PR's head.
+        const buttons = `${li} [data-testid="pr-buttons"][data-pr="9001"]`;
+        await until(`${text(`${buttons} [role=status]`)} === ${JSON.stringify(W.prStopped)}`, 10000);
+        assert.deepEqual(await evaluate(texts(`${buttons} button`)), W.prButtons);
+        if (wide) {
+          await press(`${buttons} [data-testid="pr-rerun"] button`);
+          await until(`${text(`${buttons} [role=status]`)} === ${JSON.stringify(W.prWaiting)}`, 10000);
+          const cards = store.db
+            .prepare(
+              'SELECT a.tool AS tool, a.args AS args FROM approvals p JOIN actions a ON a.id = p.action_id WHERE p.decision IS NULL',
+            )
+            .all();
+          assert.deepEqual(
+            cards.map((c) => [c.tool, JSON.parse(String(c.args))]),
+            [['github.rerun_failed', { repo: 'nerv', pr: 9001, head: PR_HEAD }]],
+          );
+        }
         await fits('the PR');
         await shot('pr');
       },

@@ -1,19 +1,27 @@
 import { execFile, type ChildProcess } from 'node:child_process';
 
-/** One process as `ps` lists it; `started` tells a reused pid from the process that had it before. */
+/** One process as `ps` lists it; `started` (epoch ms) tells a reused pid from the process that had it before. */
 export interface ProcessEntry {
   readonly pid: number;
   readonly ppid: number;
   readonly pgid: number;
-  readonly started: string;
+  readonly started: number;
 }
 
 /** For a reading that may take as long as it needs, on a very busy Mac. */
 export const SLOW_PS_MS = 20_000;
-/** A process by its number and start time (epoch ms), as it is written down for the next start of NERV (B-608-T04). */
+/**
+ * A process by its number and start time (epoch ms), as it is written down for the next start of NERV (B-608-T04). The
+ * start stays the same when the process becomes another program (exec).
+ */
 export type KnownProcess = readonly [pid: number, started: number];
 export const isRunning = (table: readonly ProcessEntry[], [pid, started]: KnownProcess): boolean =>
-  table.some((e) => e.pid === pid && Date.parse(e.started) === started);
+  table.some((e) => e.pid === pid && e.started === started);
+
+/** `ps` prints a start time in one language and in UTC: the Mac's time zone can change while NERV runs or in between. */
+export const START_ENV = { LC_ALL: 'C', TZ: 'UTC' };
+/** The moment `ps` printed under START_ENV, in epoch ms. */
+export const startTime = (printed: string): number => Date.parse(`${printed} UTC`);
 
 /** The process table, or null when it could not be read (a missing or hung `ps`, a full process table). */
 export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<ProcessEntry[] | null> {
@@ -21,8 +29,7 @@ export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<Proce
     execFile(
       psPath,
       ['-A', '-o', 'pid=,ppid=,pgid=,lstart='],
-      // In one language, so that a start time can be read as a date.
-      { maxBuffer: 8 * 1024 * 1024, timeout, env: { ...process.env, LC_ALL: 'C' } },
+      { maxBuffer: 8 * 1024 * 1024, timeout, env: { ...process.env, ...START_ENV } },
       (err, out) => {
         if (err) return resolve(null);
         resolve(
@@ -30,28 +37,10 @@ export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<Proce
             .split('\n')
             .map((line) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line))
             .filter((m): m is RegExpExecArray => m !== null)
-            .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), started: m[4]! })),
+            .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), started: startTime(m[4]!) })),
         );
       },
     );
-  });
-}
-
-/** What `started` below prints is the same whatever the language and the time zone are later. */
-export const START_ENV = { LC_ALL: 'C', TZ: 'UTC' };
-
-/**
- * When the process with this number started, for a number kept over a restart of NERV: it stays the same when the process
- * becomes another program (exec). Null: there is no such process; undefined: `ps` could not tell.
- */
-export function processStarted(pid: number): Promise<string | null | undefined> {
-  return new Promise((resolve) => {
-    const env = { ...process.env, ...START_ENV };
-    execFile('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 10_000, env }, (err, out) => {
-      if (!err) return resolve(out.trim() || undefined);
-      // It ends with 1 and prints nothing for a number no process has.
-      resolve(err.code === 1 && !out.trim() ? null : undefined);
-    });
   });
 }
 
@@ -72,7 +61,7 @@ interface TrackerOptions {
   /** B-608-T04: the job and its descendants, when they changed, and this process. */
   readonly onChange?: (processes: KnownProcess[], self: KnownProcess) => void;
   /** Processes of the job known from before, each just found in the table with this start time. */
-  readonly known?: Iterable<readonly [number, string]>;
+  readonly known?: Iterable<KnownProcess>;
 }
 
 /**
@@ -85,7 +74,7 @@ interface TrackerOptions {
  * that number still has the job's start time. Nothing is signalled on a table that cannot be read.
  */
 export class DescendantTracker {
-  private readonly known: Map<number, string> = new Map();
+  private readonly known: Map<number, number> = new Map();
   private timer: NodeJS.Timeout | undefined;
   private sampling: Promise<void> = Promise.resolve();
   private readonly rootPid: number;
@@ -94,7 +83,7 @@ export class DescendantTracker {
   tracked = true;
   /** Whether the job has not been seen to end: until then nobody else can have its number. */
   private readonly runs: () => boolean;
-  private rootStarted: string | undefined;
+  private rootStarted: number | undefined;
   private readonly group: { readonly endedAt: number | undefined } | undefined;
   private readonly onChange: TrackerOptions['onChange'];
   private readonly psTimeoutMs: number | undefined;
@@ -150,9 +139,7 @@ export class DescendantTracker {
         e.pgid === this.rootPid &&
         (held ||
           // Another program with the job's number leads a group of its own by that number.
-          ((own || root === undefined) &&
-            this.group.endedAt !== undefined &&
-            Date.parse(e.started) <= this.group.endedAt));
+          ((own || root === undefined) && this.group.endedAt !== undefined && e.started <= this.group.endedAt));
       for (let grew = true; grew;) {
         grew = false;
         for (const e of table)
@@ -172,16 +159,13 @@ export class DescendantTracker {
     this.sampling = next.then(() => void this.waiting--);
     return next;
   }
-  private note(self: string | undefined): void {
+  private note(self: number | undefined): void {
     if (!this.onChange || this.stopped || this.rootStarted === undefined || self === undefined) return;
-    const now = [[this.rootPid, this.rootStarted] as const, ...this.known].map(([pid, started]): KnownProcess => [
-      pid,
-      Date.parse(started),
-    ]);
+    const now: KnownProcess[] = [[this.rootPid, this.rootStarted], ...this.known];
     const text = JSON.stringify(now);
     if (text === this.noted) return;
     this.noted = text;
-    this.onChange(now, [process.pid, Date.parse(self)]);
+    this.onChange(now, [process.pid, self]);
   }
   /** Ends the sampling; `onChange` is not called any more. */
   stop(): void {
@@ -198,7 +182,7 @@ export class DescendantTracker {
     return this.readAt >= time;
   }
   /** The descendants noted so far with their start times, for another tracker of the same job. */
-  seen(): [number, string][] {
+  seen(): KnownProcess[] {
     return [...this.known];
   }
   /** The descendants as last read, without reading again; none when that was so long ago that a number can be another's. */
@@ -355,11 +339,7 @@ export async function endWithin(
  * B-608-T04: ends what a job left running when the NERV that had started it was killed. `known`: its processes that were
  * just found in the table with the start time written down for them. True when none is left.
  */
-export async function endLeftOver(
-  rootPid: number,
-  known: Iterable<readonly [number, string]>,
-  graceMs: number,
-): Promise<boolean> {
+export async function endLeftOver(rootPid: number, known: Iterable<KnownProcess>, graceMs: number): Promise<boolean> {
   const tracker = new DescendantTracker(rootPid, '/bin/ps', () => false, {
     intervalMs: 250,
     group: { endedAt: undefined },

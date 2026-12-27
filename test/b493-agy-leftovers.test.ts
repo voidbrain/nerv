@@ -1,7 +1,7 @@
 // B-493-T10: NERV looks for what an agy job left running before it reads its lent Git folder. Found by its sandbox, which it
 // cannot leave: here sandbox-exec stands in for agy's. Invented folders only.
 import assert from 'node:assert/strict';
-import childProcess, { spawn, type ChildProcess } from 'node:child_process';
+import childProcess, { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import {
   chmodSync,
@@ -27,7 +27,6 @@ import {
   openLentFolder,
   type JobMark,
 } from '../src/agy-leftovers.ts';
-import { processStarted } from '../src/process-tree.ts';
 
 const skip = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec') ? false : 'macOS sandbox-exec';
 const started: ChildProcess[] = [];
@@ -51,6 +50,14 @@ const find = (mark: JobMark) =>
     mark,
     started.map((child) => child.pid!),
   );
+/** When a process started, as `ps` prints it in UTC: what a run writes in the note. */
+const startText = (pid: number) =>
+  execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
+    encoding: 'utf8',
+    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+  }).trim();
+/** The same as NERV keeps it: epoch ms (B-493-T15). */
+const startOf = (pid: number) => Date.parse(`${startText(pid)} UTC`);
 const alive = (child: ChildProcess) => (child.exitCode ?? child.signalCode) === null;
 
 /**
@@ -227,7 +234,7 @@ describe(
       const note = (name: string) => join(repo, '.git', 'worktrees', name, 'nerv-job-runs.json');
       const [dead, other] = [await gone(), await running(null)];
       const marks = { 'job-runs': markOf(dead), 'job-over': markOf(dead), 'job-other': markOf(other.pid!) };
-      const nerv = { pid: other.pid!, started: await processStarted(other.pid!) };
+      const nerv = { pid: other.pid!, started: startOf(other.pid!) };
       for (const [name, mark] of Object.entries(marks)) {
         mkdirSync(dirname(note(name)), { recursive: true });
         const maker = name === 'job-other' ? nerv : { pid: dead, started: nerv.started };
@@ -263,7 +270,7 @@ describe(
     });
 
     /** A repository with one job's worktree and the note of that job, from a NERV with this start. */
-    const noted = async (nerv: { pid: number; started: string }, runs: string[] = []) => {
+    const noted = async (nerv: { pid: number; started: number }, runs: string[] = []) => {
       const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-note-')));
       const admin = join(root, 'alpha', '.git', 'worktrees', 'job-one');
       const worktree = join(root, 'alpha.worktrees', 'job-one');
@@ -277,10 +284,10 @@ describe(
     // Review of #2607 at 86704910: agy itself runs outside its sandbox, so nothing marks it.
     it('sees an agy that waits with no command running, by its number and its start, never by the number alone', async () => {
       const agy = await running(null);
-      const started = await processStarted(agy.pid!);
+      const started = startText(agy.pid!);
       const over = `${await gone()} ${started}`;
-      const n = await noted({ pid: await gone(), started: 'then' }, [over, `${agy.pid} ${started}`]);
-      const again = await noted({ pid: await gone(), started: 'then' }, [over, `${agy.pid} Thu Jan  1 00:00:00 1970`]);
+      const n = await noted({ pid: await gone(), started: 0 }, [over, `${agy.pid} ${started}`]);
+      const again = await noted({ pid: await gone(), started: 0 }, [over, `${agy.pid} Thu Jan  1 00:00:00 1970`]);
       try {
         const told: string[] = [];
         await lookAgain(
@@ -307,7 +314,7 @@ describe(
 
     it("looks for a job when another program has the dead NERV's number, and tells the owner", async () => {
       const other = await running(null);
-      const n = await noted({ pid: other.pid!, started: 'Thu Jan  1 00:00:00 1970' });
+      const n = await noted({ pid: other.pid!, started: 0 });
       try {
         const told: string[] = [];
         await lookAgain(
@@ -323,7 +330,7 @@ describe(
 
     it('leaves the mark of a job that still goes on, also when ps does not say who runs', async () => {
       const mark = newMark();
-      const n = await noted({ pid: process.pid, started: (await processStarted(process.pid))! });
+      const n = await noted({ pid: process.pid, started: startOf(process.pid) });
       const { nerv } = JSON.parse(n.text) as { nerv: object };
       writeFileSync(n.file, `${JSON.stringify({ closed: mark.closed, open: mark.open, nerv })}\n`);
       try {
@@ -351,8 +358,8 @@ describe(
     // Review of #2607 at c6809f3b.
     it('keeps the worktree closed by a line that is not whole, and says so', async () => {
       const agy = await running(null);
-      const whole = `${agy.pid} ${await processStarted(agy.pid!)}`;
-      const nerv = { pid: await gone(), started: 'then' };
+      const whole = `${agy.pid} ${startText(agy.pid!)}`;
+      const nerv = { pid: await gone(), started: 0 };
       const cut = [`${agy.pid} Thu Dec 24`, whole.slice(0, -1), whole.slice(0, -2), `${agy.pid} Thu Dec 24${whole}`];
       const notes = [];
       for (const line of cut) notes.push(await noted(nerv, [line]));
@@ -384,8 +391,8 @@ describe(
 
     it('starts no job beside a run that was noted during the look', async () => {
       const agy = await running(null);
-      const line = `${agy.pid} ${await processStarted(agy.pid!)}\n`;
-      const n = await noted({ pid: await gone(), started: 'then' });
+      const line = `${agy.pid} ${startText(agy.pid!)}\n`;
+      const n = await noted({ pid: await gone(), started: 0 });
       try {
         const during = async () => {
           if (readFileSync(n.file, 'utf8') === n.text) writeFileSync(n.file, n.text + line);
@@ -403,7 +410,7 @@ describe(
     });
 
     it('takes away only the note it looked for', async () => {
-      const n = await noted({ pid: await gone(), started: 'then' });
+      const n = await noted({ pid: await gone(), started: 0 });
       try {
         await lookAgain(
           [n.repo],
@@ -421,7 +428,7 @@ describe(
 
     it("lets NERV's start and a new job look at one note in turn", { skip }, async () => {
       for (let i = 0; i < 3; i++) {
-        const n = await noted({ pid: await gone(), started: 'then' });
+        const n = await noted({ pid: await gone(), started: 0 });
         let looks = 0;
         // As the real search over the whole machine: a look at the same time would find the other one's control.
         const alone = async (mark: JobMark) => {
