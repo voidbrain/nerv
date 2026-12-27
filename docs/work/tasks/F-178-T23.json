@@ -33,7 +33,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2843,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ],

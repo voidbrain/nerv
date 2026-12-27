@@ -47,6 +47,10 @@
     {
       "pr": 2229,
       "note": "offer-only wording"
+    },
+    {
+      "pr": 2843,
+      "note": "recorded"
     }
   ]
 }
