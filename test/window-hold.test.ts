@@ -74,6 +74,22 @@ describe('F-268-T07 the rule', () => {
     assert.deepEqual(windowUse('codex', [reading([session(95, until)])], NOW), { state: 'unread' });
   });
 
+  it('B-439-T10: an account whose only window is 30 days is held by that one, never beside a shorter one', () => {
+    const renews = iso(NOW + 15 * 24 * HOUR);
+    const month = (usedPercent: number) => ({
+      bucket: 'default:primary',
+      usedPercent,
+      windowMinutes: 43_200,
+      resetsAt: renews,
+    });
+    const use = (...buckets: AllowanceBucket[]) => windowUse('codex', [reading(buckets, iso(NOW), 'codex')], NOW);
+    assert.deepEqual(use(month(11)), { state: 'free', month: true });
+    assert.deepEqual(use(month(90)), { state: 'held', percent: 90, until: renews, read: iso(NOW), month: true });
+    assert.deepEqual(use(month(95), session(10, until)), { state: 'free' });
+    const week = { bucket: 'default:secondary', usedPercent: 95, windowMinutes: 10_080, resetsAt: until };
+    assert.deepEqual(use(month(95), week), { state: 'unread' });
+  });
+
   it('no reading, or one over a day old, is unread', () => {
     assert.deepEqual(windowUse('claude', [], NOW), { state: 'unread' });
     const old = reading([session(95, iso(NOW - 24 * HOUR))], iso(NOW - 25 * HOUR));
@@ -288,6 +304,20 @@ describe('F-268-T07 Go on anyway', () => {
     // The inbox lists the oldest first.
     assert.match(told[0]!, /Q-01 goes on.*Claude.*until/);
     assert.match(told[1]!, /Q-01 stops again at 90% of Claude’s 5-hour limit/);
+  });
+
+  it('B-439-T10: names the 30-day limit of an account that has only that one', () => {
+    const renews = iso(at + 15 * 24 * HOUR);
+    const buckets = [{ bucket: 'default:primary', usedPercent: 93, windowMinutes: 43_200, resetsAt: renews }];
+    writeFileSync(
+      join(dir, 'allowances', 'a'.repeat(64) + '.json'),
+      JSON.stringify({ version: 1, ...reading(buckets, iso(at), 'codex') }),
+    );
+    assert.equal(store.saveQueueGoOn({ queue: 1, provider: 'codex', on: true }, 'page').until, renews);
+    store.saveQueueGoOn({ queue: 1, provider: 'codex', on: false }, 'page');
+    const told = store.inboxPage(0, 20).items.map((i) => i.message);
+    assert.match(told[0]!, /Q-01 goes on past 90% of Codex’s 30-day limit until/);
+    assert.match(told[1]!, /Q-01 stops again at 90% of Codex’s 30-day limit/);
   });
 
   // Review of #2546: only the press's end was checked, so it opened the window that began early too.
