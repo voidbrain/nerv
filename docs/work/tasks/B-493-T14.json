@@ -4,10 +4,11 @@
   "parent": "B-493",
   "title": "A refused agy job leaves no objects behind, and a leftover temporary file refuses nothing",
   "goal": "Two smaller points from the security review of #2590",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The lent folder's index is checked before its objects are copied: today a refusal of the index leaves up to 2 GiB of objects in the repository that nothing points to (failing test first).",
-    "An object whose second name is a leftover tmp_obj_* file of Git itself does not refuse the whole job; any other second name still does (failing test first)."
+    "An object whose second name is a leftover tmp_obj_* file of Git itself does not refuse the whole job; any other second name still does (failing test first).",
+    "2026-12-27, implemented on branch coding/job-b-493-t14-3d91e539, tests first (test/coding-job-lend.test.ts): giveBack reads and checks the index before it copies any object, and writes it after them. A tmp_obj_* name of the same file, beside the object or in objects/, is deleted from the lent folder before the check for one link, which stays as strict. Left: CI and a check on main."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,8 +29,9 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 1
+    "reviewed": "2026-12-27",
+    "estimateAgentHours": 1,
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [],
