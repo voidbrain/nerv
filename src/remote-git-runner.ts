@@ -25,10 +25,16 @@ function killTree(): void {
     if (r.error || r.status !== 0) child.kill('SIGKILL');
     return;
   }
-  try {
-    process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    // The group is gone already.
+  // More than once: a child that git was just starting is not in the group yet when the first signal goes out. The group
+  // keeps its number while git itself is not collected, which this program does only after this loop.
+  for (let round = 0, gone = 0; round < 25 && gone < 2; round++) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+      gone = 0;
+    } catch {
+      gone++;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   }
   child.kill('SIGKILL');
 }
