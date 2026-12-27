@@ -2392,7 +2392,7 @@ export class Runtime implements StoreApi {
             freeGB: this.testFreeGB ?? (() => freeGB(home)),
             sweep: async (repo: string) => {
               const found = config()?.codingRepos?.find((r) => r.id === repo);
-              if (found) await sweepRepo(found.localPath);
+              return found && (await sweepRepo(found.localPath, undefined, found.defaultBranch));
             },
           }
         : {}),
