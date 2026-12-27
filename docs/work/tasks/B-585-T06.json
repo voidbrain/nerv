@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-585-T06",
+  "parent": "B-585",
+  "title": "A question opened early follows its request's later mark",
+  "goal": "The gate judges a change by the marks at the moment it is proposed, not at the moment its question opened",
+  "status": "implemented",
+  "acceptance": [
+    "A change after such a question waits for the owner's card, which names the source, inside NERV and outside it; the same holds for the questions that follow it",
+    "A clean conversation, his own data and a server marked as his ask for no more cards than before, however long the conversation is; reading stays free",
+    "A fact proposed at night from such a question names the source on its card",
+    "Failing tests first; a security review in a fresh context before it lands",
+    "2026-12-27, implemented: `Ledger.follow` (src/ledger.ts) also follows an earlier exchange that was carried without a mark, so no card is added where that exchange has none now; the night's facts (src/runtime-instrumentality.ts) take the sources of every exchange with text from outside. test/later-mark.test.ts, failing before. Unchanged: which model may read a request, and whether an outside tool still runs in it, go by the mark of the request itself"
+  ],
+  "dependsOn": [
+    "B-585-T05"
+  ],
+  "resources": [
+    "src/ledger.ts",
+    "src/runtime-instrumentality.ts",
+    "test/**",
+    "docs/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-27 in under an hour at agent speed.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
