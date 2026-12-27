@@ -1040,7 +1040,7 @@ export class TerminalsPanel {
   }
   /** F-174-T92: where a new window starts; the Git and the Database window and the comparison only know projects. */
   private start(projectsOnly = false): Place | null {
-    const tabs = [...this.host.querySelectorAll('#tm-windows [role="tablist"] > [role="tab"]')];
+    const tabs = [...this.host.querySelectorAll('#tm-windows [role=tablist] > [role=tab]')];
     const tab = this.narrow() ? tabs.findIndex((x) => x.getAttribute('aria-selected') === 'true') : -1;
     const window = this.last === 'window' ? this.placeOf(tab < 0 ? this.active : this.windows()[tab]?.id) : null;
     const last = this.last === 'folder' ? placeOfWindow({ folder: this.picked() } as SavedWindow) : window;
