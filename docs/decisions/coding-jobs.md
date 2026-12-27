@@ -549,7 +549,7 @@ card. Nothing merges: the lander does, after CI and review.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
-  has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
+  has none, **Approve the PR** (`coding.approve_pr`) once it is open; that card names the PR and the commit shown (B-632). Ask for changes runs
   again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
   `coding.stop_job`.
 

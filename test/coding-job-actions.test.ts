@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
-import { openPr } from './fixtures/open-pr.mjs';
+import { openPr } from './fixtures/open-pr.ts';
 import { settledOutcome, Store } from '../src/store.ts';
 
 // F-090-T12: a job's actions, each the owner's approval card: stop, ask for changes (a follow-up run on the same

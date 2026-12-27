@@ -56,7 +56,7 @@ interface JobView {
   branch: string;
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the Open PR card approves it. */
+  /** F-191-T19: the commit the diff describes; the PR cards approve it. */
   head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
@@ -225,7 +225,7 @@ interface JobView {
                     @if (!v.pr) {
                       <bx-button variant="secondary" size="sm" data-testid="cj-open-pr" (pressed)="openPr(v)">{{ t().cjOpenPr }}</bx-button>
                     } @else if (v.pr.state === 'OPEN') {
-                      <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</bx-button>
+                      <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob, repo: j.repoId, pr: v.pr!.number, head: v.head })">{{ t().cjApprove }}</bx-button>
                     }
                   </div>
                   @if (hiddenNote()) {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { openPr } from './fixtures/open-pr.mjs';
+import { openPr } from './fixtures/open-pr.ts';
 import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {

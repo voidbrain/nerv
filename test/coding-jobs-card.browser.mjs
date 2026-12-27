@@ -19,6 +19,7 @@ import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { hold } from './fixtures/home.mjs';
+import { openPr } from './fixtures/open-pr.ts';
 
 const AXE = axeRun('nerv-coding-jobs-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -71,11 +72,12 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     notify: () => {},
     gh: (args) => {
       ghCalls.push(args);
-      return '';
+      return openPr(args, jobId, jobHead());
     },
   });
   /** @type {string[][]} */
   const ghCalls = [];
+  const jobHead = () => execFileSync('git', ['-C', repo, 'rev-parse', `coding/${jobId}`], { encoding: 'utf8' }).trim();
   let prOpen = false;
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
@@ -288,7 +290,15 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         )
         .get();
       await store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner').result;
-      assert.deepEqual(ghCalls, [['pr', 'review', `coding/${jobId}`, '--approve']]);
+      assert.deepEqual(
+        ghCalls.filter((args) => args[1] !== 'view'),
+        [
+          [
+            ...['api', '-X', 'POST', 'repos/voidbrain/sample/pulls/7/reviews'],
+            ...['-f', `commit_id=${jobHead()}`, '-f', 'event=APPROVE'],
+          ],
+        ],
+      );
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the job view open');
 

@@ -859,8 +859,9 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about: "Approves a coding job's open PR with the owner's gh login after approval. Never merges.",
-    args: '{"jobId": string}',
+    about:
+      "Approves a coding job's open PR, at the commit on the card, with the owner's gh login after approval. Never merges.",
+    args: '{"jobId": string, "repo": string, "pr": number, "head": string (40-character commit)}',
   },
   {
     name: 'bambu.handoff',
@@ -1988,9 +1989,8 @@ function executeRaw(
       return askToLand(backend.lander, target, base, tool === 'github.land_pr' ? 'one' : 'train', context.line);
     }
     case 'coding.approve_pr': {
-      only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.approvePr(text(args, 'jobId'), context.line);
+      return backend.codingJobs.approvePr(args, context.line);
     }
     case 'queue.start_batch': {
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');

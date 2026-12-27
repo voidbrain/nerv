@@ -1,16 +1,13 @@
 /**
- * What a stand-in gh answers for the PR of an invented job: open, at commit `cccc…`, into main; nothing for any other
- * call.
- * @param {string[]} args
- * @param {string} jobId
+ * What a stand-in gh answers for the PR of an invented job: open, at `head`, into main; nothing for any other call.
  */
-export const openPr = (args, jobId) =>
+export const openPr = (args: string[], jobId: string, head = 'c'.repeat(40)) =>
   args[0] === 'pr' && args[1] === 'view'
     ? JSON.stringify({
         state: 'OPEN',
         isDraft: false,
         isCrossRepository: false,
-        headRefOid: 'c'.repeat(40),
+        headRefOid: head,
         headRefName: `coding/${jobId}`,
         baseRefName: 'main',
         headRepositoryOwner: { login: 'voidbrain' },

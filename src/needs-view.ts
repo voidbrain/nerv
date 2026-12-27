@@ -312,6 +312,7 @@ const EFFECT = {
     'github.rerun_failed': 'rerun the failed checks of this commit',
     'github.land_pr': 'land this PR alone when green',
     'github.train_add': 'add this PR to the next merge train',
+    'coding.approve_pr': 'approve the PR at this commit',
     at: 'at',
   },
   it: {
@@ -319,6 +320,7 @@ const EFFECT = {
     'github.rerun_failed': 'rilancia i controlli falliti di questo commit',
     'github.land_pr': 'unisci questa PR da sola quando è verde',
     'github.train_add': 'aggiungi la PR al prossimo treno di merge',
+    'coding.approve_pr': 'approva la PR a questo commit',
     at: 'su',
   },
 } as const;
