@@ -49,7 +49,7 @@ describe('F-276-T01 outside agents keep their times', () => {
       agents.end({ name: 'Reviewer' }, 'finished', at(4));
       agents.end('beta:F-002-T01', 'stopped', at(5));
       // Its step alone never ends an agent that has a name.
-      assert.throws(() => agents.end('beta:F-002-T01', 'finished', at(6)), /No agent/);
+      assert.throws(() => agents.end('beta:F-002-T01', 'finished', at(6)), /already ended/);
       assert.deepEqual(
         agents.running(at(6)).map((a) => a.agent),
         ['Builder'],
