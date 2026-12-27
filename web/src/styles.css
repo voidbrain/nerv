@@ -156,9 +156,12 @@ html [data-bx-theme][data-bx-mode] {
 :is(nerv-jobs-list, nerv-comms-panel) .nerv-panel :is(.cards, bx-surface) {
   --bx-card-bg: var(--panel2);
 }
-/* The Workshop's frame scrolls to its own edge. */
+/* The Workshop's content is one part of its card: it takes the height left and scrolls to the frame's edge. */
 nerv-live-index-card.page .nerv-panel {
   --bx-card-padding: 0;
+  & .li-body {
+    padding: 0 16px 16px;
+  }
 }
 nerv-job-page bx-stat {
   --bx-stat-bg: var(--panel);

@@ -214,7 +214,6 @@ function readSideHidden(): boolean {
         </span>
       }
 
-      <!-- One part of the card, so that on the Workshop page it takes the height left and scrolls by itself. -->
       <div bx-card-grow class="li-body">
       @if (stale(); as s) {
         <!-- The views show the service's last good index; this one line says how old it is and why. -->
@@ -549,9 +548,6 @@ function readSideHidden(): boolean {
     </bx-card>
   `,
   styles: `
-    :host(.page) .li-body {
-      padding: 0 16px 16px;
-    }
     /* On the Workshop page of a wide screen the card fills the height the page leaves; what is not the
        steps view keeps its height, the side column and the steps share the rest and scroll inside themselves, and
        another tab scrolls inside the card. */
@@ -579,7 +575,6 @@ function readSideHidden(): boolean {
       :host(.page) .wg-main {
         display: flex;
         flex-direction: column;
-        min-width: 0;
         min-height: 0;
       }
       :host(.page) nerv-work-graph {
