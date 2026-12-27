@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 23 | 13 | 126 | 156 |
+| **This week** | 24 | 13 | 126 | 156 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 135 | 140 |
+| **Open** | 136 | 140 |
 | **Require Human 🧑** | 27 | 7 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1039 h agent + 31.5 h owner across 734 open steps of 135 features and 139 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1050 h agent + 31.5 h owner across 736 open steps of 136 features and 139 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -13975,6 +13975,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="f-277"></a>[✨ F-277](#top)
+
+**Misato explains from what the owner already knows, and a fact shows what it rests on**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 11 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-277-T01 — Misato explains from what the owner already knows, and asks once when she cannot tell (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about LearnHarness (github.com/amosblomqvist/learnharness, a tutor that measures what a person understands and keeps claims with their premises): "For NERV: ideas plan for later". Misato explains a thing the same way whether the owner knows it well or not, and a remembered fact (`src/memory.ts`) says where it came from but not which other facts it rests on, so a wrong one is hard to trace. |
+| **Reproduce** | Ask Misato twice about a subject the owner knows well: both answers start from the beginning. Correct a fact that another fact was concluded from: nothing says that the other may be wrong now. |
+| **Check** | An explanation is shorter on what the owner said they know and starts from there; a fact shows what it rests on, and correcting one names those that rest on it. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🔴 Large | <a id="f-277-t01"></a>F-277-T01 — Misato explains from what the owner already knows, and asks once when she cannot tell | — | 0 h | 5 h | Planned | assistant-skills | [PR #2914](https://github.com/voidbrain/nerv/pull/2914) recorded |
+| 🔴 Large | <a id="f-277-t02"></a>F-277-T02 — A remembered fact shows what it rests on, and correcting one names those that rest on it | — | 0 h | 6 h | Planned | assistant-skills | [PR #2914](https://github.com/voidbrain/nerv/pull/2914) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 2 steps recorded) | 11 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-277.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-277-T01: [PR #2914](https://github.com/voidbrain/nerv/pull/2914) recorded · F-277-T02: [PR #2914](https://github.com/voidbrain/nerv/pull/2914) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
 
 </details>
 
