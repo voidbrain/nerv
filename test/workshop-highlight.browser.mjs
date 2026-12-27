@@ -106,12 +106,14 @@ test('hover lights the connected lines: needed and waits, tagged in words', { ti
             .map((w) => tag.closest('[data-node-id]').dataset.nodeId + ' over ' + w.className + ' of ' + w.closest('[data-node-id]').dataset.nodeId);
         });
       })()`;
-      const hidden = `[...document.querySelectorAll('.wg-node-box [data-testid="wg-role"]')].filter((tag) => {
-        tag.scrollIntoView({ block: 'center', inline: 'center' });
+      const hidden = `[...document.querySelectorAll('.wg-node-box [data-testid="wg-role"]')].flatMap((tag) => {
+        tag.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         const r = tag.getBoundingClientRect();
         return [[r.left + 4, r.top + 2], [r.right - 4, r.top + 2], [r.left + 4, r.bottom - 2], [r.right - 4, r.bottom - 2]]
-          .some(([x, y]) => document.elementFromPoint(x, y) !== tag);
-      }).map((tag) => tag.closest('[data-node-id]').dataset.nodeId)`;
+          .map(([x, y]) => [x, y, document.elementFromPoint(x, y)])
+          .filter(([, , top]) => top !== tag)
+          .map(([x, y, top]) => tag.closest('[data-node-id]').dataset.nodeId + ' at ' + Math.round(x) + ',' + Math.round(y) + ' under ' + (top?.outerHTML.slice(0, 80) ?? 'nothing'));
+      })`;
       for (const [width, height] of [
         [1440, 1000],
         [390, 844],

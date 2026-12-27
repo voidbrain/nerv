@@ -73,8 +73,8 @@ const areas = [
   ['alpha', 'reports', 'Reports'],
   ['beta', 'site', 'Site'],
   ['alpha', 'help', 'Help'],
-  ['alpha', 'imports', 'Imports'],
   ['beta', 'garden', 'Garden'],
+  ['alpha', 'imports', 'Imports'],
 ].map(([repo, id, title], i) => {
   const own = nodes.filter((n) => n.repo === repo && n.area === id);
   const hoursLeft = own.reduce((sum, n) => sum + (n.remainingHours ?? 0), 0);
@@ -234,12 +234,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q('wg-panel-close')}.click()`);
         await until(`!${q('wg-detail')}`, 5000);
 
-        // A step without an estimate on the way: no hours are promised, and it is named.
-        await evaluate(`${card('beta:F-009-T01')}.click()`);
-        await until(`${text('hu-room')} === ${JSON.stringify(words.missing)}`, 10000);
-        await evaluate(`${q('wg-panel-close')}.click()`);
-        await until(`!${q('wg-detail')}`, 5000);
-
         // The Summary shows the same dates.
         await evaluate(`${q('li-tab-summary')}.click()`);
         await until(`!!${q('li-summary-areas')}?.querySelector('tbody tr')`, 15000);
@@ -276,6 +270,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await escape();
         await until(`!${q('wg-detail')} && ${drawn}.length === ${CHAIN.length}`, 5000);
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth`));
+
+        // A step without an estimate on the way: no hours are promised, and it is named.
+        await page('Page.navigate', { url: origin + '/workshop?step=beta:F-009-T01' });
+        await until(`${text('hu-room')} === ${JSON.stringify(words.missing)}`, 20000);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
