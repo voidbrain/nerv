@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "The card names the repository, the PR and the commit, as the other PR cards do, and NERV checks them like those.",
-    "2026-12-27, built in src/approve-pr.ts with failing tests first (test/github-approved.test.ts, test/github-actions.test.ts). A card made before the update asks for a new one. Tested with a stand-in gh; left: one approval on the real GitHub after the update."
+    "2026-12-27, built in src/approve-pr.ts with failing tests first (test/github-approved.test.ts, test/github-actions.test.ts). A card made before the update asks for a new one. Tested with a stand-in gh; left: one approval on the real GitHub after the update.",
+    "For the live look: a base that is not updated yet runs its own older version when the action is sent to it, so update every base first. GitHub refuses an approval by the account that opened the PR: try it on a PR that another account opened."
   ],
   "dependsOn": [],
   "resources": [

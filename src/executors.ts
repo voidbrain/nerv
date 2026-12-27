@@ -319,7 +319,7 @@ export const builtinTools: Tool[] = [
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
-  // job's own worktree and branch) and approve the job's PR (gh pr review --approve). No tool merges: merge-when-green.
+  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). No tool merges: merge-when-green.
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
