@@ -62,7 +62,7 @@ The whole page: [1440 px](../design/F-130-T35/page-1440.png). Home, the page NER
 
 | Old page | New page | Picture |
 |---|---|---|
-| Waiting requests with Cancel, delivered reminders with Done, the next reminders | There | [picture](../design/F-130-T35/coming-up.png) |
+| Waiting requests with Cancel (the old page also puts them on top of its sorties), delivered reminders with Done, the next reminders | There | [picture](../design/F-130-T35/coming-up.png) |
 | Edit and Cancel a reminder, "in 5 min", all-day and from–to, that there are more | There: on Home (F-130-T33) and on the full page, with the same parts (F-130-T39) | [picture](../design/F-130-T35/coming-up.png) |
 
 ## Comms
