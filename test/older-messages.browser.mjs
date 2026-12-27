@@ -56,6 +56,7 @@ for (const [language, theme, mode, width] of LOOKS)
       say(HERE, 'Neutral ask 48', 60 * 24 * 2);
       say(HERE, 'Neutral ask 49', 1);
       store.close();
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ language }));
       const runtime = new Runtime(file, undefined, home);
       const token = 'm'.repeat(32);
       const server = makeServer(runtime, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -113,6 +114,7 @@ for (const [language, theme, mode, width] of LOOKS)
               (await evaluate(at(w.begins))) < (await evaluate(at('Neutral ask 49'))),
               `${name}: she sees this`,
             );
+            assert.equal(await evaluate('document.documentElement.lang'), language);
             const line = await evaluate(`${said}.find((l) => l.includes('Neutral ask 47'))`);
             assert.ok(line.includes(w.other), line);
             const day = new Date(Date.now() - 60 * 24 * 3 * 60_000).getDate();
@@ -127,11 +129,14 @@ for (const [language, theme, mode, width] of LOOKS)
               `(() => { const log = ${chat}.querySelector('bx-message-log').getBoundingClientRect(); const m = [...${chat}.querySelectorAll('bx-message')].filter((e) => { const b = e.getBoundingClientRect(); return b.bottom > log.top + 1 && b.top < log.bottom - 1; }); return m.length > 0 && m.every((e) => Number(/ask (\\d+)/.exec(e.textContent)?.[1] ?? 99) < 32); })()`,
               5000,
             );
-            if (SHOTS)
+            if (SHOTS) {
+              await evaluate(`${chat}.scrollIntoView({ block: 'center' })`);
+              await new Promise((done) => setTimeout(done, 300));
               writeFileSync(
                 join(SHOTS, `older-${name}-${language}-${theme}-${mode}-${width}.png`),
                 Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
               );
+            }
             await evaluate(AXE_SOURCE);
             assert.deepEqual((await evaluate(axeRun(host))).violations, [], name);
             assert.ok(
@@ -157,7 +162,7 @@ for (const [language, theme, mode, width] of LOOKS)
             await enter(path, 'dashboard:new');
             await open();
             await until(has(w.none), 20000);
-            assert.equal(await evaluate(at(w.none)), (await evaluate(said)).length - 1);
+            await until(`${at(w.none)} === ${said}.length - 1`, 10000);
             assert.ok(await evaluate(has('Neutral ask 49')), `${name}: not an empty chat`);
           }
           assert.deepEqual(errors, [], 'no page errors');

@@ -31,6 +31,7 @@ import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
+import type { SaidPage } from './older-messages.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
@@ -528,6 +529,8 @@ export interface StoreApi {
   handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
   chatHistory?(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]>;
+  /** F-250-T03: a page of everything said with Misato (GET /api/chat/history). */
+  chatOlder?(conversation: string, before?: number): Promise<SaidPage>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];

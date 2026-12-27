@@ -14,10 +14,12 @@ import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker, type CommsWho } from '../../src/comms-view.ts';
 import { traceLines, type TraceSurface } from '../../src/comms-trace.ts';
 import { shortId } from '../../src/dashboard-view.ts';
+import { saidAt, saidFrom } from '../../src/older-messages.ts';
 import { HeldKey } from './held-key.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
+import { showOlder } from './older-scroll.ts';
 import { Session } from './session.ts';
 import { Voice } from './voice.ts';
 
@@ -37,11 +39,17 @@ interface Tick {
   imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle],
   template: `
     <bx-card heading="Misato" [headingLevel]="2" [stretch]="true">
+      @if (chat.more()) {
+        <bx-button bx-card-meta class="older" size="sm" variant="ghost" (pressed)="older()">{{ t().cmOlder }}</bx-button>
+      }
       <bx-button bx-card-meta class="fresh" size="sm" variant="ghost" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{ t().cmNew }}</bx-button>
       <div class="talk">
         <bx-message-log [label]="t().hmChatLog">
           @for (m of chat.lines(); track m.key) {
-            <bx-message [who]="name(m)" [own]="m.who === 'you'" [tone]="tone(m)" [time]="time(m)" [datetime]="iso(m)" [attr.data-who]="m.who"
+            @if (memory()?.at === $index) {
+              <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
+            }
+            <bx-message [who]="name(m)" [own]="m.who === 'you'" [tone]="tone(m)" [time]="time(m)" [datetime]="iso(m)" [context]="from(m)" [attr.data-who]="m.who"
               >{{ m.text }}
               @if (surfaces().get(m.key); as surface) {
                 <bx-surface [surface]="surface" (checklistToggle)="tick($event)" />
@@ -49,6 +57,9 @@ interface Tick {
             </bx-message>
           } @empty {
             <p class="muted">{{ t().hmChatStart }}</p>
+          }
+          @if (memory()?.at === chat.lines().length) {
+            <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
           }
         </bx-message-log>
         <p class="muted wait" role="status">
@@ -62,7 +73,7 @@ interface Tick {
         @if (chat.unread()) {
           <p class="muted" role="status">
             {{ t().wcUnread }}
-            <bx-button size="sm" variant="secondary" (pressed)="chat.remember()">{{ t().smTryAgain }}</bx-button>
+            <bx-button size="sm" variant="secondary" (pressed)="chat.older()">{{ t().smTryAgain }}</bx-button>
           </p>
         }
         @if (voice.draft(); as d) {
@@ -244,6 +255,8 @@ export class HomeChat {
     return out;
   });
 
+  protected readonly memory = computed(() => this.chat.memory(this.chat.lines()));
+
   constructor() {
     this.session
       .request('commands')
@@ -279,10 +292,17 @@ export class HomeChat {
     return m.tone === 'ok' ? 'none' : m.tone;
   }
   protected time(m: Said): string {
-    return m.kept ? '' : new Date(m.at).toTimeString().slice(0, 5);
+    return saidAt(m.at, this.language.lang());
+  }
+  protected from(m: Said): string {
+    return saidFrom(m.from, this.language.lang());
   }
   protected iso(m: Said): string {
-    return m.kept ? '' : new Date(m.at).toISOString();
+    return new Date(m.at).toISOString();
+  }
+
+  protected older(): void {
+    void showOlder(this.host, () => this.chat.older());
   }
 
   protected send(text: string): void {

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
-import { memoryLine, olderPage, saidAt } from '../src/older-messages.ts';
+import { memoryLine, olderPage, saidAt, saidFrom } from '../src/older-messages.ts';
 import { MAX_FRAME_BYTES } from '../src/rpc.ts';
 
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
@@ -67,6 +67,10 @@ test('F-250-T03: a page is found by an index, however long the history is', () =
       (prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((p) => p.detail),
     );
     assert.equal(plan.filter((d) => /^SEARCH e USING INDEX events_kind_sequence/.test(d)).length, 4, plan.join('; '));
+    assert.ok(
+      plan.some((d) => /^SEARCH r USING INDEX events_sortie/.test(d)),
+      plan.join('; '),
+    );
     assert.ok(!plan.some((d) => /^SCAN (events|r|s)\b/.test(d)), plan.join('; '));
   } finally {
     store.close();
@@ -114,7 +118,7 @@ test('F-250-T03: GET /api/chat/history, with the sign-in of the chat, says where
     assert.deepEqual(body.remembers, [now], 'she still sees only the last one');
     const page = olderPage(body, 'it');
     assert.deepEqual(
-      page.lines.map((l) => l.from),
+      page.lines.map((l) => saidFrom(l.from, 'it')),
       ['Telegram', 'Telegram', 'terminale', 'terminale', "un'altra chat", "un'altra chat", '', '', '', ''],
     );
     assert.equal(page.lines.at(-4)?.exchange, old);

@@ -1,8 +1,10 @@
 import { afterNextRender, Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import { speaker, type CommsWho } from '../../src/comms-view.ts';
+import { saidAt, saidFrom } from '../../src/older-messages.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
+import { showOlder } from './older-scroll.ts';
 
 /**
  * F-164-T57, F-250-T01: talk to Misato from any page of the signed-in shell. A floating button opens a chat popover
@@ -18,6 +20,9 @@ import { MisatoChat } from './misato-chat.ts';
   template: `
     <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="chat.open">
       <div class="wc-head">
+        @if (chat.more()) {
+          <bx-button class="wc-older" size="sm" variant="secondary" data-testid="wc-older" (pressed)="older()">{{ t().cmOlder }}</bx-button>
+        }
         <bx-button size="sm" variant="secondary" data-testid="wc-new" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{
           t().cmNew
         }}</bx-button>
@@ -28,7 +33,7 @@ import { MisatoChat } from './misato-chat.ts';
       @if (chat.unread()) {
         <p class="wc-start" role="status" data-testid="wc-unread">
           {{ t().wcUnread }}
-          <bx-button size="sm" variant="secondary" (pressed)="chat.remember()">{{ t().smTryAgain }}</bx-button>
+          <bx-button size="sm" variant="secondary" (pressed)="chat.older()">{{ t().smTryAgain }}</bx-button>
         </p>
       } @else if (!chat.lines().length) {
         <p class="wc-start">{{ t().wcStart }}</p>
@@ -56,6 +61,7 @@ import { MisatoChat } from './misato-chat.ts';
     .wc-head {
       display: flex;
       justify-content: flex-end;
+      flex-wrap: wrap;
       gap: 8px;
       margin-block-end: 8px;
     }
@@ -89,18 +95,33 @@ export class WorkshopChat {
     if (matchMedia('(max-width: 479.98px)').matches) this.chat.open.set(false);
     afterNextRender(() => this.drawing.set(false));
   }
+  protected older(): void {
+    void showOlder(this.host.nativeElement, () => this.chat.older());
+  }
   /** As Bricks' own button closes it: the focus goes back to that button. */
   protected close(): void {
     this.chat.open.set(false);
     this.host.nativeElement.querySelector<HTMLElement>('.bx-chat-fab')?.focus();
   }
-  protected readonly messages = computed((): ChatMessage[] =>
-    this.chat.lines().map((l) => ({
+  protected readonly messages = computed((): ChatMessage[] => {
+    const lang = this.language.lang();
+    const lines = this.chat.lines();
+    const messages = lines.map((l): ChatMessage => ({
       id: l.key,
-      who: speaker(l.who as CommsWho, this.language.lang()),
+      who: speaker(l.who as CommsWho, lang),
       text: l.text,
       own: l.who === 'you',
       tone: l.tone,
-    })),
-  );
+      // Bricks' chat has no place of its own for where a line was said.
+      ...(l.kept
+        ? {
+            time: [saidAt(l.at, lang), saidFrom(l.from, lang)].filter(Boolean).join(' · '),
+            datetime: new Date(l.at).toISOString(),
+          }
+        : {}),
+    }));
+    const memory = this.chat.memory(lines);
+    if (memory) messages.splice(memory.at, 0, { id: 'memory', who: speaker('maya', lang), text: memory.text });
+    return messages;
+  });
 }

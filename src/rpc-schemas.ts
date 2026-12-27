@@ -1137,6 +1137,11 @@ export const methodSchemas = {
     properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
     additionalProperties: false,
   },
+  'misato.said': {
+    type: 'object',
+    properties: { before: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
+    additionalProperties: false,
+  },
   'misato.claim': {
     type: 'object',
     required: ['sortieId'],
