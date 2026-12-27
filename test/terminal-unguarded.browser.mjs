@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -27,6 +28,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     /** What the Mac's own dialog showed; it stays open until the test answers. */
     /** @type {{ code: string, answer: (yes: boolean) => void }[]} */
     const dialogs = [];
+    /** The page shows its code before the base has asked the Mac. */
+    const asked = async (/** @type {number} */ n) => {
+      for (let i = 0; dialogs.length < n && i < 200; i++) await delay(50);
+      assert.equal(dialogs.length, n);
+    };
     const terminals = new Terminals({
       confirm: ({ code }) => new Promise((answer) => dialogs.push({ code, answer })),
       folders: () => [{ id: 'home', label: '~', path: home }],
@@ -76,6 +82,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await axe('the question');
         await press('tm-unguard-open');
         await until(`${at('tm-note')}?.textContent.match(/\\d{4}/)`, 10000);
+        await asked(1);
         assert.equal(await evaluate(`${at('tm-note')}.textContent.match(/\\d{4}/)[0]`), dialogs[0]?.code);
         assert.equal(commands.length, 0, 'it waits for the yes at the Mac');
         dialogs[0]?.answer(false);
@@ -85,6 +92,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${at('tm-unguard-open')}`, 5000);
         await press('tm-unguard-open');
         await until(`/\\d{4}/.test(${at('tm-note')}?.textContent ?? '')`, 10000);
+        await asked(2);
         dialogs[1]?.answer(true);
         await until(says('tm-unguarded-say', words.say), 30000);
         await until(says('tm-unguarded', words.badge), 5000);
@@ -104,6 +112,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await axe('a window that waits for a yes');
         await press('tm-confirm');
         await until(`/\\d{4}/.test(${at('tm-state')}?.textContent ?? '')`, 10000);
+        await asked(3);
         assert.equal(await evaluate(`${at('tm-state')}.textContent.match(/\\d{4}/)[0]`), dialogs[2]?.code);
         dialogs[2]?.answer(true);
         await until(`!${at('tm-confirm')} && !!document.querySelector('[data-testid="tm-screen"]')`, 10000);
