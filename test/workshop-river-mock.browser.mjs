@@ -367,3 +367,43 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+for (const language of /** @type {const} */ (['en', 'it']))
+  test(`a waiting band says its steps in the four columns of a 1440 px window (${language})`, async () => {
+    const steps = (/** @type {number} */ from) => Array.from({ length: 10 }, (_, i) => `alpha:F-001-T${from + i}`);
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      night: false,
+      later: false,
+      batches: [steps(21), steps(31)],
+    });
+    const bands = `[...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band[data-batch-id$="-b2"]')]`;
+    try {
+      await browser(async (b) => {
+        await b.page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1036,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await fixture.open(b);
+        await b.until(`${bands}.length === 4`, 10000);
+        // What is drawn: a narrow band hides the words at font size 0 and draws its short form instead.
+        const drawn = await b.evaluate(`${bands}.map((band) => {
+          const out = [band.getBoundingClientRect().width];
+          const walk = (e) => { for (const n of e.childNodes) {
+            if (n.nodeType === 3) { if (parseFloat(getComputedStyle(e).fontSize) > 1 && n.data.trim()) out.push(n.data.trim()); continue; }
+            if (n.nodeType !== 1) continue;
+            for (const at of ['::before', '::after']) { const c = getComputedStyle(n, at).content; if (/^"/.test(c)) out.push(c.slice(1, -1)); }
+            walk(n); } };
+          walk(band.querySelector('.bx-bb-head')); return [out[0], out.slice(1).join(' ').replace(/\\s+/g, ' ')]; })`);
+        for (const [width, text] of drawn) {
+          assert.ok(width < 240, `the drawing's narrow band: ${width}`);
+          assert.ok(text.includes(WORDS[language].waitingFold.split(' · ')[0]) && !text.includes('0/10'), text);
+        }
+      });
+    } finally {
+      fixture.close();
+    }
+  });

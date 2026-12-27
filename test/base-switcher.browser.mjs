@@ -10,10 +10,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { DEFAULT_THEME, palette } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const port = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+const rgb = (/** @type {string} */ hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const BUTTON = `document.querySelector('[data-testid="base-switcher"]')`;
 const ITEMS = `[...document.querySelectorAll('nerv-base-switcher [role="menuitem"]')]`;
 
@@ -69,6 +71,16 @@ test(
               ['NERV-03 · Gamma (off)', true],
             ],
             path,
+          );
+          // Each base in its own colour, as this page's theme draws it: orange, ochre and green by their ids.
+          assert.deepEqual(
+            await evaluate(
+              `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
+            ),
+            ['orange', 'ochre', 'green'].map((accent) =>
+              rgb(palette({ ...DEFAULT_THEME, accent: /** @type {any} */ (accent) }).accent),
+            ),
+            `the colours on ${path}`,
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
