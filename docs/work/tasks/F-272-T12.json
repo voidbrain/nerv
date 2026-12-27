@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-272-T12",
+  "parent": "F-272",
+  "title": "Owner: may NERV ever start a new session from the note?",
+  "goal": "The later part starts only if it is needed and wanted",
+  "status": "planned",
+  "acceptance": [
+    "Asked only if the message of F-272-T04 has come often: how often in how many weeks, and why each window did not go on. With few messages this step and F-272-T07, T09, T10 are closed as not needed",
+    "Yes or no is written in docs/decisions/session-limits.md. A yes opens the design, not the build"
+  ],
+  "dependsOn": [
+    "F-272-T08"
+  ],
+  "resources": [
+    "docs/decisions/session-limits.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "B-621-T01",
+  "parent": "B-621",
+  "title": "An adviser is asked however many tools there are, and its failure is logged",
+  "goal": "An adviser is asked however many tools there are, and its failure is logged",
+  "status": "closed",
+  "acceptance": [
+    "With more than 80 tools the adviser is asked and gets the 80 closest to the request; a failed adviser call leaves one line in the service's log, without the request.",
+    "2026-12-26, implemented: 80 tools at most, those closest to the request first; a failure is one log line. Still to see: Print Master's advice in a real chat after the service update.",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/consultant.test.ts passes: with more than 80 tools the adviser is asked and gets 80, the one the request names among them; a failed call is one log line without the request. Live (NERV's ledger, read only, counts only): after days with none, advisers answered six times on 2026-12-27."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/misato.ts",
+    "src/runtime-planning.ts",
+    "src/rpc-schemas.ts",
+    "src/comms-view.ts",
+    "test/consultant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2775,
+      "train": 2792,
+      "commit": "16458bc4f5836b2b203038a91650a2ded2631c8d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2775,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

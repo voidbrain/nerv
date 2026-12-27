@@ -1,6 +1,8 @@
 import { oneLine } from './outside-text.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
+import { isQueueRefusal, refusalLog } from './refusal-log.ts';
+import { RpcFault } from './rpc.ts';
 import type { StoreApi } from './runtime.ts';
 import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -11,7 +13,7 @@ import type { ChannelState } from './channel-state.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
-import { startColourText } from './print-colour.ts';
+import { startPrintText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -312,7 +314,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
     // First, so that no long change can push it off the message.
     `Why it stopped: ${c.reason}`,
     detail,
-    ...[startColourText(c.tool, c.args, 'en') ?? []].flat(),
+    ...[startPrintText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
     ...peerLine(c.verdicts),
     `Expires: ${new Date(c.expires).toUTCString()} (expiry never approves)`,
@@ -356,6 +358,9 @@ export function bundle(cards: Approval[]): { text: string; buttons: Button[][] }
 }
 /** Fact cards wait this long after they first appear, so the rest of the same night joins them in one message. */
 export const BUNDLE_WAIT_MS = 3000;
+/** B-436-T08: how long a tap the full process queue refused is tried again, and the pause between tries. */
+const TAP_RETRY_MS = 5000;
+const TAP_RETRY_EVERY_MS = 250;
 /** What the owner reads after a decision, the same for a tap here and one relayed from the main base. */
 export function decisionText(result: {
   decision: string;
@@ -617,11 +622,11 @@ export class TelegramChannel {
             const rows = message.rows.filter((row) => row.some((b) => keep.has(b.callback_data.split(':').at(-1)!)));
             if (JSON.stringify(rows) !== JSON.stringify(message.rows))
               await this.markup(message.messageId, rows, true, deadline).catch((e) =>
-                this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`),
+                this.refused('Telegram card cleanup', e, 'failed'),
               );
           }
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
       this.cleanupCursor = (this.cleanupCursor + 1) % Math.max(1, entries.length);
@@ -695,7 +700,7 @@ export class TelegramChannel {
           const rows = await this.pendingRows(buttons, baseId);
           if (JSON.stringify(rows) !== JSON.stringify(buttons)) await this.markup(id, rows, true);
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
     } catch (e) {
@@ -755,7 +760,10 @@ export class TelegramChannel {
     pushFallbackMs?: number;
     /** How long the morning message waits for the daily digest (tests). */
     morningWaitMs?: number;
+    /** B-436-T08: how long a tap the full process queue refused is tried again (tests). */
+    tapRetryMs?: number;
   }) {
+    this.tapRetryMs = options.tapRetryMs ?? TAP_RETRY_MS;
     this.morningWaitMs = options.morningWaitMs ?? MORNING_WAIT_MS;
     this.pushFallbackMs = options.pushFallbackMs ?? PUSH_FALLBACK_MS;
     this.one = options.oneChannel;
@@ -769,6 +777,7 @@ export class TelegramChannel {
     this.chatId = options.chatId;
     this.statePath = options.statePath;
     this.log = options.log ?? ((line) => console.error(line));
+    this.refused = refusalLog(this.log);
     if (existsSync(this.statePath)) {
       try {
         const saved = savedState(JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<State>);
@@ -778,12 +787,15 @@ export class TelegramChannel {
       }
     }
   }
+  /** B-436-T04: a refused or late call is retried on the next pass; its log line is rate-limited per kind. */
+  private readonly refused: ReturnType<typeof refusalLog>;
   private readonly authority: ((() => boolean) & { close?: () => void }) | undefined;
   private readonly continuity: TelegramContinuity | undefined;
   private readonly standbyCheckMs: number;
   private readonly handoverGraceMs: number;
   private readonly pushFallbackMs: number;
   private readonly morningWaitMs: number;
+  private readonly tapRetryMs: number;
   private authorized(): boolean {
     try {
       return !this.authority || this.authority();
@@ -1002,10 +1014,14 @@ export class TelegramChannel {
           await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Spear unavailable.' });
           return;
         }
-        await this.store.spear(sortieId!, 'telegram:/spear');
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Stopped.' });
+        const ended = !!(await this.store.spear(sortieId!, 'telegram:/spear'))?.ended;
+        await this.api.call('answerCallbackQuery', {
+          callback_query_id: q.id,
+          text: ended ? 'It had already ended.' : 'Stopped.',
+        });
         if (q.message) await this.markup(q.message.message_id, []).catch(() => {});
-        await this.sendLocal(`🔱 Stopped S-${sortieId!.slice(0, 4).toUpperCase()}.`);
+        const ref = `S-${sortieId!.slice(0, 4).toUpperCase()}`;
+        await this.sendLocal(ended ? `${ref} had already ended.` : `🔱 Stopped ${ref}.`);
         return;
       }
       const match = /^([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
@@ -1020,9 +1036,21 @@ export class TelegramChannel {
         .then(() => this.store.pendingApprovalIds([match[2]!]))
         .then((ids) => ids.includes(match[2]!))
         .catch(() => true);
-      const decided = await Promise.resolve()
-        .then(() => this.store.decide(match[2]!, decision, 'telegram'))
-        .catch((e: unknown) => ({ decision: 'error', error: e instanceof Error ? e.message : 'Decision failed.' }));
+      // B-436-T08: a tap the full queue refused (-32004: nothing was sent) is tried again for a few seconds; a
+      // timeout (-32001) may have been applied, so it and any other error are never tried again.
+      const giveUp = Date.now() + this.tapRetryMs;
+      const decideOnce = (): Promise<Awaited<ReturnType<StoreApi['decide']>>> =>
+        Promise.resolve()
+          .then(() => this.store.decide(match[2]!, decision, 'telegram'))
+          .catch(async (e: unknown) => {
+            if (!(e instanceof RpcFault && e.code === -32004) || Date.now() + TAP_RETRY_EVERY_MS > giveUp) throw e;
+            await new Promise((done) => setTimeout(done, TAP_RETRY_EVERY_MS));
+            return decideOnce();
+          });
+      const decided = await decideOnce().catch((e: unknown) => ({
+        decision: 'error',
+        error: e instanceof Error ? e.message : 'Decision failed.',
+      }));
       const result = {
         ...decided,
         already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',
@@ -1185,12 +1213,18 @@ export class TelegramChannel {
     });
     return this.delivery;
   }
+  /** B-436-T04: outcomes the full or late process queue did not take, by inbox item: written on a later pass. */
+  private readonly unwritten = new Map<string, { outcome: 'sent' | 'failed'; reason?: string }>();
   /** F-124-T01: Telegram's part of the shared delivery state; never blocks or repeats a delivery when it cannot be written. */
   private async recordDelivery(id: string, outcome: 'sent' | 'failed', reason?: string): Promise<void> {
     try {
       await this.store.recordDelivery?.(id, 'telegram', outcome, reason);
+      this.unwritten.delete(id);
     } catch (e) {
-      this.log(`Telegram delivery state: ${e instanceof Error ? e.message : 'not recorded'}.`);
+      if (isQueueRefusal(e)) this.unwritten.set(id, { outcome, ...(reason === undefined ? {} : { reason }) });
+      // Another error may last: it must not hold back the push fallback of every other message.
+      else this.unwritten.delete(id);
+      this.refused('Telegram delivery state', e, 'not recorded');
     }
   }
   private async deliverCards(): Promise<void> {
@@ -1227,9 +1261,7 @@ export class TelegramChannel {
   private async deliverOnce(): Promise<void> {
     try {
       // F-249-T03: cards that cannot be read or sent never hold back a reminder or an alarm.
-      await this.deliverCards().catch((e: unknown) =>
-        this.log(`Telegram cards: ${e instanceof Error ? e.message : 'failed'}.`),
-      );
+      await this.deliverCards().catch((e: unknown) => this.refused('Telegram cards', e, 'failed'));
       for (;;) {
         const at = this.state.inbox ?? { sequence: 0 };
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
@@ -1291,9 +1323,14 @@ export class TelegramChannel {
         this.state.inbox = page.next;
         this.save();
       }
+      for (const [id, { outcome, reason }] of [...this.unwritten]) {
+        await this.recordDelivery(id, outcome, reason);
+        // The fallback hands out again what has no outcome, so it waits until each one is written.
+        if (this.unwritten.has(id)) return;
+      }
       await this.pushFallback();
     } catch (e) {
-      this.log(`Telegram delivery: ${e instanceof Error ? e.message : 'failed'}.`);
+      this.refused('Telegram delivery', e, 'failed');
     }
   }
   private line(message: string, notice?: CodingJobNotice): string {

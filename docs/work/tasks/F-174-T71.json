@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-174-T71",
+  "parent": "F-174",
+  "title": "Files found after a drop come in the order of the folders",
+  "goal": "The choice between two files of one name is always in the same order",
+  "status": "closed",
+  "acceptance": [
+    "Found 2026-12-25 on #2687's CI: test/terminal-drop.browser.mjs got Downloads before Desktop, because the folders are searched side by side and the paths came back in the order they answered",
+    "Failing test first: with one folder answering late, the paths come in the order of the roots, whichever is late",
+    "2026-12-26, verified on main by a reader who did not build it, closed: terminal-drop.test.ts:216 \"files found side by side come in the order of the folders, whichever answers first\": a slow folder is tried in two places. Passes."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2690,
+      "train": 2692,
+      "commit": "c4229e02fb5f61796ea1fa5507921f3afa03b53e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2690,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

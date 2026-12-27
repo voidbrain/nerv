@@ -564,6 +564,19 @@ test('F-265-T03: a website needs https and is a link', async (t) => {
   await assert.rejects(runApps(['add-site', 'maps', '--name', 'Maps'], terminal(p, 'maps').io), /Usage/);
 });
 
+test('F-265-T05: a website takes its icon and its line of text from the command', async (t) => {
+  const p = place(t);
+  const base = ['add-site', 'maps', '--name', 'Maps', '--url', 'https://example.org/'];
+  const site = (...more: string[]) => runApps([...base, ...more], terminal(p, 'maps').io);
+  for (const more of [['--en', 'Invented maps'], ['--icon'], ['--icon', '🧪', '--icon', '🧪'], ['--colour', 'red']])
+    await assert.rejects(site(...more), /Usage/, more.join(' '));
+  await assert.rejects(site('--icon', 'far too long for an icon'), /icon/);
+  await assert.rejects(site('--en', 'x'.repeat(121), '--it', 'x'), /120/);
+  await site('--icon', '🧪', '--en', 'Invented maps', '--it', 'Mappe inventate');
+  const { apps } = await appRows(p, probes(p, {}), 'linux');
+  assert.deepEqual([apps[0]!.icon, apps[0]!.what], ['🧪', { en: 'Invented maps', it: 'Mappe inventate' }]);
+});
+
 test('F-265-T03: list and remove', posix, async (t) => {
   const p = place(t);
   installStandIn(p.userHome);
@@ -722,7 +735,7 @@ test('F-265-T03: another version folder is Changed, unless this update put it th
     app: { source: { checkout: '/invented/stand-in', commit: NEWER } },
   });
   assert.equal((await row(p, {})).state, 'changed');
-  const back = { since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
+  const back = { version: '1.2.0', since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
   const args = [standInNode(p.userHome), join(p.userHome, '.standin', folder, 'server.mjs')];
   const good = { loaded: { path: agent, pid: PID, args }, listeners: [ours], health: healthy };
   assert.equal((await row(p, good, { unfinished: { phase: 'try', folder, back } })).state, 'running');
@@ -863,3 +876,36 @@ test('F-265-T03: inspect reads the folder the launchd file names', posix, (t) =>
   });
   assert.equal(inspectApp(p, 'standin').current, `versions/${COMMIT}`);
 });
+
+test(
+  "F-265-T15: the owner's stand-in passes a registration, and its newer version is seen as an update",
+  posix,
+  async (t) => {
+    const p = place(t);
+    const hand = (what: string) =>
+      spawnSync(process.execPath, [join(import.meta.dirname, 'fixtures/stand-in-app/by-hand.ts'), what], {
+        env: { ...process.env, HOME: p.userHome },
+        encoding: 'utf8',
+      });
+    const made = hand('install');
+    assert.equal(made.status, 0, made.stderr);
+    // Not this machine's Node: on CI others can write it, and a registration refuses that.
+    const agent = join(p.userHome, '.standin/agent.plist');
+    const own = standInNode(p.userHome);
+    mkdirSync(join(p.userHome, 'bin'), { recursive: true, mode: 0o755 });
+    writeFileSync(own, '', { mode: 0o755 });
+    const text = readFileSync(agent, 'utf8');
+    assert.ok(text.includes(`<string>${process.execPath}</string>`));
+    writeFileSync(agent, text.replace(`<string>${process.execPath}</string>`, `<string>${own}</string>`));
+    const { app, current } = inspectApp(p, 'standin');
+    assert.deepEqual([app.version, app.build, current], ['1.2.0', 'build.mjs', 'app']);
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-C', app.source.checkout, ...args], { encoding: 'utf8' }).stdout.trim();
+    assert.equal(git('rev-parse', 'refs/remotes/origin/main'), app.source.commit);
+    assert.equal(hand('newer').status, 0);
+    assert.notEqual(git('rev-parse', 'refs/remotes/origin/main'), app.source.commit);
+    assert.equal(git('rev-parse', 'refs/remotes/origin/main~1'), app.source.commit);
+    assert.equal(inspectApp(p, 'standin').app.version, '1.2.0', 'the installed app stays as it is');
+    assert.notEqual(hand('install').status, 0, 'never over one that is there');
+  },
+);

@@ -7,13 +7,16 @@
   ],
   "id": "F-133-T04",
   "parent": "F-133",
-  "title": "Owner: a brief arrives on the phone first",
+  "title": "Record from the phone and update sessions: a brief arrives on the phone first",
   "goal": "The owner sees a brief or update notice arrive as a push first and on Telegram only when not tapped",
   "acceptance": [
-    "On NERV-01 after the update: a brief tapped within 10 minutes never reaches Telegram; one left alone reaches Telegram once at the deadline (F-133-T03 page)"
+    "On NERV-01 after the update: a brief tapped within 10 minutes never reaches Telegram; one left alone reaches Telegram once at the deadline (F-133-T03 page)",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone and update sessions (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "F-133-T03"
+    "F-133-T03",
+    "F-004-T10",
+    "B-190-T02"
   ],
   "resources": [
     "docs/work/records/F-133.md"
@@ -21,23 +24,35 @@
   "capabilities": [
     "evidence-review"
   ],
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "Owner device check, recorded in F-133 Verification"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26: two briefs and a 12-minute wait, in the same phone sitting as F-004-T10. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-26: two briefs and a 12-minute wait, in the same phone sitting as F-004-T10. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.25
   },
-  "category": "owner-check",
-  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#briefs-and-update-notices-push-first-f-133-t04",
+  "category": "docs",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

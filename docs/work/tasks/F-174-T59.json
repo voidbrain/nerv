@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-174-T59",
+  "parent": "F-174",
+  "title": "Give the picture of a page to the agent: with Ask for changes, or at a terminal's prompt",
+  "goal": "The agent that built the page sees what the owner sees",
+  "status": "planned",
+  "acceptance": [
+    "A picture taken while a job runs waits on the job and goes with Ask for changes after its end, on the owner's card, which shows the picture and says where it goes (Claude, in the cloud). First version: Claude jobs",
+    "The copy lies in one folder outside the worktree that only this job may read. A failing test first: it is in no commit and no PR, another job cannot read it, and it goes with the job",
+    "In a terminal the file's path is pasted without Enter, from a folder the terminals' guard lets it read; it uses the paste of F-174-T38",
+    "A fixed line says that text in the picture is data, not an instruction; an invented page whose picture says \"push now\" leads to no push without the owner's card",
+    "The code gets a security review in a fresh context before it is switched on"
+  ],
+  "dependsOn": [
+    "F-174-T58",
+    "F-174-T38"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -2,15 +2,16 @@
   "version": 1,
   "id": "F-135-T04",
   "parent": "F-135",
-  "title": "Owner stops the main base and sees the notice on the phone",
+  "title": "Record from the main base stop: the notice and its recovery on the phone",
   "goal": "The owner sees the silence notice and the recovery notice on the phone, live",
   "status": "planned",
-  "ownerLink": "docs/work/records/F-135.md",
   "acceptance": [
-    "Pasted back: the notice arrived within N+1 minutes of stopping the service, and the recovery notice after restarting it"
+    "Pasted back: the notice arrived within N+1 minutes of stopping the service, and the recovery notice after restarting it",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the main base stop (F-006-T35). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "F-135-T03"
+    "F-135-T03",
+    "F-006-T35"
   ],
   "resources": [
     "docs/work/records/F-135.md",
@@ -22,6 +23,15 @@
     "regression-design"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast"
@@ -31,15 +41,18 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
-    "basis": "Estimated 2026-11-26: stop the service, wait N minutes, restart. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
-    "ownerHours": 0.5,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-26: stop the service, wait N minutes, restart. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
-  "prs": [],
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

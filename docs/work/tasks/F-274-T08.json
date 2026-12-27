@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-274-T08",
+  "parent": "F-274",
+  "title": "Live check of the balancing over one week",
+  "goal": "The numbers are kept or changed from what was seen",
+  "status": "planned",
+  "acceptance": [
+    "Over one week: changes per day, the run-out times foretold against the real ones, the share unused at each reset and jobs landed, against the week before; a proposal to keep or change each number",
+    "No running job was stopped and the number never passed the level's maximum, shown from the Ledger"
+  ],
+  "dependsOn": [
+    "F-274-T06",
+    "F-274-T07"
+  ],
+  "resources": [
+    "docs/decisions/queue-balancing.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

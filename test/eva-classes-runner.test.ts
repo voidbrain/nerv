@@ -2,6 +2,8 @@
 // limit shown to fail through a sandbox-exec that drops the profile (test/fixtures/eva/unconfined-sandbox-exec).
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -239,4 +241,64 @@ describe('F-049-T07: each class gets only what its profile allows', () => {
     assert.ok(eva01.includes('/tmp/granted'), 'eva-01 binds granted writable path');
     assert.throws(() => buildEvaBwrapArgs('eva-01', { ...base, writablePaths: ['/tmp/h'] }), /writes in \$HOME/);
   });
+});
+
+describe('B-584: a job signals only what runs in its own sandbox', () => {
+  for (const evaClass of ['eva-00', 'eva-01', 'eva-02', 'eva-03'] as const) {
+    it(
+      `${evaClass}: a process outside cannot be reached, a child of the job can`,
+      {
+        skip: !isDarwinWithSandbox,
+      },
+      async () => {
+        const outside = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+        await once(outside, 'spawn');
+        try {
+          const r = await probe(
+            evaClass,
+            [
+              `t("see", () => process.kill(${outside.pid}, 0));`,
+              `t("stop", () => process.kill(${outside.pid}, "SIGTERM"));`,
+              'const own = require("node:child_process").spawn("/bin/sleep", ["30"]);',
+              'own.on("exit", (_, signal) => { r.own = signal; });',
+              'own.on("spawn", () => own.kill());',
+            ].join('\n'),
+            {},
+          );
+          assert.deepEqual(r, { see: 'DENIED:EPERM', stop: 'DENIED:EPERM', own: 'SIGTERM' });
+          assert.equal(outside.exitCode ?? outside.signalCode, null, 'it runs on');
+        } finally {
+          outside.kill('SIGKILL');
+        }
+      },
+    );
+
+    it(
+      `${evaClass}: the time limit still ends the job and its children, also one that ignores SIGTERM`,
+      {
+        skip: !isDarwinWithSandbox,
+      },
+      async () => {
+        const stubborn = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);';
+        const job = [
+          'const { spawn } = require("node:child_process");',
+          `const child = (detached) => spawn(process.execPath, ["-e", ${JSON.stringify(stubborn)}], { detached, stdio: "ignore" }).pid;`,
+          'console.log(JSON.stringify([process.pid, child(false), child(true)]));',
+          stubborn,
+        ].join('\n');
+        const result = await runEvaJob({
+          jobId: `limit-${evaClass}`,
+          evaClass,
+          command: process.execPath,
+          args: ['-e', job],
+          timeoutMs: 4000,
+        });
+        assert.equal(result.timedOut, true);
+        const pids = JSON.parse(result.stdout.trim()) as number[];
+        assert.equal(pids.length, 3);
+        for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `${pid} has ended`);
+        assert.deepEqual(result.survivors, []);
+      },
+    );
+  }
 });

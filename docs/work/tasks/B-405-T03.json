@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "id": "B-405-T03",
+  "parent": "B-405",
+  "title": "Under Eva, Comms looks and reads as on the old page",
+  "goal": "The trace is the old page's log",
+  "status": "implemented",
+  "acceptance": [
+    "Owner: \"old dashboard eva orange must be same as old\". Under Eva only: each line of the trace on one row with its small pixel portrait, time and speaker, coloured by its kind; the filters in the title bar; the old title; the portrait beside the field",
+    "A long line wraps under its own text; the log keeps its live region, its focus and what is typed when the theme changes; reply checklists still work",
+    "Simple is unchanged; test/eva-old-look.browser.mjs compares the parts, failing first; pictures old beside new at 1440 and 390 px, dark and light",
+    "Under Eva the line over the header also says this base, the other bases, the recent sorties and when the page last read (it has the connection now); a sortie's row says its channel and cost where the service knows them, nothing where it does not",
+    "2026-12-27, no longer waits for B-405-T01: ordering decided by the coordinating agent, not by the owner; the owner's look at the old and new pictures stays open on B-405-T01. If the look later changes something, that is a step of its own",
+    "2026-12-27, implemented the old page's way: test/eva-old-look.browser.mjs compares each part with the old page, dark and light; pictures old beside new in docs/design/B-405-T03; test/live-line.test.ts has the words of the line. The owner's look stays open on B-405-T01",
+    "2026-12-27, after the review of #2897: a desk panel's request has its own channel and is not taken for the one just sent from the page, nor is one whose channel is not known; a request that ends without a new sortie waits for none; the LIVE line says that there is no other base only once the bases were read"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "angular.json",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "docs/design/B-405-T03",
+    "docs/work/records/B-405.md",
+    "docs/work/tasks/B-405-T03.json",
+    "src/bases-view.ts",
+    "src/comms-trace.ts",
+    "src/dashboard-view.ts",
+    "src/feed-label.ts",
+    "src/ledger-queries.ts",
+    "src/ledger.ts",
+    "src/live-line.ts",
+    "src/pixel-mark.ts",
+    "src/sortie-origin.ts",
+    "src/sorties-view.ts",
+    "test/bricks-tokens.test.ts",
+    "test/dashboard-view.test.ts",
+    "test/eva-old-look.browser.mjs",
+    "test/fit-window.browser.mjs",
+    "test/live-line.test.ts",
+    "test/sortie-follow.browser.mjs",
+    "test/sorties-view.test.ts",
+    "web/src/bases-panel.ts",
+    "web/src/comms-panel.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/eva-comms.css",
+    "web/src/eva-dashboard.css",
+    "web/src/i18n.ts",
+    "web/src/live-feed.ts",
+    "web/src/misato-chat.ts",
+    "web/src/sortie-pick.ts",
+    "web/src/sorties-panel.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2897,
+      "note": "implementation"
+    },
+    {
+      "pr": 2905,
+      "note": "joined"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

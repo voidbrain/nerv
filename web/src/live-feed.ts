@@ -15,8 +15,15 @@ import {
   type HealthGlance,
   type SortieRow,
 } from '../../src/dashboard-view.ts';
+import type { ReminderTime } from '../../src/home-view.ts';
 import { TRACE_KEEP, type TraceEvent } from '../../src/trace-event.ts';
 import { RequestError, SW_BYPASS, type Session } from './session.ts';
+
+/** A coming reminder, with its kind of time (F-043). */
+export interface ComingReminder extends ReminderTime {
+  id: string;
+  title: string;
+}
 
 /**
  * F-130-T01: the one live data service of the workspace dashboard. GET /api/dashboard/stream says which parts
@@ -31,7 +38,9 @@ export interface History {
   pending: number;
   brief: { id?: string; message: string; created: string; read_at?: string | null } | null;
   /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
-  reminders: { id: string; title: string; due: string }[];
+  reminders: ComingReminder[];
+  /** F-130-T33: the newest inbox item's id: it changes when a message arrives. */
+  newest: string | null;
   /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
   recent: { id: string; title: string; due: string }[];
 }
@@ -65,13 +74,19 @@ export class LiveFeed {
   readonly language = signal<string | null>(null);
   /** F-130-T12: the running build (doctor), for the header's version and commit. */
   readonly build = signal<unknown>(null, { equal: sameValue });
+  /** F-130-T40: each local model's time to its first reply, cold and warm (doctor), for the Models panel. */
+  readonly firstToken = signal<unknown>(null, { equal: sameValue });
   /** The last read failed; the values shown are the last good ones. A 401 instead ends the session. */
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
+  /** B-405-T03: when a read last left no page behind, in ms. */
+  readonly readAt = signal<number | null>(null);
   /** F-130-T26: the loaded sortie events (Comms trace, the away debrief); a new array only when events arrived. */
   readonly trace = signal<readonly TraceEvent[]>([]);
 
   /** F-267-T03: counts the stream's words that NERV's own update moved; the update banner then reads it. */
   readonly updaterMoved = signal(0);
+  /** F-185-T21: counts the stream's words that a queue changed; the queues' views then read them again. */
+  readonly queuesMoved = signal(0);
 
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
@@ -180,6 +195,13 @@ export class LiveFeed {
     return this.reading;
   }
 
+  /** B-599: reads these pages (every page by default) and ends once a read that began after this call has ended. */
+  async fresh(parts: readonly DashboardPart[] = DASHBOARD_PARTS): Promise<void> {
+    const older = this.reading;
+    await this.refresh(parts);
+    if (older) await this.reading;
+  }
+
   private active() {
     return this.running && !this.paused;
   }
@@ -213,18 +235,27 @@ export class LiveFeed {
         const language = (doctor as { language?: unknown } | null)?.language;
         if (typeof language === 'string') this.language.set(language);
         this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
+        this.firstToken.set((doctor as { firstToken?: unknown } | null)?.firstToken ?? null);
       }
       if (history)
         this.history.set({
           delivered: history.delivered,
           pending: history.pending,
           brief: history.brief,
-          reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+          reminders: (history.reminders ?? []).map((r) => ({
+            id: r.id,
+            title: r.title,
+            due: r.due,
+            kind: r.kind ?? 'at',
+            end: r.end ?? null,
+          })),
+          newest: history.newest ?? null,
           recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
         });
       for (const p of parts) this.stale.delete(p);
       if (!this.stale.size) {
         this.problem.set(null);
+        this.readAt.set(Date.now());
         this.readFailures = 0;
       }
       // As live.js: the first read of the sorties page loads the five newest sorties' traces, so Comms is not empty;
@@ -343,6 +374,7 @@ export class LiveFeed {
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
           if (read.updater) this.updaterMoved.update((n) => n + 1);
+          if (read.queues) this.queuesMoved.update((n) => n + 1);
           if (read.parts.length) {
             // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
             if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);

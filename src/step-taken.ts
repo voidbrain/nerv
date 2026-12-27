@@ -5,6 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { branchStep } from './coding-job.ts';
+import { PR_WORKER_MS } from './executors.ts';
 import type { StepClaim, WorkGraphNode } from './live-index.ts';
 import { shippedSteps, type ShippedWork } from './queues.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
@@ -84,19 +85,32 @@ export function unreadPr(step: string, { prs, claims }: TakenSteps): number | un
 export interface WaitingJobCard {
   approval: string;
   job: string;
+  /** It is approved, and its push has not said yet how it ended. */
+  opening?: boolean;
 }
 
 /**
  * B-516-T03: the steps (repo:ID) whose job ended with a commit and whose `coding.push_pr` card is still open: work that
- * is only on this Mac, which GitHub cannot name. A rejected or expired card holds nothing. The repository is the
+ * is only on this Mac, which GitHub cannot name. B-436-T03: also an approved one until its push has succeeded or
+ * failed. After a restart, or when its time was over, nobody knows: it holds for as long as a push may take, and then
+ * GitHub names the PR if there is one. A rejected or expired card holds nothing. The repository is the
  * folder the job's worktree belongs to.
  */
 export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, WaitingJobCard> {
   const rows = db
     .prepare(
-      "SELECT a.id AS id, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.decision IS NULL AND a.expires > ? AND x.tool = 'coding.push_pr'",
+      `SELECT a.id AS id, a.decision AS decision, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id
+   WHERE x.tool = 'coding.push_pr' AND ((a.decision IS NULL AND a.expires > ?) OR (a.decision = 'approve'
+    AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.revoked IS NULL
+     AND (g.used > ? OR (g.used IS NULL AND (a.source LIKE 'grant:%' OR g.expires > ?))))
+    AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id = x.sortie_id AND e.action_id = x.id
+     AND e.kind IN ('action.done','action.failed') AND json_extract(e.payload,'$.unknown') IS NULL)))`,
     )
-    .all(now.toISOString()) as { id: string; args: string }[];
+    .all(now.toISOString(), new Date(now.getTime() - PR_WORKER_MS).toISOString(), now.toISOString()) as {
+    id: string;
+    decision: string | null;
+    args: string;
+  }[];
   const cards = new Map<string, WaitingJobCard>();
   for (const r of rows) {
     const { branch, worktreePath } = JSON.parse(r.args) as { branch: string; worktreePath: string };
@@ -104,7 +118,11 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
     // A card for a folder that is no job's worktree names no repository. On Windows the separator is a backslash.
     const repo = /([^\\/]+)\.worktrees[\\/]job-[^\\/]+$/.exec(worktreePath)?.[1]?.toLowerCase();
     if (!step || !repo) continue;
-    cards.set(`${repo}:${step}`, { approval: r.id, job: branch.slice('coding/'.length) });
+    cards.set(`${repo}:${step}`, {
+      approval: r.id,
+      job: branch.slice('coding/'.length),
+      ...(r.decision ? { opening: true } : {}),
+    });
   }
   return cards;
 }

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-542",
-  "kind": "bug",
-  "title": "A gate call that times out is told to the planner as malformed, though the action may have run",
-  "priority": "P2",
-  "opened": "2026-12-22",
-  "reviewed": "2026-12-22"
-}

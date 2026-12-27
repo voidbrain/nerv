@@ -190,6 +190,24 @@ describe('B-383 review: what the agent leaves cannot steer NERV, and a run with 
     assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
   });
 
+  it("B-591: the index.lock of a killed commit goes with the job's own folder and holds up neither NERV nor the owner", async () => {
+    let lock = '';
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        lock = join(git(wt, 'rev-parse', '--absolute-git-dir'), 'index.lock');
+        writeFileSync(lock, '');
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res } = await runJob(query);
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2', res.testResult.summary);
+    assert.equal(existsSync(lock), false);
+    writeFileSync(join(res.worktreePath, 'b.txt'), '1\n');
+    git(res.worktreePath, 'add', 'b.txt');
+  });
+
   it('commits nothing when the agent moved the worktree off its branch', async () => {
     const query: SdkQuery = ({ options }) =>
       (async function* () {

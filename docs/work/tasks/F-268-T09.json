@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-268-T09",
+  "parent": "F-268",
+  "title": "Check whether codex reports its tokens while it works; if so, its limit is in tokens",
+  "goal": "Codex jobs stop by what they use, not only by the clock",
+  "status": "planned",
+  "acceptance": [
+    "Not before 2026-12-27 13:00: codex is at its own usage limit until 12:59 that day (seen 2026-12-23)",
+    "One small real codex exec --json run in an empty folder, started only with the coordinator's yes: the record says whether tokens come before turn.completed",
+    "If they do: failing test first, the job stops at a measured limit; if not, the time stays its limit and the record says its use is not measured"
+  ],
+  "dependsOn": [
+    "F-268-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

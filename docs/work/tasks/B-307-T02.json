@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-307-T02",
+  "parent": "B-307",
+  "title": "Agent check: search an open step ID in the Workshop on the running service",
+  "goal": "Agent check: search an open step ID in the Workshop on the running service",
+  "status": "planned",
+  "acceptance": [
+    "On the running service, the Workshop search for an open step ID the live index holds lists it, or names the projects it skipped; screenshot and the ID recorded here. #1438 fixed the empty answer; the owner reported it with bricks:F-029-T11, so use an ID that is open that day"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

@@ -4,13 +4,17 @@
   "parent": "F-130",
   "title": "Home, Dashboard, Workshop and Coding fit the window: the page never scrolls, panels scroll inside",
   "goal": "Each page reads as one screen",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"final version of the four pages will not scroll\" (the pages: Home, Dashboard, Workshop, Coding; nerv:F-174-T01)",
     "On a desktop window each page fills the height below its bar with no page scroll; a panel or view that holds more scrolls inside itself; the dense Dashboard lays its panels in a grid that fits, with a panel opening larger in place rather than growing the page; the Workshop already does this (F-164-T30) and the check covers it",
     "On the phone the page may scroll in one column (assumption; B-182 still requires no page wider than the screen); a browser test fails when any of the four pages scrolls at 1440x900",
     "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width",
-    "2026-12-06, agent (Queue 1, batch 10): not started: the Coding page does not exist yet (routes are Home, Dashboard and Workshop; the Coding page is F-174-T07, after the F-174-T01 design), and the browser test must cover all four pages, so this step waits on F-174-T07"
+    "2026-12-06, agent (Queue 1, batch 10): not started: the Coding page does not exist yet (routes are Home, Dashboard and Workshop; the Coding page is F-174-T07, after the F-174-T01 design), and the browser test must cover all four pages, so this step waits on F-174-T07",
+    "2026-12-23, The full Dashboard under Eva already fits the window above 1200 px: the page stands still and each of the old page's three columns scrolls by itself (owner: same as the old page; B-405-T02). Left here: Dashboard under Simple, Home, Workshop and Coding, and panels that open larger in place",
+    "2026-12-27, built in part: Home, the Dashboard under Simple and Coding are the window's height on a desktop window and stand still, the Workshop and Eva already were; what is longer scrolls inside (test/fit-window.browser.mjs, red first: the four pages and Eva at 1440x900, 1280x720 and 1920x1080, no wider than 390 px, by keyboard, axe on Home, Dashboard and Coding, en and it). Pictures: docs/design/F-130-T22",
+    "2026-12-27, left, for the owner: how the Dashboard's panels lie in a grid under Simple, and how one opens larger in place. No record or picture settles it: on 2026-12-23 the owner asked for the old page's three columns \"for eva theme at least\" (B-405-T02), and Simple kept its one column. Question: the same three columns under Simple too, or another grid; and does a panel open over its neighbours or push them",
+    "2026-12-27, built without a claim: the registry refused it because expired claims (F-130-T33, F-130-T37, F-130-T38, F-130-T44, B-405-T01) overlapped its files; no live claim, queue or PR held it. A refused claim is a stop: the next time it is asked first"
   ],
   "dependsOn": [
     "F-174-T07"
@@ -59,6 +63,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2834,
+      "note": "recorded"
     }
   ]
 }

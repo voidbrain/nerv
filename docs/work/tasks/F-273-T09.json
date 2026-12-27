@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-273-T09",
+  "parent": "F-273",
+  "title": "Paid API: every request reserved at its most, in one total for any 24 hours",
+  "goal": "All paid use together stays inside the level's limit",
+  "status": "planned",
+  "acceptance": [
+    "Builds on B-603-T01, the fix of today's proxy, which reserves the most a request can cost before it is sent; before it, six requests at once with a 1 dollar budget counted 6.24",
+    "Failing tests first: before each request the most it can cost (its input and its largest answer) is reserved in one transaction with the total, for all processes; what does not fit is not sent; the rest is given back when the answer is counted. Tested with many requests at once from several processes",
+    "Paid use only through the proxy and to a model with a known price. No price, no count or an unreadable record: none. A cut-off answer costs the most it could. A request that uses something the price table does not cover (a paid tool, a faster service) is not sent",
+    "One window for the 5 and the 20 dollars: any 24 hours in a row, counted until 24 hours after a request ended; an entry dated in the future counts. It replaces the calendar day of today's code. Tested over midnight",
+    "Low none; Normal after a yes; High up to the lower of apiCredit.dayUsd and 5, after the subscriptions, and off until F-273-T16 has landed. The limit per job holds (F-268-T05). Raising the level gives no new money. Cloud chat is not in this total (F-140-T03)",
+    "Failing test first: a queue saved under a lower daily limit does not get a higher one without a new press, and raising the level says which saved queues it touches. Today the daily limit is read for each job and is not part of the press that saves a queue",
+    "Queues, keeper jobs and other coding jobs share the total. A coding session gets no paid use here; if it ever does, only through the same proxy with a limit of its own"
+  ],
+  "dependsOn": [
+    "F-273-T07",
+    "F-268-T05",
+    "F-273-T18",
+    "B-603-T01"
+  ],
+  "resources": [
+    "src/api-credit-proxy.ts",
+    "src/claude-sdk-runner.ts",
+    "src/usage-level.ts",
+    "src/config.ts",
+    "test/usage-level-money.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

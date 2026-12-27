@@ -199,7 +199,10 @@ test('"why S-…?" is answered from the ledger, without the model: the ballot, e
     assert.match(it, /Votazione: [^\n]*Casper approva/);
     assert.match(it, /L'hai approvata il [^\n]+ da Telegram\./);
     assert.match(it, /È stata eseguita\./);
-    assert.equal((await r.chat('why S-FFFF was approved?')).reply, "No sortie S-FFFF in this base's records.");
+    // Ids are random and each question above is a sortie too: the reference asked for is one that none of them has.
+    const taken = new Set((await r.sorties()).map((s) => s.id.slice(0, 4).toUpperCase()));
+    const free = ['FFFF', 'EEEE', 'DDDD', 'CCCC', 'BBBB', 'AAAA'].find((id) => !taken.has(id))!;
+    assert.equal((await r.chat(`why S-${free} was approved?`)).reply, `No sortie S-${free} in this base's records.`);
     assert.equal(t.prompts.length, asked, 'the model was not asked');
   } finally {
     await t.close();

@@ -24,8 +24,8 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 const AXE = axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' });
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { all: 'All projects', one: '1 of 2 projects' }],
-  ['it', { all: 'Tutti i progetti', one: '1 di 2 progetti' }],
+  ['en', { all: 'All projects', one: '1 of 2 projects', kept: '4 steps' }],
+  ['it', { all: 'Tutti i progetti', one: '1 di 2 progetti', kept: '4 passi' }],
 ])) {
   test(
     `a project turned off in the chip leaves the River and comes back (${language})`,
@@ -132,7 +132,8 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${state}.needs > 0`, 10000);
           // The kept batch comes from its own request: the River draws the order's batch until it answers.
-          await until(`${state}.bands.includes('0/4')`, 10000);
+          // Waiting with nothing done, it says its steps (Bricks F-033-T70).
+          await until(`${state}.bands.includes('${words.kept}')`, 10000);
           await stackAll({ evaluate, until });
           const on = await shown();
           assert.match(on.bands, /🔔 F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
@@ -149,7 +150,7 @@ for (const [language, words] of /** @type {const} */ ([
           assert.deepEqual(off.beta, [], 'nothing of Beta on the River');
           assert.equal(off.needs, 0, 'no dependency line to a Beta step');
           assert.match(off.bands, /🪴 F-001-T01 Garden step 1/, 'Alpha stays');
-          assert.match(off.bands, /0\/2/, "the kept batch counts Alpha's two steps");
+          assert.match(off.bands, /(?<!\d)2 (steps|passi)/, "the kept batch counts Alpha's two steps");
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with Beta off');
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');

@@ -1,4 +1,4 @@
-import { redactOutput } from './coding-job-output.ts';
+import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 /**
  * F-216-T01: one typed list of agent actions per coding job, parsed from a runner's own event stream: Claude Code
  * `--output-format stream-json` lines and the Agent SDK's messages (the same message shape). Stored bounded and
@@ -17,6 +17,8 @@ export interface JobEvent {
     testsFailed?: number;
     failing?: { name: string; message: string }[];
     pr?: number;
+    /** How many files a search found. */
+    files?: number;
   };
   details?: { command?: string; outputTail?: string; diff?: string; files?: string[] };
   start: string;
@@ -47,7 +49,7 @@ const TITLE = 300;
 /** Files and failing tests listed per action. */
 const LISTED = 20;
 /** One part of a read, in bytes: within what the processes pass on (64 KB) and what the page holds (readOutputEvents). */
-const PART = 32 * 1024;
+export const ACTIONS_PART = 32 * 1024;
 const TEST_COMMAND = /\b(?:npm (?:run )?test|node --test|pytest|jest|vitest|cargo test|go test)\b/;
 const SEARCH_TOOLS = new Set(['Grep', 'Glob']);
 
@@ -99,6 +101,25 @@ function testResult(output: string): NonNullable<JobEvent['result']> {
   };
 }
 
+/** The counts of a claude message that make its tokens, as the job's end adds them up (`parseAgentOutput`). */
+const COUNTED = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
+
+/** B-591-T02: one claude assistant message's usage, keyed by its id so later blocks replace, never add. */
+export function claudeMessageUsage(
+  message: unknown,
+): { id: string; usage: Record<string, unknown>; tokens: number } | undefined {
+  const m = message as { type?: unknown; message?: { id?: unknown; usage?: unknown } } | null;
+  const id = str(m?.message?.id);
+  const usage = m?.type === 'assistant' && id ? m.message?.usage : undefined;
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return undefined;
+  const u = usage as Record<string, unknown>;
+  const counts = COUNTED.map((name) => u[name]).filter(
+    (n): n is number => Number.isSafeInteger(n) && (n as number) >= 0,
+  );
+  if (!counts.length) return undefined;
+  return { id, usage: u, tokens: counts.reduce((a, b) => a + b, 0) };
+}
+
 export class JobEventParser {
   /** Lines that were not a valid event stream line. */
   skipped = 0;
@@ -108,9 +129,17 @@ export class JobEventParser {
   private folder = '';
   /** F-216-T02: told each action, a tool call once when it starts and again when it ends, by its id. */
   private readonly told: ((event: JobEvent, id?: string) => void) | undefined;
+  private readonly split = new SplitSecrets();
+  /** F-216-T03: what each claude message reported as used; a message comes once a block, with the count so far. */
+  private readonly used = new Map<string, number>();
   constructor(now: () => string = () => new Date().toISOString(), told?: (event: JobEvent, id?: string) => void) {
     this.now = now;
     this.told = told;
+  }
+
+  /** The tokens reported so far; 0 when none were. */
+  get tokens(): number {
+    return [...this.used.values()].reduce((a, b) => a + b, 0);
   }
 
   /** One stream-json line. A malformed line is skipped and counted. */
@@ -127,7 +156,13 @@ export class JobEventParser {
 
   /** One Agent SDK message, or a parsed stream-json line. */
   feedMessage(message: unknown): JobEvent[] {
-    const m = message as { type?: string; cwd?: unknown; message?: { content?: unknown } } | null;
+    const m = message as {
+      type?: string;
+      cwd?: unknown;
+      message?: { id?: unknown; usage?: Record<string, unknown> | null; content?: unknown };
+    } | null;
+    const report = claudeMessageUsage(message);
+    if (report) this.used.set(report.id, report.tokens);
     if (m?.type === 'system' && str(m.cwd)) this.folder = `${str(m.cwd)}/`;
     const content = m?.message?.content;
     if (!Array.isArray(content) || (m?.type !== 'assistant' && m?.type !== 'user')) return [];
@@ -140,7 +175,7 @@ export class JobEventParser {
       if (!block) continue;
       if (block.type === 'text' && m?.type === 'assistant' && str(block.text).trim()) {
         const at = this.now();
-        const title = redactOutput(str(block.text).trim()).slice(0, 200);
+        const title = redactOutput(this.split.next(str(block.text)).trim()).slice(0, 200);
         add({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
         const call = { name: str(block.name), input: block.input ?? {}, start: this.now() };
@@ -186,6 +221,13 @@ export class JobEventParser {
     const tail = redactOutput(output).slice(-TAIL);
     const file = this.inside(str(call.input.file_path) || str(call.input.path));
     const files = file ? [file] : undefined;
+    // A search: where it looked, unless that is the whole folder, and the count claude's Grep says itself: its first
+    // words, its last line, or all it says. Between them stand the files' own words.
+    const where = file && `${file}/` !== this.folder ? file : str(call.input.glob);
+    const found =
+      /^Found (\d+) files?\b|\nFound \d+ total occurrences? across (\d+) files?\.?\s*$|^No files found\s*$/.exec(
+        output,
+      );
     switch (call.name) {
       case 'Read':
         return { ...base, kind: 'read', title: `Read ${file}`, details: { files }, foldKey: `read:${file}` };
@@ -211,7 +253,8 @@ export class JobEventParser {
               ...base,
               kind: 'search',
               title: `${call.name} ${str(call.input.pattern)}`,
-              details: { outputTail: tail },
+              ...(found ? { result: { files: Number(found[1] ?? found[2] ?? 0) } } : {}),
+              details: { ...(where ? { files: [where] } : {}), outputTail: tail },
               foldKey: `search:${call.name}`,
             }
           : {
@@ -310,7 +353,7 @@ export class JobEvents {
     let listed = LISTED;
     let clean = redactEvent(event, listed);
     // A part holds at least one action whole: one too large for it, with its odd characters, lists fewer.
-    while (size(clean) > PART && listed) clean = redactEvent(event, (listed >>= 1));
+    while (size(clean) > ACTIONS_PART && listed) clean = redactEvent(event, (listed >>= 1));
     const bytes = size(clean);
     const known = id === undefined ? undefined : this.kept.find((k) => k.id === id);
     if (known) {
@@ -334,11 +377,18 @@ export class JobEvents {
 
   /** F-216-T02: what is new or changed after `cursor`, oldest change first, up to one part. */
   since(cursor: number): JobActionsRead {
+    const { changes: _, ...read } = this.changesSince(cursor);
+    return read;
+  }
+
+  /** `since`, with the number of each action's last change, for the store: a reader's cursor goes on from it. */
+  changesSince(cursor: number): JobActionsRead & { changes: number[] } {
     const changed = this.kept.filter((k) => k.change > cursor).sort((a, b) => a.change - b.change);
     let total = 0;
-    const part = changed.filter((k) => (total += k.bytes) <= PART);
+    const part = changed.filter((k) => (total += k.bytes) <= ACTIONS_PART);
     return {
       actions: part.map((k) => ({ seq: k.seq, ...k.event })),
+      changes: part.map((k) => k.change),
       cursor: part.at(-1)?.change ?? cursor,
       earlier: this.earlier,
       more: part.length < changed.length,

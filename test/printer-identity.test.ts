@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPrinterSocket, printerIdentityError } from '../src/printer-lan.ts';
 
-const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
+const PRINTER = { host: '192.0.2.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
 
 test('B-456-T01: a resumed data session with no certificate is accepted when the control certificate was checked', () => {
   assert.equal(printerIdentityError(PRINTER, { resumed: true }, true), undefined);
@@ -29,7 +29,7 @@ test('B-456-T01: a fresh session with no certificate is refused, also behind a c
 test('B-456-T01: a certificate naming another serial is refused, resumed or not', () => {
   for (const resumed of [false, true])
     assert.equal(
-      printerIdentityError(PRINTER, { cn: '11X11B111111111', resumed }, true),
+      printerIdentityError(PRINTER, { cn: '11X11B000000000', resumed }, true),
       'The device that answers is not the configured printer (its certificate names another device): nothing was sent.',
     );
 });
@@ -62,7 +62,7 @@ test('B-456-T01: a resumed data socket is refused behind a control socket that n
     checkPrinterSocket(PRINTER, fakeSocket(undefined, true), unchecked)!,
     /\(no certificate on a resumed session\)/,
   );
-  const wrong = fakeSocket('11X11B111111111', false);
+  const wrong = fakeSocket('11X11B000000000', false);
   assert.match(checkPrinterSocket(PRINTER, wrong)!, /names another device/);
   assert.match(checkPrinterSocket(PRINTER, fakeSocket(undefined, true), wrong)!, /resumed session/);
 });

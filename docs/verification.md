@@ -132,21 +132,21 @@ Expected: 59 lines `<number> dismissed`; the last command prints `0` once the sc
 | Alert | Rule | Location | Verdict | Reason |
 |---|---|---|---|---|
 | 146 | `js/shell-command-injection-from-environment` | `src/node-lifecycle-execution.ts:716` (`command()`) | false positive | `spawn(program, args, …)` takes an argument array and no `shell` option, so no shell parses it. The program is not always a literal: besides named programs (`ps`, `git`, `launchctl`, `npm`), it is `c.node` (`src/node-lifecycle-execution.ts:905`, `:990`) and `context.node` (`src/node-lifecycle-mac.ts:412`), which is `realpathSync(process.execPath)`, the running Node binary (`src/node-lifecycle-mac.ts:90`, `src/node-lifecycle-linux.ts:63`, `src/node-lifecycle-windows.ts:57`), and on Windows `process.env.ComSpec` (`src/node-lifecycle-mac.ts:343`, `:388`) with a fixed `/c` command string. These are the "uncontrolled absolute path" sources CodeQL names: each is a program path from NERV's own install and the service account's environment, never from a request, manifest or chat input. `process.env` otherwise reaches only the child's `env` through `childEnv()`. |
-| 150, 151 | `js/incomplete-sanitization` | `src/chronicle.ts:102` (en), `:122` (it) | false positive | `m.detail.replace('>', ' to ' / ' a ')` is display text, not a sanitizer: the detail of a `pilot.promoted` milestone is `<from stage>><to stage>`, one separator, rendered as "from to to". Nothing is escaped or trusted afterwards. |
+| 150, 151 | `js/incomplete-sanitization` | `src/chronicle.ts:102` (en), `:122` (it) | false positive | `m.detail.replace('>', ' to ' / ' a ')` is display text, not a sanitizer: the detail of a `pilot.promoted` milestone is `<from stage>><to stage>`, one separator, rendered as "from to to". Nothing is escaped or trusted afterwards. Since B-305-T04 (2026-12-24) it is `replaceAll`, with the same text shown, so nothing is left to dismiss. |
 | 148 | `js/stack-trace-exposure` | `src/server.ts:212` (`reply`) | **open, owner decides** | See below. |
 
 Alert 148, traced by reading: `src/` never reads `Error.stack` (no `.stack` use outside `src/mcp.ts:366`, which filters stack lines out of text). What reaches `reply` is `Error.message`: the catch-all at `src/server.ts:2148` and the per-route catches (`:651`, `:1457`, `:1597`, `:1634`) reply with `e.message`. A message can carry an internal path or a child's stderr: for example the solution-order PR routes rethrow `git` failures (`src/solution-order-job.ts:471`, `:574`, `:791`) whose message holds the command line, the temporary worktree path and git's stderr. So no stack is confirmed to reach a reply, but local paths can, to a caller that already holds the admin token or a device credential. Whether to replace those messages with fixed text (the owner loses the git reason in the card) or dismiss the alert as "used by an authenticated owner" is a product decision, recorded as the open question of B-305-T03. No code changed.
 
-**Owner procedure** (B-305-T03), on a machine with `gh` signed in as a repository admin; the first three lines are the alerts judged false positives:
+**Owner procedure** (B-305-T03), on a machine with `gh` signed in as a repository admin; the first line is the alert judged a false positive:
 
 ```bash
 gh api -X PATCH repos/voidbrain/nerv/code-scanning/alerts/146 -f state=dismissed -f dismissed_reason="false positive" -f dismissed_comment="spawn with an argument array and no shell; the program is a named tool, the running Node binary (realpath of process.execPath) or the Windows ComSpec, all from NERV's own install and service environment, never request input." --jq '"\(.number) \(.state)"'
-gh api -X PATCH repos/voidbrain/nerv/code-scanning/alerts/150 -f state=dismissed -f dismissed_reason="false positive" -f dismissed_comment="Display replace of the stage separator in a chronicle line, not a sanitizer." --jq '"\(.number) \(.state)"'
-gh api -X PATCH repos/voidbrain/nerv/code-scanning/alerts/151 -f state=dismissed -f dismissed_reason="false positive" -f dismissed_comment="Display replace of the stage separator in a chronicle line, not a sanitizer." --jq '"\(.number) \(.state)"'
 gh api --paginate 'repos/voidbrain/nerv/code-scanning/alerts?state=open&per_page=100' --jq '.[].number'
 ```
 
-Expected: three lines `<number> dismissed`; the last command prints `148` until its question is answered.
+Expected: one line `146 dismissed`; the last command prints `148` until its question is answered.
+
+**Alerts in tests, 165 to 169** (B-305-T04, 2026-12-24, `js/shell-command-injection-from-environment`): temporary folders and Node's own path reached a `/bin/sh -c` in `test/terminal-guard.test.ts` and `test/agy-usage.test.ts`. No outside input, but changed in code instead of dismissed: the folder is the working folder of the call, and the script and Node's path go in as input and environment.
 
 ## Gauntlet adoption
 

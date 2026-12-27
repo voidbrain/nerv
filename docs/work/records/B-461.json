@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-461",
-  "kind": "bug",
-  "title": "Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails",
-  "priority": "P3",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}

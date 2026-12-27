@@ -1,0 +1,1 @@
+2026-12-24: the owner approved a link for a Mosaico (a small screen) on the home Wi-Fi that reads the status and also approves and gives commands. It is F-011-T08 here, beside the companion's pairing it extends, because the repository's ID reservations were full; what it leaves out is F-011-T09. The contract is docs/decisions/native-approvals.md, "Panels".

@@ -62,6 +62,8 @@ const known: ReturnStep[] = [{ id: step.id, prs: [17], busy: false }];
 const link = (to: string | null, reason: string | null = FINDING) => [
   { kind: 'sent-back', repo: 'beta', pr: 17, to, reason },
 ];
+// F-238-T08: somebody works on it where no batch drawn has it.
+const outside = link(null).map((l) => ({ ...l, outside: true }));
 const lines = async (row: object, batches = batch(), steps: ReturnStep[] | null = known) => {
   const { view } = await read(row);
   return riverReturns(view.trains, view.prs, batches, [], steps);
@@ -129,15 +131,15 @@ describe('F-241-T08 a PR sent back, from the reader to the River', () => {
     assert.deepEqual(await lines(row, forecast), link(null), 'a batch only forecast does not have it now');
     assert.deepEqual(await lines(row, [], []), [], 'its step is not known');
     assert.deepEqual(await lines(row, [], null), [], 'not all was read');
-    assert.deepEqual(await lines(row, [], [{ ...known[0]!, busy: true }]), [], 'fixed outside the queues');
+    assert.deepEqual(await lines(row, [], [{ ...known[0]!, busy: true }]), outside, 'fixed outside the queues');
     assert.deepEqual(await lines(row, [], [{ ...known[0]!, id: 'alpha:F-001-T01' }]), [], 'another repository');
   });
-  it('a running job on the PR has it: its batch, or none when it runs outside the queues', async () => {
+  it('a running job on the PR has it: its batch, or outside the queues when none has it', async () => {
     const { view } = await read(pr({ comments: [say('CHANGES')] }));
     const job = { repoId: 'beta', state: 'running', stepId: 'F-001-T01', pr: 17 };
     const go = (batches: ReturnBatch[], j: typeof job) => riverReturns([], view.prs, batches, [j], known);
     assert.deepEqual(go(batch({ done: true }), job), link('q3-b1'));
-    assert.deepEqual(go([], job), []);
+    assert.deepEqual(go([], job), outside);
     assert.deepEqual(go([], { ...job, state: 'completed' }), link(null));
   });
   it('the lander card shows it as sent back, held or not, and does not count it among those to land', async () => {

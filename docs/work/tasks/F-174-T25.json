@@ -4,10 +4,15 @@
   "parent": "F-174",
   "title": "A terminal window over SSH to a saved host",
   "goal": "A terminal window over SSH to a saved host",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\"; docs/decisions/coding-remote-hosts.md section 3: the terminal host runs ssh -tt with the alias, BatchMode, a 10 s connect timeout and keep-alives, ForwardAgent no and never StrictHostKeyChecking=no; an unknown host key stops with the fingerprint shown. The same sign-in, one-time ticket, terminal.open record and limit of 8 as a local terminal",
-    "A failing test first, with a stand-in ssh program; the window header shows the label, a lock mark and connecting, open or ended; a dropped link ends the window and offers Reopen, and nothing reconnects by itself"
+    "A failing test first, with a stand-in ssh program; the window header shows the label, a lock mark and connecting, open or ended; a dropped link ends the window and offers Reopen, and nothing reconnects by itself",
+    "2026-12-23, the idea is named \"switch between computers\" (F-174-T24; owner on borrowing it from OpenHands: \"Worth borrowing yes\"). This step gives it its terminal part: on the Coding page a new terminal opens on this Mac or on a saved computer without leaving the page, and the header of every window says which computer it runs on",
+    "2026-12-27, read in the code, kept implemented. Missing: the header's connecting state; the fingerprint of an unknown host key; a local window that says it runs on this Mac; a test with a stand-in ssh program and a browser test of the header and Reopen.",
+    "2026-12-27, implemented: connecting in the header, an unknown host key with its fingerprint and no way to accept it in NERV, a changed key as a warning, This Mac on a local window. Tests with a stand-in ssh: test/ssh-terminal.test.ts, test/terminals-ssh.browser.mjs. Side-by-side: docs/design/F-174-T25/side-by-side-1440.png and side-by-side-390.png. A real host is F-174-T27.",
+    "2026-12-27, a host whose ssh ends before the page has read what is open (a changed key, on a slow machine) got no window and no warning: found by CI on #2784, fixed with a failing test first (test/terminals-ssh.browser.mjs)",
+    "2026-12-27, verified on main by a reader who did not build it, closed: src/ssh-terminal.ts; test/ssh-terminal.test.ts with a stand-in ssh (connecting, a dropped link, an unknown key with its fingerprint, a changed key), test/terminals.test.ts (only a saved host, ssh -tt with the alias, the shared limit, nothing reconnects) and test/terminals-ssh.browser.mjs in English and Italian (connecting, open, closed, Open again, This Mac, axe). Never run on a real host: that is the owner's F-174-T27."
   ],
   "dependsOn": [
     "F-174-T02",
@@ -20,6 +25,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2801,
+      "train": 2810,
+      "commit": "2632d4abdcaa5a1cc5e9f4d4f4e594fcdaee3504"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,13 +42,34 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Its gaps were built 2026-12-27. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2561,
+      "note": "recorded"
+    },
+    {
+      "pr": 2801,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2817,
+      "note": "recorded"
+    },
+    {
+      "pr": 2819,
+      "note": "recorded"
+    },
+    {
+      "pr": 2844,
+      "note": "Verified on main and closed"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

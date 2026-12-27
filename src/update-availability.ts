@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isRemoteGitArgs, runRemoteGitAsync } from './remote-git.ts';
 
 export type UpdateChannel = 'main';
 export type UpdateAvailabilityStatus = 'up-to-date' | 'update-available' | 'ahead' | 'offline' | 'unknown';
@@ -73,11 +74,22 @@ async function runUpdateGitOnce(
   args: string[],
   cwd: string,
   timeoutMs: number,
+  base: NodeJS.ProcessEnv,
 ): Promise<{ status: number; out: string; err: string }> {
+  if (isRemoteGitArgs(args)) {
+    const r = await runRemoteGitAsync(['-C', cwd, ...args], {
+      timeoutMs,
+      env: { ...base, GIT_TERMINAL_PROMPT: '0' },
+      captureLimit: 4096,
+    });
+    if (r.timedOut) return { status: 1, out: r.out.trim(), err: gitTimeoutMessage(args, timeoutMs) };
+    if (r.spawnError !== undefined) return { status: 1, out: '', err: r.spawnError };
+    return { status: r.status ?? 1, out: r.out.trim(), err: r.err.trim() };
+  }
   return await new Promise((resolve) => {
     const child = spawn('git', ['-C', cwd, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: { ...base, GIT_TERMINAL_PROMPT: '0' },
     });
     let out = '';
     let err = '';
@@ -93,15 +105,16 @@ async function runUpdateGitOnce(
       err = gitTimeoutMessage(args, timeoutMs);
       done(1);
     }, timeoutMs);
-    child.stdout.on('data', (d: Buffer) => {
-      if (out.length < 4096) out += d.toString('utf8');
-    });
-    child.stderr.on('data', (d: Buffer) => {
-      if (err.length < 4096) err += d.toString('utf8');
-    });
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
     child.on('error', (e) => {
       err = e.message;
       done(1);
+    });
+    child.stdout?.on('data', (d: Buffer) => {
+      if (out.length < 4096) out += d.toString('utf8');
+    });
+    child.stderr?.on('data', (d: Buffer) => {
+      if (err.length < 4096) err += d.toString('utf8');
     });
     child.on('close', (code) => done(code ?? 1));
   });
@@ -111,10 +124,10 @@ async function runUpdateGitOnce(
 export async function runUpdateGit(
   args: string[],
   cwd: string,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ status: number; out: string; err: string }> {
   const timeoutMs = options.timeoutMs ?? updateGitTimeoutMs(args);
-  return retryFetchOnce((a, c) => runUpdateGitOnce(a, c, timeoutMs))(args, cwd);
+  return retryFetchOnce((a, c) => runUpdateGitOnce(a, c, timeoutMs, options.env ?? process.env))(args, cwd);
 }
 
 export async function checkUpdateAvailability(

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-612-T03",
+  "parent": "B-612",
+  "title": "The Workshop's Queues section says why a queue above the number is still there",
+  "goal": "The owner reads the same reason on every page that lists the queue",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: a queue above the number that holds steps or lands PRs shows the River's reason beside its count, from the same code",
+    "Browser test in English and Italian, 1440 and 390 px, axe clean",
+    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/queues-panel.ts:177-194, src/batch-river.ts:333-370; batch-river.test.ts 'B-612-T03: a queue above the number says why in the River's words'; workshop-queues-side.browser.mjs (en/it, 1440/390, axe)"
+  ],
+  "dependsOn": [
+    "B-612-T01"
+  ],
+  "resources": [
+    "web/src/queues-panel.ts",
+    "web/src/river-view.ts",
+    "docs/work/tasks/B-612-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2725,
+      "train": 2727,
+      "commit": "4c76de2e0c8ae8844c9f14b03b294888bee0fdef"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 from the code read. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2725,
+      "note": "implemented"
+    }
+  ]
+}

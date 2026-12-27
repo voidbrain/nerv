@@ -3,7 +3,7 @@
 // with Misato on the Workshop, the Dashboard and the Coding page. The floating chat stays open with its messages from
 // page to page, each page and what is selected there go as the About line, the Dashboard's Comms panel is the same
 // conversation, and Misato's next turn (the real Runtime, its model scripted) carries the earlier messages. A reload
-// shows what she still remembers; New conversation starts fresh. Italian and English, axe, 1440 and 390 px. In Chrome
+// shows what was said before (F-250-T03); New conversation starts fresh. Italian and English, axe, 1440 and 390 px. In Chrome
 // (run `npm run build` first). Neutral invented data. NERV_SHOTS=<dir> also writes screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,20 +97,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       edges: [],
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
+    const job = {
+      jobId: 'job-0002',
+      worktreeJob: 'b-001-t02',
+      repoId: 'alpha',
+      agent: 'claude',
+      model: null,
+      stepId: 'B-001-T02',
+      started: '2026-12-06T10:00:00.000Z',
+      state: 'completed',
+    };
+    const jobs = [job];
     Object.assign(runtime, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-      codingJobList: async () => [
-        {
-          jobId: 'job-0002',
-          worktreeJob: 'b-001-t02',
-          repoId: 'alpha',
-          agent: 'claude',
-          model: null,
-          stepId: 'B-001-T02',
-          started: '2026-12-06T10:00:00.000Z',
-          state: 'completed',
-        },
-      ],
+      codingJobList: async () => [...jobs],
+      codingRuns: async () => ({ runs: [{ ...job, ended: null, result: 'finished' }] }),
     });
     const token = 'f'.repeat(32);
     const server = makeServer(runtime, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -144,14 +145,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         };
         /** Sends as the owner does and waits for the numbered answer. */
         const ask = async (/** @type {string} */ text, /** @type {number} */ n) => {
+          await submit(text);
+          await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
+          assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
+        };
+        const submit = async (/** @type {string} */ text) => {
           await until(`!${chat}.querySelector('bx-composer :is(input, textarea)').disabled`, 10000);
           await evaluate(
             `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = ${JSON.stringify(text)}; b.dispatchEvent(new Event('input', { bubbles: true })); })()`,
           );
           await new Promise((done) => setTimeout(done, 100));
           await evaluate(`${chat}.querySelector('bx-composer form').requestSubmit()`);
-          await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
-          assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
         };
         /** A finger on the middle of a control: it reaches what is on top there. */
         const tap = async (/** @type {string} */ selector) => {
@@ -167,10 +171,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // The Workshop: a step selected, the chat opened.
         await size(1440);
-        const login = await (
-          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
-        ).json();
-        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        const enter = async () => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        };
+        await enter();
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
         await until(`!!document.querySelector('.wg-node[data-node-id="${STEP}"]')`, 10000);
@@ -248,11 +258,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(focused), true, 'opened by hand, it takes the focus');
         await size(1440);
 
-        // The Coding page: the open job goes as the About line.
+        // The Coding page: the open job goes as the About line. A lone job opens by itself (F-216-T03).
         await evaluate(`document.querySelector('[data-testid="nav-coding"]').click()`);
         await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
-        await evaluate(`document.querySelector('nerv-coding-jobs-card button[aria-expanded]').click()`);
+        await until(
+          `document.querySelector('nerv-coding-jobs-card button[aria-expanded]').ariaExpanded === 'true'`,
+          10000,
+        );
         await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        // Another job starts and opens by itself: the chat stays about the first. Once: it waits for the list's next read.
+        if (language === 'en') {
+          const second = 'nerv-coding-jobs-card li[data-job="job-0003"] button[aria-expanded]';
+          jobs.push({ ...job, jobId: 'job-0003', worktreeJob: 'b-001-t03', stepId: 'B-001-T03', state: 'running' });
+          await until(`document.querySelector('${second}')?.ariaExpanded === 'true'`, 20000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(await evaluate(`${about}.endsWith('Coding · alpha:B-001-T02')`), 'about the first job still');
+          // The owner opens it: now it is about that one, until they close it.
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`document.querySelector('${second}').ariaExpanded === 'false'`, 5000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T03')`, 10000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        }
         await ask(w.asks[2], 3);
         assert.deepEqual(
           m.turns[2].earlier?.map((e) => e.reply),
@@ -261,6 +289,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await shots('coding');
         await axe('on the Coding page');
+        // So does the job on its own page (F-216-T10).
+        await evaluate(`document.querySelector('nerv-coding-jobs-card .title a').click()`);
+        await until(`!!document.querySelector('nerv-job-page nerv-job-panel')`, 20000);
+        await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        await evaluate('history.back()');
+        await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
         for (const width of [390, 1440]) {
           await size(width);
           // The hint in the message box is read whole; its label says the full sentence.
@@ -276,7 +310,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
         }
 
-        // A reload: what Misato still remembers is shown, in the words it was asked. A failed read says so, with a retry.
+        // A reload: what was said is shown, in the words it was asked. A failed read says so, with a retry.
         const read = runtime.chatHistory.bind(runtime);
         runtime.chatHistory = async () => {
           throw new Error('Not now.');
@@ -346,9 +380,51 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${said}.some((l) => l.includes('Answer 5.'))`, 20000);
         await new Promise((done) => setTimeout(done, 500));
         assert.deepEqual(
-          (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
+          (await evaluate(said)).slice(-4).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
           [w.asks[0].split(' ').slice(-2).join(' '), 'Answer 4.', `${w.you} late?`, 'Answer 5.'],
         );
+        // B-563: what is sent while the read of the earlier messages waits is shown once, in its order: answered before
+        // the read (6, and 7 with the same words said again), or after it (8).
+        const lastWords = async () =>
+          (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' '));
+        const held = async () => {
+          let release = () => {};
+          const wait = new Promise((done) => (release = () => done(undefined)));
+          runtime.chatHistory = async (/** @type {string} */ conversation) => {
+            await wait;
+            return read(conversation);
+          };
+          await page('Page.reload', {});
+          await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-fab')`, 30000);
+          await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+          await until(`!!${chat}`, 5000);
+          return release;
+        };
+        // The typed key is gone with a reload: in again with a code, which stays.
+        await enter();
+        await until(`location.pathname === '/workshop' && !!document.querySelector('nerv-workshop-chat')`, 30000);
+        const once = ['one more', 'Answer 6.'];
+        for (const n of [6, 7]) {
+          const release = await held();
+          await ask('one more', n);
+          release();
+          await until(`${said}.some((l) => l.includes('Answer 5.'))`, 10000);
+          if (n === 7) once.push('one more', 'Answer 7.');
+          assert.deepEqual((await lastWords()).slice(-once.length), once, `once, in order (${n})`);
+          assert.equal((await lastWords()).filter((/** @type {string} */ l) => l === 'one more').length, n - 5);
+        }
+        const release = await held();
+        m.gate.hold = new Promise((done) => (answer = () => done()));
+        await submit('one more');
+        while (m.turns.length < 8) await new Promise((done) => setTimeout(done, 50));
+        release();
+        await until(`${said}.some((l) => l.includes('Answer 7.'))`, 10000);
+        assert.deepEqual((await lastWords()).slice(-5), [...once, 'one more'], 'while it waits');
+        assert.equal((await lastWords()).filter((/** @type {string} */ l) => l === 'one more').length, 3);
+        answer();
+        await until(`${said}.some((l) => l.includes('Answer 8.'))`, 30000);
+        assert.deepEqual((await lastWords()).slice(-6), [...once, 'one more', 'Answer 8.'], 'and once answered');
+        runtime.chatHistory = read;
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

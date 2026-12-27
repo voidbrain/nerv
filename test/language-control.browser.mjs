@@ -80,6 +80,58 @@ test(
           30000,
         );
 
+        // B-601: a page opened again speaks the saved language from its first words, before NERV's status answers.
+        // `held`: that answer waits; `seen`: every language the page had while it did.
+        const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `(() => {
+            const real = window.fetch;
+            const held = new Promise((done) => (window.answerDoctor = done));
+            window.fetch = async (input, init) => {
+              if (String(input?.url ?? input).includes('/api/doctor')) await held;
+              return real(input, init);
+            };
+            window.seen = [];
+            const look = () => {
+              const value = document.querySelector('nerv-language-control select')?.value;
+              if (value && window.seen.at(-1) !== value) window.seen.push(value);
+              requestAnimationFrame(look);
+            };
+            look();
+          })()`,
+        });
+        await page('Page.navigate', { url: origin + '/workshop' });
+        await until(`window.seen?.length > 0`, 30000);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.deepEqual(await evaluate(`[window.seen, document.documentElement.lang]`), [['it'], 'it']);
+        // NERV's own language stays the last word: changed elsewhere, the page follows it once the status answers.
+        const api = {
+          method: 'PUT',
+          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        };
+        const save = (/** @type {string} */ language) =>
+          fetch(origin + '/api/settings/language', { ...api, body: JSON.stringify({ language }) });
+        assert.equal((await save('en')).status, 200);
+        await evaluate(`window.answerDoctor()`);
+        await until(`document.documentElement.lang === 'en'`, 10000);
+        assert.deepEqual(await evaluate(`window.seen`), ['it', 'en']);
+        assert.equal((await save('it')).status, 200);
+        // B-633: so does the first page on a device that keeps no language, signed out or in, while the status waits.
+        for (const path of ['/full', '/workshop', '/']) {
+          await evaluate(`localStorage.removeItem('nerv.language')`);
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + path });
+          await until(`window.seen?.length > 0`, 30000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.deepEqual(await evaluate(`[window.seen, document.documentElement.lang]`), [['it'], 'it'], path);
+        }
+        const signedIn = await evaluate(`JSON.stringify({ ...sessionStorage })`);
+        await evaluate(`(localStorage.removeItem('nerv.language'), sessionStorage.clear())`);
+        await page('Page.navigate', { url: origin + '/full' });
+        await until(`!!document.querySelector('nerv-sign-in h2')`, 30000);
+        assert.equal(await evaluate(`document.querySelector('nerv-sign-in h2').textContent.trim()`), 'Accedi');
+        await evaluate(`Object.assign(sessionStorage, ${signedIn})`);
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+
         // The Workshop page has the same control.
         await page('Page.navigate', { url: origin + '/workshop' });
         await until(`document.querySelector('nerv-language-control select')?.value === 'it'`, 30000);

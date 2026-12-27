@@ -1,6 +1,10 @@
-import { MAX_WITH_PAGE } from './comms-view.ts';
+import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { ownerUseSchemas } from './rpc-schemas-owner.ts';
+import { gitSchemas } from './rpc-schemas-git.ts';
 import { HISTORY_LIMIT } from './history.ts';
+import { terminalSchemas } from './rpc-schemas-terminals.ts';
+import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -33,6 +37,9 @@ const answerShape = (properties: Record<string, unknown>) => ({
   required: Object.keys(properties),
   properties,
   additionalProperties: false,
+});
+const inConversation = answerShape({
+  conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 },
 });
 const inboxAnswer = {
   anyOf: [
@@ -117,26 +124,8 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
-/** F-090-T14: local model slots held by running coding jobs, per model name. */
-const codingLeases = {
-  type: 'object',
-  maxProperties: 50,
-  propertyNames: { maxLength: 200 },
-  additionalProperties: { type: 'integer', minimum: 0, maximum: 100 },
-};
-/** F-156: the month's estimated cloud spend by currency, passed to each model call; null when it cannot be estimated. */
-const cloudSpend = {
-  anyOf: [
-    { type: 'null' },
-    {
-      type: 'object',
-      maxProperties: 10,
-      propertyNames: { pattern: '^[A-Z]{3}$' },
-      additionalProperties: { type: 'number', minimum: 0 },
-    },
-  ],
-};
 export const methodSchemas = {
+  ...terminalSchemas,
   'coding.modelLeases': { type: 'object', additionalProperties: false },
   'coding.list': { type: 'object', additionalProperties: false },
   'lanes.next': { type: 'object', additionalProperties: false },
@@ -150,6 +139,23 @@ export const methodSchemas = {
       capUsd: { type: 'number', exclusiveMinimum: 0 },
       jobs: { type: 'integer', minimum: 1, maximum: 30 },
       until: { type: 'string', maxLength: 40 },
+    },
+    additionalProperties: false,
+  },
+  'coding.runs': {
+    type: 'object',
+    properties: {
+      q: { type: 'string', maxLength: 200 },
+      run: { type: 'string', maxLength: 200 },
+      project: { type: 'string', maxLength: 200 },
+      agent: { type: 'string', maxLength: 200 },
+      result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },
+      by: { enum: ['queue', 'hand'] },
+      queue: { type: 'integer', minimum: 0, maximum: 99 },
+      since: { type: 'string', maxLength: 40 },
+      until: { type: 'string', maxLength: 40 },
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+      before: { type: 'string', maxLength: 200 },
     },
     additionalProperties: false,
   },
@@ -168,6 +174,14 @@ export const methodSchemas = {
     properties: {
       jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
       after: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  'coding.runInfo': {
+    type: 'object',
+    required: ['jobId'],
+    properties: {
+      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
     },
     additionalProperties: false,
   },
@@ -191,6 +205,31 @@ export const methodSchemas = {
       grant: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
       request: { type: 'string', maxLength: 4000 },
       card: { type: 'object' },
+    },
+    additionalProperties: false,
+  },
+  // F-268-T03: the owner's Save of the queues; Store.saveQueueSetting checks the setting. The server sets `by`.
+  'queue.saveSetting': {
+    type: 'object',
+    required: ['setting', 'by'],
+    properties: { setting: { type: 'object' }, by: { enum: ['page', 'phone'] } },
+    additionalProperties: false,
+  },
+  'queue.goOn': {
+    type: 'object',
+    required: ['go', 'by'],
+    properties: {
+      go: {
+        type: 'object',
+        required: ['queue', 'provider', 'on'],
+        properties: {
+          queue: { type: 'integer', minimum: 1, maximum: 8 },
+          provider: { enum: ['claude', 'codex'] },
+          on: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+      by: { enum: ['page', 'phone'] },
     },
     additionalProperties: false,
   },
@@ -260,6 +299,7 @@ export const methodSchemas = {
               cacheWriteTokens: { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               durationMs: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               outcome: { enum: ['success', 'refused', 'error'] },
+              estimated: { enum: [true] },
             },
             additionalProperties: false,
           },
@@ -557,9 +597,14 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
+      // F-011-T08: a paired panel's decision names that panel.
       // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
+      source: {
+        type: 'string',
+        pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64}|panel:[a-f0-9-]{36})$',
+      },
       useSuggestedFix: { type: 'boolean' },
+      version: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     },
     additionalProperties: false,
   },
@@ -573,19 +618,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'model.complete': {
-    type: 'object',
-    required: ['prompt', 'privacy'],
-    properties: {
-      cloudSpend,
-      codingLeases,
-      prompt: { type: 'string', minLength: 1, maxLength: 16000 },
-      system: { type: 'string', maxLength: 8000 },
-      privacy: { enum: ['local-only', 'any'] },
-      route: { enum: ['local', 'cloud'] },
-    },
-    additionalProperties: false,
-  },
+  'model.complete': modelComplete,
   'sorties.list': {
     type: 'object',
     properties: {
@@ -832,7 +865,7 @@ export const methodSchemas = {
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
-        maxItems: 80,
+        maxItems: MAX_ADVISER_TOOLS,
         items: {
           type: 'object',
           required: ['name', 'about'],
@@ -1059,12 +1092,7 @@ export const methodSchemas = {
     properties: { text: { type: 'string', minLength: 1, maxLength: 8000 } },
     additionalProperties: false,
   },
-  'misato.question': {
-    type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
-    additionalProperties: false,
-  },
+  'misato.question': inConversation,
   'misato.ask': {
     type: 'object',
     required: ['sortieId', 'text', 'conversation'],
@@ -1094,10 +1122,19 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'misato.context': {
+  'misato.context': inConversation,
+  'misato.older': {
     type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
+    properties: { before: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
+    additionalProperties: false,
+  },
+  'misato.said': {
+    type: 'object',
+    required: ['sortieId'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      after: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+    },
     additionalProperties: false,
   },
   'misato.claim': {
@@ -1182,9 +1219,45 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+      // B-497-T08: only for a print start, to find the slice it names.
+      args: { type: 'object', maxProperties: 50 },
     },
     additionalProperties: false,
   },
+  // F-216-T11: the owner's press on a coding job (readJobPress made it): no tool or approval can be passed.
+  'coding.press': {
+    type: 'object',
+    required: ['press', 'from'],
+    properties: {
+      press: { type: 'string', pattern: '^[0-9a-f-]{36}$' },
+      from: { enum: ['dashboard', 'phone'] },
+      again: { type: 'string', minLength: 1, maxLength: 200 },
+      start: {
+        type: 'object',
+        required: ['repoId', 'agent'],
+        properties: {
+          repoId: { type: 'string', minLength: 1, maxLength: 200 },
+          agent: { type: 'string', minLength: 1, maxLength: 200 },
+          model: { type: 'string', minLength: 1, maxLength: 200 },
+          stepId: { type: 'string', minLength: 1, maxLength: 200 },
+          task: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+      changes: {
+        type: 'object',
+        required: ['jobId', 'prompt'],
+        properties: {
+          jobId: { type: 'string', minLength: 1, maxLength: 200 },
+          prompt: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+  },
+  ...ownerUseSchemas,
+  ...gitSchemas,
   // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
   'printer.pause': {
     type: 'object',

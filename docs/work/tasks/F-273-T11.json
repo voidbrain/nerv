@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-273-T11",
+  "parent": "F-273",
+  "title": "The level switch in the header, beside the usage rings",
+  "goal": "One switch, on the page and on the phone",
+  "status": "planned",
+  "acceptance": [
+    "Browser tests first; the page matches the picture of F-273-T04 side by side, English and Italian, 1440 and 390 px, keyboard and axe",
+    "A raise shows in one confirmation what is approved, with its maximum; a lower level needs no confirmation. A level whose step has not landed is shown as not available yet: with the first part, High and Ridiculous",
+    "Ridiculous shows the time left, the money used of 20 dollars and a way to end it now; another open page follows the change without a reload"
+  ],
+  "dependsOn": [
+    "F-273-T04",
+    "F-273-T07"
+  ],
+  "resources": [
+    "web/src/usage-rings.ts",
+    "web/src/usage-level.ts",
+    "src/server.ts",
+    "test/browser/usage-level.spec.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

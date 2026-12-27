@@ -4,9 +4,10 @@
   "parent": "B-563",
   "title": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
   "goal": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A browser test holds the read of the earlier messages, sends a message, then releases the read: the exchange is shown once, in its order."
+    "A browser test holds the read of the earlier messages, sends a message, then releases the read: the exchange is shown once, in its order.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/comms-view.ts notShownYet, web/src/misato-chat.ts settle; misato-follows.browser.mjs holds the read, sends, releases: shown once and in order, answered before and after (read, not run); comms-view.test.ts 'B-563', misato.test.ts pass."
   ],
   "dependsOn": [],
   "resources": [
@@ -18,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2739,
+      "train": 2745,
+      "commit": "13a13f07690e313515febf8d349733e42a8edf1a"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,13 +36,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2739,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ]

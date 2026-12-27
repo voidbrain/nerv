@@ -1,10 +1,9 @@
 import { modelLabel } from './model-label.ts';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { BxButton, BxDialog, BxFormField, BxInput, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import {
   addRun,
-  QueueRunError,
   modelChoice,
   parseQueueRuns,
   RUNNERS,
@@ -14,6 +13,7 @@ import {
 } from '../../src/queue-runs.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { localTime, QueueLength, runErrorText } from './queue-length.ts';
 
 /**
  * F-185-T10: + Queue, a 🧱 Bricks bx-dialog form that adds a queue with its runner, model (a pick list: the one that
@@ -23,7 +23,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-queue-form',
-  imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect],
+  imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect, QueueLength],
   template: `
     <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{
       label() ?? t().qfAdd
@@ -52,23 +52,7 @@ import { Language } from './language.ts';
             </bx-form-field>
           </div>
         }
-        <bx-form-field [label]="t().qfLength">
-          <bx-select data-testid="qf-length" [options]="lengthOptions()" [(value)]="length" />
-        </bx-form-field>
-        @if (length() === 'steps') {
-          <bx-form-field [label]="t().qfStepCount">
-            <bx-input data-testid="qf-steps" type="number" [min]="1" [max]="1000" [(value)]="steps" />
-          </bx-form-field>
-        } @else if (length() === 'until') {
-          <div class="qf-pair">
-            <bx-form-field [label]="t().qfDay">
-              <bx-input data-testid="qf-until-day" type="date" [min]="today()" [(value)]="untilDay" />
-            </bx-form-field>
-            <bx-form-field [label]="t().qfTime">
-              <bx-input data-testid="qf-until-time" type="time" [(value)]="untilTime" />
-            </bx-form-field>
-          </div>
-        }
+        <nerv-queue-length [today]="today()" />
         <!-- The steps it runs first, then the Workshop order. -->
         <bx-form-field [label]="t().qfFirst">
           <bx-input data-testid="qf-first" [(value)]="first" />
@@ -130,10 +114,7 @@ export class QueueForm {
   protected readonly when = signal<'now' | 'at'>('now');
   protected readonly day = signal('');
   protected readonly time = signal('01:00');
-  protected readonly length = signal<'endless' | 'steps' | 'until'>('endless');
-  protected readonly steps = signal('10');
-  protected readonly untilDay = signal('');
-  protected readonly untilTime = signal('07:00');
+  private readonly length = viewChild(QueueLength);
   protected readonly first = signal('');
   // F-213-T06: a claude-sdk queue's total dollar cap ($1 to $1000); empty: only the job and day caps apply.
   protected readonly cap = signal('');
@@ -146,12 +127,6 @@ export class QueueForm {
     { value: 'now', label: this.t().qfNow },
     { value: 'at', label: this.t().qfAt },
   ]);
-  protected readonly lengthOptions = computed<SelectOption[]>(() => [
-    { value: 'endless', label: this.t().qfEndless },
-    { value: 'steps', label: this.t().qfSteps },
-    { value: 'until', label: this.t().qfUntil },
-  ]);
-
   private runs(): readonly QueueRun[] {
     return this.store.saved().runs ?? [];
   }
@@ -159,7 +134,6 @@ export class QueueForm {
   protected openForm(): void {
     this.error.set('');
     this.day.set(this.today());
-    this.untilDay.set(this.today());
     this.first.set('');
     this.cap.set('');
     this.model.set(modelChoice(this.runner(), this.runs()));
@@ -171,19 +145,16 @@ export class QueueForm {
     this.model.set(modelChoice(value as Runner, this.runs()));
   }
 
-  /** A local day and time as epoch milliseconds; NaN when either is missing. */
-  private at(day: string, time: string): number {
-    return day && time ? new Date(`${day}T${time}`).getTime() : NaN;
-  }
-
   protected save(): void {
+    // B-607: a second quick click: the queue is added and the form closed.
+    if (!this.open()) return;
     const run: Record<string, unknown> = {
       runner: this.runner(),
       model: this.model(),
-      start: this.when() === 'now' ? 'now' : this.at(this.day(), this.time()),
+      start: this.when() === 'now' ? 'now' : localTime(this.day(), this.time()),
     };
-    if (this.length() === 'steps') run['until'] = { steps: Number(this.steps()) };
-    if (this.length() === 'until') run['until'] = { at: this.at(this.untilDay(), this.untilTime()) };
+    const until = this.length()?.until();
+    if (until) run['until'] = until;
     const first = this.first()
       .split(/[\s,]+/)
       .filter(Boolean);
@@ -211,14 +182,7 @@ export class QueueForm {
       );
       this.open.set(false);
     } catch (e) {
-      // F-185-T24: a refusal in the page's language.
-      if (!(e instanceof QueueRunError)) throw e;
-      this.error.set(
-        Object.entries(e.values).reduce(
-          (text, [k, v]) => text.replace(`{${k}}`, v),
-          this.t()[QueueRunError.keys[e.problem]] as string,
-        ),
-      );
+      this.error.set(runErrorText(e, this.t()));
     }
   }
 }

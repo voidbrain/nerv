@@ -103,6 +103,50 @@ test('B-161-T03: the update check failing two days in a row tells the owner once
   }
 });
 
+test('B-544-T01: an update check notice the inbox could not take is written at the next pass, once', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-update-notice-'));
+  const notices: string[] = [];
+  let writes = 0;
+  let fail: (e: Error) => void = () => {};
+  const scheduler = new AutoUpdateScheduler({
+    readPolicy: () => ({ enabled: true, channels: ['main'], targets: ['NERV-01'] }),
+    check: async () => {
+      throw new Error('network down');
+    },
+    evaluate: async () => {
+      throw new Error('not reached');
+    },
+    newestGreen: async () => {
+      throw new Error('not reached');
+    },
+    notify: (message) => void notices.push(message),
+    settings: () => ({ timeZone: 'UTC', language: 'en', target: 'NERV-01' }),
+    // The first write is still going when the next passes run, then fails.
+    failures: failureTracker(join(home, FAILURES_FILE), (message) =>
+      ++writes === 1 ? new Promise<void>((_, reject) => (fail = reject)) : void notices.push(message),
+    ),
+  });
+  const settled = () => new Promise<void>((done) => setImmediate(done));
+  try {
+    await assert.rejects(scheduler.tick(new Date('2030-01-15T20:00:00Z')), /network down/);
+    await assert.rejects(scheduler.tick(new Date('2030-01-16T20:00:00Z')), /network down/);
+    await assert.rejects(scheduler.tick(new Date('2030-01-16T20:01:00Z')), /network down/);
+    assert.equal(writes, 1, 'a write still going is not sent again');
+    fail(new Error('inbox is down'));
+    await settled();
+    await assert.rejects(scheduler.tick(new Date('2030-01-16T20:02:00Z')), /network down/);
+    assert.equal(writes, 2, 'the next pass writes it');
+    for (const minute of ['03', '04', '05'])
+      await assert.rejects(scheduler.tick(new Date(`2030-01-16T20:${minute}:00Z`)), /network down/);
+    assert.equal(writes, 2, 'written: no later pass repeats it');
+    assert.deepEqual(notices, [
+      'The daily update check failed two days in a row (network down); NERV tries again in a minute.',
+    ]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('B-161-T03: the Health page and doctor name each class failing now with its first failure time', () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-failing-now-'));
   const file = join(home, FAILURES_FILE);

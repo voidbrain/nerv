@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-273-T08",
+  "parent": "F-273",
+  "title": "Moves: new jobs go to another allowed subscription with room, and local models first on Low",
+  "goal": "A full window no longer stops work another subscription can do",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: on High, at 90% of a window the queue's next job goes to an agent on the project's list with room under 90% and a strong enough model; with none it pauses (five hours) or asks (week). runnersWithRoom takes the limit as a value, no copy",
+    "Only between two jobs: a running job and a coding session are never moved, at any level. A job that was cut off starts elsewhere only after NERV has seen the first one end",
+    "Low takes a local model first and Normal for small jobs, only after its trial; opencode-local asks its own card for each job",
+    "The queue's limits and what its Save allows (push its branch, open its PR) stay; the PR names the agent that did the work. Every move is on the River and in the Ledger: from, to, why. The queue goes back to its own agent when its window renews",
+    "On Low and Normal a full window moves nothing to another subscription (the test of F-221-T02 stays unchanged); at most 5 queues run on High"
+  ],
+  "dependsOn": [
+    "F-273-T07",
+    "F-273-T14",
+    "F-273-T15"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-health.ts",
+    "src/usage-level.ts",
+    "test/usage-level-moves.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

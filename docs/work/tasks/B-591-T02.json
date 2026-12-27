@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-591-T02",
+  "parent": "B-591",
+  "title": "A stopped agent's tokens are counted",
+  "goal": "A job that was cancelled or timed out says what it had used",
+  "status": "closed",
+  "acceptance": [
+    "Today a cancelled or timed-out job of claude, codex, opencode or agy is recorded with 0 tokens and 0 dollars, whatever it had used. What the agent reported before the stop is kept, and the result says that it may be incomplete (failing test first, with the fake agents only).",
+    "An agent that reported nothing is recorded as unknown, not as 0, if the page can show it.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/coding-agents.ts reportedBeforeStop; coding-agents.test.ts 'B-591-T02' (claude, codex, agy kept and marked incomplete; nothing reported = unknown) and coding-job-history.test.ts (history, page, inbox, ledger). Pass. opencode prints no usage, so always unknown."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/coding-job.ts",
+    "test/coding-agents.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2714,
+      "train": 2718,
+      "commit": "99d54a4498e31aaac830131ec29df435b956f668"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2714,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

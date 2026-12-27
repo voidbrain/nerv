@@ -18,6 +18,9 @@ export interface FeedSortie {
   waiting: number;
   patterns: string[];
   why: string;
+  origin?: string;
+  spent?: number;
+  reply?: string;
   question?: { text: string; expires: string };
 }
 
@@ -38,6 +41,8 @@ export interface FeedApproval {
   };
   expires: string;
   decision: string | null;
+  created?: string;
+  undo?: string | null;
 }
 
 export type SortieStatus = 'waiting' | 'active' | 'done' | 'failed' | 'stood-down';
@@ -55,6 +60,34 @@ export interface SortieRow {
   ended: number | null;
   actions: number;
   waiting: number;
+  /** The pattern of each action the MAGI voted on: green, orange or blue. */
+  patterns: readonly string[];
+  /** F-130-T42: `telegram`, `terminal`, `page`, `brief` or `base:<id>`; and the last line of the reply. */
+  origin?: string;
+  /** B-405-T03: in dollars, when known. */
+  spent?: number;
+  reply?: string;
+}
+
+/** F-130-T49: the sortie the flow and the plan show, and who picked it: the page itself, a request just sent, or the owner. */
+export interface SortiePick {
+  readonly id: string | null;
+  readonly by: 'page' | 'sent' | 'owner';
+}
+
+/**
+ * F-130-T49 (live.js poll; owner 2026-11-05: by default the dashboard shows the real state): with nothing picked, the
+ * sortie that runs, let go when it no longer does. After a request goes out (`before`: the sorties there were), its new
+ * sortie. What the owner picked stays; what he let go stays so until the next request.
+ */
+export function nextPick(pick: SortiePick, sorties: readonly SortieRow[], before?: ReadonlySet<string>): SortiePick {
+  if (before && !(pick.by === 'owner' && pick.id)) {
+    const sent = sorties.find((s) => !before.has(s.realId) && s.origin === 'page');
+    if (sent) return { id: sent.realId, by: 'sent' };
+  }
+  const active = sorties.filter((s) => s.status === 'active');
+  if (pick.by !== 'page' || active.some((s) => s.realId === pick.id)) return pick;
+  return { id: active[0]?.realId ?? null, by: 'page' };
 }
 
 export interface ApprovalRow {
@@ -68,6 +101,9 @@ export interface ApprovalRow {
   pattern: string;
   reason: string;
   expires: number;
+  /** B-405: when NERV asked, and the tool that undoes the action (null: nothing does); undefined when not told. */
+  created?: number;
+  undo?: string | null;
   sync: { value: number; inputs: Record<string, unknown> } | null;
   verdicts: { seat: string; vote: string; reason: string; confidence?: number; shadow?: boolean }[];
 }
@@ -101,6 +137,10 @@ export function toSortie(s: FeedSortie): SortieRow {
     ended: s.closed ? Date.parse(s.closed) : null,
     actions: s.actions,
     waiting: s.waiting,
+    patterns: s.patterns,
+    ...(s.origin ? { origin: s.origin } : {}),
+    ...(s.spent ? { spent: s.spent } : {}),
+    ...(s.reply ? { reply: s.reply } : {}),
   };
 }
 
@@ -116,6 +156,8 @@ export function toApproval(a: FeedApproval): ApprovalRow {
     pattern: c.pattern,
     reason: c.reason,
     expires: Date.parse(c.expires),
+    ...(a.created ? { created: Date.parse(a.created) } : {}),
+    ...(a.undo === undefined ? {} : { undo: a.undo }),
     sync: c.sync ?? null,
     verdicts: c.verdicts ?? [],
   };
@@ -200,22 +242,25 @@ function refreshParts(data: string | undefined): readonly DashboardPart[] {
  * still unfinished and the union of the parts every `refresh` event named (none: no refresh). The stream only says
  * what changed; the feed then re-reads those pages, so a missed message costs one poll, never a wrong state.
  * F-267-T03: `updater` when an `updater` event came: NERV's own update began, moved a step or ended.
+ * F-185-T21: `queues` when a `queues` event came: a queue started or ended a job, waits, or waits for something else.
  */
 export function readStream(
   pending: string,
   chunk: string,
-): { pending: string; parts: DashboardPart[]; updater?: true } {
+): { pending: string; parts: DashboardPart[]; updater?: true; queues?: true } {
   let rest = pending + chunk,
     end: number;
   const parts = new Set<DashboardPart>();
-  let updater = false;
+  let updater = false,
+    queues = false;
   while ((end = rest.indexOf('\n\n')) >= 0) {
     const lines = rest.slice(0, end).split('\n');
     if (lines.includes('event: refresh'))
       for (const p of refreshParts(lines.find((l) => l.startsWith('data: '))?.slice(6))) parts.add(p);
     if (lines.includes('event: updater')) updater = true;
+    if (lines.includes('event: queues')) queues = true;
     rest = rest.slice(end + 2);
   }
   if (rest.length > STREAM_BOUND) throw new Error('Dashboard notification exceeds bound.');
-  return { pending: rest, parts: [...parts], ...(updater ? { updater } : {}) };
+  return { pending: rest, parts: [...parts], ...(updater ? { updater } : {}), ...(queues ? { queues } : {}) };
 }

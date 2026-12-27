@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "id": "F-130-T34",
+  "parent": "F-130",
+  "title": "Voice inside Home's chat: speak, confirm, hear the reply",
+  "goal": "Speaking to NERV works from the chat, with the same confirmation as before",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-23 in chat approved the drawing with Speak beside Send and Read replies aloud under it. Speak listens, shows the words for a yes before anything runs, and the reply is a line of the chat; Read replies aloud speaks it and can be stopped",
+    "Hands-free cooking stays (F-083-T08): a spoken cooking-session command runs with no confirmation tap; every other request keeps it; a refused draft cannot be confirmed",
+    "A failed draft, confirm or spoken reply is said in the chat; the separate push-to-talk card is removed with its code",
+    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width",
+    "2026-12-23, implemented on branch feat/f-130-home, in one PR with F-130-T33 (coordinator, 2026-12-23): Speak and Read replies aloud side-by-side with the drawing: docs/design/F-130/home-built-1440.png beside docs/design/F-130/home-1440.png. Tests with a fake microphone: test/home-voice.browser.mjs",
+    "2026-12-23, review of 5223a82b answered: the microphone and the reading aloud stop when the owner leaves Home, Speak becomes Stop while it listens, a microphone that does not start says so, and the page says that the browser may send the voice to its maker",
+    "2026-12-23, the review's small point: words still on their way to be read when the owner leaves the page, stops the microphone or speaks anew are dropped: they never wait there and a cooking command does not run",
+    "2026-12-24, with B-605: the chat names its conversation when the words are drafted too, so only a whole command of the cooking session open there runs with no yes; Speak silences the voice before it listens, nothing is read while it listens, and one press takes one result. A voice of the computer reads the replies; where the browser has none for the language, the page says that the text may go to its maker. After Yes, send the focus is on Speak",
+    "2026-12-26, 2026-12-26: when the voice of an answer fails, in the service or in the browser, the chat says that the answer is there but could not be read aloud (a stopped voice is no failure); tests in test/home-voice.browser.mjs, also for a yes whose request fails",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/home-voice.browser.mjs (fake microphone; en and it, axe, phone width) passes: nothing runs before the yes, cooking needs none, a refused draft has no yes, each failure is said in the chat, a voice that fails too (#2764)."
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "web/src/home-page.ts",
+    "web/src/voice.ts",
+    "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "ui",
+    "accessibility",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2534,
+      "train": 2621,
+      "commit": "21df5af76888ee3b0315e4c7f5856f8798e3cc97"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2625,
+      "train": 2626,
+      "commit": "da5212b07a7e680508c031b13be6240553757d61"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2764,
+      "train": 2772,
+      "commit": "5401a18892b263e19e3521c0a5b071df59892e80"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2534,
+      "note": "recorded"
+    },
+    {
+      "pr": 2625,
+      "note": "recorded"
+    },
+    {
+      "pr": 2764,
+      "note": "implemented"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-266-T10",
+      "kind": "overlaps",
+      "why": "F-266-T10 moves Home's actions to the shared way of showing progress and failure; this step moves voice into the chat and says its failures there"
+    }
+  ]
+}

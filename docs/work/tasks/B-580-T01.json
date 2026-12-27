@@ -4,9 +4,10 @@
   "parent": "B-580",
   "title": "Add the startup test group to .harness.json",
   "goal": "A change to what the nervous process opens at start runs the start-up tables test, and no change gets fewer checks than before",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite"
+    "test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite",
+    "2026-12-23, closed (closing sweep): #2504 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -23,6 +24,13 @@
       "pr": 2504,
       "train": 2507,
       "commit": "3a92d6268787af9e7e34d83432d6ad3830f1fc51"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
     }
   ],
   "validation": [
@@ -33,16 +41,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2504,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

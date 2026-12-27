@@ -278,8 +278,13 @@ const FACE: Record<Orientation['id'], { it: string; en: string }> = {
 
 const cm2 = (mm2: number) => Math.round(mm2 / 10) / 10;
 
-/** Measure a part file for the A1 and choose its orientation; `language` is the owner's. */
-export function checkPrintability(content: Buffer, extension: string, language: 'it' | 'en'): PrintabilityReport {
+/** Measure a part file for the A1 and choose its orientation, unless the owner chose it (`face`); `language` is the owner's. */
+export function checkPrintability(
+  content: Buffer,
+  extension: string,
+  language: 'it' | 'en',
+  face?: Orientation['id'],
+): PrintabilityReport {
   const it = language === 'it';
   let triangles: Triangle[] | undefined;
   try {
@@ -308,11 +313,13 @@ export function checkPrintability(content: Buffer, extension: string, language: 
   }
   const measures = ORIENTATIONS.map((o) => measure(triangles, o));
   const standing = measures.filter((m) => m.contactMm2 >= MIN_CONTACT_MM2);
-  const best = [...(standing.length ? standing : measures)].sort(
-    (a, b) => a.overhangMm2 - b.overhangMm2 || b.contactMm2 - a.contactMm2,
-  )[0]!;
+  const best =
+    measures.find((m) => m.orientation.id === face) ??
+    [...(standing.length ? standing : measures)].sort(
+      (a, b) => a.overhangMm2 - b.overhangMm2 || b.contactMm2 - a.contactMm2,
+    )[0]!;
   const wall = thinnestWall(triangles);
-  const face = FACE[best.orientation.id][language];
+  const way = FACE[best.orientation.id][language];
   if (wall !== undefined && wall < NOZZLE_MM) {
     return {
       ok: false,
@@ -333,8 +340,18 @@ export function checkPrintability(content: Buffer, extension: string, language: 
         : `Not sliced: in no orientation does it touch the plate over ${MIN_CONTACT_MM2} mm² (at most ${Math.max(...measures.map((m) => m.contactMm2))} mm²), so the first layer comes loose. Add a flat base.`,
     };
   }
+  if (best.contactMm2 < MIN_CONTACT_MM2) {
+    return {
+      ok: false,
+      best,
+      ...(wall !== undefined ? { thinnestWallMm: wall } : {}),
+      text: it
+        ? `Non lo affetto: ${way} tocca il piatto per soli ${best.contactMm2} mm² (ne servono ${MIN_CONTACT_MM2}), quindi il primo strato si stacca. Scegli un altro verso.`
+        : `Not sliced: ${way} it touches the plate over only ${best.contactMm2} mm² (it needs ${MIN_CONTACT_MM2}), so the first layer comes loose. Choose another way up.`,
+    };
+  }
   const found: string[] = [];
-  found.push(it ? `Lo stampo ${face}` : `Printing it ${face}`);
+  found.push(it ? `Lo stampo ${way}` : `Printing it ${way}`);
   found.push(
     best.overhangMm2 > 0
       ? it

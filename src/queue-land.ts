@@ -1,6 +1,6 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
- * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --no-join), and the failing ones are
+ * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (in one run, --no-join), and the failing ones are
  * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
@@ -17,6 +17,7 @@ import { redactOutput } from './coding-job-output.ts';
 import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
+import type { ReviewClass } from './review-class.ts';
 
 export interface LandGreenResult {
   /** The PRs this call asked the lander to land. */
@@ -74,6 +75,12 @@ const REASON = 200;
 /** How much of a verdict is read for its first finding: a comment may have 65,536 characters, on the service's thread. */
 const READ = 4000;
 
+/** The newest verdict by the repository's own account in a PR row of gh's list; undefined when the comments were cut. */
+function listVerdict(row: Record<string, unknown>) {
+  const all = Array.isArray(row.comments) ? row.comments : [];
+  return all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : undefined;
+}
+
 /**
  * F-241-T08: a PR row of gh's list (PR_VIEW_FIELDS and `comments`) that was sent back: the newest verdict by the
  * repository's own account says CHANGES on its current head, or GitHub's review decision asks for changes with no such
@@ -83,11 +90,29 @@ const READ = 4000;
  */
 export function prSentBack(row: Record<string, unknown>): { reason: string | null } | null {
   if (String(row.state).toUpperCase() !== 'OPEN') return null;
-  const all = Array.isArray(row.comments) ? row.comments : [];
-  const review = all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : null;
+  const review = listVerdict(row) ?? null;
   const verdict = review && review.head === row.headRefOid ? review : null;
   if (verdict?.verdict === 'CHANGES') return { reason: firstFinding(verdict.body) };
   return row.reviewDecision === 'CHANGES_REQUESTED' && !verdict ? { reason: null } : null;
+}
+
+/**
+ * F-241-T03: where an open PR of the same list stands with its review: approved on its current head, `outdated` when the
+ * head moved after the newest verdict, `needed` when GitHub or the class NERV stored for it asks for one. Undefined when
+ * it was sent back (`prSentBack`), needs none, or nothing says. That a review is running nobody writes down, so it is
+ * never said.
+ */
+export function prReviewed(
+  row: Record<string, unknown>,
+  kind?: ReviewClass,
+): 'needed' | 'approved' | 'outdated' | undefined {
+  if (String(row.state).toUpperCase() !== 'OPEN' || prSentBack(row)) return undefined;
+  const review = listVerdict(row);
+  // Without all the comments an approval may be missing.
+  if (review === undefined) return undefined;
+  if (review?.head) return review.head === row.headRefOid ? 'approved' : 'outdated';
+  if (row.reviewDecision === 'APPROVED') return 'approved';
+  return row.reviewDecision === 'REVIEW_REQUIRED' || (kind && kind !== 'none') ? 'needed' : undefined;
 }
 
 /**
@@ -145,8 +170,8 @@ export function partitionPrs(
   repo: string,
   list: unknown,
   viewer: string | null = null,
-): { green: { pr: number; head: string }[]; failing: { pr: number; why: string }[] } {
-  const green: { pr: number; head: string }[] = [];
+): { green: { pr: number; head: string; base: string }[]; failing: { pr: number; why: string }[] } {
+  const green: { pr: number; head: string; base: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
   for (const raw of Array.isArray(list) ? (list as Record<string, unknown>[]) : []) {
     const number = raw?.number;
@@ -161,10 +186,10 @@ export function partitionPrs(
     const review = latestVerdict(raw.comments, viewer);
     if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
     else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
-    else if (state.status === 'green' && review?.verdict === 'CHANGES')
+    else if (state.status === 'green' && (review?.verdict === 'CHANGES' || raw.reviewDecision === 'CHANGES_REQUESTED'))
       failing.push({ pr: number, why: 'changes requested' });
     else if (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head)
-      green.push({ pr: number, head: state.head });
+      green.push({ pr: number, head: state.head, base: state.base });
   }
   return { green, failing };
 }
@@ -246,9 +271,11 @@ export interface LanderLike {
     exit_code?: number | null;
     reason?: string | null;
   }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue'): unknown;
+  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue' | 'auto'): unknown;
   /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
   openPrs?(repo: string, open: readonly number[]): void;
+  /** F-191-T23: tells the owner, once per head, that automatic landing does not ask for this PR again. */
+  gaveUp?(target: { repo: string; pr: number; head: string }, tries: number | null, code: number | null): void;
 }
 
 /**
@@ -263,11 +290,31 @@ function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: 
   return `did not land: ${exitWords(last.exit_code ?? null)}; NERV does not try it again until its head changes`;
 }
 
+/** F-191-T11: automatic landing tries a head this many times; the owner can always press Land. */
+const AUTO_TRIES = 3;
+
 /**
- * Starts the repository's lander for its green PRs, each requested alone. Review of #2023 (security): a train of one
- * joins every other green, non-draft PR of its base, with no verdict or fork check (tools/merge-when-green.mjs,
- * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which lands only the PR named
- * and joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
+ * Why automatic landing does not ask for this head again: AUTO_TRIES runs did not land it. F-191-T22: a run over its time
+ * limit and one that could not start count; a wait for another lander (exit 10) and a PR kept out before a run (no code)
+ * do not.
+ */
+function triedOut(
+  rows: ReturnType<LanderLike['rows']>,
+  repo: string,
+  pr: { pr: number; head: string },
+): { tries: number; code: number | null } | null {
+  const failed = rows.filter(
+    (r) => r.repo === repo && r.pr === pr.pr && r.head === pr.head && !!r.exit_code && r.exit_code !== 10,
+  );
+  return failed.length < AUTO_TRIES ? null : { tries: failed.length, code: failed.at(-1)!.exit_code ?? null };
+}
+
+/**
+ * Starts the repository's lander for its green PRs, each requested as 'one' by the queue. Review of #2023 (security): a
+ * train of one joins every other green, non-draft PR of its base, with no verdict or fork check
+ * (tools/merge-when-green.mjs, F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which
+ * lands only the PRs named and joins nothing. B-562: the lander runs the queue's waiting PRs of a repository as one run
+ * (src/lander.ts), with one --expect head for each. A repository whose lander still has waiting or running
  * rows gets nothing: the PRs it holds are its own, and a second request would be a second lander.
  */
 export async function landGreenPrs(
@@ -284,6 +331,8 @@ export async function landGreenPrs(
     flakes?: readonly { record: string; check: string }[];
     aggregates?: readonly string[];
     rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
+    /** F-191-T11: automatic landing asks only for the PRs whose push, at this head and base, the owner approved. */
+    only?(target: { pr: number; head: string; base: string }): boolean;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
@@ -310,13 +359,24 @@ export async function landGreenPrs(
   if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
-    const why = sentBack(deps.lander.rows(), repo, g);
-    if (why) {
-      failing.push({ pr: g.pr, why });
+    if (deps.only && !deps.only(g)) continue;
+    const rows = deps.lander.rows();
+    const back = sentBack(rows, repo, g);
+    const out = deps.only && !back ? triedOut(rows, repo, g) : null;
+    if (back || out) {
+      if (deps.only) {
+        const last = rows.filter((r) => r.repo === repo && r.pr === g.pr).at(-1);
+        deps.lander.gaveUp?.(
+          { repo, pr: g.pr, head: g.head },
+          out?.tries ?? null,
+          out?.code ?? last?.exit_code ?? null,
+        );
+      }
+      failing.push({ pr: g.pr, why: back ?? `did not land in ${out!.tries} tries: ${exitWords(out!.code)}` });
       continue;
     }
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', 'queue');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', deps.only ? 'auto' : 'queue');
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
@@ -355,7 +415,7 @@ export async function ghViewer(): Promise<string | null> {
 /** gh's PR list returns a PR's first 100 comments only (`comments(first: 100)`). */
 const LIST_COMMENTS = 100;
 const LAST_COMMENTS = `query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewDecision
     comments(last: ${LIST_COMMENTS}) { nodes { author { login } authorAssociation body } } } } }`;
 
 /**
@@ -429,9 +489,15 @@ export async function readPrVerdict(
     ],
     ghOptions(),
   );
-  const nodes = (JSON.parse(stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } })
-    .data?.repository?.pullRequest?.comments?.nodes;
+  const pull = (
+    JSON.parse(stdout) as {
+      data?: { repository?: { pullRequest?: { reviewDecision?: unknown; comments?: { nodes?: unknown } } } };
+    }
+  ).data?.repository?.pullRequest;
+  const nodes = pull?.comments?.nodes;
   if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
+  // F-191-T24: GitHub's own review counts too, as in partitionPrs
+  if (pull?.reviewDecision === 'CHANGES_REQUESTED') return { verdict: 'CHANGES', head: null };
   const found = latestVerdict(nodes, await ghViewer());
   return found && { verdict: found.verdict, head: found.head };
 }

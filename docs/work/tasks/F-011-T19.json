@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-011-T19",
+  "parent": "F-011",
+  "title": "Owner: try the queues on a real desk panel with a real NERV",
+  "goal": "The desk panel shows and orders the queues of the owner's own NERV",
+  "status": "planned",
+  "acceptance": [
+    "After #2892 is in the running NERV and the desk panel has the program that sends the order's number (nerv-mosaico): until then its orders are refused with 400",
+    "Owner, at the desk panel paired with --queues and --resume: the queues are shown as on the Coding page; Pause, Stop and Resume of one queue each work once, and Resume leaves its line in the inbox; a panel paired without them shows no such buttons; a change made on the Mac meanwhile is told, not overwritten. Reply ok, or what you see",
+    "An agent first writes the page with the exact steps and expected results, and links it as this step's ownerLink; a failure opens a B- record"
+  ],
+  "dependsOn": [
+    "F-011-T17"
+  ],
+  "resources": [
+    "docs/work/records/F-011.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-27: about 15 minutes at the panel. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2894,
+      "note": "recorded"
+    },
+    {
+      "pr": 2905,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ],
+  "ownerLink": "docs/acceptance/f011-t19-panel-queues.md"
+}

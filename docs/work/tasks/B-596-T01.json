@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "B-596-T01",
+  "parent": "B-596",
+  "title": "Each test file's process has one temporary folder, removed when it exits",
+  "goal": "Each test file's process has one temporary folder, removed when it exits",
+  "status": "closed",
+  "acceptance": [
+    "`test/temp-folder.test.ts`: a folder a test file forgets is gone when the file has ended. After `npm test` the temporary folder holds no new folder of ours.",
+    "2026-12-23: test failing first. `test/fixtures/temp-folder.ts` is preloaded with the exit guard (npm test, Windows, coverage, selected tests) and with the browser helper. Not covered: a file started as `node --test test/<file>` without the preload, and a file that is killed, which leaves its one folder",
+    "2026-12-26, verified on main by a reader who did not build it, closed: test/fixtures/temp-folder.ts through exit-guard.ts (package.json test scripts), browser.mjs, evaluate.mjs; test/temp-folder.test.ts passes. 17 files run here with npm test's preloads left 0 folders in a fresh TMPDIR; the whole suite was not run."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/temp-folder.ts",
+    "test/fixtures/exit-guard.ts",
+    "test/fixtures/browser.mjs",
+    "test/fixtures/leaves-folder.probe.ts",
+    "test/temp-folder.test.ts",
+    "tools/evaluate.mjs",
+    "docs/work/records/B-596.json",
+    "docs/work/records/B-596.md",
+    "docs/work/tasks/B-596-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2537,
+      "train": 2558,
+      "commit": "bf6bb8451cd14c56fd386369e213bbe2578814d0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2537,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

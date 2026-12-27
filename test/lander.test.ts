@@ -14,7 +14,8 @@ import { githubCardText } from '../src/needs-view.ts';
 
 const A = 'a'.repeat(40),
   B = 'b'.repeat(40),
-  D = 'd'.repeat(40);
+  D = 'd'.repeat(40),
+  F = 'f'.repeat(40);
 const LOG = 'https://github.com/voidbrain/alpha/actions/runs/5/job/6';
 const pr = (n: number, head: string, branch: string, extra: Record<string, unknown>) => ({
   number: n,
@@ -38,6 +39,7 @@ const FIXTURE = {
   }),
   '12': pr(12, B, 'feat/twelve', { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }),
   '13': pr(13, D, 'feat/thirteen', {}),
+  '14': pr(14, F, 'feat/fourteen', {}),
 };
 
 // The fake gh keeps the PRs in state.json; `pr merge` marks one merged; anything unknown fails loudly.
@@ -88,7 +90,7 @@ const setup = (prs: string[], tool?: string, more: Partial<ConstructorParameters
   });
   return { db, lander, notices };
 };
-const heads: Record<string, string> = { '11': A, '12': B, '13': D };
+const heads: Record<string, string> = { '11': A, '12': B, '13': D, '14': F };
 const skip = process.platform === 'win32' ? 'the fake gh is a node script; spawn cannot run it on Windows' : false;
 
 describe('every lander exit reaches someone (join with the real merge-when-green)', () => {
@@ -413,6 +415,121 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
   });
 });
 
+// B-562: the PRs the queue asks for together are one run of the tool. Only the owner's own request is one PR alone.
+describe('B-562: the approved PRs the queue asks for land in one run', () => {
+  const logTool = (log: string) => {
+    const file = join(dir, 'stub-runs.mjs');
+    writeFileSync(
+      file,
+      `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
+    );
+    return file;
+  };
+  const runs = (log: string) =>
+    existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as string[])
+      : [];
+
+  it('two PRs asked for by the queue start the tool once: --no-join, both numbers, an --expect for each', async () => {
+    const log = join(dir, 'runs-queue');
+    rmSync(log, { force: true });
+    const { lander } = setup(['13', '14'], logTool(log));
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one', 'queue');
+    lander.request({ repo: 'alpha', pr: 14, head: F }, 'one', 'queue');
+    await lander.settled('alpha');
+    await lander.settled('alpha');
+    assert.deepEqual(runs(log), [
+      ['--no-join', '13', '14', '--expect', `13=${D}`, '--expect', `14=${F}`, '--every', '1'],
+    ]);
+  });
+
+  it("the owner's own request for one PR lands only that one, each on its own run", async () => {
+    const log = join(dir, 'runs-owner');
+    rmSync(log, { force: true });
+    const { lander } = setup(['13', '14'], logTool(log));
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    lander.request({ repo: 'alpha', pr: 14, head: F }, 'one');
+    await lander.settled('alpha');
+    await lander.settled('alpha');
+    assert.deepEqual(runs(log), [
+      ['--no-join', '13', '--expect', `13=${D}`, '--every', '1'],
+      ['--no-join', '14', '--expect', `14=${F}`, '--every', '1'],
+    ]);
+  });
+
+  const changed: [string, { verdict: 'APPROVE' | 'CHANGES'; head: string | null }][] = [
+    ['a verdict that now asks for changes', { verdict: 'CHANGES', head: D }],
+    ['an approval that names another head', { verdict: 'APPROVE', head: A }],
+  ];
+  for (const [what, now] of changed)
+    it(`${what} leaves that PR out of the run, and the other goes on`, async () => {
+      const log = join(dir, 'runs-changed');
+      rmSync(log, { force: true });
+      const { lander } = setup(['13', '14'], logTool(log), {
+        readVerdict: async (_repo, n) => (n === 13 ? now : { verdict: 'APPROVE', head: F }),
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one', 'queue');
+      lander.request({ repo: 'alpha', pr: 14, head: F }, 'one', 'queue');
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      assert.deepEqual(runs(log), [['--no-join', '14', '--expect', `14=${F}`, '--every', '1']]);
+      assert.equal(lander.rows().find((r) => r.pr === 13)!.state, 'not-ready');
+    });
+
+  // Review of #2758: a row may wait for hours behind another lander; what was true when it was asked for is read again.
+  for (const [what, autoRefusal, state] of [
+    ['automatic landing is off', async () => 'automatic landing is off', 'not-ready'],
+    [
+      'it cannot be read',
+      async () => {
+        throw new Error('invented');
+      },
+      'not-ready',
+    ],
+    ['nothing answers it', undefined, 'not-ready'],
+  ] as [string, (() => Promise<string | null>) | undefined, string][])
+    it(`F-191-T11 a PR asked for by itself does not land when ${what}; the owner's request does not ask it`, async () => {
+      const log = join(dir, 'runs-auto');
+      rmSync(log, { force: true });
+      const { lander } = setup(['13', '14'], logTool(log), {
+        readVerdict: async (_repo, n) => ({ verdict: 'APPROVE', head: n === 13 ? D : F }),
+        ...(autoRefusal ? { autoRefusal } : {}),
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one', 'auto');
+      lander.request({ repo: 'alpha', pr: 14, head: F }, 'one', 'owner');
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      assert.deepEqual(runs(log), [['--no-join', '14', '--expect', `14=${F}`, '--every', '1']]);
+      assert.equal(lander.rows().find((r) => r.pr === 13)!.state, state);
+    });
+
+  it('a failed PR is named, and the others of the run land', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['11', '13', '14']);
+    for (const n of ['11', '13', '14'])
+      lander.request({ repo: 'alpha', pr: Number(n), head: heads[n]! }, 'one', 'queue');
+    await lander.settled('alpha');
+    assert.deepEqual(
+      lander.rows().map((r) => [r.pr, r.state]),
+      [
+        [11, 'failed'],
+        [13, 'merged'],
+        [14, 'merged'],
+      ],
+    );
+    assert.ok(
+      notices.includes(`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`),
+      notices.join('\n'),
+    );
+    assert.ok(
+      notices.some((n) => n.startsWith('Lander for alpha landed #13, #14; not landed: #11')),
+      notices.join('\n'),
+    );
+  });
+});
+
 describe('words', () => {
   it('names the exits, the owning job and the run', () => {
     assert.equal(exitWords(10), 'another lander holds this repository');
@@ -424,6 +541,44 @@ describe('words', () => {
       'Landing alpha#4 (no coding job owns it) did not land: conflicts with its base.',
     );
     assert.equal(runNotice('alpha', 0, [4, 5], []), 'Lander for alpha landed #4, #5 (exit 0: every PR landed).');
+  });
+});
+
+describe('F-191-T12: a PR not landed proposes its coding job follow-up card', () => {
+  it(
+    'a failed check of a coding job PR proposes the card with a fixed prompt; a PR no job owns proposes none',
+    { skip, timeout: 60_000 },
+    async () => {
+      const proposed: { job: string; prompt: string }[] = [];
+      const { lander, notices } = setup(['11', '12', '13'], undefined, {
+        proposeFollowup: (job: string, prompt: string) => {
+          proposed.push({ job, prompt });
+          return true;
+        },
+      });
+      for (const n of ['11', '12', '13']) lander.request({ repo: 'alpha', pr: Number(n), head: heads[n]! }, 'train');
+      await lander.settled('alpha');
+      assert.equal(proposed.length, 1, JSON.stringify(proposed));
+      assert.equal(proposed[0]!.job, 'job-1');
+      assert.equal(
+        proposed[0]!.prompt,
+        `Pull request alpha#11 did not land: check failed: lint (${LOG}). ` +
+          'Fix the failed check or rerun it (its log link is in the reason), and for a conflict merge the base into the ' +
+          "branch: never rebase or force-push, keep both sides' changes, run the checks.",
+      );
+      assert.ok(
+        notices.some((n) => n.startsWith('Landing alpha#11 (coding job job-1)') && /follow-up card/.test(n)),
+        notices.join('\n'),
+      );
+      assert.ok(!notices.some((n) => n.startsWith('Landing alpha#12') && /follow-up card/.test(n)));
+    },
+  );
+
+  it('a card that cannot be proposed leaves the notice as it was', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['11'], undefined, { proposeFollowup: () => false });
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
+    await lander.settled('alpha');
+    assert.deepEqual(notices, [`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`]);
   });
 });
 

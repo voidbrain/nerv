@@ -124,7 +124,7 @@
       // The newest sorties, plus older pages the owner loaded and every match of the current search, newest first.
       const byId = new Map(); for (const x of [...latest20, ...older, ...matches]) if (!byId.has(x.id)) byId.set(x.id, x);
       const list = [...byId.values()].sort((a, b) => b.created.localeCompare(a.created)); shown = list;
-      applyBases(kajiBases, healthOf(doctor)); void loadModels(); void loadTools(); void loadSkills();
+      applyBases(kajiBases, healthOf(doctor)); useBaseAccent((kajiBases.find(b => b.self) || {}).accent); void loadModels(); void loadTools(); void loadSkills();
       state.pilots = pilots && Array.isArray(pilots.pilots) ? pilots.pilots : null;
       state.lilith = Object.assign(state.lilith || { history:{} }, { facts, episodes });
       // Reminders delivered (briefs live in the inbox too since F-028, and are shown on their own in Debrief).
@@ -512,19 +512,29 @@
   document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#models-form")) modelsDraft = true; });
   document.addEventListener("click", e => { const t = e.target.closest("#m-cloud"); if (!t) return; e.preventDefault(); applyModels({ cloud:{ enabled:t.dataset.on === "true" } }, t.dataset.on === "true" ? "Cloud route on" : "Cloud route off"); });
   // Real actions instead of simulated ones.
+  // B-599: the card buttons wait for the list read after the decision, at most five seconds.
+  async function drawn() {
+    const pause = ms => new Promise(done => setTimeout(done, ms));
+    let late = false;
+    const read = (async () => { while (polling && !late) await pause(50); if (!late) await poll(); })();
+    await Promise.race([read, pause(5000)]); late = true;
+    deciding -= 1;
+  }
   window.decide = async function (apId, decision) {
     const payload = decision === "use-fix" ? { decision: "approve", useSuggestedFix: true } : { decision };
     const effective = decision === "use-fix" ? "approve" : decision;
+    deciding += 1;
     try { const r = await api("approvals/" + apId, { method:"POST", body:JSON.stringify(payload) }); log("Owner " + effective + " · " + r.decision + (r.failure ? " · It failed: " + r.failure.en.reason + " " + r.failure.en.next : r.error ? " · " + r.error : ""), effective === "approve" && !r.error ? "ok" : "danger", null, "you"); }
     catch (e) { log("Decision failed: " + e.message, "danger"); }
-    poll();
+    await drawn();
   };
   window.decideMany = async function (ids, decision) {
+    deciding += 1;
     try {
       const results = await Promise.all(ids.map(id => api("approvals/" + id, { method:"POST", body:JSON.stringify({ decision }) })));
       log("Owner " + decision + " · " + results.length + " facts", decision === "approve" ? "ok" : "danger", null, "you");
     } catch (e) { log("Decision failed: " + e.message, "danger"); }
-    poll();
+    await drawn();
   };
   // B-175: the dashboard chat's conversation. "New conversation" starts a clean one: Misato no longer sees the earlier
   // messages, nor a tool result that made the old one untrusted. Kept for this tab, so a reload stays in it.

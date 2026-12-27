@@ -10,6 +10,8 @@ export const PILOT_TABS: readonly PilotTab[] = ['prototype', 'test', 'production
 export interface PilotRow {
   id: string;
   name: string;
+  /** '' while it has none. */
+  secondName: string;
   /** Domain, model, and "pinned" when the owner pinned it. */
   line: string;
   badge: string;
@@ -43,6 +45,11 @@ const WORDS = {
     genericBadge: 'GENERIC',
     genericLine: (model: string) => `anything no specialist covers · ${model || 'off'}`,
     pinned: 'pinned',
+    editNames: 'Edit names',
+    callName: 'Call name',
+    secondName: 'Second name',
+    apply: 'Apply',
+    close: 'Close',
     thinking: 'THINKING',
     noneHere: 'No pilot at this stage.',
     none: 'No specialists yet. Add one: nerv pilots add ID --name … --domain … --keywords … --model …',
@@ -73,6 +80,11 @@ const WORDS = {
     genericBadge: 'GENERICO',
     genericLine: (model: string) => `tutto ciò che nessuno specialista copre · ${model || 'spento'}`,
     pinned: 'fissato',
+    editNames: 'Modifica i nomi',
+    callName: 'Nome di chiamata',
+    secondName: 'Secondo nome',
+    apply: 'Applica',
+    close: 'Chiudi',
     thinking: 'PENSA',
     noneHere: 'Nessun pilota in questa fase.',
     none: 'Nessuno specialista per ora. Aggiungine uno: nerv pilots add ID --name … --domain … --keywords … --model …',
@@ -129,6 +141,7 @@ export function pilotsView(pilotsBody: unknown, thinkingBody: unknown, language:
     rows[tab].push({
       id: str(p.id),
       name: str(p.name),
+      secondName: str(p.secondName),
       line: [str(p.domain), str(p.model), p.pinned ? w.pinned : ''].filter(Boolean).join(' · '),
       badge: w.badges[tab],
       thinking: thinkingFor(thinking, str(p.name), roster),
@@ -142,36 +155,64 @@ export function pilotsView(pilotsBody: unknown, thinkingBody: unknown, language:
   };
 }
 
+/** What changed in a pilot's names, as PATCH /api/pilots/<id> takes it; null when nothing did or a name does not fit. */
+export function namePatch(pilot: PilotRow, name: string, secondName: string): Record<string, string> | null {
+  const next = { name: name.trim(), secondName: secondName.trim() };
+  if (!next.name || next.name.length > 40 || next.secondName.length > 40) return null;
+  const patch: Record<string, string> = {};
+  if (next.name !== pilot.name) patch.name = next.name;
+  if (next.secondName !== pilot.secondName) patch.secondName = next.secondName;
+  return Object.keys(patch).length ? patch : null;
+}
+
 /** "12 s", or "3 min 4 s", from the start to now. */
 export function elapsed(startedAt: string, now: number): string {
   const s = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) || 0;
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
+const thinkingEntries = (body: unknown) =>
+  list((body as Entry | null)?.thinking).filter((e) => typeof e.id === 'string' && typeof e.startedAt === 'string');
+
+/** The role and model of one thinking entry: "Planner (model)", "Pilot Ada (model)". */
+function thinkingRole(e: Entry, language: PilotsLanguage, eva: boolean): string {
+  const r = WORDS[language].roles;
+  const pilot = str(e.pilot);
+  const role =
+    e.role === 'consultant'
+      ? pilot === 'Generic pilot'
+        ? r.consultant
+        : r.pilot(pilot)
+      : e.role === 'planner'
+        ? r.planner(pilot, eva)
+        : e.role === 'casper'
+          ? r.casper(eva)
+          : r.direct(eva);
+  return `${role}${e.model ? ` (${str(e.model)})` : ''}`;
+}
+
 /** Who is thinking now, one line each: the pilot, the role and model, the sortie code. */
 export function thinkingRows(body: unknown, language: PilotsLanguage, eva: boolean): ThinkingRow[] {
-  const r = WORDS[language].roles;
-  return list((body as Entry | null)?.thinking)
-    .filter((e) => typeof e.id === 'string' && typeof e.startedAt === 'string')
-    .map((e) => {
-      const pilot = str(e.pilot);
-      const role =
-        e.role === 'consultant'
-          ? pilot === 'Generic pilot'
-            ? r.consultant
-            : r.pilot(pilot)
-          : e.role === 'planner'
-            ? r.planner(pilot, eva)
-            : e.role === 'casper'
-              ? r.casper(eva)
-              : r.direct(eva);
-      const sortie = str(e.sortieId) ? ` · S-${str(e.sortieId).slice(0, 4).toUpperCase()}` : '';
-      return {
-        id: str(e.id),
-        text: `${e.role === 'consultant' ? `${pilot} · ` : ''}${role}${e.model ? ` (${str(e.model)})` : ''}${sortie}`,
-        startedAt: str(e.startedAt),
-      };
-    });
+  return thinkingEntries(body).map((e) => {
+    const sortie = str(e.sortieId) ? ` · S-${str(e.sortieId).slice(0, 4).toUpperCase()}` : '';
+    return {
+      id: str(e.id),
+      text: `${e.role === 'consultant' ? `${str(e.pilot)} · ` : ''}${thinkingRole(e, language, eva)}${sortie}`,
+      startedAt: str(e.startedAt),
+    };
+  });
+}
+
+/** F-130-T42: who is thinking for each sortie (its full id), for its row in Sorties. */
+export function thinkingBySortie(body: unknown, language: PilotsLanguage, eva: boolean): Map<string, ThinkingRow[]> {
+  const rows = new Map<string, ThinkingRow[]>();
+  for (const e of thinkingEntries(body)) {
+    const sortie = str(e.sortieId);
+    if (!sortie) continue;
+    const row = { id: str(e.id), text: thinkingRole(e, language, eva), startedAt: str(e.startedAt) };
+    rows.set(sortie, [...(rows.get(sortie) ?? []), row]);
+  }
+  return rows;
 }
 
 /** GET /api/tools as the granted MCP tools, the suspended ones, and NERV's own. */

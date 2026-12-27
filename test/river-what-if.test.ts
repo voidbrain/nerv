@@ -2,7 +2,7 @@
 // what-if's (docs/design/river-v2.md, second pass, row 14). Invented ids and times only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whatIfMoves, type WhatIfSide } from '../src/river-what-if.ts';
+import { slotMoves, whatIfMoves, type WhatIfSide } from '../src/river-what-if.ts';
 
 const H = 3_600_000;
 const T0 = Date.parse('2026-12-14T12:00:00Z');
@@ -65,4 +65,32 @@ test('F-181-T21: a batch with no forecast start, or whose steps no plan batch he
     milestones: [],
   };
   assert.deepEqual(whatIfMoves(plan, whatIf), []);
+});
+
+test('B-505-T03: a milestone with no known day, before or with the what-if, moves nowhere', () => {
+  const side = (at: number | null) => ({ batches: [], steps: [], milestones: [{ id: 'area alpha:core', at }] });
+  const day = Date.parse('2030-01-07T09:00:00Z');
+  assert.deepEqual(whatIfMoves(side(null), side(day)), []);
+  assert.deepEqual(whatIfMoves(side(day), side(null)), []);
+});
+
+test('F-181-T21: a step in a session or night on another day names its old day, one in no slot before is new', () => {
+  const night = (day: string, items: string[]) => ({ day, items });
+  const planned = {
+    sessions: [night('2026-12-14', ['a1', 'a2']), night('2026-12-15', ['a3'])],
+    nights: [night('2026-12-14', ['n1'])],
+  };
+  const whatIf = {
+    sessions: [night('2026-12-14', ['a1', 'a3', 'a4'])],
+    nights: [night('2026-12-15', ['n1'])],
+  };
+  assert.deepEqual(
+    [...slotMoves(planned, whatIf)],
+    [
+      ['a3', '2026-12-15'],
+      ['a4', null],
+      ['n1', '2026-12-14'],
+    ],
+  );
+  assert.deepEqual([...slotMoves(planned, planned)], []);
 });

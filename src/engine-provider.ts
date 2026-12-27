@@ -1,5 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { tokenCount, type UsageObservation } from './model-usage.ts';
+import {
+  cloudMessageObservation,
+  estimatedCloudObservation,
+  isEstimatedCloudError,
+  tokenCount,
+  type UsageObservation,
+} from './model-usage.ts';
 import {
   MAX_REPLY_BYTES,
   ModelError,
@@ -59,7 +65,7 @@ export interface EngineProbeOptions {
 
 export interface EngineCompleteOptions {
   timeoutMs: number;
-  /** F-193-T13: the caller gives the call up: the connection is dropped. */
+  /** F-193-T13, F-216-T13: the caller gives the call up: the connection is dropped, so a local model stops writing. */
   signal?: AbortSignal;
   fetch?: typeof fetch;
   apiKey?: string;
@@ -212,6 +218,7 @@ export async function completeOpenAICompatible(
 
   const limit = new AbortController();
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
+  options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
   const cutOff = () =>
     new ModelError(
@@ -223,7 +230,7 @@ export async function completeOpenAICompatible(
   try {
     let response: Response;
     try {
-      const post = (structured: boolean) =>
+      const post = (extras: boolean) =>
         (options.fetch ?? fetch)(endpoint.baseUrl.replace(/\/$/, '') + '/chat/completions', {
           method: 'POST',
           headers,
@@ -236,16 +243,17 @@ export async function completeOpenAICompatible(
             // F-144: how long Ollama keeps the model loaded after this call (its /v1 endpoint honours it).
             ...(endpoint.keepAlive !== undefined ? { keep_alive: endpoint.keepAlive } : {}),
             // B-136: structured outputs, so a local model cannot answer in prose or wrap two objects.
-            ...(structured && ask.schema
+            ...(extras && ask.schema
               ? { response_format: { type: 'json_schema', json_schema: { ...ask.schema, strict: true } } }
               : {}),
+            ...(extras && ask.think === false ? { reasoning_effort: 'none' } : {}),
           }),
           signal: options.signal ? AbortSignal.any([limit.signal, options.signal]) : limit.signal,
           redirect: 'error',
         });
       response = await post(true);
-      // A server without structured outputs refuses the field: ask once more without it (the reply is parsed strictly).
-      if (ask.schema && (response.status === 400 || response.status === 422)) {
+      // A server that does not know these fields refuses them: ask once more without (a plan is parsed strictly).
+      if ((ask.schema || ask.think === false) && (response.status === 400 || response.status === 422)) {
         await response.body?.cancel().catch(() => undefined);
         response = await post(false);
       }
@@ -322,6 +330,7 @@ export async function completeOllamaNative(
   };
   const limit = new AbortController();
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
+  options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
   const cutOff = () =>
     new ModelError(
@@ -462,6 +471,7 @@ export async function completeAnthropicCompatible(
         ]
       : [{ type: 'text' as const, text: ask.system, cache_control: { type: 'ephemeral' as const } }]
     : undefined;
+  if (options.signal?.aborted) throw new ModelError(`${label} stopped.`);
   let message: Anthropic.Beta.BetaMessage;
   try {
     // Server-side refusal fallback stays with the same provider; the reply names the model that answered.
@@ -479,6 +489,9 @@ export async function completeAnthropicCompatible(
       options.signal ? { signal: options.signal } : undefined,
     );
   } catch (e) {
+    if (isEstimatedCloudError(e, !!options.signal?.aborted, e instanceof SDK.APIConnectionError))
+      options.observe?.(estimatedCloudObservation(ask, endpoint.model, MAX_TOKENS, options.route ?? 'cloud'));
+    if (options.signal?.aborted) throw new ModelError(`${label} stopped.`);
     if (e instanceof SDK.AuthenticationError) throw new ModelError(`${label} rejected the API key.`, true);
     if (e instanceof SDK.RateLimitError) throw new ModelError(`${label} is rate limited; try later.`);
     if (e instanceof SDK.APIConnectionTimeoutError) throw new ModelError(`${label} timed out.`);
@@ -486,17 +499,7 @@ export async function completeAnthropicCompatible(
     if (e instanceof SDK.APIError) throw new ModelError(`${label} failed with HTTP ${e.status ?? 'unknown'}.`);
     throw new ModelError(`${label} failed.`);
   }
-  options.observe?.({
-    route: options.route ?? 'cloud',
-    requestedModel: endpoint.model,
-    returnedModel: message.model.length <= 200 ? message.model : null,
-    inputTokens: tokenCount(message.usage.input_tokens),
-    outputTokens: tokenCount(message.usage.output_tokens),
-    cacheReadTokens: tokenCount(message.usage.cache_read_input_tokens),
-    cacheWriteTokens: tokenCount(message.usage.cache_creation_input_tokens),
-    durationMs: 0,
-    outcome: message.stop_reason === 'refusal' ? 'refused' : 'success',
-  });
+  options.observe?.(cloudMessageObservation(ask, endpoint.model, MAX_TOKENS, options.route ?? 'cloud', message));
   if (message.stop_reason === 'refusal') throw new ModelError(`${label} declined the request.`);
   const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   return {

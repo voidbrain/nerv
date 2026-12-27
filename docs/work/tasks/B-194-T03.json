@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-194-T03",
   "parent": "B-194",
-  "title": "Owner phone check: drag an item in the Order list on the iPhone",
+  "title": "Record from the phone session: dragging in the Order list on the iPhone",
   "goal": "Owner phone check: drag an item in the Order list on the iPhone",
   "status": "planned",
   "acceptance": [
-    "On the iPhone (Home Screen app), dragging an item in the Order list shows the item under the finger and the drop position; keyboard reordering keeps working on the Mac"
+    "On the iPhone (Home Screen app), dragging an item in the Order list shows the item under the finger and the drop position; keyboard reordering keeps working on the Mac",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone session (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-194-T02"
+    "B-194-T02",
+    "F-004-T10"
   ],
   "resources": [
     "AGENTS.md"
@@ -18,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,16 +37,18 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
-  "prs": [],
-  "ownerLink": "docs/acceptance/f195-live-checks.md#b-194",
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

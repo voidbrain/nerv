@@ -6,8 +6,12 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MACOS_NODE_TESTS = [
+  'test/agy-usage.test.ts',
   'test/api-credit-proxy.test.ts',
   'test/apps-job-ports.test.ts',
+  'test/b493-agy-leftovers.test.ts',
+  // B-493-T10: what macOS shows of a program that ties it to a job.
+  'test/b591-process-tree.test.ts',
   'test/desktop-macos-driver.test.ts',
   'test/egress-proxy.test.ts',
   'test/eva-classes-runner.test.ts',
@@ -16,6 +20,18 @@ export const MACOS_NODE_TESTS = [
   'test/eva-jobs.test.ts',
   'test/eva-pool.test.ts',
   'test/eva-runner.test.ts',
+  'test/f232-agy-job-join.test.ts',
+  'test/remote-files.test.ts',
+  'test/ssh-terminal.test.ts',
+  'test/terminal-cli.test.ts',
+  'test/terminal-drop-macos.test.ts',
+  'test/terminal-end.test.ts',
+  'test/terminal-guard.test.ts',
+  'test/terminal-hang-up.test.ts',
+  'test/terminal-host-job.test.ts',
+  'test/terminal-host.test.ts',
+  'test/terminal-stop-paths.test.ts',
+  'test/terminal-unguarded.test.ts',
   'test/update-doctor-slow.test.ts',
   'test/update-foreground-runtime.test.ts',
   'test/update-progress.test.ts',
@@ -89,7 +105,7 @@ if (direct) {
     // The whole stream on a failure: the YAML block under each `not ok` says what failed and where.
     console.error(tap);
     console.error('macos-node-tests: ' + (result.ok ? 'node --test exited ' + run.status : result.why));
-    process.exit(1);
-  }
-  console.log('macos-node-tests: ' + result.why);
+    // Not process.exit: it drops what a pipe has not taken yet, and that is where the failure is.
+    process.exitCode = 1;
+  } else console.log('macos-node-tests: ' + result.why);
 }

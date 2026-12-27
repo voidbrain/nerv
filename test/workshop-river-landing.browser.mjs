@@ -86,7 +86,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               checks: 'passed',
               failed: [],
               landed: true,
-              mergedAt: new Date(Date.now() - 3600_000).toISOString(),
+              // Today, also when the test runs in the first hour of the day.
+              mergedAt: new Date(Math.max(Date.now() - 3600_000, new Date().setHours(0, 0, 0, 0))).toISOString(),
               startedAt: null,
               prs: [7, 8].map((number) => ({ number, title: null, checks: 'passed', merged: true })),
             },

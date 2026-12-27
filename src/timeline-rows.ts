@@ -1,8 +1,9 @@
 /**
  * F-170-T11, F-170-T12: the Timeline's Gantt bars from the forecast. Each bar carries the project icon and the step ID
  * for the left column, the title on the bar, and its queue, start, landing and hours as details; rows go by step, by
- * batch (one row per queue) or by area (the area's name and colour, the Now pins first, closed areas last in the order
- * they closed). Starts and ends are local instants ("2030-01-07T19:00"), so a step starts when its queue frees, an owner
+ * batch (one row per queue) or by area (the area's name and colour, the pins first, the closed areas last in one muted
+ * row, in the order they closed). F-170-T37: rows and bars follow the solution's order, or what starts or closes next by
+ * the same instants the bars are drawn at. Starts and ends are local instants ("2030-01-07T19:00"), so a step starts when its queue frees, an owner
  * session at 19:00 and a night run at 23:00. Plain TypeScript, no I/O.
  */
 import { queueName } from './queue-runs.ts';
@@ -17,6 +18,18 @@ export const TIMELINE_ROWS: readonly TimelineRows[] = ['step', 'queue', 'area'];
 export function readTimelineRows(value: unknown): TimelineRows {
   return TIMELINE_ROWS.includes(value as TimelineRows) ? (value as TimelineRows) : 'area';
 }
+
+/** F-170-T37: the rows' order: the solution's, by first start, or by last landing. */
+export type TimelineOrder = 'solution' | 'starts' | 'closes';
+export const TIMELINE_ORDERS: readonly TimelineOrder[] = ['solution', 'starts', 'closes'];
+
+/** A saved order; the solution's when absent or unknown. */
+export function readTimelineOrder(value: unknown): TimelineOrder {
+  return TIMELINE_ORDERS.includes(value as TimelineOrder) ? (value as TimelineOrder) : 'solution';
+}
+
+/** F-170-T37: the row of the closed areas. */
+export const CLOSED_AREAS = 'closed';
 
 /** One bar, in bx-gantt's item shape. */
 export interface TimelineBar {
@@ -51,6 +64,8 @@ export interface TimelineWords {
   toVerify: string;
   /** "closed". */
   closed: string;
+  /** "Closed": the row of the closed areas. */
+  closedAreas: string;
   /** "critical path", in a bar's details: the bars carry their area's colour, so the path is said in words. */
   critical: string;
 }
@@ -60,6 +75,9 @@ export interface TimelineInput {
   /** The steps shown (their hours, status and area). */
   nodes: readonly WorkGraphNode[];
   rows: TimelineRows;
+  order: TimelineOrder;
+  /** The steps someone works on now: they start before anything else. */
+  running: ReadonlySet<string>;
   /** F-170-T36: each area ID's token, as the cards take it (`areaTokens` over the whole graph). */
   areaTokens: ReadonlyMap<string, string>;
   words: TimelineWords;
@@ -84,10 +102,36 @@ export function localInstant(t: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const PINNED = 'now';
+
+/**
+ * F-170-T37: the bars of `items` with their rows by first start or last landing, and the bars of a row the same way; the
+ * pins stay first, and equal instants keep the order given.
+ */
+function inOrder<T extends { id: string; start: number; endHigh: number }>(
+  items: readonly T[],
+  bar: (item: T) => TimelineBar,
+  order: TimelineOrder,
+  running: ReadonlySet<string>,
+): TimelineBar[] {
+  const list = items.map((i) => ({
+    bar: bar(i),
+    at: order === 'closes' ? i.endHigh : running.has(i.id) ? 0 : i.start,
+  }));
+  if (order === 'solution') return list.map((x) => x.bar);
+  const rows = new Map<string, number>();
+  for (const { bar: b, at } of list) {
+    const was = rows.get(b.group) ?? at;
+    rows.set(b.group, b.group === PINNED ? -1 : order === 'closes' ? Math.max(was, at) : Math.min(was, at));
+  }
+  const place = new Map([...rows].sort((a, b) => a[1] - b[1]).map(([group], i) => [group, i]));
+  return list.sort((a, b) => place.get(a.bar.group)! - place.get(b.bar.group)! || a.at - b.at).map((x) => x.bar);
+}
+
 const hoursText = (h: number | null) => (h === null ? '? h' : `${Math.round(h * 100) / 100} h`);
 
 export function timelineBars(input: TimelineInput): TimelineBar[] {
-  const { forecast: f, nodes, rows, words: w } = input;
+  const { forecast: f, nodes, rows, order, words: w } = input;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   // Rows by area ID: bx-gantt colours a row by its key, and an area ID has one colour in every project (B-213).
   const ref = (n: { area: string }) => n.area;
@@ -122,12 +166,18 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
           ? -1
           : (i.areaRank ?? 1e6)
         : 0;
-  const bars = [...items]
-    .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
-    .map((i): TimelineBar => {
+  const bars = inOrder(
+    [...items].sort((a, b) => rank(a) - rank(b) || a.start - b.start),
+    (i): TimelineBar => {
       const n = byId.get(i.id)!;
       const who =
-        i.lane === 'owner' ? (input.you?.(i.id) ?? w.youShort) : i.queue === -1 ? w.nightShort : queueName(i.queue);
+        i.lane === 'owner'
+          ? (input.you?.(i.id) ?? w.youShort)
+          : i.queue === -1
+            ? w.nightShort
+            : i.held && input.queueLabel
+              ? input.queueLabel(i.queue)
+              : queueName(i.queue);
       const lo = input.when(i.end);
       const hi = input.when(i.endHigh);
       const lands = (i.atLeast ? w.atLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
@@ -144,7 +194,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
                     groupLabel: input.queueLabel?.(i.queue) ?? w.queue.replace('{n}', queueName(i.queue)),
                   }
             : i.pinned
-              ? { group: 'now', groupLabel: w.now }
+              ? { group: PINNED, groupLabel: w.now }
               : { group: ref(n), groupLabel: areaLabel(n.repo, n.area) };
       const icon = input.icon(n.repo);
       return {
@@ -160,9 +210,12 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
         end: localInstant(i.endHigh),
         tone: i.lane === 'owner' ? 'warn' : i.critical ? 'danger' : i.atLeast ? 'neutral' : 'accent',
       };
-    });
+    },
+    order,
+    input.running,
+  );
   if (rows !== 'area') return bars;
-  // Closed areas after the open ones, in the order they closed: one bar from their first to their last closing.
+  // The closed areas in one row after the open ones, in the order they closed: each a bar from their first to their last closing.
   const open = new Set(bars.map((b) => b.group));
   const closed = new Map<string, { repo: string; area: string; from: string; to: string }>();
   for (const n of nodes) {
@@ -190,17 +243,17 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
       const icon = input.icon(c.repo);
       return {
         id: `closed:${k}`,
-        label: `${name} · ${w.closed}`,
-        group: k,
-        groupLabel: `${name} · ${w.closed}`,
-        colorKey: c.area,
-        ...colour(c.area),
+        label: name,
+        group: CLOSED_AREAS,
+        groupLabel: w.closedAreas,
+        // Muted, not in the area's colour: nothing here runs.
+        colorToken: '--muted',
         ...(icon ? { icon } : {}),
-        short: w.closed,
+        short: name,
         detail: `${name} · ${w.closed} ${input.day(c.to)}`,
         start: c.from,
         end: c.to,
-        tone: 'ok',
+        tone: 'neutral',
       };
     });
   return [...bars, ...done];

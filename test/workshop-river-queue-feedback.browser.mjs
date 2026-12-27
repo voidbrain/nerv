@@ -5,6 +5,7 @@
 // failure is said and the menu goes back; a control changed elsewhere is read again; and a queue that needs a card says
 // it waits for the owner's approval, its menu opening the card. On the mock suite's live-shaped fixture
 // (test/fixtures/river-mock.mjs), Italian and English. In Chrome (run `npm run build` first). Neutral invented data.
+// Changed with F-181-T62: a paused queue's head says Paused in a badge, which a phone shows under the queue tabs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
@@ -19,8 +20,6 @@ const WORDS = {
     resume: 'Resume',
     resuming: /resuming/,
     approval: /waits for your approval/,
-    one: 'waits for your approval',
-    many: 'wait for your approval',
     card: 'Open the card',
     failed: /Q-01.*(could not|not paused)/,
     again: 'Try again',
@@ -32,8 +31,6 @@ const WORDS = {
     resume: 'Riprendi',
     resuming: /riprende/,
     approval: /aspetta la tua approvazione/,
-    one: 'aspetta la tua approvazione',
-    many: 'aspettano la tua approvazione',
     card: 'Apri la carta',
     failed: /Q-01.*non/,
     again: 'Riprova',
@@ -51,6 +48,10 @@ const HOLD = `(() => {
   const limit = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(window.__controls.mode.startsWith('silent') ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
+  // B-369-T05: the River's 30 s timer, run at once instead of waited for (as GATE in fixtures/river-mock.mjs does).
+  const timer = window.setInterval.bind(window), every = [];
+  window.setInterval = (f, ms, ...a) => { if (ms === 30000) every.push(f); return timer(f, ms, ...a); };
+  window.__refresh = () => { every.forEach((f) => f()); return every.length; };
   window.fetch = (url, init) => {
     const c = window.__controls;
     // The first reads of the controls fail when the test asks for it.
@@ -167,7 +168,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate('window.__controls.held.length'), 1, 'Pause waits for Resume');
           await mode('pass');
           await evaluate('window.__controls.held.forEach((go) => go())');
-          await until(`/paus/.test(${head}) && !/(pausing|va in pausa)/.test(${head})`, 5000);
+          await until(`/paus/i.test(${head}) && !/(pausing|va in pausa)/.test(${head})`, 5000);
           assert.equal(store?.queues().control(1), 'paused');
         });
 
@@ -253,9 +254,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await menu()).includes(w.pause));
           store?.queues().setControl(1, 'stopped');
           await evaluate('void (window.__controls.slow = 400)');
-          // The River reads its live state every 30 s.
-          await new Promise((done) => setTimeout(done, 32000));
-          const now = await menu();
+          // The River reads its live state every 30 s: that timer runs now.
+          assert.ok((await evaluate('window.__refresh()')) > 0, 'a 30 s timer on the page');
+          let now = await menu();
+          for (let i = 0; i < 50 && !now.includes(w.resume); i++) {
+            await new Promise((done) => setTimeout(done, 100));
+            now = await menu();
+          }
           assert.ok(now.includes(w.resume), JSON.stringify(now));
         });
 
@@ -267,7 +272,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${w.approval}.test(${notes})`), false, 'no card repeats the head');
           await page('Emulation.setDeviceMetricsOverride', PHONE);
           try {
-            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await until(`!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)')`, 5000);
             const seen = (/** @type {RegExp} */ words) => until(`(${shown})(${words})`, 5000);
             await seen(w.approval);
             // Q-03 has no running batch: its first waiting one says it, and only that one.
@@ -285,7 +290,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await mode('hold');
             await choose(w.resume);
             await page('Emulation.setDeviceMetricsOverride', PHONE);
-            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await until(`!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)')`, 5000);
             await seen(w.resuming);
           } finally {
             await page('Emulation.clearDeviceMetricsOverride');
@@ -309,109 +314,158 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   });
 }
 
+const PHONE_WORDS = {
+  en: {
+    paused: 'paused',
+    pausedMany: 'paused',
+    stopped: 'stopped',
+    stoppedMany: 'stopped',
+    approval: 'waits for your approval',
+    added: 'new',
+  },
+  it: {
+    paused: 'in pausa',
+    pausedMany: 'in pausa',
+    stopped: 'fermata',
+    stoppedMany: 'fermate',
+    approval: 'aspetta la tua approvazione',
+    added: 'nuovo',
+  },
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`on a phone the River says the state of a queue with no batch (${language})`, { timeout: 120000 }, async () => {
-    const w = WORDS[language];
-    const queues = [1, 2, 3, 4, 5, 6, 7];
-    // An eighth queue's old state is still kept: nothing says it, the queue is not saved.
-    let waiting = [...queues, 8];
-    let landersFail = false;
-    const fixture = await riverMock({
-      language,
-      clock: CLOCK,
-      later: false,
-      implemented: Array.from({ length: 70 }, (_, i) => i + 31),
-      landingRead: () => {
-        if (landersFail) throw new Error('invented');
-        return null;
-      },
-      setup: (s) => {
-        // More queues than the few open steps can fill: the last ones have no batch, and every one waits for a card.
-        s.forecastSettings().save({
-          queues: queues.length,
-          hoursPerDay: 4,
-          runs: queues.map(() => ({ runner: 'claude', model: 'default', start: 'now' })),
-        });
-        Object.assign(s, {
-          queueHealth: () =>
-            waiting.map((queue) => ({
-              queue,
-              state: 'waiting',
-              batch: null,
-              wait: 'waits for your queue card',
-              causes: ['card'],
-              since: null,
-              action: null,
-              approval: `invented-card-${queue}`,
-            })),
-        });
-      },
-    });
-    const river = `document.querySelector('[data-testid="wg-river"]')`;
-    const line = `${river}.querySelector('[data-testid="rv-phone-states"]')`;
-    try {
-      await browser(async (b) => {
-        const { evaluate, until, page } = b;
-        await fixture.open(b);
-        await until(`${w.approval}.test(${river}.querySelector('.bx-rv-cols')?.textContent ?? '')`, 5000);
-        assert.equal(await evaluate(`!!${line}`), false, 'the wide window has its queue heads');
-        await page('Emulation.setDeviceMetricsOverride', PHONE);
-        await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
-        // The queues whose tab opens on no batch.
-        const empty = /** @type {string[]} */ ([]);
-        const tabs = `[...${river}.querySelectorAll('.bx-rv-queue-tabs [role="tab"], bx-river [role="tab"]')].filter((e) => /^Q-/.test(e.textContent.trim()))`;
-        const names = /** @type {string[]} */ (
-          await evaluate(`[...new Set(${tabs}.map((e) => e.textContent.trim()))]`)
-        );
-        for (const name of names) {
-          await evaluate(`${tabs}.find((e) => e.textContent.trim() === '${name}').click()`);
-          await until(
-            `${tabs}.find((e) => e.textContent.trim() === '${name}').getAttribute('aria-selected') === 'true'`,
-            5000,
-          );
-          await evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
-          if (!(await evaluate(`${river}.querySelectorAll('bx-batch-band').length`))) empty.push(name);
-        }
-        assert.ok(empty.length > 0 && empty.length < names.length, `some queues hold no batch: ${empty} of ${names}`);
-        await until(`!!${line} && ${line}.checkVisibility()`, 5000);
-        const said = () => evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`);
-        // Only the queues without a card to say it, those with the same state named once together.
-        assert.ok(empty.length > 1, 'several queues hold no batch');
-        assert.equal(await said(), `${empty.join(', ')}: ${w.many}`);
-        assert.ok(await evaluate(`${line}.scrollWidth <= ${line}.clientWidth + 1`), 'the line reads whole');
-        await evaluate(AXE_SOURCE);
-        assert.deepEqual(
-          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
-          { violations: [], undecided: [] },
-        );
-        // A queue a what-if adds is new: it waits for nothing yet.
-        await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 1440, mobile: false });
-        await until(`!${line} && !!document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]')`, 5000);
-        await evaluate(`document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]').click()`);
-        await until(`!!${river}.querySelector('.bx-rv-whatif')`, 5000);
-        await page('Emulation.setDeviceMetricsOverride', PHONE);
-        await until(`!!${line}`, 5000);
-        assert.equal(await said(), `${empty.join(', ')}: ${w.many}`, 'the added queue is not said to wait');
-        // Beside the plan column the River is as narrow: "Landers not read" lies over no word of the line.
-        landersFail = true;
-        await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 900, mobile: false });
-        await fixture.open(b);
-        const unread = `${river}.querySelector('[data-testid="rv-unread"]')`;
-        await until(`!!${line} && ${unread}.textContent.trim() !== ''`, 10000);
-        assert.ok(
-          await evaluate(`${unread}.getBoundingClientRect().bottom <= ${line}.getBoundingClientRect().top + 1`),
-          'the line starts under the landers’ words',
-        );
-        landersFail = false;
-        await page('Emulation.setDeviceMetricsOverride', PHONE);
-        // One queue alone keeps the singular.
-        waiting = [Number(empty.at(-1)?.slice(2))];
-        await fixture.open(b);
-        await until(`!!${line}`, 5000);
-        assert.equal(await said(), `${empty.at(-1)}: ${w.one}`);
+  test(
+    `on a phone, a paused or stopped queue with no batch is named in the line over the River (${language})`,
+    { timeout: 120000 },
+    async () => {
+      const w = PHONE_WORDS[language];
+      const queues = [1, 2, 3, 4, 5, 6, 7];
+      /** @type {import('../src/store.ts').Store | undefined} */
+      let store;
+      /** @type {number | null} */
+      let cardQueue = null;
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        later: false,
+        implemented: Array.from({ length: 70 }, (_, i) => i + 31),
+        setup: (s) => {
+          store = s;
+          // More queues than the ten free steps can fill: Q-04 to Q-07 draw no batch.
+          s.forecastSettings().save({
+            queues: queues.length,
+            hoursPerDay: 4,
+            runs: queues.map(() => ({ runner: 'claude', model: 'default', start: 'now' })),
+          });
+          const empty = { wait: null, causes: [], since: null, action: null };
+          Object.assign(s, {
+            queueHealth: () =>
+              [...queues, 8].map((queue) => {
+                const control = s.queues().control(queue);
+                const batch = queue <= 2 ? 1 : null;
+                if (control) return { ...empty, queue, batch, state: control };
+                if (queue === cardQueue)
+                  return {
+                    ...empty,
+                    queue,
+                    batch: null,
+                    state: 'waiting',
+                    wait: 'waits for your queue card',
+                    causes: ['card'],
+                    approval: `invented-card-${queue}`,
+                  };
+                return { ...empty, queue, batch, state: 'working' };
+              }),
+          });
+        },
       });
-    } finally {
-      fixture.close();
-    }
-  });
+      const river = `document.querySelector('[data-testid="wg-river"]')`;
+      const line = `${river}.querySelector('[data-testid="rv-phone-states"]')`;
+      const heads = `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => h.textContent.replace(/\\s+/g, ' '))`;
+      try {
+        await browser(async (b) => {
+          const { evaluate, until, page, errors } = b;
+          const said = () => evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`);
+          const headHas = (/** @type {string} */ q, /** @type {string} */ text) =>
+            `${heads}.some((h) => h.includes(${JSON.stringify(q)}) && h.toLowerCase().includes(${JSON.stringify(text)}))`;
+          const noOverflow = async (/** @type {string} */ label) => {
+            await until(`document.documentElement.scrollWidth <= innerWidth + 1`, 5000);
+            assert.ok(await evaluate(`${line}.scrollWidth <= ${line}.clientWidth + 1`), `${label}: line fits`);
+            assert.ok(
+              await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`),
+              `${label}: no sideways scroll`,
+            );
+          };
+          // Q-01 holds a batch (never repeated in the line); Q-04 and Q-05 are paused with no batch; Q-06 and Q-07 are
+          // stopped with no batch; Q-08 is unsaved with an old control that neither the plan nor a what-if may show.
+          store?.queues().setControl(1, 'paused');
+          store?.queues().setControl(4, 'paused');
+          store?.queues().setControl(5, 'paused');
+          store?.queues().setControl(6, 'stopped');
+          store?.queues().setControl(7, 'stopped');
+          store?.queues().setControl(8, 'stopped');
+          try {
+            await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 1440, mobile: false });
+            await fixture.open(b);
+            await until(`${headHas('Q-04', w.paused)} && ${headHas('Q-06', w.stopped)}`, 5000);
+            assert.equal(await evaluate(`!!${line}`), false, 'wide windows show no phone line');
+
+            await page('Emulation.setDeviceMetricsOverride', PHONE);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
+            const plural = `Q-04, Q-05: ${w.pausedMany} · Q-06, Q-07: ${w.stoppedMany}`;
+            assert.equal(await said(), plural);
+            await noOverflow('plural');
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(
+              await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+              { violations: [], undecided: [] },
+            );
+
+            // A what-if's added queue (Q-08) says new on wide windows and never enters the phone line.
+            await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 1440, mobile: false });
+            const whatIf = `document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]')`;
+            await until(`!${line} && !!${whatIf}`, 5000);
+            await evaluate(`${whatIf}.click()`);
+            await until(`!!${river}.querySelector('.bx-rv-whatif')`, 5000);
+            assert.ok(await evaluate(headHas('Q-08', w.added)), 'added queue says new');
+            assert.equal(await evaluate(`!!${line}`), false, 'wide window stays unchanged in what-if');
+            await page('Emulation.setDeviceMetricsOverride', PHONE);
+            await until(`!!${line} && ${line}.checkVisibility()`, 5000);
+            assert.equal(await said(), plural, 'the added queue is not named in the phone line');
+
+            // One paused and one stopped queue keep the singular.
+            store?.queues().setControl(5, null);
+            store?.queues().setControl(7, null);
+            await fixture.open(b);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
+            assert.equal(await said(), `Q-04: ${w.paused} · Q-06: ${w.stopped}`);
+            await noOverflow('singular');
+
+            // With no paused or stopped queue without a batch, the phone shows the line as today.
+            store?.queues().setControl(4, null);
+            store?.queues().setControl(6, null);
+            cardQueue = 7;
+            await fixture.open(b);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
+            assert.equal(await said(), `Q-07: ${w.approval}`);
+            await noOverflow('no paused or stopped');
+            assert.deepEqual(errors, [], 'no page errors');
+          } finally {
+            await page('Emulation.clearDeviceMetricsOverride');
+          }
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
 }

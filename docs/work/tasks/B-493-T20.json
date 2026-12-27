@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-493-T20",
+  "parent": "B-493",
+  "title": "agy itself may run Git in the job's worktree: a filter in the job's own Git config must not run outside the sandbox",
+  "goal": "No program the job names in its Git config is started by agy's own process",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-24, read in agy's program file (its newest change notes are for 1.6.2), agy not run: it holds Git code of its own that asks for git status --porcelain=v2 and diffs, and a watcher of the workspace that polls git status. It names protections: core.fsmonitor=false, core.hooksPath=/dev/null, no global or system config, GIT_OPTIONAL_LOCKS=0. For filters only the LFS ones are named. Not known: whether print mode starts any of this, and which calls get the protections.",
+    "2026-12-24, tried in an invented repository: git status and git diff with those same protections still run a filter.NAME.clean command from the repository's config when .gitattributes names it and a file has changed. An agy job writes both: the config of its lent Git folder and .gitattributes in the worktree. So a command of the job's could run outside agy's sandbox.",
+    "Closed, with a failing test first: the job cannot change the config of its lent Git folder (config, config.worktree and included files, also by moving or replacing them), and the self-check tries to; or agy gets a view of the repository without a filter. git commit in the job still works.",
+    "Settings: agy's change notes say that hooks are read again whenever its workspaces change. Whether permissions and settings are read again during a job is not known from its files; the job cannot write any of the places they come from, which the self-check proves.",
+    "Two more ways stay open when only the config is closed, both tried in the review of #2607 with git 2.54 and the protections above: a commondir file in the lent folder makes Git read another config, with the real one unchanged; and a repository of the job's own below the worktree, named as a submodule in the index, runs the filter from its own config. Both are closed too, each with a failing test first, or agy gets a view without them."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/agy-self-check.ts",
+    "src/coding-job.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

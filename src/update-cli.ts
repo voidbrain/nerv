@@ -12,33 +12,37 @@ import { writeUpdaterResult } from './updater-result.ts';
 import { noticeStopped } from './updater-notice.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { readConfig } from './config.ts';
+import { terminalAsk } from './terminal-working.ts';
 import { markUpdaterFailed, markUpdaterRunning } from './updater-status.ts';
 import { updateProgress } from './update-progress.ts';
 
-const USAGE = 'Usage: nerv update [--check | --release-stop FENCE | --background | --cancel-drain]';
+const USAGE =
+  'Usage: nerv update [--check | --release-stop FENCE | --confirm-running FENCE | --background | --cancel-drain]';
 
 /**
- * `--check`, or `--release-stop FENCE` alone with a positive safe-integer fence (B-270), or `--background` or
+ * `--check`, or `--release-stop FENCE` (B-270) or `--confirm-running FENCE` (B-589) alone with a positive safe-integer
+ * fence, or `--background` or
  * `--cancel-drain` alone (F-226); anything else is the usage.
  */
 export function updateArgs(args: string[]): {
   check: boolean;
   releaseStop?: number;
+  confirmRunning?: number;
   background?: true;
   cancelDrain?: true;
 } {
   if (args.length === 1 && args[0] === '--background') return { check: false, background: true };
   if (args.length === 1 && args[0] === '--cancel-drain') return { check: false, cancelDrain: true };
-  if (args[0] === '--release-stop') {
+  if (args[0] === '--release-stop' || args[0] === '--confirm-running') {
     const fence = args.length === 2 && /^[1-9]\d*$/.test(args[1]!) ? Number(args[1]) : NaN;
     if (!Number.isSafeInteger(fence)) throw Error(USAGE);
-    return { check: false, releaseStop: fence };
+    return { check: false, [args[0] === '--release-stop' ? 'releaseStop' : 'confirmRunning']: fence };
   }
   if (args.some((a) => a !== '--check')) throw Error(USAGE);
   return { check: args.includes('--check') };
 }
 
-/** `nerv update [--check | --release-stop FENCE]` (F-117-T02, B-270): wiring only; the logic is in nerv-update.ts. */
+/** `nerv update [--check | --release-stop FENCE | --confirm-running FENCE]` (F-117-T02, B-270, B-589): wiring only; the logic is in nerv-update.ts. */
 export async function updateCommand(args: string[], home: string): Promise<void> {
   const options = updateArgs(args);
   if (!['darwin', 'linux', 'win32'].includes(process.platform))
@@ -65,6 +69,8 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       windowsHide: true,
       stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')],
     });
+    // B-586-T03: said below; unheard, the raw error would end the command first.
+    child.on('error', () => undefined);
     if (!child.pid) throw Error('The background update did not start; nothing was changed. Run nerv update instead.');
     child.unref();
     console.log(
@@ -90,6 +96,8 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       writeResult: (result) => writeUpdaterResult(home, (ended = result)),
       language,
       progress,
+      // The step's line is closed first, or it would go on writing over the question.
+      ask: terminalAsk(() => progress.done(true)),
       // F-226: the Health page shows the run and its steps.
       onStart: (started) => markUpdaterRunning(home, (run = started)),
     },

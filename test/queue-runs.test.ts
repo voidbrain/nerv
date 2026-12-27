@@ -21,12 +21,12 @@ import {
   removeLaterRun,
   DEFAULT_QUEUE_RUNNER,
   runnerAgent,
-  stepRunner,
   validateQueueRunner,
   runRowSummary,
   runLine,
   runAbout,
   changeQueueAgent,
+  changeQueueLength,
   changeQueueModel,
   forecastQueues,
   queueControls,
@@ -116,6 +116,10 @@ describe('F-185-T10 queue runs', () => {
       [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 2, at: AT } }],
       [{ runner: 'claude', model: 'default', start: AT, until: { at: AT } }],
       [{ runner: 'claude', model: 'default', start: 'now', extra: 1 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 0 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 9 }],
+      [{ runner: 'claude', model: 'default', start: AT, queue: 2 }],
+      [1, 1].map((queue) => ({ runner: 'claude', model: 'default', start: 'now', queue })),
       Array.from({ length: 9 }, () => ({ runner: 'claude', model: 'default', start: 'now' })),
     ])
       assert.throws(() => parseQueueRuns(bad), Error, JSON.stringify(bad));
@@ -131,7 +135,8 @@ describe('F-185-T10 queue runs', () => {
     const now = AT - 3_600_000;
     const added = addRun({ queues: 2 }, { runner: 'claude', model: 'default', start: 'now' });
     assert.equal(added.queues, 3);
-    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now' }]);
+    // B-479 (changed on purpose): a run added now names the queue it is for.
+    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now', queue: 3 }]);
     const later = addRun(added, { runner: 'antigravity', model: 'default', start: AT });
     assert.equal(later.queues, 3);
     assert.deepEqual(laterRuns(later, now), [{ runner: 'antigravity', model: 'default', start: AT }]);
@@ -242,21 +247,8 @@ describe('F-185-T04: the runner a queue job uses', () => {
     );
   });
 
-  it("the order: the step's runner, else the queue's + Queue run, else config queueRunner", () => {
-    const run = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const };
-    assert.deepEqual(stepRunner('codex', run, DEFAULT_QUEUE_RUNNER), { runner: 'codex', model: 'default' });
-    // The step's runner keeps the queue's model when the runners agree.
-    assert.deepEqual(stepRunner('claude', run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    assert.deepEqual(stepRunner('antigravity', run, DEFAULT_QUEUE_RUNNER), { runner: 'antigravity', model: 'default' });
-    assert.deepEqual(stepRunner(null, run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    const fallback = { runner: 'codex' as const, model: 'gpt-6-luna' };
-    assert.deepEqual(stepRunner(null, null, fallback), fallback);
-    // The harness's by-hand labels are not a runner a queue job takes.
-    assert.deepEqual(stepRunner('owner', null, fallback), fallback);
-    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
-  });
-
   it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
     assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
       runner: 'codex',
       model: 'gpt-6-luna',
@@ -375,6 +367,27 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
     assert.throws(() => changeQueueAgent({ queues: 2 }, 1, 'codex', 'default', now), /no runner of its own/);
   });
 
+  it('F-185-T44 changes how long a queue runs, keeping its agent, its start and every other run', () => {
+    assert.deepEqual(changeQueueLength(settings, 1, { steps: 30 }, now).runs, [{ ...a, until: { steps: 30 } }, b, c]);
+    const limited = { ...settings, runs: [a, { ...b, until: { steps: 6 }, steps: ['F-001-T12'] }, c] };
+    assert.deepEqual(changeQueueLength(limited, 2, { at: AT }, now).runs![1], {
+      ...b,
+      until: { at: AT },
+      steps: ['F-001-T12'],
+    });
+    assert.deepEqual(changeQueueLength(limited, 2, undefined, now).runs![1], { ...b, steps: ['F-001-T12'] });
+    // A queue set for later ends after its start.
+    assert.deepEqual(changeQueueLength(settings, 3, { at: AT + 1 }, now).runs![2], { ...c, until: { at: AT + 1 } });
+  });
+
+  it('F-185-T44 refuses a length out of range, a time gone by, and a queue with no run of its own', () => {
+    const wrong = (e: unknown) => e instanceof QueueRunError && e.problem === 'until';
+    for (const until of [{ steps: 0 }, { steps: 1001 }, { steps: 1.5 }, { at: now }, { at: NaN }])
+      assert.throws(() => changeQueueLength(settings, 1, until, now), wrong, JSON.stringify(until));
+    assert.throws(() => changeQueueLength(settings, 3, { at: AT }, now), wrong, 'at its start');
+    assert.throws(() => changeQueueLength({ queues: 2 }, 1, { steps: 3 }, now), /no runner of its own/);
+  });
+
   // F-185-T24 reworked onto F-164-T93 (owner 2026-12-16, "1800 lowers"): Pause, Resume and Stop are the queue's one
   // stored control (/api/queues/controls); a stopped queue lowers the queue count the forecast uses, a paused one stays
   // counted. Requirement changed on purpose: the menu no longer keeps its own `paused` list in the forecast settings.
@@ -397,31 +410,41 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       later: false,
       models: runnerModels('claude'),
       control: null,
-      stop: false,
+      stop: true,
+      remove: true,
     });
     assert.deepEqual(queueControls(settings, 2, now, [{ queue: 2, control: 'paused' }]), {
       later: false,
       models: runnerModels('antigravity'),
       control: 'paused',
       stop: true,
+      remove: true,
     });
-    // Stopped, it offers Resume and no second Stop; the queue before it is then the last one running and may stop.
+    // Stopped, it offers Resume and no second Stop.
     const stopped = [{ queue: 2, control: 'stopped' as const }];
     assert.equal(queueControls(settings, 2, now, stopped).control, 'stopped');
     assert.equal(queueControls(settings, 2, now, stopped).stop, false);
-    assert.equal(queueControls(settings, 1, now, stopped).stop, false, 'the only queue left running never stops');
-    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, [{ queue: 3, control: 'stopped' }]).stop, true);
-    // B-434 (review of #1862): with queue 1 stopped of 3, Stop stays on the last queue still running (3), not on 2.
-    const firstStopped = [{ queue: 1, control: 'stopped' as const }];
-    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, firstStopped).stop, false);
-    assert.equal(queueControls({ ...settings, queues: 3 }, 3, now, firstStopped).stop, true);
+    // F-221-T04 (changed on purpose): any running queue can be stopped, as on the Timeline and in the agents panel.
+    assert.equal(queueControls(settings, 1, now, stopped).stop, true);
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, []).stop, true);
     assert.deepEqual(queueControls(settings, 3, now, []), {
       later: true,
       models: runnerModels('codex'),
       control: null,
       stop: false,
+      remove: false,
     });
     assert.deepEqual(queueControls({ queues: 2 }, 1, now, []).models, []);
+  });
+
+  // F-185-T43: Remove on any queue with nothing running, while another one is left on the River.
+  it('offers Remove on a queue with no job running while another queue is left', () => {
+    const gone = [{ queue: 1, control: 'stopped' as const, removed: true as const }];
+    assert.equal(queueControls(settings, 1, now, [], false, true).remove, false, 'its job runs');
+    assert.equal(queueControls(settings, 2, now, gone).remove, false, 'the only queue left');
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, gone).remove, true);
+    assert.equal(queueControls(settings, 5, now, [], true).remove, true, 'above the number (B-612)');
+    assert.equal(queueControls(settings, 5, now, [], true, true).remove, false);
   });
 
   it('keeps no paused list in the forecast settings', () => {

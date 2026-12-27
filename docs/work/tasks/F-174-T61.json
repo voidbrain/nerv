@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-174-T61",
+  "parent": "F-174",
+  "title": "Open in Mac terminal: a button on a NERV terminal that opens the Mac's Terminal app in the same start folder",
+  "goal": "What the guard refuses, such as sudo, the owner does in the Mac's own Terminal",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"sudo can be useful\". The guard (F-174-T29) keeps refusing sudo in NERV's terminals: root could undo it",
+    "docs/decisions/coding-mac-terminal.md: only the owner's press, on the Mac, on the page opened by its local name. The page sends the terminal's id, never a path; no command is passed; there is no tool, job, message or MCP server that can do it",
+    "A failing test first: a paired phone, the Tailscale name, the admin token, a foreign origin, an ended terminal, a missing folder, a file, a link that points elsewhere and a folder with a Git hook (post-index-change) or with a Git setting outside the short list of harmless ones are refused, also a folder whose index holds a repository inside it, once with such a setting and once with such a hook in the inner one,, and the invented hook has not run; browser.click refuses NERV's own pages; the started app gets nothing of NERV's environment",
+    "In the title bar directly left of Close, compared with docs/design/F-174-T36/buttons-1440.png side by side; English and Italian, axe; not shown on the phone",
+    "The code gets a security review in a fresh context before it is switched on"
+  ],
+  "dependsOn": [
+    "F-174-T36",
+    "F-174-T57",
+    "F-174-T03"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-mac-terminal.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

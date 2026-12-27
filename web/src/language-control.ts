@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Language, type Lang } from './language.ts';
+import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 
 /**
@@ -57,6 +58,7 @@ import { Session } from './session.ts';
 })
 export class LanguageControl {
   private readonly session = inject(Session);
+  private readonly feed = inject(LiveFeed);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly busy = signal(false);
@@ -80,6 +82,8 @@ export class LanguageControl {
       })) as { language: Lang };
       this.lang.set(res.language);
       this.saved.set(true);
+      // A status asked before the choice may still answer with the old language: the one read after it is the last word.
+      void this.feed.refresh(['doctor']);
     } catch (e) {
       // Not saved: the select goes back to the language the page follows.
       sel.value = this.lang.lang();

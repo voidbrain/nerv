@@ -2,6 +2,8 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
+import { parseMesh, readZipText } from './printability.ts';
+import { PLATE_TYPES, platePlan, type SlicePlate, type SliceWarning } from './print-plate.ts';
 
 export interface SlicerProfile {
   name: string;
@@ -9,6 +11,8 @@ export interface SlicerProfile {
   materialProfile: string;
   /** F-121-T07: the process preset; Bambu Studio's CLI refuses to slice (-17) with the machine preset alone. */
   processProfile?: string;
+  /** B-613: the build plate on the printer, by Bambu Studio's name ("Textured PEI Plate"); no slice without it. */
+  plateType?: string;
 }
 
 export interface SliceEstimate {
@@ -35,6 +39,10 @@ export interface SliceResult {
   outputPath: string;
   profile: SlicerProfile;
   estimate: SliceEstimate;
+  /** B-613: the plate it was made for, and the bed temperature its filament profile gives for it. */
+  plate: SlicePlate;
+  /** B-613-T02: what the slicer warned of; empty when nothing. */
+  warnings: SliceWarning[];
   command: string[];
 }
 
@@ -123,10 +131,13 @@ export function readSlicerProfiles(home: string): SlicerProfile[] {
         entry !== null &&
         ['name', 'machineProfile', 'materialProfile'].every((key) => text(entry, key)) &&
         // F-121-T07: an entry written before processProfile still loads; its slice names what is missing.
-        (!('processProfile' in entry) || text(entry, 'processProfile')),
+        // B-613: the same for plateType.
+        ['processProfile', 'plateType'].every((key) => !(key in entry) || text(entry, key)),
     );
   if (!valid)
-    throw new Error(`${path} must be an array of { name, machineProfile, materialProfile, processProfile } strings.`);
+    throw new Error(
+      `${path} must be an array of { name, machineProfile, materialProfile, processProfile, plateType } strings.`,
+    );
   return raw as SlicerProfile[];
 }
 
@@ -227,6 +238,7 @@ export async function sliceModelWithProfileAsync(
 
 interface SlicePlan {
   profile: SlicerProfile;
+  plate: SlicePlate;
   bin: string;
   args: string[];
   timeoutMs: number;
@@ -240,22 +252,30 @@ interface SlicePlan {
  * copy in `workDir`. B-489: nor its `include` templates (`<name>.json` in the same folder), where the A1 preset keeps its
  * start and end gcode; they apply over the parents, under the profile's own keys. A profile with neither, or a file that
  * does not exist here, is passed as it is.
+ * B-613: a parent is looked for beside the file that names it, then in `vendorDir`, nowhere else. `set` goes over all.
  */
-function flattenProfile(path: string, workDir: string, kind: string): string {
+function flattenProfile(
+  path: string,
+  workDir: string,
+  kind: string,
+  { vendorDir, set }: { vendorDir?: string; set?: Record<string, unknown> } = {},
+): string {
   if (!existsSync(path)) return path;
   const read = (file: string): Record<string, unknown> => readJsonFile(file) as Record<string, unknown>;
   const first = read(path);
   // B-494: the slicer runs in workDir, so a relative path is resolved here.
-  if (typeof first.inherits !== 'string' && first.include === undefined) return resolve(path);
-  const sibling = (name: unknown, relation: string, of: string): string => {
+  if (typeof first.inherits !== 'string' && first.include === undefined && !set) return resolve(path);
+  const relative = (name: unknown, relation: string, from: string): string => {
+    const of = basename(from);
     if (typeof name !== 'string' || /[/\\]|\.\./.test(name))
       throw new Error(
         `Slicer profile ${of} ${relation} "${String(name)}", which is not a profile name in its folder. Nothing was sliced.`,
       );
-    const file = join(dirname(path), `${name}.json`);
-    if (!existsSync(file))
+    const folders = [dirname(from), ...(vendorDir ? [vendorDir] : [])];
+    const file = folders.map((folder) => join(folder, `${name}.json`)).find((candidate) => existsSync(candidate));
+    if (!file)
       throw new Error(
-        `Slicer profile ${of} ${relation} ${basename(file)}, which is not in ${dirname(path)}. Nothing was sliced.`,
+        `Slicer profile ${of} ${relation} ${name}.json, which is not in ${[...new Set(folders)].join(' or ')}. Nothing was sliced.`,
       );
     return file;
   };
@@ -265,14 +285,14 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
       throw new Error(`Slicer profile ${basename(path)} inherits itself through ${basename(file)}.`);
     seen.add(resolve(file));
     const { inherits, include, ...own } = read(file);
-    const parent = typeof inherits === 'string' ? resolveProfile(sibling(inherits, 'inherits', basename(file))) : {};
+    const parent = typeof inherits === 'string' ? resolveProfile(relative(inherits, 'inherits', file)) : {};
     const templates = (Array.isArray(include) ? include : include === undefined ? [] : [include]).map((name) => {
-      const { name: _name, instantiation: _instantiation, ...keys } = read(sibling(name, 'includes', basename(file)));
+      const { name: _name, instantiation: _instantiation, ...keys } = read(relative(name, 'includes', file));
       return keys;
     });
     return Object.assign({}, parent, ...templates, own);
   };
-  const flat = resolveProfile(path);
+  const flat = { ...resolveProfile(path), ...set };
   mkdirSync(join(workDir, kind));
   const copy = join(workDir, kind, basename(path));
   writeFileSync(copy, JSON.stringify(flat, null, 2));
@@ -316,18 +336,29 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
       `Slicer profile "${profile.name}" has no processProfile (a process preset such as "0.20mm Standard @BBL A1.json"); add it to its entry in slicer-profiles.json. Nothing was sliced.`,
     );
   }
+  const plateType = PLATE_TYPES.find((type) => type.toLowerCase() === profile.plateType?.trim().toLowerCase());
+  if (!plateType) {
+    throw new Error(
+      `Slicer profile "${profile.name}" ${profile.plateType ? `names the build plate "${profile.plateType}", which is not one Bambu Studio knows` : 'does not say which build plate is on the printer'}: add "plateType": "Textured PEI Plate" to its entry in slicer-profiles.json, or the name of the plate that is on it (${PLATE_TYPES.join(', ')}). Nothing was sliced.`,
+    );
+  }
   const configuredBin = resolveSlicerBin(request.slicerBin);
   // B-494: the slicer runs in workDir, so relative paths are resolved against this process's cwd first.
   const bin = /[/\\]/.test(configuredBin) ? resolve(configuredBin) : configuredBin;
   const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
   let flat: string[];
+  let made: SlicePlate;
   try {
     flat = [
       flattenProfile(profile.machineProfile, workDir, 'machine'),
-      flattenProfile(profile.processProfile, workDir, 'process'),
-      flattenProfile(profile.materialProfile, workDir, 'filament'),
+      flattenProfile(profile.processProfile, workDir, 'process', { set: { curr_bed_type: plateType } }),
+      flattenProfile(profile.materialProfile, workDir, 'filament', {
+        // <vendor>/machine/<machine>.json → <vendor>/filament
+        vendorDir: join(dirname(dirname(profile.machineProfile)), 'filament'),
+      }),
     ];
     refuseForeignStartGcode(flat[0]!);
+    made = platePlan(plateType, existsSync(flat[2]!) ? (readJsonFile(flat[2]!) as Record<string, unknown>) : {});
   } catch (error) {
     rmSync(workDir, { recursive: true, force: true });
     throw error;
@@ -351,20 +382,114 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
           ...(request.rotation && 'rotateY' in request.rotation
             ? ['--rotate-y', String(request.rotation.rotateY)]
             : []),
+          // Bambu Studio turns a part about its centre and leaves the lower half under the bed, where it is not printed.
+          ...(request.rotation ? ['--ensure-on-bed'] : []),
           resolve(request.inputPath),
         ]),
   ];
-  return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
+  return { profile, plate: made, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
+}
+
+/** "1h 24m 10s" from seconds. */
+export function duration(total: number): string {
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
+}
+
+/**
+ * B-613-T02: Bambu Studio's result.json in the slice's temp folder: seconds (`total_predication`), grams
+ * (`total_used_g`, on the plate or for each filament) and `warning_message` of every sliced plate. A missing or broken
+ * file, or a value that is no amount, gives nothing.
+ */
+function readSliceResult(workDir: string): { estimate: Partial<SliceEstimate>; warnings: SliceWarning[] } {
+  let plates: Record<string, unknown>[] = [];
+  try {
+    const raw = readJsonFile(join(workDir, 'result.json')) as { sliced_plates?: unknown } | null;
+    if (Array.isArray(raw?.sliced_plates))
+      plates = raw.sliced_plates.filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  } catch {
+    // No file, or not JSON: the slicer's text is all there is.
+  }
+  const amount = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0);
+  const sum = (values: unknown[]) => values.reduce<number>((total, n) => total + amount(n), 0);
+  const time = Math.round(sum(plates.map((p) => p.total_predication)));
+  const grams = sum(
+    plates.map(
+      (p) =>
+        amount(p.total_used_g) ||
+        sum(
+          (Array.isArray(p.filaments) ? p.filaments : []).map(
+            (f: { total_used_g?: unknown } | null) => f?.total_used_g,
+          ),
+        ),
+    ),
+  );
+  const said = plates.map((p) => p.warning_message).filter((m) => typeof m === 'string' && m.trim()) as string[];
+  const FLOATING =
+    /(?:It seems object .*? has )?floating regions\.?(?:\s*Please re-orient the object or enable support generation\.?)?/gi;
+  const floating = said.some((message) => /floating regions/i.test(message));
+  return {
+    estimate: {
+      ...(time ? { printTimeText: duration(time) } : {}),
+      ...(grams ? { filamentGrams: Math.round(grams * 100) / 100 } : {}),
+    },
+    warnings: [
+      ...(floating ? (['floating'] as const) : []),
+      ...(said.some((message) => message.replace(FLOATING, '').trim()) ? (['other'] as const) : []),
+    ],
+  };
+}
+
+/** A slice may end this much under the part's top: its last layer is a whole layer or none. */
+const SHORT_MM = 0.5;
+
+/**
+ * Refuses a slice lower than the part as it lies: some of the part is under the bed and would not be printed. Only a
+ * lone STL or OBJ is measured (a 3MF can place its parts itself), and a slice that states no height is not judged.
+ */
+function refuseCutPart(request: SliceRequest): void {
+  const extension = extname(request.inputPath).toLowerCase();
+  if ((request.plate?.length ?? 0) > 1 || !['.stl', '.obj'].includes(extension)) return;
+  let printed: number;
+  let min = Infinity,
+    max = -Infinity;
+  try {
+    const gcode = readZipText(readFileSync(request.outputPath), /^Metadata\/plate_1\.gcode$/) ?? '';
+    printed = Number(/^; max_z_height: ([\d.]+)/m.exec(gcode.slice(0, 20_000))?.[1]);
+    const turn = request.rotation;
+    const axis = !turn || ('rotateX' in turn && turn.rotateX === 180) ? 2 : 'rotateX' in turn ? 1 : 0;
+    for (const triangle of parseMesh(readFileSync(request.inputPath), extension) ?? [])
+      for (const vertex of triangle) {
+        min = Math.min(min, vertex[axis]);
+        max = Math.max(max, vertex[axis]);
+      }
+  } catch {
+    return; // Not a readable plate or mesh: other checks say so.
+  }
+  const height = max - min;
+  if (!Number.isFinite(printed) || !Number.isFinite(height) || printed >= height - SHORT_MM) return;
+  rmSync(request.outputPath, { force: true });
+  const mm = (n: number) => String(Math.round(n * 10) / 10);
+  throw new Error(
+    `The slicer would print only ${mm(printed)} mm of the part's ${mm(height)} mm: the rest is under the bed. Its file is removed; nothing is printed.`,
+  );
 }
 
 function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): SliceResult {
   if (!existsSync(request.outputPath)) {
     throw new Error(`Slicer completed without producing expected file: ${request.outputPath}`);
   }
+  refuseCutPart(request);
+  const { estimate, warnings } = readSliceResult(plan.workDir);
   return {
     outputPath: request.outputPath,
     profile: plan.profile,
-    estimate: parseSlicerEstimate(stdout),
+    plate: plan.plate,
+    warnings,
+    estimate: { ...parseSlicerEstimate(stdout), ...estimate },
     command: [plan.bin, ...plan.args],
   };
 }
@@ -434,9 +559,18 @@ export function buildBambuOwnerChecklist(input: BambuChecklistInput): string[] {
   ];
 }
 
-/** Set by the test runner (NODE_TEST_CONTEXT) and passed to NERV's child processes under it (NERV_TEST_RUNNER). */
+/**
+ * Set by the test runner (NODE_TEST_CONTEXT) and passed to NERV's child processes under it (NERV_TEST_RUNNER).
+ * B-583-T03: a test file run with plain `node` or with --test-isolation=none has no such variable, so the command line
+ * says it too: a `--test…` flag, or a `*.test.*` script.
+ */
 export function underTestRunner(): boolean {
-  return Boolean(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER);
+  return Boolean(
+    process.env.NODE_TEST_CONTEXT ||
+    process.env.NERV_TEST_RUNNER ||
+    process.execArgv.some((arg) => arg.startsWith('--test')) ||
+    /\.test\.[cm]?[jt]s$/.test(process.argv[1] ?? ''),
+  );
 }
 
 function defaultBambuLauncher(importLink: string): { opened: boolean; reason?: string } {

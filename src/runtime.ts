@@ -1,12 +1,23 @@
+import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
+import type { OpenTerminalRecord } from './terminal-layout.ts';
+import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
+import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import type { CodingRunInfo } from './coding-run-info.ts';
+import { jobFailurePlaces, type PlacesOptions } from './failure-links-job.ts';
+import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
+import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
+import { watchQuiet } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -17,13 +28,13 @@ import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
 import { PieceModelRelay } from './orchestration-link.ts';
-import { ProcessClient } from './process-client.ts';
+import { ProcessClient, STARTUP_MS } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { RetriedSortie } from './store-sorties.ts';
@@ -41,15 +52,18 @@ import {
   validateChannelFresh,
   validateLanguage,
   validateTimeZone,
+  DEFAULT_API_CREDIT_CAPS,
   DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
-import { ApiCreditSpend } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import { ModelCallStops } from './model-call-stops.ts';
+import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
   MODEL_TIMEOUT_MS,
@@ -63,6 +77,7 @@ import {
   type WorkerInferRequest,
 } from './model.ts';
 import type { Effect, Stage } from './policy.ts';
+import type { SortieStory } from './sortie-story.ts';
 import type { ModelRound, RoleTimingStats, SortieTiming } from './timing.ts';
 import type {
   PilotRegistry,
@@ -107,6 +122,7 @@ import {
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
 import type { InboxAnswerResult } from './inbox-surfaces.ts';
+import { DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import {
   listQuickCommands,
@@ -138,7 +154,7 @@ import {
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { suggestRunnersFromEvidence } from './step-runner.ts';
-import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
+import { parsePositionsRequest, withOpenPins, type PositionsProposal } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
 import type { LiveIndexRunwayView } from './workshop-runway.ts';
@@ -179,10 +195,12 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
+import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
+import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
@@ -197,8 +215,11 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
-import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
+import type { GoOn } from './window-hold.ts';
+import type { ForecastSettings } from './forecast.ts';
+import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
+import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
+import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
@@ -212,6 +233,8 @@ import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
+import { ChangeExplanations, explainChange } from './change-explain.ts';
+import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -233,6 +256,10 @@ import { LaneStarter } from './lane-starter.ts';
 import { Lanes, type LaneStart } from './lanes.ts';
 import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
+import { olderMessages, stillSeen } from './conversation-reads.ts';
+/** B-586-T04: growing pauses before trying the tools process again after a failed start (5 retries, then give up). */
+const TOOLS_RETRY_PAUSES_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
+
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
@@ -263,14 +290,23 @@ export class Runtime implements StoreApi {
       freeGB?: () => number;
       /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
       modelsApi?: string;
+      /** F-216-T18 (tests only): the brain sends cloud completions to this address instead of Anthropic. */
+      cloudApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
+      /** B-586-T04 (tests only): stand-in tools process, short retry pauses and log sink. */
+      toolsEntry?: URL;
+      toolsRetryPausesMs?: readonly number[];
+      toolsLog?: (message: string) => void;
     } = {},
   ) {
     this.database = database;
     this.home = home;
     this.testOpenPrs = test.openPrs;
     this.testFreeGB = test.freeGB;
+    this.testToolsEntry = test.toolsEntry;
+    this.testToolsRetryPausesMs = test.toolsRetryPausesMs;
+    this.testToolsLog = test.toolsLog;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -287,12 +323,7 @@ export class Runtime implements StoreApi {
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(
-      brainEntry,
-      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
-      'brain',
-      1500,
-    );
+    this.brain = new ProcessClient(brainEntry, brainArgs(home, test), 'brain', 1500);
     if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
@@ -314,6 +345,7 @@ export class Runtime implements StoreApi {
     }
   }
   private readonly thinkingNow = new ThinkingRegistry();
+  private readonly callStops = new ModelCallStops(async (id) => (await this.sortie(id))?.status === 'revoked');
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
   async thinking(): Promise<ThinkingEntry[]> {
     return this.thinkingNow.snapshot();
@@ -334,17 +366,21 @@ export class Runtime implements StoreApi {
     params: Record<string, unknown>,
     timeoutMs: number,
     onUsage?: (observation: UsageObservation | null) => void,
+    model?: ModelCall,
   ): Promise<unknown> {
-    return callModelWithUsage({
-      home: this.home,
-      nervous: this.nervous,
-      brain: this.brain,
-      method,
-      params,
-      timeoutMs,
-      onPromptMetrics: (m) => this.recordPromptSample(m),
-      ...(onUsage ? { onUsage } : {}),
-    });
+    return this.callStops.run(params.sortieId, model, (followed) =>
+      callModelWithUsage({
+        home: this.home,
+        nervous: this.nervous,
+        brain: this.brain,
+        method,
+        params,
+        timeoutMs,
+        onPromptMetrics: (m) => this.recordPromptSample(m),
+        ...(onUsage ? { onUsage } : {}),
+        ...(followed ? { model: followed } : {}),
+      }),
+    );
   }
   async modelUsage(before?: number, limit?: number) {
     return (await this.nervous.call('usage.page', {
@@ -519,8 +555,9 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
-    options?: { useSuggestedFix?: boolean },
+    source:
+      'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` | `panel:${string}` = 'api',
+    options?: { useSuggestedFix?: boolean; version?: string },
   ) {
     // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
     const pending = await allApprovals(this).catch(() => []);
@@ -536,6 +573,7 @@ export class Runtime implements StoreApi {
             decision,
             source,
             ...(options?.useSuggestedFix ? { useSuggestedFix: true } : {}),
+            ...(options?.version ? { version: options.version } : {}),
           },
           decision === 'approve' ? gateCallTimeoutMs(match?.card.tool) : undefined,
         ),
@@ -558,16 +596,17 @@ export class Runtime implements StoreApi {
       gateCallTimeoutMs('browser.click'),
     )) as RetriedSortie | null;
   }
-  /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
-  async spear(id: string, reason: string) {
+  /**
+   * Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it, end its model call;
+   * executed effects are reported. `takenBack`: the owner's own words were wrong, so no pilot who advised on them loses
+   * trust (F-011-T18).
+   */
+  async spear(id: string, reason: string, takenBack = false) {
     if (!(await this.sortie(id))) return null;
-    const result = (await this.nervous.call('sorties.spear', { id, reason })) as {
-      remotePending: number;
-      revoked: number;
-      stoodDown: number;
-      happened: { actionId: string; tool: string; inverse: string | null }[];
-    };
+    const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
+    this.callStops.stop(id);
     if (result.remotePending) this.peersController.triggerCancelRemote();
+    if (result.ended || takenBack) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {
@@ -596,7 +635,13 @@ export class Runtime implements StoreApi {
   }
   async sortie(id: string) {
     return (await this.nervous.call('sorties.get', { id })) as
-      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | null;
+      | (SortieSummary & {
+          detail: ActionDetail[];
+          timings?: SortieTiming[];
+          rounds?: ModelRound[];
+          story?: SortieStory;
+        })
+      | null;
   }
   async events(sortieId: string, after = 0, limit = 50) {
     return (await this.nervous.call('events.page', { sortieId, after, limit })) as SortieEvent[];
@@ -833,30 +878,62 @@ export class Runtime implements StoreApi {
         this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
   }
+  /** F-174-T02: the ledger's two records of a terminal (src/terminal-ledger.ts). */
+  recordTerminalOpen(opening: TerminalOpening): Promise<string> {
+    return this.nervous.call('terminal.opened', { ...opening }) as Promise<string>;
+  }
+  async recordTerminalClosed(end: TerminalEnd): Promise<void> {
+    await this.nervous.call('terminal.closed', { ...end });
+  }
+  async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
+    await this.nervous.call('terminal.unknown', { ...info });
+  }
+  /** F-239-T02: the questions about repositories' Git settings; the process that runs the jobs holds them. */
+  readonly gitSettings: GitSettingsApi = gitSettingsOver((method, params) => this.nervous.call(method, params));
+  /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
+  openTerminals(): Promise<OpenTerminalRecord[]> {
+    return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;
+  }
+  async saveOpenTerminal(entry: OpenTerminalRecord): Promise<void> {
+    await this.nervous.call('terminal.openSave', { ...entry });
+  }
+  async forgetOpenTerminal(id: string): Promise<void> {
+    await this.nervous.call('terminal.openForget', { id });
+  }
+  /** F-174-T03: where a device last had its terminal windows. */
+  terminalLayout(device: string): Promise<SavedWindow[]> {
+    return this.nervous.call('terminal.layout', { device }) as Promise<SavedWindow[]>;
+  }
+  async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
+    await this.nervous.call('terminal.saveLayout', { device, windows });
+  }
+  /** F-174-T68: deletes the layouts of devices that are no longer paired. */
+  async forgetUnpairedLayouts(paired: string[]): Promise<void> {
+    await this.nervous.call('terminal.forgetUnpaired', { paired });
+  }
+  /** F-174-T12: the launch buttons' commands the owner has run once. */
+  terminalCommandsUsed(): Promise<string[]> {
+    return this.nervous.call('terminal.usedCommands', {}) as Promise<string[]>;
+  }
+  async terminalCommandUsed(line: string): Promise<void> {
+    await this.nervous.call('terminal.useCommand', { line });
+  }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
-  chat(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      quoted?: boolean;
-      about?: string;
-    },
-  ): Promise<ChatReply> {
+  chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
   }
-  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
-  async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
-    const turns = (await this.nervous.call('misato.context', { conversation })) as {
-      request: string;
-      reply?: string;
-    }[];
-    return turns.map(({ request, reply }) => ({ request, ...(reply ? { reply } : {}) }));
+  handsFree(message: string, conversation?: string): boolean {
+    return this.chatController.handsFree(message, conversation);
+  }
+  /** F-250-T01: what Misato still sees of a conversation, its words only. */
+  chatHistory(conversation: string) {
+    return stillSeen(this.nervous, conversation);
+  }
+  /** F-250-T03: a page of what was said with her, before `before`. */
+  chatOlder(conversation: string, before?: number) {
+    return olderMessages(this, conversation, before);
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
@@ -901,7 +978,8 @@ export class Runtime implements StoreApi {
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       spear: (id, reason) => this.spear(id, reason),
-      chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
+      chatOnce: (message, conversation, about, stop) =>
+        this.chatController.chatOnce(message, conversation, about, stop),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
       resumePrinter: (sortieId) =>
         this.approvalsController.resumePrinter(sortieId, async (base) =>
@@ -915,19 +993,7 @@ export class Runtime implements StoreApi {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
   }
@@ -984,16 +1050,27 @@ export class Runtime implements StoreApi {
   proposePilot(domain: string, now = new Date()): Promise<boolean> {
     return this.pilotsController.proposePilot(domain, now);
   }
+  private readonly testToolsEntry?: URL;
+  private readonly testToolsRetryPausesMs?: readonly number[];
+  private readonly testToolsLog?: (message: string) => void;
+  private closed = false;
   private toolsClient?: ProcessClient;
   /** The tools process, started the first time a granted MCP tool is needed (F-021). */
   private toolsProcess(): ProcessClient {
-    if (!this.toolsClient)
+    if (!this.toolsClient) {
+      if (this.closed) throw new RpcFault(PROCESS_GONE, 'tools process unavailable.');
       this.toolsClient = new ProcessClient(
-        new URL('./tools-process.ts', import.meta.url),
+        this.testToolsEntry ?? new URL('./tools-process.ts', import.meta.url),
         this.home ? [this.home] : [],
         'tools',
         30_000,
+        STARTUP_MS,
+        {
+          retryPausesMs: this.testToolsRetryPausesMs ?? TOOLS_RETRY_PAUSES_MS,
+          ...(this.testToolsLog ? { log: this.testToolsLog } : {}),
+        },
       );
+    }
     return this.toolsClient;
   }
   private alertPoller?: AlertPoller;
@@ -1128,22 +1205,19 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
-  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
-  private ownLandings(): OwnLanding[] {
-    if (this.database === ':memory:') return [];
+  /** The serving process's own connection for the Landing zone's reads; null for a store in memory. */
+  private landingDb(): DatabaseSync | null {
+    if (this.database === ':memory:') return null;
     this.orderDrafts();
-    try {
-      return this.healthDb!.prepare(
-        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
-      ).all() as unknown as OwnLanding[];
-    } catch {
-      return [];
-    }
+    return this.healthDb!;
   }
+  /** F-241-T03: the review class kept when NERV opened a PR; undefined for another. */
+  prReviewClass = (repo: string, pr: number) => storedReviewClass(this.landingDb(), repo, pr);
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
-    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
+    const own = () => readOwnLandings(this.landingDb());
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, own, this.prReviewClass);
     return this.landingTrains.read(
       {
         allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
@@ -1207,9 +1281,9 @@ export class Runtime implements StoreApi {
       );
     return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
   }
-  /** F-164-T26: the Now pins, area positions and area order as the coordinator's origin has them now. */
-  async liveIndexPositions(): Promise<PositionsView> {
-    return showPositionsFromOrigin({ checkout: this.solutionCheckout() });
+  /** F-164-T26: the pins (B-630: the closed ones left out), area positions and area order as origin has them now. */
+  async liveIndexPositions() {
+    return withOpenPins(showPositionsFromOrigin({ checkout: this.solutionCheckout() }), await this.liveIndexGraph());
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
     return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
@@ -1823,7 +1897,7 @@ export class Runtime implements StoreApi {
       home: this.home,
       nervous: this.nervous,
       brain: this.brain,
-      modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+      modelCall: (...call) => this.modelCall(...call),
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
@@ -1947,8 +2021,8 @@ export class Runtime implements StoreApi {
   async reloadModels() {
     return this.routesController.reloadModels();
   }
-  async ask(ask: Ask) {
-    return this.routesController.ask(ask);
+  async ask(ask: Ask, call?: ModelCall) {
+    return this.routesController.ask(ask, call);
   }
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */
   private async routes(): Promise<{ routes?: Record<RouteName, RouteHealth>; degraded: string[] }> {
@@ -1967,6 +2041,18 @@ export class Runtime implements StoreApi {
   async codingJobList() {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
+  /** F-216-T08: a page of every coding job's runs. */
+  /** F-216-T11: the owner's own press on a coding job (StoreSorties.pressJob). */
+  async pressJob(ask: import('./job-press.ts').JobPress) {
+    return (await this.nervous.call(
+      'coding.press',
+      { ...ask },
+      gateCallTimeoutMs('coding.start_job'),
+    )) as import('./job-press.ts').JobPressed;
+  }
+  async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
+    return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
+  }
   async codingJobOutput(jobId: string, after: number) {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;
@@ -1976,9 +2062,45 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
       import('./job-events.ts').JobActionsRead | undefined;
   }
+  private codingJob(jobId: string) {
+    return findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
-    const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+    const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. One, as it knows what it recorded. */
+  private readonly comparisons = compareApi(
+    () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+    async (title) => {
+      const sortieId = await this.nervous.call('sorties.open', { title });
+      return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+    },
+  );
+  compare() {
+    return this.comparisons;
+  }
+  async codingJobChanges(jobId: string) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobChanges(job);
+  }
+  private readonly changeExplanations = new ChangeExplanations();
+  async explainCodingJob(jobId: string, input: unknown) {
+    const job = this.codingJob(jobId);
+    if (!job) return undefined;
+    const goal = async () => {
+      const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
+      return stepGoal(job.repoPath, run?.stepId);
+    };
+    return explainChange({ job, goal, ...this.routesController.explainModel() }, input, this.changeExplanations);
+  }
+  async codingJobFile(jobId: string, head: string, n: number) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobFile(job, head, n);
+  }
+  async codingJobPlaces(jobId: string, paths: readonly string[], options: PlacesOptions) {
+    const run = (await this.nervous.call('coding.runInfo', { jobId })) as CodingRunInfo | null;
+    return jobFailurePlaces(this.home ? (readConfig(this.home).codingRepos ?? []) : [], run, jobId, paths, options);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
@@ -2054,6 +2176,13 @@ export class Runtime implements StoreApi {
     this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
     return this.findingDecisionStore;
   }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
+  sshHosts(): SshHostStore {
+    this.orderDrafts();
+    this.sshHostStore ??= new SshHostStore(this.healthDb!);
+    return this.sshHostStore;
+  }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
   indexCache(): LiveIndexCache {
@@ -2071,9 +2200,7 @@ export class Runtime implements StoreApi {
   private queueStore?: QueueStore;
   /** B-283-T02: the queues that ran (from `nerv queue`, in the same database), for the forecast's speed per queue. */
   queuesRan(): number {
-    this.orderDrafts();
-    this.queueStore ??= new QueueStore(this.healthDb!);
-    return this.queueStore.queuesRan();
+    return this.queues().queuesRan();
   }
   /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
   runnerLastStarts(): Map<string, string> {
@@ -2085,6 +2212,10 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return codexLimitHit(this.healthDb!);
   }
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage() {
+    return readAgyUsage(this.home);
+  }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
     this.orderDrafts();
@@ -2093,6 +2224,10 @@ export class Runtime implements StoreApi {
       grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
       spentSince: (asOf) => spend.spentSince(asOf),
     };
+  }
+  creditLimits(): { jobUsd: number; dayUsd: number } {
+    const { jobUsd, dayUsd } = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
+    return { jobUsd, dayUsd };
   }
   /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
   queueSpend(): { queue: number; usd: number }[] {
@@ -2108,8 +2243,7 @@ export class Runtime implements StoreApi {
   }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
-    this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+    return this.queues().served();
   }
   /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
   outsideAgentJobs(): import('./coding-job-output.ts').CodingJobSummary[] {
@@ -2118,8 +2252,7 @@ export class Runtime implements StoreApi {
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
-    this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!)).past();
+    return this.queues().past();
   }
   private openPrCounts?: OpenPrCounts;
   /**
@@ -2133,8 +2266,7 @@ export class Runtime implements StoreApi {
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {
-    this.orderDrafts();
-    const q = (this.queueStore ??= new QueueStore(this.healthDb!));
+    const q = this.queues();
     // F-185-T26: the steps the owner named on the queue's + Queue run go first.
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
@@ -2144,12 +2276,20 @@ export class Runtime implements StoreApi {
       queue,
       run?.steps ?? [],
       run?.verify === true,
+      () => {
+        const now = new Date();
+        const config = this.home ? readConfig(this.home) : undefined;
+        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+        return jobsLeft(terms, q.grants, queue, now);
+      },
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues(): QueueStore {
     this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!));
+    const base = () => (this.home ? readConfig(this.home).base.id : null);
+    return (this.queueStore ??= new QueueStore(this.healthDb!, base));
   }
   /** F-170-T15: Confirm batch, packed by the hours the live index gives the drafts. */
   queueConfirm(queue: number): Promise<QueueBatch> {
@@ -2169,8 +2309,10 @@ export class Runtime implements StoreApi {
     const home = this.home;
     const config = () => (home ? readConfig(home) : undefined);
     const waiting = new WaitingChecks();
+    const base = config()?.base.id;
     this.queueSupervisorValue = new QueueSupervisor({
       db,
+      ...(base ? { base } : {}),
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
@@ -2190,11 +2332,10 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
-      // its own source, so the ledger does not say someone declined it.
+      // B-444-T10: under its own source, so the ledger does not say the owner declined it.
       cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
-      // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
+      // F-185-T34: each batch under the owner's Save starts in the nervous process with no card.
       coverBatch: (params) =>
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
           approvalId: string;
@@ -2222,23 +2363,20 @@ export class Runtime implements StoreApi {
         : {}),
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
+      jobsPerRepo: () => config()?.codingJobsPerRepo ?? DEFAULT_JOBS_PER_REPO,
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
-      notify: (message, level) =>
-        void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
+      notify: (message, level) => this.notice(message, { level }),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // F-185-T35: the end of quiet hours, for the one night card.
-      quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // B-463-T01: when tonight's quiet hours began, for one night card per night.
-      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      allowances: () => {
-        try {
-          return readAllowances(workUsageStore());
-        } catch {
-          return [];
-        }
-      },
+      allowances: () => allowanceReadings(home),
+      creditBackAt: () =>
+        creditBackAt(
+          new ApiCreditSpend(this.healthDb!),
+          config()?.apiCredit ?? DEFAULT_API_CREDIT_CAPS,
+          new Date(),
+          this.scheduleSettings().timeZone,
+        ),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
@@ -2264,8 +2402,21 @@ export class Runtime implements StoreApi {
    * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
    * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
-  queuesSaved(countChanged: boolean): Promise<void> {
+  async queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */
+  async saveQueueSetting(
+    setting: QueueSetting,
+    by: 'page' | 'phone',
+  ): Promise<{ settings: Partial<ForecastSettings>; approved: number[] }> {
+    return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
+      ReturnType<Runtime['saveQueueSetting']>
+    >;
+  }
+  /** F-268-T07: Go on anyway, written with its approval in the nervous process. */
+  async saveQueueGoOn(go: GoOn, by: 'page' | 'phone'): Promise<unknown> {
+    return this.nervous.call('queue.goOn', { go: { ...go }, by });
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {
@@ -2275,7 +2426,7 @@ export class Runtime implements StoreApi {
    * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
    * answer comes once the control is stored; the pass that obeys it goes on by itself.
    */
-  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+  async queueControl(queue: number | 'all', action: QueueControlAction): Promise<QueueControlRow[]> {
     const supervisor = this.queueSupervisor();
     supervisor.setControl(queue, action);
     void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
@@ -2374,6 +2525,7 @@ export class Runtime implements StoreApi {
   }
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
+    this.closed = true;
     this.laneStarter?.stop();
     try {
       this.queueSupervisorValue?.stop();

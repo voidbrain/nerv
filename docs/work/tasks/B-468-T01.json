@@ -14,12 +14,12 @@
     "bricks:F-091-T01"
   ],
   "resources": [
-    "web/src/nodo.ts",
+    "web/src/home-chat.ts",
     "web/src/session.ts",
     "web/src/surface-photos.ts",
     "src/server.ts",
     "test/surface-photos.test.ts",
-    "test/surface-join.browser.mjs",
+    "test/surface-join.test.mjs",
     "docs/work/records/B-468.md",
     "docs/work/tasks/B-468-T01.json"
   ],

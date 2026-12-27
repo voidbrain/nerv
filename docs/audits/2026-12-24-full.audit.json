@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "kind": "full",
+  "reviewed": "2026-12-24T11:54:00.000Z",
+  "baseline": "759724c62085a48b1d355c15026f107bc6cc4be3",
+  "report": "docs/audits/2026-12-24-full.md",
+  "areas": {
+    "code": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: code row and findings",
+      "limits": "bounded by the checks and the shapes read; no line-by-line read of the week's change"
+    },
+    "logic": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: logic row and findings",
+      "limits": "two paths traced by reading; no attack run"
+    },
+    "tests": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: tests row and findings",
+      "limits": "suites not run locally; CI full run 51572019917 used; some Linux skips print no reason"
+    },
+    "documentation": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: documentation row and findings",
+      "limits": "guides, screenshots and clips not compared or re-recorded",
+      "readme": "Pages, open and launch commands, queues and lander, update times, printer paragraph and Node version compared: none wrong. Left out: terminals, Files window, saved SSH hosts (F-174-T70) and nerv apps (F-265). Kaji workers, evaluations, companion and Windows and Linux services not compared."
+    },
+    "harness": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: harness row and findings",
+      "limits": "the week's rule changes not reviewed again line by line"
+    },
+    "security": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: security row and findings",
+      "limits": "no penetration testing; code flows of the open CodeQL alerts not read"
+    },
+    "delivery": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: delivery row and findings",
+      "limits": "installed service revision not read"
+    },
+    "backlog": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-24-full.md: backlog row and findings",
+      "limits": "steps judged by their data and pull requests"
+    }
+  },
+  "findings": [
+    {
+      "id": "2026-12-24-1",
+      "text": "Five CodeQL alerts in tests (165 to 169) named by no record; four in src/ wait for the owner",
+      "evidence": "docs/work/tasks/B-305-T04.json"
+    },
+    {
+      "id": "2026-12-24-2",
+      "text": "README and threat map leave out the terminals, the Files window and the saved SSH hosts",
+      "evidence": "docs/work/tasks/F-174-T70.json"
+    },
+    {
+      "id": "2026-12-24-3",
+      "text": "Native macOS on main: 26 of 60 runs green, 26 never got a runner; 14 hours without a green run",
+      "evidence": "docs/work/tasks/B-526-T02.json"
+    },
+    {
+      "id": "2026-12-24-4",
+      "text": "Two dompurify advisories through monaco-editor 0.58.0, no fixed release yet",
+      "evidence": "docs/work/tasks/F-216-T14.json"
+    },
+    {
+      "id": "2026-12-24-5",
+      "text": "69 files over 600 lines; the approved split has not started",
+      "evidence": "docs/work/records/F-203.md"
+    },
+    {
+      "id": "2026-12-24-6",
+      "text": "Two functions named insideWorktree with two rules",
+      "evidence": "src/job-commands.ts"
+    },
+    {
+      "id": "2026-12-24-7",
+      "text": "Backlog hygiene: 7 records with every step closed, 75 implemented steps hold others back, header 26 PRs behind",
+      "evidence": "docs/audits/2026-12-24-full.md"
+    },
+    {
+      "id": "2026-12-24-8",
+      "text": "No .github/dependabot.yml: pinned workflow actions get no update PRs",
+      "evidence": "docs/audits/2026-12-24-full.md"
+    },
+    {
+      "id": "2026-12-24-9",
+      "text": "Outdated packages without an advisory",
+      "evidence": "docs/audits/2026-12-24-full.md"
+    }
+  ]
+}

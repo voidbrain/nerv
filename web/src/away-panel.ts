@@ -23,7 +23,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
   template: `
     <nerv-panel [heading]="t().awTitle" headingId="dash-away" id="away">
       <span panel-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
-      <p class="aw-summary" data-testid="aw-summary">{{ debrief().summary }}</p>
+      <p class="aw-summary" data-testid="aw-summary">@for (p of debrief().parts; track $index) {<span [attr.data-tone]="p.tone">{{ p.text }}</span>}</p>
       <ul class="aw-rows">
         @for (s of debrief().rows; track s.realId) {
           <li [attr.data-away]="s.realId">
@@ -66,24 +66,6 @@ const VISIT = 'nerv.dashboard.lastVisit';
     }
     .aw-summary {
       margin: 0 0 6px;
-    }
-    /* bx-status-row, bx-badge and bx-button read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-control-border: var(--border);
-      --bx-list-row-bg: transparent;
-      --bx-list-row-border: transparent;
-      --bx-list-row-detail: var(--muted);
     }
     .aw-rows {
       list-style: none;

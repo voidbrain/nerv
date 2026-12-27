@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-286",
-  "kind": "bug",
-  "title": "A stop is refused when the service starts or ends a child process between the preview and the stop",
-  "priority": "P2",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

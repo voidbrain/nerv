@@ -28,8 +28,10 @@ import {
 
 const execFile = promisify(execFileCb);
 import { databasePath, defaultBase, defaults } from '../src/config.ts';
+import { HAND_STARTED_RUNNING, serviceCommand } from '../src/service.ts';
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
+import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
 
 const SHA_A = 'a'.repeat(40);
 
@@ -133,7 +135,7 @@ test('windowsServiceAdapter executes install, status, start, stop and uninstall 
         base: defaultBase,
         build: { commit: SHA_A },
         database: { quick_check: 'ok' },
-        processes: { nervous: 1, brain: 2, brainAlive: true },
+        processes: { nervous: 99999, brain: 2, brainAlive: true },
         models: {},
       }),
     );
@@ -331,7 +333,7 @@ test(
           base: defaultBase,
           build: { commit: doctorCommit },
           database: { quick_check: 'ok' },
-          processes: { nervous: 1, brain: 2, brainAlive: true },
+          processes: { nervous: 99999, brain: 2, brainAlive: true },
           models: {},
         }),
       );
@@ -562,4 +564,173 @@ test('B-091: Windows inspect waits for a live database lock held by an exiting s
     await exited;
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
+});
+
+/**
+ * B-589: a Windows service behind fake system commands; `state` sets its nervous process. After `hang` its doctor stays
+ * silent until one look has given up on it: only that look has a short limit (B-620), so a slow answer is no miss.
+ */
+async function windowsService() {
+  let running = false,
+    hangs = false;
+  const probe = { timeoutMs: 60_000, attempts: 1 };
+  const state = { nervous: 9999998 };
+  const hang = () => {
+    hangs = true;
+    probe.timeoutMs = 100;
+  };
+  const server = createServer((req, res) => {
+    if (!running) return void req.socket.destroy();
+    if (hangs)
+      return void res.on('close', () => {
+        hangs = false;
+        probe.timeoutMs = 60_000;
+      });
+    const processes = { nervous: state.nervous, brain: 2, brainAlive: true };
+    res.end(
+      JSON.stringify({
+        base: defaultBase,
+        build: { commit: SHA_A },
+        database: { quick_check: 'ok' },
+        processes,
+        models: {},
+      }),
+    );
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { root, context } = makeFixture((server.address() as { port: number }).port);
+  const run = async (program: string, args: string[]) => {
+    const all = args.join(' ');
+    const ok = (out = '') => ({ status: 0, out, err: '' });
+    if (program === context.node) return ok(all.includes('--version') ? 'v24.0.0\n' : '');
+    if (program === 'git')
+      return ok(
+        all.includes('rev-parse') ? SHA_A : all.includes('get-url') ? 'https://github.com/voidbrain/nerv.git' : '',
+      );
+    if (program === 'schtasks') {
+      if (args[0] === '/Run') running = true;
+      if (args[0] === '/Query' && !running) return { status: 1, out: '', err: 'cannot find the file specified' };
+      const task = `wscript.exe //B //Nologo "${join(context.home, 'nerv-service.vbs')}"`;
+      return ok(`TaskName: \\NERV Agency\r\nStatus: Running\r\nTask To Run: ${task}\r\n`);
+    }
+    if (all.includes('GetProcessById')) return ok(`133000000000000000|${context.node}\r\n`);
+    const cli = `"${context.node}" ${join(context.source, 'src', 'cli.ts')} serve`;
+    return ok(running ? `99999|1|node.exe|${cli}\r\n${state.nervous}|99999|node.exe|node nervous\r\n` : '');
+  };
+  return {
+    host: windowsServiceAdapter(context, run, {}, probe),
+    state,
+    hang,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    },
+  };
+}
+
+for (const changed of [false, true])
+  test(`B-589: a busy Windows service that misses the final look ${changed ? 'and runs as another process ends uncertain' : 'is asked again'}`, async () => {
+    const { host, state, hang, close } = await windowsService();
+    try {
+      const health = host.health!;
+      host.finalCheck = { deadlineMs: 60_000, intervalMs: 10 };
+      host.health = async (p) => {
+        const h = await health(p);
+        hang();
+        if (changed) state.nervous = 8888888;
+        return h;
+      };
+      const plan = await planService(host, 'install');
+      assert.deepEqual(plan.blockers, []);
+      const applied = applyService(host, plan, plan.digest);
+      if (changed) await assert.rejects(applied, /process of the health check is gone \(pid 9999998\)/);
+      else assert.equal((await applied).state, 'completed');
+    } finally {
+      await close();
+    }
+  });
+
+test('B-589-T02: an uncertain update is confirmed through the Windows adapter, for the same process only', async () => {
+  const { host, state, close } = await windowsService();
+  try {
+    const plan = await planService(host, 'install');
+    assert.equal((await applyService(host, plan, plan.digest)).state, 'completed');
+    await confirmsOnlyTheSameProcess(host, (pid) => (state.nervous = pid));
+  } finally {
+    await close();
+  }
+});
+
+test('B-619: Windows stop reports a hand-started NERV, waits briefly for stop, else stays quiet', async (t) => {
+  const token = 'w'.repeat(32);
+  let onStatus: (() => void) | undefined;
+  let closed = false;
+  const server = createServer((req, res) => {
+    if (req.url === '/api/status' && req.headers.authorization === `Bearer ${token}`) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ name: 'NERV Agency' }));
+      onStatus?.();
+      return;
+    }
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Authentication required.' }));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const port = (server.address() as { port: number }).port;
+  const { root, context } = makeFixture(port);
+  writeFileSync(join(context.home, 'token'), token + '\n', { mode: 0o600 });
+  const closeServer = async () => {
+    if (closed) return;
+    closed = true;
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+  };
+  t.after(async () => {
+    await closeServer();
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const noopEnds = { before: async () => {}, after: async () => {} };
+  const actions: string[] = [];
+  const fakeStop = (action: string) => void actions.push(action);
+  const said: string[] = [];
+
+  // 1. A NERV started by hand still answers after stop.
+  const stillUp = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 120,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stillUp, false);
+  assert.deepEqual(actions, ['stop']);
+  assert.deepEqual(said, [HAND_STARTED_RUNNING]);
+  const headers = { authorization: `Bearer ${token}` };
+  const check = await fetch(`http://127.0.0.1:${port}/api/status`, { headers });
+  assert.equal(check.status, 200);
+  await check.body?.cancel();
+
+  // 2. Service ends a moment later: no line printed.
+  onStatus = () => {
+    onStatus = undefined;
+    void closeServer();
+  };
+  said.length = 0;
+  const stoppedSoon = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stoppedSoon, true);
+  assert.equal(said.length, 0);
+
+  // 3. Nothing runs: no line printed.
+  said.length = 0;
+  const nothing = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(nothing, true);
+  assert.equal(said.length, 0);
 });

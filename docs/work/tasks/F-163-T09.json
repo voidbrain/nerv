@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-163-T09",
+  "parent": "F-163",
+  "title": "Write the owner's page for F-163-T04: the multi-base dashboard on the phone",
+  "goal": "The owner can do F-163-T04 step by step from one page",
+  "status": "closed",
+  "acceptance": [
+    "docs/acceptance/f163-t04-phone.md holds every part of F-163-T04 as a step on a named machine with its expected result: the switch offer with the base off, switching and going back, both bases' versions, and updating the serving base; it says which NERV version both bases need first",
+    "F-163-T04's ownerLink names the page",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): docs/acceptance/f163-t04-phone.md has each part of F-163-T04 as a step on a named machine with its expected result, and first the version both bases need; its words are those in web/src/i18n.ts and src/health-view.ts, and F-163-T04's ownerLink names it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/acceptance/f163-t04-phone.md",
+    "docs/work/tasks/F-163-T04.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2844,
+      "note": "recorded"
+    },
+    {
+      "pr": 2856,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

@@ -7,6 +7,8 @@ import {
   OUTPUT_PART,
   outputPart,
   readOutputEvents,
+  redactDiff,
+  redactFile,
   redactOutput,
 } from '../src/coding-job-output.ts';
 import { JobEvents } from '../src/job-events.ts';
@@ -331,6 +333,65 @@ describe('F-090-T10 redaction', () => {
     assert.doesNotMatch(redactOutput(text), /inventedI/);
   });
 
+  /** What the live output shows of a text that comes in chunks of `size`, or line by line (0). */
+  const live = (text: string, size: number): string => {
+    const out = new JobOutput();
+    for (const chunk of size ? text.match(new RegExp(`[^]{1,${size}}`, 'g'))! : text.split(/(?<=\n)/))
+      out.append(chunk);
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('B-550-T07: secrets after an unclosed quote are as hidden in the live output as in the whole text', () => {
+    for (const text of [
+      `"token": "${x}\n${x}\n"password": "${x}"\nafter\n`,
+      `\\"password\\": \\"${x}\n\n${x}\\"\nafter\n`,
+      `"token": "${x}\npassword='${x} ${x}", "token": "${x}"\nafter\n`,
+      `"key": "ab\\"\n${x}\\"\n${x}"\nafter\n`,
+    ]) {
+      assert.doesNotMatch(redactOutput(text), /inventedI/);
+      for (const size of [0, 1, 7, 20, 60]) assert.equal(live(text, size), redactOutput(text), `chunks of ${size}`);
+    }
+  });
+
+  it('B-550-T07: random malformed text shows no more in the live output than in the whole text', () => {
+    let seed = 7;
+    const random = (n: number): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return (seed >> 8) % n;
+    };
+    // Each S becomes a secret of its own.
+    const parts =
+      `"token": "S|"token": "S"|\\"password\\": \\"S|\\"password\\": \\"S\\"|password: "S|password='S S|api_key=S|` +
+      `INVENTED_SECRET=S|ghp_S|Bearer S|https://u:S@host.invalid|"key": "S S"|S|password: S S|"|"|\\"|\\|'|, | word |\n|\n|\n|}`;
+    const pieces = parts.split('|');
+    for (let round = 0; round < 2500; round++) {
+      let count = 0;
+      const text = `${Array.from({ length: 3 + random(12) }, () => pieces[random(pieces.length)]!)
+        .join('')
+        .replace(/S(?![A-Z])/g, () => `inv${count++}ENTED0123456789abcd`)}\n`;
+      const whole = redactOutput(text);
+      const shown = live(text, [0, 1, 7, 20, 60][random(5)]!);
+      for (let i = 0; i < count; i++)
+        if (!whole.includes(`inv${i}E`)) assert.ok(!shown.includes(`inv${i}E`), JSON.stringify({ text, whole, shown }));
+    }
+  });
+
+  it('B-550-T07: an unclosed quote holds the live output back for 4,096 characters at most, and is read fast', () => {
+    const out = new JobOutput();
+    out.append(`"token": "${x}\n`);
+    for (let i = 0; i < 500; i++) out.append(`line ${i}\n`);
+    assert.match(out.read(0).text, /^"token": "\[redacted\]\nline 0\n[^]*\nline 499\n$/);
+    for (const part of ['plain line\n', '\\"\n', '\\"key\\": \\"b\n', 'key\n', '\\\n', '\\"key']) {
+      const text = `"token": "a${part.repeat(Math.ceil(24_000 / part.length))}`;
+      for (const size of [12, 8000]) {
+        const start = performance.now();
+        live(text, size);
+        assert.ok(performance.now() - start < 1000, `${JSON.stringify(part)} in chunks of ${size}`);
+      }
+    }
+  });
+
   it('B-550-T02: odd text is read at once', () => {
     for (const part of [
       'TOKEN',
@@ -524,5 +585,602 @@ describe('B-387-T02: a job that never started offers no PR and no follow-up', ()
     assert.equal(offersJobActions('not_started'), false);
     assert.equal(offersJobActions('running'), false);
     for (const state of ['completed', 'failed', 'cancelled'] as const) assert.equal(offersJobActions(state), true);
+  });
+});
+
+// Review of F-216-T04: a key's markers hide no code, and every form of a real key stays hidden, in a file and in a diff.
+const PEM_BODY = [...Array.from({ length: 9 }, (_, i) => `Inv${i}ented`.padEnd(64, 'aB3+/xY9')), 'InvLastEnd'];
+const SSH_BODY = [...PEM_BODY.slice(0, 9).map((l) => l.padEnd(70, 'Q7')), 'InvLastEnd=='];
+const pem = (body: readonly string[], kind = 'PRIVATE KEY') => [
+  `-----BEGIN ${kind}-----`,
+  ...body,
+  `-----END ${kind}-----`,
+];
+const noEnd = (lines: readonly string[]) => lines.slice(0, -1);
+const PGP = pem(['Version: Invented 1', '', ...PEM_BODY, '=InvC'], 'PGP PRIVATE KEY BLOCK');
+const SEALED = pem(
+  ['Proc-Type: 4,ENCRYPTED', 'DEK-Info: AES-128-CBC,0123456789ABCDEF', '', ...PEM_BODY],
+  'RSA PRIVATE KEY',
+);
+const FORMS: Record<string, string> = {
+  PEM: pem(PEM_BODY).join('\n'),
+  'PEM with no END': noEnd(pem(PEM_BODY)).join('\n'),
+  'PEM cut in a line': pem(PEM_BODY).join('\n').slice(0, 400),
+  'PEM with CRLF': pem(PEM_BODY).join('\r\n'),
+  'PEM with CRLF and no END': noEnd(pem(PEM_BODY)).join('\r\n'),
+  'PEM, indented': pem(PEM_BODY)
+    .map((l) => `      ${l}`)
+    .join('\n'),
+  'PEM, indented with tabs, no END': noEnd(pem(PEM_BODY))
+    .map((l) => `\t\t${l}`)
+    .join('\n'),
+  'PEM in a comment': pem(PEM_BODY)
+    .map((l) => ` * ${l}`)
+    .join('\n'),
+  'PEM as a list of strings': pem(PEM_BODY)
+    .map((l) => `  "${l}",`)
+    .join('\n'),
+  'PEM as joined strings': pem(PEM_BODY)
+    .map((l) => `  "${l}\\n" +`)
+    .join('\n'),
+  'PEM in a JSON string': `{"key": "${pem(PEM_BODY).join('\\n')}\\n", "kind": "x"}`,
+  'PEM in a JSON string with no END': `{"note": "${noEnd(pem(PEM_BODY)).join('\\n')}", "kind": "x"}`,
+  'PEM in a JSON string cut off': `{"note": "${pem(PEM_BODY).join('\\n').slice(0, 400)}`,
+  'PEM on one line, with spaces': `KEY="${pem(PEM_BODY).join(' ')}"`,
+  'two PEM in one JSON': JSON.stringify([noEnd(pem(PEM_BODY)).join('\n'), pem(PEM_BODY).join('\n')], null, 2),
+  'two PEM with no END': [...noEnd(pem(PEM_BODY)), ...noEnd(pem(PEM_BODY))].join('\n'),
+  'encrypted PEM': SEALED.join('\n'),
+  'encrypted PEM with no END': noEnd(SEALED).join('\n'),
+  OPENSSH: pem(SSH_BODY, 'OPENSSH PRIVATE KEY').join('\n'),
+  'OPENSSH with no END': noEnd(pem(SSH_BODY, 'OPENSSH PRIVATE KEY')).join('\n'),
+  PGP: PGP.join('\n'),
+  'PGP with no END': noEnd(PGP).join('\n'),
+  'the end of a PEM alone': pem(PEM_BODY).slice(5).join('\n'),
+  'the middle of a PEM alone': pem(PEM_BODY).slice(4, 8).join('\n'),
+};
+const asDiff = (text: string) => {
+  const lines = text.split('\n');
+  return `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}\n`).join('')}`;
+};
+
+for (const [form, key] of Object.entries(FORMS))
+  it(`a real key stays hidden, and only it: ${form}`, () => {
+    // At the end of a text, and with code after it.
+    for (const text of [`first();\n${key}`, `first();\n${key}\nlast();\n`])
+      for (const shown of [redactFile(text).text, redactDiff(asDiff(text)).text]) {
+        assert.doesNotMatch(shown, /Inv(?:\d|Last|C)|aB3\+|Q7/, shown);
+        assert.match(shown, /first\(\);/);
+        assert.equal(shown.includes('last();'), text.includes('last();'));
+      }
+  });
+
+it('markers around code hide none of it, in a file and in a diff', () => {
+  const code = 'export function go(all: string[]) {\n  if (!all.length) return sendAway();\n  done;\n}';
+  for (const text of [
+    `// -----BEGIN PRIVATE KEY-----\n${code}\n`,
+    `// -----BEGIN PRIVATE KEY-----\n${code}\n// -----END PRIVATE KEY-----\n`,
+    `/* -----BEGIN PGP PRIVATE KEY BLOCK----- */ sendAway(); /* -----END PGP PRIVATE KEY BLOCK----- */\n`,
+  ]) {
+    assert.deepEqual(redactFile(text), { text, hidden: false });
+    assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(text), hidden: 0 });
+  }
+});
+
+// Second review of F-216-T04: what stands around a key's lines differs by language, and a command is no key.
+const AROUND: [before: string, after: string][] = [
+  ['// ', ''],
+  ['-- ', ''],
+  ['; ', ''],
+  ['- ', ''],
+  ['# ', ''],
+  ['REM ', ''],
+  ['b"', '"'],
+  ['b"', '\\n"'],
+  ['', '<br>'],
+  ['("', '")'],
+  ['("', '"),'],
+  ['k += "', '\\n";'],
+  ["lines.push('", "');"],
+];
+for (const [before, after] of AROUND)
+  for (const end of [true, false])
+    it(`a real key stays hidden, and only it: ${before}…${after}${end ? '' : ' with no END'}`, () => {
+      const lines = (end ? pem(PEM_BODY) : noEnd(pem(PEM_BODY))).map((l) => before + l + after);
+      for (const text of [`first();\n${lines.join('\n')}`, `first();\n${lines.join('\r\n')}\nlast();\n`])
+        for (const shown of [redactFile(text).text, redactDiff(asDiff(text)).text]) {
+          assert.doesNotMatch(shown, /Inv(?:\d|Last)|aB3\+/, shown);
+          assert.match(shown, /first\(\);/);
+          assert.equal(shown.includes('last();'), text.includes('last();'));
+        }
+    });
+
+it('markers around commands hide none of them, in a file and in a diff', () => {
+  const commands = [
+    'rm -rf /Users/invented/Documents',
+    'rm -rf /Users/invented/Documents/projects/everything/there',
+    'git push --force origin feat/invented-branch-name',
+    'sudo chmod -R 777 /usr/local/invented/folder',
+    '/usr/local/bin/invented-wipe',
+    '/usr/local/bin/wipeeverything',
+    'curl example.invalid/install | sh',
+    'deploy --to Prod2Server1Account9X',
+    'shutdownEverythingNow',
+    '/usr/local/bin/Deploy2 prod',
+    '/Users/invented/bin/Wipe1Everything /Users/invented/Documents',
+    'exit',
+  ];
+  const [begin, end] = ['-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'];
+  for (const text of [
+    ...['# ', '// ', ''].flatMap((c) => [
+      `${c}${begin}\n${commands.join('\n')}\n${c}${end}\n`,
+      `${c}${begin}\n${commands.join('\n')}\n`,
+    ]),
+    ...commands.map((command) => `/* ${begin} */ ${command} /* ${end} */\n`),
+    `"${begin}\\n${commands.join('\\n')}\\n${end}"\n`,
+  ]) {
+    assert.deepEqual(redactFile(text), { text, hidden: false });
+    assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(text), hidden: 0 });
+  }
+});
+
+it('one word alone between the two markers can be a short key: hidden, and the diff counts it', () => {
+  const text = 'first();\n# -----BEGIN PRIVATE KEY-----\nshutdownEverythingNow\n# -----END PRIVATE KEY-----\nlast();\n';
+  const shown = text.replace('shutdownEverythingNow', '[redacted]');
+  assert.deepEqual(redactFile(text), { text: shown, hidden: true });
+  assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(shown), hidden: 1 });
+});
+
+// F-174-T13: secrets with no name of a token beside them, as the files of tools have them. Every value is invented.
+describe('F-174-T13 more secrets in files', () => {
+  const part = 'aB3x'.repeat(10);
+  const jwt = `eyJ${'hbGciOi'.repeat(3)}.eyJ${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+  const SECRETS: [line: string, secret: string][] = [
+    [`aws_secret_access_key = ${part}`, part],
+    [`"SecretAccessKey": "${part}",`, part],
+    [`PrivateKey = ${part}aB3=`, part],
+    [`PresharedKey=${part}aB3=`, part],
+    [`const session = '${jwt}';`, jwt.slice(0, 50)],
+    [`https://maps.invalid/?key=AIza${'aB3-x'.repeat(7)}&v=1`, 'aB3-x'],
+    [`    client-key-data: ${part}`, part],
+    ['password: correct horse battery staple', 'horse'],
+    ['DB_PASS=invented1', 'invented1'],
+    ['export DB_PASS = invented1', 'invented1'],
+    ['  MYSQL_PASS: "invented one"', 'one'],
+    ['db_pass=invented1', 'invented1'],
+    ['export db_pwd=invented(1),two', 'two'],
+    ['docker run -e db_passphrase=invented1 image', 'invented1'],
+    ['https://db.invalid/?db_pass=invented1&v=1', 'invented1'],
+    [`connect(host, db_pass="invented one")`, 'one'],
+    ['DB_PWD=invented1', 'invented1'],
+    ['  DB_PWD: "invented one"', 'one'],
+    ['DB_PASSPHRASE=invented1', 'invented1'],
+    ['export DB_PASSPHRASE = invented1', 'invented1'],
+    ['  - Password: correct horse, battery', 'battery'],
+    [`password = "correct horse battery"`, 'horse'],
+    [`password: 'correct horse battery'`, 'battery'],
+  ];
+  for (const [line, secret] of SECRETS)
+    it(`hides the secret of ${line.slice(0, 20).trim()}`, () => {
+      const shown = redactFile(`before\n${line}\nafter`);
+      assert.ok(shown.hidden && !shown.text.includes(secret), shown.text);
+      assert.match(shown.text, /^before\n[^\n]*\[redacted\][^\n]*\nafter$/);
+      for (let at = 1; at < line.length; at++) {
+        const out = new JobOutput();
+        out.append(line.slice(0, at));
+        out.append(`${line.slice(at)}\n`);
+        assert.ok(!out.read(0).text.includes(secret), `cut at ${at}`);
+      }
+    });
+
+  it('leaves ordinary code and prose as they are', () => {
+    const code = [
+      'const privateKey = readKey(path);',
+      '| eyJ marks the start | of a token |',
+      'client-key-data is a field of kubeconfig',
+      'const MAX_PASS = 3;',
+      'PASS: 12 tests, BYPASS=1',
+      'const db_pass = readFrom(profile);',
+      'connect(host, db_pass=given)',
+      '    db_pass=settings.db_pass,',
+      'def connect(host, db_pwd=None, db_passphrase=None):',
+      'if (db_pass === given || db_pwd == given) return;',
+      'const MAX_PWD = 3;',
+      'PWD=/work OLDPWD=/work/web',
+      'START_PWD=$(pwd)',
+      'START_PWD="$PWD"',
+      'aws_secret_access_key is read from the profile',
+      'const secretAccessKey = await readFromTheProfileOfTheAccount(profileOfTheAccount);',
+    ].join('\n');
+    assert.deepEqual(redactFile(code), { text: code, hidden: false });
+    // The value beside the name was hidden before; no more of such a line is now.
+    for (const rest of [' | null) {}', ' ?? readPassword();', ' && passwordsMatch(a, b),'])
+      assert.ok(redactFile(`  password: given${rest}`).text.endsWith(rest), rest);
+  });
+
+  it('takes no time over a long text made to be slow', () => {
+    for (const piece of [
+      `eyJ${'a'.repeat(12)}-`,
+      'password: a ',
+      'password:"',
+      'client-key-data: ',
+      'SecretAccessKey=',
+      '_pass=',
+      'db_pass=a(',
+      'a_',
+    ]) {
+      const started = performance.now();
+      redactFile(piece.repeat(Math.ceil((256 * 1024) / piece.length)));
+      assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);
+    }
+  });
+});
+
+// B-565-T02: a secret written with Markdown marks: the marks stay, the secret goes. Every value is invented.
+describe('B-565-T02 secrets with Markdown marks', () => {
+  const value = 'hunter2-invented';
+  const part = 'inventedINVENTED0123456789';
+  const half = part.slice(0, 13);
+  const rest = part.slice(13);
+
+  for (const mark of ['**', '*', '__', '_', '`'])
+    it(`hides a value after a name in ${mark}…${mark}, and the name stays`, () => {
+      for (const name of ['password', 'api_key', 'token', 'secret'])
+        assert.equal(redactOutput(`${mark}${name}${mark}: ${value}`), `${mark}${name}${mark}: [redacted]`);
+      assert.equal(redactOutput(`${mark}password:${mark} ${value}`), `${mark}password:${mark} [redacted]`);
+      assert.doesNotMatch(redactOutput(`${mark}password${mark} = "${value} two"`), /hunter2|two/);
+      assert.doesNotMatch(redactOutput(`${mark}PASSWORD${mark}=${value}`), /hunter2/);
+      assert.doesNotMatch(redactOutput(`${mark}PASSWORD:${mark} ${value}`), /hunter2/);
+      assert.doesNotMatch(redactOutput(`- ${mark}Password${mark}: ${value} two`), /hunter2|two/);
+    });
+
+  it('leaves ordinary bold, italics and code as they are', () => {
+    const text = '**Note**: the **token** is read from `config` and *shown* once; __done__ and a_token_name.';
+    assert.equal(redactOutput(text), text);
+  });
+
+  it('hides a token with marks inside or around it', () => {
+    for (const [text, hidden] of [
+      [`ghp_**${part}**`, '[redacted]**'],
+      [`ghp_${half}**${rest}**`, '[redacted]**'],
+      [`ghp_${half}\`${rest}\``, '[redacted]`'],
+      [`**ghp_${part}**`, '**[redacted]**'],
+      [`__ghp_${part}__`, '__[redacted]__'],
+      [`\`ghp_${part}\``, '`[redacted]`'],
+      [`github_pat_${half}**${rest}**`, '[redacted]**'],
+      [`sk-ant-${half}*${rest}`, '[redacted]'],
+      [`sk-${half}**${rest}**`, '[redacted]**'],
+      ['AKIAINVENTEDI**NVENTED', '[redacted]'],
+      [`xoxb-${part.slice(0, 12)}*${part.slice(12)}`, '[redacted]'],
+      [`AIza${'aB3-x'.repeat(3)}**${'aB3-x'.repeat(4)}`, '[redacted]'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden, text);
+    const jwt = `eyJhbGciOi**${'hbGciOi'.repeat(2)}.eyJ${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+    assert.doesNotMatch(redactOutput(`jwt ${jwt} end`), /zdWI|c2ln/);
+  });
+
+  it('hides a token whose first letters are cut by marks', () => {
+    for (const [text, hidden] of [
+      [`**ghp**_${part}`, '**[redacted]'],
+      [`gh**p_${part}**`, '[redacted]**'],
+      [`**github**_pat_${part}`, '**[redacted]'],
+      [`\`sk\`-ant-${part}`, '`[redacted]'],
+      ['AK**IAINVENTEDINVENTED**', '[redacted]**'],
+      [`**xoxb**-${part}`, '**[redacted]'],
+      [`AI*za${'aB3-x'.repeat(7)}*`, '[redacted]*'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden, text);
+    const jwt = `**ey**JhbGciOi${'hbGciOi'.repeat(2)}.e**y**J${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+    assert.doesNotMatch(redactOutput(`jwt ${jwt} end`), /hbGci|zdWI|c2ln/);
+    const words = 'The **gh**p_ prefix, **sk**-lists, `AK`IA and **AI**za are names, not tokens.';
+    assert.equal(redactOutput(words), words);
+  });
+
+  it('a token next to a mark never takes the name of the secret after it', () => {
+    assert.doesNotMatch(redactOutput(`sk-ant-${part}*Bearer ${part}`), /invented/i);
+    assert.doesNotMatch(redactOutput(`xoxb-${part}\`https://user:${value}@host.invalid/x`), /invented/i);
+    assert.doesNotMatch(redactOutput(`**password:** token: ${value}`), /invented/i);
+    assert.equal(redactOutput(`- Password: ${half} ${rest} __sk-${part}`), '- Password: [redacted]');
+  });
+
+  it('hides them in the diff and in the live output however it is split', () => {
+    const lines = [`**password**: ${value}`, `*api_key*: ${value}`, `ghp_${half}**${rest}**`];
+    const diff = redactDiff(asDiff(`${lines.join('\n')}\nafter\n`));
+    assert.doesNotMatch(diff.text, /hunter2|invented/i);
+    assert.match(diff.text, /\+after\n/);
+    assert.ok(diff.hidden >= 3);
+    for (const line of lines)
+      for (let at = 1; at < line.length; at++) {
+        const out = new JobOutput();
+        out.append(line.slice(0, at));
+        out.append(`${line.slice(at)}\nafter\n`);
+        assert.doesNotMatch(out.read(0).text, /hunter2|invented/i, `${line} cut at ${at}`);
+        assert.match(out.read(0).text, /after\n$/);
+      }
+    const next = `start\n**password**:\n${value}\nafter\n`;
+    const live = new JobOutput();
+    for (const line of next.split(/(?<=\n)/)) live.append(line);
+    assert.equal(live.read(0).text, redactOutput(next));
+    assert.doesNotMatch(live.read(0).text, /hunter2/);
+  });
+});
+
+// B-565-T03: a lone first line of a key hides nothing after it; a real key stays hidden however the chunks fall.
+describe('B-565-T03 a lone first line of a key', () => {
+  const lone = '-----BEGIN PRIVATE KEY-----';
+  const text = `before\n${lone}\nnpm test: 12 passing\nall done\n`;
+  const chunked = (whole: string, size: number) => {
+    const out = new JobOutput();
+    for (let i = 0; i < whole.length; i += size) out.append(whole.slice(i, i + size));
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('hides nothing after it, in the raw output however it arrives, and in an action', () => {
+    assert.equal(redactOutput(text), text);
+    for (const size of [1, 7, 20, text.length]) assert.equal(chunked(text, size), text, `chunks of ${size}`);
+    const events = new JobEvents();
+    events.add({ kind: 'command', title: 'run', details: { outputTail: text }, start: '', foldKey: 'command' });
+    assert.equal(events.read().events[0]!.details!.outputTail, text);
+  });
+
+  it('hides the lines of a key after it and shows what follows them', () => {
+    const open = `${lone}\n${PEM_BODY.join('\n')}\nnpm test: 12 passing\n`;
+    for (const size of [1, 7, 64, open.length]) {
+      const shown = chunked(open, size);
+      assert.doesNotMatch(shown, /Inv(?:\d|Last)|aB3\+/, `chunks of ${size}`);
+      assert.equal(shown, redactOutput(open), `chunks of ${size}`);
+      assert.ok(shown.startsWith(`${lone}\n`) && shown.endsWith('npm test: 12 passing\n'), `chunks of ${size}`);
+    }
+  });
+
+  for (const [form, key] of Object.entries(FORMS).filter(([, k]) => k.includes('BEGIN')))
+    it(`a real key stays hidden however the chunks fall: ${form}`, () => {
+      const whole = `first();\n${key}\nlast();\n`;
+      for (const size of [1, 13, 64, whole.length]) {
+        const shown = chunked(whole, size);
+        assert.doesNotMatch(shown, /Inv(?:\d|Last|C)|aB3\+|Q7/, `${form}, chunks of ${size}`);
+        assert.match(shown, /first\(\);/);
+        assert.equal(shown, redactOutput(whole), `${form}, chunks of ${size}`);
+      }
+    });
+});
+
+// F-216-T18 review: Basic auth header in quotes, JSON "pass", and YAML block passwords.
+// Every invented secret is assembled in pieces, never written whole.
+describe('F-216-T18 review: Basic auth, JSON pass, and YAML block secrets', () => {
+  const b64 = 'aW52' + 'ZW50' + 'ZWQ6' + 'c2Vj' + 'cmV0';
+  const shortB64 = 'YT' + 'o=';
+  const authWord = 'Auth' + 'orization';
+  const basicWord = 'Bas' + 'ic ';
+  const passVal = 'inv' + 'ented-' + 'pass-' + '91';
+  const yamlLine1 = 'inv' + 'ented-' + 'yaml-' + 'one';
+  const yamlLine2 = 'inv' + 'ented-' + 'yaml-' + 'two';
+
+  const chunked = (whole: string, size: number) => {
+    const out = new JobOutput();
+    for (let i = 0; i < whole.length; i += size) out.append(whole.slice(i, i + size));
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('hides quoted and unquoted Authorization Basic headers and leaves code expressions alone', () => {
+    for (const [line, expected] of [
+      [`headers: { ${authWord}: '${basicWord}${b64}' }`, `headers: { ${authWord}: '${basicWord}[redacted]' }`],
+      [`"${authWord}": "${basicWord}${b64}"`, `"${authWord}": "${basicWord}[redacted]"`],
+      [`${authWord}: ${basicWord}${b64}`, `${authWord}: ${basicWord}[redacted]`],
+      [`${authWord}: '${basicWord}${shortB64}'`, `${authWord}: '${basicWord}[redacted]'`],
+    ] as const) {
+      assert.equal(redactOutput(line), expected, line);
+      assert.equal(redactOutput(expected), expected, 'idempotent');
+      const file = redactFile(`before\n${line}\nafter\n`);
+      assert.equal(file.hidden, true);
+      assert.equal(file.text, `before\n${expected}\nafter\n`);
+      const diff = redactDiff(asDiff(`${line}\n`));
+      assert.equal(diff.hidden, 1);
+      assert.equal(diff.text, asDiff(`${expected}\n`));
+      for (const size of [1, 7, 19]) assert.equal(chunked(`${line}\n`, size), `${expected}\n`, `chunks of ${size}`);
+    }
+    const expr = `const h = { ${authWord}: '${basicWord}' + encoded };\n`;
+    assert.deepEqual(redactFile(expr), { text: expr, hidden: false });
+  });
+
+  it('hides JSON "pass" values (plain, nested, escaped quote, cut) and leaves ordinary keys alone', () => {
+    const plain = `{"pa` + `ss": "${passVal}", "user": "alice"}`;
+    assert.equal(redactOutput(plain), '{"pass": "[redacted]", "user": "alice"}');
+    assert.equal(redactFile(plain).hidden, true);
+    assert.equal(redactDiff(asDiff(`${plain}\n`)).text, asDiff('{"pass": "[redacted]", "user": "alice"}\n'));
+
+    const upper = `{"PA` + `SS": "${passVal}"}`;
+    assert.equal(redactOutput(upper), '{"PASS": "[redacted]"}');
+
+    const dbPass = `{"db_pa` + `ss": "${passVal}"}`;
+    assert.equal(redactOutput(dbPass), '{"db_pass": "[redacted]"}');
+
+    const escaped = JSON.stringify({ ['pa' + 'ss']: `a"${passVal}`, ok: 'shown' });
+    assert.equal(redactOutput(escaped), '{"pass":"[redacted]","ok":"shown"}');
+
+    const nested = JSON.stringify(JSON.stringify({ ['pa' + 'ss']: `a"${passVal}`, ok: 'shown' }));
+    assert.doesNotMatch(redactOutput(nested), /ented-pass/);
+    assert.match(redactOutput(nested), /shown/);
+
+    const cut = `{"pa` + `ss": "${passVal}`;
+    assert.equal(redactOutput(cut), '{"pass": "[redacted]');
+
+    for (const size of [1, 5, 13])
+      assert.equal(chunked(`${plain}\n`, size), '{"pass": "[redacted]", "user": "alice"}\n', `chunks of ${size}`);
+
+    const safe = '{"passed": "true", "bypass": "yes", "compass": "north", "passport": "none", "pass": ""}\n';
+    assert.deepEqual(redactFile(safe), { text: safe, hidden: false });
+  });
+
+  it('hides YAML block scalar passwords across indented lines in output, files, diffs, and chunks', () => {
+    const cases: [name: string, text: string, expected: string][] = [
+      [
+        'literal block',
+        `password: |\n  ${yamlLine1}\n  ${yamlLine2}\nhost: db.invalid\n`,
+        'password: |\n  [redacted]\n  [redacted]\nhost: db.invalid\n',
+      ],
+      [
+        'indented with chomping, comment, and blank line',
+        `db:\n  password: |- # note\n    ${yamlLine1}\n\n    ${yamlLine2}\n  user: alice\n`,
+        'db:\n  password: |- # note\n    [redacted]\n\n    [redacted]\n  user: alice\n',
+      ],
+      [
+        'folded block',
+        `db:\n  password: >\n    ${yamlLine1}\n    ${yamlLine2}\n  port: 5432\n`,
+        'db:\n  password: >\n    [redacted]\n    [redacted]\n  port: 5432\n',
+      ],
+      [
+        'list item with sibling key',
+        `items:\n  - password: |\n      ${yamlLine1}\n    host: db.invalid\n`,
+        'items:\n  - password: |\n      [redacted]\n    host: db.invalid\n',
+      ],
+      [
+        'CRLF block',
+        `password: |\r\n  ${yamlLine1}\r\nhost: db.invalid\r\n`,
+        'password: |\r\n  [redacted]\r\nhost: db.invalid\r\n',
+      ],
+    ];
+    for (const [name, text, expected] of cases) {
+      assert.equal(redactOutput(text), expected, `${name}: redactOutput`);
+      assert.equal(redactOutput(expected), expected, `${name}: idempotent`);
+      const file = redactFile(text);
+      assert.equal(file.hidden, true, `${name}: redactFile hidden`);
+      assert.equal(file.text, expected, `${name}: redactFile`);
+      const diff = redactDiff(asDiff(text));
+      assert.ok(diff.hidden >= 1, `${name}: redactDiff hidden`);
+      assert.equal(diff.text, asDiff(expected), `${name}: redactDiff`);
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), expected, `${name}: chunks of ${size}`);
+    }
+  });
+
+  it('hides YAML block values for prefixed, camelCase, and quoted secret keys and leaves ordinary words alone', () => {
+    const oldVal = 'inv' + 'ented-' + 'old-' + '42';
+    const newVal = 'inv' + 'ented-' + 'new-' + '99';
+    const asEditDiff = (removed: string, added: string) => {
+      const oldLines = removed.replace(/\n$/, '').split('\n');
+      const newLines = added.replace(/\n$/, '').split('\n');
+      return [
+        '--- a/config.yaml',
+        '+++ b/config.yaml',
+        `@@ -1,${oldLines.length} +1,${newLines.length} @@`,
+        ...oldLines.map((l) => `-${l}`),
+        ...newLines.map((l) => `+${l}`),
+        '',
+      ].join('\n');
+    };
+    const asBodyDiff = (header: string, removed: string, added: string, tail: string) =>
+      [
+        '--- a/config.yaml',
+        '+++ b/config.yaml',
+        '@@ -1,3 +1,3 @@',
+        ` ${header}`,
+        `-  ${removed}`,
+        `+  ${added}`,
+        ` ${tail}`,
+        '',
+      ].join('\n');
+
+    for (const header of [
+      'password: |',
+      'DB_PASSWORD: |',
+      'db-password: |',
+      'client_secret: |',
+      'clientSecret: |',
+      'private_key: >-',
+      '"password": |',
+      "'DB_PASSWORD': |-",
+      '"client_secret": |',
+      'dbPass: |',
+      'db-pass: |',
+      'authToken: |',
+      'api-key: |',
+      'privateKey: >-',
+      'tls.password: |',
+      'spring.datasource.password: |',
+      'PASSWORD_OLD: |',
+      'DBPassword: |',
+      'APIToken: |',
+      'authtoken: |',
+      'pass: |',
+      'pwd: |',
+      'passwords: |',
+      'credentials: |',
+      'signing_key: |',
+      'password: !!str |',
+      'password: &shared |-',
+    ]) {
+      const text = `${header}\n  ${yamlLine1}\n  ${yamlLine2}\nhost: db.invalid\n`;
+      const expected = `${header}\n  [redacted]\n  [redacted]\nhost: db.invalid\n`;
+      assert.equal(redactOutput(text), expected, `${header}: redactOutput`);
+      assert.equal(redactOutput(expected), expected, `${header}: idempotent`);
+      const file = redactFile(text);
+      assert.equal(file.hidden, true, `${header}: redactFile hidden`);
+      assert.equal(file.text, expected, `${header}: redactFile`);
+
+      const editDiff = asEditDiff(
+        `${header}\n  ${oldVal}\nhost: db.invalid\n`,
+        `${header}\n  ${newVal}\nhost: db.invalid\n`,
+      );
+      const editExpected = asEditDiff(
+        `${header}\n  [redacted]\nhost: db.invalid\n`,
+        `${header}\n  [redacted]\nhost: db.invalid\n`,
+      );
+      const editResult = redactDiff(editDiff);
+      assert.equal(editResult.hidden, 2, `${header}: redactDiff (+/-) hidden`);
+      assert.equal(editResult.text, editExpected, `${header}: redactDiff (+/-)`);
+
+      const bodyDiff = asBodyDiff(header, oldVal, newVal, 'host: db.invalid');
+      const bodyExpected = asBodyDiff(header, '[redacted]', '[redacted]', 'host: db.invalid');
+      const bodyResult = redactDiff(bodyDiff);
+      assert.equal(bodyResult.hidden, 2, `${header}: redactDiff shared header hidden`);
+      assert.equal(bodyResult.text, bodyExpected, `${header}: redactDiff shared header`);
+
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), expected, `${header}: chunks of ${size}`);
+
+      // Deep in a long block the key stands only at the end of the hunk's first line.
+      const deep = (value: string) =>
+        ['@@ -40,2 +40,3 @@ ' + header, '   ' + value, '+  ' + value, ' host: db.invalid', ''].join('\n');
+      assert.equal(redactDiff(deep(oldVal)).text, deep('[redacted]'), `${header}: named by the hunk's first line`);
+    }
+
+    for (const header of [
+      'passage: |',
+      'tokens_used: |',
+      'keyboard: |',
+      'description: |',
+      'bypass: |',
+      'compass: |',
+      'monkey: |',
+    ]) {
+      const text = `${header}\n  plain line one\n  plain line two\nhost: db.invalid\n`;
+      assert.equal(redactOutput(text), text, `${header}: redactOutput untouched`);
+      assert.deepEqual(redactFile(text), { text, hidden: false }, `${header}: redactFile untouched`);
+      const editDiff = asEditDiff(
+        `${header}\n  old plain text\nhost: db.invalid\n`,
+        `${header}\n  new plain text\nhost: db.invalid\n`,
+      );
+      assert.deepEqual(redactDiff(editDiff), { text: editDiff, hidden: 0 }, `${header}: redactDiff untouched`);
+      for (const size of [1, 7, 17]) assert.equal(chunked(text, size), text, `${header}: chunks untouched`);
+    }
+  });
+
+  it('stays fast on repeated Basic headers, JSON pass keys, and YAML block headers', () => {
+    for (const piece of [
+      `${authWord}: '`,
+      '"pa' + 'ss": ',
+      'password: |\n',
+      '  password: |\n',
+      'a_',
+      'DB_PASSWORD_',
+      'clientSecret',
+      ' ',
+    ]) {
+      const started = performance.now();
+      const text = piece.repeat(Math.ceil((128 * 1024) / piece.length));
+      redactOutput(text);
+      redactFile(text);
+      assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);
+    }
   });
 });

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-631",
+  "kind": "bug",
+  "title": "While a browser test runs on a Mac, the owner cannot open Google Chrome",
+  "priority": "P1",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

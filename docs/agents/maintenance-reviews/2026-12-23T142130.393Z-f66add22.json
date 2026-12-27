@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-23T14:21:30.393Z",
+  "inputs": {
+    "docs/agents/audit-outputs.md": "99a0fa091ab26db1ae3613a7a1f9e015b6009a01eb72b12a8ba896c91e452105",
+    "docs/agents/audit.md": "60f2dbbe1b26a516a81fb26b81494ee78b2bd00fcfdda408d39636d161775f10",
+    "docs/agents/maintenance.md": "d1b5356ce8c755179b6f9b0c683f207cd66a18df02923750ee1fededf4cf8597",
+    "docs/agents/parallel-work.md": "0e8394e9da93499923dbab6ae181bc056a90052e66d47b6bb4fbc7429e1d4a51",
+    "docs/agents/rule-review.md": "2b6bc3f1b02c615236d154f41aeeebdf6b9277ffe3824e312e6c6d17f5835592",
+    "docs/agents/skills.md": "3ff1b8e6f03cdedcfe560b91a0dece8edf21bf13559b814ce6db78bda1d6f332",
+    "docs/agents/solution-profile.md": "7ca30ed1b6958c083e571ea26e405b764fdb4683fb13c6399c070ea0526da752",
+    "docs/agents/work-usage.md": "b5c25c6dcaed0a03fc9cc896a167a9014c3ea040d82db744df549ef87a05051e",
+    "tools/work-items.mjs": "74ab4250781975690967ac936261ebb7773a5d60772a161c35940a5bef1aa61b",
+    "tools/work-usage.mjs": "c689eb6489dc812230372e390b1a827689f530976ccce2480ae6a2776ae611a8"
+  },
+  "measurements": {
+    "samples": 29,
+    "latestAt": "2026-12-22T17:03:31.313Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 29,
+        "durationMs": {
+          "observed": 29,
+          "missing": 0,
+          "median": 286950
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 14,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 21,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 21,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/audit.md",
+      "evidence": "F-271-T01: Harness 14.14.0 to 14.15.0; 21 tools and pages byte for byte. AGENTS.md does not change. An audit from 2027-02-01 needs a README result (F-167-T01, agreed by the owner); each maintenance review is a file of its own (B-227)."
+    }
+  ]
+}

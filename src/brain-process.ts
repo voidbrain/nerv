@@ -1,5 +1,5 @@
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
-import { underTestRunner } from './slicer.ts';
+import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
 import { parseCodingJobRequest } from './coding-job-start.ts';
 import { readFileSync } from 'node:fs';
@@ -7,16 +7,20 @@ import { join } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
-import { cloudAllows, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
+import { cloudAllows, cloudRefusal, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
 const accounting = new AsyncLocalStorage<{
   observation: UsageObservation | null;
   cloudSpend?: CloudSpend;
   codingLeases?: Record<string, number>;
+  /** F-216-T13: the request, for a caller that follows its call. */
+  call?: { id: string; signal: AbortSignal };
 }>();
+/** The tracked calls in flight, by request: the service can stop one. */
+const calls = new Map<string, AbortController>();
 // F-148-T02: who a model call thinks for (pilot, role, sortie); run() adds the model and marks the call in `thinking`.
 const thinkingFor = new AsyncLocalStorage<Omit<ThinkingStart, 'model'>>();
 import { connect } from 'node:net';
-import { dispatchRpc, MAX_FRAME_BYTES, READY, RpcFault } from './rpc.ts';
+import { dispatchRpc, MAX_FRAME_BYTES, READY, RpcFault, SLOW } from './rpc.ts';
 import { readConfig, readModelKey, readScrolls } from './config.ts';
 import { defaultPersonas, type PersonaConfig } from './persona.ts';
 import { resolvePilotInference, type Stage } from './pilots.ts';
@@ -68,11 +72,9 @@ import { measureMisatoPrompt } from './prompt-samples.ts';
 import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 // Execution boundary: model routes, the Casper seat and Misato's planning step. It plans and reviews; it never executes a tool.
 // The data home arrives as argv; the cloud key is read here from its private file, never passed in env or argv.
-const home = process.argv[2];
 // F-259-T03: under the test runner only, a fake Models API's address.
-const modelsApi = underTestRunner()
-  ? process.argv.find((arg) => arg.startsWith('--models-api='))?.slice('--models-api='.length)
-  : undefined;
+// F-216-T18: under the test runner only, a fake cloud Messages API's address.
+const { home, modelsApi, cloudApi } = readBrainArgs(process.argv);
 if (home) provideModelLists(() => readModelLists(home)); // F-259-T03: which efforts a model takes
 let models: Models = {};
 let key: string | undefined;
@@ -149,15 +151,19 @@ async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
     route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
   if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
+  const call = accounting.getStore()?.call;
+  // A plan piece gives its call up (F-193-T13); the owner stops one, or it is too slow (F-216-T13).
+  const stop = signal && call ? AbortSignal.any([signal, call.signal]) : (signal ?? call?.signal);
   // F-090-T14: slots of a local model held by coding jobs are taken; all of them held tells the caller at once.
   const held = route === 'local' && modelName ? (accounting.getStore()?.codingLeases?.[modelName] ?? 0) : 0;
   let lease;
   try {
-    lease = modelName ? await modelBudget.acquire(modelName, signal, held) : undefined;
+    lease = modelName ? await modelBudget.acquire(modelName, stop, held) : undefined;
   } catch (e) {
     if (e instanceof ModelBusyError) throw new ModelError(e.message);
     throw e;
   }
+  if (call && process.connected) process.send?.({ nerv: 'began', id: call.id });
   // Marked once the model's turn comes (waiting for a free slot is not thinking); the finally clears it however it ends.
   const who = thinkingFor.getStore();
   const mark = who ? thinking.begin({ ...who, model: (modelName ?? '').slice(0, 100) }) : undefined;
@@ -173,7 +179,8 @@ async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
       ...(warm !== undefined && modelName
         ? { onFirstToken: () => firstTokens.record(modelName, warm, performance.now() - started) }
         : {}),
-      ...(signal ? { signal } : {}),
+      ...(stop ? { signal: stop } : {}),
+      ...(cloudApi ? { cloudBaseUrl: cloudApi } : {}),
       timeoutMs: MODEL_TIMEOUT_MS - 5000,
       observe: (o) => {
         const active = accounting.getStore();
@@ -185,8 +192,9 @@ async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
     if (route === 'cloud') reportCloudKey(true);
     return reply;
   } catch (e) {
-    // A call its caller gave up says nothing about the route.
-    if (e instanceof ModelError && !signal?.aborted) note(watch.record(route, false, e.message));
+    // A call its caller stopped says nothing about the route, unless the model took too long.
+    if (e instanceof ModelError && (!stop?.aborted || stop.reason === SLOW))
+      note(watch.record(route, false, e.message));
     if (route === 'cloud' && e instanceof ModelError && e.credentialRefused) reportCloudKey(false);
     throw e;
   } finally {
@@ -264,6 +272,11 @@ setInterval(() => {
 }, 60_000).unref();
 process.on('message', (value: unknown) => {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) return;
+  const message = value as { nerv?: unknown; id?: unknown; reason?: unknown } | null;
+  if (message?.nerv === 'cancel') {
+    calls.get(String(message.id))?.abort(message.reason);
+    return;
+  }
   void dispatchRpc(value, async (method, params) => {
     const tracked = [
       'model.complete',
@@ -277,6 +290,7 @@ process.on('message', (value: unknown) => {
       observation: UsageObservation | null;
       cloudSpend?: CloudSpend;
       codingLeases?: Record<string, number>;
+      call?: { id: string; signal: AbortSignal };
     } = { observation: null };
     if ('cloudSpend' in params) {
       context.cloudSpend = params.cloudSpend as CloudSpend;
@@ -323,8 +337,8 @@ process.on('message', (value: unknown) => {
         if (configError) throw new RpcFault(-32010, configError);
         try {
           const ask = params as unknown as Ask;
-          if (selectRoute(ask, models, !!key) === 'cloud' && !cloudAllows(models.cloud, 'question'))
-            throw new ModelError("Cloud route refused: the owner's question may not be sent to the cloud.");
+          const why = selectRoute(ask, models, !!key) === 'cloud' && cloudRefusal(models.cloud, ask.category);
+          if (why) throw new ModelError(why);
           return await run(ask, models);
         } catch (e) {
           throw new RpcFault(-32010, e instanceof ModelError ? e.message : 'Model route failed.');
@@ -352,7 +366,7 @@ process.on('message', (value: unknown) => {
         // F-090-T08: "fai F-153-T06 con opencode" / "start F-153-T06 with codex" is read without a model and becomes the
         // coding.start_job card (or one question for what is missing); the card and the service do the rest.
         if (!skill && !proactive && !(params.history as Step[]).length) {
-          const repos = (readConfig(home).codingRepos ?? []).map((r) => r.id);
+          const repos = (readConfig(home!).codingRepos ?? []).map((r) => r.id);
           const job = repos.length ? parseCodingJobRequest(params.request as string, repos, models.local?.model) : null;
           if (job)
             return {
@@ -368,7 +382,7 @@ process.on('message', (value: unknown) => {
         });
         const catalogue = [
           ...builtinPackRegistry
-            .filterToolDocs(toolDocs, readConfig(home).packs)
+            .filterToolDocs(toolDocs, readConfig(home!).packs)
             .filter((t) => !proactive?.readOnly || t.effect === 'read'),
           ...((params.external as ToolDoc[] | undefined) ?? []),
           ...(remote.length ? [remoteToolDoc(remote)] : []),
@@ -575,6 +589,10 @@ process.on('message', (value: unknown) => {
       throw new RpcFault(-32601, 'Method not found.');
     };
     if (!tracked) return execute();
+    const id = String(message?.id);
+    const stop = new AbortController();
+    calls.set(id, stop);
+    context.call = { id, signal: stop.signal };
     const sortieId = typeof params.sortieId === 'string' ? { sortieId: params.sortieId } : {};
     const pilot = params.pilot as { name?: unknown } | undefined;
     const who: Omit<ThinkingStart, 'model'> | undefined =
@@ -597,6 +615,8 @@ process.on('message', (value: unknown) => {
             failure: e instanceof RpcFault ? e.message : 'Model route failed.',
             accounting: context.observation,
           };
+        } finally {
+          calls.delete(id);
         }
       }),
     );

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "F-272-T05",
+  "parent": "F-272",
+  "title": "At 80% of the weekly window the owner is told once, with the reset day",
+  "goal": "The owner knows days before the week is used up",
+  "status": "closed",
+  "acceptance": [
+    "Failing tests first: one message per subscription and week, also across a restart, with the share, the reset day and what happens at 90%; English and Italian; at the level of an ordinary notice (F-249), not an alarm",
+    "A week that renews and fills again is told again; an unknown reading tells nothing",
+    "2026-12-27, review for the fourth group: test/queue-supervisor.test.ts expected one message for a week at 95%, and this step asks for a second, so its count changed on purpose; it now also tests the join with the supervisor. The words said that a card asks at 90%, which F-272-T06 builds and F-272-T11 makes the queues hold: they now say what 90% does today. Two readings of a reset at midnight are one week",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/week-notice.test.ts and test/queue-supervisor.test.ts pass: once per subscription and week, also after a restart, in both languages, again in a new week, nothing from an unknown reading, and said again when the inbox refused it."
+  ],
+  "dependsOn": [
+    "F-272-T02"
+  ],
+  "resources": [
+    "src/window-hold.ts",
+    "src/watch.ts",
+    "test/window-hold.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2852,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2864,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-27",
+      "text": "Branch coding/job-f-272-t05-628c3952, failing test in a commit of its own first (test/week-notice.test.ts). WeekNotices in src/window-hold.ts keeps one mark per subscription and week end in the database (week_notices), so a restart repeats nothing; the queue supervisor says it at 'important' (not urgent), held in quiet hours and taken back when the inbox refuses it. English and Italian, with the share, the reset day and what happens at 90%. A reading that is unknown, old, from the future, without the week or without a named reset says nothing. Tested on invented readings only; the supervisor wiring has no test of its own."
+    }
+  ]
+}

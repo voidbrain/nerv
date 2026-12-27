@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   afterRunFailure,
+  allowanceProvider,
   classifyRunFailure,
   describeFailure,
   queueState,
@@ -61,6 +62,16 @@ test('a rate limit is rate-limit; a timeout is timeout; anything else is a crash
   assert.equal(classifyRunFailure('codex', 'codex exit 1: 429 Too Many Requests').cause, 'rate-limit');
   assert.equal(classifyRunFailure('claude', 'claude timed out after 1800000 ms').cause, 'timeout');
   assert.equal(classifyRunFailure('claude', 'claude exit 137: segmentation fault').cause, 'crash');
+});
+
+test('F-239-T02: a job that met the Git settings question is no crash: it starts again after the answer, however often', () => {
+  for (const attempt of [1, 2, 5])
+    assert.deepEqual(afterRunFailure({ cause: 'git-settings', resetAt: null }, attempt, '', NOW), {
+      do: 'retry',
+      freshSession: true,
+    });
+  // What an agent prints never makes it that.
+  assert.equal(classifyRunFailure('claude', 'Keep the settings of now, git-settings').cause, 'crash');
 });
 
 test('cannot start: the queue is stuck, the step goes back to Ready and the owner gets one message', () => {
@@ -167,4 +178,30 @@ test('B-551-T01: a job sent back for its missing fix is retried once, then Stuck
   const words = describeFailure('fix-missing', 'claude', null);
   assert.match(words.en.reason, /only the failing test, the fix is missing/);
   assert.match(words.it.reason, /solo il test che fallisce, manca la correzione/);
+});
+
+test('B-492-T01: an Antigravity job counts against the group its model is in; any other runner against its own name', () => {
+  assert.equal(allowanceProvider('antigravity', 'default'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'gemini-4-hydrogen-medium'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'claude-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('antigravity', 'gpt-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('codex', 'gpt-invented'), 'codex');
+});
+
+test('B-582: a job stopped by its use limit leaves its step out: no retry, not Stuck, in both languages', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'use-limit', resetAt: null }, 1, '', NOW), { do: 'skip' });
+  const words = describeFailure('use-limit', 'claude', null);
+  assert.equal(words.en.reason, 'Stopped: it reached its limit.');
+  assert.equal(words.it.reason, 'Fermato: ha raggiunto il suo limite.');
+});
+
+// F-268-T05
+test('the day’s API credit is no failure of the step: it starts again', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'day-credit', resetAt: null }, 3, '', NOW), {
+    do: 'retry',
+    freshSession: true,
+  });
+  const words = describeFailure('day-credit', 'claude-sdk', null);
+  assert.match(words.en.reason, /day's API credit/);
+  assert.match(words.it.reason, /credito API/);
 });

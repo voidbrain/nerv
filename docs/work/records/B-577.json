@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-577",
-  "kind": "bug",
-  "title": "A coding job that printed a lot cannot be opened: its output does not fit in one answer",
-  "priority": "P1",
-  "opened": "2026-12-23",
-  "reviewed": "2026-12-23"
-}

@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
+import { forgetRecent } from './recent-folders.ts';
 
 /**
- * F-130-T01: one sign-in for both workspace layouts, the simple page (Nodo) and the full dashboard, with the rules
+ * F-130-T01: one sign-in for both workspace layouts, Home and the full dashboard, with the rules
  * Nodo already had (frontend area notes):
  * - `nerv open` lands with `#code=…`; main.ts takes it from the address before Angular starts and it is swapped once
  *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage — a refresh keeps
@@ -33,6 +34,8 @@ export interface SessionDeps {
   pause?(ms: number): Promise<void>;
   /** B-436-T06: resolves once the page is shown; without it the page counts as shown. */
   shown?(): Promise<void>;
+  /** B-607-T02: the owner pressed something just now; without it every change counts as pressed. */
+  pressed?(): boolean;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -46,8 +49,14 @@ export class RequestError extends Error {
   readonly waits: boolean;
   /** B-436-T07: it waits because the service did not answer in time, not because its queue was full. */
   readonly late: boolean;
-  constructor(status: number, message: string, waits = false, late = false) {
+  /** The base's own word for a refusal, where it gives one (src/database.ts). */
+  readonly code: string | undefined;
+  /** What a program the base ran said about it (src/git-panel.ts). */
+  readonly detail: string | undefined;
+  constructor(status: number, message: string, waits = false, late = false, code?: string, detail?: string) {
     super(message);
+    this.detail = detail;
+    this.code = code;
     this.status = status;
     this.waits = waits;
     this.late = late;
@@ -60,8 +69,18 @@ export const notReached = (status: number): boolean => [0, 502, 504].includes(st
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
+/** B-436-T06, B-546-T01: growing pause between retrying reads (1 s, doubling up to 15 s). */
+const RETRY_START_MS = 1000;
+const RETRY_MAX_MS = 15_000;
 /** B-436-T07: tries once a read was late: about a minute (5 s each and the pauses), 90 s where the service asks twice. */
 const MAX_LATE_READS = 5;
+/** B-609: how long each further try of a read that has a time limit may take. */
+const RETRY_LIMIT_MS = 2 * 60_000;
+
+/** B-607-T02: how long a change without an answer holds back the same press. */
+const HOLD_MS = 30_000;
+/** B-607-T02: how long the page still says that a change was sent again, once that one is answered. */
+const READ_MS = 10_000;
 
 export class Session {
   readonly token = signal('');
@@ -78,6 +97,11 @@ export class Session {
   readonly updating = signal<'' | 'running' | 'off'>('');
   /** F-267-T03: the writes whose answer has not come. */
   private writes = 0;
+  /** B-607: the last change sent, while it is on its way; the same press joins it until `until`. */
+  private last: { key: string; answer: Promise<unknown>; until: number } | null = null;
+  /** B-607-T02: the last change was sent again, as the first got no answer in time. */
+  readonly resent = signal(false);
+  private again: Promise<unknown> | null = null;
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -86,6 +110,8 @@ export class Session {
    * for each sign-in; `said`: the page shown now asked for it.
    */
   private waitingReads = new Map<string, { read: Promise<unknown>; said: boolean }>();
+  /** B-546-T01: reads asked again after any failure, by address; a new map for each sign-in. */
+  private retryingReads = new Map<string, Promise<unknown>>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -164,13 +190,29 @@ export class Session {
   /**
    * An authenticated JSON call. Throws a RequestError with the status and the server's message. B-436-T06: a read (a
    * call without a method) that meets the service's full queue waits and is asked again until it is answered; a write
-   * is never repeated here.
+   * is never repeated here. `oneUse`: the answer serves one caller only, such as a one-time ticket.
    */
-  async request(path: string, init: RequestInit = {}): Promise<unknown> {
+  async request(path: string, init: RequestInit = {}, oneUse = false): Promise<unknown> {
     if (init.method === 'GET') return this.send(path, init);
     if (init.method) {
+      // B-607: the same change pressed again gets the answer of the one on its way. Only the last one sent counts, so
+      // on, off and on again are three changes.
+      const key = JSON.stringify([init.method, path, init.body]);
+      const first = !oneUse && this.last?.key === key ? this.last : null;
+      if (first && Date.now() < first.until) return first.answer;
+      if (first || (this.deps.pressed?.() ?? true)) this.resent.set(!!first);
       this.writes++;
-      return this.send(path, init).finally(() => this.writes--);
+      const answer = this.send(path, init).finally(() => {
+        this.writes--;
+        if (this.last?.answer === answer) this.last = null;
+      });
+      this.last = { key, answer, until: Date.now() + HOLD_MS };
+      if (first) {
+        this.again = answer;
+        const read = () => setTimeout(() => this.again === answer && this.resent.set(false), READ_MS);
+        answer.then(read, read);
+      }
+      return answer;
     }
     if (this.waitingReads.has(path)) return this.join(path);
     const reads = this.waitingReads;
@@ -190,6 +232,35 @@ export class Session {
     }
   }
 
+  /**
+   * B-546-T01: a read that asks again after a failure `stop` does not accept, with the same growing pause (1 s up to
+   * 15 s, spread), hidden-page wait, sign-in bound and one-request-per-address joining as B-436-T06. A full queue still
+   * goes through `request()` so the page says it waits.
+   */
+  async retryRead(
+    path: string,
+    stop: (e: RequestError) => boolean = (e) => [401, 403, 404].includes(e.status),
+  ): Promise<unknown> {
+    const existing = this.retryingReads.get(path);
+    if (existing) return existing;
+    const reads = this.retryingReads;
+    const run = (async () => {
+      for (let ms = RETRY_START_MS; ; ms = Math.min(ms * 2, RETRY_MAX_MS)) {
+        try {
+          return await this.request(path);
+        } catch (e) {
+          if (!(e instanceof RequestError) || stop(e) || reads !== this.retryingReads) throw e;
+          await this.waitTurn(ms);
+          if (reads !== this.retryingReads) throw e;
+        }
+      }
+    })().finally(() => {
+      if (reads.get(path) === run) reads.delete(path);
+    });
+    reads.set(path, run);
+    return run;
+  }
+
   /** F-267-T03: a write is on its way: a reload now would lose its answer. */
   sending(): boolean {
     return this.writes > 0;
@@ -207,23 +278,28 @@ export class Session {
     this.waiting.set([...this.waitingReads.values()].some((w) => w.said));
   }
 
+  /** B-436-T06, B-546-T01: one spread pause of a retrying read, then waits until the page is shown. */
+  private async waitTurn(ms: number): Promise<void> {
+    const pause = this.deps.pause ?? ((d: number) => new Promise<void>((done) => setTimeout(done, spread(d))));
+    await pause(ms);
+    await this.deps.shown?.();
+  }
+
   /**
    * Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. B-436-T07:
    * a service that still does not answer in time after MAX_LATE_READS more reads is said to the page instead.
    */
   private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
     const reads = this.waitingReads;
-    const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, spread(ms))));
     let late = 0;
-    for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
+    for (let ms = RETRY_START_MS; ; ms = Math.min(ms * 2, RETRY_MAX_MS)) {
       // The caller marks this read as waiting before the first pause starts.
       await Promise.resolve();
-      await pause(ms);
-      await this.deps.shown?.();
+      await this.waitTurn(ms);
       if (reads !== this.waitingReads) throw refused;
       try {
-        // A time limit of the caller's was for the first try and has passed.
-        return await this.send(path, { ...init, signal: null });
+        // A time limit of the caller's was for the first try and has passed: each further one has its own (B-609).
+        return await this.send(path, { ...init, signal: init.signal ? AbortSignal.timeout(RETRY_LIMIT_MS) : null });
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
         // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
@@ -242,8 +318,8 @@ export class Session {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
       });
     } catch (e) {
-      // A time limit that passed is a slow answer, not a NERV that went away.
-      if ((e as Error).name !== 'TimeoutError') this.gone();
+      // A time limit that passed is a slow answer, and one the page ended itself is none: NERV did not go away.
+      if (!['TimeoutError', 'AbortError'].includes((e as Error).name)) this.gone();
       throw new RequestError(0, 'Service not reached.', this.updating() === 'off');
     }
     const data: unknown = await response.json().catch(() => ({}));
@@ -256,6 +332,8 @@ export class Session {
         (response.status === 503 && (data as { waiting?: unknown }).waiting === true) ||
           (this.updating() === 'off' && ![401, 403, 404].includes(response.status)),
         (data as { late?: unknown }).late === true,
+        (data as { code?: string }).code,
+        (data as { detail?: string }).detail,
       );
     }
     return data;
@@ -269,18 +347,23 @@ export class Session {
   leavePage(): void {
     for (const w of this.waitingReads.values()) w.said = false;
     this.waiting.set(false);
+    this.resent.set(false);
   }
 
-  /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a read of the one before. */
+  /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a call of the one before. */
   private dropWaiting(): void {
     this.waitingReads = new Map();
+    this.retryingReads = new Map();
     this.waiting.set(false);
+    this.last = null;
+    this.resent.set(false);
   }
 
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
   end(): void {
     const device = this.paired();
     if (device) forgetDevice(this.deps.appStorage());
+    forgetRecent(this.deps.appStorage());
     this.clearKept();
     this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);

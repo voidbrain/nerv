@@ -3,7 +3,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const FILES = ['app.json', 'server.mjs'];
+const FILES = ['app.json', 'server.mjs', 'build.mjs'];
 
 interface StandIn {
   runs?: 'on-demand' | 'always';

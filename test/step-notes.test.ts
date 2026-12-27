@@ -81,6 +81,9 @@ describe('F-169-T02 a coding job on a noted step gets the note', () => {
         noted.args.prompt,
         "Work on backlog step F-001-T02.\n\nThe owner's note on this step (2026-12-05): Keep the invented fixture small",
       );
+      // F-216-T11: a job tried again brings the note it had: the card shows the newest one, once.
+      const again = await store.prepareProposal({ ...noted, args: { ...noted.args } });
+      assert.equal(again.args.prompt, noted.args.prompt);
       assert.equal((await store.prepareProposal(job('F-001-T03'))).args.prompt, 'Work on backlog step F-001-T03.');
     } finally {
       store.close();

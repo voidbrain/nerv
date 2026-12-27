@@ -5,10 +5,18 @@ import type { ManualUpdateResult } from './manual-update.ts';
 import { TelegramApi, telegramBase } from './telegram.ts';
 
 const TEXT = {
-  en: (base: string) =>
-    `⚠️ NERV is stopped on ${base}: its update did not finish. Reminders, cards and alerts wait until it runs again. On that computer, ~/.nerv/updater.log or the output of nerv update says what to do next.`,
-  it: (base: string) =>
-    `⚠️ NERV è fermo su ${base}: l’aggiornamento non è finito. Promemoria, schede e avvisi aspettano finché non riparte. Su quel computer, ~/.nerv/updater.log o l’output di nerv update dice cosa fare.`,
+  stopped: {
+    en: (base: string) =>
+      `⚠️ NERV is stopped on ${base}: its update did not finish. Reminders, cards and alerts wait until it runs again. On that computer, ~/.nerv/updater.log or the output of nerv update says what to do next.`,
+    it: (base: string) =>
+      `⚠️ NERV è fermo su ${base}: l’aggiornamento non è finito. Promemoria, schede e avvisi aspettano finché non riparte. Su quel computer, ~/.nerv/updater.log o l’output di nerv update dice cosa fare.`,
+  },
+  stopAlive: {
+    en: (base: string) =>
+      `⚠️ NERV may be off on ${base}: the update's stop did not finish, and one of NERV's own processes is still running. Reminders, cards and alerts may wait until it runs again. On that computer, ~/.nerv/updater.log or the output of nerv update says what to do next.`,
+    it: (base: string) =>
+      `⚠️ NERV potrebbe essere spento su ${base}: l’arresto per l’aggiornamento non è finito e uno dei processi di NERV è ancora in esecuzione. Promemoria, schede e avvisi potrebbero aspettare finché non riparte. Su quel computer, ~/.nerv/updater.log o l’output di nerv update dice cosa fare.`,
+  },
 };
 /** B-555-T04 (owner 2026-12-22: "y but tell me"): added when this base's right to use the bot has run out. */
 const LATE = {
@@ -19,7 +27,8 @@ const LATE = {
 };
 
 /**
- * B-555-T02: the inbox, push and the dashboard need NERV running, so when an update leaves it stopped the updater itself
+ * B-555-T02, B-555-T03: the inbox, push and the dashboard need NERV running, so when an update leaves it stopped (or an
+ * unfinished stop leaves one of NERV's own processes alive after the service manager let it go) the updater itself
  * writes to the linked Telegram chat. As in the service (F-016-T19), only the active coordinator calls the Bot API, with
  * one exception (B-555-T04): a coordinator whose lease only ran out sends this one text, which says so. It reads and
  * answers nothing. Never fails the update.
@@ -29,7 +38,8 @@ export async function noticeStopped(
   result: ManualUpdateResult,
   send?: (chatId: number, text: string) => Promise<unknown>,
 ): Promise<void> {
-  if (!result.stopped) return;
+  const kind = result.stopped ? 'stopped' : result.stopAlive ? 'stopAlive' : undefined;
+  if (!kind) return;
   try {
     const config = readConfig(home);
     if (!config.telegram) return;
@@ -53,7 +63,7 @@ export async function noticeStopped(
     const api = send ?? ((chatId, text) => new TelegramApi(token!, telegramBase()).send(chatId, text));
     const language = config.language === 'it' ? 'it' : 'en';
     const { id } = config.base;
-    await api(config.telegram.chatId, TEXT[language](id) + (late ? LATE[language](id) : ''));
+    await api(config.telegram.chatId, TEXT[kind][language](id) + (late ? LATE[language](id) : ''));
   } catch {
     /* the update's own result says it too */
   }

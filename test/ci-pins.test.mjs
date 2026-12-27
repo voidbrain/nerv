@@ -63,6 +63,12 @@ test('native-macos does not run on pull requests: it is not in ci.yml and native
   );
 });
 
+test('the macOS run builds the page before its Node tests: nerv serve does not start without it (F-174-T77)', () => {
+  const native = readFileSync('.github/workflows/native.yml', 'utf8');
+  const build = native.indexOf('- run: npm run build\n');
+  assert.ok(build > 0 && build < native.indexOf('tools/macos-node-tests.mjs'), 'npm run build comes first');
+});
+
 // B-272-T04: a red native-macos run on main must be seen without someone looking. The harness tools (ci-status,
 // check:freshness; 🦺 Harness F-146) read the workflows named in mainWorkflows; NERV names native.yml there.
 test('CI status and freshness watch native.yml on main (B-272-T04)', () => {
@@ -90,4 +96,24 @@ test('a pull request from a train/* branch forces full checks; a job branch does
   const line = /^ {10}NERV_FULL_CHECKS: (.+)$/m.exec(ci)?.[1] ?? '';
   assert.match(line, /startsWith\(github\.head_ref, 'train\/'\)/, 'a train branch requests the full suite');
   assert.doesNotMatch(line, /startsWith\(github\.head_ref, '(?!train\/)/, 'no other branch prefix forces it');
+});
+
+// B-486-T03: validate waited for a runner after the tests job, which only gathered the shards. validate does that work
+// itself, so a green pull request waits for one runner fewer.
+test('validate gathers the test shards itself and no tests job is left (B-486-T03)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const jobOf = (name) => ci.split(new RegExp(`^ {2}${name}:$`, 'm'))[1]?.split(/^ {2}\S/m)[0] ?? '';
+  assert.doesNotMatch(ci, /^ {2}tests:$/m, 'no tests job');
+  const validate = jobOf('validate');
+  assert.match(
+    validate,
+    /^ {4}needs: \[plan, checks, tests-shard\]$/m,
+    'validate needs the plan, checks and the shards',
+  );
+  assert.match(validate, /^ {4}if: always\(\)$/m, 'validate runs after a failed or cancelled shard');
+  assert.match(validate, /needs\.tests-shard\.result/, 'a shard result decides validate');
+  assert.match(validate, /pattern: coverage-lcov-\*/, 'validate downloads every shard LCOV');
+  assert.match(validate, /tools\/lcov-merge\.mjs/, 'one LCOV');
+  assert.match(validate, /tools\/coverage-table\.mjs --check --github/, 'the coverage table against main');
+  assert.doesNotMatch(ci, /needs\.tests\./, 'nothing reads a tests job');
 });

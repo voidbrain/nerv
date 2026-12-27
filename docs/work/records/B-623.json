@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-623",
+  "kind": "bug",
+  "title": "Every new coding job is kept as an old one: the job history misses its prompt column",
+  "priority": "P1",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

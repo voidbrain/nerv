@@ -1,3 +1,4 @@
+import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
@@ -6,14 +7,14 @@ import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
 import type { QueueHealth } from './queue-idle.ts';
-import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
-import type { HealthMetricsSnapshot, HealthThresholds } from './health-samples.ts';
+import type { HealthMetricsSnapshot, HealthSampleStore, HealthThresholds } from './health-samples.ts';
 import type { EvaInstancesSnapshot } from './eva-pool.ts';
 import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.ts';
 import type { BaseEntry } from './kaji.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import { factKey, type Episode, type Fact } from './memory.ts';
 import type { Recalled, Step } from './misato.ts';
 import type { ModelCatalogue } from './model-catalogue-types.ts';
@@ -30,6 +31,7 @@ import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
+import type { ChatHistoryApi } from './older-messages.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
@@ -223,6 +225,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** B-497-T08: what the owner himself wrote about this action, the newest first; set only by the chat loop. */
+  ownWords?: string[];
   /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
   lane?: string;
   /** F-121-T09: set only by runFromPeer, from the worker item: the gate uses it only with that worker lease. */
@@ -231,7 +235,7 @@ export interface OwnerAction {
 
 export type ActReply = ActResult & { casperError?: string };
 
-export interface StoreApi {
+export interface StoreApi extends ChatHistoryApi {
   /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
@@ -297,20 +301,34 @@ export interface StoreApi {
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-166-T18: the owner's decisions on review findings. */
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
+  /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
+  sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
+  gitSettings?: import('./git-settings.ts').GitSettingsApi | undefined;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** F-268-T03: the owner's Save of the queues from a page or phone session, which is their approval. */
+  saveQueueSetting?(
+    setting: import('./queue-setting.ts').QueueSetting,
+    by: 'page' | 'phone',
+  ):
+    | { settings: Partial<import('./forecast.ts').ForecastSettings> }
+    | Promise<{ settings: Partial<import('./forecast.ts').ForecastSettings> }>;
+  /** F-268-T07: the owner's Go on anyway past 90% of a subscription's window, or its end, from a page or phone session. */
+  saveQueueGoOn?(go: import('./window-hold.ts').GoOn, by: 'page' | 'phone'): unknown;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
   /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
   queueSpend?(): { queue: number; usd: number }[];
+  /** F-268-T03: the API credit's limits in force (config apiCredit, else the default), for the Run panel. */
+  creditLimits?(): { jobUsd: number; dayUsd: number };
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
-    action: 'pause' | 'stop' | 'resume',
+    action: import('./queue-runs.ts').QueueControlAction,
   ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
@@ -318,6 +336,8 @@ export interface StoreApi {
   runnerLastStarts?(): Map<string, string>;
   /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
   codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage?(): import('./agy-usage.ts').AgyUsage | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -457,6 +477,8 @@ export interface StoreApi {
   deletePushSubscription?(endpoint: string): Promise<boolean> | boolean;
   /** B-170: removes a revoked paired device's subscriptions. */
   forgetPushDevice?(deviceId: string): Promise<number> | number;
+  /** F-174-T68: deletes the terminal layouts of devices that are no longer paired. */
+  forgetUnpairedLayouts?(paired: string[]): Promise<void>;
   listPushSubscriptions?(): Promise<PushSubscriptionRecord[]> | PushSubscriptionRecord[];
   pushStatus?(): Promise<{ subscribed: boolean; count: number }> | { subscribed: boolean; count: number };
   inbox(): unknown | Promise<unknown>;
@@ -474,8 +496,8 @@ export interface StoreApi {
   decide(
     id: string,
     decision: Decision,
-    source?: 'api' | 'dashboard' | 'cli' | 'telegram',
-    options?: { useSuggestedFix?: boolean },
+    source?: 'api' | 'dashboard' | 'cli' | 'telegram' | `panel:${string}`,
+    options?: { useSuggestedFix?: boolean; version?: string },
   ):
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;
@@ -490,22 +512,9 @@ export interface StoreApi {
     jobs?: number;
     until?: string;
   }): Promise<ActReply>;
-  chat?(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
-      quoted?: boolean;
-      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
-      about?: string;
-    },
-  ): Promise<ChatReply>;
-  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
-  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
+  chat?(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply>;
+  /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
+  handsFree?(message: string, conversation?: string): boolean;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];
@@ -537,6 +546,12 @@ export interface StoreApi {
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-216-T08: a page of every coding job's runs, newest first. */
+  codingRuns?(
+    query: import('./coding-job-history.ts').CodingRunsQuery,
+  ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
+  /** F-216-T11: the owner's own press on a coding job: no card. */
+  pressJob?(ask: import('./job-press.ts').JobPress): Promise<import('./job-press.ts').JobPressed>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,
@@ -554,6 +569,26 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-174-T32: compares two versions of a project; it only reads. */
+  compare?(): import('./version-compare-routes.ts').CompareApi;
+  /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
+  codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
+  codingJobFile?(
+    jobId: string,
+    head: string,
+    n: number,
+  ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
+  /** F-216-T13: what a job's change, or one file of it, does, in plain words from a local model. */
+  explainCodingJob?(
+    jobId: string,
+    input: unknown,
+  ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
+  /** F-216-T15: resolves untrusted failure paths against the job's own commit into safe link targets. */
+  codingJobPlaces?(
+    jobId: string,
+    paths: readonly string[],
+    options: { filesReady: boolean; filePlaces?: readonly string[] },
+  ): Promise<import('./failure-links.ts').ResolvedFailurePlaces | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
@@ -594,17 +629,8 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(
-    id: string,
-    reason: string,
-  ):
-    | { revoked: number; stoodDown: number; happened: { actionId: string; tool: string; inverse: string | null }[] }
-    | null
-    | Promise<{
-        revoked: number;
-        stoodDown: number;
-        happened: { actionId: string; tool: string; inverse: string | null }[];
-      } | null>;
+  /** `takenBack` (F-011-T18): the request itself was wrong, which says nothing about a pilot who advised on it. */
+  spear?(id: string, reason: string, takenBack?: boolean): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;

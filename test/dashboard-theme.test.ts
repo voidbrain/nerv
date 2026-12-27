@@ -60,19 +60,18 @@ test('F-194-T01: Mono is a colour beside the accents; every token is a grey in S
     mode: 'dark',
     accent: 'mono',
   });
+  const map = readFileSync('web/src/styles.css', 'utf8');
   for (const theme of ['simple', 'eva'] as const)
     for (const mode of ['dark', 'light'] as const) {
       const tokens = tokenStyle({ theme, mode, accent: 'mono' });
       const coloured = Object.entries(tokens).filter(([, v]) => !grey(v));
       assert.deepEqual(coloured, [], `${theme}·${mode}·mono has only greys`);
-      for (const k of ['--bx-ok', '--bx-warn', '--bx-danger', '--bx-info', '--bx-accent', '--bx-series-blue'])
-        assert.ok(tokens[k], `${theme}·${mode}·mono sets ${k} for the Bricks components`);
+      // B-299-T02: Bricks' parts read these through the map in styles.css, so they are the same greys.
+      for (const k of ['ok', 'warn', 'danger', 'info', 'accent', 'series-blue']) {
+        const own = new RegExp(`^  --bx-${k}: var\\((--[\\w-]+)\\);`, 'm').exec(map)?.[1] ?? '';
+        assert.ok(tokens[own], `${theme}·${mode}·mono sets ${own || 'nothing'} for --bx-${k}`);
+      }
     }
-  assert.equal(
-    tokenStyle({ ...DEFAULT_THEME, mode: 'dark' })['--bx-ok'],
-    undefined,
-    'the other colours leave the Bricks tokens alone',
-  );
 });
 
 /** CIELAB of a hex colour (sRGB, D65). */
@@ -114,4 +113,39 @@ test('B-308: the nine projects resolve to nine distinct colours in every theme, 
           }
       }
   assert.deepEqual(close, []);
+});
+
+test('F-216-T04: code on a changed line, and on a changed word of it, is readable in every theme, mode and accent', () => {
+  const css = readFileSync('web/src/styles.css', 'utf8');
+  const mixes = [...css.matchAll(/--bx-code-(\w+): color-mix\(in srgb, var\((--\w+)\) (\d+)%, (\S+)\);/g)];
+  const inks = mixes.filter((m) => m[4] === 'var(--text)').map((m) => [m[2]!, Number(m[3]) / 100] as const);
+  const tints = mixes.filter((m) => m[4] === 'transparent').map((m) => [m[2]!, Number(m[3]) / 100] as const);
+  assert.deepEqual([inks.length, tints.length], [5, 2]);
+  const rgb = (value: string) => {
+    const h = value.length === 4 ? [...value.slice(1)].map((d) => d + d).join('') : value.slice(1);
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  };
+  const mix = (a: number[], b: number[], part: number) => a.map((v, i) => v * part + b[i]! * (1 - part));
+  const light = (c: number[]) => {
+    const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+  };
+  const faint: string[] = [];
+  for (const theme of ['simple', 'eva'] as const)
+    for (const mode of ['dark', 'light'] as const)
+      for (const accent of Object.keys(ACCENTS) as Accent[]) {
+        const style = tokenStyle({ theme, mode, accent });
+        const text = rgb(style['--text']!);
+        for (const [tint, part] of tints) {
+          // Bricks tints the line at half the strength, and the changed word on top of it.
+          const line = mix(rgb(style[tint]!), rgb(style['--panel2']!), part / 2);
+          for (const box of [line, mix(rgb(style[tint]!), line, part)])
+            for (const [ink, own] of [['--text', 1] as const, ...inks]) {
+              const [a, b] = [light(mix(rgb(style[ink]!), text, own)), light(box)];
+              const ratio = Math.max(a, b) / Math.min(a, b);
+              if (ratio < 4.5) faint.push(`${theme}·${mode}·${accent}: ${ink} on ${tint} ${ratio.toFixed(2)}`);
+            }
+        }
+      }
+  assert.deepEqual(faint, []);
 });

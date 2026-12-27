@@ -88,6 +88,9 @@ export function withContext(message: string, context: string): string {
 }
 /** The longest text of withContext: the page's line never counts against the owner's words. */
 export const MAX_WITH_PAGE = withContext('', 'x'.repeat(MAX_PAGE)).length + MAX_WORDS;
+
+/** B-621: the most tools `consultant.advise` takes (rpc-schemas.ts); one more and the whole call is refused. */
+export const MAX_ADVISER_TOOLS = 80;
 /** A withContext text for a reader that takes MAX_WORDS in all: over that, the owner's words alone. */
 export function wordsIfLong(text: string): string {
   return text.length > MAX_WORDS ? text.slice(text.indexOf('\n') + 1) : text;
@@ -128,14 +131,26 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
   return lines;
 }
 
-/** GET /api/chat: the exchanges Misato still sees, as they were said. */
-export function rememberedLines(body: unknown): CommsLine[] {
-  const list = (body as { exchanges?: unknown } | null)?.exchanges;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((e: { request?: unknown; reply?: unknown }): CommsLine[] => [
-    ...(typeof e.request === 'string' ? [{ who: 'you' as const, text: e.request, tone: 'none' as const }] : []),
-    ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const }] : []),
-  ]);
+/** A line of an exchange with Misato: its sortie, `''` when there is none, absent while the answer is awaited. */
+export type ExchangeLine = CommsLine & { exchange?: string };
+type Spoken = { who: string } & Pick<ExchangeLine, 'text' | 'exchange'>;
+
+/**
+ * B-563: the read lines the page does not show already. A line is the same one when its exchange and its words are (an
+ * answer from another base has words after it). A question still without an answer has no exchange here: it is the last
+ * unanswered one read with its words.
+ */
+export function notShownYet<T extends Spoken>(read: readonly T[], shown: readonly Spoken[]): T[] {
+  const answered = new Set(read.filter((l) => l.who === 'misato').map((l) => l.exchange));
+  const left = read.filter(
+    (l) => !shown.some((s) => s.exchange && s.exchange === l.exchange && s.who === l.who && s.text.startsWith(l.text)),
+  );
+  for (const s of shown) {
+    if (s.who !== 'you' || s.exchange !== undefined) continue;
+    const same = left.filter((l) => l.who === 'you' && l.text === s.text && !answered.has(l.exchange)).at(-1);
+    if (same) left.splice(left.indexOf(same), 1);
+  }
+  return left;
 }
 
 /** The request failed before an answer (the service was not reached or refused it). */

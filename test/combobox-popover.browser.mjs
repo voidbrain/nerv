@@ -34,15 +34,34 @@ async function choose(evaluate, index, value) {
   await new Promise((done) => setTimeout(done, 100));
 }
 
-/** Where an element sits in the document (scroll-independent), rounded to whole pixels. */
-const rect = (sel) =>
-  `(() => { const r = document.querySelector('${sel}')?.getBoundingClientRect(); return r ? { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`;
+/** Where an element sits in its page, whatever scrolls there (the window or a part of it), rounded to whole pixels. */
+const rect = (sel) => `(() => {
+  const el = document.querySelector('${sel}'), r = el?.getBoundingClientRect();
+  if (!r) return null;
+  let x = r.x, y = r.y;
+  for (let up = el.parentElement; up; up = up.parentElement) (x += up.scrollLeft), (y += up.scrollTop);
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(r.width), height: Math.round(r.height) };
+})()`;
 const BELOW = [
   'nerv-models-panel [data-role="casper"]',
   'nerv-models-panel [data-role="consultant"]',
   'nerv-models-panel [data-pilot="printer"]',
   'nerv-modules-panel',
 ];
+/**
+ * Does something and waits for its result inside the page, with BELOW measured right before and right after, so a panel
+ * above that renders late has milliseconds to come between, not the time of ten calls from here (B-253).
+ */
+const around = (action, done) => `(async () => {
+  const read = () => [${BELOW.map((sel) => rect(sel)).join(', ')}];
+  const before = read(), end = Date.now() + 5000;
+  ${action};
+  while (!(${done})) {
+    if (Date.now() > end) throw Error('The popup did not follow in 5 s.');
+    await new Promise((next) => requestAnimationFrame(next));
+  }
+  return { before, after: read() };
+})()`;
 const key = (sel, k) =>
   `document.querySelector('${sel}').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true }))`;
 /** Re-open deterministically: blur fires focusout (close), focus fires openPopup even when already focused. */
@@ -128,15 +147,13 @@ test(
           'the elements below exist',
         );
 
-        await evaluate(`document.querySelector('${MISATO} input').focus()`);
         // F-154-T03: the picker now also lists the cloud models (disabled while cloud is off), 6 local + 4 (F-259-T01:
         // claude-opus-5-6 joined on purpose).
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
+        const listed = `document.querySelectorAll('${MISATO} [role="option"]').length === 10`;
+        const opened = await evaluate(around(`document.querySelector('${MISATO} input').focus()`, listed));
 
         // The popup overlays: nothing below moved.
-        const after = [];
-        for (const sel of BELOW) after.push(await evaluate(rect(sel)));
-        assert.deepEqual(after, before, 'opening the popup moves nothing below it');
+        assert.deepEqual(opened.after, opened.before, 'opening the popup moves nothing below it');
 
         // Under the control, at control width.
         const geometry = await evaluate(`(() => {
@@ -206,18 +223,11 @@ test(
         // combobox contract. The combobox keeps focus through its own keyboard path, asserted during navigation above.
         await until(`!document.querySelector('${MISATO} input').disabled`, 10000);
         // Baseline after the save settled (its "Saved." status legitimately grew the header): open/close must not move it.
-        const settled = [];
-        for (const sel of BELOW) settled.push(await evaluate(rect(sel)));
-        await evaluate(reopen(`${MISATO} input`));
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
-        const reopened = [];
-        for (const sel of BELOW) reopened.push(await evaluate(rect(sel)));
-        assert.deepEqual(reopened, settled, 're-opening the popup moves nothing below it');
-        await evaluate(key(`${MISATO} input`, 'Escape'));
-        await until(`!document.querySelector('${MISATO} .bx-combobox-popup')`, 5000);
-        const closed = [];
-        for (const sel of BELOW) closed.push(await evaluate(rect(sel)));
-        assert.deepEqual(closed, settled, 'closing the popup moves nothing below it');
+        const reopened = await evaluate(around(reopen(`${MISATO} input`), listed));
+        assert.deepEqual(reopened.after, reopened.before, 're-opening the popup moves nothing below it');
+        const gone = `!document.querySelector('${MISATO} .bx-combobox-popup')`;
+        const closed = await evaluate(around(key(`${MISATO} input`, 'Escape'), gone));
+        assert.deepEqual(closed.after, closed.before, 'closing the popup moves nothing below it');
 
         // Axe with the popup open, then at phone width.
         await evaluate(reopen(`${MISATO} input`));

@@ -75,8 +75,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until } = b;
         await fixture.open(b);
-        // F-238-T04: the older past shows once the reader scrolls up to it.
-        await fixture.openPast(b);
         const a = band('q1-b1');
         // The store's batches arrive after the first draw: wait for queue A's kept batch (T22 skipped, T05 carried).
         await until(`/Q-01·2/.test(${a}?.textContent.replace(/\\s/g, ' ') ?? '')`, 10000);

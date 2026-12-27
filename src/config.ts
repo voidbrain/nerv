@@ -1,3 +1,4 @@
+import { ACCENTS, isAccent, type Accent } from './dashboard-theme.ts';
 import { keyIdentity } from './kaji.ts';
 import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
@@ -46,14 +47,17 @@ import { validateVapidSubject } from './push.ts';
 import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { validateQuickCommands, type QuickCommand } from './quick-commands.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
+import { QUEUE_LIMIT_KEYS, validateQueueLimits, type QueueLimits } from './queue-limits.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
-export interface Config {
+export interface Config extends QueueLimits {
   port: number;
   language: 'it' | 'en';
   timeZone: string;
   nativePort?: number;
+  /** F-011-T08: opens the panel listener on the home network (src/panel-server.ts); absent: nothing listens there. */
+  panel?: { port: number };
   models: Models;
   telegram?: { chatId: number };
   brief?: { at: string };
@@ -100,17 +104,76 @@ export interface Config {
   alerts?: AlertsConfig;
   /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
   quickCommands?: QuickCommand[];
-  /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
-  queueOpenPrLimit?: number;
-  /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
-  queueWaitingChecksLimit?: number;
+  /**
+   * F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true). False stops only this:
+   * a queue that waits on its limit of open PRs (`queueOpenPrLimit`) still lands the green, reviewed ones.
+   */
+  autoLand?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
+function validatePanel(value: unknown, taken: number[]): { port: number } {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const port = v.port as number;
+  if (
+    Object.keys(v).join() !== 'port' ||
+    !Number.isInteger(port) ||
+    port < 1024 ||
+    port > 65535 ||
+    taken.includes(port)
+  )
+    throw new Error('Invalid panel: {"port": 4320}, 1024 to 65535 and neither the web nor the native port.');
+  return { port };
+}
+/** Every setting by name; the type keeps the list complete. */
+const SETTINGS: Record<keyof Config, true> = {
+  port: true,
+  language: true,
+  timeZone: true,
+  nativePort: true,
+  panel: true,
+  models: true,
+  telegram: true,
+  brief: true,
+  notices: true,
+  instrumentality: true,
+  base: true,
+  push: true,
+  kaji: true,
+  codingRepos: true,
+  ...QUEUE_LIMIT_KEYS,
+  codingPackages: true,
+  codingContextWindows: true,
+  apiCredit: true,
+  pilots: true,
+  tools: true,
+  watch: true,
+  updatePolicy: true,
+  health: true,
+  seats: true,
+  operator: true,
+  eva: true,
+  backup: true,
+  prints: true,
+  personas: true,
+  packs: true,
+  browser: true,
+  appWorkflow: true,
+  solution: true,
+  phone: true,
+  channelFreshSeconds: true,
+  alerts: true,
+  quickCommands: true,
+  autoLand: true,
+  queueRunner: true,
+};
+export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
   id: string;
   name: string;
+  /** F-163-T07: its dashboards' colour until a browser chooses one; absent: the one of its id (`baseAccent`). */
+  accent?: Accent;
 }
 export const defaultBase: Base = { id: 'NERV-01', name: 'Neo Tokyo-3' };
 export function validateBase(value: unknown): Base {
@@ -119,16 +182,19 @@ export function validateBase(value: unknown): Base {
     !b ||
     typeof b !== 'object' ||
     Array.isArray(b) ||
-    Object.keys(b).some((k) => !['id', 'name'].includes(k)) ||
+    Object.keys(b).some((k) => !['id', 'name', 'accent'].includes(k)) ||
     typeof b.id !== 'string' ||
     !/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(b.id) ||
     typeof b.name !== 'string' ||
     !b.name.trim() ||
     b.name.length > 40 ||
-    /[\u0000-\u001f<>]/.test(b.name)
+    /[\u0000-\u001f<>]/.test(b.name) ||
+    (b.accent !== undefined && !isAccent(b.accent))
   )
-    throw new Error('Invalid base: {"id": "NERV-01" (capitals, digits, dashes), "name": up to 40 characters}.');
-  return { id: b.id, name: b.name.trim() };
+    throw new Error(
+      `Invalid base: {"id": "NERV-01" (capitals, digits, dashes), "name": up to 40 characters, "accent": optional, ${Object.keys(ACCENTS).join(', ')}}.`,
+    );
+  return { id: b.id, name: b.name.trim(), ...(b.accent ? { accent: b.accent } : {}) };
 }
 /** B-128: phone.url is an http(s) origin a phone can open (not loopback), kept as its origin. */
 export function validatePhone(value: unknown): { url: string } {
@@ -205,17 +271,10 @@ export function readConfig(home: string): Config {
   if ('alerts' in raw) config.alerts = validateAlertsConfig(raw.alerts);
   if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
-  if ('queueOpenPrLimit' in raw) {
-    const limit = (raw as Record<string, unknown>).queueOpenPrLimit;
-    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000)
-      throw new Error('The open PR limit is a whole number from 1 to 1000.');
-    config.queueOpenPrLimit = limit;
-  }
-  if ('queueWaitingChecksLimit' in raw) {
-    const limit = (raw as Record<string, unknown>).queueWaitingChecksLimit;
-    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > 1000)
-      throw new Error('The waiting checks limit is a whole number from 0 (off) to 1000.');
-    config.queueWaitingChecksLimit = limit;
+  Object.assign(config, validateQueueLimits(raw as Record<string, unknown>));
+  if ('autoLand' in raw) {
+    if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
+    config.autoLand = raw.autoLand;
   }
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
@@ -379,6 +438,7 @@ export function readConfig(home: string): Config {
     const jobUser = validateJobUser((e as Record<string, unknown>).jobUser);
     config.eva = { limits: validateEvaLimits((e as Record<string, unknown>).limits), ...(jobUser ? { jobUser } : {}) };
   }
+  if ('panel' in raw) config.panel = validatePanel(raw.panel, [config.port, config.nativePort ?? 4319]);
   if (config.port === (config.nativePort ?? 4319)) throw new Error('Web and native ports must differ.');
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535)
     throw new Error('Invalid NERV Agency port.');
@@ -585,6 +645,13 @@ function validGrant(g: unknown): g is ApiCreditGrant {
 }
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
+
+/**
+ * B-582 (owner 2026-12-23): one limit per job for every claude job, the API-credit job cap; on a subscription it is the
+ * list price of what the job used, not money paid. 3 dollars when none is set: past jobs used up to about 2 (an
+ * API-credit job then keeps DEFAULT_API_CREDIT_CAPS).
+ */
+export const claudeJobLimitUsd = (caps: ApiCreditCaps | undefined): number => caps?.jobUsd ?? 3;
 
 /** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
 export function validateApiCredit(value: unknown): ApiCreditCaps {

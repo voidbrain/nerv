@@ -101,7 +101,7 @@ describe('F-012-T03: Claude Code resume adapter feasibility and CLI adapter', ()
         id: 'intent-limit-1',
         targetKind: 'cli-job',
         targetId: 'sess-xyz-999',
-        targetFingerprint: computeClaudeSessionFingerprint('sess-xyz-999', 'original'),
+        targetFingerprint: computeClaudeSessionFingerprint('sess-xyz-999', 'original', '/tmp/neutral-repo'),
         permissionScope: {
           allowedAction: 'resume-named-job',
           targetId: 'sess-xyz-999',
@@ -121,7 +121,11 @@ describe('F-012-T03: Claude Code resume adapter feasibility and CLI adapter', ()
           return { exitCode: 1, stdout: '', stderr: 'API rate limit reached, try again later.' };
         },
         readSessionFile: () => 'original',
-        resolveTarget: () => ({ sessionId: 'sess-xyz-999', sessionFile: '/tmp/sess-xyz-999.jsonl' }),
+        resolveTarget: () => ({
+          sessionId: 'sess-xyz-999',
+          sessionFile: '/tmp/sess-xyz-999.jsonl',
+          cwd: '/tmp/neutral-repo',
+        }),
       });
 
       const r1 = await runResumeEngineTick(store.resumeIntents, limitAdapter.toEngineDeps('mac-local', { now }));
@@ -132,7 +136,11 @@ describe('F-012-T03: Claude Code resume adapter feasibility and CLI adapter', ()
       const changedAdapter = new ClaudeCodeResumeAdapter({
         runner: async () => ({ exitCode: 0, stdout: '2.1.312', stderr: '' }),
         readSessionFile: () => 'modified-different-task',
-        resolveTarget: () => ({ sessionId: 'sess-xyz-999', sessionFile: '/tmp/sess-xyz-999.jsonl' }),
+        resolveTarget: () => ({
+          sessionId: 'sess-xyz-999',
+          sessionFile: '/tmp/sess-xyz-999.jsonl',
+          cwd: '/tmp/neutral-repo',
+        }),
       });
       const r2 = await runResumeEngineTick(
         store.resumeIntents,

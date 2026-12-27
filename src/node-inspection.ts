@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
+import { killChild } from './kill-child.ts';
 import { nodeTarget, type NodeTarget } from './node-discovery.ts';
 export interface CommandRequest {
   program: string;
@@ -40,7 +41,7 @@ export const runNodeCommand: CommandRunner = (request) =>
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      child.kill();
+      killChild(child);
       fail(Error(message));
     };
     const timer = setTimeout(
@@ -52,17 +53,18 @@ export const runNodeCommand: CommandRunner = (request) =>
         ),
       request.timeoutMs,
     );
-    child.stdout.on('data', (data: Buffer) => {
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
+    child.on('error', () => stop('Inspection client could not start.'));
+    child.stdout?.on('data', (data: Buffer) => {
       bytes += data.length;
       if (bytes > request.maxBytes) stop('Inspection output exceeded its bound.');
       else out.push(data);
     });
-    child.stderr.on('data', (data: Buffer) => {
+    child.stderr?.on('data', (data: Buffer) => {
       bytes += data.length;
       if (bytes > request.maxBytes) stop('Inspection output exceeded its bound.');
     });
-    child.once('error', () => stop('Inspection client could not start.'));
-    child.stdin.on('error', () => stop('Inspection input could not be sent.'));
+    child.stdin?.on('error', () => stop('Inspection input could not be sent.'));
     child.once('close', (code) => {
       if (settled) return;
       settled = true;
@@ -77,7 +79,7 @@ export const runNodeCommand: CommandRunner = (request) =>
           ),
         );
     });
-    child.stdin.end(request.input);
+    child.stdin?.end(request.input);
   });
 /** B-062: ssh exits 255 for its own errors and passes a remote "command not found" (127) through. */
 function readOnlyFailure(code: number | null): string {

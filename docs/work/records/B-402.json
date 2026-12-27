@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-402",
-  "kind": "bug",
-  "title": "A Workshop card's button tooltip is cut off at the page's right edge",
-  "priority": "P3",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

@@ -814,3 +814,35 @@ test('F-170-T18: a few hours sooner on the same day is not brought in: the chain
   assert.equal(r.kind, 'chain');
   assert.equal(r.kind === 'chain' && r.chain.length, 1, 'no prerequisite: one step sets it');
 });
+
+test('B-612-T04: steps held by a queue above the number stay on that queue and take no other queue', () => {
+  const nodes = [
+    node('A', { placement: 1, agentHours: 2 }),
+    node('B', { placement: 2, agentHours: 2 }),
+    node('C', { placement: 3, agentHours: 2 }),
+    node('D', { placement: 4, agentHours: 2, dependsOn: ['alpha:B'] }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 24, held: { 2: ['alpha:A', 'alpha:B'] } }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.deepEqual([by['alpha:A']!.queue, by['alpha:A']!.held], [2, true]);
+  assert.deepEqual([by['alpha:B']!.queue, by['alpha:B']!.held], [2, true]);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+  assert.deepEqual([by['alpha:C']!.queue, by['alpha:C']!.held], [1, undefined]);
+  assert.equal(by['alpha:C']!.start, now, 'unheld work starts at once on queue 1');
+  assert.deepEqual([by['alpha:D']!.queue, by['alpha:D']!.held], [1, undefined]);
+  assert.equal(by['alpha:D']!.start, by['alpha:B']!.end, 'a dependent waits for the held step');
+  // Held steps are not sure to start on queue 1 and do not take its free slot.
+  assert.deepEqual([...sureToStart(f, 1, new Set(), now)], ['alpha:C']);
+  assert.deepEqual([...sureToStart(f, 1, new Set(['alpha:A']), now)], ['alpha:C']);
+  // Raising the queue count in a what-if makes queue 2 active again.
+  const whatIf = forecast(nodes, { queues: 2, hoursPerDay: 24, held: { 2: ['alpha:A', 'alpha:B'] } }, flat, now);
+  const wby = Object.fromEntries(whatIf.items.map((i) => [i.id, i]));
+  assert.deepEqual([wby['alpha:A']!.queue, wby['alpha:A']!.held], [2, undefined]);
+  assert.deepEqual([wby['alpha:B']!.queue, wby['alpha:B']!.held], [2, undefined]);
+  assert.equal(wby['alpha:C']!.queue, 1);
+  // Without a held queue the forecast comes out unchanged, dates included.
+  assert.deepEqual(
+    forecast(nodes, { queues: 1, hoursPerDay: 24, held: {} }, flat, now),
+    forecast(nodes, { queues: 1, hoursPerDay: 24 }, flat, now),
+  );
+});

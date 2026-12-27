@@ -126,6 +126,7 @@ function rowToPhoto(row: Record<string, unknown>): SavedPhoto {
 export class PhotoStore {
   private readonly db: DatabaseSync;
   private photosDir: string | undefined;
+  private temporary: string | undefined;
 
   constructor(db: DatabaseSync, photosDir?: string) {
     this.db = db;
@@ -158,7 +159,7 @@ export class PhotoStore {
     const created = new Date().toISOString();
 
     // B-558: a store in memory has no folder of its own; it gets a temporary one with its first photo.
-    this.photosDir ??= mkdtempSync(join(tmpdir(), 'nerv-photos-'));
+    this.photosDir ??= this.temporary = mkdtempSync(join(tmpdir(), 'nerv-photos-'));
     mkdirSync(this.photosDir, { recursive: true, mode: 0o700 });
     const fullPath = join(this.photosDir, relPath);
     writeFileSync(fullPath, input.bytes, { mode: 0o600 });
@@ -182,6 +183,11 @@ export class PhotoStore {
       created,
       url: `/api/photos/${id}`,
     };
+  }
+
+  /** Removes the temporary folder of a store in memory; a base's own photos stay. */
+  close(): void {
+    if (this.temporary) rmSync(this.temporary, { recursive: true, force: true });
   }
 
   list(ownerKind: PhotoOwnerKind, ownerId: string): SavedPhoto[] {

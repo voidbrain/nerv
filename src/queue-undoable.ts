@@ -7,6 +7,7 @@
  * tests run in CI included, still freezes. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
+import { besideJobsGitEnv } from './coding-job.ts';
 
 /** What a job cannot do itself. */
 export type UndoableNeed = 'owner' | 'check' | 'package';
@@ -107,7 +108,7 @@ const catFile: CatFile = (cwd, input) =>
     const child = execFile(
       'git',
       ['-C', cwd, 'cat-file', '--batch'],
-      { timeout: DEADLINE_MS, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
+      { env: besideJobsGitEnv(cwd, process.env), timeout: DEADLINE_MS, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
       (e, out) => done(e ? '' : out),
     );
     // A git that ends before it has read the list closes the pipe (EPIPE); the callback above already answers ''.

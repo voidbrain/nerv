@@ -4,12 +4,13 @@
   "parent": "B-576",
   "title": "An approved action that NERV has no record of is not said to have done nothing",
   "goal": "The owner checks the request before he asks again, because a restored copy can hide that it ran",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first",
     "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536",
     "2026-12-23: Misato reads the same about an approved action that was not run, and to look at its request and newer ones (sorties.explain) before it proposes the action again; an outside tool's refusal says that NERV did not call it now",
-    "2026-12-23, after the approval at 49ea0e40a: in a restored copy the requests show no run either, so the texts, those of an expired or withdrawn approval and of an unknown card too, also say to check whether it is already done; a queue's push keeps its advice, because its newer request shows the PR"
+    "2026-12-23, after the approval at 49ea0e40a: in a restored copy the requests show no run either, so the texts, those of an expired or withdrawn approval and of an unknown card too, also say to check whether it is already done; a queue's push keeps its advice, because its newer request shows the PR",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/unrun-approval.ts unrunText, src/action-failure.ts, src/runtime-approvals.ts; test/unrun-approval.test.ts (EN/IT words, no 'nothing happened', Misato's text, real service). Passes. mcp-remote.test.ts read in the PR, not run."
   ],
   "dependsOn": [
     "B-576-T01"
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

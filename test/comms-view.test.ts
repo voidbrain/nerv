@@ -10,7 +10,7 @@ import {
   newConversationId,
   pendingLine,
   replyLines,
-  rememberedLines,
+  notShownYet,
   savedConversation,
   speaker,
   withContext,
@@ -88,19 +88,26 @@ test('the conversation id: a kept one is reused only when valid; a new one is da
   assert.equal(savedConversation(id), id);
 });
 
-test('F-250-T01: what Misato still sees reads as it was said', () => {
-  assert.deepEqual(rememberedLines({ exchanges: [{ request: 'when?', reply: 'Soon.' }, { request: 'thanks' }] }), [
-    { who: 'you', text: 'when?', tone: 'none' },
-    { who: 'misato', text: 'Soon.', tone: 'ok' },
-    { who: 'you', text: 'thanks', tone: 'none' },
-  ]);
-  assert.deepEqual(rememberedLines(null), []);
-});
-
 test('F-164-T57: the Workshop chat sends the selected step as an About line before the message, a command as typed', () => {
   assert.equal(
     withContext('when will the fix be on?', 'nerv:F-164-T49'),
     'About: nerv:F-164-T49\nwhen will the fix be on?',
   );
   assert.equal(withContext('what step is the counter panel?', ''), 'what step is the counter panel?');
+});
+
+test('B-563: what was read is shown once, and the same words said twice both stay', () => {
+  const you = (exchange?: string) => ({ who: 'you' as const, text: 'again', tone: 'none' as const, exchange });
+  const reply = (text: string, exchange: string) => ({ who: 'misato' as const, text, tone: 'ok' as const, exchange });
+  const read = [you('S-1'), reply('Yes.', 'S-1'), you('S-2'), reply('Yes.', 'S-2'), you('S-3')];
+  const left = (...shown: Parameters<typeof notShownYet>[1][number][]) =>
+    notShownYet(read, shown).map((l) => l.exchange);
+  assert.deepEqual(left(), ['S-1', 'S-1', 'S-2', 'S-2', 'S-3']);
+  assert.deepEqual(left(you('S-2'), reply('Yes.', 'S-2')), ['S-1', 'S-1', 'S-3'], 'answered here');
+  assert.deepEqual(left(you('S-2'), reply('Yes. · answered by Alpha', 'S-2')), ['S-1', 'S-1', 'S-3'], 'by a base');
+  assert.deepEqual(left(you()), ['S-1', 'S-1', 'S-2', 'S-2'], 'the one that waits');
+  assert.deepEqual(left(you(), you()), ['S-1', 'S-1', 'S-2', 'S-2'], 'an answered one is never taken for it');
+  assert.deepEqual(left(you('')), ['S-1', 'S-1', 'S-2', 'S-2', 'S-3'], 'a request that failed has none');
+  // An answer to her question belongs to the first request: those words stay.
+  assert.deepEqual(left({ ...you('S-1'), text: 'the red one' }, reply('Yes.', 'S-1')), ['S-1', 'S-2', 'S-2', 'S-3']);
 });

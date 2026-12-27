@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-607-T03",
+  "parent": "B-607",
+  "title": "A terminal whose ticket never comes offers Connect again",
+  "goal": "No terminal stays without a way to connect",
+  "status": "closed",
+  "acceptance": [
+    "Failing first: the request for a terminal's one-time ticket gets no answer; after a time limit the window says that the connection is lost and shows Connect again, which asks for a new ticket",
+    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/terminal-ticket.ts (10 s), terminal-window.ts; terminal-ticket.test.ts passes; terminals-rejoin.browser.mjs:207 en/it: ticket never answered, connection lost said, Connect again asks a new ticket and the terminal is live (read, not run)."
+  ],
+  "dependsOn": [
+    "B-607-T02"
+  ],
+  "resources": [
+    "web/src/terminal-window.ts",
+    "test/terminals.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2707,
+      "train": 2720,
+      "commit": "fe1ce8057614e5cdf3169dd67b08966f13f4729e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2707,
+      "note": "implemented"
+    }
+  ]
+}

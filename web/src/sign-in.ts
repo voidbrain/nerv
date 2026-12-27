@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Language } from './language.ts';
 import { Session, type SignInFailure } from './session.ts';
 
-/** F-130-T01: the dashboard's sign-in box over the shared Session (same rules as the simple page and live.js). */
+/** F-130-T01: the dashboard's sign-in box over the shared Session (same rules as live.js). */
 @Component({
   selector: 'nerv-sign-in',
   host: { class: 'nerv-sign-in' },
@@ -77,7 +77,7 @@ export class SignIn {
   private readonly session = inject(Session);
   protected readonly t = inject(Language).t;
   private readonly failure = signal<SignInFailure | null>(null);
-  /** Same words as the simple page for the same failures (i18n.ts). */
+  /** The same words for the same failures everywhere (i18n.ts). */
   protected readonly message = computed(() => {
     const t = this.t();
     const failure = this.failure() ?? this.session.startFailure();

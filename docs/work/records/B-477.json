@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-477",
-  "kind": "bug",
-  "title": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}

@@ -4,7 +4,7 @@
   "parent": "B-585",
   "title": "Changes inside NERV after outside text wait for the owner's card, which names the change and the source",
   "goal": "Text from outside can no longer lead to a change the owner has not read",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The test of B-585-T01 passes unchanged. A requirement changes: until now a change inside NERV was granted also in an untrusted request. The untrusted mark alone does not ask, because the owner's own reminders and facts set it too; the gate follows where the text came from (outsideText, src/ledger.ts). So the pattern of such a change stays Green (test/ledger.test.ts) and the card comes on top",
     "One card per change; a tool that takes several items (list items, up to 20 reminders to cancel) shows them on one card. What the owner approves counts as his own afterwards, so Telegram shows it whole, over several messages if needed, and characters no card can show are not stored; only a document's body is cut, with how much is not shown. Every card of such a request names the source first, also one that asked before, and for a change that names only an ID also what it is about",
@@ -16,7 +16,8 @@
     "A server is the owner's only by his mark (nerv tools mine ID, a terminal, the name typed; owner's yes 2026-12-23 for his three servers): off by default, bound to the server's address, for this rule only, kept outside config.json so that an older NERV starts with it; `--allow-tainted` alone does not make a server his: test/own-servers.test.ts, and across the processes in test/mcp.test.ts",
     "2026-12-23, built: both test files pass (9 cases), and 854 tests in the 71 files that touch trust, conversations or the gate; the security review in a fresh context is still to come",
     "2026-12-23, after the review: each finding has a test that failed first; 1,590 of 1,591 tests in 129 affected files pass, 1 skipped; the second look of the security review is still to come",
-    "2026-12-23, a failed request sent again (F-257): its card names only the outside text the first request held before that action, not the owner's own resend; anything but the very same action counts the whole first request, its error included: test/sortie-retry.test.ts, red before; the last look of the security review is still to come"
+    "2026-12-23, a failed request sent again (F-257): its card names only the outside text the first request held before that action, not the owner's own resend; anything but the very same action counts the whole first request, its error included: test/sortie-retry.test.ts, red before; the last look of the security review is still to come",
+    "2026-12-26, verified on main by a reader who did not build it, closed: outsideText in src/ledger.ts; outside-text-writes.test.ts, outside-text-chat.test.ts, own-servers.test.ts, sortie-retry.test.ts:157-174, mcp.test.ts pass. The last security look the record calls 'still to come' is done: APPROVE on #2522 at 07c0feb6e, the PR's final head"
   ],
   "dependsOn": [
     "B-585-T01",
@@ -39,6 +40,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2522,
+      "train": 2558,
+      "commit": "061515d22766b8dd85924b64cc7834e693d5fea5"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -47,10 +57,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

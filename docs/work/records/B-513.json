@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-513",
-  "kind": "bug",
-  "title": "River band words: a carried batch reads \"skipped in\" / \"saltato in\", and Italian \"portato in\" for carried to",
-  "priority": "P3",
-  "opened": "2026-12-21",
-  "reviewed": "2026-12-21"
-}

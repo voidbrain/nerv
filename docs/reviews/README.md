@@ -26,14 +26,14 @@ The configured interval is 7 days. Due dates below are policy thresholds, not bo
 
 | Area | Latest actual review | Report | Due / earlier condition |
 |---|---|---|
-| code | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| logic | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| tests | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| documentation | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| harness | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| security | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| delivery | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| backlog | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
+| code | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| logic | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| tests | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| documentation | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| harness | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| security | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| delivery | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| backlog | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
 
 ## Audit and architecture reports
 
@@ -58,7 +58,8 @@ Every report is retained. Historical rows are evidence of that review, not separ
 | [2026-11-26-full.md](../audits/2026-11-26-full.md) | 2026-11-26 11:02 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `4a0df33` | Superseded by later full audits |
 | [2026-12-03-full.md](../audits/2026-12-03-full.md) | 2026-12-03 11:51 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `2575593` | Superseded by later full audits |
 | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-10 12:10 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `c29eb1d` | Superseded by later full audits |
-| [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-17 12:35 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `86e130a` | Current area threshold above; affected changes/request |
+| [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-17 12:35 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `86e130a` | Superseded by later full audits |
+| [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-24 12:54 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `759724c` | Current area threshold above; affected changes/request |
 
 ## Acceptance evidence
 
@@ -114,7 +115,7 @@ Current decisions stay in their owning folder until an explicit superseding deci
 |---|---|---|
 | [Brainstorm input hashes](../audits/2026-11-06-brainstorm-inputs.json) | 2026-11-06 inventory for the dated retirement review | Preserve historical bytes; a changed source needs a new inventory |
 | [Retired-source manifest](../../remove/manifest.json) | 2026-11-08 byte-preserving move ledger | Validate before later relocation/deletion |
-| [Maintenance receipt](../agents/maintenance-review.json) | Read its `reviewed` field and input hashes; reviewed evidence, not a product audit | Changed governing inputs or configured seven-day review age |
+| Maintenance receipts: [the first](../agents/maintenance-review.json) and, since Harness 14.15.0, one file each in `docs/agents/maintenance-reviews/` | The newest `reviewed` date counts; read its input hashes; reviewed evidence, not a product audit | Changed governing inputs or configured seven-day review age |
 | [Coverage evidence](../agents/coverage.md) and [baseline](../agents/coverage.json) | Scope/date are recorded by their source; this reorganization does not refresh coverage | Purposeful coverage change/audit; not every documentation PR |
 | [Model profiles](../agents/model-profiles.json) | Gemma candidate; no qualifying evaluation date | Exact configuration and bounded capability evidence before qualification |
 

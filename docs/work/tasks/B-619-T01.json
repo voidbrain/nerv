@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-619-T01",
+  "parent": "B-619",
+  "title": "nerv service stop says it stopped while a NERV started by hand keeps running",
+  "goal": "nerv service stop says it stopped while a NERV started by hand keeps running",
+  "status": "closed",
+  "acceptance": [
+    "After such a stop the command says that a NERV started by hand still runs, and how to end it; it ends nothing itself.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/service.ts HAND_STARTED_RUNNING (says Ctrl+C in its terminal), stillRunningAfterStop; terminal-stop-paths.test.ts 'B-619' (two tests, macOS bootout too) and windows-service-lifecycle.test.ts: line said, NERV still answers"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2704,
+      "train": 2705,
+      "commit": "d051c0e8080f771153e3fdbe1e6522b4e56084da"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2704,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

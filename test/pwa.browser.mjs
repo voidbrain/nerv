@@ -76,7 +76,7 @@ test(
         const build = `(document.querySelector('meta[name=nerv-test-build]')?.content ?? null)`;
 
         await page('Page.navigate', { url: origin });
-        await until(`document.querySelector('h1')?.textContent.includes('Your world.')`);
+        await until(`document.querySelector('h1')?.textContent==='NERV Home'`);
 
         // Manifest: served with its media type, parsed without errors, and installable by Chrome's own criteria
         // (the checks Lighthouse's installability audit reported).
@@ -123,10 +123,10 @@ test(
         // Offline shell: with the service down, a reload still shows the workspace from the worker's cache.
         await stop();
         await page('Page.reload');
-        await until(`document.querySelector('h1')?.textContent.includes('Your world.')`);
+        await until(`document.querySelector('h1')?.textContent==='NERV Home'`);
         assert.equal(
-          await evaluate(`getComputedStyle(document.querySelector('.shell')).display`),
-          'grid',
+          await evaluate(`getComputedStyle(document.querySelector('nerv-home')).display`),
+          'flex',
           'cached stylesheet applies offline',
         );
         assert.equal(
@@ -149,7 +149,7 @@ test(
 
         // Italian copy, then "Later": the prompt goes away and the page is still the same document.
         await evaluate(
-          `{const s=document.querySelector('header select');s.value='it';s.dispatchEvent(new Event('change',{bubbles:true}));}`,
+          `{const s=document.querySelector('nerv-language-control select');s.value='it';s.dispatchEvent(new Event('change',{bubbles:true}));}`,
         );
         await until(`(${prompt} ?? '').includes('È pronta una nuova versione')`);
         await audit('update-prompt-italian');

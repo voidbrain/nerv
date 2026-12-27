@@ -18,7 +18,7 @@ Expected: the printer shows LAN Only and Developer Mode on.
 
 ## 2. On Tabgha (NERV-02, PowerShell, as you)
 
-Replace `192.168.1.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
+Replace `192.0.2.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
 
 ```powershell
 # 2a. Slicer profile allowlist: the A1 0.4 nozzle with Generic TPU and the 0.20mm Standard process (Bambu Studio's system presets).
@@ -32,7 +32,7 @@ Test-Path "C:\Program Files\Bambu Studio\resources\cert\printer.cer"
 Expected: `True` four times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` (or `Get-ChildItem "$bbl\process" -Filter "0.20mm Standard*"`) and use the file it lists for the A1 in the next command; for a `False` on the fourth, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository). NERV runs `bambu-studio` from PATH, else `C:\Program Files\Bambu Studio\bambu-studio.exe`; Bambu Studio installed elsewhere needs `slicerBin` (its absolute path) next to `accept` in 2c.
 
 ```powershell
-# 2b. Add the "Generic TPU" entry (keeps the entries already there).
+# 2b. Add the "Generic TPU" entry (keeps the entries already there). plateType is the plate on the printer: NERV slices for it and refuses an entry without one (B-613).
 $f = "$env:USERPROFILE\.nerv\slicer-profiles.json"
 $list = @(); if (Test-Path $f) { $list = @(Get-Content $f -Raw | ConvertFrom-Json) }
 $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]@{
@@ -40,6 +40,7 @@ $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]
   machineProfile = "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
   materialProfile = "$bbl\filament\Generic TPU @BBL A1.json"
   processProfile = "$bbl\process\0.20mm Standard @BBL A1.json"
+  plateType = "Textured PEI Plate"
 }
 [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $list -Depth 5))
 
@@ -48,7 +49,7 @@ $c = "$env:USERPROFILE\.nerv\config.json"
 $cfg = Get-Content $c -Raw | ConvertFrom-Json
 $cfg | Add-Member -Force -NotePropertyName prints -NotePropertyValue ([pscustomobject]@{
   accept = @('NERV-01')
-  printer = [pscustomobject]@{ host = '192.168.1.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
+  printer = [pscustomobject]@{ host = '192.0.2.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
 })
 [IO.File]::WriteAllText($c, (ConvertTo-Json -InputObject $cfg -Depth 20))
 

@@ -7,10 +7,26 @@ import {
   type ModelCategory,
   type RoleParams,
 } from '../../src/model-catalogue-types.ts';
+import {
+  firstReplyRows,
+  KEEP_LOADED_CHOICES,
+  keepLoadedChange,
+  keepLoadedValue,
+} from '../../src/model-settings-view.ts';
+import type { ModelSetup } from '../../src/model-setup.ts';
+import { ChangeExplains } from './change-explains.ts';
+import { CloudRouteSection } from './cloud-route.ts';
 import { Language } from './language.ts';
-import { RequestError, Session } from './session.ts';
+import { LiveFeed } from './live-feed.ts';
+import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { BxCombobox, type ComboboxOption, type ComboboxSort } from '@voidbrain/bricks/components';
+import {
+  BxCombobox,
+  BxSelect,
+  type ComboboxOption,
+  type ComboboxSort,
+  type SelectOption,
+} from '@voidbrain/bricks/components';
 import { Panel } from './ui.ts';
 
 interface PilotRow {
@@ -52,127 +68,163 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
  * F-161-T02: Settings panel for role models (Misato, Casper, Consultant) and specialist pilots.
  * Uses the grouped, filterable, sortable combobox over GET /api/models/catalogue, PUT /api/models,
  * and PATCH /api/pilots/:id/model (same validation as `nerv models set` and `nerv pilots`).
+ * F-130-T40: with the old page's model settings (GET /api/models): Keep loaded, first replies, the cloud route, Ollama.
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [Panel, BxCombobox],
+  imports: [Panel, BxCombobox, BxSelect, CloudRouteSection],
   template: `
-    @if (available()) {
-      <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
-        <span panel-meta class="meta">
-          @if (statusText(); as st) {
-            <span role="status">{{ st }}</span>
-          }
-        </span>
-        <p class="meta">{{ t().mdlHint }}</p>
-        @if (!loaded()) {
-          <p class="meta">{{ t().mdlLoading }}</p>
-        } @else {
-          @if (ollamaWarning(); as warn) {
-            <p role="alert" class="warn">{{ t().mdlOllamaDown }} {{ warn }}</p>
-          }
-          @if (problem(); as err) {
-            <p role="alert" class="warn">{{ t().mdlFailed }} {{ err }}</p>
-          }
-          <div class="sections">
-            <section class="group-block" [attr.aria-label]="t().mdlRoles">
-              <h3>{{ t().mdlRoles }}</h3>
-              <div class="menus">
-                <div class="menu-row" data-role="misato">
-                  <label class="field-label" for="mdl-misato">{{ t().mdlMisato }}</label>
-                  <bx-combobox
-                    inputId="mdl-misato"
-                    [listboxLabel]="t().mdlMisato"
-                    [options]="misatoOptions()"
-                    [value]="misatoSelected()"
-                    [(sort)]="sort"
-                    [disabled]="busy() !== ''"
-                    [placeholder]="t().mdlFilterPlaceholder"
-                    [emptyText]="t().mdlEmpty"
-                    [sortLabel]="t().mdlSortLabel"
-                    [sortGivenLabel]="t().mdlSortGiven"
-                    [sortAlphaLabel]="t().mdlSortAlpha"
-                    [sortRankLabel]="t().mdlSortStrongest"
-                    (valueChange)="misatoSelected.set($event); setMisato($event)"
-                  />
-                  @if (misatoParamsText(); as params) {
-                    <p class="meta role-params">{{ params }}</p>
-                  }
-                </div>
-                <div class="menu-row" data-role="casper">
-                  <label class="field-label" for="mdl-casper">{{ t().mdlCasper }}</label>
-                  <bx-combobox
-                    inputId="mdl-casper"
-                    [listboxLabel]="t().mdlCasper"
-                    [options]="casperOptions()"
-                    [value]="casperSelected()"
-                    [(sort)]="sort"
-                    [disabled]="busy() !== ''"
-                    [placeholder]="t().mdlFilterPlaceholder"
-                    [emptyText]="t().mdlEmpty"
-                    [sortLabel]="t().mdlSortLabel"
-                    [sortGivenLabel]="t().mdlSortGiven"
-                    [sortAlphaLabel]="t().mdlSortAlpha"
-                    [sortRankLabel]="t().mdlSortStrongest"
-                    (valueChange)="casperSelected.set($event); setCasper($event)"
-                  />
-                </div>
-                <div class="menu-row" data-role="consultant">
-                  <label class="field-label" for="mdl-consultant">{{ t().mdlConsultant }}</label>
-                  <bx-combobox
-                    inputId="mdl-consultant"
-                    [listboxLabel]="t().mdlConsultant"
-                    [options]="consultantOptions()"
-                    [value]="consultantSelected()"
-                    [(sort)]="sort"
-                    [disabled]="busy() !== ''"
-                    [placeholder]="t().mdlFilterPlaceholder"
-                    [emptyText]="t().mdlEmpty"
-                    [sortLabel]="t().mdlSortLabel"
-                    [sortGivenLabel]="t().mdlSortGiven"
-                    [sortAlphaLabel]="t().mdlSortAlpha"
-                    [sortRankLabel]="t().mdlSortStrongest"
-                    (valueChange)="consultantSelected.set($event); setConsultant($event)"
-                  />
-                  @if (consultantParamsText(); as params) {
-                    <p class="meta role-params">{{ params }}</p>
-                  }
-                </div>
-              </div>
-            </section>
-            <section class="group-block" [attr.aria-label]="t().mdlPilots">
-              <h3>{{ t().mdlPilots }}</h3>
-              @if (pilots().length) {
-                <div class="menus">
-                  @for (p of pilots(); track p.id) {
-                    <div class="menu-row" [attr.data-pilot]="p.id">
-                      <label class="field-label" [attr.for]="'mdl-pilot-' + p.id">{{ pilotLabel(p) }}</label>
-                      <bx-combobox
-                        [inputId]="'mdl-pilot-' + p.id"
-                        [listboxLabel]="pilotLabel(p)"
-                        [options]="pilotOptionsFor(p.model)"
-                        [value]="pilotSelected()[p.id] ?? p.model"
-                        [(sort)]="sort"
-                        [disabled]="busy() !== ''"
-                        [placeholder]="t().mdlFilterPlaceholder"
-                        [emptyText]="t().mdlEmpty"
-                        [sortLabel]="t().mdlSortLabel"
-                        [sortGivenLabel]="t().mdlSortGiven"
-                        [sortAlphaLabel]="t().mdlSortAlpha"
-                        [sortRankLabel]="t().mdlSortStrongest"
-                        (valueChange)="onPilotLocalValue(p.id, $event); setPilotModel(p.id, $event)"
-                      />
-                    </div>
-                  }
-                </div>
-              } @else {
-                <p class="meta">{{ t().mdlNoPilots }}</p>
-              }
-            </section>
-          </div>
+    <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
+      <span panel-meta class="meta">
+        @if (statusText(); as st) {
+          <span role="status">{{ st }}</span>
         }
-      </nerv-panel>
-    }
+      </span>
+      <p class="meta">{{ t().mdlHint }}</p>
+      @if (!loaded()) {
+        <p class="meta">{{ t().mdlLoading }}</p>
+      } @else if (unread(); as err) {
+        <p role="alert" class="warn">{{ t().mdlUnread }} {{ err }}</p>
+      } @else {
+        @if (ollamaWarning(); as warn) {
+          <p role="alert" class="warn">{{ t().mdlOllamaDown }} {{ warn }}</p>
+        }
+        @if (problem(); as err) {
+          <p role="alert" class="warn">{{ t().mdlFailed }} {{ err }}</p>
+        }
+        <div class="sections">
+          <section class="group-block" [attr.aria-label]="t().mdlRoles">
+            <h3>{{ t().mdlRoles }}</h3>
+            <div class="menus">
+              <div class="menu-row" data-role="misato">
+                <label class="field-label" for="mdl-misato">{{ t().mdlMisato }}</label>
+                <bx-combobox
+                  inputId="mdl-misato"
+                  [listboxLabel]="t().mdlMisato"
+                  [options]="misatoOptions()"
+                  [value]="misatoSelected()"
+                  [(sort)]="sort"
+                  [disabled]="busy() !== ''"
+                  [placeholder]="t().mdlFilterPlaceholder"
+                  [emptyText]="t().mdlEmpty"
+                  [sortLabel]="t().mdlSortLabel"
+                  [sortGivenLabel]="t().mdlSortGiven"
+                  [sortAlphaLabel]="t().mdlSortAlpha"
+                  [sortRankLabel]="t().mdlSortStrongest"
+                  (valueChange)="misatoSelected.set($event); setMisato($event)"
+                />
+                @if (misatoParamsText(); as params) {
+                  <p class="meta role-params">{{ params }}</p>
+                }
+              </div>
+              <div class="menu-row" data-role="casper">
+                <label class="field-label" for="mdl-casper">{{ t().mdlCasper }}</label>
+                <bx-combobox
+                  inputId="mdl-casper"
+                  [listboxLabel]="t().mdlCasper"
+                  [options]="casperOptions()"
+                  [value]="casperSelected()"
+                  [(sort)]="sort"
+                  [disabled]="busy() !== ''"
+                  [placeholder]="t().mdlFilterPlaceholder"
+                  [emptyText]="t().mdlEmpty"
+                  [sortLabel]="t().mdlSortLabel"
+                  [sortGivenLabel]="t().mdlSortGiven"
+                  [sortAlphaLabel]="t().mdlSortAlpha"
+                  [sortRankLabel]="t().mdlSortStrongest"
+                  (valueChange)="casperSelected.set($event); setCasper($event)"
+                />
+              </div>
+              <div class="menu-row" data-role="consultant">
+                <label class="field-label" for="mdl-consultant">{{ t().mdlConsultant }}</label>
+                <bx-combobox
+                  inputId="mdl-consultant"
+                  [listboxLabel]="t().mdlConsultant"
+                  [options]="consultantOptions()"
+                  [value]="consultantSelected()"
+                  [(sort)]="sort"
+                  [disabled]="busy() !== ''"
+                  [placeholder]="t().mdlFilterPlaceholder"
+                  [emptyText]="t().mdlEmpty"
+                  [sortLabel]="t().mdlSortLabel"
+                  [sortGivenLabel]="t().mdlSortGiven"
+                  [sortAlphaLabel]="t().mdlSortAlpha"
+                  [sortRankLabel]="t().mdlSortStrongest"
+                  (valueChange)="consultantSelected.set($event); setConsultant($event)"
+                />
+                @if (consultantParamsText(); as params) {
+                  <p class="meta role-params">{{ params }}</p>
+                }
+              </div>
+            </div>
+          </section>
+          <section class="group-block" [attr.aria-label]="t().mdlPilots">
+            <h3>{{ t().mdlPilots }}</h3>
+            @if (pilots().length) {
+              <div class="menus">
+                @for (p of pilots(); track p.id) {
+                  <div class="menu-row" [attr.data-pilot]="p.id">
+                    <label class="field-label" [attr.for]="'mdl-pilot-' + p.id">{{ pilotLabel(p) }}</label>
+                    <bx-combobox
+                      [inputId]="'mdl-pilot-' + p.id"
+                      [listboxLabel]="pilotLabel(p)"
+                      [options]="pilotOptionsFor(p.model)"
+                      [value]="pilotSelected()[p.id] ?? p.model"
+                      [(sort)]="sort"
+                      [disabled]="busy() !== ''"
+                      [placeholder]="t().mdlFilterPlaceholder"
+                      [emptyText]="t().mdlEmpty"
+                      [sortLabel]="t().mdlSortLabel"
+                      [sortGivenLabel]="t().mdlSortGiven"
+                      [sortAlphaLabel]="t().mdlSortAlpha"
+                      [sortRankLabel]="t().mdlSortStrongest"
+                      (valueChange)="onPilotLocalValue(p.id, $event); setPilotModel(p.id, $event)"
+                    />
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="meta">{{ t().mdlNoPilots }}</p>
+            }
+          </section>
+          <section class="group-block" [attr.aria-label]="t().mdlRunning">
+            <h3>{{ t().mdlRunning }}</h3>
+            <p class="meta" data-setting="local">{{ localText() }}</p>
+            @if (setup()?.models?.local) {
+              <div class="menu-row" data-setting="keep-loaded">
+                <label class="field-label" for="mdl-keep-loaded">{{ t().mdlKeepLoaded }}</label>
+                <bx-select
+                  selectId="mdl-keep-loaded"
+                  [options]="keepLoadedOptions()"
+                  [value]="keepLoaded()"
+                  [disabled]="busy() !== ''"
+                  (valueChange)="keepLoaded.set($event); setKeepLoaded($event)"
+                />
+                <p class="meta">{{ t().mdlKeepLoadedWarning }}</p>
+              </div>
+            }
+            <div class="menu-row" data-setting="first-reply">
+              <p class="field-label">{{ t().mdlFirstReply }}</p>
+              @for (row of firstReplies(); track row.model) {
+                <p class="meta">{{ row.model }}: {{ row.text }}</p>
+              } @empty {
+                <p class="meta">{{ t().mdlFirstReplyNone }}</p>
+              }
+            </div>
+            @if (catalogue()?.cloud; as cloud) {
+              <nerv-cloud-route
+                [enabled]="cloud.enabled"
+                [hasKey]="cloud.hasKey"
+                [categories]="setup()?.models?.cloud?.categories"
+                [disabled]="busy() !== ''"
+                (toggleEnabled)="setCloud($event)"
+                (toggleCode)="setCloudCode($event)"
+              />
+            }
+          </section>
+        </div>
+      }
+    </nerv-panel>
   `,
   styles: `
     :host {
@@ -223,26 +275,15 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
       grid-template-columns: minmax(0, 1fr);
       gap: 4px;
     }
+    .group-block p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
     .field-label {
       font-size: 13px;
       font-weight: 600;
       color: var(--text);
       overflow-wrap: anywhere;
-    }
-    /* bx-combobox reads the Bricks tokens: map them to the workspace's so Simple and Eva look as before. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-listbox-bg: var(--panel);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
     }
     .role-params {
       margin: 4px 0 0;
@@ -253,12 +294,16 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
 export class ModelsPanel {
   private readonly session = inject(Session);
   private readonly theme = inject(ThemeService);
+  private readonly feed = inject(LiveFeed);
+  private readonly explains = inject(ChangeExplains);
   protected readonly t = inject(Language).t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
 
-  protected readonly available = signal(true);
+  /** Why the models could not be read; empty once they were. */
+  protected readonly unread = signal('');
   protected readonly loaded = signal(false);
   protected readonly catalogue = signal<ModelCatalogue | null>(null);
+  protected readonly setup = signal<ModelSetup | null>(null);
   protected readonly pilots = signal<PilotRow[]>([]);
   protected readonly sort = signal<ComboboxSort>('alpha');
   protected readonly busy = signal('');
@@ -311,6 +356,42 @@ export class ModelsPanel {
   protected readonly pilotSelected = linkedSignal<Record<string, string>>(() =>
     Object.fromEntries(this.pilots().map((p) => [p.id, p.model])),
   );
+
+  protected readonly keepLoaded = linkedSignal(() => keepLoadedValue(this.setup()?.models.local));
+  /** 15 minutes to 24 hours, then Always; a duration set in a terminal is listed too. */
+  protected readonly keepLoadedOptions = computed<SelectOption[]>(() => {
+    const t = this.t();
+    const saved = keepLoadedValue(this.setup()?.models.local);
+    const choices = KEEP_LOADED_CHOICES.includes(saved) ? KEEP_LOADED_CHOICES : [saved, ...KEEP_LOADED_CHOICES];
+    return choices.map((value) => ({
+      value,
+      label:
+        value === 'always'
+          ? t.mdlAlways
+          : t.mdlAfterReply.replace('{time}', value.replace(/^(\d+)m$/, '$1 min').replace(/^(\d+)([hs])$/, '$1 $2')),
+    }));
+  });
+
+  /** How many local models there are (not while Ollama does not answer) and its address. */
+  protected readonly localText = computed(() => {
+    const cat = this.catalogue();
+    if (!cat) return '';
+    const t = this.t();
+    const count = cat.models.filter((m) => m.route === 'local').length;
+    return [...(cat.ollama.reachable ? [`${t.mdlLocalCount}: ${count}`] : []), `Ollama: ${cat.ollama.url}`].join(' · ');
+  });
+
+  protected readonly firstReplies = computed(() => {
+    const t = this.t();
+    const part = (name: string, ms: number | null, samples: number) =>
+      ms === null
+        ? `${name}: ${t.mdlNotMeasured}`
+        : `${name}: ${(ms / 1000).toFixed(1).replace('.', t.decimalMark)} s (${samples} ${samples === 1 ? t.mdlReply : t.mdlReplies})`;
+    return firstReplyRows(this.feed.firstToken()).map((r) => ({
+      model: r.model,
+      text: `${part(t.mdlCold, r.coldMs, r.coldSamples)} · ${part(t.mdlWarm, r.warmMs, r.warmSamples)}`,
+    }));
+  });
 
   protected readonly localOptions = computed<ComboboxOption[]>(() => {
     const cat = this.catalogue();
@@ -427,6 +508,20 @@ export class ModelsPanel {
     await this.saveModels('consultant', { consultant: { route, model } });
   }
 
+  protected async setKeepLoaded(choice: string): Promise<void> {
+    await this.saveModels('keep-loaded', { warm: keepLoadedChange(choice) });
+  }
+
+  protected async setCloud(enabled: boolean): Promise<void> {
+    await this.saveModels('cloud', { cloud: { enabled } });
+  }
+
+  protected async setCloudCode(allow: boolean): Promise<void> {
+    await this.saveModels('cloud:code', {
+      cloud: { categories: { code: allow ? 'allow' : 'deny' } },
+    });
+  }
+
   protected async setPilotModel(pilotId: string, model: string): Promise<void> {
     this.busy.set('pilot:' + pilotId);
     this.problem.set('');
@@ -449,21 +544,19 @@ export class ModelsPanel {
 
   private async load(): Promise<void> {
     try {
-      const [cat, pilotRes] = await Promise.all([
+      const [cat, setup, pilotRes] = await Promise.all([
         this.session.request('models/catalogue') as Promise<ModelCatalogue>,
+        this.session.request('models') as Promise<ModelSetup>,
         this.session.request('pilots').catch(() => ({ pilots: [] })) as Promise<{ pilots?: PilotRow[] }>,
       ]);
       this.catalogue.set(cat);
+      this.setup.set(setup);
+      this.explains.applyCloud(setup?.models?.cloud);
       this.pilots.set(pilotRes.pilots ?? []);
-      this.available.set(true);
-      this.loaded.set(true);
     } catch (e) {
-      if (e instanceof RequestError && e.status === 503) {
-        this.available.set(false);
-      } else {
-        this.problem.set(e instanceof Error ? e.message : 'Request failed');
-        this.loaded.set(true);
-      }
+      this.unread.set(e instanceof Error ? e.message : 'Request failed');
+    } finally {
+      this.loaded.set(true);
     }
   }
 
@@ -484,13 +577,20 @@ export class ModelsPanel {
       this.misatoSelected.set(this.misatoValue());
       this.casperSelected.set(this.casperValue());
       this.consultantSelected.set(this.consultantValue());
+      this.keepLoaded.set(keepLoadedValue(this.setup()?.models.local));
       this.busy.set('');
     }
   }
 
   private async refreshCatalogue(): Promise<void> {
     try {
-      this.catalogue.set((await this.session.request('models/catalogue')) as ModelCatalogue);
+      const [cat, setup] = await Promise.all([
+        this.session.request('models/catalogue') as Promise<ModelCatalogue>,
+        this.session.request('models') as Promise<ModelSetup>,
+      ]);
+      this.catalogue.set(cat);
+      this.setup.set(setup);
+      this.explains.applyCloud(setup?.models?.cloud);
     } catch {
       // Keep the last known catalogue if refresh fails.
     }

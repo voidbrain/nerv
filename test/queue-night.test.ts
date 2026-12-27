@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { QueueStore } from '../src/queue-store.ts';
 import { makeServer } from '../src/server.ts';
+import { ownerSession } from './fixtures/owner-session.ts';
 import { Store } from '../src/store.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -101,11 +102,13 @@ describe('F-170-T15 the join: the night routes over the running server', () => {
     const token = 't'.repeat(32);
     const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
-    const base = `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/queues`;
-    const call = async (path: string, method = 'GET', body?: unknown) => {
+    const origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const base = `${origin}/api/queues`;
+    const session = await ownerSession(origin, token);
+    const call = async (path: string, method = 'GET', body?: unknown, bearer = session) => {
       const r = await fetch(base + path, {
         method,
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: r.status, json: (await r.json()) as Record<string, unknown> };
@@ -133,6 +136,15 @@ describe('F-170-T15 the join: the night routes over the running server', () => {
         [[3, [], true]],
       );
       assert.deepEqual((await call('/3/night', 'DELETE')).json, { nights: [] });
+      // Review of #2530: on a saved queue these choose what starts with no card, so the admin token only reads them.
+      assert.equal((await call('/nights', 'GET', undefined, token)).status, 200);
+      for (const [path, method] of [
+        ['/3/night', 'PUT'],
+        ['/3/night', 'DELETE'],
+        ['/3/drafts', 'POST'],
+        ['/3/confirm', 'POST'],
+      ] as const)
+        assert.equal((await call(path, method, {}, token)).status, 403, `${method} ${path}`);
       // Without a token, nothing changes.
       const anon = await fetch(base + '/3/night', { method: 'PUT', body: JSON.stringify({ runner: 'claude' }) });
       assert.equal(anon.status, 401);

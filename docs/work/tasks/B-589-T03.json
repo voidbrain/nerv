@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-589-T03",
+  "parent": "B-589",
+  "title": "Decide and build: NERV starts again after a crash while an update is held",
+  "goal": "A crash during or after an uncertain verify does not leave a healthy new version stopped",
+  "status": "planned",
+  "acceptance": [
+    "Waits for the coordinator's word before any code (2026-12-23)",
+    "Finding: assertServiceStartup in src/node-lifecycle-execution.ts lets the managed service start only while the held operation is running and its last step is start:started. Once verify has started, or the update ended uncertain, a crash or a restart of the Mac leaves NERV stopped until someone releases the operation by hand",
+    "The step first writes down which starts would be allowed (same commit, definition, profile and schema as the verified candidate) and which stay refused, and why this cannot start a half-installed version; then a failing test, then the change, then a security review in a fresh context"
+  ],
+  "dependsOn": [
+    "B-589-T01"
+  ],
+  "resources": [
+    "src/node-lifecycle-execution.ts",
+    "docs/decisions/node-lifecycle.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2524,
+      "train": 2535,
+      "commit": "749cc3bf918ee6d6027bf8f2ccd935aedaf5e4a6"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2524,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

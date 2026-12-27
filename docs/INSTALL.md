@@ -17,17 +17,18 @@ npm start -- launch # starts service and opens the signed-in dashboard
 - `serve` supervises three processes on loopback (`127.0.0.1:4317`): the API/UI gateway, an isolated SQLite/scheduler process, and an execution boundary. Stop the foreground process (`Ctrl-C`) before installing a background service.
 - User data defaults to `~/.nerv` (`%USERPROFILE%\.nerv` on Windows; override with an absolute `NERV_HOME`). Private credentials (`token`, `anthropic-key`, `telegram-token`, `scrolls.json`) stay local and are never pasted into chat or the repo.
 - Rotate a live credential with `nerv credentials rotate admin|telegram|cloud`. Secret input is hidden, old file-backed credentials stop authenticating immediately, and `doctor` reports credential ages without values. `nerv credentials list` names each credential (admin, Telegram, cloud, Gmail, the Web Push key), where it lives and when it was last rotated, never a value.
-- Defaults: port `4317`, language `en`, `timeZone` `Europe/Rome`. Edit `config.json` and restart to change them.
+- Defaults: port `4317`, language `en`, `timeZone` `Europe/Rome`. Edit `config.json` and restart to change them. `"base": {"id": …, "name": …, "accent": "green"}` gives this base's dashboards their default colour (`orange`, `blue`, `green`, `violet`, `ochre` or `mono`); a colour chosen in a browser wins there.
 - Automatic updates are off by default. `nerv update-policy on|off|status` (or the dashboard switch) opts this base in: a check every day at 20:00 announces an available revision in Telegram and the inbox with its apply time, it is applied at 03:00 through the safe update path unless you answer "aspetta" / "wait" (postponed one night), never between 08:00 and 23:00. PRs merged after the check go in too: at 03:00 NERV installs the newest revision of main whose CI is green ([Updating NERV](guides/updates.md#automatic-updates)), and the result is reported the same way. The times and the mode are settings: `updatePolicy.schedule` in `config.json` (or `POST /api/update/policy`) takes `mode` (`apply`, or `notify` to announce only), `checkHour`, `applyHour`, `quietFrom` and `quietUntil` (local whole hours; defaults 20, 3, 8 and 23); a change is used from the next minute, without a restart.
-- **Update now** (dashboard Health, beside the availability line) hands the update to an updater that runs outside the service. Its status stays beside the button: in progress with the current step, then completed, refused, failed or uncertain (no word for 15 minutes) with the reasons and recovery steps, after a restart or a page reload too, until you press Dismiss or start another update. The result also reaches the inbox once; the updater's log is `~/.nerv/updater.log`, and `GET /api/update/status` returns the same status.
+- **Update this base** (dashboard Health, beside the availability line) asks you to confirm (**Update now** on the old dashboard does not ask), then hands the update to an updater that runs outside the service. Its status stays beside the button: in progress with the current step, then completed, refused, failed or uncertain (no word for 15 minutes) with the reasons and recovery steps, after a restart or a page reload too, until you press Dismiss or start another update. The result also reaches the inbox once; the updater's log is `~/.nerv/updater.log`, and `GET /api/update/status` returns the same status.
 
 ## User services (no open terminal)
 
 ```bash
 nerv service install   # install and start user service
 nerv service status    # check running state
-nerv service stop      # stop cleanly
+nerv service stop      # stop cleanly; ends the terminals of the Coding page
 nerv service start     # start again
+nerv service restart   # stop and start; on macOS the terminals go on
 nerv service uninstall # remove service definition (keeps data)
 ```
 
@@ -55,6 +56,7 @@ An installed base runs `nerv` through a small generated launcher, not `npm link`
 - **Legacy 0.1 / Nodo data:** Existing `~/.nodo` directories and `NODO_*` env vars remain supported; `service install` replaces older `io.nodo.agent` / `nodo.service` units. Legacy checkout-local `.nodo` databases trigger migration guidance rather than silent overwrite.
 - **Database upgrades:** Schema upgrades are one-way; back up `nerv.sqlite` before updating if you may roll back.
 - **Frontend dev (`4318`) & Native companion (`4319`):** `npm run dev` proxies API calls to `4317` for Angular work; `npm run test:browser` runs Chrome/axe checks after build. For the macOS SwiftUI menu-bar preview, see [native/README.md](../native/README.md).
+- **A panel on the home Wi-Fi (`4320`, off by default):** run `nerv native-init` once, add `"panel": {"port": 4320}` to `config.json` in the data folder and restart the service. Then `nerv pair --panel Kitchen` prints a line for the panel, good for two minutes; add `--read-only` for one that only shows, `--queues` for one that may also pause and stop a queue, `--resume` for one that may also start it again, and `--host ADDRESS` when this computer has more than one address. `nerv clients` lists panels and `nerv revoke ID` withdraws one. What it may do: [Panels](decisions/native-approvals.md#panels).
 
 ## Environment variables
 

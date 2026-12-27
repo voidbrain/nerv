@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-18 in chat: \"ai cam stream\". First check what the A1 exposes on the local network in Developer Mode (camera port, protocol, access code) on the real printer and record the finding in this step. The printer card shows the live view while a print runs and hides it otherwise. Local only: the stream is proxied from the configured printer address, never stored and nothing leaves the LAN. Uses F-087-T09's camera access. Tests against a fake camera",
-    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The live stream is an MJPEG proxy in the dashboard, after F-087-T09's frame access."
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The live stream is an MJPEG proxy in the dashboard, after F-087-T09's frame access.",
+    "Owner 2026-12-24 in chat: \"i think we already planned photos and video stream from printer in nerv. will have buttons? where?\", then \"ok\" to the places proposed. The video starts only with \"Show live\" on the card, or in the card's window, and stops when it is hidden, the window is closed or the page is left: the camera is never read all day. On the page it says that the video stays on the owner's network and is not kept"
   ],
   "dependsOn": [
     "F-087-T09"

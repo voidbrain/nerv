@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-174-T85",
+  "parent": "F-174",
+  "title": "Files window: a file dragged from the tree onto a terminal pastes its path",
+  "goal": "Files window: a file dragged from the tree onto a terminal pastes its path",
+  "status": "implemented",
+  "acceptance": [
+    "Cut from F-174-T66 on 2026-12-27. It was built there with a tree made draggable by hand, in commit 5eb7a1a61 (web/src/files-window.ts, web/src/terminal-window.ts, `dropped` in src/terminals.ts, with tests), and taken out by its review: use it again",
+    "First 🧱 Bricks F-006-T33 (bricks#721) in a release: `dragData` of bx-file-tree gives a row's data to drag, `type` and `text`; a finger starts no drag, and the row's menu must offer the same (\"Paste its path in the terminal\"), as dragging has no keyboard form",
+    "A file of the tree dragged onto a terminal pastes its path, by the rules of src/terminal-drop.ts and PasteMode.path; the base checks again that the tree may show it; a folder is not dragged. Browser test in English and Italian with axe",
+    "Also a file of another computer (F-174-T26): its row carries the whole path there, and the base already answers it quoted (`readRemotePath`, src/terminal-drop.ts). The page's part and its browser test, with a real mouse drag, are in commit 6c2c3c635",
+    "2026-12-27, built with 🧱 Bricks next-e521e34 (bricks#721): a file of the tree carries where it is (this Mac) or its whole path (another computer), and the terminal it is dropped on pastes the path; a folder, a link and a line that is no entry are not dragged. A right press, a long press or Shift+F10 on a file offers \"Paste its path in the terminal\": the terminal used last, or the newest; off when none is open. The base looks again whether the tree may show the file (`Terminals.dropped`). Tests: test/terminals.test.ts, test/files-window.browser.mjs and test/remote-files.browser.mjs with Chrome's own mouse drag, in English and Italian, axe, and the menu at 390 px too"
+  ],
+  "dependsOn": [
+    "F-174-T66",
+    "F-174-T26",
+    "bricks:F-006-T33"
+  ],
+  "resources": [
+    "src/terminals.ts",
+    "web/src/files-window.ts",
+    "web/src/terminal-window.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed from the code already written. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2864,
+      "note": "recorded"
+    },
+    {
+      "pr": 2903,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

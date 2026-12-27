@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "F-272-T04",
+  "parent": "F-272",
+  "title": "After the reset the paused session wakes in its own window and takes its pause; if it does not, the owner gets one message",
+  "goal": "A paused session goes on by itself, and NERV never puts a second session on its branch",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; the week at its stop on waking, the five-hour pause becomes a weekly one, with no wake-up, and waits for the card (tested); NERV not reachable, it does not go on. NERV starts nothing",
+    "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so. A wake-up that finds its own session has taken the pause already (the owner wrote first) does nothing more and reports no conflict",
+    "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
+    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
+    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test). Done 2026-12-24 in B-608-T01",
+    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window",
+    "2026-12-24, The two tests of a resume cut off at its time limit are skipped on Windows: their stand-in is a shell script with signal traps, which Windows cannot start (PR #2630, windows-1). So that end is not tested on Windows.",
+    "2026-12-27, Implemented on the job branch coding/f-272-t04-5764a030: src/session-pauses.ts (the pause table, take once in one transaction, wake: still over moves it, the week makes it weekly, NERV not reachable does not go on; the look every minute with the 15 awake minutes and one message), tests in test/session-pauses.test.ts (committed failing first), `nerv session-limit list | wake SESSION TAKER [--owner-answered] | cancel SESSION`. A deliberate change of F-272-T03's behaviour, which the tests record: `session-limit pause` no longer makes a resume intent, because `serve` would have started the session, and this step says NERV starts nothing; its tests ask `sessionLimits.pauses` for the pause, and the serve pass (runSessionLimitTick) does the look each minute. `session-limit record` (by hand, F-090-T04) is unchanged. Not done here: the session's own wake-up schedule (the agent program's one-time schedule, set by the session, a proposal for project-harness) and the weekly card (F-272-T06); the weekly pause is taken only with `--owner-answered`, as the owner writes in the window. test/session-limit-resume.test.ts could not run in the job's sandbox (no git init there); it passes in the review.",
+    "2026-12-27, after a review of #2895: a weekly pause stays weekly when its session is paused again (before, it became a waiting one that went on without the owner's answer once the week had renewed); `wake` says when there is no reading; `cancel` ends with exit code 1 when there is no such pause; both are in the help; the test of a NERV that does not answer uses a closed database. Tests first (test/session-pauses.test.ts). Known: the look runs in the same pass as the resumes, so a resume longer than two and a half minutes starts the 15 minutes again and the message comes later.",
+    "2026-12-27, after the second review of #2895: `session-limit pause` checks the session ID, the folder, the branch and a job's worktree again, as `record` does, before it writes anything; an inbox that fails keeps the count and does not stop the resumes; `--owner-answered` covers the week only, so the five hours still move the pause (it waits again for the new reset). Tests first. The database window does not show which session paused (src/closed-columns.ts, split off src/database.ts for its size ceiling), as for `session_limit_targets`; test/database.test.ts failed in CI without it."
+  ],
+  "dependsOn": [
+    "F-272-T03"
+  ],
+  "resources": [
+    "src/session-limit-resume.ts",
+    "src/nervous-process.ts",
+    "src/cli-commands.ts",
+    "test/session-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2895,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2905,
+      "note": "joined"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

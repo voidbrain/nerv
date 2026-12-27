@@ -49,5 +49,11 @@
   ],
   "areas": [
     "ci-and-tests"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "The same test failed once more, for another reason: 'fetch failed: other side closed' on #2576 (CI job 158975761522). By the byte counts (612 = GET / 170, GET /api/doctor 268, GET /full 174) it was GET /full. The test ran the command line with spawnSync, which blocks it; meanwhile the service closed the connection, idle for its 5 s, and Node 24's fetch sent the next request on it. A fault of the test: the service closed an idle connection, no request it had accepted. Forced with Node 24.24.0 by a command that takes 6 s longer: fails before, passes after. The test now waits for its commands without blocking; no retry."
+    }
   ]
 }

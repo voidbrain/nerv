@@ -10,7 +10,7 @@ export interface FormattedDate {
   short: string;
   /** "Wednesday 25 November 2026", with the time when the value has one. */
   full: string;
-  /** "14:30" when the value has a time, else empty. */
+  /** "14:30" ("14:30:05" when seconds are asked for) when the value has a time, else empty. */
   time: string;
   /** "today", "in 5 days", "3 days late" when asked for, else empty. */
   relative: string;
@@ -76,7 +76,7 @@ const WORDS: Record<
 };
 
 /** The calendar day of an instant in a time zone, as days since 1970. */
-function dayNumber(at: Date, timeZone: string | undefined): number {
+export function dayNumber(at: Date, timeZone: string | undefined): number {
   const [y, m, d] = dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(at)
     .split('-')
@@ -88,7 +88,7 @@ function dayNumber(at: Date, timeZone: string | undefined): number {
 export function formatDate(
   value: string,
   language: DateLanguage,
-  options: { now?: Date; timeZone?: string; relative?: boolean } = {},
+  options: { now?: Date; timeZone?: string; relative?: boolean; seconds?: boolean } = {},
 ): FormattedDate {
   const now = options.now ?? new Date();
   const dayOnly = DAY_ONLY.exec(value);
@@ -108,7 +108,13 @@ export function formatDate(
   }).format(at);
   const time = dayOnly
     ? ''
-    : dateTimeFormat(locale, { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
+    : dateTimeFormat(locale, {
+        timeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(options.seconds ? { second: '2-digit' } : {}),
+        hour12: false,
+      }).format(at);
   const full = dateTimeFormat(locale, {
     timeZone,
     weekday: 'long',
@@ -124,6 +130,13 @@ export function formatDate(
     relative = n === 0 ? words.today : n > 0 ? words.ahead(n) : words.late(-n);
   }
   return { short, full, time, relative };
+}
+
+/** F-268-T08: a time after "at": today's as its clock ("13:00"), another day's with the day ("00:30 on 9 Jan"). */
+export function clockWhen(at: string, language: DateLanguage, options: { now: Date; timeZone?: string }): string {
+  const { short, time } = formatDate(at, language, options);
+  if (short === formatDate(options.now.toISOString(), language, options).short) return time;
+  return `${time} ${language === 'it' ? 'del' : 'on'} ${short}`;
 }
 
 /**

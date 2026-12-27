@@ -451,7 +451,7 @@ test('F-267-T03: a read with its own time limit is asked again without the limit
   session.updating.set('off');
   assert.deepEqual(await session.request('queues/controls', { signal: AbortSignal.abort() }), { ok: true });
   assert.equal(signals.length, 2);
-  assert.ok(!signals[1]);
+  assert.equal(signals[1]?.aborted, false, 'a new limit, not the one that passed');
 });
 
 test('F-267-T03: a message still on its way counts as unfinished', async () => {

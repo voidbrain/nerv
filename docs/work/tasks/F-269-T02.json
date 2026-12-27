@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-269-T02",
+  "parent": "F-269",
+  "title": "Owner: may Misato read a public web page whose address you wrote in the same message?",
+  "goal": "The reading of web pages starts only with his yes",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/web-page-reading.md, in plain words, after its security review",
+    "A remaining risk he accepts with a yes: NERV does not know the home's public address and asks no outside service for it, so a service at home that is published to the internet, with a valid certificate for its name, could be read",
+    "The question: may she read one public page as text, on this Mac only, and only answer about it? Recommended: yes. The cost: \"read this and add a reminder\" takes a second message"
+  ],
+  "dependsOn": [
+    "F-269-T01"
+  ],
+  "resources": [
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ],
+  "ownerLink": "docs/decisions/web-page-reading.md#question-for-the-owner"
+}

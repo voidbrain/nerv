@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "B-452-T05",
+  "parent": "B-452",
+  "title": "A job's commit that landed ends with success",
+  "goal": "git commit in a claude job exits 0 when the commit landed, without giving the sandbox any new write access.",
+  "status": "closed",
+  "acceptance": [
+    "In a repository with an rr-cache folder, git commit in a job's worktree with jobGitEnv, AUTO_MERGE and MERGE_RR refused as in the sandbox, lands and exits 0 (test/coding-job.test.ts, failing first).",
+    "The job rules say that a line about AUTO_MERGE.lock after a commit is harmless and to check with git log -1.",
+    "Live: after the service update, a queue job's commit in NERV ends without the MERGE_RR error; recorded with its date.",
+    "2026-12-26, implemented: rerere.enabled=false in jobGitEnv; the sandbox's write list is unchanged. Of seven jobs on 2026-12-26 that met the error, all had their commits; F-163-T02, F-130-T40 and B-616-T01 stopped for it.",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): the test in test/coding-job.test.ts passes and the job rules say it. Live, from NERV's job history (read only): since the service took the fix at 00:00 on 2026-12-27, 41 claude jobs in NERV made 71 commits with exit 0 and none met the MERGE_RR error. One other commit was refused, for another reason: B-452-T06."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-commands.ts",
+    "test/coding-job.test.ts",
+    "test/claude-sdk-runner.test.ts",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2773,
+      "train": 2774,
+      "commit": "a5329716ff2e7832ef3a75062d3511f9d344627f"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2773,
+      "note": "implemented"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

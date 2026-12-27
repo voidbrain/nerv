@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import {
   queueHealth,
   queueHealthHead,
+  queueHealthTone,
   queueHealthWait,
   trackIdle,
   type QueueCause,
@@ -42,11 +43,18 @@ describe('B-441-T01 queue health', () => {
   // Each 2026-12-17 cause, as the supervisor words it.
   const CASES: [QueueCause, string, RegExp][] = [
     ['pr-limit', 'Bricks has 21 open PRs (limit 20)', /open PRs fall under the limit/],
-    ['repo-held', 'repository nerv busy', /job or lander ends/],
+    ['repo-held', 'repository nerv busy', /a job or the lander of the repository ends/],
+    ['same-record', 'waits for nerv:B-1-T01, a step of the same record', /record's running job ends/],
+    ['same-area', 'waits for nerv:B-1-T01, a step of the same area (river)', /area's running job ends/],
+    ['file-overlap', 'waits for nerv:B-1-T01, which changes src/a.ts too', /changes the same file ends/],
     ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
     ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
     ['card', 'waits for your start card', /your card in the inbox/],
-    ['approval-limit', "the queue's end passed: nothing more starts", /approve a new queue card.*raise the limit/],
+    [
+      'approval-limit',
+      'its jobs are used up: a Save in the River gives it new ones',
+      /once you save the queue in the River/,
+    ],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
     ['disk', 'the disk is full', /disk has room/],
     ['verification', 'nerv:B-1-T02 waits on nerv:B-1-T01 (verification)', /prerequisite is verified/],
@@ -83,7 +91,9 @@ describe('B-441-T01 queue health', () => {
       assert.equal(h!.wait, 'paused');
       assert.equal(h!.action, null);
     }
-    const job = [status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01' } })];
+    const job = [
+      status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01', jobId: 'j', runner: 'claude' } }),
+    ];
     const busy = trackIdle(new Map([[1, T0.toISOString()]]), job, 1, at(30));
     assert.equal(queueHealth(job, busy, at(30), 'en')[0]!.state, 'working');
     // The first pass of a queue that should work: no since recorded yet, no job: not working.
@@ -114,6 +124,17 @@ describe('B-441-T01 queue health', () => {
     assert.equal(queueHealth(held, new Map(), at(30), 'it')[0]!.state, 'waiting');
     const limit = [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')];
     assert.equal(queueHealth(limit, new Map(), at(30), 'it')[0]!.state, 'waiting');
+  });
+
+  it('F-239-T02: a wait for the answer about the Git settings needs the owner, and is no stall however long', () => {
+    const s = [status(['git-settings'], 'waits for your answer')];
+    const since = trackIdle(new Map([[1, T0.toISOString()]]), s, 1, at(300));
+    for (const language of ['en', 'it'] as const) {
+      const [h] = queueHealth(s, since, at(300), language);
+      assert.equal(h!.state, 'waiting');
+      assert.equal(queueHealthTone(h!), 'owner');
+      assert.match(h!.action!, language === 'en' ? /by itself after your answer/ : /da sola dopo la tua risposta/);
+    }
   });
 
   it('the idle stall names each idle queue with its cause instead of the bare list of ready steps', () => {
@@ -183,6 +204,11 @@ describe('B-441-T06 queue health words for the River', () => {
     rvHealthIdle: 'stuck since {time}',
     rvHealthPaused: 'paused',
     rvHealthStopped: 'stopped',
+    rvHealthOwner: 'needs you',
+    rvHealthOwnerSince: 'needs you since {time}',
+    rvHealthOwnerDay: 'needs you since {day}',
+    rvHealthWaitingDay: 'waiting since {day}',
+    rvHealthIdleDay: 'stuck since {day}',
   };
   const when = (iso: string) => iso.slice(11, 16);
   const health = (over: Partial<QueueHealth>): QueueHealth => ({
@@ -202,6 +228,33 @@ describe('B-441-T06 queue health words for the River', () => {
     const since = '2026-12-19T12:40:00.000Z';
     assert.equal(queueHealthHead(health({ state: 'waiting', since }), words, when), 'waiting since 12:40');
     assert.equal(queueHealthHead(health({ state: 'idle', since }), words, when), 'stuck since 12:40');
+  });
+  it('B-441-T06: needs you for what waits on the owner, never stuck; a limit stays stuck; each has its tone', () => {
+    const since = '2026-12-19T10:08:00.000Z';
+    for (const cause of ['owner', 'card', 'needs-save', 'approval-limit', 'update-uncertain'] as const) {
+      const h = health({ state: 'idle', since, causes: [cause] });
+      assert.equal(queueHealthHead(h, words, when), 'needs you since 10:08', cause);
+      assert.equal(queueHealthTone(h), 'owner', cause);
+    }
+    assert.equal(queueHealthHead(health({ state: 'waiting', causes: ['owner'] }), words, when), 'needs you');
+    const limit = health({ state: 'idle', since, causes: ['pr-limit'] });
+    assert.equal(queueHealthHead(limit, words, when), 'stuck since 10:08');
+    assert.equal(queueHealthTone(limit), 'stuck');
+    assert.equal(queueHealthTone(health({ state: 'waiting', causes: ['pr-limit'] })), 'waiting');
+    assert.equal(queueHealthTone(health({})), 'ok');
+    assert.equal(queueHealthTone(health({ state: 'paused', causes: ['owner'] })), 'waiting');
+  });
+  it('B-441-T06: a wait since another day says the day alone, short enough for the head', () => {
+    const since = '2026-12-18T10:08:00.000Z';
+    const day = () => '18 Dec';
+    const head = (over: Partial<QueueHealth>) => queueHealthHead(health({ since, ...over }), words, when, day);
+    assert.equal(head({ state: 'waiting' }), 'waiting since 18 Dec');
+    assert.equal(head({ state: 'idle' }), 'stuck since 18 Dec');
+    assert.equal(head({ state: 'idle', causes: ['owner'] }), 'needs you since 18 Dec');
+    assert.equal(
+      queueHealthHead(health({ state: 'idle', since }), words, when, () => null),
+      'stuck since 10:08',
+    );
   });
   it('B-471-T01: says paused and stopped on the head', () => {
     assert.equal(queueHealthHead(health({ state: 'paused' }), words, when), 'paused');

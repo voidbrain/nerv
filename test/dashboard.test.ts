@@ -1748,7 +1748,7 @@ test('F-107-T02: mesh lines colour --ok when both peers report each other, --war
   const baseEntry = (baseId: string, main: boolean, reachable: string[] | null) => ({
     baseId,
     name: baseId,
-    address: '10.0.0.1:4318',
+    address: '192.0.2.1:4318',
     status: 'enrolled',
     online: true,
     self: main,

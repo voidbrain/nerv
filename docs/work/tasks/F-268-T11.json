@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-268-T11",
+  "parent": "F-268",
+  "title": "A batch with its own card stops at the queue's end time and says what a step limit does",
+  "goal": "A batch the owner approved by its card starts nothing after the end he set for the queue",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: a batch approved by its own card (opencode-local, or an approved switch to another agent) starts no step after the queue's end time, and NERV asks for no new card after it; a running job finishes and hands in its work",
+    "The card says in one sentence, in English and Italian, what happens to the queue's step limit; today such a batch goes past it",
+    "The decision record says it as built"
+  ],
+  "dependsOn": [
+    "F-268-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

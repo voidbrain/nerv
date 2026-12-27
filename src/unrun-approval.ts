@@ -8,9 +8,9 @@ import { ownerLanguage } from './config.ts';
 import { hasExecutor } from './executors.ts';
 import type { Ledger } from './ledger.ts';
 import type { Lanes } from './lanes.ts';
-import type { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { MISATO_SOURCE, OWNER_SOURCE } from './store.ts';
+import { PRESS_SOURCE } from './store-sorties.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
 /**
@@ -20,17 +20,13 @@ import type { DatabaseSync } from 'node:sqlite';
 export function unrunText(title: string, tool: string, sortieId: string, language: 'it' | 'en'): string {
   const it = language === 'it';
   const again =
-    tool === 'queue.allow' || tool === 'queue.allow_night'
+    tool === 'queue.start_batch'
       ? it
-        ? 'La coda chiede di nuovo con una nuova carta.'
-        : 'The queue asks again with a new card.'
-      : tool === 'queue.start_batch'
-        ? it
-          ? 'Salva il numero di code per chiedere di nuovo.'
-          : 'Save the number of queues to ask again.'
-        : it
-          ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
-          : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
+        ? 'Per chiedere di nuovo premi Metti in pausa e poi Riprendi sulla coda nel River.'
+        : 'To ask again, press Pause, then Resume, on the queue in the River.'
+      : it
+        ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
+        : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
   const what = title.slice(0, 120);
   return it
     ? `Hai approvato “${what}”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. ${again}`
@@ -43,7 +39,6 @@ export interface UnrunHost {
   readonly ledger: Ledger;
   /** Read only when a lane's card is taken back: the first read creates the lanes table (B-444-T11). */
   lanes(): Lanes;
-  grants(): QueueGrants;
   /** This base is the main one now. */
   active(): boolean;
   workerCard(approvalId: string): boolean;
@@ -95,7 +90,6 @@ export function closeUnrunApprovals(host: UnrunHost): void {
       transaction(host.db, () => {
         const text = takeBack(host, { ...r, args: JSON.parse(r.args) as Record<string, unknown> });
         if (!text) return;
-        endQueueGrants(host.grants(), r);
         endRequest(host, r, text);
         host.tell(text);
       });
@@ -104,16 +98,6 @@ export function closeUnrunApprovals(host: UnrunHost): void {
     }
   }
   if (failed.length) throw failed[0];
-}
-
-/** A queue card's grants still wait for it: ended, not refused, so the queue asks again by itself. */
-function endQueueGrants(grants: QueueGrants, r: UnrunRow): void {
-  if (r.tool !== 'queue.allow' && r.tool !== 'queue.allow_night') return;
-  const args = JSON.parse(r.args) as { grant?: string; queues?: { grant?: string }[] };
-  for (const { grant } of r.tool === 'queue.allow' ? [args] : (args.queues ?? [])) {
-    const g = grant ? grants.standingById(grant) : null;
-    if (g?.state === 'proposed') grants.endStanding(g.queue, 'NERV stopped before the approved card ran');
-  }
 }
 
 /**
@@ -129,7 +113,7 @@ function endRequest(host: UnrunHost, r: UnrunRow, text: string): void {
     .get(r.sortieId);
   if (other) return;
   if (r.source === MISATO_SOURCE) host.ledger.closeInterrupted(r.sortieId, text);
-  else if (r.source === OWNER_SOURCE || r.source === 'instrumentality' || r.source === 'marduk')
+  else if ([OWNER_SOURCE, PRESS_SOURCE, 'instrumentality', 'marduk'].includes(r.source))
     host.ledger.close(r.sortieId, 'failed');
 }
 

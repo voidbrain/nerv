@@ -12,6 +12,7 @@ import {
   definition,
   DOCTOR_PROBE,
   type DoctorProbeOptions,
+  doctorIdentity,
   probeDoctor,
   expectedDefinition,
   hash,
@@ -188,7 +189,7 @@ export function windowsServiceAdapter(
             : 'unknown';
       else {
         // Something answered the port without OK: never stopped, as before (B-135 only names it).
-        if (answer.unanswered.outcome === 'http') runtime = 'unknown';
+        if (answer.unanswered.status) runtime = 'unknown';
         if (runtime === 'unknown') unanswered = answer.unanswered;
       }
 
@@ -218,6 +219,7 @@ export function windowsServiceAdapter(
         registration: registered,
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
+        ...(answer.ok ? { answer: doctorIdentity(answer.body) } : {}),
         pids,
         session: true,
         clean: (await git(['status', '--porcelain'])) === '',

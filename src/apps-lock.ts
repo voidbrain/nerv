@@ -14,7 +14,7 @@ interface AppLock {
 }
 
 /** When the process started, as ps says it, always in UTC so a new time zone changes nothing; null: no such process. */
-async function processStart(probes: Probes, pid: number): Promise<string | null> {
+export async function processStart(probes: Probes, pid: number): Promise<string | null> {
   const { status, out } = await probes.run('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { TZ: 'UTC' });
   return status === 0 && out.trim() ? out.trim() : null;
 }
@@ -37,6 +37,12 @@ function holderOf(text: string): { operation: AppOperation; pid: number; started
   } catch {
     return null;
   }
+}
+
+/** Which operation holds the lock of `id` now, with its process alive; null: none. */
+export async function lockHolder(home: string, id: string, probes: Probes): Promise<AppOperation | null> {
+  const holder = holderOf(read(join(home, 'app-locks', `${id}.json`)) ?? '');
+  return holder && (await processStart(probes, holder.pid)) === holder.started ? holder.operation : null;
 }
 
 /** Takes the lock of `id`, or says which operation holds it. A lock whose process is gone is moved aside first. */

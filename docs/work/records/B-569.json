@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-569",
-  "kind": "bug",
-  "title": "A lane made between 23:59 and midnight is refused: it would end before it starts",
-  "priority": "P3",
-  "opened": "2026-12-23",
-  "reviewed": "2026-12-23"
-}

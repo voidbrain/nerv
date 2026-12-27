@@ -1,7 +1,14 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { commitOnJobTip, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
+import { promisify } from 'node:util';
+import {
+  besideJobsGitEnv,
+  commitOnJobTip,
+  jobBranchCommits,
+  type AllowedCodingRepo,
+  type CodingJobResult,
+} from './coding-job.ts';
 
 /**
  * B-464: a job that writes a design document leaves an owner-check step for it, so the owner's review is tracked and the
@@ -75,18 +82,21 @@ export function ownerCheckFor(input: {
  * Called when a job for `stepId` has completed: reads the design documents its branch adds or changes, and commits an
  * owner-check task for them on the branch (NERV's own commit, `commitOnJobTip`). Returns the new step's id, or undefined.
  */
-export function leaveOwnerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): string | undefined {
-  const branch = jobBranchCommits(repo, res.branch);
+export async function leaveOwnerCheck(
+  repo: AllowedCodingRepo,
+  res: CodingJobResult,
+  stepId: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const branch = await jobBranchCommits(repo, res.branch, signal);
   if (branch.count < 1) return undefined;
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-  const changed = execFileSync(
+  const env = besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' });
+  const { stdout } = await promisify(execFile)(
     'git',
     ['-C', resolve(repo.localPath), 'diff', '--name-only', '--diff-filter=AM', '-z', `${branch.base}...${branch.head}`],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env },
-  )
-    .split('\0')
-    .filter(Boolean);
-  const docs = designDocsIn(changed);
+    { encoding: 'utf8', env, signal },
+  );
+  const docs = designDocsIn(stdout.split('\0').filter(Boolean));
   if (!docs.length) return undefined;
   const dir = join(res.worktreePath, 'docs/work/tasks');
   const tasks: TaskRef[] = [];
@@ -104,7 +114,12 @@ export function leaveOwnerCheck(repo: AllowedCodingRepo, res: CodingJobResult, s
   const file = join(res.worktreePath, made.file);
   writeFileSync(file, made.content);
   try {
-    commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) => add('--', made.file));
+    await commitOnJobTip(
+      res.worktreePath,
+      `${made.id}: owner check for ${docs.join(', ')}`,
+      (add) => add('--', made.file),
+      signal,
+    );
   } catch (e) {
     rmSync(file, { force: true }); // never left for a later run's commit to take
     throw e;

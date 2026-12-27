@@ -180,14 +180,10 @@ test('F-005-T07: nodes update-check --offline returns a valid contract for the c
   assert.equal(result.availableRevision, null);
 });
 
-test('F-005-T16: dashboard, companion and doctor surfaces include update availability', () => {
+test('F-005-T16: dashboard and companion surfaces include update availability', () => {
   const live = readFileSync(join(process.cwd(), 'web/public/dashboard/live.js'), 'utf8');
   assert.match(live, /api\("update"\)/);
   assert.match(live, /Update availability/);
-
-  const doctorView = readFileSync(join(process.cwd(), 'web/src/doctor-view.ts'), 'utf8');
-  assert.match(doctorView, /id: 'update'/);
-  assert.match(doctorView, /t\.checkUpdate/);
 
   const companion = readFileSync(
     join(process.cwd(), 'native/NervMenuBar/Sources/NervMenuBar/NervMenuBar.swift'),

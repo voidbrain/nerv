@@ -52,11 +52,11 @@ Bricks part: **`bx-card`** (a heading, a meta slot, a region named by its headin
 
 | Page | Sections on `nerv-panel` | Sections with no frame |
 |---|---|---|
-| /full | Agenda, Live index, Coding jobs, Comms, Health, Settings, Notifications, Models, Model usage, Modules, Pilots, Tools, Skills, Lilith, Bases, Needs, Sorties, Sortie detail, Coming up, "Moving here" (20) | Glance tiles (`bx-stat`) |
+| /full | Agenda, Live index, Coding jobs, Comms, Health, Settings, Notifications, Models, Model usage, Modules, EVA cages, Pilots, Tools, Skills, Lilith, Bases, Needs, Sorties, Sortie detail, Coming up, "Moving here" (21) | Glance tiles (`bx-stat`), battery cards (`battery-cards.ts`) |
 | /workshop | the Live index frame | areas panel, runway panel, arrange mode, Summary sections, Backlog, Timeline, River (each a plain block inside the Workshop) |
-| / (simple page) | none | status card (Bricks' `bx-surface`), reminders, inbox, doctor view, battery cards (`reminders-panel.ts`, `inbox-panel.ts`, `doctor-view.ts`, `battery-cards.ts`) |
+| / (Home) | none: Needs you, Misato, Coming up and Messages are each a `bx-card` (`home-needs.ts`, `home-chat.ts`, `reminders-panel.ts`, `inbox-panel.ts`) | the state line |
 
-Differs only by data: every `nerv-panel` section, and the simple page's cards. Truly different: the Workshop's side column parts, which are folds in a column, not raised panels (they stay `bx-disclosure`).
+Differs only by data: every `nerv-panel` section, and Home's cards. Truly different: the Workshop's side column parts, which are folds in a column, not raised panels (they stay `bx-disclosure`).
 
 ## 4. A side panel or dialog
 
@@ -84,7 +84,7 @@ Tables: every table in NERV is `bx-data-table` (Backlog, Summary, the Timeline's
 
 | Block | Where | Bricks part |
 |---|---|---|
-| Problem line (`role="alert"`) | shell, sign-in, models, modules, language, simple page, surface renderer (9 in 7 files) | `bx-alert` |
+| Problem line (`role="alert"`) | shell, sign-in, models, modules, language, Home (its feed, reminders and messages), surface renderer (9 in 8 files) | `bx-alert` |
 | Empty state ("nothing here") | 13 files, own `p` or `li` | `bx-empty-state` |
 | Health rows (name, value, state) | `web/src/health-panel.ts` (`dl.rows`) | `bx-status-row` |
 | Needs cards (a decision with its action) | `web/src/needs-panel.ts` (`nd-card`) | `bx-approval-card` |
@@ -97,18 +97,17 @@ Found in the #2075 review. Each rule below styles the inside of a Bricks part wi
 
 | Rule (file) | What it changes | Reason | Bricks step that replaces it |
 |---|---|---|---|
-| River quiet card title: `.rv-plan ::ng-deep bx-card.bx-card-quiet .bx-card-title` (`web/src/river-view.ts`) | the Run, Planned and Unplanned titles at `--bx-font-size-md` (14 px), not the quiet card's `--bx-font-size-sm` (12 px) | 𖣂 NERV:F-181-T54 moved these cards to Bricks' `quiet` and dropped the old head rules; the mock draws the titles larger than 12 px and `bx-card` has no title-size input or token | a 🧱 Bricks step not yet filed: a title-size token or input on `bx-card` |
 | Summary chart icons: `.charts ::ng-deep svg text.icon` (`web/src/summary-panel.ts`) | the page text colour on a project's icon under a chart column | the chart draws the icon text with no colour, so it is unreadable in the dark theme (emoji keep their own colour) | 🧱 Bricks:F-042-T03 (bricks#546), a colour or `currentColor` on the chart's category icons |
 | Area-bar form fields: `.sm-area-bar bx-form-field ::ng-deep :is(.field, .label)` and `:is(select, input)` (`web/src/summary-panel.ts`) | the field fills the row's height, label on top, control at the bottom, controls 2.5rem | a longer label wraps to more lines, so labels and controls would not line up; a select also draws a pixel taller than an input of the same style | 🧱 Bricks:F-003-T11 (bricks#546), equal control height and bottom alignment for `bx-form-field` in a row |
 | Gap-table action buttons: `bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:…` including `td:nth-child(5) .action` (`web/src/summary-panel.ts`) | no wrap on the project and Fix-in columns and on each action's label; Missing as the row's title, Evidence muted | the actions wrap as whole buttons, not mid-label; the table gives a column no wrap, weight or colour option | 🧱 Bricks:F-003-T12 (bricks#546), `bx-data-table` column options (no wrap, emphasis, muted) and an action that keeps its label on one line |
 | Stacked batch card: the `.bx-sc-two` rules under `.rv-river ::ng-deep` (`web/src/river-view.ts`, 𖣂 NERV:F-238-T04; the row in section 1) | the second line cuts its state, never its finish | as the approved drawing (matrix-1440.png): the finish always reads; a carried step's reason is in the hover | 🧱 Bricks:B-077-T02 (bricks#539) |
 
-The same file holds other `::ng-deep` rules that style NERV's own rendered HTML (the document bodies in `work-graph.ts` and `coding-jobs-card.ts`), which Bricks does not own, and two that level a Bricks input against the simple page's global input rule (`live-index-card.ts`, `live-index-search.ts`); those are not listed here.
+The same file holds other `::ng-deep` rules that style NERV's own rendered HTML (the document bodies in `work-graph.ts` and `coding-jobs-card.ts`), which Bricks does not own, and two that level a Bricks input against the global input rule (`live-index-card.ts`, `live-index-search.ts`); those are not listed here.
 
 ## Proposed merges, for the owner to pick
 
 1. **One step card**: every row of section 1 draws `bx-step-card` in its size, and `bx-gantt`, `bx-calendar`, `bx-river` and `bx-search-popover` draw it inside (planned as F-178-T07, split 2026-12-14 into F-178-T13 to F-178-T17).
-2. **One panel shell**: `nerv-panel` and the simple page's cards become `bx-card` (planned as F-178-T08).
+2. **One panel shell**: `nerv-panel` becomes `bx-card`, as Home's cards are since F-130-T33 (planned as F-178-T08).
 3. **One step group**: a Bricks group part (a heading, a count, a fold and step cards) for session, night, Your turn group, area and record; batch stays `bx-batch-band`, the Kanban column stays a grid cell.
 4. **One side panel**: a Bricks side-panel part for the task panel and the river side panel (the task panel as a Bricks part is F-178-T04).
 5. **Blocks**: problem lines to `bx-alert`, empty states to `bx-empty-state`, health rows to `bx-status-row`, needs cards to `bx-approval-card`.

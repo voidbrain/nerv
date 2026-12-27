@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-416",
-  "kind": "bug",
-  "title": "CI validate hit its 20-minute limit: test:coverage alone took about 16 minutes",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

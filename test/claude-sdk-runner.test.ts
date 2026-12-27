@@ -10,6 +10,7 @@ import {
   SDK_MODELS,
   SDK_TOOLS,
   type SdkQuery,
+  creditBackAt,
 } from '../src/claude-sdk-runner.ts';
 import { validateApiCredit } from '../src/config.ts';
 import { JOB_RULES, jobSystemRules } from '../src/job-commands.ts';
@@ -20,12 +21,13 @@ const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
 type Call = Parameters<SdkQuery>[0];
 
 /** A fake Agent SDK: records what it was given, says something, then ends with the result `result` builds. */
-function fakeSdk(result: (call: Call) => Record<string, unknown>, said = 'Working on it.') {
+function fakeSdk(result: (call: Call) => Record<string, unknown>, ...said: string[]) {
   const calls: Call[] = [];
   const query: SdkQuery = (call) => {
     calls.push(call);
     return (async function* () {
-      yield { type: 'assistant', message: { content: [{ type: 'text', text: said }] } } as never;
+      for (const text of said.length ? said : ['Working on it.'])
+        yield { type: 'assistant', message: { content: [{ type: 'text', text }] } } as never;
       yield { type: 'result', ...result(call) } as never;
     })();
   };
@@ -118,10 +120,16 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // hooks, plugins and MCP servers are not the job's, and a failing user hook ended job coding-f-104-t02-ff022e81).
     assert.deepEqual(options.settingSources, []);
     assert.deepEqual(options.tools, SDK_TOOLS);
+    // B-614: with no server of NERV's own too: one that a file names would be started outside the sandbox.
+    assert.equal(options.strictMcpConfig, true);
+    assert.equal(options.mcpServers, undefined);
+    assert.ok(!SDK_TOOLS.includes('EnterWorktree'));
     assert.equal(options.maxBudgetUsd, 1);
     assert.deepEqual(out, {
       testPassed: true,
       testSummary: 'Committed the change.',
+      // B-467-T06 (requirement changed: the whole last message is kept, for the PR's text).
+      report: 'Committed the change.',
       tokens: 1160,
       costUsd: 0.12,
     });
@@ -248,6 +256,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // The job rules (who commits, who pushes, which commands run) go with the system prompt; the task prompt is unchanged.
     assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: JOB_RULES });
     assert.match(JOB_RULES, /git commit/);
+    assert.match(JOB_RULES, /AUTO_MERGE.*the commit landed.*git log -1/); // B-452-T05
     assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
     assert.equal(options.sandbox?.enabled, true);
     assert.equal(options.sandbox?.failIfUnavailable, true);
@@ -568,6 +577,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(sdk.calls.length, 0);
     assert.equal(out.testPassed, false);
     assert.equal(out.notStarted, true);
+    assert.equal(out.cut, 'day');
     // Requirement changed (B-387): the refusal names settled spend and held reservations separately.
     assert.match(
       out.testSummary,
@@ -593,7 +603,38 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(out.testPassed, false);
     assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$1\.00 \(spent \$1\.02\)/);
     assert.equal(out.costUsd, 1.02);
+    // B-582: the queue reads the limit from this, never from the words.
+    assert.equal(out.reachedLimit, true);
     assert.equal(spend.spentOn('2026-12-13'), 1.02);
+  });
+
+  // Review of #2511: the rest of the day's credit says nothing about the job, so its step is not left out for it.
+  it('a job stopped by what was left of the day did not reach its own limit', async () => {
+    const sdk = fakeSdk(() => ({
+      subtype: 'error_max_budget_usd',
+      is_error: true,
+      errors: [],
+      total_cost_usd: 0.05,
+      session_id: 's1',
+      modelUsage: {},
+    }));
+    const { deps } = setup({ spent: 4.95, cost: 0.05 });
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$0\.05/);
+    assert.equal(out.reachedLimit, undefined);
+    assert.equal(out.cut, 'day', 'F-268-T05: its step waits for the credit');
+  });
+
+  it('F-268-T05: a full job’s credit is back tomorrow, or as soon as the day has room for one', () => {
+    const { spend } = setup({ spent: 4.5 });
+    const now = new Date('2026-12-13T12:00:00.000Z');
+    const back = (dayUsd: number) => creditBackAt(spend, { jobUsd: 1, dayUsd }, now, 'Europe/Rome');
+    assert.equal(back(5), '2026-12-13T23:00:00.000Z', 'the next local midnight');
+    assert.equal(back(5.5), null, 'room for a whole job');
   });
 
   it('with no key set it starts nothing and names the command that sets it', async () => {
@@ -604,6 +645,33 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       /setup: no API-credit key: run nerv job key/,
     );
     assert.equal(sdk.calls.length, 0);
+  });
+
+  it('F-216-T07: a token split over two messages shows in neither half', async () => {
+    const sdk = fakeSdk(() => success(), 'Found ghp_inve12', 'nted0123456789ABCDEF is it');
+    let output = '';
+    await createClaudeSdkRunner({ ...setup().deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+      (chunk) => (output += chunk),
+    );
+    assert.equal(output, 'Found [redacted]\n[redacted] is it\n');
+  });
+
+  it('F-216-T22: the end result, which repeats the last message, hides the half of a split token too', async () => {
+    const sdk = fakeSdk(
+      () => ({ ...success(), result: 'nted0123456789ABCDEF is it' }),
+      'Found ghp_inve12',
+      'nted0123456789ABCDEF is it',
+    );
+    const out = await createClaudeSdkRunner({ ...setup().deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testSummary, '[redacted] is it');
+    assert.equal(out.report, '[redacted] is it', 'B-467-T06: the report goes in a PR');
   });
 
   it('the key never reaches the live output or the summary, even when the agent prints it', async () => {

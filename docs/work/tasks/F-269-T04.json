@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-269-T04",
+  "parent": "F-269",
+  "title": "Misato's tool web.read: only an address from the owner's own message, and nothing after it in that request",
+  "goal": "A hostile page can neither choose an address nor start an action",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/web-page-reading.md: the whole address equals one in the message the owner has just typed; a part, a longer one, one in a forwarded message, one from a page, mail, picture, saved fact or earlier answer, or one changed by a letter, is refused",
+    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model, whatever tool-results-tainted says, and into no saved fact; in the next message a change inside NERV waits for the card (B-585-T03)",
+    "Links in the answer are plain text and nothing in it loads by itself, on the dashboard and on Telegram",
+    "The ledger has site and path without what follows ? or #, size, time and outcome, never the text, which action.done keeps for every tool today; a test searches ledger and logs for a sentence of the page, and for the day's summary, where such a conversation goes with a mark (owner, 2026-12-23, B-585-T05), checks that recalling it makes every change ask, also when the summary says the page in other words; replies in Italian and English",
+    "Not before B-585-T03 and B-585-T05 are done. Both come with PR #2522; once that is on main they are written here as prerequisites too",
+    "Which model reads what, as the table in docs/decisions/web-page-reading.md: a test shows that neither the page's text nor a request that holds it reaches a cloud model, with every cloud setting on; and another looks at what the nightly call receives (instrumentality.digest: requests, answers and action lines): her answer, and no sentence of the page"
+  ],
+  "dependsOn": [
+    "F-269-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, after the security review. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

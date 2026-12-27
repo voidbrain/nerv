@@ -69,17 +69,6 @@ const POLL_MS = 60_000;
       display: block;
       min-width: 0;
     }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-disclosure-fg: var(--accent);
-    }
     .meta {
       margin: 0;
       font-size: 13px;

@@ -1,3 +1,4 @@
+import type { FileSaved } from './files-view.ts';
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
 import type { StepTokens } from './run-trace.ts';
@@ -6,6 +7,7 @@ import type { StepTokens } from './run-trace.ts';
  * a later OpenTelemetry export) consumes. Each stored event records the schema version it was written under.
  * Version 2 is the shape below (version 1 grant events also carried the grant ID, which readers never receive: it is removed on read); a change to a payload that a reader could misread bumps it, and readers branch on `v`.
  * A new kind does not bump it: readers skip kinds they do not know.
+ * B-598-T02: a payload with `hidden: true` had a secret, which is `[redacted]` in it.
  */
 export const EVENT_SCHEMA_VERSION = 2;
 /** F-049-T13: what the ledger keeps of one EVA-03 job event. */
@@ -30,6 +32,15 @@ export interface EvaInstanceRef {
   jobId: string;
   evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
   pilot: string | null;
+}
+interface DatabaseLook {
+  label: string;
+  device: string;
+  ms: number;
+  rows: number;
+  ok: boolean;
+  /** Written down before a write; the line after it says how it ended. */
+  started?: true;
 }
 export interface EventPayloads {
   'sortie.opened': { source: string; title: string; trust: Trust };
@@ -137,13 +148,38 @@ export interface EventPayloads {
     evaInstance?: EvaInstanceRef;
     executor?: Executor;
   };
+  /** F-174-T02: a terminal's end, on the sortie that opened it: counts and times, never what was typed or shown. */
+  'terminal.closed': {
+    folder: string;
+    device: string;
+    started: string;
+    ended: string;
+    exitCode: number | null;
+    /** null: lost with the terminal host or the Mac, so nobody read them (F-174-T72). */
+    bytesIn: number | null;
+    bytesOut: number | null;
+  };
+  /** F-174-T72: the terminal host runs a terminal that this base did not open. */
+  'terminal.unknown': { id: string; seenAt: string };
+  /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
+  'db.connect': DatabaseLook;
+  'db.query': DatabaseLook;
+  /** F-174-T82: `rows` are the rows changed. */
+  'db.write': DatabaseLook;
+  /** F-174-T15: a file was saved in the Coding page's file window; `ok` is false when NERV does not know that it was. */
+  'file.save': FileSaved;
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
+  /** F-216-T11: the owner's press that started this coding job without a card, and why it started none. */
+  'owner.press': { press: string; from: 'dashboard' | 'phone' };
+  'owner.press_refused': { reason: string };
   /** B-495: why the turn failed, in words, when the service knows it. */
   'sortie.failed': { reason?: string };
 }
 export type EventKind = keyof EventPayloads;
+/** What the owner does by hand on the Coding page, noted with no action of its own. */
+export type OwnerUseKind = 'db.connect' | 'db.query' | 'db.write' | 'file.save';
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
@@ -188,8 +224,16 @@ export const EVENT_KINDS = [
   'misato.resumed',
   'action.done',
   'action.failed',
+  'terminal.closed',
+  'terminal.unknown',
+  'db.connect',
+  'db.query',
+  'db.write',
+  'file.save',
   'sortie.done',
   'sortie.retried',
+  'owner.press',
+  'owner.press_refused',
   'sortie.failed',
 ] as const satisfies readonly EventKind[];
 /** One event as read back. `v` is the schema version it was written under; events written before versioning read as 1. */
@@ -204,6 +248,8 @@ export type SortieEvent = {
     created: string;
   };
 }[EventKind];
+/** B-598-T02: this payload had a secret, which is hidden in it. */
+export const hides = (payload: unknown): boolean => (payload as { hidden?: unknown } | null)?.hidden === true;
 /** Serialises a payload for storage, refusing unknown kinds and oversized payloads so the ledger never stores an unbounded event. */
 /** Grant IDs never leave the scheduler process; version 1 rows stored them, so every read drops them. */
 export function readPayload(kind: string, text: string): unknown {

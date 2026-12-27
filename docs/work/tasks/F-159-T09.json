@@ -4,12 +4,13 @@
   "parent": "F-159",
   "title": "`nerv tools --names`: server ids, allowed tools and coding repositories as JSON, nothing else",
   "goal": "Another project can check its links to NERV without seeing an address",
-  "status": "ready",
+  "status": "closed",
   "acceptance": [
     "Serves coordinator:F-061-T06, which waits for it: its check compares the links between projects with what NERV has registered, and must never read an address or a token.",
     "Failing test first: `nerv tools --names` prints one JSON object, `{\"servers\":[{\"id\":\"…\",\"tools\":[\"…\"]}],\"codingRepos\":[\"…\"]}`, sorted by name. `tools` are the granted ones; a server that is off is left out, because NERV cannot use it; nothing configured gives empty lists.",
     "It reads config.json alone: no server is started or asked, so a grant suspended by a changed description still shows. The guide says so.",
-    "The test configures an invented URL, command with arguments, token and repository path, and checks that none of them, nor any part, appears on stdout or stderr, also when config.json is invalid."
+    "The test configures an invented URL, command with arguments, token and repository path, and checks that none of them, nor any part, appears on stdout or stderr, also when config.json is invalid.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/cli-commands.ts, cli-help.ts; tools-names.test.ts (4 tests: empty lists, sorted, off left out, no server contacted, suspended grant shown, no private part also with an invalid config); docs/guides/remote-mcp.md says so"
   ],
   "dependsOn": [],
   "resources": [
@@ -23,6 +24,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2688,
+      "train": 2692,
+      "commit": "9cb20a89c971ceaf426d99aae3866318225cc68a"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -31,16 +41,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2402,
       "note": "recorded"
+    },
+    {
+      "pr": 2688,
+      "note": "implemented"
     }
   ],
   "areas": [

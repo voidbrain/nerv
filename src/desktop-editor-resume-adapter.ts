@@ -68,7 +68,7 @@ export function createDesktopEditorResumeDeps(
       if (intent.targetKind !== 'vscode-claude') {
         return { available: false, reason: `Unsupported targetKind for desktop editor adapter: ${intent.targetKind}` };
       }
-      if (!options.driver.checkAccessibilityPermission()) {
+      if (!(await options.driver.checkAccessibilityPermission())) {
         return { available: false, reason: 'accessibility-permission-missing' };
       }
       const window = await readWindow(intent);

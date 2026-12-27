@@ -17,11 +17,15 @@ import {
   openMilestones,
   riverPast,
   riverPlan,
+  heldElsewhere,
+  noEndSteps,
   riverPool,
   riverTimes,
   knownWaitEnds,
   unknownWaitQueues,
   repoLanding,
+  overNumberText,
+  queueOverNumber,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { forecastQueues, type QueueControlState } from '../src/queue-runs.ts';
@@ -1063,4 +1067,176 @@ test('B-435-T02: a store batch runs while its job, claim or agent runs, between 
   assert.equal(waitReason(store, false, { paused: false, prWait: true }), null);
   assert.equal(waitReason({ ...store, status: 'done' }, false, { paused: false, prWait: false }), null);
   assert.equal(waitReason({ zone: 'queued', status: 'waiting' }, false, { paused: false, prWait: false }), null);
+});
+
+// B-505-T04: QueueStore.next leaves every open and skipped step of another queue's batch out of its freeze, also one of
+// a queue above the count; so the River plans none of them in another queue.
+test("B-505-T04, B-612: a drained queue's steps are in no other queue's next batch, and stand on its own lane", () => {
+  const nodes = Array.from({ length: 6 }, (_, i) => node('S0' + (i + 1), { placement: i + 1 }));
+  Object.assign(nodes[5]!, { dependsOn: ['alpha:S04'], state: 'locked' });
+  const current = new Map([
+    [1, [{ step: 'alpha:S01', state: 'open' }]],
+    [
+      2,
+      [
+        { step: 'alpha:S02', state: 'done' },
+        { step: 'alpha:S03', state: 'open' },
+        { step: 'alpha:S04', state: 'open' },
+      ],
+    ],
+  ]);
+  const plan = riverPlan(nodes, { queues: 1, current });
+  assert.deepEqual(
+    plan.map((b) => [b.id, steps(b)]),
+    [
+      ['q1-b1', ['S01']],
+      ['q2-b1', ['S02', 'S03', 'S04']],
+      ['q1-b2', ['S05']],
+    ],
+    'the step that needs S04 waits too: nothing says when a drained queue ends',
+  );
+  assert.ok(
+    plan.find((b) => b.id === 'q2-b1')!.steps.every((x) => !x.next),
+    'a drained queue starts no next step',
+  );
+  // With the count raised again, the queue has its own batch back.
+  assert.deepEqual(steps(riverPlan(nodes, { queues: 2, current }).find((b) => b.id === 'q2-b1')!), [
+    'S02',
+    'S03',
+    'S04',
+  ]);
+  // A stopped queue holds its open steps too; its skips are free (B-435-T01).
+  const controls: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
+  const skipped = new Map([
+    ...current,
+    [
+      2,
+      [
+        { step: 'alpha:S03', state: 'open' },
+        { step: 'alpha:S04', state: 'skipped' },
+      ],
+    ],
+  ] as const);
+  assert.deepEqual(
+    riverPlan(nodes, { queues: 2, controls, current: skipped }).map((b) => [b.id, steps(b)]),
+    [
+      ['q1-b1', ['S01']],
+      ['q1-b2', ['S02', 'S04', 'S05']],
+      ['q1-b3', ['S06']],
+    ],
+  );
+});
+
+test('B-505-T04, B-505-T03: the pool says which queue holds a step, and gives no day to what waits on a queue with no known end', () => {
+  const now = Date.parse('2030-01-07T09:00:00Z');
+  const H = 3_600_000;
+  const nodes = [
+    node('S01', { placement: 1, area: 'core' }),
+    node('S02', { placement: 2, area: 'core' }),
+    node('S03', { placement: 3, area: 'core', dependsOn: ['alpha:S01'], state: 'locked' }),
+    node('S04', { placement: 4, area: 'core', dependsOn: ['alpha:S03'], state: 'locked' }),
+    node('S05', { placement: 5, area: 'ops' }),
+  ];
+  const current = new Map([
+    [1, [{ step: 'alpha:S01', state: 'open' }]],
+    [2, [{ step: 'alpha:S02', state: 'open' }]],
+  ]);
+  // B-612: a queue above the count keeps its steps on its own lane; a stopped one has none.
+  const controls: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
+  const plan = riverPlan(nodes, { queues: 2, controls, rounds: 1, current });
+  const items = nodes.map((n, i) => ({ id: n.id, start: now + i * H, end: now + (i + 1) * H }));
+  const held = heldElsewhere(current, 2, controls);
+  assert.deepEqual([...held], [['alpha:S02', 2]]);
+  // Q-01 is Stuck, Q-02 stopped.
+  const noEnd = noEndSteps(nodes, plan, new Set([1]), held);
+  assert.deepEqual(
+    [...noEnd],
+    [
+      ['alpha:S01', 1],
+      ['alpha:S02', 2],
+      ['alpha:S03', 1],
+      ['alpha:S04', 1],
+    ],
+  );
+  const pool = riverPool(nodes, plan, items, now, [], 'day', noEnd);
+  assert.deepEqual(
+    pool.groups.map((g) => [g.id, g.at === null, g.steps.map((s) => [s.id.split(':')[1], s.noEnd])]),
+    [
+      ['today', false, [['S05', null]]],
+      [
+        'later',
+        true,
+        [
+          ['S02', 2],
+          ['S03', 1],
+          ['S04', 1],
+        ],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    pool.milestones.map((m) => [m.id, m.at, m.noEnd, m.group]),
+    [
+      ['area alpha:ops', now + 5 * H, null, 'today'],
+      ['area alpha:core', null, 1, 'later'],
+    ],
+  );
+  // Every wait known: each has its day again.
+  assert.equal(
+    riverPool(nodes, plan, items, now, []).milestones.every((m) => m.at !== null),
+    true,
+  );
+});
+
+// B-612-T03: one reading of why a queue above the saved number is still listed, for the Timeline and the Queues section.
+test("B-612-T03: a queue above the number says why in the River's words, from its latest batch and its PRs", () => {
+  const words = {
+    rvOver: '{why}, over the number',
+    rvOverJob: 'finishes its job',
+    rvOverStep: 'holds 1 step',
+    rvOverSteps: 'holds {n} steps',
+    rvOverPr: 'landing 1 PR',
+    rvOverPrs: 'landing {n} PRs',
+    rvHealthPaused: 'paused',
+    rvHealthStopped: 'stopped',
+  };
+  type Facts = Parameters<typeof queueOverNumber>[2];
+  const list = [node('S01'), node('S02', { state: 'done' }), node('S03')];
+  const open = (id: string) => ({ step: `alpha:${id}`, state: 'open' });
+  const batch = { queue: 2, steps: [open('S01'), open('S02'), open('S03')] };
+  const facts: Facts = {
+    batches: [batch],
+    byId: new Map(list.map((n) => [n.id, n] as const)),
+    controls: [],
+    active: () => false,
+    jobs: [],
+  };
+  const say = (count: number, over: Partial<Facts> = {}, queue = 2) =>
+    queueOverNumber(queue, count, { ...facts, ...over }, words);
+  const running = [{ repoId: 'alpha', stepId: 'S01', state: 'running' }];
+  const paused: QueueControlState[] = [{ queue: 2, control: 'paused' }];
+  const stopped: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
+
+  // S02 is done in the graph: the batch holds S01 and S03.
+  assert.equal(say(1), 'holds 2 steps, over the number');
+  assert.equal(say(1), overNumberText({ runs: false, steps: 2 }, words), 'the words are the River’s own');
+  assert.equal(say(2), null, 'inside the number');
+  assert.equal(say(1, {}, 3), null, 'no batch of its own');
+  assert.equal(say(1, { batches: [{ queue: 2, steps: [open('S02')] }] }), null, 'everything in it is done');
+  assert.equal(say(1, { jobs: running }), 'finishes its job, over the number');
+  assert.equal(say(1, { active: (id) => id === 'alpha:S03' }), 'finishes its job, over the number', 'a claim runs it');
+  assert.equal(say(1, { controls: paused, jobs: running }), 'paused, finishes its job, over the number');
+  assert.equal(
+    say(1, { controls: stopped, jobs: running }),
+    'stopped, holds 2 steps, over the number',
+    'a Stop ends the job',
+  );
+  // A batch its sweep closed holds nothing, but its PRs may still land; the open steps come first.
+  const swept = { batches: [{ ...batch, closing: { sweep: 'done' } }] };
+  assert.equal(say(1, swept), null);
+  assert.equal(say(1, { ...swept, prs: 1 }), 'landing 1 PR, over the number');
+  assert.equal(say(1, { ...swept, prs: 2 }), 'landing 2 PRs, over the number');
+  assert.equal(say(1, { batches: [], prs: 2 }), 'landing 2 PRs, over the number', 'no batch left');
+  assert.equal(say(1, { prs: 2 }), 'holds 2 steps, over the number');
+  assert.equal(say(2, { ...swept, prs: 2 }), null, 'inside the number');
 });

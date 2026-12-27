@@ -2,7 +2,7 @@
 // F-238-T04: the River's landing area as the drawing the owner approved (docs/design/river-v2/matrix-1440.png,
 // 2026-12-22): above the now line one lander card per repository, as wide as a queue column, with the PRs it waits on,
 // their queue and why; its trains right above it, the one nearest landing on top, or why there is none; arrows up from
-// the queues; no Landing zone. Three repositories and four queues on the mock suite's fixture. Italian and English, axe.
+// the queues; no Landing zone. F-241-T03: a PR's line says its review too. Three repositories and four queues on the mock suite's fixture. Italian and English, axe.
 // In Chrome (run `npm run build` first). RIVER_SHOTS=<folder> keeps the pictures. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,11 +44,11 @@ const pr = (/** @type {string} */ repo, /** @type {number} */ number, /** @type 
   ...over,
 });
 const PRS = [
-  pr('alpha', 41, 'pending', { checks: { passed: 9, total: 14 } }),
+  pr('alpha', 41, 'pending', { checks: { passed: 9, total: 14 }, reviewed: 'approved' }),
   pr('alpha', 65, 'draft'),
   pr('alpha', 67, 'green', { review: 'required' }),
   pr('beta', 11, 'pending', { checks: { passed: 5, total: 11 } }),
-  pr('beta', 13, 'green'),
+  pr('beta', 13, 'green', { reviewed: 'outdated' }),
   pr('beta', 17, 'failed', {
     failed: ['browser 3'],
     runs: [{ name: 'browser 3', url: 'https://github.com/voidbrain/beta/actions/runs/7/job/8' }],
@@ -105,8 +105,13 @@ const TRAINS = (/** @type {(min: number) => string} */ at) => [
 const WORDS = {
   en: {
     landers: [
-      [`${REPOS[0].emoji} NERV lander`, '#41 Q-01 checks 9/14', '#65 Q-03 sent back', '#67 Q-04 in review'],
-      ['🧱 Bricks lander', '#11 Q-04 checks 5/11', '#13 Q-04 ready'],
+      [
+        `${REPOS[0].emoji} NERV lander`,
+        '#41 Q-01 checks 9/14 · approved ✓',
+        '#65 Q-03 sent back',
+        '#67 Q-04 needs review',
+      ],
+      ['🧱 Bricks lander', '#11 Q-04 checks 5/11', '#13 Q-04 review out of date'],
       ['🦺 Harness lander', '#68 Q-03 checks 2/4', '#70 Q-03 checks 1/4'],
     ],
     trains: [
@@ -120,8 +125,13 @@ const WORDS = {
   },
   it: {
     landers: [
-      [`${REPOS[0].emoji} Lander NERV`, '#41 Q-01 controlli 9/14', '#65 Q-03 da rifare', '#67 Q-04 in revisione'],
-      ['🧱 Lander Bricks', '#11 Q-04 controlli 5/11', '#13 Q-04 pronta'],
+      [
+        `${REPOS[0].emoji} Lander NERV`,
+        '#41 Q-01 controlli 9/14 · approvata ✓',
+        '#65 Q-03 da rifare',
+        '#67 Q-04 da rivedere',
+      ],
+      ['🧱 Lander Bricks', '#11 Q-04 controlli 5/11', '#13 Q-04 revisione superata'],
       ['🦺 Lander Harness', '#68 Q-03 controlli 2/4', '#70 Q-03 controlli 1/4'],
     ],
     trains: [

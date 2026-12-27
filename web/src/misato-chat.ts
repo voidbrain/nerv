@@ -4,29 +4,42 @@ import {
   freshLine,
   isCommand,
   newConversationId,
+  notShownYet,
   pendingLine,
-  rememberedLines,
   replyLines,
   savedConversation,
   type CommsLine,
 } from '../../src/comms-view.ts';
 import { cancelledLine, queuedLine, type TraceLine } from '../../src/comms-trace.ts';
+import { memoryLine, olderPage, type SaidIn } from '../../src/older-messages.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 
 /** B-175: the conversation is kept for this tab, under the same key as the old dashboard, so a reload stays in it. */
 const CONVERSATION = 'nerv.dashboard.conversation';
 
+/** F-250-T03: how often the page asks what Misato still sees, while she sees some of it. */
+const RECALL_MS = 60_000;
+
 /** A line said in this tab. */
 export interface Said extends TraceLine {
   conversation: string;
   /** What the request is doing (planning, queued, cancelled): the Comms log says it, the floating chat has its own line. */
   progress?: boolean;
-  /** Said before a reload: read back from the service, which gives no time. */
+  /** Read back from the service: said before a reload, or older. */
   kept?: boolean;
+  /** F-250-T03: where a line read back was said. */
+  from?: SaidIn;
   /** A queued request's line offers Cancel until it is used. */
   cancel?: string;
+  /** An answer's sortie (its full id): a page that shows its checklist finds it in that sortie's trace. */
+  answers?: string;
+  /** Its exchange's sortie, `''` when there is none; a question has none until its answer comes (B-563). */
+  exchange?: string;
 }
+
+/** How a request goes out: typed text to POST /api/chat; spoken words say their own way (voice.ts). */
+export type Ask = (request: { conversation: string; requestId: string }) => Promise<unknown>;
 
 /**
  * F-250-T01: the one conversation with Misato, whatever the page: its id, its lines and what waits, for the floating
@@ -48,10 +61,37 @@ export class MisatoChat {
   /** What was said in this tab, in the order it was said. */
   readonly said = signal<readonly Said[]>([]);
   private readonly conversation = signal('');
+  /** This tab's conversation, for what is asked about words not sent yet (voice.ts). */
+  readonly here = this.conversation.asReadonly();
   private readonly waiting = signal<readonly string[]>([]);
   readonly pending = computed(() => this.waiting().includes(this.conversation()));
   /** The floating chat's lines: this conversation's, without the progress the chat shows on a line of its own. */
   readonly lines = computed(() => this.said().filter((l) => l.conversation === this.conversation() && !l.progress));
+  /** This conversation's request that waits behind others, with its Cancel, while it waits. */
+  readonly queued = computed(() =>
+    this.pending()
+      ? this.said()
+          .filter((l) => l.conversation === this.conversation() && l.cancel)
+          .at(-1)
+      : undefined,
+  );
+  /** The last answer Misato or Maya gave in this tab, for Read replies aloud. */
+  readonly answered = signal<{ text: string } | null>(null);
+  /** F-130-T49: the last request sent to Misato (no slash command): the full dashboard then shows its new sortie. */
+  readonly sent = signal('');
+  /** The last request that ended, with its sortie or ''. */
+  readonly ended = signal({ request: '', sortie: '' });
+  /** F-250-T03: the exchanges Misato still sees, or null while that is not known. */
+  private readonly seen = signal<ReadonlySet<string> | null>(null);
+  /** The page of older messages to read next: null when there is none, undefined for the newest. */
+  private readonly cursor = signal<number | null | undefined>(undefined);
+  private readonly reading = signal(false);
+  /** Counts the pages asked for: only the last one asked shows. */
+  private reads = 0;
+  /** There are older messages to read back. */
+  readonly more = computed(
+    () => this.cursor() !== null && !this.unread() && !(this.cursor() === undefined && this.reading()),
+  );
   /** The messages kept by the service could not be read: the chat says so and offers to try again. */
   readonly unread = signal(false);
   private seq = 0;
@@ -70,10 +110,13 @@ export class MisatoChat {
         this.signIn++;
         this.said.set([]);
         this.waiting.set([]);
-        this.unread.set(false);
-        if (signedIn) void this.remember();
+        this.newest();
+        if (signedIn) void this.older();
       });
     });
+    setInterval(() => {
+      if (this.seen()?.size && !document.hidden) void this.recall();
+    }, RECALL_MS);
   }
 
   /** Opens the chat about something other than the page's selection. */
@@ -84,19 +127,21 @@ export class MisatoChat {
   }
 
   /** Sends to Misato (or a slash command to Maya); the reply's sortie, when there is one. */
-  async send(text: string, about = ''): Promise<string> {
+  async send(text: string, about = '', ask?: Ask): Promise<string> {
     const message = text.trim();
     if (!message) return '';
     const lang = this.lang();
     this.keep();
     const conversation = this.conversation();
     const signIn = this.signIn;
-    const add = (progress: boolean, ...lines: (CommsLine & { cancel?: string })[]) =>
+    const add = (progress: boolean, ...lines: (CommsLine & Pick<Said, 'cancel' | 'answers' | 'exchange'>)[]) =>
       signIn === this.signIn && this.add(conversation, lines, progress);
+    const asked = `tab:${this.seq}`;
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
     this.waiting.update((w) => [...w, conversation]);
     const requestId = crypto.randomUUID();
+    if (!isCommand(message)) this.sent.set(requestId);
     let settled = false;
     // As live.js: a request still unanswered shortly after it went says how many requests wait ahead of it.
     const queueTimer = isCommand(message)
@@ -109,15 +154,33 @@ export class MisatoChat {
           if (queued && !settled) add(true, { who: 'misato', text: queued, tone: 'warn', cancel: requestId });
         }, 60);
     try {
-      const reply = await this.session.request('chat', {
-        method: 'POST',
-        body: JSON.stringify({ message, conversation, requestId, ...(about ? { about: about.slice(0, 300) } : {}) }),
-      });
-      add(false, ...replyLines(reply, lang));
-      const sortieId = (reply as { sortieId?: unknown } | null)?.sortieId;
-      return typeof sortieId === 'string' ? sortieId : '';
+      const reply = ask
+        ? await ask({ conversation, requestId })
+        : await this.session.request('chat', {
+            method: 'POST',
+            body: JSON.stringify({
+              message,
+              conversation,
+              requestId,
+              ...(about ? { about: about.slice(0, 300) } : {}),
+            }),
+          });
+      const sortie = (reply as { sortieId?: unknown } | null)?.sortieId;
+      const sortieId = typeof sortie === 'string' ? sortie : '';
+      this.ended.set({ request: requestId, sortie: sortieId });
+      const lines = replyLines(reply, lang);
+      add(false, ...lines.map((l) => ({ ...l, answers: sortieId, exchange: sortieId })));
+      if (signIn === this.signIn) this.settle(asked, sortieId, conversation);
+      if (signIn === this.signIn && conversation === this.conversation() && sortieId) {
+        this.seen.update((s) => new Set(s).add(sortieId));
+        void this.recall();
+      }
+      if (signIn === this.signIn && lines.length) this.answered.set({ text: lines[0]!.text });
+      return sortieId;
     } catch (e) {
+      this.ended.set({ request: requestId, sortie: '' });
       add(false, failureLine(e instanceof RequestError ? e.message : String(e), lang));
+      if (signIn === this.signIn) this.settle(asked, '', conversation);
       return '';
     } finally {
       settled = true;
@@ -130,7 +193,7 @@ export class MisatoChat {
   async cancel(line: Said): Promise<void> {
     const id = line.cancel;
     if (!id) return;
-    this.said.update((all) => all.map((l) => (l === line ? { ...l, cancel: undefined } : l)));
+    this.said.update((all) => all.map((l) => (l.cancel === id ? { ...l, cancel: undefined } : l)));
     let problem: string | undefined;
     try {
       await this.session.request('queue/' + encodeURIComponent(id), { method: 'DELETE' });
@@ -142,7 +205,7 @@ export class MisatoChat {
 
   /** New conversation: Misato no longer sees the earlier messages, and the floating chat starts with Maya saying so. */
   fresh(): void {
-    this.unread.set(false);
+    this.newest();
     this.start();
     this.keep();
     this.say(freshLine(this.lang()));
@@ -153,7 +216,26 @@ export class MisatoChat {
     this.add(this.conversation(), [line]);
   }
 
-  private add(conversation: string, lines: readonly (CommsLine & { cancel?: string })[], progress = false): void {
+  /** The question's exchange is known: what was read of it before its answer came is not shown a second time. */
+  private settle(asked: string, exchange: string, conversation: string): void {
+    this.said.update((all) => {
+      const lines = all.map((l) => (l.key === asked ? { ...l, exchange } : l));
+      const read = lines.filter((l) => l.kept);
+      const left = new Set(
+        notShownYet(
+          read,
+          lines.filter((l) => !l.kept && l.exchange && l.conversation === conversation),
+        ),
+      );
+      return lines.filter((l) => !l.kept || left.has(l));
+    });
+  }
+
+  private add(
+    conversation: string,
+    lines: readonly (CommsLine & Pick<Said, 'cancel' | 'answers' | 'exchange'>)[],
+    progress = false,
+  ): void {
     const at = Date.now();
     this.said.update((shown) => [
       ...shown,
@@ -161,27 +243,75 @@ export class MisatoChat {
     ]);
   }
 
-  /** After a reload or a sign-in: the messages Misato still sees, from the service; the browser keeps none. */
-  async remember(): Promise<void> {
-    const conversation = savedConversation(this.kept());
-    if (!conversation) return;
-    const signIn = this.signIn;
+  /** F-250-T03: the line that says where Misato's memory begins among these, to be put before the line at `at`. */
+  memory(lines: readonly { exchange?: string }[]) {
+    return memoryLine(lines, this.seen(), this.lang());
+  }
+
+  private newest(): void {
     this.unread.set(false);
+    this.seen.set(null);
+    this.cursor.set(undefined);
+    // A page still on its way belongs to what was here before: it neither shows nor keeps the next one waiting.
+    this.reads++;
+    this.reading.set(false);
+  }
+
+  /**
+   * F-250-T03: a page of older messages from the service, whatever their conversation; after a reload or a sign-in the
+   * newest. The browser keeps none.
+   */
+  async older(): Promise<void> {
+    const conversation = this.conversation();
+    const before = this.cursor();
+    if (before === null || this.reading()) return;
+    const read = ++this.reads;
+    this.unread.set(false);
+    this.reading.set(true);
+    const here = () => read === this.reads;
     try {
-      const body = await this.session.request('chat?conversation=' + encodeURIComponent(conversation));
-      if (signIn !== this.signIn) return;
-      const lines = rememberedLines(body).map((l) => ({
-        ...l,
-        at: 0,
-        kept: true,
-        key: `kept:${this.seq++}`,
-        sortie: '',
-        chat: true,
-        conversation,
-      }));
-      this.said.update((shown) => [...lines, ...shown]);
+      const page = olderPage(
+        await this.session.request(
+          `chat/history?conversation=${encodeURIComponent(conversation)}${before ? `&before=${before}` : ''}`,
+        ),
+        this.lang(),
+      );
+      if (!here()) return;
+      const lines = page.lines.map((l) => ({ ...l, kept: true, conversation }));
+      const keys = new Set(lines.map((l) => l.key));
+      this.said.update((all) => {
+        // Read before New conversation too: one line for each message.
+        const shown = all.filter((l) => !keys.has(l.key));
+        return [
+          ...notShownYet(
+            lines,
+            shown.filter((l) => l.conversation === conversation),
+          ),
+          ...shown,
+        ];
+      });
+      this.cursor.set(page.next);
+      // What was answered while this was read is seen too.
+      if (page.remembers) this.seen.update((s) => new Set([...(s ?? []), ...page.remembers!]));
     } catch {
-      if (signIn === this.signIn && conversation === this.conversation()) this.unread.set(true);
+      if (here()) this.unread.set(true);
+    } finally {
+      if (here()) this.reading.set(false);
+    }
+  }
+
+  /** What Misato still sees of this conversation, asked again: it goes with time. */
+  private async recall(): Promise<void> {
+    const conversation = this.conversation();
+    const signIn = this.signIn;
+    try {
+      const { exchanges } = (await this.session.request('chat?conversation=' + encodeURIComponent(conversation))) as {
+        exchanges: { sortieId?: string }[];
+      };
+      if (signIn === this.signIn && conversation === this.conversation())
+        this.seen.set(new Set(exchanges.flatMap((e) => e.sortieId ?? [])));
+    } catch {
+      // asked again in a minute
     }
   }
 

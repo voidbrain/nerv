@@ -4,9 +4,11 @@
   "parent": "B-581",
   "title": "Failing tests first, then a busy or late answer is tried again by itself",
   "goal": "Failing tests first, then a busy or late answer is tried again by itself",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused."
+    "After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused.",
+    "2026-12-26: test/queue-standing-grant.test.ts now asserts the words the queue shows while NERV is busy and tries again by itself, in English and Italian, and that they go once it did.",
+    "2026-12-27, closed: test/queue-standing-grant.test.ts passes on main 58d9d9d03 with the check added in #2769."
   ],
   "dependsOn": [],
   "resources": [
@@ -16,6 +18,22 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2511,
+      "train": 2535,
+      "commit": "5e90c8729ffebc104468066f2accdd4f643a7e45"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -24,13 +42,26 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2511,
+      "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

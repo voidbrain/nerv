@@ -366,20 +366,20 @@ test(
 
         // Workspace: the same sign-in box takes the code.
         await page('Page.navigate', { url: origin + '/' });
-        await until(`document.querySelector('.connect input[name=signin]')!==null`);
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', await mint()));
-        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
+        await until(`document.querySelector('#signin-value')!==null`);
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', await mint()));
+        await until(`document.querySelector('nerv-home-chat')!==null`);
         assert.match((await devices())[0].name, / · workspace app$/);
         assert.notEqual(await evaluate(kept), '', 'kept in the installed workspace');
         await page('Page.reload');
-        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
+        await until(`document.querySelector('nerv-home-chat')!==null`);
         await revokeAll();
         await page('Page.reload');
         await until(
-          `document.querySelector('.connect')!==null&&document.querySelector('[role=alert]')?.textContent.includes('pairing ended')`,
+          `document.querySelector('nerv-sign-in')!==null&&document.querySelector('[role=alert]')?.textContent.includes('pairing ended')`,
         );
         // A wrong code says so and pairs nothing.
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', 'AAAA-AAAA'));
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', 'AAAA-AAAA'));
         await until(`document.querySelector('[role=alert]')?.textContent.includes('Pairing code invalid')`);
         assert.equal((await devices()).length, 0);
         assert.equal(await evaluate(kept), '', 'the workspace forgets a refused credential');
@@ -395,8 +395,8 @@ test(
         await evaluate(typeCode('#live-token', '#live-signin', code));
         await until(`${banner}.includes('NOT SIGNED IN')&&${banner}.includes('works only in the installed')`);
         await page('Page.navigate', { url: origin + '/' });
-        await until(`document.querySelector('.connect input[name=signin]')!==null`);
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', code));
+        await until(`document.querySelector('#signin-value')!==null`);
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', code));
         await until(`document.querySelector('[role=alert]')?.textContent.includes('works only in the installed')`);
         assert.equal(await evaluate(kept), '', 'a tab keeps no device credential');
         assert.equal(
@@ -559,10 +559,11 @@ test(
       await browser(async ({ page, evaluate, until, errors }) => {
         // A browser tab (Safari after a scan).
         const minted = await mintQr();
-        assert.equal(minted.link, `${origin}/dashboard/#pair=${minted.code}&until=${minted.expiresAt}`);
+        assert.equal(minted.link, `${origin}/#pair=${minted.code}&until=${minted.expiresAt}`);
         assert.equal(minted.expiresInMs, 10 * 60_000);
         seen.length = 0;
-        await page('Page.navigate', { url: minted.link });
+        // F-130-T45: a QR opens the new page; the old page still reads an old link.
+        await page('Page.navigate', { url: minted.link.replace('/#', '/dashboard/#') });
         await until(`${banner}.includes(${JSON.stringify(minted.code)})&&${banner}.includes('Add to Home Screen')`);
         const shown = await evaluate(banner);
         assert.match(shown, /Open NERV from the Home Screen/);
@@ -601,7 +602,7 @@ test(
         await until(`document.querySelector('#settings-pair svg.pair-qr')!==null`);
         const link = texts.at(-1);
         const code = /#pair=([A-Z2-9]{4}-[A-Z2-9]{4})&until=\d+$/.exec(link)?.[1];
-        assert.ok(code && link.startsWith(origin + '/dashboard/#pair='), link);
+        assert.ok(code && link.startsWith(origin + '/#pair='), link);
         const box = await evaluate(`document.querySelector('#settings-pair').textContent`);
         assert.ok(box.includes(code), 'Settings shows the code next to the QR');
         assert.match(box, /valid until/);
@@ -659,10 +660,7 @@ test(
         await evaluate(`document.querySelector('#btn-pair-device').click()`);
         await until(`document.querySelector('#settings-pair svg.pair-qr')!==null`);
         const link = texts.at(-1);
-        assert.match(
-          link,
-          /^https:\/\/base\.tailnet-fixture\.ts\.net\/dashboard\/#pair=[A-Z2-9]{4}-[A-Z2-9]{4}&until=\d+$/,
-        );
+        assert.match(link, /^https:\/\/base\.tailnet-fixture\.ts\.net\/#pair=[A-Z2-9]{4}-[A-Z2-9]{4}&until=\d+$/);
         const box = await evaluate(`document.querySelector('#settings-pair').textContent`);
         assert.ok(!box.includes('which a phone cannot open'), 'no loopback warning: ' + box);
         assert.match(box, /base\.tailnet-fixture\.ts\.net/, 'says which address the QR opens');

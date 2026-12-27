@@ -34,8 +34,8 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
   Telegram only, as the digest does; without Telegram it stays in the inbox. Then each card that still waits, with its
   buttons, and only the first with a sound. A card answered, void or replaced meanwhile is not sent.
 - **A held card's time** counts from the end of the quiet hours. One that still has an hour then, such as a 24-hour card,
-  is not moved. Three keep their own end: a card that moves a machine, here or on another base, one
-  a job's lease fixed, and the queues' night card, which is for the night only.
+  is not moved. Two keep their own end: a card that moves a machine, here or on another base, and one
+  a job's lease fixed.
 - **The automatic update** does not wait for a held card, nor for a run that only waits for held cards (F-249-T04). It
   still waits for every other open run: one whose turn is not over, that has a job running or ended uncertain, or an
   action let through (by the owner or the gate) that has no outcome yet. An action whose time was up or whose result was
@@ -113,6 +113,7 @@ phone. `test/night-silence.test.ts` fails when another file calls the Bot API or
 | 32 | Step marked done from its PR | "Q-02: … marked done from its PR #12" | `queue-supervisor.ts:1549` | debug | bookkeeping |
 | 33 | Queue over the open-PR limit | "Q-02 waits on bricks's 9 open PRs (limit 8)…" | `queue-supervisor.ts:943` | debug | can repeat every 10 minutes per repository |
 | 34 | "Moving again" | "Moving again: Q-02 runs again" | `stall-watch.ts:171` | info | a recovery |
+| 34b | A subscription has used 80% of its week (F-272-T05), once a week for each | "Claude has used 82% of its weekly window…" | `queue-supervisor.ts` | **important** | the owner may want to choose what still runs this week |
 
 ### Coding jobs and lanes
 

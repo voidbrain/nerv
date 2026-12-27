@@ -100,6 +100,7 @@ for (const [language, words] of /** @type {const} */ ([
             ).json();
             await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
             await until(`document.querySelectorAll('nerv-work-graph .wg-node-box').length === 2`, 30000);
+            await until(`document.documentElement.lang === '${language}'`, 10000);
             const [waits, critical] = await evaluate(cards);
             const base = {
               id: true,

@@ -49,9 +49,10 @@ const WORDS = {
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
     stackAll: 'Stack all',
-    plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
+    plannedInfo: '2 queues',
     kept: /1\/10 · 9 h left/,
-    plannedBand: /0\/10 · /,
+    // F-181-T45 (compact-1440.png): a waiting band with nothing done says its steps, not 0/10.
+    plannedBand: /\b10 steps · /,
     runningBand: 'Running',
     since: 'since',
     claimed: /claimed · \d\d:\d\d/,
@@ -86,9 +87,9 @@ const WORDS = {
     toNow: /Adesso$/,
     stack: 'Impila',
     stackAll: 'Impila tutto',
-    plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
+    plannedInfo: '2 code',
     kept: /1\/10 · 9 h rim\./,
-    plannedBand: /0\/10 · /,
+    plannedBand: /\b10 passi · /,
     runningBand: 'In corso',
     since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
@@ -350,27 +351,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
           // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
           // The Steps toggle on a queue head folds that queue's batches to their count; kept on this device.
-          // 🧱 Bricks 0.34.0 (F-033-T26, NERV:F-181-T33's approved mock): a stacked band shows at most 4 open steps as
-          // cards and folds the rest into "+ N more"; every step card stays in the band, folded or open.
+          // 🧱 Bricks 0.34.0 (F-033-T26, NERV:F-181-T33's approved mock): a stacked band folds its done steps;
+          // F-181-T63 (owner 2026-12-26, "remove the +n more"): every open step is a card of one list, with no fold after.
           const cards = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
-          // F-181-T41: the done steps fold first, then four open cards.
+          // F-181-T41: the done steps fold first, then the open cards.
           const open = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 4`,
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 9`,
             5000,
           );
           assert.equal(
             await evaluate(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length`),
-            4,
-            'four open steps as cards, the rest folded',
+            9,
+            'every open step as a card',
           );
-          assert.match(
+          assert.equal(
             await evaluate(
-              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure')].at(-1).textContent.replace(/\\s+/g, ' ')`,
+              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card')].at(-1).nextElementSibling === null`,
             ),
-            /\+ 5 /,
+            true,
+            'no fold after the open cards',
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
           const q1 = await evaluate(open('q1-b1'));

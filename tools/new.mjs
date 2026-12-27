@@ -947,7 +947,9 @@ export function audit(root, args, now = Date.now()) {
         reviewed,
         baseline,
         report: `${name}.md`,
-        areas: Object.fromEntries(areas.map((a) => [a, { ...empty }])),
+        areas: Object.fromEntries(
+          areas.map((a) => [a, { ...empty, ...(a === 'documentation' ? { readme: '' } : {}) }]),
+        ),
         findings: [],
       },
       null,

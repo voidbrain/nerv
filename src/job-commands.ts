@@ -14,7 +14,7 @@ export const JOB_RULES =
   'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. Read the ' +
   'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
   'ranges you need (offset and limit); Grep with files-only output first, then narrow. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
-  'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
+  'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
   '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
   'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
@@ -331,6 +331,8 @@ function jobGitWrites(root: string): { common: string; run: string; allow: strin
  * the repository after the run, each object checked against its name (`adoptJobCommits`). B-452: with
  * `maintenance.auto=false` and `gc.auto=0`, so the job's git never packs them, which NERV refuses: a commit's
  * `git maintenance run --auto` repacks past the loose-object threshold even with `gc.auto=0` (git 2.54).
+ * B-452-T05: `rerere.enabled=false`: git turns it on by itself where the repository has an `rr-cache` folder, and its
+ * `MERGE_RR.lock`, which the sandbox refuses, ended a commit that had landed with 128.
  */
 export function jobGitEnv(worktree: string): Record<string, string> {
   const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
@@ -339,11 +341,13 @@ export function jobGitEnv(worktree: string): Record<string, string> {
   return {
     GIT_OBJECT_DIRECTORY: join(run, 'objects'),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
-    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_COUNT: '3',
     GIT_CONFIG_KEY_0: 'maintenance.auto',
     GIT_CONFIG_VALUE_0: 'false',
     GIT_CONFIG_KEY_1: 'gc.auto',
     GIT_CONFIG_VALUE_1: '0',
+    GIT_CONFIG_KEY_2: 'rerere.enabled',
+    GIT_CONFIG_VALUE_2: 'false',
   };
 }
 

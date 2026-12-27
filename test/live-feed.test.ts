@@ -168,10 +168,12 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
       {
         '/api/sorties': 1,
         '/api/approvals': 1,
+        // F-130-T33 (deliberate): the card is also a new message, and the history page now names the newest one.
+        '/api/dashboard/history': 1,
         [`/api/sorties/${opened}/events`]: 1,
         [`/api/sorties/${two}/events`]: 1,
       },
-      'a new approval card reads approvals, and sorties whose summary changed with their open traces, only',
+      'a new approval card reads approvals, the newest message, and sorties whose summary changed with their open traces, only',
     );
   } finally {
     feed.stop();
@@ -442,6 +444,121 @@ test('B-436-T06: a read that meets a full service queue waits and tries again by
   assert.equal(session.waiting(), false, 'the line goes away once it is answered');
 });
 
+test('B-546-T01: retryRead asks again after a failed read with the growing pause up to 15 s', async () => {
+  const waits: number[] = [];
+  const failures: (() => Promise<Response>)[] = [
+    async () => new Response('{"error":"boom"}', { status: 500 }),
+    async () => new Response('{"error":"bad"}', { status: 400 }),
+    async () => new Response('{"error":"gateway"}', { status: 502 }),
+    async () => {
+      throw new TypeError('fetch failed');
+    },
+    async () => new Response('{"error":"busy"}', { status: 503 }),
+    async () => new Response('{"error":"timeout"}', { status: 504 }),
+    async () => new Response('{"error":"boom"}', { status: 500 }),
+  ];
+  let asked = 0;
+  const session: Session = new Session(
+    deps({
+      fetch: async () => {
+        const fail = failures[asked++];
+        return fail ? fail() : new Response(JSON.stringify({ modules: [] }));
+      },
+      pause: async (ms) => {
+        waits.push(ms);
+        assert.equal(session.waiting(), false, 'a non-queue failure does not show the full-queue banner');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  assert.deepEqual(await session.retryRead('modules'), { modules: [] });
+  assert.equal(asked, 8);
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15000, 15000, 15000]);
+});
+
+test('B-546-T01: retryRead joins reads, waits while hidden, and stops on sign-out or 401/403/404', async () => {
+  let show = () => {};
+  let shown = new Promise<void>((done) => (show = done));
+  let asked = 0;
+  let fail = true;
+  const session = new Session(
+    deps({
+      fetch: async () => {
+        asked++;
+        if (fail) return new Response('{"error":"boom"}', { status: 500 });
+        return new Response(JSON.stringify({ modules: [] }));
+      },
+      pause: async () => {},
+      shown: () => shown,
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const first = session.retryRead('modules');
+  const second = session.retryRead('modules');
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(asked, 1, 'concurrent reads share one request and wait while hidden');
+  fail = false;
+  show();
+  assert.deepEqual(await Promise.all([first, second]), [{ modules: [] }, { modules: [] }]);
+  assert.equal(asked, 2);
+
+  // Sign-out stops a retrying read; a new sign-in does not join it.
+  fail = true;
+  shown = new Promise<void>((done) => (show = done));
+  const old = session.retryRead('modules').catch((e: RequestError) => e.status);
+  await new Promise((done) => setTimeout(done, 20));
+  session.end();
+  await session.signIn('b'.repeat(32));
+  fail = false;
+  show();
+  assert.deepEqual(await session.retryRead('modules'), { modules: [] });
+  assert.equal(await old, 500);
+
+  // 401, 403 and 404 stop without retrying.
+  for (const status of [401, 403, 404]) {
+    let tries = 0;
+    const waits: number[] = [];
+    const stopped = new Session(
+      deps({
+        fetch: async () => (tries++, new Response('{"error":"no"}', { status })),
+        pause: async (ms) => void waits.push(ms),
+      }),
+    );
+    await stopped.signIn('c'.repeat(32));
+    await assert.rejects(stopped.retryRead('modules'), (e) => e instanceof RequestError && e.status === status);
+    assert.equal(tries, 1);
+    assert.equal(waits.length, 0);
+  }
+});
+
+test('B-609: a read with a time limit that waits for a full queue has one on each try, so it ends', async (t) => {
+  const limits: number[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    limits.push(ms);
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(new DOMException('late', 'TimeoutError')), 5);
+    return limit.signal;
+  });
+  const tries: (AbortSignal | null | undefined)[] = [];
+  const session = new Session(
+    deps({
+      pause: async () => {},
+      fetch: async (_input, init) => {
+        if (tries.push(init?.signal) % 2) return Response.json({ error: 'full', waiting: true }, { status: 503 });
+        if (!init?.signal) return Response.json({ answered: true });
+        return new Promise((_done, fail) =>
+          init.signal!.addEventListener('abort', () => fail(init.signal!.reason as Error)),
+        );
+      },
+    }),
+  );
+  await assert.rejects(session.request('live-index/merged', { signal: new AbortController().signal }), RequestError);
+  assert.deepEqual(limits, [2 * 60_000]);
+  // A read without one waits as long as it takes.
+  assert.deepEqual(await session.request('approvals'), { answered: true });
+  assert.equal(limits.length, 1);
+});
+
 test('B-436-T06: the same read asked again while it waits joins it', async () => {
   const { session, asked } = await busySession(2);
   const first = session.request('modules');
@@ -639,7 +756,7 @@ test('B-436-T06: the page says what waits, in English and Italian', () => {
   );
 });
 
-test("F-130-T01 review: a 401 on the simple page is the caller's to decide; Session keeps the token", async () => {
+test("F-130-T01 review: a 401 on a page is the caller's to decide; Session keeps the token", async () => {
   const session = new Session(deps({ fetch: reply(401, { error: 'Unauthorized' }) }));
   await session.signIn('a'.repeat(32));
   await assert.rejects(session.request('doctor'), (e) => e instanceof RequestError && e.status === 401);

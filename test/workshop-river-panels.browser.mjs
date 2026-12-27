@@ -12,6 +12,7 @@ import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
+import { runnerModels } from '../src/queue-runs.ts';
 
 const CLOCK = pinClock();
 
@@ -21,6 +22,7 @@ const WORDS = {
     runMeta: "the same as the Timeline's Queues in parallel",
     later: /^Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
     calendar: 'Plan calendar',
+    views: ['Week', 'Month'],
     today: 'Mon 7 Dec',
     picked: 'clicked day',
     slots: /^\d+ slots?$/,
@@ -34,6 +36,7 @@ const WORDS = {
     runMeta: 'la stessa impostazione di Code in parallelo della Timeline',
     later: /^Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
     calendar: 'Calendario del piano',
+    views: ['Settimana', 'Mese'],
     today: 'lun 7 dic',
     picked: 'giorno scelto',
     slots: /^\d+ slot$/,
@@ -43,6 +46,29 @@ const WORDS = {
     agents: '3 agenti',
   },
 };
+
+/**
+ * In the page: the empty bands of the plan column in px, top to bottom: the heights that no text, control, icon or day
+ * cell reaches. What the sections' scroll area hides does not count.
+ */
+const BANDS = `(() => {
+  const column = document.querySelector('[data-testid="rv-plan"]'), scroll = column.querySelector('[data-testid="rv-plan-scroll"]');
+  const box = column.getBoundingClientRect(), view = scroll.getBoundingClientRect(), seen = [];
+  for (const e of column.querySelectorAll('*')) {
+    const drawn = e.matches('button, input, bx-icon, bx-tag, .bx-cal-day') || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    if (!drawn || !e.checkVisibility()) continue;
+    const r = e.getBoundingClientRect(), edge = scroll.contains(e) ? view : box;
+    const top = Math.max(r.top, edge.top), bottom = Math.min(r.bottom, edge.bottom);
+    if (bottom > top) seen.push([top, bottom]);
+  }
+  const bands = [];
+  let at = box.top;
+  for (const [top, bottom] of [...seen.sort((a, b) => a[0] - b[0]), [box.bottom, box.bottom]]) {
+    if (top > at) bands.push(Math.round(top - at));
+    at = Math.max(at, bottom);
+  }
+  return bands;
+})()`;
 
 const PANELS = ['rv-run', 'rv-plan-frame', 'rv-plan-planned', 'rv-plan-unplanned'];
 
@@ -66,12 +92,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           panels,
           PANELS.map((id, i) => [id, w.heads[i]]),
         );
+        // F-181-T49: NERV's own rule draws the quiet cards' titles a step larger than Bricks does.
+        const sizes = await evaluate(
+          `(() => { const at = (e) => parseFloat(getComputedStyle(e).fontSize); const p = document.createElement('i'); ${plan}.append(p);
+            const token = (n) => ((p.style.fontSize = 'var(' + n + ')'), at(p));
+            const seen = { titles: [...${plan}.querySelectorAll('bx-card.bx-card-quiet .bx-card-title')].map(at), md: token('--bx-font-size-md'), sm: token('--bx-font-size-sm') };
+            p.remove(); return seen; })()`,
+        );
+        assert.ok(sizes.md > sizes.sm, JSON.stringify(sizes));
+        assert.deepEqual(sizes.titles, [sizes.md, sizes.md, sizes.md]);
         // The calendar's card holds the calendar, named by its own label (one landmark, not two of one name).
         assert.ok(
           await evaluate(
             `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar [aria-label]')].some((e) => e.getAttribute('aria-label') === ${JSON.stringify(w.calendar)})`,
           ),
           'the calendar in its card',
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar button')].map((e) => e.textContent.trim()).filter((s) => ${JSON.stringify([...WORDS.en.views, ...WORDS.it.views])}.includes(s))`,
+          ),
+          w.views,
+          "the calendar's views in the page's language",
         );
         const tops = await evaluate(
           `[...${plan}.querySelectorAll('bx-card')].map((c) => c.getBoundingClientRect().top)`,
@@ -106,6 +148,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${day}.querySelectorAll('[data-testid="rv-slot"]').length > 0`),
           'the day lists its slots',
         );
+
+        // B-326-T01 (owner 2026-12-16): in the narrow column a night and a session are icons, with no cut word; their
+        // name and their hover say when they start.
+        const chips = await evaluate(
+          `[...${card('rv-plan-frame')}.querySelectorAll('.bx-cal-chip')].map((c) => ({ title: c.title, name: c.getAttribute('aria-label'),
+            icon: !!c.querySelector('bx-icon')?.getClientRects().length,
+            cut: [...c.querySelectorAll('.bx-cal-chip-time, .bx-cal-chip-words')].some((x) => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1) }))`,
+        );
+        assert.ok(chips.length >= 3, JSON.stringify(chips));
+        for (const c of chips) {
+          assert.match(c.title, /^\d{2}:\d{2}\b/, JSON.stringify(c));
+          assert.match(c.name, /^\d{2}:\d{2}\b/, JSON.stringify(c));
+          assert.deepEqual([c.icon, c.cut], [true, false], JSON.stringify(c));
+        }
+
+        // B-326-T01: no empty band in the column, its sections at their top or their end: none as high as a calendar's
+        // day (the paddings and edges between two cards are less).
+        const dayHeight = await evaluate(`${plan}.querySelector('.bx-cal-day').getBoundingClientRect().height`);
+        for (const end of [false, true]) {
+          await evaluate(
+            `(() => { const s = ${plan}.querySelector('[data-testid="rv-plan-scroll"]'); s.scrollTop = ${end} ? s.scrollHeight : 0; })()`,
+          );
+          const bands = await evaluate(BANDS);
+          assert.ok(Math.max(...bands) < dayHeight, `${JSON.stringify(bands)}, a day is ${dayHeight} px`);
+        }
 
         // Planned: "N slots"; each slot a card with its steps as chips, or "Drop steps here".
         assert.match(
@@ -232,4 +299,115 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       fixture.close();
     }
   });
+}
+
+// F-181-T38 (mock2-1440.png): a slot's chips are the pool's, "▪ 🅰 F-001-T60 · 1 h": a square in the area's colour, the
+// project's icon for its name (which a screen reader still hears); a night says what it runs on, a session how many of
+// its checks are done.
+const NIGHT_MODEL = runnerModels('antigravity')[1];
+const SLOT_WORDS = {
+  en: { night: /^Night run /, session: /^Owner session /, one: / · 1 check done$/ },
+  it: { night: /^Notte /, session: /^Sessione tua /, one: / · 1 controllo fatto$/ },
+};
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `slot cards name the project, the area, the model and the checks done (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = SLOT_WORDS[language];
+      const step = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        checked: [70, 71, 72],
+        setup(store) {
+          store.queues().setNight(8, { runner: 'antigravity', model: NIGHT_MODEL, from: '23:00', to: '00:00' });
+          store.queues().setNight(7, { runner: 'claude', from: '22:00', to: '01:00' });
+          store.forecastSettings().save({
+            ...store.forecastSettings().get(),
+            confirmed: {
+              'alpha:F-001-T06': '2026-12-07',
+              [step(70)]: '2026-12-07',
+              // Kept for another hour, and for another day: not this session's.
+              [step(71)]: '2026-12-07',
+              [step(72)]: '2026-12-08',
+            },
+            times: { [step(71)]: '10:00' },
+          });
+        },
+      });
+      const slotsIn = (/** @type {string} */ id) =>
+        `[...document.querySelectorAll('[data-testid="${id}"] [data-testid="rv-slot"]')].map((s) => ({
+        head: s.querySelector('.rp-slot-head').textContent.trim(),
+        chips: [...s.querySelectorAll('bx-tag')].map((c) => {
+          const square = c.querySelector('.rp-chip-area'), hidden = c.querySelector('.sr-only');
+          return { text: c.textContent.replace(/\\s+/g, ' ').trim(), hidden: hidden?.textContent ?? '',
+            icon: c.querySelector('[aria-hidden="true"]:not(.rp-chip-area)')?.textContent ?? '',
+            colour: square ? getComputedStyle(square).backgroundColor : '', width: square?.getBoundingClientRect().width ?? 0 };
+        }),
+      }))`;
+      try {
+        await browser(async (b) => {
+          const { evaluate, until } = b;
+          const looks = async (/** @type {string} */ where) => {
+            await until(`${slotsIn('rv-plan-planned')}.length >= 3`, 10000);
+            // The area's colour is the one the pool's chips of the same area have: read in one go with the slots, since the
+            // page takes a new colour scheme a moment after the browser has it.
+            const POOL = `(() => { const e = document.createElement('i'); e.style.color = 'var(--bx-series-blue)'; document.querySelector('[data-testid="rv-plan-planned"]').append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`;
+            for (const zone of ['rv-plan-planned', 'rv-plan-day']) {
+              const { pool, slots } = await evaluate(`({ pool: ${POOL}, slots: ${slotsIn(zone)} })`);
+              const said = `${where} ${zone} ${JSON.stringify(slots)}`;
+              const chips = slots.flatMap((/** @type {{ chips: object[] }} */ s) => s.chips);
+              assert.ok(chips.length >= 2, said);
+              for (const c of chips) {
+                assert.match(c.text, /^🅰 Alpha:F-001-T\d\d · [\d.]+ h$/, said);
+                assert.deepEqual([c.icon, c.hidden, c.colour], ['🅰', 'Alpha:', pool], said);
+                assert.ok(c.width >= 8, said);
+              }
+              for (const s of slots) assert.match(s.head, /\d · /, said);
+              const heads = slots.map((/** @type {{ head: string }} */ s) => s.head);
+              const nights = heads.filter((/** @type {string} */ h) => w.night.test(h));
+              // A runner's own default model has no name: the runner is said alone, as in the Run block.
+              assert.ok(
+                nights.some((/** @type {string} */ h) => h.endsWith(` · antigravity · ${NIGHT_MODEL}`)),
+                said,
+              );
+              assert.ok(
+                nights.some((/** @type {string} */ h) => h.endsWith(' · claude')),
+                said,
+              );
+              const sessions = heads.filter((/** @type {string} */ h) => w.session.test(h));
+              assert.equal(sessions.length, 1, said);
+              assert.match(sessions[0], w.one, said);
+            }
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
+            const wide = await evaluate(
+              `[...document.querySelectorAll('[data-testid="rv-slot"]')].filter((s) => s.scrollWidth > s.clientWidth + 1).length`,
+            );
+            assert.equal(wide, 0, `${where}: a slot card scrolls sideways`);
+          };
+          await fixture.open(b);
+          await looks('1440');
+          for (const scheme of ['light', 'dark']) {
+            await b.page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+            await until(`getComputedStyle(document.documentElement).colorScheme === '${scheme}'`, 5000);
+            await looks(scheme);
+          }
+          await b.page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await until(`!!document.querySelector('[data-testid="rv-plan-open"]')`, 10000);
+          await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
+          await until(`!!document.querySelector('.rv-plan-full [data-testid="rv-slot"]')`, 5000);
+          await looks('390');
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
 }

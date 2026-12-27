@@ -86,8 +86,10 @@ describe('F-170-T10 forecast settings', () => {
     };
     try {
       assert.deepEqual((await call('GET')).json, {});
-      assert.deepEqual((await call('PUT', good)).json, good);
-      assert.deepEqual((await call('GET')).json, good);
+      // F-268-T03 (requirement changed): this save keeps the queues the service has; the owner's own Save sets them.
+      const { queues: _, ...others } = good;
+      assert.deepEqual((await call('PUT', good)).json, others);
+      assert.deepEqual((await call('GET')).json, others);
       assert.equal((await call('PUT', { queues: 0 })).status, 400);
     } finally {
       await new Promise((done) => {

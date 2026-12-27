@@ -6,6 +6,7 @@ import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type Sor
 import { type SortieEvent } from './events.ts';
 import { traceSpans, type TraceJob, type TraceSpan } from './run-trace.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
+import { sortieOrigin } from './sortie-origin.ts';
 
 export interface LedgerQueryHost {
   readonly db: DatabaseSync;
@@ -58,6 +59,7 @@ export class LedgerQueries {
     status: string;
     created: string;
     closed: string | null;
+    spent: number;
   }): SortieSummary {
     const actions = this.host.db
       .prepare('SELECT id,tool,ballot FROM actions WHERE sortie_id=? ORDER BY created, rowid')
@@ -77,8 +79,14 @@ export class LedgerQueries {
       .get(r.id, r.id) as { payload: string } | undefined;
     const question =
       r.status === 'open' && q ? (JSON.parse(q.payload) as { text: string; expires: string }) : undefined;
+    const origin = sortieOrigin(this.host.db, r.id, r.source);
+    const reply = this.lastReplyLine(r.id);
+    const { spent, ...row } = r;
     return {
-      ...r,
+      ...row,
+      ...(spent > 0 ? { spent } : {}),
+      ...(origin ? { origin } : {}),
+      ...(reply ? { reply } : {}),
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
       actions: actions.length,
       waiting,
@@ -90,9 +98,22 @@ export class LedgerQueries {
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
   }
+  private lastReplyLine(id: string): string | undefined {
+    const said = this.host.db
+      .prepare(
+        "SELECT json_extract(payload,'$.text') AS text FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(id) as { text: unknown } | undefined;
+    return String(said?.text ?? '')
+      .trim()
+      .split('\n')
+      .at(-1)
+      ?.trim()
+      .slice(0, 300);
+  }
   /**
    * F-249-T04: an action whose time was up, or whose result was lost, may still run. An hour is far more than the
-   * longest limit (3 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
+   * longest limit (11 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
    */
   private unsettled(id: string, now = new Date()): boolean {
     return !!this.host.db
@@ -199,7 +220,7 @@ export class LedgerQueries {
     const like = q ? '%' + q.trim().replace(/[\\%_]/g, (c) => '\\' + c) + '%' : undefined;
     const rows = this.host.db
       .prepare(
-        `SELECT id,source,title,trust,status,created,closed FROM sorties ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created DESC LIMIT ?`,
+        `SELECT id,source,title,trust,status,created,closed,spent FROM sorties ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created DESC LIMIT ?`,
       )
       .all(...(before ? [before] : []), ...(like ? [like] : []), limit) as Parameters<LedgerQueries['summarize']>[0][];
     return rows.map((r) => this.summarize(r));
@@ -212,7 +233,7 @@ export class LedgerQueries {
     | undefined {
     if (typeof id !== 'string' || !id || id.length > 100) throw new Error('Invalid sortie.');
     const row = this.host.db
-      .prepare('SELECT id,source,title,trust,status,created,closed FROM sorties WHERE id=?')
+      .prepare('SELECT id,source,title,trust,status,created,closed,spent FROM sorties WHERE id=?')
       .get(id) as Parameters<LedgerQueries['summarize']>[0] | undefined;
     if (!row) return undefined;
     const actions = this.host.db

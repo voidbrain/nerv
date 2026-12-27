@@ -21,13 +21,6 @@ async function until(check: () => boolean | Promise<boolean>, ms = 10000) {
     await wait(25);
   }
 }
-const freePort = async () => {
-  const s = createServer();
-  await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
-  const p = (s.address() as { port: number }).port;
-  await new Promise<void>((d) => s.close(() => d()));
-  return p;
-};
 /** B-329: a port kept bound (every connection dropped, as a closed port refuses) until the test's own listener needs
  * it, so no other test's server can take it in between. */
 const heldPort = async () => {
@@ -281,8 +274,8 @@ test(
     });
     try {
       await heldA.release();
-      await heldB.release();
       await la.start(60_000);
+      await heldB.release();
       await lb.start(60_000);
       await aoba.start(100);
       await tabgha.start(100);
@@ -458,8 +451,9 @@ test(
     const { Runtime } = await import('../src/runtime.ts');
     const A = keys(),
       B = keys();
-    const pa = await freePort(),
+    const heldA = await heldPort(),
       tabgha = await heldPort(),
+      pa = heldA.port,
       pb = tabgha.port;
     const homeB = mkdtempSync(join(tmpdir(), 'nerv-disp-b-'));
     const sa = new Store(':memory:');
@@ -516,6 +510,7 @@ test(
         await forwarding({ id: 'NERV-01', name: 'Neo Tokyo-3' });
         return (await lb.chat(m, c, 800)) as never;
       });
+      await heldA.release();
       await la.start(60_000);
       const far = await b.chat('What is on today?', 'dashboard');
       assert.deepEqual([far.reply, far.base?.name], ['Done on Tokyo.', 'Neo Tokyo-3']);
@@ -599,6 +594,7 @@ test(
       }
     } finally {
       await la.stop();
+      await heldA.release();
       await tabgha.release();
       await b.close();
       sa.close();
@@ -622,7 +618,8 @@ test(
     const { Runtime } = await import('../src/runtime.ts');
     const A = keys(),
       B = keys();
-    const pa = await freePort();
+    const heldA = await heldPort();
+    const pa = heldA.port;
     const homeB = mkdtempSync(join(tmpdir(), 'nerv-ask-b-'));
     const sa = new Store(':memory:');
     const ra = new Registry(sa.db, root.publicKey);
@@ -682,6 +679,7 @@ test(
         await forwarding({ id: 'NERV-01', name: 'Neo Tokyo-3' });
         return (await lb.chat(m, c, 5000)) as never;
       });
+      await heldA.release();
       await la.start(60_000);
       const q = await b.chat('Read a file', 'dashboard');
       assert.deepEqual(
@@ -716,6 +714,7 @@ test(
       assert.equal(kinds.filter((k) => k === 'misato.answered').length, 1);
     } finally {
       await la.stop();
+      await heldA.release();
       await b.close();
       sa.close();
       rmSync(homeB, { recursive: true, force: true });
@@ -728,7 +727,8 @@ test(
   async () => {
     const A = keys(),
       B = keys();
-    const pa = await freePort();
+    const heldA = await heldPort();
+    const pa = heldA.port;
     const records = [
       rec({
         kind: 'enrol',
@@ -763,6 +763,7 @@ test(
       registry: port(rb),
       log: () => {},
     });
+    await heldA.release();
     await la.start(60_000);
     try {
       const refused = await lb.chat('shopping.txt', 'dashboard', 2000);
@@ -790,6 +791,7 @@ test(
       }
     } finally {
       await la.stop();
+      await heldA.release();
       sa.close();
       sb.close();
     }
@@ -802,8 +804,10 @@ test(
   async () => {
     const A = keys();
     const B = keys();
-    const portA = await freePort();
-    const portB = await freePort();
+    const heldA = await heldPort();
+    const heldB = await heldPort();
+    const portA = heldA.port;
+    const portB = heldB.port;
     const sa = new Store(':memory:');
     const sb = new Store(':memory:');
     const ra = new Registry(sa.db, root.publicKey);
@@ -850,6 +854,7 @@ test(
       registry: port(rb),
       log: () => {},
     });
+    await heldA.release();
     await la.start(60_000);
     try {
       const found = await lb.inspectSortie('NERV-01', targetId);
@@ -864,6 +869,8 @@ test(
       await assert.rejects(() => lb.inspectSortie('NERV-99', targetId), /not enrolled/);
     } finally {
       await la.stop();
+      await heldA.release();
+      await heldB.release();
       sa.close();
       sb.close();
     }

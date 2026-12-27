@@ -4,11 +4,14 @@
   "parent": "F-178",
   "title": "Step cards, part c: the Treemap tiles as bx-step-card box",
   "goal": "Step cards, part c: the Treemap tiles as bx-step-card box",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Split from F-178-T07 (part c, 2026-12-14): every Treemap tile draws its step as bx-step-card size box, with the area colour switch and legend unchanged",
     "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)",
-    "2026-12-16 (Queue QA7, branch queue/qa7-1216): skipped, the Bricks part does not exist yet. 🧱 Bricks 0.34.0's bx-step-card box (the size this step names) has a 72 px minimum height (min-block-size) and its own fill (14 % of the tone over the raised surface), while the Treemap's tiles take the exact width and height the layout gives them in proportion to hours or steps (web/src/work-graph-layout.ts treemapBoxes, no minimum), so small tiles would overlap and the colour switch's fill would change. It also draws only the project mark, category, ID and title in a pill: the tile's hours, runner, queue, working and note marks would be lost, and it has no context menu or long-press of its own (the host can keep those on a wrapper). Bricks need, to open in Bricks (searched 2026-12-16: no open Bricks step or PR covers it; B-021-T01 and F-017-T22 are the row size's): bx-step-card box fills the size its host gives it (no minimum height) and takes the host's fill colour, and shows the meta (hours) and what runs on it when they fit. This step moves to the Bricks release that carries it"
+    "2026-12-16 (Queue QA7, branch queue/qa7-1216): skipped, the Bricks part does not exist yet. 🧱 Bricks 0.34.0's bx-step-card box (the size this step names) has a 72 px minimum height (min-block-size) and its own fill (14 % of the tone over the raised surface), while the Treemap's tiles take the exact width and height the layout gives them in proportion to hours or steps (web/src/work-graph-layout.ts treemapBoxes, no minimum), so small tiles would overlap and the colour switch's fill would change. It also draws only the project mark, category, ID and title in a pill: the tile's hours, runner, queue, working and note marks would be lost, and it has no context menu or long-press of its own (the host can keep those on a wrapper). Bricks need, to open in Bricks (searched 2026-12-16: no open Bricks step or PR covers it; B-021-T01 and F-017-T22 are the row size's): bx-step-card box fills the size its host gives it (no minimum height) and takes the host's fill colour, and shows the meta (hours) and what runs on it when they fit. This step moves to the Bricks release that carries it",
+    "2026-12-27, checked against the pinned 🧱 Bricks (0.41.0, next-f3e4f10): the minimum height is solved (the box fills its host, bricks:B-062-T01). Still missing, so nothing was built: the box's fill is 14 % of its tone over the raised surface where the colour switch and its legend use NERV's fill, and it draws only mark, category, ID and title, so hours, runner, queue, working and note would be lost. Bricks need (no open step or PR in Bricks covers it, searched 2026-12-27): the box takes the host's fill and shows the meta and what runs on it when they fit",
+    "2026-12-27, implemented with 🧱 Bricks:F-099-T01 (bricks#717, next-7fc220c): each step tile of the Treemap is bx-step-card size box, filling its box, in the switch's colour mixed 38% into the panel as the boxes above it (--bx-sc-fill), with hours or the open PR, slack, macro-area, queue, runner, work going on and note when they fit, all of them in its name; state, recap and start in its tooltip. Colour switch and legend unchanged. NERV's own tile CSS is gone. Changed on purpose: the state colours the border, the leading edge included, and a step in an open PR has no stripes, its words stay. test/workshop-treemap.browser.mjs and test/workshop-layouts.browser.mjs, committed failing first; en, it, axe",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/workshop-treemap.browser.mjs and test/workshop-layouts.browser.mjs pass (en, it, axe): each step tile is a bx-step-card in the switch's colour."
   ],
   "dependsOn": [
     "F-178-T07"
@@ -28,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Built 2026-12-27. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +45,14 @@
     {
       "pr": 1826,
       "note": "Queue QA7 2026-12-16"
+    },
+    {
+      "pr": 2851,
+      "note": "recorded"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ],
   "areas": [

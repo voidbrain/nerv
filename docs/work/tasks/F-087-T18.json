@@ -12,7 +12,8 @@
     "The same checks as the resume: same print, same file, same start, read again by the base with the printer just before sending; the card is valid for a few minutes and used once. Progress moves while it prints, so percent, layer and line number are shown but do not tie the card. A print already finished or already cancelled is said so, and nothing is sent.",
     "One stop command, never repeated by itself. NERV says it is cancelled only when the printer reports it; an uncertain result says it is not known and to look at the printer. The command's payload is cited from its source in docs/decisions/bambu-print-handoff.md.",
     "\"ferma la stampa\" / \"stop the print\" is ambiguous: NERV asks \"pause or cancel?\" and never cancels on its own. This replaces F-087-T16's fixed answer.",
-    "Tests fail first, on the fake A1 only, in Italian and English, on one base and over the Kaji line. NERV-02 needs printer.cancel in its kaji offers, added by the owner; the acceptance page has the command."
+    "Tests fail first, on the fake A1 only, in Italian and English, on one base and over the Kaji line. NERV-02 needs printer.cancel in its kaji offers, added by the owner; the acceptance page has the command.",
+    "Owner 2026-12-24 in chat: \"i think we already planned photos and video stream from printer in nerv. will have buttons? where?\", then \"ok\" to the places proposed. \"Cancel print…\" stands only in the card's window, apart from the other buttons, and opens the same approval card as the words do (F-087-T24)"
   ],
   "dependsOn": [
     "F-087-T16",

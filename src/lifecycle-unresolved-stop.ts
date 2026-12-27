@@ -20,22 +20,38 @@ interface UnresolvedStop {
   alive: string[];
 }
 
-export async function unresolvedStop(host: ServiceHost): Promise<UnresolvedStop | undefined> {
+/** The stop that holds the lifecycle resource, and the processes it planned to end; undefined when none does. */
+function heldStop(host: ServiceHost): Pick<UnresolvedStop, 'receipt' | 'planned'> | undefined {
   const db = journal(host.context);
-  let receipt: ServiceReceipt | undefined, planned: number[];
   try {
     if (!held(db)) return undefined;
     const owner = db!.prepare('SELECT digest FROM resource WHERE id=1').get()!;
-    receipt = stored(db, String(owner.digest));
+    const receipt = stored(db, String(owner.digest));
     const row = db!.prepare('SELECT plan FROM operations WHERE digest=?').get(String(owner.digest)) as
       { plan: string } | undefined;
     if (!receipt || !row || !['running', 'uncertain'].includes(receipt.state)) return undefined;
     const plan = planOf(JSON.parse(row.plan), host);
     if (plan.action !== 'stop') return undefined;
-    planned = receipt.planned?.map((p) => p.pid) ?? plan.before.pids;
+    return { receipt, planned: receipt.planned?.map((p) => p.pid) ?? plan.before.pids };
   } finally {
     db?.close();
   }
+}
+
+/**
+ * B-488: the forms of `nerv update` that the startup guard lets through while an operation is held: the plain one and
+ * `--release-stop`, which name or release a stop and touch nothing before, only when a stop is what holds it; and
+ * `--confirm-running`, which checks the held update itself and starts nothing (B-589).
+ */
+export function updateResolves(args: readonly string[]): (host: ServiceHost) => boolean {
+  if (args[0] === '--confirm-running') return () => true;
+  return (host) => (args.length === 0 || args[0] === '--release-stop') && heldStop(host) !== undefined;
+}
+
+export async function unresolvedStop(host: ServiceHost): Promise<UnresolvedStop | undefined> {
+  const stop = heldStop(host);
+  if (!stop) return undefined;
+  const { receipt, planned } = stop;
   const now = await host.inspect();
   // B-290-T01: a planned pid whose identity was recorded is alive only while it is still that process; a pid the
   // system gave to another program counts as gone. One recorded without an identity is compared by number.
@@ -45,7 +61,9 @@ export async function unresolvedStop(host: ServiceHost): Promise<UnresolvedStop 
   for (const pid of planned) {
     if (!processAlive(pid)) continue;
     const was = recorded.get(pid);
-    if (!was || (await identity(pid)) === was) stillPlanned.push(pid);
+    const seen = was && (await identity(pid));
+    // B-488: one that cannot be read counts as still running, as --confirm-running counts it, unless it ended meanwhile.
+    if (seen ? seen === was : processAlive(pid)) stillPlanned.push(pid);
   }
   const alive = [
     ...(processAlive(receipt.pid) ? [`the process that ran the stop (pid ${receipt.pid})`] : []),

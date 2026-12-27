@@ -1,0 +1,81 @@
+// The approved drawing of Home (F-130-T33, F-130-T34), shown once in a scratch build; the page itself is web/src/home-page.ts.
+import { Component, inject } from '@angular/core';
+import { BxBadge, BxButton, BxCard, BxComposer, BxListRow, BxMessage, BxMessageLog, BxToggle, BxToolbarOverflow } from '@voidbrain/bricks/components';
+import { ThemeService } from './theme.ts';
+@Component({
+  selector: 'nerv-home-mock',
+  imports: [BxBadge, BxButton, BxCard, BxComposer, BxListRow, BxMessage, BxMessageLog, BxToggle, BxToolbarOverflow],
+  host: { class: 'dash', '[style]': 'theme.tokens()', '[style.color-scheme]': 'theme.mode()' },
+  template: `
+<header class="head">
+  <a class="brand" href="/">NERV <span>Home</span></a>
+  <p class="feed">Connected · live</p>
+  <button type="button" class="chrome">Bases ▾</button>
+  <nav aria-label="Pages"><a href="/full">Dashboard</a><a href="/workshop">Workshop</a><a href="/coding">Coding</a><a href="/gauntlet">Gauntlet</a></nav>
+  <bx-toolbar-overflow label="Display"><span></span></bx-toolbar-overflow>
+  <p class="clock"><b>09:41</b> Wed 23 Dec</p>
+</header>
+<main>
+  <section class="state" aria-label="State">
+    <p><b class="ok">✓ All well</b>&ngsp;<span class="muted">Nothing is broken or stuck.</span>&ngsp;<a href="/full#health">Health</a></p>
+    <bx-toggle [checked]="true">Notifications on this device</bx-toggle>
+  </section>
+  <div class="cols">
+    <div class="side">
+      <bx-card class="needs" heading="Needs you" [headingLevel]="2"><span bx-card-meta class="muted">1</span>
+        <article class="ask">
+          <p class="row"><b>Add an event to the calendar</b><bx-badge tone="warn">Your yes</bx-badge></p>
+          <p>Dentist, Tue 29 Dec, 15:00 to 15:45</p>
+          <p class="muted">You asked for it in the chat. Nothing happens until you decide. Expires in 42 min.</p>
+          <p class="acts"><bx-button size="sm" variant="primary">Approve once</bx-button><bx-button size="sm" variant="secondary">Change</bx-button><bx-button size="sm" variant="secondary">Reject</bx-button></p>
+        </article>
+      </bx-card>
+      <bx-card class="next" heading="Coming up" [headingLevel]="2"><bx-button bx-card-meta size="sm" variant="secondary">New reminder</bx-button>
+        <div class="rows">
+          <bx-list-row label="Water the plants" detail="Today, 18:00"><span bx-list-row-trailing class="acts"><bx-button size="sm" variant="ghost">Edit</bx-button><bx-button size="sm" variant="ghost">Cancel</bx-button></span></bx-list-row>
+          <bx-list-row label="Take the bins out" detail="Tomorrow, 07:30"><span bx-list-row-trailing class="acts"><bx-button size="sm" variant="ghost">Edit</bx-button><bx-button size="sm" variant="ghost">Cancel</bx-button></span></bx-list-row>
+          <bx-list-row label="Renew the library card" detail="28 Dec · all day"><span bx-list-row-trailing class="acts"><bx-button size="sm" variant="ghost">Edit</bx-button><bx-button size="sm" variant="ghost">Cancel</bx-button></span></bx-list-row>
+        </div>
+      </bx-card>
+      <bx-card class="msgs" heading="Messages" [headingLevel]="2"><span bx-card-meta class="acts"><span class="muted plain">2 new</span><bx-button size="sm" variant="secondary">Older</bx-button></span>
+        <div class="rows">
+          <bx-list-row label="Your morning brief is ready." detail="Today, 07:00" />
+          <bx-list-row label="Reminder: call the bike shop." detail="Yesterday, 16:00" />
+          <bx-list-row label="The backup finished." detail="Yesterday, 03:12" />
+        </div>
+      </bx-card>
+    </div>
+    <bx-card class="chat" heading="Misato" [headingLevel]="2" [fill]="true"><bx-button bx-card-meta size="sm" variant="ghost">New conversation</bx-button>
+      <div bx-card-grow class="talk"><bx-message-log label="Chat with Misato">
+        <bx-message who="You" [own]="true" time="09:32">What do I have today?</bx-message>
+        <bx-message who="Misato" time="09:32">One thing: water the plants at 18:00. Tomorrow the bins go out at 07:30.</bx-message>
+        <bx-message who="You" [own]="true" time="09:38">Put the dentist in the calendar, Tuesday at three, 45 minutes.</bx-message>
+        <bx-message who="Misato" time="09:38">Ready: Dentist, Tuesday 29 December, 15:00 to 15:45. It waits for your yes under Needs you.</bx-message>
+      </bx-message-log>
+      <bx-composer label="Message to Misato" placeholder="Ask Misato, or type / for commands" sendLabel="Send">
+        <span bx-composer-actions class="acts"><bx-button size="sm" variant="secondary">Speak</bx-button></span>
+      </bx-composer>
+      <bx-toggle class="aloud">Read replies aloud</bx-toggle></div>
+    </bx-card>
+  </div>
+</main>`,
+  styles: `
+:host{display:flex;flex-direction:column;min-height:100vh;box-sizing:border-box;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;font-size:14px;
+ --bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-surface:var(--panel);--bx-surface-raised:var(--panel2);--bx-focus:var(--accent);
+ --bx-ok:var(--ok);--bx-warn:var(--warn);--bx-danger:var(--danger);--bx-message-muted:var(--muted);--bx-card-bg:var(--panel);--bx-card-fg:var(--text);--bx-card-border:var(--border);--bx-card-title:var(--title);--bx-card-header-fg:var(--muted);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
+p{margin:0;color:inherit;font-size:14px;line-height:1.5}.muted{color:var(--muted);font-size:13px}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 12px;margin-bottom:16px;background:var(--hdr-bg);color:var(--hdr-fg);border-radius:6px;font-size:13px;letter-spacing:normal;--bx-control-bg:transparent;--bx-control-fg:var(--hdr-fg);--bx-control-border:currentColor}
+.head p{font-size:13px;color:var(--hdr-fg)}.brand{display:inline;font-size:13px;font-weight:700;letter-spacing:.1em;color:inherit}.brand span{font-weight:400;font-size:13px;letter-spacing:.1em;color:inherit;padding:0}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin:0}nav a{color:inherit}.chrome{min-height:24px;padding:2px 8px;border:1px solid currentColor;border-radius:4px;background:transparent;color:inherit;font-size:12px;font-weight:400}.clock b{font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;flex-direction:column;gap:16px;padding:0;max-width:none;min-height:0}
+.state{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:9px 16px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.state a{color:var(--accent)}.ok{color:var(--ok)}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;min-height:0}.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ask{border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:4px;background:var(--panel2);padding:12px;display:grid;gap:6px}.row{display:flex;justify-content:space-between;gap:8px;align-items:center}.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rows{display:grid;gap:6px}.plain{letter-spacing:normal}bx-list-row{--bx-list-row-bg:var(--panel2);--bx-list-row-fg:var(--text);--bx-list-row-border:var(--border);--bx-list-row-detail:var(--muted)}.talk{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}.talk bx-message-log{flex:1}
+.chat{min-height:0}bx-message-log{--bx-log-padding:0;--bx-log-border:transparent;--bx-log-bg:transparent;--bx-log-max-height:none;display:flex;flex-direction:column;gap:10px}.aloud{display:block}
+@media(max-width:700px){:host{padding:10px}.head{justify-content:flex-start}.cols{display:flex;flex-direction:column}.side{display:contents}.needs{order:1}bx-card.chat.chat{order:2;height:30rem;min-height:30rem;flex:none}.head .clock{margin-inline-start:auto}.head nav{order:5;flex-basis:100%;justify-content:space-between}.next{order:3}.msgs{order:4}}
+`,
+})
+export class HomeMock {
+  protected readonly theme = inject(ThemeService);
+}

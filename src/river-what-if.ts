@@ -13,7 +13,8 @@ import { isoDay } from './forecast.ts';
 export interface WhatIfSide {
   batches: readonly { id: string; start: number | null; steps: readonly string[] }[];
   steps: readonly { id: string; end: number }[];
-  milestones: readonly { id: string; at: number }[];
+  /** B-505-T03: null while its day is not known. */
+  milestones: readonly { id: string; at: number | null }[];
 }
 
 export type WhatIfMove =
@@ -21,6 +22,24 @@ export type WhatIfMove =
   /** `by` ms later, earlier when negative. */
   | { kind: 'batch'; id: string; by: number }
   | { kind: 'step' | 'milestone'; id: string; at: number; was: number };
+
+/** A forecast's slots: the owner's sessions and the nights, each with its day and steps. */
+interface Slots {
+  sessions: readonly { day: string; items: readonly string[] }[];
+  nights: readonly { day: string; items: readonly string[] }[];
+}
+
+/**
+ * The steps the what-if puts in a session or a night on another day than the plan, each with the day it had, null when
+ * it had none: the plan column's change labels.
+ */
+export function slotMoves(plan: Slots, whatIf: Slots): Map<string, string | null> {
+  const days = (f: Slots) => [...f.sessions, ...f.nights].flatMap((s) => s.items.map((id) => [id, s.day] as const));
+  const was = new Map(days(plan));
+  return new Map(
+    days(whatIf).flatMap(([id, day]) => (was.get(id) === day ? [] : [[id, was.get(id) ?? null] as const])),
+  );
+}
 
 /** Moves under half an hour are forecast noise, not something the owner acts on. */
 const MIN_MOVE_MS = 30 * 60_000;
@@ -50,7 +69,8 @@ export function whatIfMoves(plan: WhatIfSide, whatIf: WhatIfSide): WhatIfMove[] 
   }
   for (const m of whatIf.milestones) {
     const was = days.get(m.id);
-    if (was !== undefined && isoDay(m.at) !== isoDay(was)) moves.push({ kind: 'milestone', id: m.id, at: m.at, was });
+    if (typeof was === 'number' && m.at !== null && isoDay(m.at) !== isoDay(was))
+      moves.push({ kind: 'milestone', id: m.id, at: m.at, was });
   }
   return moves;
 }

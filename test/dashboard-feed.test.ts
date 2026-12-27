@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { ServerResponse } from 'node:http';
 import { DashboardFeed } from '../src/dashboard-feed.ts';
+import { readStream } from '../src/dashboard-view.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -204,5 +205,30 @@ test('B-300-T02: the stream takes only a valid `since`', async () => {
     server.closeAllConnections();
     server.close();
     store.close();
+  }
+});
+
+test('F-185-T21: a queue that changed is said to every client in half a second, with no database change', async () => {
+  let queues = [{ queue: 1, state: 'waiting' }];
+  const feed = new DashboardFeed(
+    () => '1:1',
+    undefined,
+    () => null,
+    () => queues,
+  );
+  const [workspace, old] = [res(), res()];
+  const said = (r: FakeResponse) => r.writes.filter((w) => w.startsWith('event: queues')).length;
+  try {
+    open(feed, workspace, '2026-11-25T00:00:00.000Z');
+    open(feed, old);
+    await twoTicks();
+    assert.deepEqual([said(workspace), said(old)], [0, 0], 'nothing changed since they connected');
+    queues = [{ queue: 1, state: 'working' }];
+    await until(() => said(workspace) === 1 && said(old) === 1);
+    await twoTicks();
+    assert.equal(said(workspace), 1, 'said once');
+    assert.deepEqual(readStream('', workspace.writes.at(-1)!), { pending: '', parts: [], queues: true });
+  } finally {
+    feed.close();
   }
 });

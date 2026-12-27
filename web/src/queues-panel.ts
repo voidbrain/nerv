@@ -1,9 +1,12 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { landingPrs, queueOverNumber } from '../../src/batch-river.ts';
 import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { generateQueue, generatedQueueNote, type GeneratedNote, type GeneratedQueue } from '../../src/queues.ts';
 import { queueRows, type QueueRow } from '../../src/workshop-filters.ts';
+import { workingMarker } from '../../src/working-marker.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
@@ -11,7 +14,8 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
 /**
  * F-164-T81: the Workshop side column's Queues section: each queue, Parked and Not ranked with their open steps, a
  * click setting the one Queue filter (F-185-T06). F-164-T63: Generate queue N fills a new queue from the order as a
- * positions draft, edited with Move to queue N and committed as one reorder PR; each choice says why.
+ * positions draft, edited with Move to queue N and committed as one reorder PR; each choice says why. B-612-T03: a
+ * queue above the saved number that still holds steps or lands PRs says why beside its count, in the River's words.
  */
 @Component({
   selector: 'nerv-queues-panel',
@@ -30,7 +34,12 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
                 [attr.aria-pressed]="pick() === r.pick"
                 (click)="pickChange.emit(pick() === r.pick ? '' : r.pick)"
               >
-                <span class="name">{{ label(r) }}</span>{{ ' ' }}
+                <span class="text">
+                  <span class="name">{{ label(r) }}</span>
+                  @if (reason(r); as why) {
+                    {{ ' ' }}<span class="why">{{ why }}</span>
+                  }
+                </span>{{ ' ' }}
                 <span class="count">{{ r.count }}</span>
               </button>
             </li>
@@ -68,18 +77,8 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
     :host {
       display: block;
       min-width: 0;
-      /* bx-button reads the Bricks tokens: map them to the workspace's, as the group panel does. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     bx-disclosure {
-      --bx-disclosure-fg: var(--muted);
       --bx-disclosure-indent: 0;
     }
     .what {
@@ -113,6 +112,15 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
     .row:focus-visible,
     .row[aria-pressed='true'] {
       border-color: var(--accent);
+    }
+    .text {
+      min-inline-size: 0;
+      text-align: start;
+    }
+    .why {
+      display: block;
+      color: var(--muted);
+      overflow-wrap: anywhere;
     }
     .count {
       color: var(--muted);
@@ -155,6 +163,28 @@ export class QueuesPanel {
       this.parked(),
     ),
   );
+  private readonly store = inject(ForecastStore);
+  /** B-612-T03: why each queue above the saved number is still listed, by queue; a night queue has its own place. */
+  private readonly over = computed(() => {
+    const saved = this.store.saved();
+    const nights = new Set((saved.nights ?? []).map((n) => n.queue));
+    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const batches = this.store.batches();
+    const jobs = this.store.jobs();
+    const landing = landingPrs(batches, null, byId);
+    const active = (id: string) => {
+      const node = byId.get(id);
+      return !!node && (workingMarker(node, jobs, new Date())?.source ?? 'pr') !== 'pr';
+    };
+    return new Map(
+      this.rows().flatMap((r) => {
+        if (typeof r.queue !== 'number' || nights.has(r.queue)) return [];
+        const facts = { batches, byId, controls: this.store.controls(), active, jobs, prs: landing.get(r.queue) };
+        const why = queueOverNumber(r.queue, saved.queues ?? 1, facts, this.t());
+        return why ? [[r.queue, why] as const] : [];
+      }),
+    );
+  });
   protected readonly nextQueue = computed(() => (this.positionsDraft.positions().queues ?? []).length + 1);
   protected readonly queueName = queueName;
 
@@ -168,6 +198,10 @@ export class QueuesPanel {
     setSectionOpen('queues', open);
   }
 
+  protected reason(r: QueueRow): string | undefined {
+    return typeof r.queue === 'number' ? this.over().get(r.queue) : undefined;
+  }
+
   protected label(r: QueueRow): string {
     const t = this.t();
     if (r.queue === 'parked') return t.rvParked;
@@ -178,7 +212,13 @@ export class QueuesPanel {
   protected async generate(): Promise<void> {
     if (!(await this.positionsDraft.ready())) return;
     const positions = this.positionsDraft.positions();
-    const g = generateQueue(this.nodes(), { queues: positions.queues ?? [], parked: positions.parked ?? [] });
+    await this.store.readBatches();
+    const jobsPerRepo = this.store.jobsPerRepo();
+    const g = generateQueue(this.nodes(), {
+      queues: positions.queues ?? [],
+      parked: positions.parked ?? [],
+      ...(jobsPerRepo === undefined ? {} : { jobsPerRepo }),
+    });
     this.generated.set(g);
     if (g.steps.length)
       await this.positionsDraft.save({ positions: { ...positions, queues: [...(positions.queues ?? []), g.steps] } });

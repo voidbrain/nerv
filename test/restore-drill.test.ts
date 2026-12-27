@@ -56,6 +56,13 @@ test('F-062-T04: restore drill recovers identities, revoked grants, and checkpoi
       .run('deliv-brief-1', 'brief', 'Morning brief', '2026-11-15T07:30:00Z', '2026-11-15T07:35:00Z');
     source.db.prepare('INSERT INTO daily_briefs(day, delivery_id) VALUES (?, ?)').run('2026-11-15', 'deliv-brief-1');
 
+    // F-268-T03: a queue the owner saved: the copy keeps the setting, and waits for his Save again.
+    source.saveQueueSetting(
+      { queues: 1, runs: [{ runner: 'codex', model: 'default', start: 'now' }], seen: {}, save: [] },
+      'page',
+    );
+    assert.equal(source.queues().grants.standing(1)?.state, 'approved');
+
     source.close();
 
     // 2. Take a nightly snapshot and write an encrypted off-host backup copy.
@@ -88,6 +95,9 @@ test('F-062-T04: restore drill recovers identities, revoked grants, and checkpoi
 
     // 4. Open restored Store and verify identities, revoked grants/approvals, and checkpoints.
     const restored = new Store(databasePath(targetHome), undefined, { home: targetHome });
+    const queue = restored.queues().grants.standing(1);
+    assert.equal(restored.forecastSettings().get().queues, 1);
+    assert.equal(restored.queues().grants.standingLive(queue), false, 'the restored queue waits for one Save');
     try {
       const identity = restored.db.prepare('SELECT id, base_id, signature FROM registry WHERE id = ?').get('reg-1') as
         { id: string; base_id: string; signature: string } | undefined;
@@ -123,7 +133,8 @@ test('F-062-T04: restore drill recovers identities, revoked grants, and checkpoi
       // 5. Ticking again at or after restore time must not replay any already-delivered work.
       assert.equal(restored.tick(new Date('2026-11-15T09:10:00Z')), 0);
       const count = restored.db.prepare('SELECT COUNT(*) AS n FROM deliveries').get() as { n: number };
-      assert.equal(count.n, 2);
+      // The reminder, the brief and the message of the queue's Save.
+      assert.equal(count.n, 3);
     } finally {
       restored.close();
     }

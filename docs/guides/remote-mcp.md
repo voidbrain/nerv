@@ -110,6 +110,23 @@ nerv modules on grover
 
 Off is stored in config.json: `"off": true` on the server's entry in `tools.mcp`, or `"packs": {"fpv": false}` for a pack. Off differs from `nerv tools remove`, which deletes the server and its grants.
 
+## Listing names without addresses
+
+`nerv tools --names` prints one JSON object with the active MCP server ids, their granted tool names and the configured coding repository names, sorted by name:
+
+```json
+{
+  "servers": [
+    { "id": "coordinator", "tools": ["waiting_on_me", "work_graph"] }
+  ],
+  "codingRepos": ["nerv"]
+}
+```
+
+- No URL, command, argument, token or path is ever printed on stdout or stderr, also when `config.json` is invalid. Coding repositories are named by their configured name, never by path.
+- A server turned off with `nerv modules off` is left out, because NERV cannot use it; nothing configured gives empty lists.
+- It reads `config.json` alone: no server is started or asked, so a grant suspended by a changed tool description still shows.
+
 ## Check it
 
 1. `nerv tools`: the server's tools are listed, each granted one with its effect class and EVA.

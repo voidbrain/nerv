@@ -1,4 +1,5 @@
-import { MAX_WITH_PAGE } from './comms-view.ts';
+import { cutText } from './chat-secrets.ts';
+import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
 import type { AppliedSkill } from './skills.ts';
@@ -366,7 +367,7 @@ export function consultantAsk(
       request: request.slice(0, MAX_WITH_PAGE),
       ...(previousAdvice ? { previousAdvice } : {}),
       ...(tools.length
-        ? { tools: tools.slice(0, 80).map((t) => ({ name: t.name, about: t.about.slice(0, 200) })) }
+        ? { tools: tools.slice(0, MAX_ADVISER_TOOLS).map((t) => ({ name: t.name, about: t.about.slice(0, 200) })) }
         : {}),
       ...(bases.length ? { bases: bases.slice(0, 20) } : {}),
       ...(context.length
@@ -382,13 +383,19 @@ export function consultantAsk(
     route: 'local',
   };
 }
+/** B-598-T02: the request's secret is gone (a restart, or an earlier request that ended): the owner is asked for it. */
+export function secretGoneText(language: 'it' | 'en'): string {
+  return language === 'it'
+    ? 'Per continuare mi serve un dato segreto, come un token o una password, che NERV non ha più: non salva i segreti su disco. Mandamelo di nuovo e continuo.'
+    : 'To go on I need a secret, such as a token or a password, that NERV no longer has: it does not keep secrets on disk. Send it again and I will go on.';
+}
 /** The advice kept: plain text up to 600 characters, or nothing when the consultant had none. */
 export function parseAdvice(text: string): string | undefined {
   const t = text
     .trim()
     .replace(/^["'`]+|["'`]+$/g, '')
     .trim();
-  return !t || /^none\.?$/i.test(t) ? undefined : t.slice(0, 600);
+  return !t || /^none\.?$/i.test(t) ? undefined : cutText(t, 600);
 }
 /**
  * Filters what a consultant may receive according to the Scrolls (F-025-T03):
@@ -424,6 +431,18 @@ export function filterConsultantInput<T extends { name: string }>(
     context,
     tools,
   };
+}
+/** B-621: the tools an adviser hears of: those that share most words with the request first, then in their own order. */
+export function adviserTools<T extends { name: string; about: string }>(request: string, tools: T[]): T[] {
+  if (tools.length <= MAX_ADVISER_TOOLS) return tools;
+  const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+  const asked = words(request.slice(0, 2000));
+  const shared = (t: T) => [...words(`${t.name} ${t.about}`)].filter((w) => asked.has(w)).length;
+  return tools
+    .map((tool, at) => ({ tool, at, score: shared(tool) }))
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, MAX_ADVISER_TOOLS)
+    .map((x) => x.tool);
 }
 /** The generic pilot's reply (F-045 detection): its first line names the request's domain, the rest is the advice. */
 export function parseConsult(text: string): { domain?: string; advice?: string } {
@@ -713,9 +732,9 @@ export function parsePlan(text: string): Plan | undefined {
   const keys = Object.keys(v);
   if (keys.length === 1 && v.newRequest === true) return { newRequest: true };
   if (keys.length === 1 && typeof v.ask === 'string' && v.ask.trim())
-    return { ask: v.ask.trim().slice(0, MAX_REPLY_CHARS) };
+    return { ask: cutText(v.ask.trim(), MAX_REPLY_CHARS) };
   if (keys.length === 1 && typeof v.reply === 'string' && v.reply.trim())
-    return { reply: v.reply.trim().slice(0, MAX_REPLY_CHARS) };
+    return { reply: cutText(v.reply.trim(), MAX_REPLY_CHARS) };
   if (
     keys.length === 1 &&
     typeof v.script === 'string' &&

@@ -4,6 +4,7 @@
  * with each queue's agent. A view forecasts its own steps with this plan, so a step lands on the same date in every
  * view. Plain TypeScript, no I/O.
  */
+import { heldElsewhere, heldSteps, type KeptStep } from './batch-river.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { forecastSettings, measuredSpeed, type ForecastSettings, type Speed } from './forecast.ts';
 import type { WorkGraphNode } from './live-index.ts';
@@ -18,6 +19,13 @@ import {
 import { forecastQueues, runningQueues, type QueueControlState } from './queue-runs.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 
+/** B-612-T04: a queue's latest store batch, as far as the forecast needs it. */
+export interface HeldBatchInput {
+  queue: number;
+  steps: readonly KeptStep[];
+  closing?: { sweep: string } | null;
+}
+
 /** What the forecast is read from: the saved settings, the service's measures, the usage snapshots and the jobs. */
 export interface ForecastSources {
   saved: Partial<ForecastSettings>;
@@ -28,6 +36,8 @@ export interface ForecastSources {
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'billing' | 'started'>[];
   /** F-185-T24: the queues' stored controls (F-164-T93); a stopped queue is one queue fewer. None read: none. */
   controls?: readonly QueueControlState[];
+  /** B-612-T04: each queue's latest store batch (GET /api/live-index/queue-batches), for queues above the number. */
+  batches?: readonly HeldBatchInput[];
 }
 
 /** The settings with each queue's provider and the allowances; the what-if's agent choice and upgrade on top. */
@@ -57,7 +67,26 @@ export function forecastPlan(
   // B-434-T02: the running queues keep their own numbers: their providers are named by number from all the queues set,
   // and the forecast books and labels by queueNumbers.
   const controls = src.controls ?? [];
-  const queues = forecastQueues(settings.queues, controls);
-  const queueNumbers = runningQueues(settings.queues, controls);
-  return { speed, allowances, settings: withAllowance({ ...settings, queues, queueNumbers }, allowances, now) };
+  const savedQueues = settings.queues;
+  const nights = new Set((settings.nights ?? []).map((n) => n.queue));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const above = new Map<number, readonly KeptStep[]>();
+  for (const b of src.batches ?? []) {
+    if (b.queue <= savedQueues || nights.has(b.queue)) continue;
+    if (b.closing && b.closing.sweep !== 'open') continue;
+    if (heldSteps(b.steps, byId) > 0) above.set(b.queue, b.steps);
+  }
+  const held: Record<number, string[]> = {};
+  for (const [step, q] of heldElsewhere(above, savedQueues, controls)) (held[q] ??= []).push(step);
+  const queues = forecastQueues(savedQueues, controls);
+  const queueNumbers = runningQueues(savedQueues, controls);
+  return {
+    speed,
+    allowances,
+    settings: withAllowance(
+      { ...settings, queues, queueNumbers, ...(Object.keys(held).length ? { held } : {}) },
+      allowances,
+      now,
+    ),
+  };
 }

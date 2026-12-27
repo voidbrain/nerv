@@ -5,13 +5,13 @@
 // 390 px. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 test('F-130-T30 join: the bases panel reads the Kaji line from the service', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-bases-web-'));
@@ -19,12 +19,15 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
   const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+  let heard = ago(12);
+  store.setLanguage = async (/** @type {string} */ language) => ({ language });
   store.bases = async () => [
     {
       baseId: 'NERV-01',
       name: 'Alpha',
-      address: '10.0.0.1',
+      address: '192.0.2.1',
       fingerprint: 'abcdef0123456789',
+      version: '1.482',
       status: 'enrolled',
       self: true,
       online: true,
@@ -37,18 +40,19 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
     {
       baseId: 'NERV-02',
       name: 'Beta',
-      address: '10.0.0.2',
+      address: '192.0.2.2',
       fingerprint: '9876543210fedcba',
+      version: '1.401',
       status: 'enrolled',
       self: false,
       online: true,
       main: false,
-      lastSeen: ago(12),
+      lastSeen: heard,
       health: { state: 'degraded', reasons: ['disk nearly full'] },
       channelFresh: false,
       channel: null,
     },
-    { baseId: 'NERV-04', name: 'Old', address: '10.0.0.4', fingerprint: 'ffff0000', status: 'revoked', online: false },
+    { baseId: 'NERV-04', name: 'Old', address: '192.0.2.4', fingerprint: 'ffff0000', status: 'revoked', online: false },
   ];
   const token = 'b'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -67,11 +71,11 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       assert.equal(await evaluate(`${panel}.querySelector('h2').textContent.trim()`), 'Machines · mesh');
       assert.match(
         await evaluate(text('[data-base="NERV-01"]')),
-        /^NERV-01 · Alpha MAIN online this machine · key abcdef012 · local Telegram · local channel ● Midori API · responding · checked /,
+        /^NERV-01 · Alpha MAIN online this machine · version 1\.482 · key abcdef012 · local Telegram · local channel ● Midori API · responding · checked /,
       );
       assert.match(
         await evaluate(text('[data-base="NERV-02"]')),
-        /^NERV-02 · Beta degraded 10\.0\.0\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
+        /^NERV-02 · Beta degraded 192\.0\.2\.2 · version 1\.401 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
       );
       assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
 
@@ -87,8 +91,63 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         'the tab panel has no frame of its own',
       );
 
+      // F-130-T32: the map says every base and link, a new heartbeat sends a packet, and a still page stops the motion.
+      const map = `${panel}.querySelector('bx-topology-map')`;
+      const words = await evaluate(`${map}.textContent.replace(/\\s+/g, ' ')`);
+      for (const said of ['Alpha', 'online · main · here', 'Beta', 'degraded', 'Midori', 'responding'])
+        assert.ok(words.includes(said), `${said} in: ${words}`);
+      assert.match(words, /Beta to Alpha: route/);
+      assert.match(words, /Alpha to Midori: Telegram route, responding/);
+      await evaluate(`{
+        window.sent = 0;
+        new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => (window.sent += n.classList?.contains('bx-tm-packet') ? 1 : 0)))).observe(${map}, { childList: true, subtree: true });
+      }`);
+      heard = ago(1);
+      await until(`window.sent === 1`, 20000);
+      assert.equal(await evaluate(`${map}.getAttribute('data-moving')`), 'true');
+      await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await until(`${map}.getAttribute('data-moving') !== 'true'`, 5000);
+      await evaluate(`[...${map}.querySelectorAll('button')].find((b) => b.textContent.includes('Beta')).click()`);
+      await until(`${panel}.querySelector('[data-base="NERV-02"]').classList.contains('picked')`, 5000);
+
+      const picture = async (/** @type {string} */ name) => {
+        const clip = JSON.parse(
+          await evaluate(
+            `JSON.stringify((({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${panel}.getBoundingClientRect()))`,
+          ),
+        );
+        const { data } = await page('Page.captureScreenshot', { clip, captureBeyondViewport: true });
+        writeFileSync(join(process.env.SHOTS ?? tmpdir(), name), Buffer.from(data, 'base64'));
+      };
+      if (process.env.SHOTS) await picture('bases.png');
       await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(axeRun('nerv-bases-panel')), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(
+        await evaluate(axeRun('nerv-bases-panel', { 'bx-topology-map': 'measured by textContrast below' })),
+        { violations: [], undecided: [] },
+        'axe',
+      );
+      assert.deepEqual(await evaluate(textContrast('bx-topology-map')), [], 'the map can be read');
+
+      // F-163-T02: the version is on the cards in the Eva voice and in Italian too.
+      const pick = (/** @type {number} */ index, /** @type {string} */ value) =>
+        evaluate(
+          `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+        );
+      await pick(1, 'eva');
+      await until(`${panel}.querySelector('h2').textContent.trim() === 'NERV bases · Kaji line'`, 5000);
+      assert.match(await evaluate(text('[data-base="NERV-02"]')), /192\.0\.2\.2 · version 1\.401 · key/i);
+      await pick(0, 'it');
+      await until(`/versione 1\\.482/i.test(${text('[data-base="NERV-01"]')})`, 10000);
+      await evaluate(`${panel}.scrollIntoView()`);
+      if (process.env.SHOTS) await picture('bases-eva-it.png');
+      assert.deepEqual(
+        await evaluate(axeRun('nerv-bases-panel', { 'bx-topology-map': 'measured by textContrast below' })),
+        { violations: [], undecided: [] },
+        'axe under Eva, in Italian',
+      );
+      await pick(1, 'simple');
+      await pick(0, 'en');
+      await until(`${panel}.querySelector('h2').textContent.trim() === 'Machines · mesh'`, 10000);
 
       await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][1].click()`);
       await until(`!!${panel}.querySelector('[data-testid="ba-chronicle"]')`, 5000);
@@ -100,6 +159,27 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
         'no sideways scroll at 390 px',
       );
+      // The map also fits a narrow column (300 px): no base's words leave it.
+      await evaluate(`${panel}.style.cssText = 'display:block;width:300px'`);
+      await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][0].click()`);
+      await until(`!!${map}`, 5000);
+      assert.deepEqual(
+        JSON.parse(
+          await evaluate(
+            `(() => { const m = ${panel}.getBoundingClientRect(); return JSON.stringify([...${map}.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < m.left - 1 || r.right > m.right + 1; }).map((b) => b.textContent.trim())); })()`,
+          ),
+        ),
+        [],
+        'the map fits 300 px',
+      );
+      assert.equal(
+        await evaluate(
+          `(() => { const words = [...${map}.querySelectorAll('.bx-tm-label, .bx-tm-state')].map((w) => w.getBoundingClientRect()); return words.some((a, i) => words.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); })()`,
+        ),
+        false,
+        'at 300 px no words cover others',
+      );
+      if (process.env.SHOTS) await picture('bases-300.png');
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {

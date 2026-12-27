@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-471",
-  "kind": "bug",
-  "title": "A queue you paused shows 'waiting' on its head, not 'paused'",
-  "priority": "P2",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-408",
-  "kind": "bug",
-  "title": "A job that ends with a result settles to the short count of a reply cut earlier in it",
-  "priority": "P3",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

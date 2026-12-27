@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-274-T06",
+  "parent": "F-274",
+  "title": "The owner can fix the number",
+  "goal": "The owner's own number wins over the balance",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: \"automatic\" or a number, set only from a page or phone session; a fixed number is still inside the level's maximum, and the page says so when it is higher",
+    "Usage limits, disk and GitHub still hold single queues; going back to automatic starts from the number now. English and Italian, 1440 and 390 px"
+  ],
+  "dependsOn": [
+    "F-274-T05",
+    "F-273-T11"
+  ],
+  "resources": [
+    "src/queue-store.ts",
+    "src/server.ts",
+    "web/src/queue-form.ts",
+    "test/queue-balance-fixed.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

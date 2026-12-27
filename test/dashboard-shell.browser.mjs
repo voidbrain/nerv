@@ -13,11 +13,11 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { tokenStyle } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const axe = AXE_SOURCE;
 /** B-154: violations and colour contrast axe could not decide, both empty. */
-const AXE = axeRun('nerv-dashboard');
+const AXE = axeRun('nerv-dashboard', SEPHIROT_TEXT);
 const NO_FINDINGS = { violations: [], undecided: [] };
 const DARK_BG = tokenStyle({ theme: 'simple', mode: 'dark', accent: 'orange' })['--bg'];
 const LIGHT_BG = tokenStyle({ theme: 'simple', mode: 'light', accent: 'orange' })['--bg'];
@@ -206,6 +206,20 @@ test(
           true,
           'no horizontal scroll at 320 px',
         );
+        // B-631-T02: the title of Eva's header under the brand, its text inside the header's frame.
+        assert.deepEqual(
+          await evaluate(`(() => {
+            const box = (e) => e.getBoundingClientRect();
+            const text = document.createRange();
+            text.selectNodeContents(document.querySelector('.dash-title'));
+            return {
+              inside: box(text).right <= box(document.querySelector('.dash-head')).right,
+              under: box(document.querySelector('.dash-title')).top >= box(document.querySelector('.dash-brand')).bottom,
+            };
+          })()`),
+          { inside: true, under: true },
+          'the title at 320 px',
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 1440,
@@ -214,11 +228,11 @@ test(
           mobile: false,
         });
 
-        // The simple view and the full dashboard link to each other; the session carries over.
+        // Home and the full dashboard link to each other; the session carries over.
         await evaluate(`document.querySelector('nerv-dashboard nav a[href="/"]').click()`);
-        await until(`!!document.querySelector('nerv-nodo header a[href="/full"]')`);
-        await until(`!document.querySelector('nerv-nodo .connect')`, 15000);
-        await evaluate(`document.querySelector('nerv-nodo a[href="/full"]').click()`);
+        await until(`!!document.querySelector('nerv-home header a[href="/full"]')`);
+        await until(`!!document.querySelector('nerv-home nerv-home-chat')`, 15000);
+        await evaluate(`document.querySelector('nerv-home header a[href="/full"]').click()`);
         await until(`document.querySelectorAll('nerv-dashboard [data-key]').length === 2`, 15000);
         assert.deepEqual(errors, [], 'no page errors');
       });
@@ -300,12 +314,15 @@ test(
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
     let full = true;
+    const busy = () => {
+      throw new RpcFault(-32004, 'Process queue is full.');
+    };
     Object.assign(store, {
       setLanguage: async (language) => ({ language }),
-      modules: async () => {
-        if (full) throw new RpcFault(-32004, 'Process queue is full.');
-        return [];
-      },
+      modules: async () => (full ? busy() : []),
+      // B-546-T01 changed this expectation on purpose: /workshop no longer waits on /api/modules with "Reading the
+      // modules…", so the graph read holds the page in its loading skeleton while the queue is full.
+      liveIndexGraph: async () => (full ? busy() : { state: 'not-set-up', commands: ['nerv setup'] }),
     });
     const token = 'w'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -320,8 +337,10 @@ test(
         const line = `document.querySelector('[data-testid="service-waiting"]')`;
         await until(`${line}?.textContent.includes('NERV is busy: this page waits for its turn')`, 30000);
         assert.equal(await evaluate(`document.body.textContent.includes('Process queue is full')`), false);
+        // B-546-T01 changed this expectation on purpose: the Workshop draws first instead of waiting behind
+        // "Reading the modules…", so its skeleton is the loading state while the queue is full.
         assert.equal(
-          await evaluate(`document.body.textContent.includes('Reading the modules')`),
+          await evaluate(`!!document.querySelector('nerv-live-index-card bx-skeleton')`),
           true,
           'still loading',
         );
@@ -343,7 +362,10 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await until(`${line}?.textContent.includes('NERV è occupato: questa pagina aspetta il suo turno')`);
         full = false;
-        await until(`!${line} && !!document.querySelector('nerv-live-index-card')`, 30000);
+        await until(
+          `!${line} && !!document.querySelector('nerv-live-index-card') && !document.querySelector('nerv-live-index-card bx-skeleton')`,
+          30000,
+        );
         // Leaving the page: a read only the Workshop makes still waits, and the home page, which waits for nothing,
         // does not say it.
         await page('Page.addScriptToEvaluateOnNewDocument', {
@@ -359,7 +381,10 @@ test(
         await page('Page.navigate', { url: origin + '/workshop' });
         await until(`!!${line} && window.refused > 0`, 30000);
         await evaluate(`document.querySelector('a.dash-brand').click()`);
-        await until(`location.pathname === '/' && !!document.querySelector('a.full-link')`, 30000);
+        await until(
+          `location.pathname === '/' && !!document.querySelector('nerv-home header nav a[href="/full"]')`,
+          30000,
+        );
         const before = await evaluate('window.refused');
         await until(`window.refused > ${before}`, 30000);
         assert.equal(await evaluate(`!!${line}`), false, 'the home page does not say what the Workshop waits for');

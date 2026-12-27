@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-273-T10",
+  "parent": "F-273",
+  "title": "Ridiculous: every subscription to 100%, at most 20 dollars of paid API in any 24 hours, and an end by itself",
+  "goal": "The job gets done, and the level cannot be forgotten on",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, with a test clock: it ends after 24 hours or when the job it was set for is done, whichever is first, also after a restart and a sleep. The level before returns only with a valid approval, else Normal",
+    "Before a subscription goes past 90% NERV checks that extra paid use is off there; if it is on or cannot be read, 90% holds and one card asks. How it is read, for each provider, is found first; a provider that cannot tell never goes past 90%",
+    "At most 20 dollars in any 24 hours, over all providers, the 5 included; its own amount, not above 20 whatever apiCredit says. Tested with the level set twice in a row, 5 dollars already spent and 6 queues starting together",
+    "At the end only requests already sent are finished; a paid job stops there, its work saved on its branch (tested with a request under way); sessions over 90% pause at their next step; the message with what was done and spent comes after the last job is counted",
+    "At most 6 queues; no card about limits while it lasts, except the one above; every other question still comes, and extra use or credit is never bought. A session cut off at 100% stays stopped with its note",
+    "The tap in Telegram for the raise, if the owner says yes (F-273-T03)",
+    "The confirmation says that Ridiculous goes above the owner's own daily setting, with both amounts"
+  ],
+  "dependsOn": [
+    "F-273-T08",
+    "F-273-T09",
+    "F-273-T16",
+    "F-273-T17",
+    "F-273-T03"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/queue-supervisor.ts",
+    "src/claude-sdk-runner.ts",
+    "src/config.ts",
+    "test/usage-level-ridiculous.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

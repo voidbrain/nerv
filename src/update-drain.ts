@@ -14,6 +14,7 @@ import {
 } from './eva-jobs.ts';
 import { unfinishedActions } from './ledger-queries.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
 import {
   agentJobsRunning,
   applyService,
@@ -39,6 +40,9 @@ const POLL_MS = 15_000;
 /** F-249-T05: how long an update waits for the actions that run: more than the longest limit of one (3 minutes). */
 const ACTION_WAIT_MS = 5 * 60_000;
 const ACTION_POLL_MS = 2_000;
+/** F-174-T51: how long the question about working agents stands while no coding job may start. */
+const ANSWER_MS = 5 * 60_000;
+const CANCEL_POLL_MS = 1_000;
 
 export interface DrainWait {
   /** The running jobs, by id; the running actions, by tool, when `actions` (F-249-T05). */
@@ -126,20 +130,18 @@ export interface DrainOptions {
   stopped?: () => Promise<boolean>;
   /** The language of a refusal because of an action. */
   language?: 'en' | 'it';
+  /**
+   * F-174-T51: why working agents in terminals keep it from going on, or nothing; asked before the wait and after each part of it.
+   * The question goes away once `signal` ends.
+   */
+  agents?: (signal?: AbortSignal) => Promise<string[]>;
+  /** How long the question after the wait stands: 5 minutes; no coding job starts meanwhile. */
+  answerMs?: number;
 }
 
-export async function drainForUpdate(options: {
-  open: () => DatabaseSync;
-  reason?: DrainReason;
-  /** Called on every poll while jobs run (the step on the Health page must not fall silent). */
-  onWait?: (w: DrainWait) => void;
-  sleep?: (ms: number) => Promise<void>;
-  now?: () => Date;
-  /** F-249-T05: whether the service is seen stopped; none of its actions can run then. */
-  stopped?: () => Promise<boolean>;
-  /** The language of a refusal because of an action. */
-  language?: 'en' | 'it';
-}): Promise<Drained> {
+export async function drainForUpdate(
+  options: DrainOptions & { open: () => DatabaseSync; reason?: DrainReason },
+): Promise<Drained> {
   const now = options.now ?? (() => new Date());
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const reason = options.reason ?? 'update';
@@ -162,6 +164,48 @@ export async function drainForUpdate(options: {
   }
 }
 
+const UNANSWERED = {
+  en: [
+    'Nobody answered within 5 minutes whether working agents may end, so it is a no.',
+    'Run it again when you can answer.',
+  ],
+  it: [
+    'Nessuno ha risposto entro 5 minuti se gli agenti al lavoro possono finire, quindi è un no.',
+    'Ripeti il comando quando puoi rispondere.',
+  ],
+};
+
+/** Asks about the working agents for a limited time, and no longer than this process holds the drain. */
+async function agentsHold(
+  open: () => DatabaseSync,
+  { agents, answerMs = ANSWER_MS, language = 'en' }: Pick<DrainOptions, 'agents' | 'answerMs' | 'language'>,
+): Promise<string[]> {
+  if (!agents) return [];
+  const over = new AbortController();
+  let watch: NodeJS.Timeout | undefined;
+  let limit: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      agents(over.signal),
+      new Promise<string[]>((done) => {
+        limit = setTimeout(() => done(UNANSWERED[language]), answerMs);
+        watch = setInterval(() => {
+          try {
+            // Cancelled: the caller looks again and says so.
+            if (using(open, (db) => activeDrain(db)?.owner !== process.pid)) done([]);
+          } catch {
+            // The database is busy: the next look is in a second.
+          }
+        }, CANCEL_POLL_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(limit);
+    clearInterval(watch);
+    over.abort();
+  }
+}
+
 async function wait(
   open: () => DatabaseSync,
   onWait: ((w: DrainWait) => void) | undefined,
@@ -170,7 +214,7 @@ async function wait(
   release: () => void,
   since: number,
   reason: DrainReason,
-  service: Pick<DrainOptions, 'stopped' | 'language'>,
+  service: Pick<DrainOptions, 'stopped' | 'language' | 'agents' | 'answerMs'>,
 ): Promise<Drained> {
   for (;;) {
     const state = using(open, (db) => ({
@@ -179,6 +223,12 @@ async function wait(
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
+      // Asked while the drain still counts as waiting: a cancel ends it, and actions go on.
+      const held = await agentsHold(open, service);
+      if (held.length) {
+        release();
+        return { ok: false, reasons: held.slice(0, 1), recovery: held.slice(1) };
+      }
       const phase = using(open, (db) => drainUpdating(db, process.pid, now()));
       if (phase === 'updating')
         return reason === 'update' ? actionsEnded(open, onWait, sleep, now, release, service) : { ok: true, release };
@@ -252,8 +302,10 @@ async function actionsEnded(
   sleep: (ms: number) => Promise<void>,
   now: () => Date,
   release: () => void,
-  { stopped, language }: Pick<DrainOptions, 'stopped' | 'language'>,
+  service: Pick<DrainOptions, 'stopped' | 'language' | 'agents' | 'answerMs'>,
 ): Promise<Drained> {
+  const { stopped, language } = service;
+  let waited = false;
   const latest = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
   for (;;) {
     let seen: ReturnType<typeof look>;
@@ -275,7 +327,15 @@ async function actionsEnded(
     }
     if (seen.phase === 'gone') return cancelled('update');
     const { running, unknown } = seen;
-    if (!(running.length || unknown.length) || (await stopped?.()))
+    if (!(running.length || unknown.length) || (await stopped?.())) {
+      if (waited) {
+        // F-174-T51: an agent may have begun meanwhile. The answer can take minutes, so the actions are read again.
+        waited = false;
+        const agents = await agentsHold(open, service);
+        if (!agents.length) continue;
+        release();
+        return { ok: false, reasons: agents.slice(0, 1), recovery: agents.slice(1) };
+      }
       return {
         ok: true,
         release,
@@ -302,12 +362,14 @@ async function actionsEnded(
           }
         },
       };
+    }
     if (unknown.length || now().toISOString() > latest) {
       release();
       return { ok: false, ...held(seen, language) };
     }
     onWait?.({ jobs: running, actions: true, until: latest });
     await sleep(ACTION_POLL_MS);
+    waited = true;
   }
 }
 
@@ -315,6 +377,9 @@ async function actionsEnded(
 export async function drainLive(home: string, reason: DrainReason, options: DrainOptions = {}): Promise<Drained> {
   const path = databasePath(home);
   if (!existsSync(path)) return { ok: true, release: () => {} };
+  // An update asked before it planned.
+  const first = reason === 'update' ? [] : ((await options.agents?.()) ?? []);
+  if (first.length) return { ok: false, reasons: first.slice(0, 1), recovery: first.slice(1) };
   return drainForUpdate({ open: () => liveDatabase(path, false), reason, ...options });
 }
 
@@ -353,13 +418,24 @@ export async function lifecycleDrained<T>(
   }
 }
 
-/** `nodes lifecycle-apply`: drained for a stop or uninstall; a plan already applied returns its receipt at once. */
+/**
+ * `nodes lifecycle-apply`: drained for a stop or uninstall; a plan already applied returns its receipt at once. Only the
+ * owner comes this way, so both end the terminals too (F-174-T72); the updater applies its own stop and leaves them.
+ */
 export async function applyDrained(
   host: ServiceHost,
   plan: ServicePlan,
   confirm: string,
   options: DrainOptions = {},
+  ends: TerminalEnds = terminalEnds(host.context.home),
 ): Promise<ServiceReceipt> {
   if (serviceReceipt(host, plan.digest).state !== 'absent') return applyService(host, plan, confirm);
-  return lifecycleDrained(host.context.home, plan.action, () => applyService(host, plan, confirm), options);
+  const { action } = plan;
+  if (action !== 'stop' && action !== 'uninstall') return applyService(host, plan, confirm);
+  const work = async () => {
+    const receipt = await applyService(host, plan, confirm, undefined, undefined, () => ends.before());
+    if (receipt.state === 'completed') await ends.after(action === 'uninstall');
+    return receipt;
+  };
+  return lifecycleDrained(host.context.home, action, work, options);
 }

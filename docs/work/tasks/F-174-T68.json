@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-174-T68",
+  "parent": "F-174",
+  "title": "At its start the base deletes the terminal layouts of devices that are no longer paired",
+  "goal": "At its start the base deletes the terminal layouts of devices that are no longer paired",
+  "status": "closed",
+  "acceptance": [
+    "Coordinator 2026-12-24, from the review of F-174-T13: a device that lapses after 90 days without use, or ends with a new admin token, leaves its saved layout behind (terminal_layouts); a layout holds folder names and the path of an open file. Revoking a device already deletes it",
+    "At start the base deletes every layout whose device is neither `dashboard` nor in the list of paired devices; one of a device still paired stays",
+    "A test that fails without it: one lapsed device, one paired, the dashboard",
+    "2026-12-27, built, the test committed first (test/terminals.test.ts, through the real processes): the server sends the list of paired devices once at its start; the listener of the phone apps, which has no such list, deletes nothing. A new admin token set while the base runs clears the layouts at its next start. The step was `planned`, so the claims registry refused it for that reason alone (F-174-T13 is closed on main since #2842).",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/terminals.test.ts passes: the lapsed device's layout goes, those of the paired one and the dashboard stay, through the real processes."
+  ],
+  "dependsOn": [
+    "F-174-T13"
+  ],
+  "resources": [
+    "src/terminal-layout.ts",
+    "src/device-book.ts",
+    "src/server.ts",
+    "src/nervous-process.ts",
+    "src/runtime.ts",
+    "test/terminals.test.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2631,
+      "note": "recorded"
+    },
+    {
+      "pr": 2848,
+      "note": "recorded"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

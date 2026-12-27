@@ -1,8 +1,8 @@
-import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
-import { redactDiff, redactOutput } from './coding-job-output.ts';
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv, SUBMODULES_TOO } from './coding-job.ts';
+import { redactDiff, redactFile, redactOutput } from './coding-job-output.ts';
+import { execFileSync } from 'node:child_process';
+import { ghCall } from './gh-call.ts';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -29,7 +29,7 @@ export interface CodingJobView {
   /** F-090-T12: what the job view's Open PR card (coding.push_pr) needs. */
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the Open PR card approves this one. */
+  /** F-191-T19: the commit the diff describes; the PR cards approve this one. */
   head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
@@ -98,11 +98,9 @@ export const defaultGh: GhRunner = (args, cwd) =>
   });
 
 /** B-436-T02: `defaultGh` as an asynchronous child process (same limit and environment), for a caller on a timer. */
-export async function defaultGhAsync(args: string[], cwd: string): Promise<string> {
+export async function defaultGhAsync(args: string[], cwd: string, timeout = 30_000): Promise<string> {
   const env = repositoryGitEnv(cwd, gitCommandEnv());
-  const run = promisify(execFile)('gh', args, { cwd, encoding: 'utf8', timeout: 30_000, env });
-  run.child.stdin?.end();
-  return (await run).stdout;
+  return ghCall(args, { cwd, env, timeout });
 }
 
 /** B-390: git about the job never follows the Git folders the job could rewrite (`jobWorktreeGitEnv`). */
@@ -144,15 +142,18 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   // commit, so the card's diff and the head it approves are the same commit.
   const head = gitOut(worktreePath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).trim();
   const range = `${baseBranch}...${head}`;
-  const { text: diff, hidden } = redactDiff(
-    cut(gitOut(worktreePath, ['diff', '--no-color', '--no-ext-diff', range]), MAX_DIFF, 'diff'),
+  // Every hidden value counts, also one past the cut: the page shows each file's own texts (F-216-T04).
+  const { text, hidden } = redactDiff(
+    gitOut(worktreePath, ['diff', ...SUBMODULES_TOO, '--no-color', '--no-ext-diff', '--no-textconv', range]),
   );
-  const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
+  const changedFiles = lines(gitOut(worktreePath, ['diff', ...SUBMODULES_TOO, '--name-only', range]));
   const docs = changedFiles
     .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
+    // A submodule can have a document's name.
+    .filter((p) => statSync(join(worktreePath, p)).isFile())
     .map((p) => ({
       path: redactOutput(p),
-      html: renderMarkdown(redactOutput(cut(readFileSync(join(worktreePath, p), 'utf8'), MAX_DOC, 'document'))),
+      html: renderMarkdown(cut(redactFile(readFileSync(join(worktreePath, p), 'utf8')).text, MAX_DOC, 'document')),
     }));
   const files = lines(gitOut(worktreePath, ['ls-files', '--cached', '--others', '--exclude-standard']));
   return {
@@ -171,11 +172,11 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
       ...(pr?.reviews ?? []).map((r) => ({
         author: r.author?.login ?? '',
         state: r.state ?? '',
-        body: redactOutput(r.body ?? ''),
+        body: redactFile(r.body ?? '').text,
       })),
-      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactOutput(c.body ?? '') })),
+      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactFile(c.body ?? '').text })),
     ],
-    diff,
+    diff: cut(text, MAX_DIFF, 'diff'),
     hidden,
     changedFiles: changedFiles.map(redactOutput),
     docs,

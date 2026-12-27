@@ -1,5 +1,5 @@
 // @ts-check
-// F-163-T01: the base switcher in the header of the simple page and the full dashboard, end to end in Chrome (run
+// F-163-T01: the base switcher in the header of Home and the full dashboard, end to end in Chrome (run
 // `npm run build` first). Three invented bases, this one up: the menu lists them all, only the one that is on can be
 // chosen, nothing switches until the choice, and the choice opens that base's own address with no credential.
 import { test } from 'node:test';
@@ -10,10 +10,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { DEFAULT_THEME, palette } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const port = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+const rgb = (/** @type {string} */ hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const BUTTON = `document.querySelector('[data-testid="base-switcher"]')`;
 const ITEMS = `[...document.querySelectorAll('nerv-base-switcher [role="menuitem"]')]`;
 
@@ -35,9 +37,10 @@ test(
     const otherOrigin = `http://127.0.0.1:${port(other)}`;
     const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
     const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
+    let betaOn = true;
     store.bases = async () => [
-      base('NERV-01', 'Alpha', { self: true }),
-      base('NERV-02', 'Beta', { dashboard: otherOrigin }),
+      base('NERV-01', 'Alpha', { self: true, version: '1.482' }),
+      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin, version: '1.401' }),
       base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
     ];
     const token = 's'.repeat(32);
@@ -63,11 +66,21 @@ test(
               `${ITEMS}.map((i) => [i.textContent.trim(), i.getAttribute('aria-disabled') === 'true' || !!i.disabled])`,
             ),
             [
-              ['NERV-01 · Alpha (this base)', true],
-              ['NERV-02 · Beta', false],
+              ['NERV-01 · Alpha · v1.482 (this base)', true],
+              ['NERV-02 · Beta · v1.401', false],
               ['NERV-03 · Gamma (off)', true],
             ],
             path,
+          );
+          // Each base in its own colour, as this page's theme draws it: orange, ochre and green by their ids.
+          assert.deepEqual(
+            await evaluate(
+              `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
+            ),
+            ['orange', 'ochre', 'green'].map((accent) =>
+              rgb(palette({ ...DEFAULT_THEME, mode: 'dark', accent: /** @type {any} */ (accent) }).accent),
+            ),
+            `the colours on ${path}`,
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
@@ -75,6 +88,30 @@ test(
             { violations: [], undecided: [] },
             `axe on ${path}`,
           );
+          // F-178-T21: with every other base off nothing can be chosen; the menu itself takes the focus, and Escape
+          // closes it and gives the focus back to the button, which says whether the menu is open.
+          const escape = async () => {
+            for (const type of ['keyDown', 'keyUp'])
+              await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+            await until(`${ITEMS}.length === 0`, 5000);
+          };
+          const enabled = `${ITEMS}.filter((i) => i.getAttribute('aria-disabled') !== 'true').length`;
+          betaOn = false;
+          await escape();
+          await evaluate(`${BUTTON}.focus(), ${BUTTON}.click()`);
+          await until(`${ITEMS}.length === 3 && ${enabled} === 0`, 10000); // the list is read again on opening
+          await escape();
+          await evaluate(`${BUTTON}.click()`);
+          await until(`document.activeElement === document.querySelector('nerv-base-switcher [role="menu"]')`, 5000);
+          assert.equal(await evaluate(enabled), 0, path);
+          await until(`${BUTTON}.getAttribute('aria-expanded') === 'true'`, 5000);
+          await escape();
+          await until(`document.activeElement === ${BUTTON}`, 5000);
+          await until(`${BUTTON}.getAttribute('aria-expanded') === 'false'`, 5000);
+          assert.equal(await evaluate(`${BUTTON}.getAttribute('aria-haspopup')`), 'menu', path);
+          betaOn = true;
+          await evaluate(`${BUTTON}.click()`);
+          await until(`${ITEMS}.length === 3 && ${enabled} === 1`, 10000);
           assert.equal(await evaluate('location.origin'), origin);
           assert.deepEqual(seen, [], 'nothing reached the other base before the choice');
         }

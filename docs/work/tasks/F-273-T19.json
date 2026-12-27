@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-273-T19",
+  "parent": "F-273",
+  "title": "Misato goes first on the local model",
+  "goal": "The owner gets an answer from Misato also while local queue jobs run",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"local models can do just one thing at time, correct? / what when i set local both to misato and queues agents?\", then \"ok\" to the rule \"Misato goes first on the local model\". It holds at every level and without the levels",
+    "Today (read in the code, not tried): coding jobs hold the slots of a local model (F-090-T14). With one job on the same model Misato shares it and gets slow; with two she is told that the model is busy and does not answer; two different large models do not fit in 36 GB and are swapped in and out",
+    "The owner's request to Misato takes the next free turn of the model: a local job sends no new request to it while one waits or is being answered. An answer that is being written is finished, never cut off, and no job is stopped or loses work; it goes on by itself afterwards",
+    "The job, its queue's card and the River say why it waits, in the owner's words: \"waits: Misato is using the local model\". A wait for this is no failure and uses up none of the job's limits; long waits are said once",
+    "At most one local queue job runs beside Misato on this memory. A different large local model for a queue is refused or held, with the reason, while Misato's would have to leave memory for it; nothing the owner loaded is unloaded for a job",
+    "The time she then waits is measured on the owner's Mac with one local job running, before and after; the owner agrees to that run first, because it uses their local model",
+    "Failing tests first with stand-in models: one job, two jobs, a second model, an answer in the middle, NERV restarted while a job waits. Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/brain-process.ts",
+    "src/model.ts",
+    "src/lanes.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2646,
+      "train": 2655,
+      "commit": "aa327969e143b9abf785a9aae4186fd1dd9ecc55"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2646,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -51,7 +51,12 @@ test('F-163-T01: own base up: no offer; own base off: says which known base is u
 
   const off = make({ [OTHER]: { ok: true, base: 'NERV-02' } });
   const offer = await off.sw.offer();
-  assert.deepEqual(offer, { off: 'NERV-01', up: [{ baseId: 'NERV-02', name: 'Tabgha', origin: OTHER }] });
+  // F-163-T07 (deliberate change): each base with its colour.
+  assert.deepEqual(offer, {
+    off: 'NERV-01',
+    offAccent: 'orange',
+    up: [{ baseId: 'NERV-02', name: 'Tabgha', accent: 'ochre', origin: OTHER }],
+  });
   assert.deepEqual(off.navigated, [], 'an offer never switches by itself');
   const ask = off.asked.find((a) => new URL(a.url, HOME).origin === OTHER)!;
   assert.equal(ask.init?.credentials, 'omit', 'no credentials go to another base');

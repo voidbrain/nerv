@@ -14,7 +14,7 @@ import {
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { join, posix, sep } from 'node:path';
 import { architectureProblems, architectureTouched, couplingsTouched, describe, plan } from './impact-map.mjs';
 
 const github = process.argv.includes('--github');
@@ -759,6 +759,122 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
     warn(
       'The verification planner is on, but no workflow runs it, so every PR still runs every test: add its step to CI (docs/agents/verification.md, "The records level").',
     );
+}
+
+// 4g. F-167-T02: a README.md that went out of date. A commit that only adds or updates the line
+// `<!-- README checked YYYY-MM-DD: nothing to change -->` starts its age again (docs/agents/session-start.md).
+const readmeFile = new URL('README.md', records);
+if (existsSync(readmeFile)) {
+  const root = fileURLToPath(here);
+  const ref = records === here ? 'HEAD' : tip;
+  const json = (path) => {
+    try {
+      return JSON.parse(readFileSync(new URL(path, records), 'utf8'));
+    } catch {
+      return {}; // missing, or named by the tool that owns it
+    }
+  };
+  const list = (values) => {
+    const all = [...new Set(values)];
+    return all.slice(0, 10).join(', ') + (all.length > 10 ? ` and ${all.length - 10} more` : '');
+  };
+  // the text outside comments; one that never closes runs to the end
+  const readme = readFileSync(readmeFile, 'utf8');
+  const shown = [];
+  for (let at = 0; at < readme.length;) {
+    const open = readme.indexOf('<!--', at);
+    shown.push(readme.slice(at, open < 0 ? readme.length : open));
+    const close = open < 0 ? -1 : readme.indexOf('-->', open + 4);
+    at = close < 0 ? readme.length : close + 3;
+  }
+  const prose = shown.join('').replace(/^ {0,3}(`{3,}|~{3,})[\s\S]*?^ {0,3}\1.*$/gm, '');
+
+  // versions: only a number written right after this package's name, "Version" at the start of a
+  // paragraph, heading or list item, or project-harness
+  const text = prose.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '');
+  const versions = (before) =>
+    [
+      ...text.matchAll(
+        new RegExp(
+          `${before}v?(\\d+\\.\\d+\\.\\d+)(?![\\w.]*\\d|\\s*\\+|\\s+(?:of|or (?:newer|later|above))\\b)`,
+          'gim',
+        ),
+      ),
+    ].map((m) => m[1]);
+  const { name, version } = json('package.json');
+  const own = String(version ?? '').match(/^\d+\.\d+\.\d+/)?.[0];
+  if (own && own !== '0.0.0') {
+    const escaped = String(name ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const listed = versions('(?:(?<![^\\n]\\n)^|^[ \\t]*[>#-]+[ \\t]+)(?:current |latest )?version:?[ \\t]+'); // may be a list of releases
+    const named = escaped ? versions(`(?<![\\w@/.-])${escaped}(?:@|[ \\t]+(?:version[ \\t]+)?)`) : [];
+    const old = [...(listed.includes(own) ? [] : listed), ...named.filter((v) => v !== own)];
+    if (old.length)
+      warn(`README.md names version ${list(old)} of this project; package.json says ${version}: correct the README.`);
+  }
+  const harnessVersion = json('.harness.json').version;
+  const old = versions(
+    '(?<!\\b(?:since|from|until|before|after)\\s+)(?<![\\w/.-])project[- ]harness[ \\t,:(]+(?:(?:version|release|template)[ \\t]+)?',
+  ).filter((v) => v !== harnessVersion);
+  if (harnessVersion && old.length)
+    warn(
+      `README.md names project-harness ${list(old)}; .harness.json says ${harnessVersion}: correct the README, or link to .harness.json instead of naming a number.`,
+    );
+
+  // relative links: the target is a file or folder that git has
+  const links = prose.replace(/(?<!`)(`+)(?!`)(?:(?!\n\s*\n)[\s\S])*?(?<!`)\1(?!`)/g, '');
+  const files = (
+    records === here ? git('-C', root, 'ls-files', '-z') : git('-C', root, 'ls-tree', '-r', '-z', '--name-only', tip)
+  )?.split('\0');
+  const targets = [
+    ...links.matchAll(/\]\(\s*(?:<([^>\n]+)>|([^\s)]+))/g),
+    ...links.matchAll(/^ {0,3}\[[^\]]+\]:\s*(?:<([^>\n]+)>|(\S+))/gm),
+    ...links.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)="([^"]+)"/gi),
+  ]
+    .map((m) => m[1] ?? m[2])
+    .filter((l) => !/^([a-z][a-z\d+.-]*:|[/#?])/i.test(l))
+    .map((l) => {
+      const path = l.replace(/[?#].*$/, '');
+      try {
+        return posix.normalize(decodeURIComponent(path)).replace(/\/$/, '');
+      } catch {
+        return posix.normalize(path).replace(/\/$/, '');
+      }
+    })
+    .filter((l) => l !== '.' && l !== '..' && !l.startsWith('../')); // ../../issues is a GitHub page
+  const missing = files ? targets.filter((l) => !files.some((f) => f === l || f.startsWith(`${l}/`))) : [];
+  const local = missing.filter((l) => existsSync(join(root, l)));
+  const dead = missing.filter((l) => !local.includes(l));
+  if (dead.length) warn(`README.md links to files that do not exist (${list(dead)}): correct or remove the links.`);
+  if (local.length)
+    warn(
+      `README.md links to files that are not on ${branch} (${list(local)}): only this checkout has them (generated or not committed); link what readers can open.`,
+    );
+
+  // age: feature steps closed in the tree now and not yet when the README last changed
+  const [changedAt, time] = git('-C', root, 'log', '-1', '--format=%H %ct', ref, '--', 'README.md')?.split(' ') ?? [];
+  const now = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
+  const age = Math.floor((now - Number(time) * 1000) / 86_400_000);
+  if (stamp.workItems && age > 14) {
+    const closed = (at) =>
+      git(
+        '-C',
+        root,
+        'grep',
+        '-lE',
+        '"status": *"closed"',
+        at,
+        '--',
+        `${stamp.workItems.tasks ?? 'docs/work/tasks'}/F-*.json`,
+      )
+        ?.split('\n')
+        .map((l) => l.slice(at.length + 1)) ?? [];
+    const before = new Set(closed(changedAt));
+    const since = closed(ref).filter((f) => !before.has(f)).length;
+    if (since >= 10)
+      warn(
+        `README.md is unchanged for ${age} days while ${since} feature steps closed: compare it with what the project does now and correct it; when nothing changes, add or update its line <!-- README checked YYYY-MM-DD: nothing to change -->.`,
+      );
+  }
 }
 
 // 4e. F-146-T01: workflows that run on the default branch after a merge or on a schedule (mainWorkflows in

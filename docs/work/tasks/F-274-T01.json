@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-274-T01",
+  "parent": "F-274",
+  "title": "Decision page: the balancing rule, tried on past readings",
+  "goal": "The rule and its numbers come from past days, not from a guess",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/queue-balancing.md: NERV picks how many queues really run, up to the level's maximum (F-273) and never more. One fewer if a subscription would run out before its reset at the current speed, one more if much would be left unused; one queue up or down at a time, at most every 30 minutes, never stopping a running job",
+    "What \"much left unused\" is, and how the five-hour and the weekly window are weighed when they disagree, proposed from a replay of stored readings and landed jobs of past days (read from a copy, never the live database); the replay shows the number does not go up and down all day",
+    "What else holds the number down: free disk, memory, GitHub's load (F-260) and too little work that does not overlap. The coordinator's own agents use the same subscription and count too",
+    "Consent: the balance only chooses among queues the owner saved and agents he allowed, inside the approval of F-273-T01. It adds no queue, allows no agent and spends no money the level does not. If the page needs more than that, it goes back to a security review"
+  ],
+  "dependsOn": [
+    "F-273-T03"
+  ],
+  "resources": [
+    "docs/decisions/queue-balancing.md",
+    "docs/decisions/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-624-T01",
+  "parent": "B-624",
+  "title": "Read every file of an open PR that GitHub's list cuts",
+  "goal": "Read every file of an open PR that GitHub's list cuts",
+  "status": "closed",
+  "acceptance": [
+    "NERV reads the whole file list of such a PR, page by page; only a step whose own file is in it waits. A list that cannot be read whole in time still holds, as before",
+    "2026-12-27, implemented, the failing test first (test/shipped-work.test.ts): ShippedReader reads the files of an open PR whose list GitHub cut page by page, in at most half its deadline; a failed, late or short answer leaves the cut list, which holds as before. Tried on the real #2784 (321 files, 3.5 s): the three steps the queues named are held by nothing. The live queues use it after NERV's next update",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/shipped-work.test.ts passes: the list is read page by page, and one that cannot be read whole still holds."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2833
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

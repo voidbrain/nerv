@@ -53,8 +53,10 @@ describe('F-185-T20 the queue MCP server in the job configuration', () => {
   });
 
   it('a job with no queue gets no MCP server', () => {
-    for (const kind of ['claude', 'codex'] as const)
-      assert.ok(!buildAgentCommand(kind, { prompt: 'p', worktree: '/w' }).args.some((a) => /mcp/i.test(a)));
+    const mcp = (kind: 'claude' | 'codex') =>
+      buildAgentCommand(kind, { prompt: 'p', worktree: '/w' }).args.filter((a) => /mcp/i.test(a));
+    // B-614: strict with none named: neither the owner's own nor one from a file in the worktree.
+    assert.deepEqual([mcp('claude'), mcp('codex')], [['--strict-mcp-config'], []]);
   });
 
   it('CodingJobs hands a queue job its queue number, and an owner job none', async () => {

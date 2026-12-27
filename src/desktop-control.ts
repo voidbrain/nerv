@@ -22,7 +22,7 @@ export interface DesktopWindowSnapshot {
 }
 
 export interface DesktopAccessibilityDriver {
-  checkAccessibilityPermission(): boolean;
+  checkAccessibilityPermission(): boolean | Promise<boolean>;
   /** How the owner grants the permission for this driver (which app, which settings pane). */
   accessibilityGrantHint?(): string;
   getWindow(appName: string, windowTitle?: string): Promise<DesktopWindowSnapshot>;
@@ -98,7 +98,7 @@ export async function clickDesktopControl(
   driver: DesktopAccessibilityDriver,
   request: ClickDesktopControlRequest,
 ): Promise<ClickDesktopControlResult> {
-  if (!driver.checkAccessibilityPermission()) {
+  if (!(await driver.checkAccessibilityPermission())) {
     const hint =
       driver.accessibilityGrantHint?.() ?? 'Enable it in System Settings > Privacy & Security > Accessibility.';
     throw new Error(`Accessibility permission is not granted. ${hint}`);

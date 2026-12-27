@@ -8,6 +8,7 @@ test('B-270-T01: nerv update parses --check and --release-stop FENCE', () => {
   assert.deepEqual(updateArgs([]), { check: false });
   assert.deepEqual(updateArgs(['--check']), { check: true });
   assert.deepEqual(updateArgs(['--release-stop', '299']), { check: false, releaseStop: 299 });
+  assert.deepEqual(updateArgs(['--confirm-running', '299']), { check: false, confirmRunning: 299 });
 });
 
 test('B-270-T01: nerv update refuses a missing, malformed or combined --release-stop before touching anything', async () => {
@@ -23,10 +24,15 @@ test('B-270-T01: nerv update refuses a missing, malformed or combined --release-
     ['--check', '--release-stop', '12'],
     ['--release-stop', '12', '13'],
     ['--force'],
+    ['--confirm-running'],
+    ['--confirm-running', '0'],
+    ['--confirm-running', '1e3'],
+    ['--confirm-running', '12', '--check'],
+    ['--confirm-running', '12', '--release-stop', '12'],
   ]) {
     assert.throws(
       () => updateArgs(args),
-      /^Error: Usage: nerv update \[--check \| --release-stop FENCE \| --background \| --cancel-drain\]$/,
+      /^Error: Usage: nerv update \[--check \| --release-stop FENCE \| --confirm-running FENCE \| --background \| --cancel-drain\]$/,
       args.join(' '),
     );
     await assert.rejects(updateCommand(args, '/nonexistent/neutral-home'), /Usage: nerv update/, args.join(' '));

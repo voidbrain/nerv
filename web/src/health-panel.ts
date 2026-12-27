@@ -1,15 +1,20 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { BxButton, BxDialog, BxDisclosure } from '@voidbrain/bricks/components';
 import {
+  baseUpdateQuestion,
   degradedBanner,
+  detailSections,
   diagnostics,
   doctorChatLine,
   doctorRunView,
   healthRows,
   lastAttempt,
   updaterView,
+  type BaseUpdateQuestion,
   type DoctorRun,
 } from '../../src/health-view.ts';
 import { healthGlance, onlyTheUpdate } from '../../src/dashboard-view.ts';
+import { BaseSwitch } from './base-switch.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -19,13 +24,13 @@ const RESTART_WAIT_MS = 16 * 60_000;
 
 /**
  * F-130-T02: the Health section on /full, moved from the old dashboard: Run doctor with its result and chat line, the
- * Health rows (GET /api/doctor, /api/update), the degraded banner, the diagnostics (GET /api/health/metrics), Update now
- * (POST /api/update/apply) with the updater's status (GET /api/update/status, POST …/dismiss) and the last automatic
+ * Health rows (GET /api/doctor, /api/update), the degraded banner, the diagnostics (GET /api/health/metrics), Update this
+ * base (F-163-T03: asked first, then POST /api/update/apply) with the updater's status (GET /api/update/status, POST …/dismiss) and the last automatic
  * attempt (GET /api/update/policy). The words and states come from src/health-view.ts, shared with its tests.
  */
 @Component({
   selector: 'nerv-health-panel',
-  imports: [Panel],
+  imports: [BxButton, BxDialog, BxDisclosure, Panel],
   template: `
     <nerv-panel [heading]="t().hlTitle" headingId="dash-health" id="health">
       <button panel-meta type="button" class="open" data-testid="hl-run-doctor" [disabled]="running()" (click)="runDoctor()">
@@ -62,6 +67,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
                 <li>{{ r }}</li>
               }
             </ul>
+            <p class="meta" data-testid="hl-degraded-hint">{{ b.hint }}</p>
           </div>
         }
         <dl class="rows" data-testid="hl-rows">
@@ -70,9 +76,12 @@ const RESTART_WAIT_MS = 16 * 60_000;
               <dt>{{ r.label }}</dt>
               <dd>
                 <span [class]="r.tone">{{ mark(r.tone) }} {{ r.text }}</span>
-                @if (r.key === 'update' && updateAvailable()) {
-                  <button type="button" class="open" data-testid="hl-apply" [disabled]="applying()" (click)="apply()">
-                    {{ applying() ? t().hlUpdating : t().hlUpdateNow }}
+                @if (r.hint) {
+                  <span class="hint">{{ r.hint }}</span>
+                }
+                @if (r.key === 'update' && question(); as q) {
+                  <button type="button" class="open" data-testid="hl-apply" [disabled]="applying()" (click)="asked.set(q)">
+                    {{ applying() ? t().hlUpdating : t().hlUpdateBase }}
                   </button>
                 }
               </dd>
@@ -126,13 +135,33 @@ const RESTART_WAIT_MS = 16 * 60_000;
         @if (attempt(); as a) {
           <p [class]="a.tone" data-testid="hl-last-attempt">{{ a.text }}</p>
         }
+        <bx-disclosure class="details" data-testid="hl-details" [summary]="t().hlAllDetails">
+          @for (s of details(); track s.id) {
+            <section class="detail" [attr.data-detail]="s.id">
+              <h3>{{ s.title }}</h3>
+              <pre>{{ s.text }}</pre>
+            </section>
+          }
+        </bx-disclosure>
       }
     </nerv-panel>
+    <bx-dialog [dismissible]="true" [open]="!!asked()" [heading]="asked()?.heading ?? ''" (closed)="asked.set(null)">
+      <p>{{ asked()?.text }}</p>
+      <div class="actions" bx-dialog-actions>
+        <bx-button data-testid="hl-update-cancel" (pressed)="asked.set(null)">{{ t().hlUpdateCancel }}</bx-button>
+        <bx-button variant="primary" data-testid="hl-update-yes" (pressed)="confirm()">{{ asked()?.yes }}</bx-button>
+      </div>
+    </bx-dialog>
   `,
   styles: `
     :host {
       display: block;
       font-size: 0.85rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--bx-space-2);
     }
     .ok {
       color: var(--ok);
@@ -209,6 +238,10 @@ const RESTART_WAIT_MS = 16 * 60_000;
       justify-content: flex-end;
       flex-wrap: wrap;
     }
+    .hint {
+      flex-basis: 100%;
+      color: var(--muted);
+    }
     .diag {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -248,11 +281,29 @@ const RESTART_WAIT_MS = 16 * 60_000;
       margin: 0;
       overflow-wrap: anywhere;
     }
+    .details {
+      display: block;
+      margin-top: 8px;
+    }
+    .detail h3 {
+      font-size: 11px;
+      margin: 6px 0 2px;
+    }
+    .detail pre {
+      margin: 0;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class HealthPanel {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
+  private readonly bases = inject(BaseSwitch);
   protected readonly t = this.language.t;
 
   protected readonly doctor = signal<unknown>(null);
@@ -267,6 +318,7 @@ export class HealthPanel {
   private readonly lang = computed(() => this.language.lang());
   protected readonly rows = computed(() => healthRows(this.doctor(), this.update(), this.lang()));
   protected readonly banner = computed(() => degradedBanner(this.doctor(), this.lang()));
+  protected readonly details = computed(() => detailSections(this.doctor(), this.lang()));
   protected readonly diag = computed(() => diagnostics(this.metrics(), this.lang()));
   protected readonly updater = computed(() => updaterView(this.updaterStatus(), this.lang()));
   protected readonly attempt = computed(() => lastAttempt(this.policy(), this.lang()));
@@ -278,10 +330,14 @@ export class HealthPanel {
     const r = this.run();
     return r ? doctorChatLine(r, this.lang()) : '';
   });
-  protected readonly updateAvailable = computed(() => {
-    const u = (this.update() ?? (this.doctor() as { update?: unknown } | null)?.update) as { status?: unknown } | null;
-    return u?.status === 'update-available';
+  /** F-163-T03: what is asked before this base, the one that serves the page, is updated; null: nothing to update to. */
+  protected readonly question = computed(() => {
+    const update = this.update() ?? (this.doctor() as { update?: unknown } | null)?.update;
+    const base = this.bases.listed().find((b) => b.state === 'here')?.baseId;
+    return baseUpdateQuestion(update, base, this.lang());
   });
+  /** The question on screen, kept as it was asked: a later read never changes what the owner confirms. */
+  protected readonly asked = signal<BaseUpdateQuestion | null>(null);
 
   constructor() {
     void this.load();
@@ -329,15 +385,20 @@ export class HealthPanel {
     }
   }
 
-  protected async apply(): Promise<void> {
+  protected confirm(): void {
+    const asked = this.asked();
+    this.asked.set(null);
+    if (asked) void this.apply(asked.request);
+  }
+
+  private async apply(request: BaseUpdateQuestion['request']): Promise<void> {
     if (this.applying()) return;
     this.applying.set(true);
-    const channel = (this.update() as { channel?: string } | null)?.channel ?? 'main';
     let revision: string | null = null;
     try {
       const result = (await this.session.request('update/apply', {
         method: 'POST',
-        body: JSON.stringify({ channel }),
+        body: JSON.stringify(request),
       })) as { outcome?: string; revision?: string | null; reasons?: string[]; recovery?: string[] };
       if (result.outcome === 'started') revision = result.revision ?? null;
       else

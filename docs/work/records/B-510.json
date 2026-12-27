@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-510",
-  "kind": "bug",
-  "title": "The train panel says 'Merge merge expected': the label and the value both say merge",
-  "priority": "P3",
-  "opened": "2026-12-21",
-  "reviewed": "2026-12-21"
-}

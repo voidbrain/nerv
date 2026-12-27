@@ -1,0 +1,1 @@
+For F-268-T08: Go on anyway can run past 100% of the window. If extra use is switched on in the owner's account with the provider, he then pays for it. The button's confirmation says so. Found in the security review of the usage levels (F-273-T02).

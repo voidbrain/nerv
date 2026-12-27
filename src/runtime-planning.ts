@@ -1,3 +1,4 @@
+import { GATE_UNKNOWN, spearedReply, stoppedReply, type ChatStop, type LoopOptions } from './chat-options.ts';
 import type { ResumeAsked } from './store-sorties.ts';
 import { ownerLanguage, readConfig, readScrolls } from './config.ts';
 import { toolDocs } from './executors.ts';
@@ -10,6 +11,7 @@ import {
   MAX_REPLY_CHARS,
   MAX_STEPS,
   doneReply,
+  adviserTools,
   filterConsultantInput,
   formatFleetChatReply,
   matchExistingReminders,
@@ -18,6 +20,7 @@ import {
   parseAdvice,
   readResultReply,
   requestLanguage,
+  secretGoneText,
   unknownReply,
   waitingReply,
   validateFleetChatReply,
@@ -49,7 +52,19 @@ import {
   printerControlWords,
   printerName,
 } from './printer-control.ts';
+import {
+  askedStart,
+  judgeRefused,
+  readyPlate,
+  startChoice,
+  startQuestion,
+  startReply,
+  startNews,
+  startedReply,
+  type StartNews,
+} from './print-question.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
+import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretParts } from './chat-secrets.ts';
 import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -67,7 +82,6 @@ import {
 import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
 import type { ChatNoteKind } from './runtime-chat.ts';
 import type { Reminder } from './store.ts';
-import type { WatchWork } from './watch.ts';
 import { isAgencyQuestion } from './why.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 
@@ -102,7 +116,7 @@ export interface RuntimePlanningHost {
   remotePilots(): Promise<{ base: string; name: string; pilots: PilotOffer[] }[]>;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
   spear(id: string, reason: string): Promise<unknown>;
-  chatOnce(message: string, conversation?: string): Promise<ChatReply>;
+  chatOnce(message: string, conversation?: string, about?: string, stop?: ChatStop): Promise<ChatReply>;
   gate(sortieId: string, action: OwnerAction, askCasper?: boolean, worker?: WorkerLease): Promise<ActReply>;
   toolsProcess(): ProcessClient;
   /** F-087-T16: the owner's card for his own "riprendi la stampa", or why there is none. */
@@ -111,9 +125,6 @@ export interface RuntimePlanningHost {
 
 /** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
 const GATE_MALFORMED = 'The gate refused this action as malformed (unknown shape or too large).';
-/** B-542: the reason recorded when an action was sent and its answer never came; the repeat check below matches it. */
-const GATE_UNKNOWN =
-  'No answer came back: this action may have run. Do not propose it again; tell the owner it may be done and to check.';
 const READ_LOST = 'No answer came back from this read. You may ask it once more, or tell the owner it did not answer.';
 const GATE_NOT_STARTED =
   'The gate did not answer: this action was not started and nothing ran. You may propose it again.';
@@ -146,23 +157,15 @@ export class RuntimePlanning {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      /** F-250-T01: the page the owner writes from: for the models that plan, advise and judge, beside his words. */
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     const waiting: ChatReply['waiting'] = [];
+    // F-011-T18: its sortie is speared already: nothing more is asked, done or recorded.
     const proactive = followup?.watch;
+    // A watch asks its own guard at each turn, and says how it ended there.
+    const stopped = async () =>
+      stoppedReply(followup?.stop, sortieId, steps, waiting) ??
+      (proactive ? undefined : await spearedReply(this.host.nervous, sortieId, steps, waiting));
     const alone = followup?.alone;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
     // (an answer to Misato's question arrives now), never from the model step that writes the call minutes later.
@@ -174,6 +177,8 @@ export class RuntimePlanning {
           .then((c) => (typeof c === 'string' && Number.isFinite(Date.parse(c)) ? c : new Date().toISOString()))
           .catch(() => new Date().toISOString());
     const fromPage = withContext(message, followup?.about ?? '');
+    // B-497-T08: the owner's own words for the judges: earlier ones only while he answers a question about them.
+    const ownWords = [message, ...(followup?.answering ? (followup.said ?? []).toReversed() : [])];
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -213,41 +218,56 @@ export class RuntimePlanning {
         durationMs !== undefined ? stepModel : undefined,
         durationMs !== undefined ? roundTokens : undefined,
       );
+    // B-497-T09: what came of the prints this request started: one can be running now.
+    const printNews = async (): Promise<StartNews | undefined> => {
+      const maybe = (x: Step) => x.reason === GATE_UNKNOWN;
+      if (!steps.some((x) => startNews([x], maybe).running || startNews([x], maybe).why)) return undefined;
+      const remote = await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => []);
+      return startNews(steps, maybe, Array.isArray(remote) ? (remote as string[]) : []);
+    };
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
       error?: string,
       durationMs?: number,
     ): Promise<ChatReply> => {
+      const end = await stopped();
+      if (end) return end;
       // The service names the skill and version under the planner's reply; the model never writes this line.
       if (skill && status === 'done' && reply && !waiting.length) {
         const line = `Skill: ${skill.title} (${skill.id} ${skill.version})`;
-        reply = `${reply.slice(0, MAX_REPLY_CHARS - line.length - 2)}\n\n${line}`;
+        reply = `${cutText(reply, MAX_REPLY_CHARS - line.length - 2)}\n\n${line}`;
       }
       // B-094: a worker can answer a kaji.run while Misato is still writing; her reply then carries that result.
       if (reply && !waiting.length && steps.some((s) => s.tool === 'kaji.run' && s.outcome === 'grant' && !s.error))
-        reply = withRemoteResults(
-          reply,
-          (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
-          lang(),
-        ).slice(0, 4000);
+        reply = cutText(
+          withRemoteResults(
+            reply,
+            (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
+            lang(),
+          ),
+          4000,
+        );
       // B-495: a failed turn always answers the owner with its reason in words; the reason also goes on sortie.failed.
       // A blank error gets the fixed reason, so the reply never ends in ": ".
       const said = status === 'failed' && !reply && !proactive;
       const why = error?.trim();
-      if (said)
-        reply = (
+      const news = said ? await printNews() : undefined;
+      if (news) reply = startedReply(lang(), news);
+      else if (said)
+        reply = cutText(
           lang() === 'it'
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
-            : `I could not complete this request: ${why || 'reason unknown.'}`
-        ).slice(0, MAX_REPLY_CHARS);
+            : `I could not complete this request: ${why || 'reason unknown.'}`,
+          MAX_REPLY_CHARS,
+        );
       // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
       if (reply)
         for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
           const line = unknownReply(lang(), s.tool!, s.args ?? {});
-          if (!reply.includes(line)) reply = `${line}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
+          if (!reply.includes(line)) reply = cutText(`${line}\n\n${reply}`, MAX_REPLY_CHARS);
         }
-      if (alone && reply) reply = `${aloneLine(lang(), alone)}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
+      if (alone && reply) reply = cutText(`${aloneLine(lang(), alone)}\n\n${reply}`, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });
@@ -263,17 +283,20 @@ export class RuntimePlanning {
           .catch(() => false);
         if (!recorded)
           return { proactive: true, sortieId, error: 'Watch state changed; inspect its trace.', steps, waiting };
-      } else
-        await this.host.nervous.call('sorties.finish', {
+      } else {
+        const closed = await this.host.nervous.call('sorties.finish', {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(status === 'failed' && why ? { reason: why.slice(0, 500) } : {}),
+          ...(status === 'failed' && why ? { reason: cutText(why, 500) } : {}),
           // A reply the service wrote is no model round.
           ...(durationMs !== undefined && !said
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
             : {}),
         });
+        const late = closed === false ? await stopped() : undefined;
+        if (late) return late;
+      }
       const surfaceStep = [...steps]
         .reverse()
         .find((s) => s.outcome === 'grant' && s.result && typeof s.result === 'object' && 'surface' in s.result);
@@ -297,7 +320,7 @@ export class RuntimePlanning {
     // B-175: set by the first isolation refusal; the owner's reply then ends with it.
     let isolationNote: string | undefined;
     const withIsolationNote = (reply: string) =>
-      isolationNote ? `${reply.slice(0, MAX_REPLY_CHARS - isolationNote.length - 2)}\n\n${isolationNote}` : reply;
+      isolationNote ? `${cutText(reply, MAX_REPLY_CHARS - isolationNote.length - 2)}\n\n${isolationNote}` : reply;
     const answered = () =>
       steps.filter((s) => s.tainted && s.outcome === 'grant' && !s.error && s.result !== undefined);
     const answeredReply = () => {
@@ -308,6 +331,8 @@ export class RuntimePlanning {
       steps
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
+    // B-598-T02: the model can only copy the mark that stands for a secret NERV no longer has.
+    const needsSecret = (args: unknown) => followup?.secretGone === true && hasSecretMark(args);
     // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
     if (!proactive && !steps.length && isPrinterStatusAsk(message)) {
       const r: Partial<ActReply> = await this.host
@@ -317,6 +342,60 @@ export class RuntimePlanning {
       const { outcome = 'invalid', reason, error, result } = r;
       await record(sortieId, steps, { tool: 'printer.status', args: {}, outcome, reason, error, result }, r.actionId);
       if (line) return finish('done', line);
+    }
+    // B-497-T09: NERV's own question about a plate that is ready: no model writes it, or takes the yes or no.
+    const plateReady = () => (proactive || alone ? undefined : readyPlate(steps, (s) => s.reason === GATE_UNKNOWN));
+    const askStart = async (why: 'refused' | 'no-answer' | 'offline'): Promise<ChatReply | undefined> => {
+      const plate = plateReady();
+      if (!plate) return undefined;
+      const news = await printNews();
+      const text = startQuestion(lang(), plate, why, news);
+      const question = (await this.host.nervous
+        .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
+        .catch(() => undefined)) as { text: string; expires: string } | undefined;
+      // Another question already waits in this conversation: the owner still learns that the plate is ready.
+      if (!question) return finish('done', startReply(lang(), plate, 'closed', news));
+      return { sortieId, reply: question.text, question, steps, waiting };
+    };
+    const asked = followup?.answering ? plateReady() : undefined;
+    const choice = asked && askedStart(followup?.asked, asked) ? startChoice(message) : undefined;
+    if (asked && choice === 'no') return finish('done', startReply(lang(), asked, 'no'));
+    if (asked && choice === 'yes') {
+      const { tool, args, base } = asked;
+      if (base) {
+        const offers = await this.host.remoteOffers().catch(() => [] as RemoteOffer[]);
+        if (!offers.some((o) => o.base === base && o.tools.includes('printer.start')))
+          return (await askStart('offline'))!;
+      }
+      // The same gate as ever: the judges see the question and the yes, and the owner's card decides.
+      const r: ActReply | { outcome: 'invalid'; reason: string } = await this.host
+        .gate(sortieId, { request: message, tool, args, ownWords, earlier: context.slice(-3) })
+        .catch((e: unknown) => ({ outcome: 'invalid' as const, reason: gateFailure(e, false) }));
+      const { outcome, reason } = r;
+      const said = outcome === 'approval' ? `Waiting for the owner's approval; NOT done yet. ${reason}`.trim() : reason;
+      const error = 'error' in r ? r.error : undefined;
+      const result = 'result' in r ? r.result : undefined;
+      await record(
+        sortieId,
+        steps,
+        {
+          tool,
+          args,
+          outcome,
+          ...(said ? { reason: said } : {}),
+          ...(result !== undefined ? { result } : {}),
+          ...(error ? { error } : {}),
+        },
+        'actionId' in r ? r.actionId : undefined,
+      );
+      if ('approvalId' in r && r.approvalId) {
+        waiting.push(...(r.approvalIds ?? [r.approvalId]).map((approvalId) => ({ approvalId, tool, reason })));
+        return finish('done', waitingReply(lang(), tool, args));
+      }
+      if (outcome === 'reject') return finish('done', startReply(lang(), asked, 'again'));
+      if (reason === GATE_UNKNOWN) return finish('done', unknownReply(lang(), tool, args));
+      if (outcome === 'invalid') return finish('done', startReply(lang(), asked, 'closed'));
+      return finish('done', doneReply(lang(), ranSteps()));
     }
     // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
     // own answer: no model proposes the action or writes the reply.
@@ -395,7 +474,7 @@ export class RuntimePlanning {
       scrolls,
       false,
     );
-    const offered = localFiltered.tools;
+    const offered = adviserTools(fromPage, localFiltered.tools);
     let unmatched: string | undefined;
     const sortieTainted = context.some((t) => t.tainted) || memory.some((m) => m.tainted);
     const askAdviser = async (pilot: Chosen | undefined): Promise<string | undefined> => {
@@ -436,10 +515,21 @@ export class RuntimePlanning {
           (o) => (tokens = stepTokens(o)),
         )
         .then(
-          (r) => r as { advice: string | null; model?: string; domain?: string },
-          (): { advice: string | null; model?: string; domain?: string } => ({ advice: null }),
+          (r) => r as { advice: string | null; model?: string; domain?: string; error?: string },
+          (e: unknown): { advice: string | null; model?: string; domain?: string; error?: string } => ({
+            advice: null,
+            error: e instanceof Error ? e.message : 'the call failed',
+          }),
         )
         .then(async (r) => {
+          // B-621: Misato answers without the advice, but a failure that repeats must be seen somewhere.
+          if (r.error)
+            console.error(
+              `NERV: the adviser ${pilot?.name ?? 'Generic pilot'} gave no advice: ${hideParts(
+                hideSecrets(r.error),
+                followup?.asked && asksForSecret(followup.asked, message) ? secretParts(message) : [],
+              ).slice(0, 200)}`,
+            );
           const durationMs = Math.max(0, Math.round(performance.now() - t0));
           if (!pilot && r.domain) {
             unmatched = r.domain;
@@ -480,7 +570,7 @@ export class RuntimePlanning {
             request: remoteIn.request,
             ...(remoteIn.context.length ? { context: remoteIn.context } : {}),
             ...(named.length ? { bases: named } : {}),
-            ...(remoteIn.tools.length ? { tools: remoteIn.tools } : {}),
+            ...(remoteIn.tools.length ? { tools: adviserTools(fromPage, remoteIn.tools) } : {}),
           })
           .catch((): { advice: string | null; model?: string } => ({ advice: null }));
         const durationMs = Math.max(0, Math.round(performance.now() - t0));
@@ -582,6 +672,8 @@ export class RuntimePlanning {
     };
     // F-113-T02: reading a subject's tool docs costs no action step, up to MAX_FREE_SUBJECT_READS per request.
     for (let turn = 0; turn < MAX_STEPS + freeReadTurns(steps); turn++) {
+      const before = await stopped();
+      if (before) return before;
       if (proactive && !(await this.host.nervous.call('watch.plan', { sortieId }).catch(() => false))) break;
       const remote = proactive?.readOnly || skill ? [] : await this.host.remoteOffers();
       const ext = proactive?.readOnly
@@ -621,12 +713,17 @@ export class RuntimePlanning {
         error?: string;
         model?: string;
       };
+      const late = await stopped();
+      if (late) return late;
       pendingCloud = false;
       const stepDurationMs = Math.max(0, Math.round(performance.now() - stepT0));
       stepModel = typeof out.model === 'string' ? out.model : undefined;
       // B-175: after an isolation refusal only a reply is taken; anything else ends with the result itself.
       if (isolationNote && (out.error || !out.plan || !('reply' in out.plan))) return finish('done', answeredReply());
       if (out.error) {
+        // B-497-T09: the slice is done: the owner is asked, instead of losing it with the model's answer.
+        const plate = await askStart('no-answer');
+        if (plate) return plate;
         // F-155-T03: a call that gave up before any answer is the measurable timeout: re-ask this step once on cloud.
         if ((out.error === 'Brain unavailable.' || /timed out/i.test(out.error)) && (await cloudFallback('timeout')))
           continue;
@@ -664,7 +761,7 @@ export class RuntimePlanning {
           continue;
         }
         await this.host.spear(sortieId, 'Owner changed topic; the pending clarification is cancelled.');
-        return this.host.chatOnce(message, followup.conversation);
+        return this.host.chatOnce(message, followup.conversation, undefined, followup.stop);
       }
       if ('ask' in out.plan && proactive) {
         const prefix =
@@ -673,7 +770,7 @@ export class RuntimePlanning {
             : 'This automatic check needs more detail. Update its request: ';
         return finish(
           'failed',
-          prefix + out.plan.ask.slice(0, MAX_REPLY_CHARS - prefix.length),
+          prefix + cutText(out.plan.ask, MAX_REPLY_CHARS - prefix.length),
           undefined,
           stepDurationMs,
         );
@@ -735,11 +832,13 @@ export class RuntimePlanning {
             source: out.plan.script,
             tools: loadAllowedReadTools,
             gate: async (t, a) => {
+              if (needsSecret(a)) return { outcome: 'reject', reason: secretGoneText(lang()) };
               const g = await this.host
                 .gate(sortieId, {
                   request: fromPage,
                   tool: t,
                   args: a,
+                  ownWords,
                   ...(context.length ? { earlier: context.slice(-3) } : {}),
                 })
                 .catch(() => ({ outcome: 'reject' as const, reason: 'Gate error' }));
@@ -829,6 +928,19 @@ export class RuntimePlanning {
       if (routed) await this.host.note(sortieId, 'misato.print-route', { proposed: out.plan.action.tool });
       const action = routed ?? out.plan.action;
       const { tool } = action;
+      if (needsSecret(action.args)) {
+        const text = secretGoneText(lang());
+        const step: Step = { tool, args: action.args, outcome: 'invalid', error: text };
+        await record(sortieId, steps, step, undefined, stepDurationMs);
+        if (proactive) return finish('failed', text);
+        const question = (await this.host.nervous
+          .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
+          .catch(() => undefined)) as { text: string; expires: string } | undefined;
+        // Another question already waits in this conversation: this request ends, and says why.
+        if (!question) return finish('failed', text);
+        const reply = alone ? `${aloneLine(lang(), alone)}\n\n${question.text}` : question.text;
+        return { sortieId, reply, question, steps, waiting };
+      }
       const shouldReconcile =
         tool === 'reminders.add' || (tool === 'reminders.update' && typeof action.args.due === 'string');
       const cfg = shouldReconcile && this.host.home ? readConfig(this.host.home) : undefined;
@@ -988,7 +1100,8 @@ export class RuntimePlanning {
         // The service's reply, not the model's: no durationMs, like doneReply.
         return finish('done', readResultReply(lang(), tool, ran.result));
       }
-      if (ran) return finish('done', doneReply(lang(), ranSteps()));
+      // B-497-T11: a plate that was sliced and never started is not done: NERV asks whether to print it.
+      if (ran) return (await askStart('no-answer')) ?? finish('done', doneReply(lang(), ranSteps()));
       // B-069: the owner already declined this tool in this request, or let its card expire: it is never asked again.
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
@@ -1013,6 +1126,7 @@ export class RuntimePlanning {
           request: fromPage,
           tool,
           args,
+          ownWords,
           ...(context.length ? { earlier: context.slice(-3) } : {}),
         })
         .catch((e: unknown) => ({
@@ -1057,6 +1171,11 @@ export class RuntimePlanning {
       // gate as grant, approval or a decision ends its chain, so a later failure may ask the cloud once again.
       if (r.outcome === 'invalid' && r.reason === GATE_MALFORMED) await cloudFallback('schema-rejected');
       else if (r.outcome !== 'invalid') fallbackUsed = false;
+      // B-497-T09: a judge refused the start of a plate NERV sliced: NERV asks the owner itself, with the parts named.
+      if (!('blocked' in r && r.blocked) && judgeRefused(steps.at(-1)!)) {
+        const question = await askStart('refused');
+        if (question) return question;
+      }
       // B-175 (owner decision 2026-11-26): an isolation refusal does not depend on the arguments, so a retry never
       // runs; the service's reply says what happened and how to start a clean conversation.
       if (
@@ -1096,6 +1215,8 @@ export class RuntimePlanning {
         );
       }
     }
+    const plate = await askStart('no-answer');
+    if (plate) return plate;
     // At the step limit, what did run is reported as done rather than "could not finish".
     if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
     const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);

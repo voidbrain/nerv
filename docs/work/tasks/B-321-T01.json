@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe",
-    "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, still waits on a Bricks release: 🧱 Bricks:F-006-T24 (bx-chat-popover bottomInset, Bricks#414) is implemented but only in Bricks' changelog/unreleased; the latest on npm is 0.34.1"
+    "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, still waits on a Bricks release: 🧱 Bricks:F-006-T24 (bx-chat-popover bottomInset, Bricks#414) is implemented but only in Bricks' changelog/unreleased; the latest on npm is 0.34.1",
+    "2026-12-23, measured in a built Workshop with a step panel open: at 1440 and 1024 px the chat and its round button stand 16 px beside the panel (F-250-T01), so they no longer overlap. At 390 px the panel fills the screen and the chat opens over its lower third, with its own Close; the round button is reachable when the chat is closed. bottomInset cannot help there. Left: a browser test for the two wide sizes, and the choice for a phone (recommended: keep the chat over the panel)."
   ],
   "dependsOn": [
     "bricks:F-006-T24"

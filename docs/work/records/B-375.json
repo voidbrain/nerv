@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-375",
-  "kind": "bug",
-  "title": "A claude-sdk coding job cannot run tests, git or the step's own commands",
-  "priority": "P1",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

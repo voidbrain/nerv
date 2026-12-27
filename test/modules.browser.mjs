@@ -190,23 +190,12 @@ test(
           JSON.parse(granted).tools.grants,
         );
 
-        // FPVBuddy off: the battery cards on the simple page hide; on brings them back.
+        // FPVBuddy off: the battery cards on the Dashboard hide; on brings them back.
         await evaluate(flip('fpvbuddy'));
         await until(`${checked('fpvbuddy')} === false`, 10000);
         assert.deepEqual(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).packs, { fpv: false });
-        const again = await (
-          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
-        ).json();
-        await page('Page.navigate', { url: origin + '/#code=' + again.code });
-        await until(`!!document.querySelector('nerv-nodo bx-surface')`, 30000);
-        await new Promise((done) => setTimeout(done, 1000));
-        assert.equal(await evaluate(`!!document.querySelector('nerv-battery-cards')`), false, 'cards hidden while off');
-        await fetch(origin + '/api/modules/fpvbuddy', {
-          method: 'PUT',
-          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-          body: JSON.stringify({ on: true }),
-        });
-        await evaluate(`document.querySelector('nerv-nodo .refresh-btn').click()`);
+        await until(`!document.querySelector('nerv-battery-cards')`, 10000);
+        await evaluate(flip('fpvbuddy'));
         await until(`!!document.querySelector('nerv-battery-cards')`, 10000);
         assert.deepEqual(errors, [], 'no page errors');
       });

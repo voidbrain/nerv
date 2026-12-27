@@ -2,7 +2,7 @@
 // B-182 (owner 2026-11-27, the dashboard installed as an iPhone app): (1) a pinch zoomed the page out to a narrow
 // column, because something was wider than the screen; (2) focusing a field zoomed in (iOS zooms on a control whose
 // text is under 16 px) and the page stayed zoomed. End to end in Chrome against the real service (makeServer) and the
-// production build (run `npm run build` first), at iPhone widths, on the simple page `/`, the full dashboard `/full`
+// production build (run `npm run build` first), at iPhone widths, on Home `/`, the full dashboard `/full`
 // in every Theme · Mode, and the old `/dashboard/` in dark and light: the document never scrolls sideways, no element
 // pokes out of the screen unless a box of its own clips or scrolls it, and every visible form control is at least 16 px.
 // Data holds long unbroken words, as real reminders and sorties do (links, paths).
@@ -45,19 +45,19 @@ const MEASURE = `(() => {
   return { scroll: document.documentElement.scrollWidth - W, wide: wide.slice(0, 5), small: small.slice(0, 5) };
 })()`;
 /** B-182-T04: every visible control's right edge stays inside its card's content box (the card's padding is respected), here in the reminder form (What, When). */
-const INSIDE = `(() => [...document.querySelectorAll('nerv-nodo .panel:has(input[type=datetime-local]) :is(input, select, textarea)')]
+const INSIDE = `(() => [...document.querySelectorAll('nerv-home nerv-reminders form :is(input, select, textarea)')]
   .filter((e) => e.getClientRects().length)
   .map((e) => {
-    const p = e.closest('.panel'), s = getComputedStyle(p), pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
+    const p = e.closest('form, bx-card'), s = getComputedStyle(p), pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
     const edge = pr.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
     return r.right > edge + 0.5 ? (e.type || e.tagName) + ' ' + Math.round(r.right) + ' > ' + Math.round(edge) : '';
   })
   .filter(Boolean))()`;
-/** B-187: every visible control in any Nodo card (including the push-to-talk spoken-replies checkbox) stays inside its card's content box. */
-const ALL_INSIDE = `(() => [...document.querySelectorAll('nerv-nodo .panel :is(input, select, textarea)')]
+/** B-187: every visible control in any card of Home stays inside its card's content box. */
+const ALL_INSIDE = `(() => [...document.querySelectorAll('nerv-home bx-card :is(input, select, textarea)')]
   .filter((e) => e.getClientRects().length)
   .map((e) => {
-    const p = e.closest('.panel'), s = getComputedStyle(p), pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
+    const p = e.closest('form, bx-card'), s = getComputedStyle(p), pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
     const leftEdge = pr.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
     const rightEdge = pr.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
     return r.left < leftEdge - 0.5 || r.right > rightEdge + 0.5
@@ -121,24 +121,19 @@ test(
           await evaluate(`sessionStorage.clear()`);
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: origin + '/' });
-          await until(`!!document.querySelector('nerv-nodo .connect input')`, 30000);
+          await until(`!!document.querySelector('nerv-home nerv-sign-in input')`, 30000);
           await fits(`/ signed out at ${width} px`);
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
-          await until(`!!document.querySelector('nerv-nodo [data-reminder-id]')`, 30000);
+          await until(`!!document.querySelector('nerv-home [data-reminder-id]')`, 30000);
           await fits(`/ at ${width} px`);
+          await evaluate(`document.querySelector('nerv-home nerv-reminders .new button').click()`);
+          await until(`!!document.querySelector('nerv-home .add input[type=datetime-local]')`);
+          await fits(`/ adding a reminder at ${width} px`);
           assert.deepEqual(await evaluate(INSIDE), [], `/ reminder form controls inside the card at ${width} px`);
           assert.deepEqual(await evaluate(ALL_INSIDE), [], `/ all panel controls inside their card at ${width} px`);
-          assert.ok(
-            await evaluate(`!!document.querySelector('nerv-nodo .panel.ptt input[type=checkbox]')`),
-            'the spoken-replies checkbox is on the page',
-          );
-          assert.ok(
-            await evaluate(`!!document.querySelector('nerv-nodo input[type=datetime-local]')`),
-            'the When field is on the page',
-          );
-          await evaluate(`document.querySelector('nerv-nodo .edit-btn').click()`);
-          await until(`!!document.querySelector('nerv-nodo .rem-edit input')`);
+          await evaluate(`document.querySelector('nerv-home .edit-btn button').click()`);
+          await until(`!!document.querySelector('nerv-home .rem-edit input')`);
           await fits(`/ editing a reminder at ${width} px`);
 
           for (const theme of ['simple', 'eva'])

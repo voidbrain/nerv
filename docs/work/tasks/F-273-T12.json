@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-273-T12",
+  "parent": "F-273",
+  "title": "A level for one queue or one job",
+  "goal": "One urgent job can go on while the rest stays careful, and the other way round",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the queue's menu and the job's panel set a level or \"as NERV\"; a level above the global one is its own Save by the owner; the global number of queues, the money and the allowed list still hold",
+    "Ridiculous on one job ends with that job and touches no other; the River shows the level only where it differs"
+  ],
+  "dependsOn": [
+    "F-273-T10",
+    "F-273-T11",
+    "F-273-T03"
+  ],
+  "resources": [
+    "src/queue-store.ts",
+    "src/usage-level.ts",
+    "web/src/queue-menu.ts",
+    "test/usage-level-queues.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

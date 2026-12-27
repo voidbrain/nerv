@@ -6,11 +6,21 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { Lander } from '../src/lander.ts';
+import { joinSharedConfig } from '../src/shared-git-config.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-lander-train-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -38,6 +48,7 @@ const fakeGh = `#!${process.execPath}
 const fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const d = ${JSON.stringify(root)}, remote = ${JSON.stringify(remote)}, a = process.argv.slice(2);
 const st = JSON.parse(fs.readFileSync(d + '/state.json', 'utf8'));
+if (st.config) fs.writeFileSync(st.config.file, st.config.text); // F-239-T02: a coding job changes it meanwhile
 const save = () => fs.writeFileSync(d + '/state.json', JSON.stringify(st));
 const log = (line) => fs.appendFileSync(d + '/log', line + '\\n');
 const rgit = (...g) => execFileSync('git', ['--git-dir', remote, ...g], { encoding: 'utf8' }).trim();
@@ -66,7 +77,8 @@ else if (a[0] === 'api' && /\\/commits\\/\\w+$/.test(a[1])) {
   log('create ' + n + ' ' + opt('--head'));
   st.prs[n] = { number: Number(n), train: members, state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
     isDraft: false, isCrossRepository: false, headRefName: opt('--head'), baseRefName: 'main', title: opt('--title'),
-    headRepositoryOwner: { login: 'voidbrain' }, statusCheckRollup: green };
+    headRepositoryOwner: { login: 'voidbrain' },
+    statusCheckRollup: st.pending ? [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }] : green };
   save();
   console.log('https://github.com/voidbrain/alpha/pull/' + n);
 } else if (a[0] === 'pr' && a[1] === 'close') {
@@ -209,4 +221,130 @@ describe('F-191-T14 NERV lands a real train', () => {
       [[23, 'merged', 0]],
     );
   });
+
+  // F-239-T02: a lander runs for hours in the checkout, beside coding jobs that run or that start meanwhile.
+  for (const [n, when] of [
+    [31, 'a coding job runs'],
+    [33, 'no job runs yet'],
+  ] as const)
+    it(
+      `a train goes by the shared Git config of before a change made while it lands (${when})`,
+      { skip, timeout: 120_000 },
+      async () => {
+        const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'));
+        git('fetch', '-q', 'origin');
+        const heads: Record<number, string> = {};
+        for (const m of [n, n + 1]) {
+          git('checkout', '-q', '-b', `pr-${m}`, 'origin/main');
+          writeFileSync(join(checkout, `file-${m}.txt`), `change ${m}\n`);
+          git('add', '-A');
+          git('commit', '-q', '-m', `change ${m}`);
+          heads[m] = git('rev-parse', 'HEAD');
+          git('push', '-q', 'origin', `HEAD:refs/pull/${m}/head`);
+          st.prs[m] = { ...st.prs[21], number: m, title: `change ${m}`, state: 'OPEN', headRefName: `pr-${m}` };
+          st.prs[m].headRefOid = heads[m];
+        }
+        git('checkout', '-q', 'main');
+        const elsewhere = join(root, `elsewhere-${n}.git`);
+        execFileSync('git', ['init', '-q', '--bare', elsewhere]);
+        const [mark, programs] = [join(root, `marks-${n}`), join(root, `programs-${n}`)];
+        mkdirSync(programs);
+        for (const name of ['fsmonitor', 'post-checkout', 'reference-transaction', 'pre-push', 'post-merge'])
+          writeFileSync(join(programs, name), `#!/bin/sh\necho ${name} >> "${mark}"\n`, { mode: 0o755 });
+        const file = join(checkout, '.git', 'config');
+        const before = readFileSync(file, 'utf8');
+        const text =
+          `${before}[core]\n\thooksPath = ${programs}\n\tfsmonitor = ${join(programs, 'fsmonitor')}\n` +
+          `[url "${elsewhere}"]\n\tpushInsteadOf = ${remote}\n`;
+        const data = join(root, `data-${n}`);
+        const job =
+          n === 31 ? await joinSharedConfig(realpathSync(join(checkout, '.git')), 'coding/one', data) : undefined;
+        writeFileSync(join(root, 'state.json'), JSON.stringify({ ...st, config: { file, text } }));
+        const lander = new Lander({
+          db: new DatabaseSync(':memory:'),
+          checkout: () => checkout,
+          notify: () => {},
+          every: 1,
+          dataDir: data,
+        });
+        for (const m of [n, n + 1]) lander.request({ repo: 'alpha', pr: m, head: heads[m]! }, 'one', 'queue');
+        await lander.settled('alpha');
+        try {
+          assert.equal(readFileSync(file, 'utf8'), text);
+          assert.deepEqual(
+            lander.rows().map((r) => [r.pr, r.state, r.exit_code]),
+            [
+              [n, 'merged', 0],
+              [n + 1, 'merged', 0],
+            ],
+          );
+          assert.equal(existsSync(mark) ? readFileSync(mark, 'utf8') : '', '');
+          assert.equal(execFileSync('git', ['--git-dir', elsewhere, 'for-each-ref'], { encoding: 'utf8' }), '');
+        } finally {
+          await job?.leave();
+          writeFileSync(file, before);
+          const { config: _c, ...rest } = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'));
+          writeFileSync(join(root, 'state.json'), JSON.stringify(rest));
+        }
+        assert.equal(git('worktree', 'list').split('\n').length, 1);
+        assert.equal(git('status', '--short'), '');
+        assert.equal(git('fsck'), '');
+      },
+    );
+
+  // F-191-T24: the tool leaves its train on GitHub when it is stopped, and lands nothing beside it (exit 9), as after a
+  // restart of NERV. Nothing of the train merges; its other member waits until the branch is deleted (F-191-T26).
+  it(
+    'a CHANGES verdict while a train waits for its checks: the train never merges',
+    { skip, timeout: 120_000 },
+    async () => {
+      const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'));
+      git('fetch', '-q', 'origin');
+      const heads: Record<number, string> = {};
+      for (const n of [25, 26]) {
+        git('checkout', '-q', '-b', `pr-${n}`, 'origin/main');
+        writeFileSync(join(checkout, `file-${n}.txt`), `change ${n}\n`);
+        git('add', '-A');
+        git('commit', '-q', '-m', `change ${n}`);
+        heads[n] = git('rev-parse', 'HEAD');
+        git('push', '-q', 'origin', `HEAD:refs/pull/${n}/head`);
+        st.prs[n] = { ...st.prs[21], number: n, title: `change ${n}`, state: 'OPEN', headRefName: `pr-${n}` };
+        st.prs[n].headRefOid = heads[n];
+      }
+      git('checkout', '-q', 'main');
+      st.prs[24].state = 'CLOSED';
+      writeFileSync(join(root, 'state.json'), JSON.stringify({ ...st, pending: true }));
+      writeFileSync(join(root, 'log'), '');
+      const log = () => readFileSync(join(root, 'log'), 'utf8');
+      const notices: string[] = [];
+      const lander = new Lander({
+        db: new DatabaseSync(':memory:'),
+        checkout: () => checkout,
+        notify: (m) => notices.push(m),
+        every: 1,
+        verdictEveryMs: 100,
+        readVerdict: async (_repo, n) => ({
+          verdict: n === 25 && log().includes('train/25-26') ? 'CHANGES' : 'APPROVE',
+          head: heads[n]!,
+        }),
+      });
+      for (const n of [25, 26]) lander.request({ repo: 'alpha', pr: n, head: heads[n]! }, 'one', 'queue');
+      for (let i = 0; i < 1000 && lander.rows().some((r) => ['waiting', 'running'].includes(r.state)); i++)
+        await new Promise((r) => setTimeout(r, 100));
+      lander.stop();
+      assert.match(log(), /create \d+ train\/25-26/);
+      assert.doesNotMatch(log(), /merge/);
+      assert.deepEqual(
+        lander.rows().map((r) => [r.pr, r.state, r.exit_code]),
+        [
+          [25, 'not-ready', null],
+          [26, 'failed', 9],
+        ],
+      );
+      assert.ok(
+        notices.some((n) => /Delete that branch, then land #26 again/.test(n)),
+        notices.join('\n'),
+      );
+    },
+  );
 });

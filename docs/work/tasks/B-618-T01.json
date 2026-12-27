@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "B-618-T01",
+  "parent": "B-618",
+  "title": "Text typed into a terminal while NERV joins again can be dropped without a word",
+  "goal": "Text typed into a terminal while NERV joins again can be dropped without a word",
+  "status": "closed",
+  "acceptance": [
+    "The terminal's own window says once that what was typed meanwhile was not sent",
+    "2026-12-26: test/terminals-rejoin.browser.mjs now pastes 300 KB while NERV joins again and asserts, in English and Italian, that the terminal's window says none of it was sent, until the owner types again.",
+    "2026-12-27, closed: test/terminals-rejoin.browser.mjs passes on main 58d9d9d03 with the check added in #2769."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2703,
+      "note": "implemented"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

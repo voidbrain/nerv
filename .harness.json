@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.14.0",
+  "version": "14.16.0",
   "stacks": [
     "core",
     "angular"
@@ -207,6 +207,7 @@
         "native/**",
         "src/native-auth.ts",
         "src/server.ts",
+        "src/server-route*.ts",
         "src/config.ts",
         "test/native*",
         ".github/workflows/ci.yml",
@@ -227,6 +228,7 @@
         "src/runtime.ts",
         "src/nervous-process.ts",
         "src/server.ts",
+        "src/server-route*.ts",
         "native/NervMenuBar/Sources/NervMenuBar/Notifications.swift",
         "native/NervMenuBar/Sources/NervMenuBar/OSControls.swift",
         "test/inbox-page.test.ts"
@@ -261,6 +263,7 @@
         "angular.json",
         "package*.json",
         "src/server.ts",
+        "src/server-route*.ts",
         "test/angular.browser.mjs",
         "src/store.ts",
         "web/ngsw-config.json",
@@ -500,7 +503,7 @@
           "what": "Icon background, rendered by tools/render-icons.mjs"
         }
       ],
-      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token; icons are re-rendered with node tools/render-icons.mjs."
+      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token, test/old-palette.test.ts that the token is the default theme's and the icons stand on it; icons are re-rendered with node tools/render-icons.mjs."
     },
     {
       "value": "Node flags for every NERV process (--use-system-ca)",
@@ -907,6 +910,7 @@
       "src/kaji*.ts",
       "src/config.ts",
       "src/server.ts",
+      "src/server-route*.ts",
       "src/executors.ts",
       "src/sqlite-transaction.ts",
       "src/*process*.ts",

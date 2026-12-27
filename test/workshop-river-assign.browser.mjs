@@ -3,7 +3,7 @@
 // session, each on one line; a step goes to a day by drag and drop onto the calendar, or by Assign to… (right-click on
 // a pool chip, Shift+F10 on an Unplanned card): a bx-menu of the next sessions and "A day…". Either way the session is
 // kept in the shared forecast settings (F-170-T10), so the calendar, Planned and the river show the same. An agent
-// step cannot be placed yet, and the column says so. Italian and English; axe clean. In Chrome (run `npm run build`
+// step goes to a night (F-170-T15), and the column says so when no night queue is set. Italian and English; axe clean. In Chrome (run `npm run build`
 // first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +16,8 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+import { riverMock } from './fixtures/river-mock.mjs';
 
 // B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
 const CLOCK = pinClock();
@@ -106,10 +108,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          // The page is English until NERV's language arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${plan}?.querySelector('bx-calendar')`, 10000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
 
           // The Unplanned zone: the two owner steps, by name, each on one line with its whole text as the title.
           assert.equal(await evaluate(`${plan}.querySelector('#rp-unplanned').textContent.trim()`), w.unplanned);
@@ -198,4 +203,82 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       }
     },
   );
+}
+
+// A night-run step in no night is listed with the owner's, and goes to a night queue's draft (F-170-T15): Assign to…
+// names the first night with room, and a drop on that night does the same. The batch still waits for the owner's Confirm.
+const NIGHT = {
+  en: {
+    meta: /Night run · 1 h/,
+    item: /^Night run Q-08 \w+ \d+ \w+ 23:00$/,
+    note: /F-001-T70[^]*Q-08[^]*confirm/,
+    only: /^Only your steps/,
+  },
+  it: {
+    meta: /Notte · 1 h/,
+    item: /^Notte Q-08 \w+ \d+ \w+ 23:00$/,
+    note: /F-001-T70[^]*Q-08[^]*conferm/,
+    only: /^Solo i tuoi passi/,
+  },
+};
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`a night-run step goes from Unplanned to a night (${language})`, { timeout: 180000 }, async () => {
+    const w = NIGHT[language];
+    /** @type {import('../src/store.ts').Store | undefined} */
+    let store;
+    const fixture = await riverMock({ language, clock: CLOCK, nightRun: [70, 71], setup: (s) => (store = s) });
+    const drafts = () =>
+      store
+        ?.queues()
+        .nightPlans()
+        .find((n) => n.queue === 8)?.drafts ?? [];
+    const plan = `document.querySelector('[data-testid="rv-plan"]')`;
+    const card = (/** @type {number} */ n) =>
+      `[...${plan}.querySelectorAll('[data-testid="rv-unplanned"]')].find((c) => c.textContent.includes('F-001-T${n}'))`;
+    const items = `[...document.querySelectorAll('[data-testid="rv-assign-menu"] [role="menuitem"]')]`;
+    const note = `(document.querySelector('[data-testid="rv-assign-note"]')?.textContent.trim() ?? '')`;
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, errors } = b;
+        await fixture.open(b);
+        await until(`!!${plan} && !!${card(70)} && !!${card(71)}`, 15000);
+        assert.match(await evaluate(`${card(70)}.textContent.replace(/\\s+/g, ' ')`), w.meta);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
+        await evaluate(
+          `${card(70)}.querySelector('button').dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))`,
+        );
+        await until(`${items}.length > 0`, 5000);
+        const labels = await evaluate(`${items}.map((x) => x.textContent.trim())`);
+        assert.equal(labels.length, 1, `a night per night queue, no session: ${JSON.stringify(labels)}`);
+        assert.match(labels[0], w.item);
+        assert.equal(drafts().length, 2, 'nothing drafted by opening the menu');
+        await evaluate(`${items}[0].click()`);
+        await until(`!${card(70)}`, 10000);
+        assert.deepEqual(drafts().slice(2), ['alpha:F-001-T70']);
+        await until(`${w.note}.test(${note})`, 5000);
+        const planned = `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')]`;
+        const night = `${planned}.find((s) => s.textContent.includes('F-001-T70'))`;
+        await until(`!!${night}`, 5000);
+        // A drop on an owner session places nothing; on a night it drafts the step.
+        const drop = (/** @type {string} */ slot) => `(() => {
+          const data = new DataTransfer();
+          ${card(71)}.querySelector('button').dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }));
+          for (const type of ['dragover', 'drop'])
+            ${slot}.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+        })()`;
+        const session = `${planned}.find((s) => /${language === 'it' ? 'Sessione' : 'Session'}/i.test(s.textContent))`;
+        await until(`!!${session}`, 5000);
+        await evaluate(drop(session));
+        await until(`${w.only}.test(${note})`, 5000);
+        assert.equal(drafts().length, 3);
+        await evaluate(drop(night));
+        await until(`!${card(71)}`, 10000);
+        assert.deepEqual(drafts().slice(3), ['alpha:F-001-T71']);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      fixture.close();
+    }
+  });
 }

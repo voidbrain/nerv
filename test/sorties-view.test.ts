@@ -8,13 +8,20 @@ import { Store } from '../src/store.ts';
 import { toSortie, type FeedSortie, type SortieRow } from '../src/dashboard-view.ts';
 import {
   inFilter,
+  markWords,
   matchesSearch,
   mergeSorties,
+  originLabel,
+  sortieCost,
   planView,
+  searchNote,
+  spearText,
   sortiesEmpty,
   sortiesLine,
   type FeedSortieDetail,
+  rowWhen,
 } from '../src/sorties-view.ts';
+import { thinkingBySortie } from '../src/pilots-view.ts';
 import { LiveFeed } from '../web/src/live-feed.ts';
 import { Session } from '../web/src/session.ts';
 
@@ -114,6 +121,103 @@ test('F-130-T06 join: the sorties query pages, searches and explains a sortie as
   }
 });
 
+test('F-130-T42 join: a row says where its sortie came from and the last line of the reply, never the chat id', async () => {
+  const store = new Store(':memory:');
+  const token = 's'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    const open = (source: string, title: string, conversation?: string) => {
+      const id = store.ledger.openSortie(source, title, 'trusted');
+      if (conversation) store.ledger.note(id, 'misato.request', { text: title, conversation });
+      return id;
+    };
+    // Long enough never to be part of a sortie's random id, which the answer carries too.
+    const chat = '987654321012';
+    const phone = open('misato', 'Neutral phone request', `telegram:${chat}`);
+    const base = open('misato', 'Neutral base request', 'kaji:base-02-7f');
+    const brief = open('hyuga', 'Neutral brief');
+    const page = open('misato', 'Neutral page request', 'dashboard:7f');
+    const shell = open('misato', 'Neutral terminal request', 'cli');
+    const errand = open('owner', 'Neutral errand');
+    const desk = open('misato', 'Neutral panel request', `panel:${'7f'.repeat(15)}`);
+    store.db.prepare('UPDATE sorties SET spent=0.0125 WHERE id=?').run(phone);
+    // Only Misato's own turn writes a reply: the test records one as that turn does.
+    const reply = 'misato.reply' as 'misato.request';
+    store.ledger.note(phone, reply, { text: 'An earlier reply' });
+    store.ledger.note(phone, reply, { text: 'First line\nThe kite is packed.\n\n' });
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/sorties?limit=20`, {
+      headers: { authorization: 'Bearer ' + token },
+    });
+    const body = await response.text();
+    assert.ok(!body.includes(chat), 'the chat id stays in the service');
+    const rows = new Map((JSON.parse(body) as FeedSortie[]).map((s) => [s.id, toSortie(s)]));
+    const origins = (language: 'en' | 'it', eva: boolean) =>
+      [phone, base, brief, page, shell, errand, desk].map((id) => originLabel(rows.get(id)!.origin, language, eva));
+    assert.deepEqual(origins('en', false), ['Telegram', 'from base-02', 'the brief', '', '', '', '']);
+    assert.equal(rows.get(desk)!.origin, 'panel', 'a desk panel is not the page');
+    assert.deepEqual(origins('it', true), [
+      'Telegram',
+      'da base-02',
+      'Hyuga',
+      'dashboard',
+      'terminale',
+      '',
+      'pannello',
+    ]);
+    // B-405-T03: under Eva a row says its cost where the ledger has one.
+    assert.deepEqual(
+      [phone, page].map((id) => sortieCost(rows.get(id)!.spent)),
+      ['$0.013', ''],
+    );
+    assert.equal(rows.get(phone)!.reply, 'The kite is packed.');
+    assert.equal(rows.get(page)!.reply, undefined);
+    assert.ok(matchesSearch(rows.get(phone)!, 'packed'), 'the search reads the reply too');
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+  }
+});
+
+test('F-130-T42: the searched words are marked, whatever their case, and special characters are plain text', () => {
+  assert.deepEqual(markWords('Pack the Kite (red)', 'kite (red'), [
+    { text: 'Pack the ', hit: false },
+    { text: 'Kite', hit: true },
+    { text: ' ', hit: false },
+    { text: '(red', hit: true },
+    { text: ')', hit: false },
+  ]);
+  assert.deepEqual(markWords('Kite', ' '), [{ text: 'Kite', hit: false }]);
+  assert.equal(searchNote('kite', 1, 'en'), '“kite” from the search in Sorties: 1 match here.');
+  assert.equal(searchNote('kite', 0, 'it'), '“kite” dalla ricerca in Sortite: 0 corrispondenze qui.');
+});
+
+test('F-130-T42: who thinks now is told for each sortie', () => {
+  const entry = {
+    id: 't1',
+    pilot: 'Misato',
+    role: 'planner',
+    model: 'neutral-model',
+    startedAt: '2026-12-26T09:00:00Z',
+  };
+  const body = {
+    thinking: [
+      { ...entry, sortieId: 'r1' },
+      { ...entry, id: 't2' },
+    ],
+  };
+  assert.deepEqual(
+    [...thinkingBySortie(body, 'it', false)],
+    [['r1', [{ id: 't1', text: 'Pianificatore (neutral-model)', startedAt: entry.startedAt }]]],
+  );
+  assert.equal(thinkingBySortie(null, 'en', true).size, 0);
+});
+
 const row = (over: Partial<SortieRow>): SortieRow =>
   ({ id: 'S-1', realId: 'r1', title: 'Neutral', status: 'done', why: '', created: '', ...over }) as SortieRow;
 
@@ -129,4 +233,81 @@ test('F-130-T06: filters, search words and the empty lines read as on the old pa
     'No sortie matches “kite” in all history among the failed or stopped ones. Try another word, or press Esc in the box to clear it.',
   );
   assert.equal(sortiesEmpty(3, 'done', '', 'it'), 'Nessuna sortita tra quelle fatte adesso.');
+});
+
+test('B-405: a row says when its sortie started, as the old page: the time, yesterday, or the day', () => {
+  const now = new Date(2026, 11, 23, 13, 0).getTime();
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).getTime();
+  assert.equal(rowWhen(at(23, 9), now, 'en'), '09:05');
+  assert.equal(rowWhen(at(22, 23), now, 'en'), 'yesterday 23:05');
+  assert.equal(rowWhen(at(22, 23), now, 'it'), 'ieri 23:05');
+  assert.equal(rowWhen(at(20, 9), now, 'en'), '20 Dec 09:05');
+});
+
+test('F-130-T37: what a stopped sortie had already changed is named with its undo; what only read is not', () => {
+  const action = (id: string, tool: string, effect: string) => ({ id, tool, status: 'done', ballot: { effect } });
+  const detail = [action('a', 'reminders.list', 'read'), action('b', 'gmail.send', 'irreversible')];
+  const d = { id: 'x', title: 'Neutral', source: 'owner', status: 'open', detail } as unknown as FeedSortieDetail;
+  const happened = [
+    { actionId: 'a', tool: 'reminders.list', inverse: null },
+    { actionId: 'b', tool: 'gmail.send', inverse: null },
+  ];
+  assert.equal(
+    spearText(d, { revoked: 1, stoodDown: 2, happened }, 'en'),
+    'Stopped: 1 grant revoked, 2 cards stood down. Already done: gmail.send (no undo).',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 0, happened: happened.slice(0, 1) }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. Nothing had been changed yet.',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 1, happened: [] }, 'it'),
+    'Fermata: 0 permessi revocati, 1 scheda ritirata. Niente era ancora cambiato.',
+  );
+});
+test('F-130-T37: a stop says what ended before it, what still runs or failed, and what another base may still do', () => {
+  const action = (id: string, status: string, tool = 'reminders.add') => ({
+    id,
+    tool,
+    status,
+    ballot: { effect: 'write-local' },
+  });
+  const detail = [
+    action('a', 'done'),
+    action('b', 'proposed', 'browser.click'),
+    action('c', 'failed', 'gmail.send'),
+    action('d', 'done', 'kaji.run'),
+  ];
+  const d = { id: 'abcd-1', title: 'Neutral', source: 'owner', status: 'open', detail } as unknown as FeedSortieDetail;
+  const all = [
+    { actionId: 'a', tool: 'reminders.add', inverse: 'reminders.cancel' },
+    { actionId: 'b', tool: 'browser.click', inverse: null },
+    { actionId: 'c', tool: 'gmail.send', inverse: null },
+    { actionId: 'd', tool: 'kaji.run', inverse: null },
+  ];
+  const none = { revoked: 0, stoodDown: 0 };
+  assert.equal(
+    spearText(d, { ...none, ended: 'done', happened: [] }, 'en'),
+    'S-ABCD had already ended. Nothing was stopped or changed.',
+  );
+  assert.equal(
+    spearText(d, { ...none, ended: 'failed', happened: [] }, 'it'),
+    'S-ABCD era già finita. Niente è stato fermato o cambiato.',
+  );
+  assert.equal(
+    spearText(d, { ended: 'failed', revoked: 0, stoodDown: 1, happened: [], remotePending: 1 }, 'en'),
+    'S-ABCD had already ended. What it had left was withdrawn: 0 grants revoked, 1 card stood down. 1 request for another base is being cancelled; it may still happen there.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(0, 3) }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. Already done: reminders.add (undo: reminders.cancel). Still running, it may finish: browser.click. Failed, it may have changed something: gmail.send.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(3), remotePending: 1 }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. 1 request for another base is being cancelled; it may still happen there.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(3), remotePending: 2 }, 'it'),
+    'Fermata: 0 permessi revocati, 0 schede ritirate. 2 richieste per un’altra base sono in annullamento; possono ancora avvenire lì.',
+  );
 });

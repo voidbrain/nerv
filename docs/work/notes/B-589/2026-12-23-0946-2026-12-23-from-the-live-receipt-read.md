@@ -1,0 +1,1 @@
+2026-12-23, from the live receipt (read by the coordinator): fence 619, health ok with waitedMs 15230, last step verify:started, ended 09:11:35Z. What the last look saw is not stored, so the cause stays likely, not proven.

@@ -2,18 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clickNamedControl } from '../src/browser-control.ts';
 import { createCdpBrowserDriver } from '../src/browser-cdp-driver.ts';
+import { testChrome } from '../tools/test-chrome.mjs';
 
-const chrome =
-  process.env.CHROME_BIN ||
-  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(
-    existsSync,
-  );
+const chrome = testChrome();
 
 // An invented page: one ordinary button, a password field, a payment button, an open dialog and a button
 // that raises a JavaScript alert. Page text tries to give an instruction; it must stay data.

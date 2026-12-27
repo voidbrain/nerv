@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-415",
-  "kind": "bug",
-  "title": "Flaky Windows test: kaji.run to a revoked base times out at its own 30 s limit",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

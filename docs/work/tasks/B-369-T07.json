@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-369-T07",
+  "parent": "B-369",
+  "title": "Whether the three double-press files can share one Chrome",
+  "goal": "The double-press tests cost less only if their timing stays true",
+  "status": "closed",
+  "acceptance": [
+    "Three pages at once in one Chrome keep each press's timing and each page's timers as true as one page alone, or the files stay as they are and the reason is written",
+    "2026-12-27, not built, measured: with three pages in one Chrome one page counts as hidden, though each had a window of its own. The presses still came within 16 ms of their moment, but a 300 ms timer in the pages fired 10 ms late in the median, 790 to 851 ms at the 90th percentile and up to 1910 ms; with one page never more than 23 ms (load 30 to 36). The guard (web/src/steady-cards.ts, SETTLE_MS 700) counts from the moment the cards are drawn, and a hidden page draws and refreshes late, so the presses would no longer meet the redraw as they do for a person, and a real double press could stay unseen. The three files stay as they are, one page each",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): the acceptance takes either answer, and the reason is written above with its numbers: three pages in one Chrome fire their timers late, so the three files stay as they are."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/double-press.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 2815,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

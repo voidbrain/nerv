@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "nerv-planner",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "about": "F-120-T09: Misato's first planning turn over NERV's real tool index, for Italian and English requests. Each case names the subjects already read with tools.read (read), the switched-off packs (packs), and invented reminders or facts. Built into nerv-planner-v1.json by tools/gauntlet-planner-pack.mjs.",
   "now": "2026-08-03T08:00:00.000Z",
   "timeZone": "Europe/Rome",
@@ -526,6 +526,134 @@
         "fleet"
       ],
       "request": "print the feet for Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-count-and-fin-it",
+      "scenario": "print-count-and-fin",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "stampa due piedini e la pinna di Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-count-and-fin-en",
+      "scenario": "print-count-and-fin",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "print two feet and the fin for Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-rear-bumper-it",
+      "scenario": "print-rear-bumper",
+      "language": "it",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "stampa il paraurti posteriore di Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-rear-bumper-en",
+      "scenario": "print-rear-bumper",
+      "language": "en",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "print the rear bumper for Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-new-fin-it",
+      "scenario": "print-new-fin",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "stampa la pinna nuova di Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-new-fin-en",
+      "scenario": "print-new-fin",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "print the new fin for Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-described-fin-it",
+      "scenario": "print-described-fin",
+      "language": "it",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "stampa la pinna con il letto per il gps di Smoke",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-described-fin-en",
+      "scenario": "print-described-fin",
+      "language": "en",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "print the fin with the gps bed for Smoke",
       "expected": {
         "decision": "action",
         "tool": "fleet.print",

@@ -79,7 +79,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${cards}.length === 3`, 10000);
           const owner = q('[data-testid="wg-hide-owner"] button');
           const docs = q('[data-testid="wg-cat-hide-docs"] button');
-          assert.equal(await evaluate(`${owner}.getAttribute('aria-label')`), w.owner);
+          // The page draws before its language has arrived.
+          await until(`${owner}.getAttribute('aria-label') === ${JSON.stringify(w.owner)}`, 10000);
           assert.equal(await evaluate(`${docs}.getAttribute('aria-label')`), w.docs);
           // Hide owner steps: the owner check goes, in every layout.
           await evaluate(`${owner}.click()`);

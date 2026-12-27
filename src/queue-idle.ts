@@ -5,6 +5,8 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { GoesOn, Subscription, WindowHold } from './window-hold.ts';
+import type { Runner } from './queue-runs.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -12,6 +14,12 @@ export type QueueCause =
   // F-260-T01: too many check jobs wait on GitHub.
   | 'github-busy'
   | 'repo-held'
+  // F-239-T02: a job of the same record or area, or one that changes the same file, runs in the repository.
+  | 'same-record'
+  | 'same-area'
+  | 'file-overlap'
+  // F-239-T02: the owner has not said yet which shared Git settings of the repository stay after a stop.
+  | 'git-settings'
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
@@ -22,14 +30,25 @@ export type QueueCause =
   | 'owner'
   | 'release'
   | 'card'
+  // F-268-T03: the queue was saved before a Save was its approval, on another base, or changed with none.
+  | 'needs-save'
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
+  // F-268-T07: 90% of the subscription's window is used.
+  | 'window'
   | 'index'
   | 'other';
 
 /** How long a queue that should work may start nothing before it is idle. */
 export const QUEUE_IDLE_AFTER_MS = 10 * 60_000;
+
+/** F-174-T07: the job a queue runs. */
+export interface QueueJob {
+  step: string;
+  jobId: string;
+  runner: string;
+}
 
 /** What the supervisor says of one queue after a pass (src/queue-supervisor.ts QueueStatus). */
 export interface QueueIdleStatus {
@@ -42,11 +61,17 @@ export interface QueueIdleStatus {
   /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
   drains?: boolean;
   batch: number | null;
-  job: unknown;
+  job: QueueJob | null;
   wait: string | null;
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** F-268-T07: the subscription's window behind the cause 'window'. */
+  window?: QueueHealth['window'];
+  /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 export interface QueueHealth {
@@ -58,6 +83,8 @@ export interface QueueHealth {
    */
   state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
   batch: number | null;
+  /** F-174-T07: the job it runs; absent when it runs none. */
+  job?: QueueJob;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
@@ -69,13 +96,25 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** F-268-T07: the subscription's window that holds the queue. */
+  window?: { provider: Subscription } & WindowHold;
+  /** F-268-T08: the subscriptions the owner's Go on anyway moves it past 90% of; absent when none. */
+  goesOn?: GoesOn[];
+  /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
     'github-busy': 'starts again by itself once fewer checks wait',
-    'repo-held': "starts once the repository's job or lander ends",
+    'repo-held': 'starts once a job or the lander of the repository ends',
+    'same-record': "starts once the record's running job ends",
+    'same-area': "starts once the area's running job ends",
+    'file-overlap': 'starts once the job that changes the same file ends',
+    'git-settings': 'goes on by itself after your answer, at the top of the page',
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
@@ -86,17 +125,22 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
-    'approval-limit':
-      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
+    'needs-save': 'starts once you press Save in the River',
+    'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
+    window: 'goes on by itself when the limit renews',
     index: 'reads the live index again every minute',
     other: 'checks again every minute',
   },
   it: {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
     'github-busy': 'riparte da sola quando i controlli in attesa calano',
-    'repo-held': 'avvia quando il job o il lander del repository finisce',
+    'repo-held': 'avvia quando un job o il lander del repository finisce',
+    'same-record': 'avvia quando il job in corso dello stesso record finisce',
+    'same-area': 'avvia quando il job in corso della stessa area finisce',
+    'file-overlap': 'avvia quando il job che cambia lo stesso file finisce',
+    'git-settings': 'riparte da sola dopo la tua risposta, in cima alla pagina',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
@@ -106,10 +150,11 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
-    'approval-limit':
-      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
+    'needs-save': 'parte quando premi Salva nel River',
+    'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
+    window: 'riparte da sola quando il limite si rinnova',
     index: "rilegge l'indice live ogni minuto",
     other: 'ricontrolla ogni minuto',
   },
@@ -117,7 +162,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
 
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ * no job. F-260-T01, F-268-T07: one that waits while GitHub is busy, or for its subscription's window to renew, waits
+ * as it should, however long; F-239-T02: so does one that waits for an answer the owner is asked once per repository.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
@@ -125,20 +171,24 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.queue <= count &&
   s.batch !== null &&
   !s.job &&
-  !s.causes.includes('github-busy');
+  !s.causes.includes('github-busy') &&
+  !s.causes.includes('git-settings') &&
+  !s.causes.includes('window');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
- * Returns the new map; `prev` is left as it is.
+ * Returns the new map; `prev` is left as it is. `start`: since when a queue not in `prev` stands; else now.
  */
 export function trackIdle(
   prev: ReadonlyMap<number, string>,
   statuses: readonly QueueIdleStatus[],
   count: number,
   now: Date,
+  start: (queue: number) => string | null = () => null,
 ): Map<number, string> {
   const next = new Map<number, string>();
-  for (const s of statuses) if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? now.toISOString());
+  for (const s of statuses)
+    if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? start(s.queue) ?? now.toISOString());
   return next;
 }
 
@@ -164,7 +214,16 @@ function healthOf(
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)
-      return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+      return {
+        queue: s.queue,
+        state: 'working',
+        batch: s.batch,
+        job: s.job,
+        wait: null,
+        causes: [],
+        since: null,
+        action: null,
+      };
     // B-471-T01: the owner's Pause or Stop is its own state, not a wait.
     if (s.control === 'paused' || s.control === 'stopped')
       return {
@@ -186,7 +245,9 @@ function healthOf(
         causes: [...s.causes],
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
+        ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -198,6 +259,7 @@ function healthOf(
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
       ...(s.approval ? { approval: s.approval } : {}),
+      ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
     };
   });
 }
@@ -210,15 +272,53 @@ export interface QueueHealthWords {
   rvHealthIdle: string;
   rvHealthPaused: string;
   rvHealthStopped: string;
+  rvHealthOwner: string;
+  rvHealthOwnerSince: string;
+  rvHealthOwnerDay: string;
+  rvHealthWaitingDay: string;
+  rvHealthIdleDay: string;
 }
 
-/** B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54". */
-export function queueHealthHead(h: QueueHealth, words: QueueHealthWords, when: (iso: string) => string): string {
+/** The causes that end only when the owner acts: a decision or step, a card, a Save, a reconcile. */
+const OWNERS: ReadonlySet<QueueCause> = new Set([
+  'owner',
+  'card',
+  'needs-save',
+  'approval-limit',
+  'update-uncertain',
+  'git-settings',
+]);
+const needsOwner = (h: QueueHealth): boolean =>
+  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
+
+/** B-441-T06: how the queue does, for its mark on the River: it works, waits, is stuck, or needs the owner. */
+export function queueHealthTone(h: QueueHealth): 'ok' | 'waiting' | 'stuck' | 'owner' {
+  if (needsOwner(h)) return 'owner';
+  return h.state === 'working' ? 'ok' : h.state === 'idle' ? 'stuck' : 'waiting';
+}
+
+/**
+ * B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54",
+ * "needs you since 10:08". `day` gives a time on another day as its day alone, null for one today.
+ */
+export function queueHealthHead(
+  h: QueueHealth,
+  words: QueueHealthWords,
+  when: (iso: string) => string,
+  day: (iso: string) => string | null = () => null,
+): string {
   if (h.state === 'working') return words.rvHealthWorking;
   if (h.state === 'paused') return words.rvHealthPaused;
   if (h.state === 'stopped') return words.rvHealthStopped;
-  if (h.since === null) return words.rvHealthWaiting;
-  return (h.state === 'idle' ? words.rvHealthIdle : words.rvHealthWaitingSince).replace('{time}', when(h.since));
+  const owner = needsOwner(h);
+  if (h.since === null) return owner ? words.rvHealthOwner : words.rvHealthWaiting;
+  const [time, date] = owner
+    ? [words.rvHealthOwnerSince, words.rvHealthOwnerDay]
+    : h.state === 'idle'
+      ? [words.rvHealthIdle, words.rvHealthIdleDay]
+      : [words.rvHealthWaitingSince, words.rvHealthWaitingDay];
+  const other = day(h.since);
+  return other === null ? time.replace('{time}', when(h.since)) : date.replace('{day}', other);
 }
 
 /** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */

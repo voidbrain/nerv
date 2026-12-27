@@ -1,5 +1,5 @@
 import { modelLabel } from './model-label.ts';
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   BxButton,
   BxDialog,
@@ -10,11 +10,13 @@ import {
   type MenuPoint,
   type SelectOption,
 } from '@voidbrain/bricks/components';
-import { RUNNERS, runnerModels, type QueueControls, type Runner } from '../../src/queue-runs.ts';
+import { RUNNERS, runnerModels, type QueueControls, type Runner, type RunUntil } from '../../src/queue-runs.ts';
 import { Language } from './language.ts';
+import { QueueLength } from './queue-length.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'pause' | 'resume' | 'stop' | 'card';
+export type QueueAction =
+  'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'length' | 'pause' | 'resume' | 'stop' | 'card';
 
 /** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
 export interface QueueChoice {
@@ -23,6 +25,8 @@ export interface QueueChoice {
   model?: string;
   /** Change agent…'s runner, with its `model`. */
   runner?: Runner;
+  /** Change length…'s choice; left out: without end. */
+  until?: RunUntil;
 }
 
 /** B-545: a queue's controls as the page knows them now. */
@@ -36,13 +40,13 @@ export interface MenuControls extends QueueControls {
 /**
  * F-181-T39: a River queue head's ⋯ (the approved mock), a 🧱 Bricks bx-menu at the button. A queue running now offers
  * Stack or Unstack (a band's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
- * River does the action. F-185-T24: a queue + Queue added offers Change model… (a 🧱 Bricks bx-dialog with its
- * runner's models), a queue running now Pause or Resume and the last queue still running Stop, through the queue's one
+ * River does the action. F-185-T24: a queue + Queue added offers Change agent…, Change length… (F-185-T44) and Change model… (a 🧱 Bricks bx-dialog with its
+ * runner's models), a queue running now Pause or Resume and Stop, through the queue's one
  * stored control (F-164-T93, /api/queues/controls; src/queue-runs.ts queueControls).
  */
 @Component({
   selector: 'nerv-queue-menu',
-  imports: [BxButton, BxDialog, BxFormField, BxMenu, BxSelect],
+  imports: [BxButton, BxDialog, BxFormField, BxMenu, BxSelect, QueueLength],
   template: `
     <bx-menu
       data-testid="rv-queue-menu"
@@ -86,6 +90,21 @@ export interface MenuControls extends QueueControls {
         </form>
       </bx-dialog>
     }
+    @if (pickingLength()) {
+      <bx-dialog
+        data-testid="rv-length-dialog"
+        [open]="pickingLength()"
+        [heading]="t().rvLengthHeading.replace('{queue}', queue())"
+        (closed)="pickingLength.set(false)"
+      >
+        <form class="qm-form" (submit)="$event.preventDefault(); saveLength()">
+          <nerv-queue-length [today]="today()" />
+          <p class="qm-note">{{ t().rvLengthNote }}</p>
+          <p class="qm-error" data-testid="rv-length-error" role="alert">{{ error() }}</p>
+          <bx-button type="submit" size="sm" data-testid="rv-length-save">{{ t().rvModelSave }}</bx-button>
+        </form>
+      </bx-dialog>
+    }
   `,
   styles: `
     :host,
@@ -96,10 +115,23 @@ export interface MenuControls extends QueueControls {
       display: grid;
       gap: var(--bx-space-3);
     }
+    .qm-note,
+    .qm-error {
+      margin: 0;
+      color: var(--muted);
+    }
+    .qm-error {
+      color: var(--danger);
+    }
+    .qm-error:empty {
+      display: none;
+    }
   `,
 })
 export class QueueMenu {
   readonly chosen = output<QueueChoice>();
+  /** Today as YYYY-MM-DD. */
+  readonly today = input.required<string>();
 
   protected readonly t = inject(Language).t;
   protected readonly open = signal(false);
@@ -110,6 +142,11 @@ export class QueueMenu {
   private readonly controls = signal<MenuControls | null>(null);
   protected readonly picking = signal(false);
   protected readonly pickingAgent = signal(false);
+  protected readonly pickingLength = signal(false);
+  /** Why the length was refused. */
+  readonly error = signal('');
+  private readonly length = viewChild(QueueLength);
+  private currentUntil: RunUntil | undefined;
   protected readonly runner = signal<Runner>('claude');
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly model = signal('default');
@@ -132,6 +169,7 @@ export class QueueMenu {
       ? [
           { value: 'agent', label: t.rvChangeAgent },
           { value: 'model', label: t.rvChangeModel },
+          { value: 'length', label: t.rvChangeLength },
         ]
       : [];
     if (kind === 'later') return [...model, { value: 'remove', label: t.rvRemoveQueue }];
@@ -141,8 +179,10 @@ export class QueueMenu {
           ...model,
           ...(c.known
             ? [
-                { value: c.control ? 'resume' : 'pause', label: c.control ? t.rvResume : t.rvPause },
+                ...(c.control ? [{ value: 'resume', label: c.above ? t.rvResumeAbove : t.rvResume }] : []),
+                ...(c.control || c.above ? [] : [{ value: 'pause', label: t.rvPause }]),
                 ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
+                ...(c.remove ? [{ value: 'remove', label: t.rvRemoveQueue }] : []),
               ]
             : []),
         ]
@@ -162,6 +202,9 @@ export class QueueMenu {
       this.runner.set(this.currentRunner);
       this.model.set(this.current);
       this.pickingAgent.set(true);
+    } else if (value === 'length') {
+      this.error.set('');
+      this.pickingLength.set(true);
     } else this.chosen.emit({ queue: this.queue(), action: value as QueueAction });
   }
 
@@ -181,7 +224,25 @@ export class QueueMenu {
     if (this.model() !== this.current) this.chosen.emit({ queue: this.queue(), action: 'model', model: this.model() });
   }
 
-  /** Opens the menu of `queue` at a point in the viewport; `model` and `runner` are the queue's now. */
+  constructor() {
+    // The dialog's fields are drawn as it opens: they start from the queue's length now.
+    effect(() => {
+      const fields = this.length();
+      if (fields) untracked(() => fields.show(this.currentUntil));
+    });
+  }
+
+  /** The dialog closes once the River took the length; a refused one stays open with why. */
+  protected saveLength(): void {
+    // B-607: a second quick click: the length is saved and the dialog closed.
+    if (!this.pickingLength()) return;
+    this.error.set('');
+    const until = this.length()?.until();
+    this.chosen.emit({ queue: this.queue(), action: 'length', ...(until ? { until } : {}) });
+    if (!this.error()) this.pickingLength.set(false);
+  }
+
+  /** Opens the menu of `queue` at a point in the viewport; `model`, `runner` and `until` are the queue's now. */
   openAt(
     queue: string,
     kind: 'later' | 'stacked' | 'folded',
@@ -190,12 +251,14 @@ export class QueueMenu {
     controls: MenuControls | null,
     model: string,
     runner: Runner,
+    until: RunUntil | undefined,
   ): void {
     this.queue.set(queue);
     this.kind.set(kind);
     this.controls.set(controls);
     this.current = model;
     this.currentRunner = runner;
+    this.currentUntil = until;
     this.point.set({ x, y });
     this.open.set(true);
   }

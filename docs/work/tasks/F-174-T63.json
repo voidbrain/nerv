@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-174-T63",
+  "parent": "F-174",
+  "title": "Open in Mac terminal: accept the push guard of every published Harness release",
+  "goal": "The button works in every project that has an unchanged push guard, whichever Harness version it carries",
+  "status": "planned",
+  "acceptance": [
+    "Today the button accepts only the guard files of NERV's own install folder (F-174-T61). On 2026-12-23 nine of the twelve other projects had another version and would be refused",
+    "Accepted: a tools/guard.mjs of a published Harness release, compared with a fixed list of checksums that comes with NERV's own copy, and a hook that is byte for byte the text which that listed guard.mjs writes; nothing is read from the project or the network to decide it. A release with a known hole can be taken off the list, and its guard is then refused",
+    "A new release enters the list in the change that adopts it in NERV, made from the Harness's published tags; a check fails when the list lacks NERV's own version",
+    "Only releases in which the hook loads nothing else from the folder on a push are listed, and a test checks that for each",
+    "A refusal says in plain words, in English and Italian, which Harness version the project needs, or that its guard was changed",
+    "Failing tests first: an older published guard with its hook is accepted; one changed byte in either file, a release taken off the list, a link and an unknown version are refused, and nothing in the folder has run; a security review in a fresh context"
+  ],
+  "dependsOn": [
+    "F-174-T61"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "tools/**",
+    "docs/decisions/coding-mac-terminal.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

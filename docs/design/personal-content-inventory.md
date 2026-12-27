@@ -41,6 +41,7 @@ can fold it into an `episodes` summary. No `facts` row is written from mail with
 | `kaji_outbox` (`store.ts`), `worker_jobs` (`worker-jobs.ts`) | Work sent to another base: arguments, request, result | Forever | A: 30 days after done |
 | `orchestration_runs`, `orchestration_chunks`, `orchestration_handoffs`, `orchestration_piece_sorties`, `orchestration_plan_calls` (`orchestration-store.ts`, F-193) | A plan's piece goals and the summaries coder and reviewer hand each other; each piece's sortie and the plan's count of model calls | Forever (handoffs append-only, the count only grows) | A: 30 days after the run ends |
 | `session_limit_targets` (`session-limit-resume.ts`), `eva_jobs` (`eva-jobs.ts`) | A coding job's prompt and repository path; job detail | Forever | A: 30 days after finished |
+| `coding_runs`, `coding_run_logs`, `coding_run_actions` (`coding-job-history.ts`, F-216) | What a coding job came to; its actions and output, secrets hidden | Rows 2 years and 10,000 at most; actions and output 90 days, 200 runs and 32 MB at most | Keep: already pruned |
 | `coordinator_replication_log` (`coordinator-replication.ts`) | Copies of changed rows for the standby | Until acknowledged | Keep: already pruned |
 | `coordinator_state` (`coordinator-snapshot.ts`) | Telegram card and message state (ids, button rows) | Current only | Keep: one row, overwritten |
 | `lists`, `list_items` (`lists.ts`) | Shopping and other lists | Until removed | A: ticked items after 30 days; B: until removed |
@@ -66,7 +67,7 @@ F-138), `push_last_result`, `coding_model_leases`, `coordinator_epoch_acks`, `st
 `incident_circuit_history`, `instrumentality_runs`, `registry`, `registry_roots`, `registry_seen`, `kaji_seen`,
 `kaji_outbox_pilots`, `identity`, `bootstrap_receipts`, `bootstrap_resource`, `bootstrap_releases`, `operations`,
 `resource`, `clock`, `releases`, `root_migrations`, `root_migration_resource`, `root_migration_clock`,
-`root_migration_recovery`, `queue_batches`, `resume_intents`, `watch_steps`, `watch_cursors`, `whole_job_handoffs`,
+`root_migration_recovery`, `queue_batches`, `resume_intents`, `resume_runs`, `watch_steps`, `watch_cursors`, `whole_job_handoffs`,
 `worker_sessions`, `worker_approvals`, `worker_cancellations`, `worker_releases`, `worker_legacy_outbox`,
 `worker_outbox_cancels`, `worker_outbox_attempts`, `worker_outbox_reconciliations`.
 

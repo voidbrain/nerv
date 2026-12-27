@@ -54,6 +54,7 @@ test(
     const store = new Store(':memory:');
     // A well base: what is red in this test, the update made red.
     let brainAlive = true;
+    let saved = 'en';
     const doctor = store.doctor.bind(store);
     Object.assign(store, {
       doctor: () => ({ ...doctor(), processes: { nervous: true, brainAlive }, degraded: [] }),
@@ -62,7 +63,9 @@ test(
         return { state: 'off' };
       },
       modelUsage: async (/** @type {any} */ before, /** @type {any} */ limit) => store.usage.page(before, limit),
-      setLanguage: async (/** @type {string} */ language) => ({ language }),
+      // F-267-T04: kept, as NERV keeps it: after a choice the page reads the saved language again.
+      languageSettings: async () => ({ language: saved }),
+      setLanguage: async (/** @type {string} */ language) => ({ language: (saved = language) }),
     });
     const token = 'u'.repeat(32);
     let port = 0;
@@ -181,7 +184,7 @@ test(
         assert.equal(await evaluate(TEXT), '');
         await shot('1440-4-back');
 
-        // The phone, on the simple page, with a message half written.
+        // The phone, on Home, with a message half written.
         await width(390, 844);
         await open('/');
         const field = `document.querySelector('main textarea, main input[type="text"], main input:not([type])')`;
@@ -191,7 +194,7 @@ test(
         await evaluate(`scrollTo(0, 0); window.before = true`);
         markUpdaterRunning(home, RUN);
         markUpdaterStep(home, UPDATE_STEPS.en.plan);
-        // This page has no stream: shown again, it looks at once.
+        // Shown again, the page looks at once.
         await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
         await until(says('Checking the update plan'), 10000);
         await shot('390-1-running');
@@ -212,7 +215,7 @@ test(
         await until(`window.before === undefined && !!${field}`, 30000);
 
         // An update that did not complete says why, in the page's language, until it is closed.
-        await until(`!document.querySelector('.connect')`, 15000);
+        await until(`!!document.querySelector('nerv-home-chat')`, 15000);
         await evaluate(
           `{ const s = document.querySelector('nerv-language-control select'); s.value = 'it'; s.dispatchEvent(new Event('change')); }`,
         );

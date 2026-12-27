@@ -4,11 +4,12 @@
   "parent": "B-540",
   "title": "Failing tests, then the lander request waits for gh and a failure says why",
   "goal": "Failing tests, then the lander request waits for gh and a failure says why",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The result of a slow read reaches the queue log and the inbox; a real failure names its reason",
     "2026-12-22, implemented on the local branch fix/b-540-land-read-limit, not pushed: the request has 120 s (each gh read has its own 30 s limit; the reads run in the nervous process and nothing waits on them), and the log line ends with the error. Two tests failed first, then test/queue-land.test.ts and the supervisor tests pass (96 of 96). Not tried on the running service.",
-    "2026-12-22, review (CHANGES) fixed: the nervous process answered \"Internal error.\" for any gh failure, and the first test skipped that step. It now answers one of four fixed words (gh timed out, gh is not signed in, no network, other error), never the text of gh; the test goes through the Runtime with a failing gh and failed first."
+    "2026-12-22, review (CHANGES) fixed: the nervous process answered \"Internal error.\" for any gh failure, and the first test skipped that step. It now answers one of four fixed words (gh timed out, gh is not signed in, no network, other error), never the text of gh; the test goes through the Runtime with a failing gh and failed first.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: test/queue-land.test.ts:459 (a slow PR list is waited for and reaches the queue log), :502 (a fixed reason through the Runtime), :556, :564 (the service log says why). File passes."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

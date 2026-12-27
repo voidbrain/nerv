@@ -98,6 +98,8 @@ export function writeReport(report,output){
 }
 // B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
 function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
+// B-369: over 80% of that half still passes, and is said as a CI warning.
+function warnBudget(id,durationMs,groupTimeoutMs){const half=groupTimeoutMs/2;if(durationMs>half*0.8&&durationMs<=half)process.stderr.write(`::warning::Group ${id} took ${Math.round(durationMs/1000)} s, over 80% of its ${half/1000} s limit\n`);}
 function checkGroupBudgets(report){
  const limit=report?.limits?.groupTimeoutMs;
  if(!Number.isSafeInteger(limit)||limit<=0||!Array.isArray(report?.results)||report.results.length===0)throw Error('Invalid evaluation report budget limits');
@@ -105,6 +107,7 @@ function checkGroupBudgets(report){
   if(r?.status==='not-run')continue;
   if(typeof r?.durationMs!=='number'||!Number.isFinite(r.durationMs))throw Error('Invalid evaluation report budget limits');
   const error=budgetError(r.id,r.durationMs,limit);if(error)throw Error(error);
+  warnBudget(r.id,r.durationMs,limit);
  }
 }
 export async function run(args=[],{supervised=false}={}){
@@ -128,12 +131,12 @@ export async function run(args=[],{supervised=false}={}){
    if(Date.now()>=deadline){results.push({id:group.id,iteration:iteration+1,status:'not-run',counts:{tests:0,passed:0,failed:0,skipped:0},error:'Suite time budget exhausted'});continue;}
    process.stderr.write(`Evaluating ${group.id} (${iteration+1}/${config.repeat})\n`);
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
-   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
+   const begin=performance.now();const child=await runProcess(['--test','--import','./test/fixtures/temp-folder.ts','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
    const durationMs=Math.round(performance.now()-begin);
    const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),effectiveError=child.error||overBudget;
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);
    if(child.status!==0)process.stderr.write(clean(output)+'\n');
-   if(overBudget)process.stderr.write(overBudget+'\n');
+   if(overBudget)process.stderr.write(overBudget+'\n');else warnBudget(group.id,durationMs,groupTimeoutMs);
    results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!effectiveError&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs,exitCode:child.status,error:effectiveError?clean(effectiveError):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
   }
  }

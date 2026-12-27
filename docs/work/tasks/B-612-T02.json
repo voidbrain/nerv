@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-612-T02",
+  "parent": "B-612",
+  "title": "The owner removes what a queue above the number still holds",
+  "goal": "The owner frees the steps a queue above the number holds, from the River",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: the menu of a queue above the number offers Remove once no job of it runs; its open steps are then free for the other queues, and its lane goes",
+    "It shares its code with F-185-T43 (Remove for any queue with nothing running)",
+    "Browser test in English and Italian, 1440 and 390 px, axe clean",
+    "2026-12-26, Done 2026-12-26: Remove skips the open steps with no hold and marks the queue removed; Bring back is Resume; the admin token may not remove. Owner that day: \"put this in another queue and close this\", without losing or parking its steps",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/queue-runs.test.ts, test/queue-controls.test.ts and test/queue-rows.test.ts pass: a queue above the number offers Remove once no job of it runs, its open steps are free for the others and its row goes. The press, both languages, 390 px and axe are in test/workshop-river-queue-menu.browser.mjs, green in that CI run."
+  ],
+  "dependsOn": [
+    "B-612-T01"
+  ],
+  "resources": [
+    "src/queue-store.ts",
+    "web/src/river-view.ts",
+    "web/src/queue-menu.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 from the code read. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2784,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

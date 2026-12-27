@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-272-T10",
+  "parent": "F-272",
+  "title": "One new session from the note, only when the old session and its agents are seen idle",
+  "goal": "NERV can hand work over without two sessions on one branch",
+  "status": "planned",
+  "acceptance": [
+    "Later, not designed yet: first its own design in docs/decisions/session-limits.md, with the open points listed there, and its own security review. The lines below are the idea so far",
+    "Failing tests first, with stand-ins: NERV looks, takes the pause, looks again, then starts; busy, waiting, not listed, or a program whose state it cannot read starts nothing and sends one message. Every order of events of docs/decisions/session-limits.md, \"The tests\", is a test",
+    "NERV stopped between taking and starting: one message, no second try, also after several restarts. The owner can give the pause back to the old window if no new session runs",
+    "Every worktree in the note is on its branch and head with nothing uncommitted; the start folder is the coordinator's own, a linked worktree already trusted; a main checkout or an untrusted folder starts nothing. The prompt is the checked note; permissions are never more than a normal start",
+    "Used by the owner's hand-over choice (F-272-T07). After a reset it runs by itself only after his yes, off until then; he is asked only if F-272-T04's message has come often",
+    "Before it is used, with the coordinator's yes, one try with the real program in a test repository: the hook blocks an old window and an old agent, and the session list shows both as busy; if the list cannot show a window's agents, NERV starts nothing for such a window. Security review by a fresh context"
+  ],
+  "dependsOn": [
+    "F-272-T09"
+  ],
+  "resources": [
+    "src/session-limit-resume.ts",
+    "src/nervous-process.ts",
+    "test/session-hand-over.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

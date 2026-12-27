@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { branchHead, runCodingJobInWorktree } from '../src/coding-job.ts';
-import { Store } from '../src/store.ts';
+import { settledOutcome, Store } from '../src/store.ts';
 
 // B-516-T02: a job ended with its commit and no PR; before its card is approved another PR does the step. Across the
 // join: a real job branch, the Store's gate and executor, git with a bare remote, and gh (a fake program on PATH).
@@ -98,7 +98,7 @@ else if (a.startsWith('pr create')) {
         head: branchHead(job.worktreePath, BRANCH),
       },
     });
-    const decided = store.decide(card.approvalId!, 'approve', 'owner');
+    const decided = await settledOutcome(store.decide(card.approvalId!, 'approve', 'owner'));
     return {
       error: decided.error ?? '',
       opened: existsSync(created) ? readFileSync(created, 'utf8') : null,

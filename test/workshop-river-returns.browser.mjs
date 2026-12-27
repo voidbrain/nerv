@@ -20,8 +20,18 @@ const REPOS = [
   { id: 'beta', emoji: '🧱', label: 'Beta' },
 ];
 const WORDS = {
-  en: { fixing: '↩ fixing 🧱 #17', fixed: '#17 fixed in Q-03·1', stack: 'Stack' },
-  it: { fixing: '↩ sistema 🧱 #17', fixed: '#17 si sistema in Q-03·1', stack: 'Impila' },
+  en: {
+    fixing: '↩ fixing 🧱 #17',
+    fixed: '#17 fixed in Q-03·1',
+    stack: 'Stack',
+    unnamed: ['↩ fixing 🧱 Train #12', 'Train #12 fixed in Q-03·1'],
+  },
+  it: {
+    fixing: '↩ sistema 🧱 #17',
+    fixed: '#17 si sistema in Q-03·1',
+    stack: 'Impila',
+    unnamed: ['↩ sistema 🧱 Treno #12', 'Treno #12 si sistema in Q-03·1'],
+  },
 };
 const member = (/** @type {number} */ number, /** @type {string} */ checks) => ({
   number,
@@ -39,15 +49,18 @@ const pr = (/** @type {number} */ number, /** @type {string} */ status, /** @typ
   train: null,
 });
 
-/** The River with a failed train of two PRs; `fixed`: whether an open step of Q-03's batch is on the broken one. */
-const river = (/** @type {'en' | 'it'} */ language, /** @type {boolean} */ fixed) =>
+/**
+ * The River with a failed train of two PRs; `fixed`: whether an open step of Q-03's batch is on the broken one, or on
+ * both, when neither fails the train's check on its own.
+ */
+const river = (/** @type {'en' | 'it'} */ language, /** @type {boolean | 'both'} */ fixed) =>
   riverMock({
     language,
     clock: CLOCK,
     repos: REPOS,
     later: false,
     batches: [['beta:F-002-T01', 'beta:F-002-T02', 'beta:F-002-T04']],
-    prs: [pr(17, 'failed', ['browser 3']), pr(6, 'green'), pr(11, 'pending')],
+    prs: [fixed === 'both' ? pr(17, 'green') : pr(17, 'failed', ['browser 3']), pr(6, 'green'), pr(11, 'pending')],
     landers: [{ repo: 'beta', prs: [6, 17, 11] }],
     trains: (at) => [
       {
@@ -65,6 +78,7 @@ const river = (/** @type {'en' | 'it'} */ language, /** @type {boolean} */ fixed
     setup: (store) => {
       store.queues().progress(3, 'beta:F-002-T01', { state: 'done', pr: 17 });
       if (fixed) store.queues().progress(3, 'beta:F-002-T02', { state: 'open', pr: 17 });
+      if (fixed === 'both') store.queues().progress(3, 'beta:F-002-T04', { state: 'open', pr: 6 });
     },
   });
 const RIVER = `document.querySelector('[data-testid="wg-river"]')`;
@@ -154,6 +168,41 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   );
 }
 
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`a failed train whose broken PR is not known names no PR (${language})`, { timeout: 180000 }, async () => {
+    const [fixing, fixed] = WORDS[language].unnamed;
+    const fixture = await river(language, 'both');
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1100,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await fixture.open(b);
+        await until(`${RIVER}?.querySelectorAll('.bx-rv-return').length > 0`, 15000);
+        assert.deepEqual(await evaluate(lines), [['fix', 'beta#12', 'q3-b1']]);
+        assert.deepEqual(await evaluate(said), [['q3-b1', fixing]]);
+        assert.ok((await evaluate(`${BOARD}.textContent.replace(/\\s+/g, ' ')`)).includes(fixed), 'said on the train');
+        assert.match(
+          await evaluate(`${RIVER}.querySelector('.bx-rv-return').getAttribute('aria-label')`),
+          new RegExp(fixing.slice(-9)),
+        );
+        await settle();
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+          { violations: [], undecided: [] },
+        );
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}
+
 test('with no batch known to fix it, the failed train says nothing', { timeout: 180000 }, async () => {
   const fixture = await river('en', false);
   try {
@@ -202,18 +251,34 @@ const row = (/** @type {number} */ number, /** @type {string | null} */ finding,
     : [],
 });
 const SENT = {
-  en: { fixing: '↩ fixing 🧱 #65', fixed: '#65 fixed in Q-03·1', nobody: '#58 sent back · nobody on it' },
-  it: { fixing: '↩ sistema 🧱 #65', fixed: '#65 si sistema in Q-03·1', nobody: '#58 da rifare · nessuno ci lavora' },
+  en: {
+    fixing: '↩ fixing 🧱 #65',
+    fixed: '#65 fixed in Q-03·1',
+    nobody: '#58 sent back · not in a queue',
+    outside: '#59 being fixed outside the queues',
+  },
+  it: {
+    fixing: '↩ sistema 🧱 #65',
+    fixed: '#65 si sistema in Q-03·1',
+    nobody: '#58 da rifare · in nessuna coda',
+    outside: '#59 si sistema fuori dalle code',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `a PR sent back points at the batch that has its step, or nobody (${language})`,
+    `a PR sent back points at the batch that has its step, or says that no queue has it (${language})`,
     { timeout: 180000 },
     async () => {
       const w = SENT[language];
       const reader = new LandingZoneReader(
-        () => JSON.stringify([row(41, null), row(65, 'The list is empty.'), row(58, 'The menu closes too soon.')]),
+        () =>
+          JSON.stringify([
+            row(41, null),
+            row(65, 'The list is empty.'),
+            row(58, 'The menu closes too soon.'),
+            row(59, 'The menu has no name.'),
+          ]),
         undefined,
         (repo) => (repo === 'beta' ? { prs: [41, 65], since: '2030-01-07T08:30:00Z' } : null),
       );
@@ -224,6 +289,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         later: false,
         batches: [['beta:F-002-T01', 'beta:F-002-T02', 'beta:F-002-T04']],
         openPrs: { 'beta:F-002-T02': [65], 'beta:F-002-T09': [58] },
+        // F-238-T08: an agent outside NERV works on #59, whose step is in no queue.
+        setup: (store) => store.outsideAgents().start('beta:F-002-T08', 'fixes the menu', 59),
         landingRead: () => reader.read({ allowlist: () => ['beta'], solution: async () => ['beta'] }),
       });
       try {
@@ -244,6 +311,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await settle();
             const board = await evaluate(`${BOARD}.textContent.replace(/\\s+/g, ' ')`);
             assert.ok(board.includes(w.fixed), board);
+            assert.ok(board.includes(w.outside), board);
             assert.ok(!board.includes('The menu'), 'the reason is the line’s own, not on the card');
             if (width === 1440) {
               assert.deepEqual(await evaluate(lines), [['fix', 'beta', 'q3-b1']]);

@@ -4,12 +4,14 @@
   "parent": "F-130",
   "title": "EVA cages with heartbeats, and a pilot's call names, on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "/api/eva/instances matches live.js; heartbeats keep animating",
     "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
     "A pilot's call name and second name are edited on its card as live.js does (PATCH /api/pilots/<id>), with a test across the handler and the component",
-    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the heartbeat trace is bricks:F-076-T01 (bx-heartbeat-trace); the cages and name fields are built on it"
+    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the heartbeat trace is bricks:F-076-T01 (bx-heartbeat-trace); the cages and name fields are built on it",
+    "2026-12-23: can start: bx-heartbeat-trace (bricks:F-076-T01, closed) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)",
+    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/eva-cages-panel.ts, pilot-names.ts, src/eva-cages-view.ts; eva-cages.browser.mjs (3 same polls touch nothing, PATCH of a name through the server, refusal, axe, 390 px), eva-cages-view.test.ts, pilots-view.test.ts:98."
   ],
   "dependsOn": [
     "F-130-T29",
@@ -31,6 +33,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2691,
+      "train": 2692,
+      "commit": "93588033c53fc4cb0f02245e3e6e369e1704bad1"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -41,10 +52,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-09 from F-130-T29: the cages with the heartbeat canvas, and the name fields. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Split 2026-12-09 from F-130-T29: the cages with the heartbeat canvas, and the name fields. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -70,6 +81,10 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 2691,
+      "note": "implemented"
     }
   ]
 }

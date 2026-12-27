@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-615",
+  "kind": "bug",
+  "title": "Print phrases stop at \"paraurti\", \"la pinna nuova\" and words that only describe the part",
+  "priority": "P2",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "id": "B-614-T02",
+  "parent": "B-614",
+  "title": "After a restart of NERV a job's older Stop card still ends its wait for the usage limit",
+  "goal": "The owner's Stop is for the job, also when NERV was restarted while the card waited",
+  "status": "closed",
+  "acceptance": [
+    "Failing test first (test/b614-job-limit-resume.test.ts): a first run asks for a package, the run after it is limited, NERV is restarted, and the first run's Stop card is approved while the job waits, or after it went on. Without the change: \"is not running\", and the job goes on.",
+    "The runs a waiting run goes on from are kept with its wait, in session_limit_targets (`goes_on_from`, additive); a database from before gets the column and reads as none.",
+    "A run the owner asked for since is still never stopped by an older card (the test of B-614-T01).",
+    "2026-12-26: test/b614-job-limit-resume.test.ts now asserts that a job waiting in a database without goes_on_from gets the column, empty, and goes on from no run.",
+    "2026-12-27, closed: test/b614-job-limit-resume.test.ts passes on main 58d9d9d03 with the check added in #2769."
+  ],
+  "dependsOn": [
+    "B-614-T01"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "src/session-limit-resume.ts",
+    "test/b614-job-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2662,
+      "train": 2666,
+      "commit": "7d4d45288077051adadd79a2ba55d5dc9727cb11"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2777,
+      "train": 2790,
+      "commit": "8c072611699d5b8c8ee1d4c46805cc2114dc5c0b"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24 in one go with the other gap the review of #2650 left. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2662,
+      "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
+    },
+    {
+      "pr": 2777,
+      "note": "recorded"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
+    }
+  ]
+}

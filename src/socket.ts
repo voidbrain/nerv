@@ -1,4 +1,4 @@
-import type { Server } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { StoreApi } from './runtime.ts';
@@ -8,9 +8,12 @@ export function attachRpcSocket(
   store: StoreApi,
   token: string | (() => string),
   options: { language?: string; timeZone?: string },
+  /** Upgrades another listener answers (F-174-T02: the terminals' own socket). */
+  elsewhere: (request: IncomingMessage) => boolean = () => false,
 ) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: false });
   server.on('upgrade', (request, socket, head) => {
+    if (elsewhere(request)) return;
     // B-527: Node hands over an upgrade socket with no error listener; a client reset would end the process.
     socket.on('error', () => socket.destroy());
     const value = Buffer.from(request.headers.authorization ?? ''),

@@ -1,7 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Language } from './language.ts';
-import { pushAvailable, pushSubscribed, setPush } from './push-subscription.ts';
-import { Session } from './session.ts';
+import { PushSwitch } from './push-switch.ts';
 import { Panel } from './ui.ts';
 
 /**
@@ -14,16 +13,28 @@ import { Panel } from './ui.ts';
   imports: [Panel],
   template: `
     <nerv-panel [heading]="t().puTitle" headingId="dash-push" id="push">
-      @if (!available) {
-        <p class="meta" data-testid="pu-unavailable">{{ t().puUnavailable }}</p>
+      @if (!push.available) {
+        @if (safariTab) {
+          <p class="meta" data-testid="pu-unavailable">{{ t().puUnavailable }}</p>
+        } @else {
+          <p class="meta" data-testid="pu-note">{{ t().puNoBrowser }}</p>
+        }
+      } @else if (push.permission() === 'denied') {
+        <p class="meta" data-testid="pu-note">{{ t().puBlocked }}</p>
+      } @else if (push.checking()) {
+        <p class="meta" data-testid="pu-note">{{ t().puChecking }}</p>
+      } @else if (push.broken()) {
+        <p class="meta" data-testid="pu-note">{{ t().puBroken }}</p>
       } @else {
         <p class="row">
-          <span data-testid="pu-state">{{ on() ? t().puOn : t().puOff }}</span>
-          <button type="button" class="open" data-testid="pu-toggle" [disabled]="busy()" [attr.aria-pressed]="on()" (click)="toggle()">
-            {{ on() ? t().puTurnOff : t().puTurnOn }}
+          <span data-testid="pu-state">{{ push.on() ? t().puOn : t().puOff }}</span>
+          <button type="button" class="open" data-testid="pu-toggle" [disabled]="push.busy()" [attr.aria-pressed]="push.on()" (click)="push.toggle()">
+            {{ push.on() ? t().puTurnOff : t().puTurnOn }}
           </button>
         </p>
-        <p role="status" class="meta" [class.danger]="failed()">{{ failed() ? t().pushError : '' }}</p>
+        <p role="status" class="meta" [class.danger]="push.failed()" [attr.data-testid]="push.declined() ? 'pu-note' : null">
+          {{ push.failed() ? t().pushError : push.declined() ? t().puDeclined : '' }}
+        </p>
       }
     </nerv-panel>
   `,
@@ -60,29 +71,8 @@ import { Panel } from './ui.ts';
   `,
 })
 export class PushPanel {
-  private readonly session = inject(Session);
   protected readonly t = inject(Language).t;
-  protected readonly available = pushAvailable();
-  protected readonly on = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly failed = signal(false);
-
-  constructor() {
-    if (this.available) void pushSubscribed().then((on) => this.on.set(on));
-  }
-
-  protected async toggle(): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.failed.set(false);
-    try {
-      const on = !this.on();
-      await setPush(on, (path, init) => this.session.request(path, init));
-      this.on.set(on);
-    } catch {
-      this.failed.set(true);
-    } finally {
-      this.busy.set(false);
-    }
-  }
+  protected readonly push = inject(PushSwitch);
+  /** Only Safari (iOS) has `navigator.standalone`: its tab can receive pushes once the app is on the Home Screen. */
+  protected readonly safariTab = 'standalone' in navigator;
 }

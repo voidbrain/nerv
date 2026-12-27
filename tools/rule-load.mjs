@@ -9,6 +9,8 @@
 //   - --check (F-076-T05): warns, never fails, when the always-loaded set, a procedure file or a trigger's total passes
 //     rules.budgets ({ always, procedure, trigger }; defaults 3500, 2000, 5000). With --strict (F-149-T04) an overrun
 //     exits 1: the harness repository's CI fails on it; a project's CI keeps the warning.
+//   - Named paths (F-169-T01): rules.paths ({ "<name>": { pages: [paths], budget } }) adds up the pages one job reads, each
+//     page once; --check holds the total to the path's own budget, as a trigger's.
 // Anchors follow GitHub's slugs without the -1, -2 suffixes of repeated headings; links resolve from the repository
 // root and never above it.
 // Tokens are characters ÷ 4, rounded up, unless --tokenizer="<command>" names a command that reads the text on stdin
@@ -210,12 +212,24 @@ export function ruleLoad(root, { count = estimate, withSections = false } = {}) 
     };
   });
 
+  const paths = Object.entries(cfg.paths ?? {}).map(([name, { pages, budget } = {}]) => {
+    const inside = (p) => typeof p === 'string' && p && !p.startsWith('/') && !normalize(p).split('/').includes('..');
+    if (!Array.isArray(pages) || !pages.length || !pages.every(inside) || !Number.isInteger(budget) || budget < 1)
+      throw Error(`rules.paths "${name}" needs pages (files in this repository) and a budget (whole tokens)`);
+    const items = [...new Set(pages.map((p) => normalize(p)))].map((path) => {
+      const text = read(path);
+      return text === null ? { path, missing: true, tokens: 0 } : { path, tokens: tokens(text) };
+    });
+    return { name, pages: items, tokens: items.reduce((s, p) => s + p.tokens, 0), budget };
+  });
+
   const budgets = { always: 3500, procedure: 2000, trigger: 5000, ...(cfg.budgets ?? {}) };
   return {
     budgets,
     method: count === estimate ? 'characters ÷ 4' : `tokenizer command: ${count.command ?? 'custom'}`,
     always: { tokens: alwaysTotal, files: always },
     triggers,
+    paths,
     procedures: { tokens: procedures.reduce((s, p) => s + p.tokens, 0), files: procedures },
   };
 }
@@ -239,6 +253,14 @@ export function overBudget(report) {
       out.push(
         `"${t.trigger}" reads ${n(t.total)} tokens in all, over the ${n(b.trigger)} budget: route it to a smaller file or section`,
       );
+  for (const p of report.paths) {
+    for (const page of p.pages)
+      if (page.missing) out.push(`the path "${p.name}" names ${page.path}, which is not there`);
+    if (p.tokens > p.budget)
+      out.push(
+        `the path "${p.name}" reads ${n(p.tokens)} tokens in ${p.pages.length} pages, over its ${n(p.budget)} budget: shorten a page or move what this path does not need`,
+      );
+  }
   return out;
 }
 export function format(report) {
@@ -251,6 +273,9 @@ export function format(report) {
       .join(', ');
     out.push(`  +${n(t.tokens).padStart(7)} = ${n(t.total).padStart(7)}  ${t.trigger}: ${what || 'no document'}`);
   }
+  if (report.paths.length) out.push('', 'By named path (every page once, of its budget):');
+  for (const p of report.paths)
+    out.push(`  ${n(p.tokens).padStart(7)} of ${n(p.budget)}  ${p.name} (${p.pages.length} pages)`);
   out.push('', `Procedure files: ${n(report.procedures.tokens)} in all`);
   for (const p of [...report.procedures.files].sort((a, b) => b.tokens - a.tokens)) {
     out.push(`  ${n(p.tokens).padStart(7)}  ${p.path}`);

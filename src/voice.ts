@@ -113,7 +113,7 @@ export function parseVoiceCommandIntent(transcript: string, language?: VoiceLang
     };
   }
 
-  // F-083-T08: the words of a cooking session (src/cooking-session.ts) too, so they run hands-free.
+  // F-083-T08: the words of a cooking session (src/cooking-session.ts) too. A guess: it never skips the yes (B-605).
   if (
     /\b(passaggio|avanti|prossimo|timer|ripeti|indietro|pronto|primo step|cuciniamo|next step|first step|repeat|instructions|ready|back|cook)\b/.test(
       lower,
@@ -124,7 +124,7 @@ export function parseVoiceCommandIntent(transcript: string, language?: VoiceLang
       language: lang,
       requiresConfirmation: false,
       refused: false,
-      reason: 'Read-only / hands-free recipe navigation.',
+      reason: 'Recipe navigation.',
     };
   }
 
@@ -214,8 +214,8 @@ export function evaluateVoiceCorpus(corpus: VoiceCorpus): VoiceCorpusReport {
 export interface PushToTalkDraft extends VoiceIntentMatch {
   transcript: string;
   /**
-   * Speech-to-text is shown for owner confirmation before execution (F-007-T03), except a cooking-session command:
-   * hands-free cooking acts on what it hears (F-083-T08, owner 2026-12-09 "drop tap").
+   * Speech-to-text is shown for owner confirmation before execution (F-007-T03), except a command of an open cooking
+   * session: hands-free cooking acts on what it hears (F-083-T08, owner 2026-12-09 "drop tap").
    */
   confirmationRequired: boolean;
   /** Draft preparation never triggers silent physical or state-changing activation. */
@@ -232,8 +232,15 @@ export interface PushToTalkConfirmation {
 /**
  * Prepares a push-to-talk speech-to-text transcript for confirmation on the dashboard or companion (F-007-T03).
  * Never executes any action or physical activation on transcription alone.
+ *
+ * B-605: `handsFree` is the service's own answer that the whole transcript is a command of the cooking session open in
+ * this conversation (Runtime.handsFree). The intent guessed from single words never skips the yes.
  */
-export function preparePushToTalkDraft(transcript: string, language?: VoiceLanguage): PushToTalkDraft {
+export function preparePushToTalkDraft(
+  transcript: string,
+  language?: VoiceLanguage,
+  handsFree = false,
+): PushToTalkDraft {
   const clean = transcript.trim();
   if (!clean || clean.length > 4000) {
     throw new Error('Voice transcript is required (1–4000 characters).');
@@ -242,7 +249,10 @@ export function preparePushToTalkDraft(transcript: string, language?: VoiceLangu
   return {
     transcript: clean,
     ...match,
-    confirmationRequired: match.intent !== 'cooking-step',
+    ...(match.intent === 'cooking-step' && !handsFree
+      ? { requiresConfirmation: true, reason: 'These words go to the chat as a message, after your yes.' }
+      : {}),
+    confirmationRequired: match.refused || !handsFree,
     executed: false,
   };
 }
@@ -252,8 +262,9 @@ export function confirmPushToTalkDraft(
   transcript: string,
   confirmed: boolean,
   language?: VoiceLanguage,
+  handsFree = false,
 ): PushToTalkConfirmation {
-  const draft = preparePushToTalkDraft(transcript, language);
+  const draft = preparePushToTalkDraft(transcript, language, handsFree);
   if (draft.refused) {
     return { accepted: false, refused: true, reason: draft.reason, draft };
   }

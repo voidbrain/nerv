@@ -4,12 +4,15 @@
   "parent": "F-265",
   "title": "Update an app from its card",
   "goal": "The owner brings an app up to date without a terminal",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Update runs as a launchd job of its own by the contract's phases (\"Update\"), on the owner's tap only; the previous version stays beside the new one and only the launchd file changes; it refuses while the app is busy, asks again before the stop, and holds the app's lock; the card shows Updating, then the new version or the failure in one sentence",
     "A kill is tested in every phase and between the steps of going back: before switch nothing of the app changed; from switch on the card says Update unfinished and the owner's Put back gives the old version and its data, also when it was itself killed; a new version that is Running after a kill counts as updated. The record of the way back is complete on disk before switch; a missing record, or an app that does not stop, changes nothing. Every phase has its time limit. The new version is the commit fixed at the start; neither NERV nor the update pulls, switches or builds in a checkout; an app that was off is off again. Tested too: a new version Running after a kill in try shows Running and not Changed; Put back stays when the app did not stop; a kill between the two files of done and then Put back leaves both naming the old folder",
     "NERV deletes only what its own list of made folders and snapshots names, written before each is made; a path that already exists and is not listed stops the update, and a missing or unreadable list deletes nothing and is not replaced; a version folder also needs the exact place and an app.json with the app's id and the commit of its name; the owner's checkout, or anything on no list, stays. Older snapshots than the last three go by that list. Before the tap the page says the line about a tab that still holds something unsaved",
-    "Failing-first tests with the stand-in app; security review in a fresh context"
+    "Failing-first tests with the stand-in app; security review in a fresh context",
+    "2026-12-26, verified on main, kept implemented. Left: The security review does not cover the code merged after e592fe0b, and I found no later review on the PR.",
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. Every other line holds: test/apps-update.test.ts (30 tests: a kill in every phase and in the way back, the lists of made folders, time limits) and test/apps-page.browser.mjs pass. That reader also read the code that came after e592fe0b (d06052ef7, baa0df4ba, the merge a2d3815a5) and 618f781e0, and found nothing wrong; no review verdict is posted on #2518. Left: the security review's verdict on that code. When this step closes, F-265-T08 is the owner's turn and needs its page first.",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): the security review in a fresh context approved #2518 at baa0df4ba, the code after e592fe0b included; its three notes do not block, and a build that outlives a killed job is F-265-T14. test/apps-update.test.ts (30) and test/apps-page.browser.mjs (8) pass. The owner's page of F-265-T08 is now F-265-T15."
   ],
   "dependsOn": [
     "F-265-T04",
@@ -21,13 +24,31 @@
     "src/apps-api.ts",
     "src/apps-cli.ts",
     "web/src/apps-page.ts",
-    "web/src/i18n.ts",
-    "test/apps-update.test.ts"
+    "test/apps-update.test.ts",
+    "src/apps-update-record.ts",
+    "src/apps-launchctl.ts",
+    "src/apps-launchd.ts",
+    "src/apps-state.ts",
+    "src/apps-lock.ts",
+    "src/apps.ts",
+    "src/app-row.ts",
+    "src/apps-view.ts",
+    "test/apps-page.browser.mjs",
+    "test/fixtures/stand-in-app/build.mjs"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2518,
+      "train": 2681,
+      "commit": "830447c1fc90b5b64341f251e19fd0d6da1c236f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -36,10 +57,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Re-estimated 2026-12-22 at agent speed, 2.5 h before: with two versions side by side there is one rename to undo and no app code in the recovery. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-22 at agent speed, 2.5 h before: with two versions side by side there is one rename to undo and no app code in the recovery. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 2
   },
@@ -51,6 +72,18 @@
     {
       "pr": 2410,
       "note": "recorded"
+    },
+    {
+      "pr": 2518,
+      "note": "recorded"
+    },
+    {
+      "pr": 2842,
+      "note": "recorded"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ]
 }

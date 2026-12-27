@@ -66,18 +66,6 @@ describe('B-536 an approval recorded before a stop and never run', () => {
     assert.ok(!kinds.includes('grant.used'));
   });
 
-  it('a Reject of a queue card leaves its queue without an approval', () => {
-    const h = setup();
-    h.store.forecastSettings().save({ queues: 1 });
-    const until = new Date(Date.now() + 3_600_000).toISOString();
-    const grants = () => h.store.queues().grants;
-    const grant = grants().proposeStanding(1, { runner: 'claude', model: 'default', until, steps: null })!;
-    const { id } = h.ask('queue.allow', { queue: 1, runner: 'claude', model: 'default', until, grant: grant.id });
-    h.approveAndStop(id);
-    h.store.decide(id, 'reject', 'telegram');
-    assert.equal(grants().standingById(grant.id)!.state, 'proposed');
-  });
-
   it('a Reject of a package card ends the request and says so, once', () => {
     const h = setup();
     const pkg = { runId: 'job-invented', name: 'tiny-date', version: '1.2.3' };

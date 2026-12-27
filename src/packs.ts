@@ -56,6 +56,8 @@ export interface PackManifest {
     conversation: string,
     ctx: PackChatContext,
   ) => Promise<string | undefined>;
+  /** B-605: the whole message is a command that handleChatMessage answers by itself now, so spoken words need no yes. */
+  readonly handsFree?: (message: string, conversation: string) => boolean;
   readonly handleTelegramText?: (text: string, store: unknown) => Promise<string | undefined>;
   readonly resolveTelegramPhoto?: (
     store: unknown,
@@ -205,6 +207,10 @@ export class PackRegistry {
       }
     }
     return undefined;
+  }
+
+  handsFree(message: string, conversation: string, config?: PacksConfig): boolean {
+    return this.enabledPacks(config).some((pack) => pack.handsFree?.(message, conversation) === true);
   }
 
   async handleTelegramText(text: string, store: unknown, config?: PacksConfig): Promise<string | undefined> {

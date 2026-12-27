@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
-import { readOutputEvents } from '../src/coding-job-output.ts';
+import { JobOutput, readOutputEvents } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { JobEventParser, JobEvents, type JobAction, type JobActionsRead } from '../src/job-events.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -84,6 +84,8 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
     assert.deepEqual(out, {
       testPassed: true,
       testSummary: 'Done: 2 tests pass',
+      // B-467-T06 (requirement changed: the whole last message is kept, for the PR's text).
+      report: 'Done: 2 tests pass',
       tokens: 125,
       costUsd: 0.42,
       usage: [{ inputTokens: 105, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: 0, reasoningTokens: null }],
@@ -163,6 +165,18 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
       out.testSummary,
       'claude exit 1: Invalid API key · Please run /login\n(node:1) Warning: something deprecated',
     );
+  });
+
+  it('F-216-T16: a long stderr does not push the words of a failed run out of what is kept', async () => {
+    const bin = join(mkdtempSync(join(root, 'both-')), 'claude');
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nprocess.stdout.write('Invalid API key · Please run /login'); process.stderr.write('warning '.repeat(200) + 'last'); process.exitCode = 1;\n`,
+    );
+    chmodSync(bin, 0o755);
+    const { testSummary } = await run(bin, { messages: [], output: '' });
+    assert.match(testSummary, /^claude exit 1: Invalid API key · Please run \/login\n….*warning last$/);
+    assert.ok(testSummary.length < 640, String(testSummary.length));
   });
 
   it('one line of 40 MB is passed over at once, and the result after it read', async () => {
@@ -463,4 +477,101 @@ it('F-216-T02: the serving process reads the actions from the nervous process', 
     await runtime.close();
   }
   assert.ok(existsSync(join(home, 'nerv.sqlite')));
+});
+
+// F-216-T07: each text message of a claude job is a line of its raw output and an action of its own, so a secret cut in
+// two between them was hidden by no pattern. Invented values only.
+describe('F-216-T07: a secret split over two text messages', posix, () => {
+  const X = 'inventedINVENTED0123456789';
+  /** What the raw output and the actions' titles show of these messages. */
+  async function shown(...messages: string[]) {
+    const fake = fakeClaude([{ type: 'system', subtype: 'init' }, ...messages.map(text)], [result()]);
+    fake.go();
+    const seen = { messages: [] as unknown[], output: '' };
+    await run(fake.bin, seen);
+    const output = new JobOutput();
+    output.append(seen.output);
+    output.end();
+    const parser = new JobEventParser();
+    const events = new JobEvents();
+    for (const m of seen.messages) for (const e of parser.feedMessage(m)) events.add(e);
+    return {
+      raw: output.read(0).text,
+      titles: events.read().events.map((e) => e.title),
+    };
+  }
+
+  for (const [what, before, one, two] of [
+    ['a token, cut early', 'Found ', 'ghp_inve', X.slice(4)],
+    ['a token, cut late', 'Found ', `ghp_${X}`, '0a1b2c3d4e'],
+    ['a token cut within its first letters', 'Found ', 'gh', `p_${X}`],
+    ['a token after its name', 'token: ', 'ghp_inve', X.slice(4)],
+    ['a value with no form of its own, after its name', 'token: ', 'inve12', 'nted3456'],
+    ['a value that starts the second message', 'password:', '', 'inve12nted'],
+    ['a bearer value', 'Authorization: Bearer ', 'inve12', X],
+    ['an sk- key', 'Found ', 'sk-inve12', X],
+    ['a signed web token', 'Found ', 'eyJinvented12', '34.eyJinvented1234.inve12'],
+    ['the password of a web address', 'Remote ', 'https://user:inve12', 'nted34@host.invalid/x'],
+    ['a value in JSON', '{"api_key": ', '"inve12', 'nted34"}'],
+  ] as const)
+    it(what, async () => {
+      const { raw, titles } = await shown(`${before}${one}`, `${two} is it`);
+      const first = one.replace(/^"|https:\/\/user:/, '');
+      const second = two.replace(/"\}$|@host.*$/, '');
+      for (const [where, said] of [
+        ['raw output', raw],
+        ['titles', titles.join('\n')],
+      ] as const) {
+        if (first.length > 2) assert.ok(!said.includes(first), `${where}: ${said}`);
+        assert.ok(!said.includes(second), `${where}: ${said}`);
+        assert.match(said, /is it/, 'what follows it stays');
+      }
+    });
+
+  it('a secret over three messages', async () => {
+    const { raw, titles } = await shown('Found ghp_inve12', 'nted3456', `${X} is it`);
+    for (const said of [raw, titles.join('\n')]) assert.doesNotMatch(said, /inve/);
+  });
+
+  it('a private key over two messages, and a quoted password of two words', async () => {
+    const line = 'MIIinventedINVENTED0123456789abcdefABCDEF0123456789inventedABCD01';
+    const begin = `-----BEGIN ${'PRIVATE'} KEY-----`;
+    for (const [one, two] of [
+      [`${begin}\n${line}\n${line.slice(0, 30)}`, `${line.slice(30)}\n${line}\n-----END ${'PRIVATE'} KEY-----`],
+      ['password: "inve12 one', 'inve34 two" is it'],
+    ] as const) {
+      const { raw, titles } = await shown(one, two);
+      for (const said of [raw, titles.join('\n')]) assert.doesNotMatch(said, /inve|INVE|MII/);
+    }
+  });
+
+  it('F-216-T22: the end result, which repeats the last message, hides the half of a split token too', async () => {
+    const last = 'nted0123456789ABCDEF is it';
+    const fake = fakeClaude([text('Found ghp_inve12'), text(last)], [result({ result: last })]);
+    fake.go();
+    const out = await run(fake.bin, { messages: [], output: '' });
+    assert.equal(out.testSummary, '[redacted] is it');
+    assert.equal(out.report, '[redacted] is it', 'B-467-T06: the report goes in a PR');
+  });
+
+  it('ordinary words stay, whatever the message before ends with', async () => {
+    for (const [one, two] of [
+      ['It imports sk-learn', 'and numpy, both installed.'],
+      ['The page is at http://localhost:4396', 'Next, the tests.'],
+      ['Next: the token', 'count is wrong.'],
+      ['Two files changed.', 'Now the tests.'],
+      ['Send it with the header Bearer', 'and a value.'],
+    ] as const) {
+      const { raw, titles } = await shown(one, two);
+      assert.equal(raw, `${one}\n${two}\n`);
+      assert.deepEqual(titles, [one, two]);
+    }
+    // The secret is whole in the first message: the next one starts with a word, not with the rest of it.
+    for (const one of [`Found ghp_${X}`, 'I set password: inve12', 'password: inve12']) {
+      const { raw, titles } = await shown(one, 'Now the 2 tests.');
+      assert.match(raw, /\nNow the 2 tests\.\n$/);
+      assert.equal(titles[1], 'Now the 2 tests.');
+      assert.doesNotMatch(raw + titles.join(), /inve/);
+    }
+  });
 });

@@ -1,7 +1,8 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { BxButton, BxDisclosure, BxInput, BxToggle } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { factText, lilithEpisodes, lilithFacts, lilithHistory, lilithWords } from '../../src/lilith-view.ts';
+import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -25,7 +26,10 @@ const POLL_MS = 15_000;
       @if (failure()) {
         <p class="warn" role="status" data-testid="li-failed">{{ failure() }}</p>
       }
-      @for (f of facts(); track f.id) {
+      @if (find().trim()) {
+        <p class="meta" data-testid="li-find">{{ found() }}</p>
+      }
+      @for (f of shown(); track f.id) {
         <div class="fact" [attr.data-fact]="f.id">
           @if (editing() === f.id) {
             <form class="row" (submit)="$event.preventDefault(); saveEdit(f.id)">
@@ -71,7 +75,7 @@ const POLL_MS = 15_000;
           </bx-disclosure>
         </div>
       } @empty {
-        @if (read()) {
+        @if (read() && !facts().length) {
           <p class="meta" data-testid="li-empty">{{ w().none }}</p>
         }
       }
@@ -93,24 +97,6 @@ const POLL_MS = 15_000;
     :host {
       display: block;
       min-width: 0;
-    }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-danger: var(--danger);
-      /* text on the danger button: dark on the dark themes' bright status colours, light on the light theme's */
-      --bx-on-status: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-disclosure-fg: var(--accent);
-      /* the fact fields (bx-input) paint these; Bricks resolves them on :root to its light base */
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
@@ -186,6 +172,10 @@ export class LilithPanel {
   protected readonly forgetting = signal('');
   protected readonly open = signal('');
   protected readonly facts = computed(() => lilithFacts(this.factsBody(), this.language.lang()));
+  /** F-130-T42: the search in Sorties: only the facts with its words stay. */
+  readonly find = input('');
+  protected readonly shown = computed(() => this.facts().filter((f) => hasWords(f.text, this.find())));
+  protected readonly found = computed(() => searchNote(this.find(), this.shown().length, this.language.lang()));
   protected readonly episodes = computed(() => lilithEpisodes(this.episodesBody(), this.language.lang()));
   protected readonly history = computed(() => lilithHistory(this.historyBody(), this.language.lang()));
 

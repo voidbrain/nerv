@@ -56,9 +56,15 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'session-limit',
-        args: 'list|record',
-        about: 'Resume a coding session after its limit resets',
-        usage: ['session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]'],
+        args: 'read|list|record|pause',
+        about: "What a session may do now at its subscription's limits; resume one after its reset",
+        usage: [
+          'session-limit read (free, slow or stop for the 5 hours and the week, with the reset and the age of the reading)',
+          'session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]',
+          'session-limit pause SESSION REPO BRANCH NOTE.json (keeps the handoff note in NERV data, takes the reset from the reading, prints the wake-up time)',
+          'session-limit wake SESSION TAKER [--owner-answered] (a paused session reads the limits, then takes its pause; exit code 1: it does not go on)',
+          'session-limit cancel SESSION (cancels a pause nobody has taken)',
+        ],
       },
     ],
   },
@@ -136,10 +142,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'tools',
-        args: '[add|remove|token|grant|revoke|regrant|mine]',
+        args: '[--names|add|remove|token|grant|revoke|regrant|mine]',
         about: 'MCP servers, their tokens and owner grants',
         usage: [
-          'tools | tools add ID COMMAND [ARGS…] | tools remove ID | tools token ID [status]',
+          'tools | tools --names (server ids, granted tools and coding repositories as JSON, no addresses)',
+          'tools add ID COMMAND [ARGS…] | tools remove ID | tools token ID [status]',
           'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant',
           'tools mine ID [off]',
         ],
@@ -155,7 +162,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         args: '[add|add-site|idle|remove ID]',
         about: 'The apps on the Apps page and their state; only you register one, in a terminal',
         usage: [
-          'apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID',
+          'apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… [--icon ICON] [--en TEXT --it TEXT] | apps idle ID MINUTES|always | apps remove ID',
         ],
       },
       {
@@ -310,18 +317,20 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'launch', about: 'Run NERV and open the dashboard' },
       {
         name: 'service',
-        args: 'install|start|stop|status|uninstall|launcher|move [--to PATH] [--yes]',
-        about: 'The background service; launcher rewrites the nerv command; move runs it from its own install folder',
+        args: 'install|start|stop|restart|status|uninstall|launcher|move [--to PATH] [--yes]',
+        about:
+          'The background service; stop also ends the terminals of the Coding page, restart leaves them; launcher rewrites the nerv command; move runs it from its own install folder',
       },
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
         name: 'update',
-        args: '[--check | --release-stop FENCE]',
+        args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
         usage: [
           'update --check (up to date, or behind origin/main by N commits; changes nothing)',
           'update (fetch into the install folder, stop, lifecycle update: backup, rehearsal, build, start, verify)',
           'update --release-stop FENCE (release a stop that did not finish once nothing it planned is alive, then update)',
+          'update --confirm-running FENCE (close an uncertain update of a running NERV after a fresh health check; stops nothing)',
         ],
       },
       { name: 'doctor', about: 'Check this installation' },
@@ -374,9 +383,13 @@ export const HELP_GROUPS: HelpGroup[] = [
         about: 'Connect Gmail (read-only unless --compose)',
       },
       { name: 'native-init', about: 'Set up TLS for the native companion' },
-      { name: 'pair', args: '[label]', about: 'Pair a native companion' },
-      { name: 'clients', about: 'Paired companions' },
-      { name: 'revoke', args: 'CLIENT_ID', about: 'Unpair a companion' },
+      {
+        name: 'pair',
+        args: '[label] | --panel NAME [--read-only | --queues --resume] [--host ADDRESS]',
+        about: 'Pair a native companion, or a panel on the home Wi-Fi',
+      },
+      { name: 'clients', about: 'Paired companions and panels' },
+      { name: 'revoke', args: 'CLIENT_ID', about: 'Unpair a companion or a panel' },
       { name: 'sessions', args: 'revoke', about: 'Sign out every dashboard session' },
       { name: 'devices', args: '[list] | revoke NAME|ID', about: 'Paired phones: list or revoke' },
       {

@@ -52,18 +52,6 @@ import { Panel } from './ui.ts';
       display: block;
       min-width: 0;
     }
-    /* bx-data-table reads the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-data-table-bg: var(--panel);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-border: var(--border);
-    }
     h3 {
       margin: 16px 0 6px;
       font-size: 14px;

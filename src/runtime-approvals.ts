@@ -5,8 +5,9 @@ import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Verdict } from './policy.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { Effect, Pattern } from './policy.ts';
+import { cutText } from './chat-secrets.ts';
 import { ownerLanguage, readConfig } from './config.ts';
-import { GITHUB_WRITE_TOOLS, parsePrTarget } from './github-actions.ts';
+import { cardTarget, HEAD_BOUND_TOOLS } from './github-actions.ts';
 import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
@@ -22,12 +23,14 @@ import {
   type OwnerAction,
   type PeerSeat,
 } from './runtime-api.ts';
+import { judgedStart } from './casper.ts';
 import type { BaseHealth, PeerVerdict, VerdictAsk } from './kaji-link.ts';
 import type { SeatPool } from './seat-pool.ts';
 import {
   finishPrintPart,
   isPendingRemotePrint,
   sliceLibraryPartAsync,
+  type NamedPart,
   type PartContent,
   type PendingRemotePrint,
   type PrintPartReply,
@@ -87,6 +90,7 @@ export interface RuntimeApprovalsHost {
     advice?: string;
     conversation?: string;
     original: string;
+    secretGone?: boolean;
   }>;
   loop(
     sortieId: string,
@@ -100,6 +104,7 @@ export interface RuntimeApprovalsHost {
       watch?: WatchWork;
       skillRequest?: string;
       alone?: string;
+      secretGone?: boolean;
     },
   ): Promise<ChatReply>;
   /** B-537: the main base's name when it is another one: a resumed sortie, too, then only reads. */
@@ -411,7 +416,7 @@ export class RuntimeApprovals {
     const refuse = (why: string) => new RpcFault(REFUSED_BEFORE_GATE, why.slice(0, 500));
     try {
       const allowlist = this.host.home ? (readConfig(this.host.home).codingRepos ?? []).map((r) => r.id) : [];
-      const target = parsePrTarget(action.args, allowlist);
+      const target = cardTarget(action.tool, action.args, allowlist);
       if (!this.host.githubPr) throw new Error('PR states cannot be read here.');
       const view = await this.host.githubPr(target.repo, target.pr, { fresh: true });
       if (view.state !== 'ready') throw new Error(view.reason);
@@ -432,12 +437,26 @@ export class RuntimeApprovals {
     }
   }
 
-  async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
-    if (GITHUB_WRITE_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
-    const { pattern, effect, intent, cloudAllowed } = (await this.host.nervous.call('actions.preview', {
+  async gate(sortieId: string, proposed: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
+    let action = proposed;
+    if (HEAD_BOUND_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
+    const startsPrint =
+      action.tool === 'printer.start' || (action.tool === 'kaji.run' && action.args.tool === 'printer.start');
+    const { pattern, effect, intent, cloudAllowed, plate, start } = (await this.host.nervous.call('actions.preview', {
       sortieId,
       tool: action.tool,
-    })) as { pattern: Pattern; effect: Effect; intent?: boolean; cloudAllowed?: boolean };
+      ...(startsPrint ? { args: action.args } : {}),
+    })) as {
+      pattern: Pattern;
+      effect: Effect;
+      intent?: boolean;
+      cloudAllowed?: boolean;
+      plate?: NamedPart[];
+      start?: Record<string, unknown>;
+    };
+    // B-613: the judges and the owner read the whole start, also when a model left arguments out. Another base's
+    // request stays as it was approved there.
+    if (start && !worker) action = { ...action, args: start };
     let casper: Verdict | undefined, casperError: string | undefined;
     let extras: Verdict[] = [];
     let late: PeerSeat[] = [];
@@ -464,7 +483,7 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
-      const shown = promptArgs(action.tool, action.args);
+      const shown = judgedStart(action.tool, promptArgs(action.tool, action.args), plate ?? [], action.ownWords ?? []);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host
@@ -595,7 +614,7 @@ export class RuntimeApprovals {
             actionId: result.actionId,
             seat: s.seat,
             vote: v.vote,
-            reason: v.reason.slice(0, 500),
+            reason: cutText(v.reason, 500),
             ...(typeof v.confidence === 'number' ? { confidence: v.confidence } : {}),
             durationMs: v.durationMs ?? Math.max(0, Math.round(performance.now() - lateT0)),
             ...(typeof v.transferMs === 'number' ? { transferMs: v.transferMs } : {}),
@@ -746,6 +765,7 @@ export class RuntimeApprovals {
   private async resumeCore(sortieId: string, proactive?: WatchWork): Promise<ChatReply | null> {
     const claim = (await this.host.nervous.call('misato.claim', { sortieId })) as {
       request: string;
+      secretGone?: true;
       steps: { step: Step }[];
       decisions: {
         actionId: string;
@@ -794,6 +814,7 @@ export class RuntimeApprovals {
       advice: history.advice,
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
+      ...(claim.secretGone || history.secretGone ? { secretGone: true } : {}),
       ...(proactive ? { watch: proactive } : {}),
       ...(await this.host.alone()),
     });

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-525",
-  "kind": "bug",
-  "title": "The Consultant picker lists its Off option last, after every model",
-  "priority": "P3",
-  "opened": "2026-12-22",
-  "reviewed": "2026-12-22"
-}

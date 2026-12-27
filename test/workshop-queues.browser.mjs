@@ -139,8 +139,8 @@ test(
         // Every view: the Timeline draws only what the filter leaves, its rows by queue.
         await queuePick('Q-02');
         await evaluate(click('[data-testid="wg-view-timeline"] button'));
-        await until(`!!document.querySelector('[data-testid="tl-rows"]')`, 10000);
-        await evaluate(pick('[data-testid="tl-rows"]', 'queue'));
+        await until(`!!document.querySelector('[data-testid="tl-rows"] select')`, 10000);
+        await evaluate(pick('[data-testid="tl-rows"] select', 'queue'));
         // F-170-T11: the left column shows the step ID (no project slug).
         await until(
           `(document.querySelector('[data-testid="wg-timeline"] bx-gantt')?.textContent ?? '').includes('F-001-T02')`,
@@ -166,6 +166,8 @@ test(
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
           await until(`document.querySelectorAll('[data-testid="wg-queue"]').length === 2`, 30000);
+          // The page takes NERV's language from a read of its own, which can end after the cards are drawn.
+          await until(`document.documentElement.lang === 'it'`, 10000);
           assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Q-02');
           assert.match(
             await evaluate(`document.querySelector('[data-testid="wg-filter-queue"]').parentElement.textContent`),

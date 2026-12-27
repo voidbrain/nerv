@@ -5,16 +5,20 @@ import {
   Router,
   RouterOutlet,
   withInMemoryScrolling,
+  withRouterConfig,
   type Routes,
 } from '@angular/router';
 import { SwUpdate, provideServiceWorker } from '@angular/service-worker';
 import { BaseOffer } from './base-offer.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
+import { HeldKey } from './held-key.ts';
 import { LiveFeed } from './live-feed.ts';
-import { Nodo } from './nodo.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
+import { GitSettingsLine } from './git-settings-line.ts';
+import { asksForUnsavedText } from './unsaved-text.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -22,11 +26,17 @@ import { UpdateWatch, writingIn } from './update-watch.ts';
 export const LOGIN_CODE = new InjectionToken<string | null>('nerv.login-code');
 
 /**
- * F-130-T01: two layouts in one workspace. `/` is the simple page (Nodo), the base of the simple view (F-130-T16);
- * `/full` is the full dashboard, loaded on first visit. `/dashboard/` stays the old page until F-130-T13.
+ * F-130-T01: two layouts in one workspace. `/` is Home (F-130-T33); `/full` is the full Dashboard, loaded on first
+ * visit. `/dashboard/` stays the old page until F-130-T13.
  */
 export const routes: Routes = [
-  { path: '', component: Nodo, title: 'NERV Agency · Your devices, connected.' },
+  {
+    // F-130-T33: Home, the page NERV opens on, in a part of its own, so the first load stays small.
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./home-page.ts').then((m) => m.HomePage),
+    title: 'NERV · Home',
+  },
   {
     path: 'full',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
@@ -51,20 +61,52 @@ export const routes: Routes = [
     path: 'coding',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
     data: { coding: true },
+    canDeactivate: [asksForUnsavedText],
     title: 'NERV · Coding',
+  },
+  {
+    // F-216-T09: every coding job in a list, in the same shell.
+    path: 'coding/jobs',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { coding: true, codingList: true },
+    title: 'NERV · Coding',
+  },
+  {
+    // F-216-T10: one coding job on a page of its own, in the same shell.
+    path: 'coding/jobs/:job',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { coding: true },
+    title: 'NERV · Coding',
+  },
+  {
+    // F-265-T05: the Apps page: each registered app with its state, Open and Stop, in the same signed-in shell.
+    path: 'apps',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { apps: true },
+    title: 'NERV · Apps',
+  },
+  {
+    // F-265-T05: the tab that waits until an app answers. It needs no sign-in: the Apps page tells it what to do.
+    path: 'apps/open',
+    loadComponent: () => import('./app-opening.ts').then((m) => m.AppOpening),
+    title: 'NERV · Apps',
   },
   { path: '**', redirectTo: '' },
 ];
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet, BaseOffer, ServiceWaiting, UpdateBannerLine],
-  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03) and their Bricks parts stay out of the initial bundle.
+  imports: [RouterOutlet, BaseOffer, GitSettingsLine, ServiceWaiting, UpdateBannerLine],
+  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03), the question about Git settings (F-239-T02) and their Bricks parts stay out of the initial bundle.
   template:
-    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
+    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting /><nerv-git-settings />}<router-outlet />',
 })
 export class App {
   constructor() {
+    // B-588: the chosen theme goes on the document root, for every page and for the lines above it.
+    inject(ThemeService);
+    // B-607: a key held down is one press, on every page.
+    inject(HeldKey);
     const session = inject(Session);
     const router = inject(Router);
     // B-436-T06: another page: what the one before was waiting for is no longer said.
@@ -87,15 +129,22 @@ function browserStorage(kind: 'localStorage' | 'sessionStorage'): Storage | unde
 export function appConfig(code: string | null): ApplicationConfig {
   return {
     providers: [
-      provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
+      provideRouter(
+        routes,
+        withInMemoryScrolling({ anchorScrolling: 'enabled' }),
+        // F-174-T96: a Back that a page refuses goes forward again, instead of writing that page over the earlier one.
+        withRouterConfig({ canceledNavigationResolution: 'computed' }),
+      ),
       // F-004-T01: the production build registers the service worker (offline shell, update prompt); `ng serve` does not.
       // F-004-T09: workspace-sw.js runs ngsw-worker.js and posts a tapped reminder push's receipt.
       provideServiceWorker('workspace-sw.js', { enabled: !isDevMode() }),
       { provide: LOGIN_CODE, useValue: code },
       {
         provide: Session,
-        useFactory: () =>
-          new Session({
+        useFactory: () => {
+          const keys = inject(HeldKey);
+          return new Session({
+            pressed: () => keys.pressing(),
             fetch: (input, init) => fetch(input, init),
             appStorage: () => browserStorage('localStorage'),
             tabStorage: () => browserStorage('sessionStorage'),
@@ -111,7 +160,8 @@ export function appConfig(code: string | null): ApplicationConfig {
                 };
                 document.addEventListener('visibilitychange', look);
               }),
-          }),
+          });
+        },
       },
       {
         provide: UpdateWatch,

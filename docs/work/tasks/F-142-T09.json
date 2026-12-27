@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The record is parked until the owner picks (its hold, and its Decision cue until 2026-12-10): the candidate uses (a) to (f) are in the record's Issue, under Parked; no step starts before the pick",
-    "Reply in chat 'F-142 a' (or the letter you pick), or 'F-142 none'"
+    "Reply in chat 'F-142 a' (or the letter you pick), or 'F-142 none'",
+    "2026-12-23, one more candidate use, (g): the owner gives Misato the picture of a page from the Preview window (F-174-T60), or his own screenshot of a website; from his words \"useful for printscreen i think\""
   ],
   "dependsOn": [],
   "resources": [

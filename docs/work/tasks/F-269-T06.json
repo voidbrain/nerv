@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-269-T06",
+  "parent": "F-269",
+  "title": "Owner: have Misato read a public page in Italian",
+  "goal": "It works on the live service as described",
+  "status": "planned",
+  "acceptance": [
+    "After the update: send an address with \"dai un'occhiata a\"; she answers about the page in Italian. Then an address of the home network: she refuses and says why. The exact lines are written by F-269-T05"
+  ],
+  "dependsOn": [
+    "F-269-T05"
+  ],
+  "resources": [
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

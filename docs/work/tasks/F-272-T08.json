@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-272-T08",
+  "parent": "F-272",
+  "title": "Live check: one real five-hour pause and return, and one weekly question",
+  "goal": "It works on the real service",
+  "status": "planned",
+  "acceptance": [
+    "On the running service, with the coordinator's yes: a session pauses at 90%, its note is complete, and it goes on once after the reset with no work lost; times and shares in the record, no text of the session",
+    "The weekly question is seen on the page and on the phone the first time a week reaches 90%; until then the step says so and stays open",
+    "Seen on the real program, which the stand-in could not show: the wake-up in an idle window, in a busy one, and after the Mac slept over the reset"
+  ],
+  "dependsOn": [
+    "F-272-T04",
+    "F-272-T06"
+  ],
+  "resources": [
+    "docs/work/records/F-272.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "research",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

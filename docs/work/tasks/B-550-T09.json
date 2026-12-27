@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-550-T09",
+  "parent": "B-550",
+  "title": "Secrets in job texts stored before B-550-T03 are removed from the database",
+  "goal": "No old job text in NERV's database holds a secret",
+  "status": "planned",
+  "acceptance": [
+    "Needs the owner's yes first: it changes stored data. The question names what is rewritten, that it cannot be undone, and that older snapshots and the standby base's copy keep what they hold until they are replaced",
+    "A failing test first, invented values: the clean-up rewrites only the texts that hold a secret, twice gives the same result, and says how many it changed, never what"
+  ],
+  "dependsOn": [
+    "B-550-T08"
+  ],
+  "resources": [
+    "src/store.ts",
+    "docs/work/records/B-550.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "security"
+  ]
+}

@@ -65,14 +65,7 @@ import {
   latestFindings,
   type Finding,
 } from '../../src/workshop-health.ts';
-import {
-  adoptionEffect,
-  markOf,
-  resultsToCheck,
-  type Measure,
-  type ReviewJobTokens,
-  type ReviewMark,
-} from '../../src/review-marks.ts';
+import { adoptionEffect, markOf, type Measure, type ReviewJobTokens, type ReviewMark } from '../../src/review-marks.ts';
 import type { FindingMeasure } from '../../src/finding-decisions.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
@@ -108,6 +101,7 @@ import { ownerFace, ownerKindCounts } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
+import { SummaryToCheck } from './summary-to-check.ts';
 
 /**
  * F-166-T02, F-166-T07: the Workshop's Summary tab: one table with a row per project (open steps, yours, agent runway,
@@ -146,6 +140,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    SummaryToCheck,
   ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
@@ -377,7 +372,13 @@ export const underDialog = (html: string): string =>
           }
         }
         @if (view()?.state === 'ready') {
-          <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
+          <nerv-summary-to-check
+            [view]="view()"
+            [marks]="marks()"
+            [declined]="declinedNow()"
+            [nodes]="nodes()"
+            (opened)="openArea.emit('')"
+          />
           <h3 class="name">{{ t().smSolution }}</h3>
           <bx-data-table
             data-testid="li-summary-solution"
@@ -811,7 +812,6 @@ export const underDialog = (html: string): string =>
     </section>
   `,
   styles: `
-    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts-controls {
       display: flex;
@@ -819,15 +819,6 @@ export const underDialog = (html: string): string =>
       align-items: center;
       gap: 8px 16px;
       margin-top: 8px;
-      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     .switch-group {
       display: inline-flex;
@@ -860,33 +851,6 @@ export const underDialog = (html: string): string =>
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       align-items: start;
       gap: 16px;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-info: var(--info);
-      --bx-blue: var(--blue);
-      --bx-green: var(--green);
-      --bx-orange: var(--orange);
-      --bx-series-blue: var(--blue);
-      --bx-series-green: var(--green);
-      --bx-series-orange: var(--orange);
-      --bx-series-violet: var(--eva01);
-      --bx-chart-bg: var(--panel2);
-      --bx-chart-fg: var(--text);
-      --bx-chart-axis: var(--muted);
-      --bx-chart-grid: var(--border);
-      --bx-chart-border: var(--border);
-      --bx-disclosure-fg: var(--text);
-      --bx-control-fg: var(--text);
     }
     /* A project's icon under a column: the chart gives it no colour, so the page text colour (emoji keep their own). */
     .charts ::ng-deep svg text.bx-chart-icon {
@@ -908,27 +872,10 @@ export const underDialog = (html: string): string =>
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    /* The bricks table draws on the workspace tokens and scrolls sideways inside itself on the phone. */
+    /* The Bricks table scrolls sideways inside itself on the phone. */
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
-      /* The marks and the open-panel ring use the workspace tokens, as the charts do. */
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-text-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-surface-sunken: var(--bg);
-      /* The action buttons on the theme's raised surface, text and border, never Bricks' light defaults. */
-      --bx-surface-raised: var(--panel2);
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-on-accent: var(--brand-fg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -980,7 +927,6 @@ export const underDialog = (html: string): string =>
     /* A jump lands the section under the bar, not behind it; the fold's summary reads as the section heading. */
     .sm-sec {
       scroll-margin-top: 48px;
-      --bx-disclosure-fg: var(--title);
     }
     /* The two settings one size: a select draws a pixel taller than an input of the same Bricks style. */
     /* The two fields side by side at every width, each up to 12rem; a longer label wraps to more lines, so
@@ -1009,20 +955,6 @@ export const underDialog = (html: string): string =>
       align-items: end;
       flex-wrap: wrap;
       margin: 0 0 var(--bx-space-2);
-      /* The fields' labels and controls on the workspace tokens. */
-      --bx-form-field-label: var(--muted);
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     .meta {
       font-size: 0.8rem;
@@ -1062,12 +994,6 @@ export const underDialog = (html: string): string =>
       display: flex;
       flex-wrap: wrap;
       gap: 2px 8px;
-    }
-    bx-dialog {
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text-muted: var(--muted);
     }
     @media (max-width: 850px), (pointer: coarse) {
       bx-dialog {
@@ -1165,10 +1091,6 @@ export const underDialog = (html: string): string =>
     /* A result reads in a large dialog over the page; the document scrolls inside it. */
     bx-dialog {
       --bx-dialog-width: 1200px;
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-      --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
     }
     .doc-body {
       max-height: 70vh;
@@ -1186,9 +1108,6 @@ export const underDialog = (html: string): string =>
     }
     .gap-filter {
       max-width: 16rem;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--panel2);
     }
     .gap-panel .id-link {
       padding: 0;
@@ -1254,10 +1173,6 @@ export const underDialog = (html: string): string =>
       display: inline-block;
       width: 12rem;
       vertical-align: middle;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text-muted: var(--muted);
     }
     .proposal {
       color: var(--text);
@@ -1279,7 +1194,7 @@ export class SummaryPanel {
   readonly areas = input<readonly { repo: string; id: string; title: string }[]>([]);
   /** F-166-T28: the solution areas in the Workshop order (the live index's solution_areas). */
   readonly areaView = input<LiveIndexAreasView | null>(null);
-  /** F-166-T28: a row's area ("repo:area") to open in the Workshop. */
+  /** F-166-T28: a row's area ("repo:area") to open in the Workshop; empty: every area (F-166-T31). */
   readonly openArea = output<string>();
   private readonly forecastStore = inject(ForecastStore);
   private readonly now = Date.now();
@@ -1611,7 +1526,7 @@ export class SummaryPanel {
     note: string;
   } | null>(null);
   /** F-166-T10: the owner's marks on review results, and the note typed beside Mark as evaluated (F-166-T36). */
-  private readonly marks = signal<readonly ReviewMark[]>([]);
+  protected readonly marks = signal<readonly ReviewMark[]>([]);
   /** F-166-T36: the accepted findings' measures, one per run. */
   private readonly measures = signal<readonly FindingMeasure[]>([]);
   /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
@@ -1628,10 +1543,6 @@ export class SummaryPanel {
     ];
   });
   protected readonly markState = signal('');
-  protected readonly toCheck = computed(() => {
-    const v = this.view();
-    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declinedNow().keys())) : 0;
-  });
 
   /** F-166-T31: the sections the bar jumps to, in the tab's order; each fold is kept on this device. */
   protected readonly shownSections = computed((): SummarySection[] => [

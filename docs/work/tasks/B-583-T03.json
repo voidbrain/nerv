@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-583-T03",
+  "parent": "B-583",
+  "title": "Failing test first: a test file run without --test, or with --test-isolation=none, does not write the real ledger",
+  "goal": "Failing test first: a test file run without --test, or with --test-isolation=none, does not write the real ledger",
+  "status": "closed",
+  "acceptance": [
+    "node test/x.test.ts without --test, and a run with --test-isolation=none, are recognised as test runs, so neither writes the owner's work-usage ledger; tools/gauntlet.mjs already looks at process.execArgv as well",
+    "2026-12-27, closed: test/usage-store-isolation.test.ts passes on main 58d9d9d03, with the cases of a run without --test and one with --test-isolation=none."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/slicer.ts",
+    "tools/gauntlet.mjs",
+    "test/usage-store-isolation.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2735,
+      "train": 2771,
+      "commit": "06f502b1e603e0730458b6ba0c5cf898642ed055"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2735,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

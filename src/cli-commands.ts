@@ -25,8 +25,13 @@ import {
   readClientFile,
   readGmailCredentials,
 } from './gmail-auth.ts';
+import { allowanceReadings } from './agy-usage.ts';
+import { sessionLimits, sessionLimitsText } from './window-hold.ts';
+import { pauseSession, pauseText, type HandoffNote } from './session-pause.ts';
+import { listText, sessionPauseCommand } from './session-pauses.ts';
 import { runResumeEngineTick, type CreateResumeIntentInput, type ResumeIntentStatus } from './resume-intent.ts';
 import { ClaudeCodeResumeAdapter } from './claude-resume-adapter.ts';
+import { stopWithCommand } from './headless-resume.ts';
 import { createWebChatResumeDeps } from './web-chat-resume-adapter.ts';
 import { decideHitlThroughPersona, explainClassificationThroughPersona, formatMisatoPendingHitl } from './persona.ts';
 import { EVA_CLASS_SPECS, admitEvaJob, type EvaAdmissionRequest } from './eva-classes.ts';
@@ -589,10 +594,15 @@ export async function tryRunCliCommand(
   } else if (command === 'session-limit') {
     // F-090-T04: record a coding session that stopped at its usage limit; `serve` resumes it once after the reset.
     const sub = args[0] ?? 'list';
+    // F-272-T02: what a session may do now; it opens no database.
+    if (sub === 'read') {
+      console.log(sessionLimitsText(sessionLimits(allowanceReadings(home), Date.now())));
+      return true;
+    }
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
       if (sub === 'list') {
-        console.log(JSON.stringify(store.sessionLimits.list(), null, 2));
+        console.log(listText(store.sessionLimits.list(), store.sessionLimits.pauses));
       } else if (sub === 'record' && args[1] && args[2] && args[3] && args[4]) {
         const resetAt = Date.parse(args[4]);
         if (!/(Z|[+-]\d{2}:\d{2})$/.test(args[4]) || !Number.isFinite(resetAt))
@@ -606,8 +616,27 @@ export async function tryRunCliCommand(
           ...(prompt ? { prompt } : {}),
         });
         console.log(JSON.stringify(recorded, null, 2));
+      } else if (sub === 'pause' && args[1] && args[2] && args[3] && args[4]) {
+        // F-272-T03: the reset comes from the reading; the note (a JSON file) is kept in NERV's data, never in Git.
+        const note = JSON.parse(readFileSync(resolve(args[4]), 'utf8')) as HandoffNote;
+        const paused = pauseSession({
+          home,
+          sessionPauses: store.sessionLimits.pauses,
+          limits: sessionLimits(allowanceReadings(home), Date.now()),
+          note,
+          sessionId: args[1],
+          repoPath: resolve(args[2]),
+          branch: args[3],
+        });
+        console.log(pauseText(paused));
+      } else if ((sub === 'cancel' && args[1]) || (sub === 'wake' && args[1] && args[2])) {
+        // F-272-T04: a paused session reads the limits, then takes its pause (exit code 1 unless it may go on).
+        const limits = sessionLimits(allowanceReadings(home), Date.now());
+        console.log(sessionPauseCommand(store.sessionLimits.pauses, limits, args));
       } else {
-        throw new Error('Usage: session-limit list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT]');
+        throw new Error(
+          'Usage: session-limit read | list | record SESSION REPO BRANCH "ISO reset time+zone" [--prompt TEXT] | pause SESSION REPO BRANCH NOTE.json | wake SESSION TAKER [--owner-answered] | cancel SESSION',
+        );
       }
     } finally {
       store.close();
@@ -627,7 +656,7 @@ export async function tryRunCliCommand(
       } else if (sub === 'tick') {
         const owner = ctx.flag('--owner') ?? 'cli';
         const deps = args.includes('--claude-code')
-          ? new ClaudeCodeResumeAdapter().toEngineDeps(owner)
+          ? new ClaudeCodeResumeAdapter({ runs: store.resumeIntents, ...stopWithCommand() }).toEngineDeps(owner)
           : args.includes('--web-chat')
             ? createWebChatResumeDeps({
                 owner,
@@ -1057,13 +1086,38 @@ export async function tryRunCliCommand(
   } else if (command === 'tools') {
     // F-021: MCP servers and their tools; deny by default: a tool is offered to Misato only once granted here.
     const [sub, target, ...rest] = args;
+    const usage = `Usage: tools [--names] | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
+    if (sub === '--names') {
+      if (target !== undefined) throw new Error(usage);
+      let config: ReturnType<typeof readConfig>;
+      try {
+        config = readConfig(home);
+      } catch {
+        // F-159-T09: a parse or validation error can echo part of config.json (a URL, command, arg or path).
+        throw new Error('Could not read config.json: it is invalid.');
+      }
+      const tools = config.tools ?? { mcp: [], grants: [] };
+      const byText = (a: string, b: string) => a.localeCompare(b);
+      const servers = tools.mcp
+        .filter((s) => !s.off)
+        .map((s) => ({
+          id: s.id,
+          tools: tools.grants
+            .filter((g) => g.server === s.id)
+            .map((g) => g.tool)
+            .sort(byText),
+        }))
+        .sort((a, b) => byText(a.id, b.id));
+      const codingRepos = (config.codingRepos ?? []).map((r) => r.id).sort(byText);
+      console.log(JSON.stringify({ servers, codingRepos }, null, 2));
+      return true;
+    }
     const config = readConfig(home);
     const tools = config.tools ?? { mcp: [], grants: [] };
     const opt = (name: string, d: string) => {
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
     const mine = ownServers(home, tools.mcp);
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);

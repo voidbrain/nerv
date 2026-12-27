@@ -1204,6 +1204,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
@@ -1295,6 +1296,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
       machineProfile: 'test-machine.json',
       materialProfile: 'test-tpu.json',
       processProfile: 'test-process.json',
+      plateType: 'Textured PEI Plate',
     },
   ];
   writeFileSync(join(tabgha, 'slicer-profiles.json'), JSON.stringify(profiles));
@@ -1446,6 +1448,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
           amsMapping: 'External spool (TPU)',
           sourceFile: 'kite-5/foot.stl',
           repeats: 4,
+          plateType: 'Textured PEI Plate, bed temperature unknown',
         });
         assert.deepEqual(
           sent.map((m) => m.content !== undefined),
@@ -1621,6 +1624,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
@@ -1787,6 +1791,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
@@ -2246,16 +2251,18 @@ test('F-250-T01: the page goes beside the words: Misato reads both, everything s
     const first = (await (await post({ message: 'one?', conversation: 'dashboard:a1', about })).json()) as {
       sortieId: string;
     };
-    await post({ message: 'two?', conversation: 'dashboard:a1', about: 'Dashboard' });
+    const second = (await (
+      await post({ message: 'two?', conversation: 'dashboard:a1', about: 'Dashboard' })
+    ).json()) as { sortieId: string };
     const asked = m.asked.map((a) => JSON.parse(a.prompt) as { request: string; earlier?: { request: string }[] });
     assert.equal(asked[0]!.request, `About: ${about}\none?`);
     assert.equal(asked[1]!.request, 'About: Dashboard\ntwo?');
     assert.equal(asked[1]!.earlier![0]!.request, `About: ${about}\none?`, 'she still knows what "one" was about');
-    // GET /api/chat: what she still sees of this conversation, its words only.
+    // GET /api/chat: what she still sees of this conversation, its words and its sortie (B-563) only.
     assert.deepEqual(await (await read('?conversation=dashboard:a1')).json(), {
       exchanges: [
-        { request: 'one?', reply: 'First.' },
-        { request: 'two?', reply: 'Second.' },
+        { request: 'one?', reply: 'First.', sortieId: first.sortieId },
+        { request: 'two?', reply: 'Second.', sortieId: second.sortieId },
       ],
     });
     assert.deepEqual(await (await read('?conversation=dashboard:none')).json(), { exchanges: [] });

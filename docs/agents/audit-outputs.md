@@ -11,6 +11,12 @@ Moved from [audit](audit.md) in part (F-153-T01); the short statements stay ther
 - Checked means the review was performed, not that all observed defects are fixed.
 - Record method, evidence, exclusions and residual risks for every area.
 
+## README result
+
+The documentation area is checked only with a short README result (F-167-T01); that the commands it names exist is not one. Compare each README sentence on status, version, a count, "planned" and "used by" with the code, npm and the records, and list the finished features the README leaves out. Write in the report which statements were compared, which were wrong and which features were missing, and put the summary in the manifest as `areas.documentation.readme`.
+
+Correct the README, or track each error like any finding. When nothing changes, add or update its line `<!-- README checked YYYY-MM-DD: nothing to change -->`: the commit starts the README's age in `check:freshness` again. Without a result, say under the area's limits that the README was "not compared", in these words, and why, or mark the area blocked. For reviews dated from 2027-02-01 `check:audits` counts a checked documentation area with neither as blocked; earlier reports stay as they are.
+
 ## When an audit is due
 
 Moved from [audit](audit.md) unchanged (F-153-T01).

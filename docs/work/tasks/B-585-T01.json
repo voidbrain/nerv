@@ -4,10 +4,11 @@
   "parent": "B-585",
   "title": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
   "goal": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "While outside text is in the request or the carried context, every change inside NERV waits for the owner's card, which shows what changes and the source; reads, answers and the owner's own requests without outside text run as before.",
-    "2026-12-23, test/outside-text-writes.test.ts: on the code before the change 5 cases fail and the two that must not ask pass"
+    "2026-12-23, test/outside-text-writes.test.ts: on the code before the change 5 cases fail and the two that must not ask pass",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/outside-text.ts, src/ledger.ts; outside-text-writes.test.ts (same request, next messages, card names change and source, own data asks nothing, reads free, every kind of stored text) and outside-text-chat.test.ts. Pass."
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2522,
+      "train": 2558,
+      "commit": "061515d22766b8dd85924b64cc7834e693d5fea5"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -25,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

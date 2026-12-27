@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>B-516-T09: the River says why a finished step is held, and lets it go</title>
+<style>
+  :root { --bg:#0b0c10; --panel:#12141a; --panel2:#0e1015; --border:#2a2e3a; --text:#e6e8ee; --muted:#8b93a7; --accent:#ff6600; --ok:#22c55e; --danger:#ef4444; --warn:#f59e0b; --edge:#6b7388; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, 'Segoe UI', sans-serif; }
+  main { max-width:1392px; margin:auto; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  h2 { margin:28px 0 10px; font-size:17px; }
+  p { margin:0; }
+  .muted { color:var(--muted); }
+  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap:12px; }
+  .cell { display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+  .state { font-weight:600; }
+  .state span { font-weight:400; color:var(--muted); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:6px 14px; border:1px solid var(--edge); border-radius:6px; background:#1b1f29; color:var(--text); font:inherit; font-weight:500; }
+  .sm { min-height:28px; padding:3px 10px; font-size:14px; }
+  .danger { border-color:var(--danger); color:var(--danger); }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-bottom:2px solid var(--accent); background:var(--panel2); }
+  .head small { color:var(--muted); font-size:14px; }
+  .dots { min-width:28px; min-height:28px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--edge); border-radius:6px; }
+  .step { display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--tone, var(--border)); border-radius:6px; background:var(--panel2); }
+  .step b { font-weight:600; }
+  .wait { --tone:var(--warn); } .bad { --tone:var(--danger); } .ok { --tone:var(--ok); }
+  .menu { align-self:flex-end; width:230px; padding:4px; border:1px solid var(--edge); border-radius:6px; background:var(--panel2); }
+  .menu p { padding:5px 10px; } .menu .on { background:#2a2e3a; border-radius:4px; }
+  .dialog { padding:14px; border:1px solid var(--edge); border-radius:8px; background:var(--panel2); display:flex; flex-direction:column; gap:8px; }
+  .dialog h3 { margin:0; font-size:16px; }
+  .tag { font-size:13px; color:var(--muted); }
+  @media (max-width:900px) { body { padding:16px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Why a finished step is held, and how to let it go</h1>
+  <p class="muted">Drawing for 𖣂 NERV B-516-T09, 2026-12-27. Invented data. Only the existing parts of the River: the queue's line, the ⋯ menu, a confirmation dialog. No new part. Words are proposals for the owner; the rule is in docs/design/B-516-T08.md.</p>
+
+  <h2>1. The queue's line, English</h2>
+  <div class="row">
+    <section class="cell">
+      <p class="state">The card waits <span>(words as today)</span></p>
+      <div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div>
+      <div class="step wait"><b>B-123-T04 is done</b><span>Its Open PR card waits for you. Nothing else starts this step.</span><div class="actions"><span class="btn sm">Open the card</span></div></div>
+    </section>
+    <section class="cell">
+      <p class="state">The push failed</p>
+      <div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div>
+      <div class="step bad"><b>B-123-T04 is done, its PR did not open</b><span>GitHub refused the push: the branch is protected. The work is kept on the job's branch, and no queue starts this step again.</span><div class="actions"><span class="btn sm">Open the job</span><span class="btn sm danger">Let the step go…</span></div></div>
+    </section>
+  </div>
+
+  <h2>2. The same, Italian</h2>
+  <div class="row">
+    <section class="cell">
+      <p class="state">La scheda aspetta</p>
+      <div class="head"><span>Q-01 <small>claude · al lavoro</small></span><span class="dots">⋯</span></div>
+      <div class="step wait"><b>B-123-T04 è finito</b><span>La sua scheda «Apri PR» aspetta te. Nessun'altra coda avvia questo passo.</span><div class="actions"><span class="btn sm">Apri la scheda</span></div></div>
+    </section>
+    <section class="cell">
+      <p class="state">Il push è fallito</p>
+      <div class="head"><span>Q-01 <small>claude · al lavoro</small></span><span class="dots">⋯</span></div>
+      <div class="step bad"><b>B-123-T04 è finito, la sua PR non si è aperta</b><span>GitHub ha rifiutato il push: il ramo è protetto. Il lavoro resta sul ramo del job e nessuna coda riavvia questo passo.</span><div class="actions"><span class="btn sm">Apri il job</span><span class="btn sm danger">Lascia andare il passo…</span></div></div>
+    </section>
+  </div>
+
+  <h2>3. The menu's way to let the step go, and its confirmation</h2>
+  <div class="row">
+    <section class="cell">
+      <p class="state">Menu, English <span>(the entry shows only while a step is held)</span></p>
+      <div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div>
+      <div class="menu"><p>Change agent…</p><p>Change model…</p><p>Pause</p><p class="on">Let B-123-T04 go…</p></div>
+    </section>
+    <section class="cell">
+      <p class="state">Confirmation, English</p>
+      <div class="dialog"><h3>Let B-123-T04 go?</h3><p>Its finished work stays on the job's branch, but no PR will be opened for it. The next pass can start the step again, and the work will be done twice.</p><div class="actions"><span class="btn sm danger">Let it go</span><span class="btn sm">Keep it held</span></div></div>
+    </section>
+    <section class="cell">
+      <p class="state">Menu, Italian</p>
+      <div class="head"><span>Q-01 <small>claude · al lavoro</small></span><span class="dots">⋯</span></div>
+      <div class="menu"><p>Cambia agente…</p><p>Cambia modello…</p><p>Pausa</p><p class="on">Lascia andare B-123-T04…</p></div>
+    </section>
+    <section class="cell">
+      <p class="state">Confirmation, Italian</p>
+      <div class="dialog"><h3>Lasciare andare B-123-T04?</h3><p>Il lavoro finito resta sul ramo del job, ma non si aprirà nessuna PR. Al prossimo giro il passo può ripartire e il lavoro sarà rifatto.</p><div class="actions"><span class="btn sm danger">Lascia andare</span><span class="btn sm">Tienilo fermo</span></div></div>
+    </section>
+  </div>
+
+  <h2>4. After the owner confirms <span class="tag">(F-266's four states: busy, done, failed)</span></h2>
+  <div class="row">
+    <section class="cell"><p class="state">Done</p><div class="step ok"><b>✓ B-123-T04 let go</b><span>The next pass can start it.</span></div></section>
+    <section class="cell"><p class="state">Done, Italian</p><div class="step ok"><b>✓ B-123-T04 lasciato andare</b><span>Il prossimo giro può avviarlo.</span></div></section>
+    <section class="cell"><p class="state">Failed</p><div class="step bad"><b>! B-123-T04 is still held: NERV did not answer.</b><div class="actions"><span class="btn sm">Try again</span></div></div></section>
+  </div>
+  <p class="muted" style="margin-top:12px">At 390 px every row is one column, the line's buttons wrap under its words, and the dialog fills the width.</p>
+</main>
+</body>
+</html>

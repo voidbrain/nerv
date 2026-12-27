@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-626-T01",
+  "parent": "B-626",
+  "title": "The window area follows the header in the same frame",
+  "goal": "The window area follows the header in the same frame",
+  "status": "closed",
+  "acceptance": [
+    "In the frame in which the header grows, the window already starts at or below it; the test fails before the fix every time.",
+    "2026-12-27, 2026-12-27: the panel's size observer now updates the page in the same frame when the header's height changed. The test grows the header by 40 px and measures in that frame: 93 against 149 px before the fix in both languages, at or below the header after it. It also waits one frame before it measures after a reload.",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/terminals-over-page.browser.mjs passes (en, it): in the frame in which the header grows, the window is already at or below it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/terminals-panel.ts",
+    "test/terminals-over-page.browser.mjs",
+    "docs/work/records/B-626.md",
+    "docs/work/tasks/B-626-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2839,
+      "note": "recorded"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

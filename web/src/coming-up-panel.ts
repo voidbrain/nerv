@@ -6,6 +6,7 @@ import { nextAt } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { RemindersPanel } from './reminders-panel.ts';
 import { Panel } from './ui.ts';
 
 /**
@@ -15,7 +16,7 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-coming-up',
-  imports: [Panel],
+  imports: [Panel, RemindersPanel],
   template: `
     <nerv-panel [heading]="t().cuTitle" headingId="dash-next" id="next">
       <span panel-meta class="cu-muted">{{ line() }}</span>
@@ -52,20 +53,7 @@ import { Panel } from './ui.ts';
           }
         </ul>
       }
-      <ul class="cu-rows">
-        @for (r of reminders(); track r.id) {
-          <li [attr.data-reminder]="r.id">
-            <span
-              >@let d = at(r.due);<time [attr.datetime]="r.due" [title]="d.full"
-                  ><span class="bx-sr-only">{{ d.full }}</span><b aria-hidden="true">{{ d.text }}</b></time
-                >
-                {{ r.title }}</span
-            >
-          </li>
-        } @empty {
-          <li class="cu-muted">{{ t().cuNone }}</li>
-        }
-      </ul>
+      <nerv-reminders [embedded]="true" />
       <p role="status" class="cu-danger">{{ problem() }}</p>
     </nerv-panel>
   `,
@@ -85,6 +73,9 @@ import { Panel } from './ui.ts';
       margin: 6px 0 2px;
       font-size: 0.75rem;
       color: var(--muted);
+    }
+    nerv-reminders {
+      display: block;
     }
     .cu-rows {
       list-style: none;

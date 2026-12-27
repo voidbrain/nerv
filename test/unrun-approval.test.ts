@@ -168,24 +168,6 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     );
   });
 
-  for (const [language, last] of [
-    ['en', /no record that it ran, so it took your approval back\. The queue asks again with a new card\.$/],
-    ['it', /ha ritirato la tua approvazione\. La coda chiede di nuovo con una nuova carta\.$/],
-  ] as const)
-    it(`a queue card: its queue grant ends, so the queue asks again by itself, and the owner reads so, in ${language}`, () => {
-      const h = setup(language);
-      h.store.forecastSettings().save({ queues: 1 });
-      const until = new Date(Date.now() + 3_600_000).toISOString();
-      const grants = () => h.store.queues().grants;
-      const grant = grants().proposeStanding(1, { runner: 'claude', model: 'default', until, steps: null })!;
-      const sortie = h.sortie(OWNER_SOURCE);
-      const args = { queue: 1, runner: 'claude', model: 'default', until, grant: grant.id };
-      const { approvalId } = h.store.runAction(sortie, { tool: 'queue.allow', args, stage: 'production' });
-      h.approveAndStop(approvalId!);
-      assert.equal(grants().standingById(grant.id)!.state, 'ended');
-      assert.match(h.told()[0]!, last);
-    });
-
   it('an action that ran, one still waiting and a request already closed are left alone', () => {
     const h = setup();
     const ran = h.sortie(OWNER_SOURCE);

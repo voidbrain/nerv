@@ -16,9 +16,12 @@ import {
   type ServiceHost,
 } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
+import type { TerminalAsk } from './terminal-working.ts';
+import { terminalsAllow } from './terminal-update.ts';
 import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
-import { markUpdaterStep, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
+import { markUpdaterStep, settleUpdaterStatus, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
+import { confirmedUpdate, confirmRunningUpdate, ConfirmRefused } from './lifecycle-confirm-running.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -53,6 +56,8 @@ export interface NervUpdateDeps {
   onDrainWait?: (wait: DrainWait) => void;
   /** F-267: hears each step as it begins and ends. */
   progress?: UpdateProgress;
+  /** F-174-T72: asks the owner a question in this terminal; missing where nobody can answer. */
+  ask?: TerminalAsk | undefined;
   /** B-555-T02: the free space where the update works; the real one by default. */
   freeGB?: () => number;
 }
@@ -85,11 +90,14 @@ export function outsideUpdaterDeps(
   deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
+  // The terminals he said yes to: he is not asked about them twice.
+  const allowed = new Set<string>();
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
-    drain: (stopped) =>
+    drain: (stopped, agents) =>
       drainLive(deps.host.context.home, 'update', {
         stopped,
+        agents,
         ...(deps.language ? { language: deps.language } : {}),
         ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
       }),
@@ -99,6 +107,19 @@ export function outsideUpdaterDeps(
     lifecycleHost: () => deps.host,
     stopFirst: true,
     shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
+    terminals: (revision, signal) =>
+      terminalsAllow(
+        {
+          home: deps.host.context.home,
+          source,
+          git: deps.git,
+          language: deps.language ?? 'en',
+          ask: deps.ask,
+          allowed,
+        },
+        revision,
+        signal,
+      ),
     // The lifecycle admits only a commit the install folder can read.
     fetchRevision: async (revision) => {
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);
@@ -286,13 +307,61 @@ async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; line
   };
 }
 
+const CONFIRM_NEXT: Record<ConfirmRefused['next'], string> = {
+  again: 'Nothing was changed. Try again in a few minutes with the same command; NERV can keep running.',
+  repair: 'Nothing was changed. NERV runs: put that back as it was, then run the same command again.',
+  steps: 'Nothing was changed. The update is not healthy: go on with the next steps it printed.',
+  fence: 'Nothing was changed. Use the number in the first step the uncertain update printed.',
+  manual:
+    'Nothing was changed. Follow the other steps the update printed: stop the service and use nerv nodes lifecycle-release or nerv nodes lifecycle-recover.',
+};
+/** B-589-T02: `--confirm-running FENCE` closes an uncertain update of a healthy NERV; it updates and restarts nothing. */
+async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpdateReport> {
+  try {
+    const already = confirmedUpdate(host, fence);
+    const { confirmed } = already ?? (await confirmRunningUpdate(host, fence));
+    const lines = [
+      already
+        ? `The update at fence ${fence} is already closed: you confirmed it at ${confirmed!.at}.`
+        : `The update at fence ${fence} is closed: NERV runs ${short(confirmed!.health.commit)} and passed its health check. NERV was not stopped.`,
+      ...(!already && confirmed!.changed
+        ? [`Changed since the update began, and accepted: ${confirmed!.changed.join(', ')}.`]
+        : []),
+    ];
+    try {
+      const until = settleUpdaterStatus(host.context.home, confirmed!.health.commit!, confirmed!.at);
+      if (until)
+        lines.push(
+          `The dashboard still shows this update as running; run the same command again after ${until} to clear it.`,
+        );
+    } catch (error) {
+      lines.push(
+        `The dashboard still shows the old outcome (${error instanceof Error ? error.message : String(error)}); run the same command again to clear it.`,
+      );
+    }
+    return { ok: true, lines };
+  } catch (error) {
+    return {
+      ok: false,
+      lines: [
+        error instanceof Error ? error.message : String(error),
+        CONFIRM_NEXT[error instanceof ConfirmRefused ? error.next : 'again'],
+      ],
+    };
+  }
+}
+
 /** `nerv update --check` reports and changes nothing; `nerv update` updates a behind base to origin/main. */
 export async function nervUpdate(
   deps: NervUpdateDeps,
-  options: { check: boolean; releaseStop?: number },
+  options: { check: boolean; releaseStop?: number; confirmRunning?: number },
 ): Promise<NervUpdateReport> {
   const source = deps.host.context.source;
   const language = deps.language ?? 'en';
+  if (options.confirmRunning !== undefined) {
+    deps.progress?.step(UPDATE_STEPS[language].verify);
+    return confirmRunning(deps.host, options.confirmRunning);
+  }
   deps.progress?.step(UPDATE_STEPS[language].check);
   const held = options.check ? { released: [] } : await releaseStopLines(deps.host, options.releaseStop);
   if ('stop' in held) return { ok: false, lines: held.stop };

@@ -1,15 +1,43 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { sameValue } from '../../src/dashboard-view.ts';
-import { planView, type FeedSortieDetail } from '../../src/sorties-view.ts';
+import type { Speared } from '../../src/speared.ts';
+import {
+  farText,
+  farView,
+  farWords,
+  planStory,
+  planView,
+  spearText,
+  spearWords,
+  stopWords,
+  type FarSortie,
+  type FeedSortieDetail,
+} from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 /**
  * F-130-T06: Misato's plan for the sortie picked in Sorties (GET /api/sorties/:id, read again on each feed change): the
  * actions one at a time, then the current action's ballot (effect, pattern, executor, outcome, Sync Ratio against
  * its threshold, the MAGI votes), as dashboard.js renderDetail. The value keeps its identity when unchanged.
+ * F-130-T41: beside them who asked and advised, the planning rounds, how long each took and the reply; a sortie that
+ * another base answered is read there on a press (GET /api/bases/:id/sorties/:id).
+ * F-130-T37: an open sortie can be stopped here (POST /api/sorties/:id/spear); it asks once. So can the
+ * request that an ended one left at another base.
  */
 @Component({
   selector: 'nerv-sortie-detail',
@@ -21,15 +49,65 @@ import { Panel } from './ui.ts';
       } @else if (problem()) {
         <p role="status" class="sd-danger">{{ problem() }}</p>
       } @else if (plan(); as p) {
+        @let s = story()!;
+        <p class="sd-line" data-testid="sd-who">{{ s.who }}</p>
+        @if (s.advice) {
+          <p class="sd-line" data-testid="sd-advice">{{ s.advice }}</p>
+        }
+        @if (s.timings) {
+          <p class="sd-line" data-testid="sd-timings">{{ s.timings }}</p>
+        }
+        @if (s.empty) {
+          <p data-testid="sd-empty">{{ s.empty }}</p>
+        }
+        @if (s.forwarded; as f) {
+          @let fw = farOf(f.name);
+          <p class="sd-acts">
+            <button type="button" class="nd-btn" data-testid="sd-inspect" [attr.aria-disabled]="reading()" (click)="inspect(f.id, f.sortieId, fw.failed)">{{ far() ? fw.again : fw.inspect }}</button>
+          </p>
+          <div role="status">
+            @if (farProblem(); as why) {
+              <p class="sd-danger" data-testid="sd-there-failed">{{ why }}</p>
+            } @else if (far(); as r) {
+              <div data-testid="sd-there">
+                <p><b>{{ f.name }}</b> · {{ r.line }}</p>
+                @if (r.actions.length) {
+                  <ol class="sd-actions">
+                    @for (a of r.actions; track a.id) {
+                      <li>
+                        <b>{{ a.tool }}</b>&ngsp;<span class="sd-muted">{{ a.ballot }}</span>
+                        <ul class="sd-votes">
+                          @for (v of a.votes; track v.seat) {
+                            <li [attr.data-vote]="v.vote">{{ v.text }}</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="sd-muted">{{ fw.none }}</p>
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (p.actions.length) {
         <div class="sd-grid">
           <section aria-labelledby="sd-plan">
             <h3 id="sd-plan" class="sd-head">{{ t().sdPlan }}</h3>
             <ol class="sd-actions">
-              @for (a of p.actions; track a.id) {
-                <li [attr.data-action]="a.id">
-                  <b>{{ a.tool }}</b> <span class="sd-badge">{{ a.status }}</span>
-                  <span class="sd-args">{{ a.args }}</span>
-                </li>
+              @for (row of rows(); track $index) {
+                @if (row.action; as a) {
+                  <li [attr.data-action]="a.id">
+                    <b>{{ a.tool }}</b>&ngsp;<span class="sd-badge">{{ a.status }}</span>
+                    @if (a.took) {
+                      &ngsp;<span class="sd-muted">· {{ a.took }}</span>
+                    }
+                    <span class="sd-args">{{ a.args }}</span>
+                  </li>
+                } @else {
+                  <li class="sd-round">{{ row.round }}</li>
+                }
               }
             </ol>
           </section>
@@ -50,7 +128,7 @@ import { Panel } from './ui.ts';
               </dl>
               @if (c.sync; as s) {
                 <p>
-                  {{ t().sdSync }} <b [class.sd-warn]="!s.ok">{{ s.value }}%</b>
+                  {{ t().sdSync }} <b [class.sd-warn]="!s.ok">{{ s.value }}%</b>&ngsp;
                   <span class="sd-muted">({{ t().sdThreshold }} {{ c.threshold }}%) · {{ s.formula }}</span>
                 </p>
               }
@@ -64,6 +142,26 @@ import { Panel } from './ui.ts';
             }
           </section>
         </div>
+        }
+        @if (s.reply) {
+          <p class="sd-reply" data-testid="sd-reply">{{ s.reply }}</p>
+        }
+        @if (farLeft(); as left) {
+          <p data-testid="sd-far">{{ left }}</p>
+        }
+        @let w = stop();
+        @if (w && asked() === sortie()) {
+          <p data-testid="sd-spear-ask" id="sd-spear-ask">{{ w.ask }}</p>
+          <p class="sd-acts" role="group" aria-labelledby="sd-spear-ask">
+            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear-yes" [disabled]="busy()" (click)="spear()">{{ w.yes }}</button>
+            <button type="button" class="nd-btn" data-testid="sd-spear-no" [disabled]="busy()" (click)="ask(false)">{{ w.no }}</button>
+          </p>
+        } @else if (w) {
+          <p class="sd-acts">
+            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear" (click)="ask(true)">{{ w.button }}</button>
+          </p>
+        }
+        <p role="status" tabindex="-1" data-testid="sd-spear-note" [class.sd-danger]="note()?.bad">{{ note()?.id === sortie() ? note()?.text : '' }}</p>
       } @else {
         <p role="status" class="sd-muted">{{ t().soLoading }}</p>
       }
@@ -88,6 +186,23 @@ import { Panel } from './ui.ts';
     .sd-muted {
       color: var(--muted);
     }
+    .sd-line {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+    .sd-reply {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    /* A model round stands among the actions without a number of its own. */
+    .sd-actions .sd-round {
+      list-style: none;
+      counter-increment: list-item 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
     .sd-ok {
       color: var(--ok);
     }
@@ -95,6 +210,28 @@ import { Panel } from './ui.ts';
       color: var(--warn);
     }
     .sd-danger {
+      color: var(--danger);
+    }
+    .sd-acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 0;
+    }
+    .nd-btn {
+      min-height: 24px;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .nd-btn:hover,
+    .nd-btn:focus-visible {
+      border-color: var(--accent);
+    }
+    .nd-btn.nd-danger {
       color: var(--danger);
     }
     .sd-actions {
@@ -149,6 +286,7 @@ export class SortieDetail {
   private readonly session = inject(Session);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
+  private readonly theme = inject(ThemeService);
   protected readonly t = this.lang.t;
   /** The picked sortie's id, or none. */
   readonly sortie = input<string | null>(null);
@@ -156,8 +294,48 @@ export class SortieDetail {
   protected readonly problem = signal('');
   protected readonly plan = computed(() => {
     const d = this.detail();
-    return d && d.id === this.sortie() ? planView(d, this.lang.lang() === 'it' ? 'it' : 'en') : null;
+    return d && d.id === this.sortie()
+      ? planView(d, this.lang.lang() === 'it' ? 'it' : 'en', this.theme.choice().theme === 'eva')
+      : null;
   });
+
+  private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
+  private readonly spearing = computed(() => spearWords(this.language()));
+  private readonly shown = computed(() => (this.detail()?.id === this.sortie() ? this.detail() : null));
+  protected readonly story = computed(() => {
+    const d = this.shown();
+    return d && planStory(d, this.language());
+  });
+  /** The plan's rows: each action in its place among the model's rounds. */
+  protected readonly rows = computed(() =>
+    (this.story()?.rows ?? []).map((r) => ({
+      round: r.round,
+      action: this.plan()?.actions.find((a) => a.id === r.action),
+    })),
+  );
+  protected readonly stop = computed(() => {
+    const d = this.shown();
+    return d && stopWords(d, this.language());
+  });
+  protected readonly farLeft = computed(() => {
+    const d = this.shown();
+    return d ? farText(d, this.language()) : '';
+  });
+  /** What the other base last said of this sortie, and why it could not be read; each for that sortie only. */
+  private readonly farRead = signal<{ id: string; found?: FarSortie; problem?: string } | null>(null);
+  protected readonly reading = signal(false);
+  private readonly farHere = computed(() => (this.farRead()?.id === this.sortie() ? this.farRead() : null));
+  protected readonly farProblem = computed(() => this.farHere()?.problem ?? '');
+  protected readonly far = computed(() => {
+    const found = this.farHere()?.found;
+    return found ? farView(found, this.language(), this.theme.choice().theme === 'eva') : null;
+  });
+  /** The sortie whose stop waits for a yes, and what the last stop said, each for that sortie only. */
+  protected readonly asked = signal<string | null>(null);
+  protected readonly note = signal<{ id: string; text: string; bad: boolean } | null>(null);
+  protected readonly busy = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
@@ -165,6 +343,69 @@ export class SortieDetail {
       this.feed.sorties(); // read again when the feed changes
       untracked(() => void this.read(id));
     });
+    // A question left for another sortie is asked again, not found open on the way back.
+    effect(() => {
+      const id = this.sortie();
+      untracked(() => this.asked() !== id && this.asked.set(null));
+    });
+  }
+
+  /** Asks, with the focus on Cancel; or drops the question, with the focus back on the button. */
+  protected ask(on: boolean): void {
+    this.asked.set(on ? this.sortie() : null);
+    this.note.set(null);
+    this.focus(on ? 'sd-spear-no' : 'sd-spear');
+  }
+
+  protected farOf(base: string) {
+    return farWords(base, this.language());
+  }
+
+  /** Reads the sortie on the base that answered it. */
+  protected async inspect(base: string, there: string, failed: string): Promise<void> {
+    const id = this.sortie();
+    if (!id || this.reading()) return;
+    this.reading.set(true);
+    try {
+      const found = (await this.session.request(
+        `bases/${encodeURIComponent(base)}/sorties/${encodeURIComponent(there)}`,
+      )) as FarSortie;
+      this.farRead.set({ id, found });
+    } catch (e) {
+      this.farRead.set({ id, problem: `${failed} ${(e as Error).message}` });
+    } finally {
+      this.reading.set(false);
+    }
+  }
+
+  private focus(name: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-testid=${name}]`)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected async spear(): Promise<void> {
+    const d = this.detail();
+    if (!d || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const result = (await this.session.request(`sorties/${d.id}/spear`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Spear from the dashboard' }),
+      })) as Speared;
+      // What it had done is told from the sortie as it is now, not as it was when the question opened.
+      const now = (await this.session.request('sorties/' + d.id).catch(() => d)) as FeedSortieDetail;
+      this.note.set({ id: d.id, text: spearText(now, result, this.language()), bad: false });
+      if (d.id === this.sortie()) this.focus('sd-spear-note');
+    } catch (e) {
+      this.note.set({ id: d.id, text: `${this.spearing().failed} ${(e as Error).message}`, bad: true });
+      if (d.id === this.sortie()) this.focus('sd-spear');
+    } finally {
+      this.busy.set(false);
+      this.asked.set(null);
+      void this.feed.refresh();
+      void this.read(this.sortie());
+    }
   }
 
   private async read(id: string | null): Promise<void> {

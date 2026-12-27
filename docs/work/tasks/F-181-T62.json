@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "id": "F-181-T62",
+  "parent": "F-181",
+  "title": "River: a paused queue's waiting cards and lines go quiet",
+  "goal": "River: a paused queue's waiting cards and lines go quiet",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"river disabled / stopped queues / should their cards / lines go disabled\", then \"the disabled q cards and lines color?\"",
+    "Owner 2026-12-24 in chat, on the pictures of that day (today beside proposed, invented data; not in Git): \"yes grey queues\": grey with the pause sign, and no times on the waiting cards",
+    "Paused queue: its head says Paused, in an outlined badge beside its name; its waiting batches and the lines between them and to the future take the theme's existing quiet grey (--bx-text-muted), no new colour and no opacity on text, contrast AA in light, dark and Eva. The queue's own colour stays only as the mark at its name. The cards still open and work",
+    "A line says it without colour too: thin, with no arrowhead and a pause sign near the card it leads to (chosen), never cut by another line. Grey alone is not enough: a line that follows in a working queue is the same solid grey today, dashes already mean a dependency, and Eva has no neutral grey (its quiet colour is a brown, in light the accent)",
+    "A job still running or landing in a paused queue keeps its full colour until it ends, and the past is unchanged. A line to another queue's work that waits on the paused one stays clear, in its colour",
+    "Over the maximum of the level (F-274): the same quiet look with its own reason in words",
+    "Stopped, as the River is on 2026-12-24: the queue keeps its head with the word \"stopped\" and draws no batches (src/batch-river.ts); its steps go to the other queues' plan, its open and done ones stay held. That stays; the head gets the same outlined badge",
+    "Today a paused queue's cards still say \"waiting\" in the warning colour, and the paused word stands only in the head's small text and the card's note. F-221-T04 asks for the badge's word (Paused in place of Running or Waiting) and the buttons: this step takes the look, and whichever is built first does the badge",
+    "Bricks first: bx-river has no input for a quiet queue. It needs one on RiverQueue that its bands, their badge and meter, and its lines follow, and the pause sign; no rule of NERV's reaches into the part. Its lines have a \"faded\" tone (one pixel, border colour), too faint here. The Bricks step is bricks:F-033-T63",
+    "Seen while drawing: a paused queue's cards still give times (\"next … ~11:00\"), though nobody knows when it goes on. They go (owner, 2026-12-24)",
+    "After #2573 and #2577, which change the same files. Failing browser test first, Italian and English, axe in light, dark and Eva, 1440 and 390 px",
+    "2026-12-26, why F-238-T08 does not hold this step: its return lines (work sent back, its fixing batch) are another kind of line and landed in #2573; it is kept Implemented for its own checks, and nothing here reads them",
+    "2026-12-26, implemented on 🧱 Bricks 0.41.0 (RiverQueue.quiet): a paused queue has an outlined Paused / In pausa in its head, its waiting cards say paused / in pausa in the quiet grey, its lines are thin with a pause sign and no arrow, and no card of it says a time (the pool says \"no day\" for what waits on it). A queue above the number of queues is the maximum there is today (F-274 is not built): the same look with Held / Sospesa and its reason on the line under the head; a stopped queue has the badge Stopped / Fermata. The word paused is no longer repeated in the head and the card note. This does the head and waiting-card word of F-221-T04 for Paused; its buttons and its Stuck and Waiting reasons stay there",
+    "2026-12-26, known limits: a step still running in a paused queue keeps its look but says no finish time, as in a queue above the number; a batch whose steps are done and whose PR still lands in a paused queue says Finished with its landing line instead of Waiting, for Bricks 0.41.0 draws every waiting batch of a quiet queue as held (a quiet mark per batch in Bricks would undo it). Tests: test/workshop-river-quiet-queue.browser.mjs, committed failing first: en and it, light, dark and both Eva modes, 1440 and 390 px, axe and text contrast clean. Three expectations changed on purpose: the head says Paused in a badge (test/workshop-river-queue-feedback.browser.mjs, test/river-queue-health.browser.mjs)",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/workshop-river-quiet-queue.browser.mjs asks for each line of it: the badge, quiet waiting cards with no time, lines without an arrow, the running and the landing batch in their own look, the reason above the number; both languages, light, dark and Eva, both widths, axe and contrast. Green in that CI run. The two limits above are kept as they are written."
+  ],
+  "dependsOn": [
+    "F-238-T08"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2787,
+      "train": 2807,
+      "commit": "f0b05a8ed2a8a968c5bd70ec633393f9c429524d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-26. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2632,
+      "note": "recorded"
+    },
+    {
+      "pr": 2787,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

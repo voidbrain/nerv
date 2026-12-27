@@ -18,6 +18,19 @@ test(
     const river = await riverMock({ language: 'en', clock: CLOCK });
     try {
       await browser(async (b) => {
+        // F-181-T56: on a small phone (390x667) the River starts, down to its now line, in the first screen.
+        await b.page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 667,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await river.open(b);
+        await b.until(`!!document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]')`, 10000);
+        await b.until(
+          `document.querySelector('[data-testid="wg-river"] .bx-rv-now').getBoundingClientRect().bottom <= innerHeight`,
+          5000,
+        );
         for (const height of [844, 1600]) {
           await b.page('Emulation.setDeviceMetricsOverride', {
             width: 390,
@@ -32,15 +45,17 @@ test(
           const m = await b.evaluate(`(() => {
           const area = document.querySelector('[data-testid="wg-river"] bx-river .bx-rv-scroll');
           const band = document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]');
+          // As it opens, the past is above the area's top (B-535): what is left to show starts there.
+          const left = area.scrollHeight - area.scrollTop;
           area.scrollTop = 0;
           band.scrollIntoView({ block: 'start' });
           const a = area.getBoundingClientRect();
           const r = band.getBoundingClientRect();
-          return { top: a.top + scrollY, bottom: a.bottom, height: a.height, all: area.scrollHeight <= area.clientHeight + 1,
+          return { top: a.top + scrollY, bottom: a.bottom, height: a.height, all: left <= area.clientHeight + 1,
             // its head (label, status, counts) shows in the area and the window
             band: r.height > 0 && r.top >= a.top - 1 && r.top + 40 <= a.bottom && r.top + 40 <= innerHeight };
         })()`);
-          // The River's scroll area reaches the window's bottom (or holds all its content), never a strip.
+          // The River's scroll area reaches the window's bottom (or shows all there is from where it opens), never a strip.
           assert.ok(m.all || m.height >= height - m.top - 48, `${height}: area ${JSON.stringify(m)}`);
           assert.ok(m.height >= 240, `${height}: area ${m.height} px tall`);
           assert.ok(m.band, `${height}: the running batch shows (${JSON.stringify(m)})`);

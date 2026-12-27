@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-273-T13",
+  "parent": "F-273",
+  "title": "Live check of the levels over one day",
+  "goal": "What the levels promise is seen on real readings",
+  "status": "planned",
+  "acceptance": [
+    "With the owner's yes for the day: Low, Normal and High each through one real limit or a full day; what held, moved and was asked, against the table; the paid total against the provider's own",
+    "Ridiculous only if the owner wants it, on one small job; its end is seen. Differences become steps"
+  ],
+  "dependsOn": [
+    "F-273-T10",
+    "F-273-T12"
+  ],
+  "resources": [
+    "docs/decisions/usage-levels.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

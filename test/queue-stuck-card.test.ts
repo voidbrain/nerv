@@ -85,6 +85,8 @@ function stuckWorld(language: 'en' | 'it', count = 2) {
   ];
   const notes: string[] = [];
   const acts: unknown[] = [];
+  /** B-544-T01: the next write of a notice waits for `next` (it rejects: the inbox did not take it). */
+  const inbox: { writes: number; next?: () => Promise<void> } = { writes: 0 };
   const supervisor = new QueueSupervisor({
     db,
     settings: () => ({ queues: count }),
@@ -100,13 +102,20 @@ function stuckWorld(language: 'en' | 'it', count = 2) {
       return { approvalId: 'ap-1', outcome: 'approval', reason: 'invented' };
     },
     startStep: async () => ({ state: 'failed', reason: 'not in this test' }),
-    notify: (message) => notes.push(message),
+    notify: async (message) => {
+      inbox.writes++;
+      const write = inbox.next;
+      inbox.next = undefined;
+      if (write) await write();
+      notes.push(message);
+    },
     quiet: (at) => watchQuiet(at, 'Europe/Rome', { from: '23:00', until: '08:00' }),
     now: () => clock,
   });
   return {
     q,
     notes,
+    inbox,
     acts,
     supervisor,
     next: () => q.next(1, nodes, clock),
@@ -151,6 +160,39 @@ describe('B-441-T01 a queue that waits only for a release says so in its health'
     await w.supervisor.tick();
     const h = w.supervisor.health(w.now()).find((x) => x.queue === 1)!;
     assert.deepEqual([h.state, h.causes], ['waiting', ['release']]);
+  });
+});
+
+const settled = () => new Promise<void>((done) => setImmediate(done));
+
+describe('B-544-T01 a stuck card the inbox could not take is written at the next pass, once', () => {
+  it('a failed write is tried again at the next pass; a write still going is not sent twice', async () => {
+    const w = stuckWorld('en');
+    w.at('2030-01-09T09:00:00Z');
+    w.next();
+    w.inbox.next = () => Promise.reject(new Error('inbox is down'));
+    await w.supervisor.tick();
+    await settled();
+    assert.equal(w.inbox.writes, 1);
+    assert.equal(w.notes.length, 0, 'the inbox did not take it');
+    let fail: (e: Error) => void = () => {};
+    w.inbox.next = () => new Promise<void>((_, reject) => (fail = reject));
+    await w.supervisor.tick();
+    assert.equal(w.inbox.writes, 2, 'the next pass writes it');
+    w.at('2030-01-09T09:05:00Z');
+    await w.supervisor.tick();
+    assert.equal(w.inbox.writes, 2, 'a write still going is not sent again');
+    fail(new Error('inbox is down'));
+    await settled();
+    await w.supervisor.tick();
+    assert.equal(w.inbox.writes, 3, 'it failed again: the next pass writes it');
+    assert.equal(w.notes.length, 1);
+    for (let i = 0; i < 3; i++) {
+      w.at(`2030-01-09T09:${10 + i * 5}:00Z`);
+      await w.supervisor.tick();
+    }
+    assert.equal(w.inbox.writes, 3, 'written: no later pass repeats it');
+    assert.equal(w.notes.length, 1);
   });
 });
 

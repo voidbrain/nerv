@@ -4,9 +4,10 @@
   "parent": "B-420",
   "title": "Failing test: a budget with headroom for Misato's full system message; then fit it",
   "goal": "Failing test: a budget with headroom for Misato's full system message; then fit it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A Misato ask with every tool doc has headroom for new tools (a budget test with a stated margin), through shorter tool lines, offering only enabled packs' tools, or a raised limit on both sides of the remote inference contract."
+    "A Misato ask with every tool doc has headroom for new tools (a budget test with a stated margin), through shorter tool lines, offering only enabled packs' tools, or a raised limit on both sides of the remote inference contract.",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): built by #1764 while the step still read planned. test/placement-campaign.test.ts passes: with every tool doc 2,000 bytes stay free under the remote limit, and 1,250 in the largest message. Keeping it so as tools are added is B-420-T02."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,16 +25,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1764,
       "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [

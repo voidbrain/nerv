@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "id": "F-174-T66",
+  "parent": "F-174",
+  "title": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
+  "goal": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
+  "status": "implemented",
+  "acceptance": [
+    "Cut from F-174-T13 on 2026-12-24.",
+    "\"Open a terminal here\" on any folder of the tree (F-174-T02's terminal, under the guard of F-174-T29)",
+    "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)",
+    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 2: \"Open folder\" takes any folder under his home that he picks, never above it and never the coding jobs' denied folders",
+    "2026-12-24, from F-174-T04: a file of the tree dragged onto a terminal pastes its path, by the same rules (src/terminal-drop.ts, PasteMode.path); the base checks that the path lies in a folder the tree may show",
+    "Security review: a folder that comes from the page becomes a terminal's folder and a root of the drop's search. Browser test in English and Italian with axe",
+    "2026-12-27 (Q-03, batch 53, branch coding/f-174-t66-37dc8e3f): implemented. PR #2802 only touched records and nothing of this step was on main, so it was built here. A folder of the tree opens a terminal from the button under the tree, a right click, the menu key or Shift+F10; the page sends a listed folder and the way from there, the base finds the real path by the rules of src/files.ts (never above home, hidden folders, Library, NERV's data or install folder), and the terminal runs inside the guard of F-174-T29. Tests: test/terminals.test.ts (F-174-T66), test/files-window.browser.mjs in English and Italian with axe.",
+    "Assumption, 2026-12-27: \"Open folder\" is read as opening a terminal in any folder under home that the tree shows. A picked folder kept as a place of its own at the top of the tree (docs/decisions/coding-remote-hosts.md, section 1) is not built.",
+    "Left, 2026-12-27: the security review by a reader who did not build it.",
+    "2026-12-27, review for the fourth group: test/bricks-first.test.ts was right. The menu is now asked for by bx-file-tree itself (menuRequest, 🧱 Bricks F-006-T29), so a long press opens it too. The tree made draggable by hand is taken out: Bricks' tree has no drag, and a new interim needs the owner's decision; it is F-174-T85. Asking for the menu of a file selects it, so the file opens. test/files-window.browser.mjs passes in English and Italian with axe; it had failed because axe was gone after the page was loaded again",
+    "2026-12-27, repairs after the security review, tests committed failing first: the check between the processes takes a window's `within` (one such window had stopped the saving of all of them); a long label is cut in the middle to 200 characters, so a deep folder opens; a path over 1000 characters is refused with 400 in true words; src/terminals.ts compares paths without capitals, as src/files.ts does. No terminal opens from a folder of another computer (F-174-T26)",
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/terminals.test.ts passes and the points of the security review are repaired with their tests. Left, one line: the owner's ok was to a folder that he picks once and NERV keeps as a place of its own (docs/decisions/coding-remote-hosts.md, section 1); built is a terminal in any folder the tree shows. Either that is built, or he says that this is enough."
+  ],
+  "dependsOn": [
+    "F-174-T04",
+    "F-174-T13",
+    "F-174-T29"
+  ],
+  "resources": [
+    "src/files.ts",
+    "src/terminals.ts",
+    "src/terminal-layout.ts",
+    "src/terminal-view.ts",
+    "src/cli.ts",
+    "web/src/files-window.ts",
+    "web/src/terminal-window.ts",
+    "web/src/terminals-panel.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0.5 h agent remaining",
+    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement. Built 2026-12-27; what remains is the independent security review and the picture.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2631,
+      "note": "recorded"
+    },
+    {
+      "pr": 2854,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2864,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "read, kept"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

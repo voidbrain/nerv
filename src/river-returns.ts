@@ -29,19 +29,31 @@ type ReturnPr = Pick<PrLanding, 'repo' | 'number' | 'failed' | 'sentBack'>;
 type ReturnJob = Pick<CodingJobSummary, 'repoId' | 'stepId' | 'pr'> & { state: string };
 
 export type RiverReturnLink =
-  | { kind: 'fix'; repo: string; pr: number; train: number; to: string; reason: string | null }
-  /** From its repository's lander; `to` null: nobody is on it. */
-  | { kind: 'sent-back'; repo: string; pr: number; to: string | null; reason: string | null }
+  /** `pr` null: which PR broke the train is not known. `outside`: with no `to`, somebody works on it where no batch drawn has it. */
+  | {
+      kind: 'fix';
+      repo: string;
+      pr: number | null;
+      train: number;
+      to: string | null;
+      outside?: true;
+      reason: string | null;
+    }
+  /** From its repository's lander; `to` null and not `outside`: nobody is on it. */
+  | { kind: 'sent-back'; repo: string; pr: number; to: string | null; outside?: true; reason: string | null }
   | { kind: 'carry'; step: string; from: string; to: string; reason: string | null };
 
-/** The PR that broke a train: its only one, or the only one that fails a check of the same name on its own. */
-function brokenPr(x: ReturnTrain, prs: readonly ReturnPr[]): number | null {
-  if (x.members.length === 1) return x.members[0]!;
+/**
+ * The PRs that can have broken a train: its only one, or those that fail a check of the same name on their own; all of
+ * them when none does. With one left it is known.
+ */
+function brokenPrs(x: ReturnTrain, prs: readonly ReturnPr[]): readonly number[] {
+  if (x.members.length === 1) return x.members;
   const names = new Set(x.failed.map((f) => f.name));
   const own = prs.filter(
     (p) => p.repo === x.repo && x.members.includes(p.number) && p.failed.some((name) => names.has(name)),
   );
-  return own.length === 1 ? own[0]!.number : null;
+  return own.length ? own.map((p) => p.number) : x.members;
 }
 
 const repoOf = (step: string) => step.slice(0, step.indexOf(':'));
@@ -72,20 +84,25 @@ export function riverReturns(
             (!s.done && !s.skipped && (ids.has(s.id) || (s.pr === pr && repoOf(s.id) === repo))),
         ),
     );
-    return { to, known, busy: working.length > 0 || known.some((s) => s.busy) };
+    const outside = !to && steps !== null && (working.length > 0 || known.some((s) => s.busy));
+    return { known, at: { to: to?.id ?? null, ...(outside ? { outside } : {}) } };
   };
   for (const x of trains) {
     if (x.landed || x.number === null || x.checks !== 'failed') continue;
-    const pr = brokenPr(x, prs);
-    if (pr === null) continue;
-    const { to } = onPr(x.repo, pr);
-    if (to) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, to: to.id, reason: null });
+    const broken = brokenPrs(x, prs);
+    const pr = broken.length === 1 ? broken[0]! : null;
+    // Not known: who works on the train itself, or the one that has every PR it can be.
+    const onTrain = pr === null ? onPr(x.repo, x.number).at : null;
+    const [at, ...others] = onTrain?.to || onTrain?.outside ? [onTrain] : broken.map((n) => onPr(x.repo, n).at);
+    if (!at || others.some((o) => o.to !== at.to || o.outside !== at.outside)) continue;
+    if (at.to || at.outside) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, ...at, reason: null });
   }
   for (const p of prs) {
     if (!p.sentBack || out.some((r) => r.kind === 'fix' && r.repo === p.repo && r.pr === p.number)) continue;
-    const { to, known, busy } = onPr(p.repo, p.number);
-    if (to || (known.length && !busy))
-      out.push({ kind: 'sent-back', repo: p.repo, pr: p.number, to: to?.id ?? null, reason: p.sentBack.reason });
+    const { known, at } = onPr(p.repo, p.number);
+    // With the steps unread or none known, only a batch that has it is said.
+    if (at.to || at.outside || known.length)
+      out.push({ kind: 'sent-back', repo: p.repo, pr: p.number, ...at, reason: p.sentBack.reason });
   }
   for (const [i, b] of batches.entries())
     for (const s of b.steps) {

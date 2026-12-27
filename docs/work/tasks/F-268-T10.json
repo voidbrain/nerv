@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-268-T10",
+  "parent": "F-268",
+  "title": "Antigravity jobs stop at a limit in tokens, measured from their own jobs",
+  "goal": "The limit follows the use, as for claude",
+  "status": "planned",
+  "acceptance": [
+    "Not before agy jobs run (B-493) and at least 20 have ended: the limit comes from their measured tokens, never from a guess",
+    "Failing test first: the job stops when the sum of its steps' own use passes the limit, its work stays on its branch and the queue goes on"
+  ],
+  "dependsOn": [
+    "F-268-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

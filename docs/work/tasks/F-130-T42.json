@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "F-130-T42",
+  "parent": "F-130",
+  "title": "Sorties on /full: where it came from, when, who thinks and the reply",
+  "goal": "A row says as much as on the old page",
+  "status": "closed",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Implemented on coding/f-130-t42-e4d71fb1, 0 h remain: origin, start, patterns, who thinks and the reply's last line on each row, searched words marked, Show all, and the search filters Comms and Lilith. The browser test (axe, 390 px, both languages) runs in the PR's CI, not in the job."
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2763,
+      "train": 2789,
+      "commit": "63f91b8972865b991609f2acd81a6f42b3a62ac0"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "A row shows its origin (Telegram, the brief, another base), when it started, the pattern of each action, who thinks now and the last line of the reply; the words searched for are marked",
+    "An empty filter offers Show all; the search also filters Comms and Lilith, or the owner's list says that it no longer does",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/sorties-view.test.ts (origin, last line of the reply, who thinks, marked words, across the service) and test/sorties-panel.browser.mjs (the row, the pattern, Show all, the search in Comms and Lilith; en and it, axe in every theme and mode, 390 px) pass (#2763)."
+  ],
+  "dependsOn": [
+    "F-130-T06"
+  ],
+  "resources": [
+    "web/src/sorties-panel.ts",
+    "src/sorties-view.ts",
+    "test/sorties-panel.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    },
+    {
+      "pr": 2763,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

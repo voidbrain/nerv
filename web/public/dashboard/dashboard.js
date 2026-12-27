@@ -454,7 +454,26 @@ function healthIssues() {
 }
 
 /* ================= RENDER: needs you ================= */
+/* B-599: a decision takes one card. When a card goes, the next one moves under the pointer (its button is the same
+   element with a new id), so a press counts only when it began on the card it decides, no decision runs, and the cards
+   have stood still for a moment since they were drawn. */
+var needsOrder = "", needsMoved = -Infinity, needsPress = null, deciding = 0; // var: renderNeeds may run before this line
+function needsSettled(at) {
+  if (at - needsMoved >= 700) return true;
+  needsMoved = Math.max(needsMoved, at); return false;
+}
+function mayDecide(button, at) {
+  const press = needsPress; needsPress = null;
+  return !deciding && (!press || press.key === (button.dataset.ap || button.dataset.ids)) && needsSettled(press ? press.at : at);
+}
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest && e.target.closest("[data-ap],[data-ids]");
+  needsPress = b ? { key:b.dataset.ap || b.dataset.ids, at:e.timeStamp } : null;
+}, true);
 function renderNeeds() {
+  const order = state.approvals.map(ap => ap.id).join(" ");
+  if (needsOrder && order !== needsOrder) needsMoved = performance.now();
+  needsOrder = order;
   const box = document.getElementById("needs-list");
   setText(document.getElementById("needs-count"), state.approvals.length);
   if (!state.approvals.length) { patchHTML(box, "<div class='muted small'>Nothing needs you. When an action needs your yes, its card appears here with the exact action, why it stopped and when it expires: answer here, with the keys a and r, or on Telegram.</div>"); return; }
@@ -1373,6 +1392,7 @@ setInterval(() => { if (LIVE) return; BASES.forEach(b => { if (b.status === "onl
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button,[data-s],a"); if (!t) return;
+  if ((t.dataset.bundleDecision || t.dataset.ap) && !mayDecide(t, e.timeStamp)) return;
   if (t.dataset.bundleDecision) { decideMany(t.dataset.ids.split(","), t.dataset.bundleDecision); return; }
   if (t.dataset.ap) { decide(t.dataset.ap, t.dataset.d); return; }
   if (t.dataset.s) {
@@ -1416,6 +1436,7 @@ document.addEventListener("keydown", e => {
   const ap = state.approvals.find(x => x.id === (inCard ? inCard.dataset.card : armed && armed.id)) || state.approvals[0];
   if (!ap) { keyNote("Nothing waits for you."); return; }
   e.preventDefault();
+  if (e.repeat || deciding || !needsSettled(e.timeStamp)) return;
   if (armed && armed.id === ap.id && armed.d === d) { disarm((d === "approve" ? "Approving once: " : "Rejecting: ") + humanAction(ap.action) + "."); decide(ap.id, d); return; }
   armed = { id:ap.id, d }; clearTimeout(armTimer); armTimer = setTimeout(() => disarm(), 5000); renderNeeds();
   keyNote("Press " + e.key + " again within 5 s to " + (d === "approve" ? "approve once" : "reject") + ": " + humanAction(ap.action) + ". Esc cancels.");
@@ -1521,7 +1542,12 @@ function migrateTheme(name) { return { "eva-full":["eva", "dark", "orange"], "ev
    page simply starts on the default. */
 const PREFS = "nerv.dashboard.prefs";
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; } }
-function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify({ theme:state.theme, mode:state.mode, accent:state.accent, crt:!!state.crt })); } catch { /* storage blocked: not remembered */ } }
+/* F-163-T07: the colour this browser chose, stored only then; until then the page has its base's own colour, from the
+   list of bases the workspace keeps in this browser (nerv.bases), then from the live list (live.js). */
+let chosenAccent;
+function keptBaseAccent() { try { return JSON.parse(localStorage.getItem("nerv.bases") || "[]").find(b => b.self).accent; } catch { return undefined; } }
+function useBaseAccent(accent) { if (!chosenAccent && ACCENTS[accent] && accent !== state.accent) setTheme(state.theme, state.mode, accent); }
+function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify({ theme:state.theme, mode:state.mode, accent:chosenAccent, crt:!!state.crt })); } catch { /* storage blocked: not remembered */ } }
 /* Each band pass varies distances and time between eased waypoints. Zero velocity at joins keeps
    slowdowns, pauses and occasional short reversals smooth. Randomness is cosmetic only. */
 function crtBandPass(index, random = Math.random) {
@@ -1585,7 +1611,7 @@ function updateCrtMotion() {
 crtMotionPreference.addEventListener("change", updateCrtMotion);
 document.addEventListener("visibilitychange", updateCrtMotion);
 function setCrt(on) { state.crt = on; document.body.classList.toggle("crt-on", on && state.theme === "eva"); const b = document.getElementById("btn-crt"); if (b) b.setAttribute("aria-pressed", String(on)); updateCrtMotion(); }
-for (const id of ["theme", "mode", "accent"]) document.getElementById(id).addEventListener("change", () => { setTheme(document.getElementById("theme").value, document.getElementById("mode").value, document.getElementById("accent").value); savePrefs(); });
+for (const id of ["theme", "mode", "accent"]) document.getElementById(id).addEventListener("change", () => { if (id === "accent") chosenAccent = document.getElementById(id).value; setTheme(document.getElementById("theme").value, document.getElementById("mode").value, document.getElementById("accent").value); savePrefs(); });
 document.getElementById("btn-crt").addEventListener("click", () => { setCrt(!state.crt); savePrefs(); });
 document.getElementById("btn-spear").addEventListener("click", spearAll);
 document.getElementById("btn-dummy").addEventListener("click", () => { state.dummy = true; document.getElementById("dummy-banner").classList.remove("hidden"); log("Dummy Plug: S² and Umbilical unreachable", "danger"); renderAll(); });
@@ -1606,7 +1632,8 @@ if (LIVE) { state = freshState(); state.upcoming = []; BASES.splice(1); LINKS.le
 // is mapped to its nearest Theme · Mode · Accent.
 { const prefs = readPrefs(), q = new URLSearchParams(location.search); const t = q.get("theme") || prefs.theme; const old = migrateTheme(t);
   if (prefs.crt === true) setCrt(true);
-  setTheme(old ? old[0] : t, q.get("mode") || (old ? old[1] : prefs.mode), q.get("accent") || (old ? old[2] : prefs.accent)); }
+  chosenAccent = q.get("accent") || (old ? old[2] : prefs.accent);
+  setTheme(old ? old[0] : t, q.get("mode") || (old ? old[1] : prefs.mode), chosenAccent || keptBaseAccent()); }
 initMap(); requestAnimationFrame(frame);
 
 new ResizeObserver(() => { void initMap(); }).observe(document.querySelector(".mapwrap"));

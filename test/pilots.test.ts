@@ -946,6 +946,52 @@ test('F-025-T04: failure, override spikes, and Spear revocation automatically de
   }
 });
 
+test('F-130-T37: stopping a sortie that has ended writes no event and lowers no pilot’s trust', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-spear-ended-'));
+  const coder = {
+    id: 'coder',
+    name: 'Coder',
+    domain: 'code',
+    keywords: ['code'],
+    model: 'm',
+    stage: 'production' as const,
+    evaClass: 'eva-02' as const,
+    parent: 'generic',
+  };
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ pilots: [coder] }));
+  const { Runtime } = await import('../src/runtime.ts');
+  const { readConfig } = await import('../src/config.ts');
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  runtime.setPilots(() => readConfig(home).pilots ?? []);
+  const advised = async () => {
+    const sortieId = (await runtime.nervous.call('sorties.open', { title: 'Coder run', source: 'owner' })) as string;
+    await runtime.nervous.call('misato.note', {
+      sortieId,
+      kind: 'misato.consult',
+      payload: { advice: 'Check tests.', model: 'm', pilot: { id: 'coder', name: 'Coder', why: 'keywords' } },
+    });
+    return sortieId;
+  };
+  const stage = () => runtime.pilotRoster().find((p) => p.id === 'coder')!.stage;
+  const stops = async (id: string) => (await runtime.events(id)).filter((e) => e.kind === 'spear').length;
+  try {
+    await runtime.ready();
+    const done = await advised();
+    await runtime.nervous.call('sorties.finish', { sortieId: done, status: 'done' });
+    assert.deepEqual(await runtime.spear(done, 'too late'), { ended: 'done', revoked: 0, stoodDown: 0, happened: [] });
+    assert.deepEqual([await stops(done), stage()], [0, 'production']);
+
+    const open = await advised();
+    assert.equal((await runtime.spear(open, 'owner stop'))!.ended, undefined);
+    assert.deepEqual([await stops(open), stage()], [1, 'test']);
+    assert.equal((await runtime.spear(open, 'pressed again'))!.ended, 'revoked');
+    assert.deepEqual([await stops(open), stage()], [1, 'test'], 'a repeat changes nothing');
+  } finally {
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('F-045-T07: cloud and other-provider pilot routing requires Scrolls and trust-stage permission', async () => {
   const models = {
     local: { baseUrl: 'http://127.0.0.1:11434', model: 'qwen3:8b' },

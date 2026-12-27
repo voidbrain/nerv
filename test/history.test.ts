@@ -128,3 +128,29 @@ test('F-013: history indexes are added after the legacy inbox migrates, preservi
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("F-130-T33: the history says which card a message is about, and the phone's text names no tool", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-history-card-'));
+  const store = new Store(join(dir, 'db'));
+  try {
+    const id = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');
+    const args = { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' };
+    const { approvalId } = store.runAction(id, { tool: 'reminders.add', args, stage: 'prototype' });
+    const item = () => store.inboxHistory().items.find((i) => i.kind === 'approval')!;
+    assert.deepEqual(
+      [item().approval!.id, item().approval!.tool, item().approval!.pending],
+      [approvalId, 'reminders.add', true],
+    );
+    assert.doesNotMatch(item().message, /reminders|Neutral/);
+    assert.equal(
+      store.inboxPage().items.some((i) => i.approval?.tool),
+      false,
+      'the channels are not told',
+    );
+    store.ledger.decide(approvalId!, 'reject', 'owner');
+    assert.equal(item().approval!.pending, false);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

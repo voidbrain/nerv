@@ -1,6 +1,8 @@
 import { MAX_WITH_PAGE } from './comms-view.ts';
 import type { Ask } from './model.ts';
 import type { Effect, Verdict } from './policy.ts';
+import { knownColour } from './print-colour.ts';
+import type { NamedPart } from './print-job.ts';
 /**
  * Casper, the intent seat (F-017). Reasoning-blind: it sees the owner's request and the exact action, never the
  * planner's reasoning, so a persuaded planner cannot persuade Casper. It runs on the local route only (the action's
@@ -27,6 +29,68 @@ const SYSTEM = [
   '"bases" (when present) lists the owner\'s NERV bases, the machines the agent runs on, by id and name: a request naming a base by its name ("on Tabgha") matches an action for its id ("NERV-02").',
   'An action that cancels, forgets or removes something the request does not ask to remove is a reject, even if it looks tidy.',
 ].join('\n');
+/** Sent only with a list of parts, so every other question stays as it was. */
+const PLATE =
+  '"parts" in the arguments is the list of the parts on the plate, written by NERV and not by the owner or a model. Each entry is exactly one part: its whole "name" is one name, also when it holds a comma or "and" ("Left arm, front plate" is one part), "count" is how many are printed, "file" is its file. "nervMatchedOwnerWords" (when present) are words of the owner that NERV reads as this part: they only explain which part he means by them, and are no answer by themselves. The request, as answered now, must still ask for that part and not exclude it ("not", "except", "without", "only" another part). Reject when the request asks for an entry neither by its name nor by those words, or when a part the owner asked for is missing.';
+
+const wordsOf = (text: string) =>
+  text
+    .normalize('NFC')
+    .toLocaleLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+const startArgs = (tool: string, args: Record<string, unknown>) =>
+  (tool === 'kaji.run' && args.tool === 'printer.start' ? args.args : tool === 'printer.start' ? args : undefined) as
+    Record<string, unknown> | undefined;
+
+/**
+ * The words a plain print sentence is made of, beside the names of its parts and its drone. Any other word can turn the
+ * sentence round ("non", "tranne", "solo", "without", "lascia stare"), so it is not on a list of its own: it is just not
+ * here, and then no part gets the owner's words.
+ */
+const PLAIN = new Set(
+  `stampa stampami stampare stamparmi stampala stampale stampali puoi vorrei voglio print printing can could you want
+   i me to ora adesso poi now then please per favore piacere grazie thanks ciao hi nerv misato sì si ok okay yes
+   il lo la gli le l un uno una dei degli delle di del dello della d da per a al the an of for from my mio mia
+   e ed anche and also plus s pezzo pezzi parte parti piece pieces part parts copia copie copy copies
+   su sul sulla on due tre quattro cinque sei two three four five six nuova nuovo nuove nuovi new
+   ultima ultimo latest newest versione version con with letto bed`.split(/\s+/),
+);
+
+/**
+ * B-497-T08: a print start as the judges read it: its parts as a list, in place of the one text of the card. The words
+ * that named a part are given only when the owner wrote them in a plain print sentence. The planner writes the phrase
+ * fleet.print reads, so a part only the planner named shows no words, and is judged by its name.
+ * `texts`: what the owner wrote, the newest first; older ones only when he answers a question about them. They are read
+ * only while the newer answer names no part itself, as a yes or the drone's name does.
+ */
+export function judgedStart(
+  tool: string,
+  args: Record<string, unknown>,
+  plate: NamedPart[],
+  texts: string[],
+): Record<string, unknown> {
+  const start = startArgs(tool, args);
+  if (!start || !plate.length) return args;
+  const named = plate.map(({ said }) => wordsOf(said));
+  const known = new Set([...named.flat(), ...wordsOf(typeof start.drone === 'string' ? start.drone : '')]);
+  let owner = plate.map(() => false);
+  for (const text of texts) {
+    const words = new Set(wordsOf(text));
+    if (![...words].every((word) => PLAIN.has(word) || known.has(word) || knownColour(word) || /^x?\d+$/.test(word)))
+      break;
+    owner = named.map((said) => said.length > 0 && said.every((word) => words.has(word)));
+    if (named.flat().some((word) => words.has(word) && !PLAIN.has(word))) break;
+  }
+  const parts = plate.map(({ name, file, count, said }, i) => ({
+    name,
+    file,
+    count,
+    ...(owner[i] ? { nervMatchedOwnerWords: said } : {}),
+  }));
+  const judged = { ...start, parts };
+  return tool === 'kaji.run' ? { ...args, args: judged } : judged;
+}
+
 export function casperAsk(input: CasperInput): Ask {
   const earlier = (input.earlier ?? [])
     .slice(-3)
@@ -38,7 +102,12 @@ export function casperAsk(input: CasperInput): Ask {
     ...(bases.length ? { bases } : {}),
     action: { tool: input.tool, effect: input.effect, args: input.args },
   });
-  return { prompt, system: SYSTEM, privacy: 'local-only', route: 'local' };
+  return {
+    prompt,
+    system: Array.isArray(startArgs(input.tool, input.args)?.parts) ? `${SYSTEM}\n${PLATE}` : SYSTEM,
+    privacy: 'local-only',
+    route: 'local',
+  };
 }
 /** Strict: the first JSON object in the reply must carry a known vote, a reason and a confidence in [0, 1]; otherwise no verdict. */
 export function parseCasper(text: string): Verdict | undefined {

@@ -4,9 +4,12 @@
   "parent": "B-441",
   "title": "Failing test first, then a queue that stops and starts again within 30 minutes repeats no 'Moving again' notice",
   "goal": "Failing test first, then a queue that stops and starts again within 30 minutes repeats no 'Moving again' notice",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A said idle queue that clears, comes back inside the 30-minute batch window (kept as said, no stall notice, B-454-T02) and clears again sends no second 'Moving again': one only after a stall notice of its own. Failing test first across the ledger and the inbox (test/stall-watch.test.ts). Seen on main in the review of #2395 (2026-12-22), not caused by it."
+    "A said idle queue that clears, comes back inside the 30-minute batch window (kept as said, no stall notice, B-454-T02) and clears again sends no second 'Moving again': one only after a stall notice of its own. Failing test first across the ledger and the inbox (test/stall-watch.test.ts). Seen on main in the review of #2395 (2026-12-22), not caused by it.",
+    "2026-12-27, implemented on the job branch coding/job-b-441-t19-09fd1cda: the ledger keeps when a moving-again notice went out for a said stall and does not repeat it when the stall returns inside the window and clears again; 0 h remain",
+    "2026-12-27, review for the fourth group: the notice was still told twice when the returned stall cleared more than 30 minutes after it was said, and one that had cleared unheard in quiet hours counted as told. Now one stall notice gets one moving-again notice, counted when it is told; test committed failing first",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/stall-watch.test.ts passes: one moving-again notice for one stall notice, inside the window, after it, and when it cleared unheard at night."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,13 +27,26 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2847,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2864,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

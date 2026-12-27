@@ -16,6 +16,9 @@ import {
   pairingView,
   qrPath,
   settingsModel,
+  settingsProblem,
+  settingsRebase,
+  settingsToSend,
   settingsWrites,
 } from '../src/settings-view.ts';
 
@@ -33,10 +36,11 @@ test('F-130-T03: the default schedule and the form model match live.js', () => {
     briefEnabled: true,
     briefAt: '08:00',
     timeZone: 'Europe/Rome',
+    channelFreshSeconds: 90, // F-130-T38: editable again
   });
   const model = settingsModel(
     { policy: { enabled: true, schedule: { mode: 'notify', checkHour: 6 }, channels: ['main'], targets: ['nerv'] } },
-    { brief: 'off', timeZone: 'Europe/London' },
+    { brief: 'off', timeZone: 'Europe/London', channelFreshSeconds: 120 },
   );
   assert.deepEqual(
     [model.enabled, model.mode, model.checkHour, model.applyHour, model.briefEnabled, model.briefAt, model.timeZone],
@@ -50,7 +54,51 @@ test('F-130-T03: the default schedule and the form model match live.js', () => {
       targets: ['nerv'],
       schedule: { mode: 'notify', checkHour: 6, applyHour: 3, quietFrom: 8, quietUntil: 23 },
     },
-    schedule: { brief: 'off' },
+    // F-130-T38: the zone and the freshness go with it, as live.js sends them.
+    schedule: { brief: 'off', timeZone: 'Europe/London', channelFreshSeconds: 120 },
+  });
+  assert.equal(settingsProblem(model, 'en'), '');
+  assert.equal(
+    settingsProblem({ ...model, timeZone: 'Europe/Nowhere' }, 'en'),
+    'Not saved: Europe/Nowhere is not a time zone name, such as Europe/Rome.',
+  );
+  for (const seconds of [29, 3601, 90.5, Number.NaN])
+    assert.equal(
+      settingsProblem({ ...model, channelFreshSeconds: seconds }, 'it'),
+      'Non salvato: la freschezza di Telegram va da 30 a 3600 secondi.',
+    );
+});
+
+test('F-130-T38: only what the owner changed is sent, over what is saved now; a value changed elsewhere meanwhile is named', () => {
+  const policy = { policy: { enabled: true, channels: ['main'], targets: ['nerv'] } };
+  const read = settingsModel(policy, { brief: '07:30', timeZone: 'Europe/Rome', channelFreshSeconds: 90 });
+  const elsewhere = { ...read, timeZone: 'Europe/Paris', applyHour: 4 };
+
+  const hour = settingsRebase({ ...read, checkHour: 6 }, read, elsewhere);
+  assert.deepEqual(hour, { draft: { ...elsewhere, checkHour: 6 }, clash: [] });
+  const sent = settingsToSend(hour.draft, elsewhere, policy);
+  assert.equal(sent.schedule, null, 'the zone was not touched');
+  assert.deepEqual(sent.policy, {
+    ...policy.policy,
+    schedule: { mode: 'apply', checkHour: 6, applyHour: 4, quietFrom: 8, quietUntil: 23 },
+  });
+  assert.deepEqual(settingsToSend({ ...read, channelFreshSeconds: 120 }, read, policy), {
+    policy: null,
+    schedule: { channelFreshSeconds: 120 },
+  });
+  assert.deepEqual(settingsToSend(read, read, policy), { policy: null, schedule: null });
+
+  // Both changed the zone: the owner's stays in the form and is named; the same new value is no clash.
+  const mine = { ...read, timeZone: 'Europe/Lisbon' };
+  assert.deepEqual(settingsRebase(mine, read, elsewhere), {
+    draft: { ...elsewhere, timeZone: 'Europe/Lisbon' },
+    clash: ['timeZone'],
+  });
+  assert.deepEqual(settingsRebase({ ...read, timeZone: 'Europe/Paris' }, read, elsewhere).clash, []);
+  // The brief is one value: a new time here and "off" elsewhere clash.
+  assert.deepEqual(settingsRebase({ ...read, briefAt: '09:00' }, read, { ...read, briefEnabled: false }), {
+    draft: { ...read, briefAt: '09:00' },
+    clash: ['brief'],
   });
 });
 

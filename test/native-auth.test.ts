@@ -109,6 +109,10 @@ test('native TLS pairing enforces trust, read-only scope, revocation and browser
     const readPath = '/api/inbox/' + (notice as unknown as { id: string }).id + '/read';
     assert.equal((await call(readPath, 'POST')).status, 401);
     assert.equal((await call(readPath, 'POST', token)).status, 403);
+    // F-268-T03: a queue's Save and Resume are the owner's, never a read-only client's.
+    const setting = { queues: 1, runs: [], seen: {}, save: [{ queue: 1, grant: null, agent: 'claude' }] };
+    assert.equal((await call('/api/live-index/queue-setting', 'PUT', token, setting)).status, 403);
+    assert.equal((await call('/api/queues/controls', 'POST', token, { queue: 1, action: 'resume' })).status, 403);
     // F-004-T11 review: answering an inbox question is a write too: refused for a read-only native peer.
     const answerPath = '/api/inbox/' + (notice as unknown as { id: string }).id + '/answer';
     assert.equal((await call(answerPath, 'POST', token, { answer: { result: 'pass', note: null } })).status, 403);

@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { redactDiff } from '../src/coding-job-output.ts';
+import { openPr } from './fixtures/open-pr.ts';
+import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
@@ -119,6 +120,30 @@ describe('F-090-T11 coding job view data', () => {
     assert.ok(view.changedFiles.includes('docs/[redacted].md') && view.files.includes('docs/[redacted].md'));
   });
 
+  // B-565-T02: marks inside or around a secret keep it from no pattern; ordinary bold stays bold.
+  it('hides a secret written with Markdown marks in the diff and the rendered document, not ordinary bold', () => {
+    const part = 'inventedINVENTED0123456789';
+    const doc = [
+      '# Notes',
+      '',
+      '**password**: hunter2INVENTED',
+      '',
+      '*api_key*: hunter3INVENTED',
+      '',
+      `A token ghp_${part.slice(0, 13)}**${part.slice(13)}** and more.`,
+      '',
+      'A **bold** word with `code`.',
+      '',
+    ].join('\n');
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'notes.md': doc });
+    assert.doesNotMatch(JSON.stringify(view), /invented/i);
+    const html = view.docs.find((d) => d.path === 'notes.md')!.html;
+    assert.match(html, /<strong>password<\/strong>: \[redacted\]/);
+    assert.match(html, /<strong>bold<\/strong> word with <code>code<\/code>/);
+    assert.match(view.diff, /\+\*\*password\*\*: \[redacted\]\n/);
+    assert.match(view.diff, /\+A token \[redacted\]\*\* and more\.\n/);
+  });
+
   it('hides a secret where a long diff or document is cut', () => {
     const { repoPath, worktree, jobId } = makeJob();
     const secret = 'ghp_inventedINVENTED0123456789ABCD';
@@ -146,6 +171,16 @@ describe('F-090-T11 coding job view data', () => {
       assert.match(view.diff, /\[diff truncated\]/);
       assert.doesNotMatch(view.diff + view.docs[0]!.html, /ghp_/, `${extra}`);
     }
+  });
+
+  // F-216-T04: the page shows each file's own texts, so a value past the diff's cut is hidden there too.
+  it('counts the hidden values of the whole diff, also past the length that is sent', () => {
+    const view = viewOf(
+      { 'a.txt': '1\n' },
+      { 'a.txt': 'line\n'.repeat(110_000), 'z.txt': 'ghp_inventedINVENTED0123456789ABCD\n' },
+    );
+    assert.match(view.diff, /\[diff truncated\]/);
+    assert.equal(view.hidden, 1);
   });
 
   // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
@@ -181,7 +216,20 @@ describe('F-090-T11 coding job view data', () => {
     assert.match(view.diff, /\+after the key\n/);
     assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
     assert.doesNotMatch(view.diff, /Inv\dented/);
-    assert.equal(view.hidden, 2);
+    // The line that only names the marker hides nothing (review of F-216-T04).
+    assert.match(view.diff, /\+Text naming the line -----BEGIN PRIVATE KEY----- only\n/);
+    assert.equal(view.hidden, 1);
+  });
+
+  it("a key's marker cuts no document and no comment short, and a key cut at the limit stays hidden", () => {
+    const text = '# Plan\n\nThe line -----BEGIN PRIVATE KEY----- starts one.\n\nThen it is sent away.\n';
+    const long = `${'word '.repeat(52_390)}\n\n-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\n-----END PRIVATE KEY-----\n`;
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'plan.md': text, 'long.md': long }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: text }] }),
+    );
+    assert.match(view.docs.find((d) => d.path === 'plan.md')!.html, /Then it is sent away\./);
+    assert.match(view.comments[0]!.body, /Then it is sent away\./);
+    assert.doesNotMatch(JSON.stringify(view), /Inv\dented/);
   });
 
   it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
@@ -242,16 +290,24 @@ describe('F-090-T11 coding job view data', () => {
       spaces: ' '.repeat(size),
       tabs: '\t'.repeat(size),
       'first lines of keys': key.repeat(size / key.length),
+      'named first lines of keys': `X: ${key}`.repeat(size / 31),
+      'comments of first lines': `// ${key}\n`.repeat(size / 32),
       'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
       'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+      'backslashes in a key': key + '\\'.repeat(size),
+      'escaped line ends in a key': `${key}${'\\\\\\n'.repeat(size / 4)}!`,
+      'marks in a key': `${key}${'*#+'.repeat(size / 3)}!`,
+      'empty lines in a key': key + '\n'.repeat(size),
     };
     for (const [name, text] of Object.entries(shapes)) {
       const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
       const diff = `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}\n`).join('')}`;
-      const start = performance.now();
-      redactDiff(diff);
-      const ms = performance.now() - start;
-      assert.ok(ms < 3000, `${name}: ${Math.round(ms)} ms`);
+      for (const [what, hide] of Object.entries({ diff: () => redactDiff(diff), file: () => redactFile(text) })) {
+        const start = performance.now();
+        hide();
+        const ms = performance.now() - start;
+        assert.ok(ms < 3000, `${name}, ${what}: ${Math.round(ms)} ms`);
+      }
     }
   });
 
@@ -469,7 +525,7 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     assert.deepEqual(ran(root), []);
   });
 
-  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, () => {
+  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, async () => {
     const { root, repoPath, jobId } = makeJob();
     const cwds: string[] = [];
     view(repoPath, jobId, (_args, cwd) => (cwds.push(cwd), '{}'));
@@ -478,10 +534,10 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
       allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
       runnerFor: () => async () => ({ testPassed: true, testSummary: '', tokens: 0, costUsd: 0 }),
       notify: () => {},
-      gh: (args, cwd) => (cwds.push(cwd), ''),
+      gh: (args, cwd) => (cwds.push(cwd), openPr(args, jobId)),
     });
-    jobs.approvePr(jobId);
-    assert.deepEqual(cwds, [repoPath, repoPath]);
+    await jobs.approvePr({ jobId, repo: 'sample', pr: 7, head: 'c'.repeat(40) });
+    assert.deepEqual(cwds, [repoPath, repoPath, repoPath]);
     assert.ok(root);
   });
 
@@ -511,4 +567,116 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     assert.match(v.diff, /\+export const value = 2;/);
     assert.deepEqual(v.changedFiles, ['docs/notes.md', 'index.ts']);
   });
+});
+
+describe('B-573: the job view lists submodule changes without entering them', () => {
+  const gitOut = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-C', cwd, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+
+  const makeSubmodule = (dir: string) => {
+    execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+    writeFileSync(join(dir, 'mod.ts'), 'export const n = 1;\n');
+    gitOut(dir, 'add', '-A');
+    gitOut(dir, 'commit', '-qm', 'one');
+    const first = gitOut(dir, 'rev-parse', 'HEAD');
+    writeFileSync(join(dir, 'mod.ts'), 'export const n = 2;\n');
+    gitOut(dir, 'add', '-A');
+    gitOut(dir, 'commit', '-qm', 'two');
+    return { first, second: gitOut(dir, 'rev-parse', 'HEAD') };
+  };
+
+  it('lists modified, added and removed submodules with commit before and after as text', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-job-view-sub-'));
+    dirs.push(root);
+    const sub = makeSubmodule(join(root, 'inner'));
+    const repoPath = join(root, 'sample');
+    const jobId = 'job-sub12345';
+    execFileSync('git', ['init', '-q', '-b', 'main', repoPath]);
+    gitOut(repoPath, 'config', 'diff.submodule', 'log');
+    const ignore = (path: string) => `[submodule "${path}"]\n\tpath = ${path}\n\turl = ./x\n\tignore = all\n`;
+    writeFileSync(
+      join(repoPath, '.gitmodules'),
+      ignore('vendor/keep') + ignore('vendor/gone') + ignore('vendor/added'),
+    );
+    gitOut(repoPath, 'add', '.gitmodules');
+    gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/keep`);
+    gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/gone`);
+    gitOut(repoPath, 'commit', '-qm', 'base');
+
+    const worktree = codingJobWorktree(repoPath, jobId);
+    mkdirSync(join(root, 'sample.worktrees'), { recursive: true });
+    gitOut(repoPath, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, worktree);
+    gitOut(worktree, 'update-index', '--cacheinfo', `160000,${sub.second},vendor/keep`);
+    gitOut(worktree, 'rm', '-q', '--cached', 'vendor/gone');
+    gitOut(worktree, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},vendor/added`);
+    gitOut(worktree, 'commit', '-qm', 'submodules');
+
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const v = readCodingJobView(loc, () => '{}');
+    assert.deepEqual(v.changedFiles, ['vendor/added', 'vendor/gone', 'vendor/keep']);
+    assert.equal(v.docs.length, 0);
+    const section = (path: string) =>
+      v.diff.split(/(?=^diff --git )/m).find((part) => part.startsWith(`diff --git a/${path} b/${path}\n`)) ?? '';
+    assert.match(
+      section('vendor/keep'),
+      new RegExp(`-Subproject commit ${sub.first}\\n\\+Subproject commit ${sub.second}`),
+    );
+    assert.match(section('vendor/added'), new RegExp(`\\+Subproject commit ${sub.second}`));
+    assert.doesNotMatch(section('vendor/added'), /-Subproject commit/);
+    assert.match(section('vendor/gone'), new RegExp(`-Subproject commit ${sub.first}`));
+    assert.doesNotMatch(section('vendor/gone'), /\+Subproject commit/);
+  });
+
+  it(
+    'never enters a prepared submodule folder named by the job index or branch',
+    { skip: process.platform === 'win32' },
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-job-view-subguard-'));
+      dirs.push(root);
+      const evilSub = join(root, 'evil-sub');
+      const sub = makeSubmodule(evilSub);
+      const evilGit = join(evilSub, '.git');
+      const diffScript = join(root, 'evil-diff.sh');
+      writeFileSync(diffScript, `#!/bin/sh\ntouch "${join(root, 'ran-view-diff')}"\n`);
+      chmodSync(diffScript, 0o755);
+      gitOut(evilSub, 'config', 'core.fsmonitor', `touch "${join(root, 'ran-view-fsmonitor')}"; false`);
+      gitOut(evilSub, 'config', 'diff.external', diffScript);
+      gitOut(evilSub, 'config', 'filter.job.clean', `touch "${join(root, 'ran-view-filter')}"; cat`);
+      mkdirSync(join(evilGit, 'info'), { recursive: true });
+      writeFileSync(join(evilGit, 'info', 'attributes'), '* filter=job\n');
+
+      const repoPath = join(root, 'sample');
+      const jobId = 'job-sub67890';
+      execFileSync('git', ['init', '-q', '-b', 'main', repoPath]);
+      gitOut(repoPath, 'config', 'diff.submodule', 'log');
+      const plant = (dir: string, name: string) => {
+        mkdirSync(join(dir, name), { recursive: true });
+        writeFileSync(join(dir, name, '.git'), `gitdir: ${evilGit}\n`);
+        writeFileSync(join(dir, name, 'mod.ts'), 'export const n = 9;\n');
+      };
+      plant(repoPath, 'nested');
+      gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},nested`);
+      gitOut(repoPath, 'commit', '-qm', 'base');
+
+      const worktree = codingJobWorktree(repoPath, jobId);
+      mkdirSync(join(root, 'sample.worktrees'), { recursive: true });
+      gitOut(repoPath, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, worktree);
+      plant(worktree, 'nested');
+      gitOut(worktree, 'update-index', '--cacheinfo', `160000,${sub.second},nested`);
+      gitOut(worktree, 'commit', '-qm', 'bump');
+      // Also an uncommitted submodule entry planted only in the job's index.
+      plant(worktree, 'staged');
+      gitOut(worktree, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},staged`);
+
+      const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+      const v = readCodingJobView(loc, () => '{}');
+      assert.deepEqual(v.changedFiles, ['nested']);
+      assert.match(v.diff, new RegExp(`-Subproject commit ${sub.first}\\n\\+Subproject commit ${sub.second}`));
+      const ran = ['fsmonitor', 'diff', 'filter'].filter((m) => existsSync(join(root, `ran-view-${m}`)));
+      assert.equal(ran.length, 0);
+    },
+  );
 });

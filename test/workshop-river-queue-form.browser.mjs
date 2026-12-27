@@ -23,7 +23,7 @@ const WORDS = {
     starts: /starts/,
     dflt: 'default',
     retires: 'claude-opus-5-5 (retires 2030-06-15)',
-    planned: /^A plan, set here or in the Timeline/,
+    planned: /^2 queues$/,
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
     agent: /^Q-02 · claude · claude-opus-5-5/,
@@ -38,7 +38,7 @@ const WORDS = {
     starts: /parte/,
     dflt: 'predefinito',
     retires: 'claude-opus-5-5 (si ritira il 2030-06-15)',
-    planned: /^Un piano, impostato qui o nella Timeline/,
+    planned: /^2 code$/,
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
     agent: /^Q-02 · claude · claude-opus-5-5/,
@@ -156,13 +156,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(pick('qf-length', 'steps'));
         await until(`!!${q('.rv-tools [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
-        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
+        // B-607: two quick clicks on Add add one queue.
+        await evaluate(`{ const b = ${q('.rv-tools [data-testid="qf-save"] button')}; b.click(); b.click(); }`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         await until(`/${w.plan.source}/.test(${q('.rv-tools [data-testid="qf-note"]')}.textContent)`, 5000);
         // The settings are saved after the form closes: wait for them.
         let s = await saved();
         for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
-        assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
+        // B-479 (changed on purpose): a run that starts now names its queue.
+        assert.deepEqual(s.runs, [
+          { runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 }, queue: 2 },
+        ]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
         await until(`${q('[data-testid="rv-queues"]')}.dataset.queues === '2'`, 5000);
         // F-181-T17: the Run block on top of the right column holds Queues in parallel, one row per run, "Planned" in
@@ -174,7 +178,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(await evaluate(`!${q('[data-testid="rv-tools"] [data-testid="rv-queues"]')}`), 'not in the toolbar');
         assert.ok(await evaluate(`!${q('[data-testid="wg-river"] .rv-planned')}`), 'no Planned line above the river');
-        // F-181-T33 (the mock): one muted line says it is a plan, in place of F-181-T17's Planned word and info button.
+        // F-181-T33 (the mock): one muted line in place of F-181-T17's Planned word and info button. F-185-T21 (deliberate change): the queues follow the setting now, so the line counts them and says no plan.
         assert.match(await evaluate(`${q(`${run} [data-testid="rv-run-plan"]`)}.textContent.trim()`), w.planned);
         const rows = `[...document.querySelectorAll('${run} [data-testid="rv-run-row"] summary')]`;
         assert.deepEqual(await evaluate(`${rows}.map((s) => s.textContent.trim())`), [w.two]);

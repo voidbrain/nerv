@@ -12,7 +12,8 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { homeService } from './fixtures/home.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { title: "Misato's apartment · needs you", approve: 'Approve once', remember: 'Remember these facts?' },
@@ -93,7 +94,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await choose(evaluate, 1, theme);
               await choose(evaluate, 2, mode);
               assert.deepEqual(
-                await evaluate(axeRun('nerv-dashboard')),
+                await evaluate(axeRun('nerv-dashboard', SEPHIROT_TEXT)),
                 { violations: [], undecided: [] },
                 `axe ${theme} · ${mode}`,
               );
@@ -107,6 +108,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${tile('needs')}.querySelector('strong')?.textContent.trim() === '2'`, 15000);
           assert.equal((await store.approvals(20)).length, 2);
 
+          // B-599: right after a decision, and while the cards have just moved, no key counts.
+          await until(`!${panel}.querySelector('[aria-keyshortcuts=r]').disabled`, 10000);
+          await new Promise((done) => setTimeout(done, 1000));
           // r twice on the focused memory card removes both facts.
           await evaluate(`${panel}.querySelector('[data-card]').focus()`);
           await press(page, 'r');
@@ -139,3 +143,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+test('F-130-T33: a card that ran out cannot be approved on the dashboard either', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    const errand = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    store.runAction(errand, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.addScriptToEvaluateOnNewDocument', {
+        source: `{ const Real = Date; window.__ahead = 0; window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + window.__ahead); } static now() { return Real.now() + window.__ahead; } }; }`,
+      });
+      await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
+      const approve = `document.querySelector('nerv-needs-panel [data-card] .nd-primary')`;
+      await until(`${approve}?.disabled === false`, 30000);
+      await evaluate(`window.__ahead = 2 * 3600_000`);
+      await until(`${approve}?.disabled === true`, 5000);
+      // The key says so in place of arming a press the service would refuse.
+      await evaluate(`document.querySelector('nerv-needs-panel [data-card]').focus()`);
+      await press(page, 'a');
+      await until(`document.querySelector('nerv-needs-panel').textContent.includes('This card had expired')`, 5000);
+      assert.equal(await evaluate(`!!document.querySelector('nerv-needs-panel .nd-armed')`), false);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);

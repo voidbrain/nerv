@@ -1,7 +1,9 @@
-import type { RiverTrain, TrainPanelLabels } from '@voidbrain/bricks/components';
+import type { RiverBatch, RiverTrain, TrainPanelLabels } from '@voidbrain/bricks/components';
+import type { RiverPastBatch } from '../../src/batch-river.ts';
 import { dayLabel, formatDate, nearWhen } from '../../src/dates.ts';
 import { isoDay } from '../../src/forecast.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
+import { queueName } from '../../src/queue-runs.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { messages } from './i18n';
 
@@ -69,7 +71,10 @@ export function riverTrain(
         ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
         : {}),
     })),
-    ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
+    // F-181-T47: when it landed: a past batch in no train stands before the first train landed after it ended.
+    ...(x.landed && x.mergedAt
+      ? { landed: true, at: Date.parse(x.mergedAt), day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) }
+      : {}),
     // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
     ...(x.jobs?.length
       ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
@@ -77,6 +82,27 @@ export function riverTrain(
     ...(x.reruns ? { reruns: x.reruns } : {}),
     ...(expected ? { expectedMerge: expected } : {}),
     ...(!x.landed && x.startedAt ? { started: time(x.startedAt) } : {}),
+  };
+}
+
+/** A queue's name on one line. */
+export function laneName(queue: number, t: Messages): string {
+  return t.rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
+}
+
+/** F-181-T31: a past batch as bx-river and bx-train-panel (F-191-T20) name it, under the train that carried it. */
+export function pastBand(b: RiverPastBatch, t: Messages): RiverBatch {
+  return {
+    id: b.id,
+    label: `${queueName(b.queue)}·${b.batch}`,
+    queue: laneName(b.queue, t),
+    zone: 'past',
+    status: 'done',
+    done: b.done,
+    total: b.total,
+    hoursLeft: 0,
+    steps: [],
+    ...(b.train ? { train: b.train } : {}),
   };
 }
 
@@ -91,6 +117,17 @@ export function trainPanelLabels(t: Messages): Partial<TrainPanelLabels> {
     batches: t.rvTpBatches,
     newTab: t.rvNewTab,
     checksOf: t.rvChecksOf,
+    jobs: t.rvTpJobs,
+    jobStates: {
+      queued: t.rvJobQueued,
+      running: t.rvJobRunning,
+      passed: t.rvJobPassed,
+      failed: t.rvJobFailed,
+      rerun: t.rvJobRerun,
+      cancelled: t.rvJobCancelled,
+    },
+    reruns: t.rvReruns,
+    rerun: t.rvRerun,
     states: {
       passed: t.rvCheckPassed,
       running: t.rvCheckRunning,

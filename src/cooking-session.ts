@@ -161,6 +161,16 @@ export class CookingSessions {
     return this.sessions.has(conversation);
   }
 
+  /**
+   * B-605: whether the open session itself answers this command, so nothing reaches a model. Starting a recipe is not
+   * one: its name is free text. "Ready" is one only while a step's timer waits for it.
+   */
+  answers(conversation: string, command: CookingCommand): boolean {
+    const s = this.sessions.get(conversation);
+    if (!s || command.kind === 'start') return false;
+    return command.kind !== 'timer-confirm' || !!s.pendingTimerSeconds;
+  }
+
   private clearTimer(session: Session): void {
     if (session.timerHandle !== undefined) {
       this.scheduler.cancel(session.timerHandle);

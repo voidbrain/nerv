@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-135-T08",
+  "parent": "F-135",
+  "title": "Failing test first: a \"has not answered\" warning that ends late is not forgotten",
+  "goal": "The owner who got the warning also hears that the main base answers again",
+  "status": "closed",
+  "acceptance": [
+    "Found by the review of #2557 (2026-12-23), reproduced there: when the \"has not answered\" warning arrives but its sending ends late (-32001), src/main-watcher.ts forgets it. If the main base answers before the next round, the owner keeps a warning that promises word of the return and never gets \"answers again\". No alert is lost, so the priority is low",
+    "A failing test first: after a late warning the watcher remembers that it may have arrived. If the main base answers, \"answers again\" is told once; if it stays silent, the warning is told again",
+    "A warning that was refused, so surely did not arrive, is told again on the next round as today, and its return says nothing",
+    "2026-12-27, implemented, test committed failing first (test/main-watcher.test.ts): a warning whose sending ended late (-32001) is remembered as perhaps arrived (src/main-watcher.ts), so \"answers again\" is told once when the main base answers, and the warning again while it stays silent; a refused one is told again on the next round and its return says nothing",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/main-watcher.test.ts passes: after a late warning the return is told once and the silence again; a refused warning is told again and its return says nothing."
+  ],
+  "dependsOn": [
+    "B-436-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2561,
+      "note": "recorded"
+    },
+    {
+      "pr": 2864,
+      "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
