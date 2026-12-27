@@ -54,6 +54,17 @@ test('a layout with every kind of window is kept through the real processes', as
     assert.ok(readWindows(windows), 'the page may send it');
     await runtime.saveTerminalLayout('dashboard', windows);
     assert.deepEqual(await runtime.terminalLayout('dashboard'), windows);
+    // F-174-T86: a database of any place, one the search found or one of a path pasted.
+    for (const [folder, path] of [
+      ['nerv', 'nerv.sqlite'],
+      ['project:relay/job-1a2b', 'data/parts.db'],
+      ['home', 'Documents/club.db'],
+    ] as const) {
+      const one: SavedWindow[] = [{ id: DATABASE_ID, folder, show: 'database', path, ...place }];
+      assert.ok(readWindows(one), 'the page may send it');
+      await runtime.saveTerminalLayout('dashboard', one);
+      assert.deepEqual(await runtime.terminalLayout('dashboard'), one);
+    }
   } finally {
     await close();
   }

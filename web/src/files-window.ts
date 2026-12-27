@@ -10,6 +10,7 @@ import {
   type MenuPoint,
 } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
+import { DATABASE_NAME } from '../../src/database-view.ts';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -37,6 +38,7 @@ const MAX_ROW = 72;
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
  * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
  * under the tree or from the folder's menu. F-174-T85: a file dragged onto a terminal pastes its path, as its menu does.
+ * F-174-T86: the menu of a SQLite file opens it as a database too.
  */
 @Component({
   selector: 'nerv-files-window',
@@ -66,15 +68,11 @@ const MAX_ROW = 72;
     <bx-menu
       data-testid="fw-menu"
       [label]="menuOf()"
-      [items]="
-        file()
-          ? [{ value: 'paste', label: t().fwPaste, disabled: !pastes() }]
-          : [{ value: 'terminal', label: t().fwHere, disabled: shut() }]
-      "
+      [items]="items()"
       [point]="point()"
       [open]="menu()"
       (openChange)="menuTurns($event)"
-      (chosen)="file() ? paste.emit(file()) : openHere()"
+      (chosen)="choose($event)"
     />
   `,
   styles: `
@@ -123,6 +121,8 @@ export class FilesWindow {
   readonly open = output<FileAt>();
   /** A folder to open a terminal in. */
   readonly terminal = output<FileAt>();
+  /** A SQLite file, to be opened in the Database window. */
+  readonly database = output<FileAt>();
   /** No terminal opens now. */
   readonly shut = input(false);
   /** A file whose path goes into the terminal used last, as `TREE_FILE` says it. */
@@ -138,7 +138,17 @@ export class FilesWindow {
   protected readonly menu = signal(false);
   protected readonly menuOf = signal('');
   /** The file the menu is for, as `TREE_FILE` says it; none for a folder. */
-  protected readonly file = signal('');
+  private readonly file = signal('');
+  /** The same file when it can be opened as a database. */
+  private readonly sqlite = signal<FileAt | null>(null);
+  protected readonly items = computed(() => {
+    const t = this.t();
+    if (!this.file()) return [{ value: 'terminal', label: t.fwHere, disabled: this.shut() }];
+    return [
+      ...(this.sqlite() ? [{ value: 'database', label: t.fwOpenDatabase }] : []),
+      { value: 'paste', label: t.fwPaste, disabled: !this.pastes() },
+    ];
+  });
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
@@ -305,6 +315,11 @@ export class FilesWindow {
     const entry = this.entryAt(path);
     return at && !hostOf(at.place) && entry?.kind === 'folder' ? { ...at, name: entry.name } : null;
   }
+  /** The place of a file of the tree that is named as a SQLite file and is on this Mac. */
+  private databaseAt(path: string): FileAt | null {
+    const at = this.at(path);
+    return at && !hostOf(at.place) && DATABASE_NAME.test(path) ? at : null;
+  }
   private entryAt(path: string, entries: readonly FileTreeEntry[] = this.tree()): FileTreeEntry | undefined {
     const e = entries.find((x) => path === x.path || path.startsWith(`${x.path}/`));
     return e && e.path !== path ? this.entryAt(path, e.children ?? []) : e;
@@ -321,9 +336,16 @@ export class FilesWindow {
     if (folder) this.here.set(folder);
     this.picking = '';
     this.file.set(file ?? '');
+    this.sqlite.set(file ? this.databaseAt(path) : null);
     this.menuOf.set(folder?.name ?? path.slice(path.lastIndexOf('/') + 1));
     this.point.set(point);
     this.menu.set(true);
+  }
+  protected choose(what: string): void {
+    const sqlite = this.sqlite();
+    if (what === 'paste') this.paste.emit(this.file());
+    else if (what === 'database' && sqlite) this.database.emit(sqlite);
+    else this.openHere();
   }
   protected openHere(): void {
     const here = this.here();
