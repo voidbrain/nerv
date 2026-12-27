@@ -19,22 +19,16 @@ import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-v
 import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { droppedFiles } from './terminal-dropped.ts';
+import { typingElsewhere } from './terminal-focus.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
 import { TerminalUnguarded } from './terminal-unguarded.ts';
 
 const FRAME = 32 * 1024;
-/** Files looked for in one drop. */
-const MAX_DROPPED = 20;
 /** F-174-T72: the pauses before each further try to join again; the last one repeats. */
 const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
 /** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
 const REFUSED = [4401, 1013, 1003];
-
-/** Whether the owner is in a field outside the terminals. */
-function typingElsewhere(): boolean {
-  const at = document.activeElement;
-  return !!at?.matches('input, textarea, select, [contenteditable="true"]') && !at.closest('[data-testid="tm-screen"]');
-}
 
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
@@ -489,16 +483,7 @@ export class TerminalWindow {
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
     if (!this.takes(all.length)) return;
-    const items = all.slice(0, MAX_DROPPED);
-    // Read now: they are gone once this event is over.
-    const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
-    const said = new Set<string>();
-    if (files.length < items.length) said.add(this.t().tmDropFolder);
-    if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
-    const asks = files.map(({ name, size, lastModified }) => ({
-      name,
-      ask: JSON.stringify({ name, size, modified: lastModified }),
-    }));
+    const { asks, said } = droppedFiles(all, this.t());
     void this.paste(asks, said);
   }
   /** F-174-T85: a file of the Files window; the base looks again whether that may show it. */
