@@ -4,12 +4,13 @@
   "parent": "F-241",
   "title": "NERV reads review state and shows it on the River landing board's PR line and the batch landing line",
   "goal": "NERV reads review state and shows it on the River landing board's PR line and the batch landing line",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: NERV reads each PR's review class and the marker verdicts' other states (sent back is read since F-241-T08), across the PR reader and the River data",
     "The PR line on the River's landing board and the batch landing line say needs review, review running, approved ✓, changes ✋, or outdated when the head moved after the review; browser tests en and it, axe, 390 and 1440 px",
     "Bricks first: the landing board's PR line says approved, review running and outdated in the host's words with 🧱 Bricks:F-033-T42 (rewritten 2026-12-22: the River no longer draws the PR cell the first text named)",
-    "2026-12-27, built but for one state: the PR reader says approved on the current head, out of date once the head moved, or needed (GitHub asks, or the class NERV stored when it opened the PR is not `none`); the landing board's PR line and the batch landing line say it, en and it. A PR sent back with its checks passed now counts as sent back in the batch line, where it said waiting for review. test/review-state.test.ts, seen failing first. LEFT: \"review running\". Nothing NERV reads says that a review started (tools/post-review.mjs posts only the end), so it is not shown; it needs a marked comment at the start of a review, and who posts it is to be decided. A PR NERV did not open has no stored class and says nothing"
+    "2026-12-27, built but for one state: the PR reader says approved on the current head, out of date once the head moved, or needed (GitHub asks, or the class NERV stored when it opened the PR is not `none`); the landing board's PR line and the batch landing line say it, en and it. A PR sent back with its checks passed now counts as sent back in the batch line, where it said waiting for review. test/review-state.test.ts, seen failing first. LEFT: \"review running\". Nothing NERV reads says that a review started (tools/post-review.mjs posts only the end), so it is not shown; it needs a marked comment at the start of a review, and who posts it is to be decided. A PR NERV did not open has no stored class and says nothing",
+    "2026-12-27, implemented: every state but \"review running\" is on main (#2892, #2903). That state is split off: who says that a review started is F-241-T09, showing it is F-241-T10."
   ],
   "dependsOn": [
     "F-241-T01",
@@ -37,7 +38,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -52,6 +53,10 @@
     {
       "pr": 2903,
       "note": "joined"
+    },
+    {
+      "pr": 2910,
+      "note": "opened by NERV from coding/f-241-t03-e7b862f2"
     }
   ],
   "areas": [

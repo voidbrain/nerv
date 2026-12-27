@@ -18,7 +18,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 ### API routes
 
 - `src/database.ts`: `GET /api/databases`
-- `src/files.ts`: `GET /api/files`, `POST /api/files/list`, `POST /api/files/read`, `POST /api/files/write`
+- `src/files.ts`: `GET /api/files`, `POST /api/files/list`, `POST /api/files/read`, `POST /api/files/upload`, `POST /api/files/write`
 - `src/git-routes.ts`: `GET /api/git`
 - `src/server-routes-activity.ts`: `GET /api/approvals`, `POST /api/approvals/[a-f0-9-]+`, `ANY /api/apps(?:/|$)`, `GET /api/commands`, `GET /api/dashboard/history`, `GET /api/dashboard/stream`, `GET /api/inbox/history`, `GET /api/inbox/page`, `GET /api/modules`, `PUT /api/modules/[a-z][a-z0-9-]{0,39}`, `GET /api/packs`, `POST /api/placement/plan`, `POST /api/placement/run`, `GET /api/queue`, `DELETE /api/queue/[a-zA-Z0-9_-]{1,64}`, `ANY /api/quick-commands`, `POST /api/quick-commands/[a-z0-9][a-z0-9-]{0,39}/run`, `GET /api/reminders/page`, `GET /api/sorties`, `GET /api/sorties/[a-f0-9-]+`, `GET /api/sorties/[a-f0-9-]+/events`, `POST /api/sorties/[a-f0-9-]+/retry`, `POST /api/sorties/[a-f0-9-]+/spear`, `POST /api/tools/regrant`
 - `src/server-routes-chat.ts`: `POST /api/actions`, `GET, POST /api/chat`, `GET /api/chat/history`, `POST /api/lanes`, `POST /api/voice/confirm`, `POST /api/voice/draft`, `POST /api/voice/speak`

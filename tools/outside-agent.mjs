@@ -31,7 +31,7 @@ async function nerv(sub, more) {
   await new Promise((done) => {
     execFile(call[0], call.slice(1), { timeout: CALL_MS, killSignal: 'SIGKILL' }, (error, _out, stderr) => {
       if (error) {
-        if (sub === 'start') recorded = false;
+        if (sub === 'start' && !error.killed) recorded = false;
         if (told) return done();
         told = true;
         const why = String(stderr).trim().split('\n').at(-1) || error.message.split('\n')[0];

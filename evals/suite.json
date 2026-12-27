@@ -808,13 +808,14 @@
     {
       "id": "browser-workshop-ae",
       "files": [
-        "test/database-diagram.browser.mjs"
+        "test/database-diagram.browser.mjs",
+        "test/file-upload.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 4
     },
     {
       "id": "script-plans",

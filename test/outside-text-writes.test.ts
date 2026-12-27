@@ -99,7 +99,7 @@ test(
     for (const source of [
       'tool:reminders.list',
       'tool:memory.recall',
-      'memory:fixture',
+      `memory:${store.memory.add('The owner waters the basil on Mondays', 'owner').id}`,
       'kaji:NERV-02:reminders.list',
       'mcp:fleet.print',
       'mcp:grow.list_plants',

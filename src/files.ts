@@ -16,6 +16,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
+import { handleFileUpload } from './file-upload.ts';
 import type { FileListing, FileLocked, FilePlace, FileRead, FileSave, FileShown } from './files-view.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 import { isRemote, type RemoteFiles } from './remote-files.ts';
@@ -29,7 +30,7 @@ export interface FileRoots {
 }
 
 /** What the page asks for: a place of the tree's top, and the way from there. */
-interface Asked {
+export interface Asked {
   place: string;
   path: string;
 }
@@ -82,7 +83,7 @@ const refusal = (e: unknown): FilesRefused => {
   return new FilesRefused(closed ? 'unread' : 'gone');
 };
 
-interface Known {
+export interface Known {
   home: string;
   projects: string[];
   denied: string[];
@@ -112,7 +113,7 @@ async function known(roots: FileRoots, place: string): Promise<Known> {
 const projectOf = (path: string, k: Known): string | undefined =>
   k.projects.filter((p) => inside(path, p)).sort((a, b) => b.length - a.length)[0];
 
-function shown(path: string, k: Known): boolean {
+export function shown(path: string, k: Known): boolean {
   if (k.denied.some((d) => inside(path, d))) return false;
   const project = projectOf(path, k);
   if (!project && !inside(path, k.home)) return false;
@@ -122,14 +123,19 @@ function shown(path: string, k: Known): boolean {
 
 /** The top of the tree. Nothing is read here: a look at Desktop alone can make macOS ask the owner. */
 export const filePlaces = (roots: FileRoots): FilePlace[] => [
-  ...roots.projects.map(({ id, label }) => ({ id: `project:${id}`, label, group: 'projects' as const })),
+  ...roots.projects.map(({ id, label, readOnly }) => ({
+    id: `project:${id}`,
+    label,
+    group: 'projects' as const,
+    ...(readOnly && { readOnly }),
+  })),
   { id: 'desktop', label: 'Desktop' },
   { id: 'downloads', label: 'Downloads' },
   { id: 'documents', label: 'Documents' },
   { id: 'home', label: '~' },
 ];
 
-function placePath(roots: FileRoots, place: string): string {
+export function placePath(roots: FileRoots, place: string): string {
   if (place === 'desktop') return join(roots.home, 'Desktop');
   if (place === 'downloads') return join(roots.home, 'Downloads');
   if (place === 'documents') return join(roots.home, 'Documents');
@@ -140,7 +146,7 @@ function placePath(roots: FileRoots, place: string): string {
 }
 
 /** The real path of what the page asks for, when it may be shown. */
-async function resolved(
+export async function resolved(
   roots: FileRoots,
   { place, path }: Asked,
   what: 'folder' | 'file',
@@ -244,7 +250,7 @@ const otherName = (info: Stats, path: string, k: Known): boolean =>
   info.isFile() && info.nlink > 1 && !projectOf(path, k);
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */
-async function openReal(path: string, flags: number = constants.O_RDONLY, mode?: number): Promise<FileHandle> {
+export async function openReal(path: string, flags: number = constants.O_RDONLY, mode?: number): Promise<FileHandle> {
   const noLinks = process.platform === 'darwin' ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
   const file = await open(path, flags | (constants.O_NONBLOCK ?? 0) | noLinks, mode);
   if (process.platform !== 'linux' || (await readlink(`/proc/self/fd/${file.fd}`)) === path) return file;
@@ -306,7 +312,7 @@ export async function readShownFile(roots: FileRoots, asked: Asked): Promise<Fil
  * F-174-T15: the innermost project a path is in, whichever place it was asked from. Each counts as it is written and as
  * it really is, one in a hidden folder too: here one too many only closes a file.
  */
-async function ownerOf(roots: FileRoots, path: string): Promise<{ path: string; readOnly: boolean }> {
+export async function ownerOf(roots: FileRoots, path: string): Promise<{ path: string; readOnly: boolean }> {
   const all = await Promise.all(
     roots.projects.map(async (p) => {
       const real = await within(LINK_MS, realpath(p.path)).catch(() => p.path);
@@ -339,6 +345,9 @@ function lockOf(
 const versionOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 /** Hooks, an agent's settings and workflows: what stands in them runs by itself. */
 const STEERS_TOOLS = /(?:^|\/)(?:\.husky|\.claude|\.github\/workflows)\//;
+/** Whether a file of a project is one of those; `tools: true` for the page, or nothing. */
+export const toolsRun = (path: string, project: { path: string }): { tools?: true } =>
+  STEERS_TOOLS.test(names(path, project.path).join('/')) ? { tools: true } : {};
 
 function asEdited(
   path: string,
@@ -351,7 +360,7 @@ function asEdited(
   return {
     ...shown,
     ...(locked ? { locked } : !shown.hidden && { version: versionOf(bytes) }),
-    ...(STEERS_TOOLS.test(names(path, project.path).join('/')) && { tools: true as const }),
+    ...toolsRun(path, project),
   };
 }
 
@@ -431,7 +440,7 @@ export function readable(bytes: Buffer): string | undefined {
   }
 }
 
-function asked({ place, path }: Record<string, unknown>): Asked {
+export function asked({ place, path }: Record<string, unknown>): Asked {
   if (typeof place !== 'string') throw new FilesRefused('gone');
   if (typeof path !== 'string' || path.length > 4096 || path.includes('\0') || isAbsolute(path))
     throw new FilesRefused('not-shown');
@@ -550,6 +559,8 @@ export async function handleFilesRoute(
         if (e instanceof FilesRefused && e.code === 'silent') await note(false);
         throw e;
       }
+    } else if (path === '/api/files/upload' && req.method === 'POST' && saves) {
+      await handleFileUpload(roots, req, who, readBody, reply, saves);
     } else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;
