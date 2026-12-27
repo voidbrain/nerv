@@ -147,19 +147,17 @@ export function linkGitFolder(common: string, own: string, but?: RegExp): void {
   }
 }
 
-/** What git or git-lfs makes in a Git folder when there is none yet. */
-const MADE = /^(?:logs|lfs|rr-cache)$/;
 /** What holds programs, settings or another repository: a job could have left it there. */
 const NEVER = /^(?:hooks|info|modules|worktrees|branches|remotes)$/;
 
-/**
- * A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. Out of a
- * leftover, which lay open for longer, comes only what git itself makes.
- */
-export function giveFolders(own: string, common: string, leftover = false): void {
-  const taken = (name: string) => (leftover ? MADE.test(name) : !ITS_OWN.test(name) && !NEVER.test(name));
+/** A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. */
+export function giveFolders(own: string, common: string): void {
   for (const entry of readdirSync(own, { withFileTypes: true }))
-    if (entry.isDirectory() && taken(entry.name) && !existsSync(join(common, entry.name))) {
+    if (
+      entry.isDirectory() &&
+      ![ITS_OWN, NEVER].some((not) => not.test(entry.name)) &&
+      !existsSync(join(common, entry.name))
+    ) {
       const [from, to] = [join(own, entry.name), join(common, entry.name)];
       try {
         renameSync(from, to);
@@ -187,7 +185,7 @@ function clearLeftovers(common: string): void {
       const [, what, pid] = /^(git|config)-(\d+)-/.exec(name) ?? [];
       if (!what || alive(Number(pid))) continue;
       const left = join(common, 'nerv-runs', name);
-      if (what === 'git' && lstatSync(left).isDirectory()) giveFolders(left, common, true);
+      if (what === 'git' && lstatSync(left).isDirectory()) giveFolders(left, common);
       rmSync(left, { recursive: true, force: true });
     }
   } catch (e) {

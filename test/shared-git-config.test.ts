@@ -366,9 +366,10 @@ describe(
         // No process has the first number; this one runs.
         const [left, used] = [join(runs, 'git-99999999-a'), join(runs, `git-${process.pid}-a`)];
         for (const dir of [left, used])
-          for (const made of ['lfs', 'logs']) mkdirSync(join(dir, made), { recursive: true });
-        // Programs, and what NERV does not know, never come from there.
-        const never = ['hooks', 'modules', 'store'];
+          for (const made of ['store', 'logs']) mkdirSync(join(dir, made), { recursive: true });
+        // What holds programs, settings or another repository never comes from there.
+        const never = ['hooks', 'info', 'modules', 'remotes'];
+        rmSync(join(s.repo, '.git', 'info'), { recursive: true, force: true });
         rmSync(join(s.repo, '.git', 'hooks'), { recursive: true });
         for (const name of never) {
           mkdirSync(join(left, name));
@@ -378,7 +379,7 @@ describe(
         assert.equal((await s.job('one', async () => {})).status, 'completed');
         assert.ok(!existsSync(left));
         assert.ok(existsSync(used));
-        assert.ok(existsSync(join(s.repo, '.git', 'lfs')));
+        assert.ok(existsSync(join(s.repo, '.git', 'store')));
         for (const name of never) assert.ok(!existsSync(join(s.repo, '.git', name)), name);
         assert.equal(git(s.repo, 'fsck'), '');
       } finally {

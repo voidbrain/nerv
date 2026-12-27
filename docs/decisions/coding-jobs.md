@@ -145,8 +145,8 @@ on with the config of now, which could run a program that a job left there, and 
 undid the owner's change without a word. NERV knows a stop by the process that kept the copy being gone; when another
 program has taken its number, a push still goes by the copy, and the next job asks.
 
-Out of a leftover Git folder of NERV's own only what git makes there comes back to the repository (`logs`, `lfs`,
-`rr-cache`). During NERV's own call a filter's new store comes back too, but never hooks, `info`, submodules or worktrees.
+A folder that git or a filter made in a Git folder of NERV's own comes back to the repository (a log, a filter's store),
+also out of a leftover one: never `hooks`, `worktrees`, `modules`, `info`, `remotes` or `branches`.
 
 **NERV's other git in the repository (`goodGitFolder`).** What NERV does in the checkout itself goes by the same copy, from
 the start of the first job to the end of the last one, and for reads after a stop too: the push of an approved
