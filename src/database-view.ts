@@ -27,6 +27,35 @@ export interface FoundAnywhere {
 export const DATABASE_NAME = /\.(?:db3?|sqlite3?)$/i;
 /** Whether the owner typed where a file is, not a part of its name. */
 export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());
+/** F-174-T82: one thing a statement does, in SQLite's words. */
+export interface WriteAct {
+  act: string;
+  on: string;
+}
+/** Characters of one statement; a request with it has at most `MAX_REQUEST` bytes, six for each character. */
+export const MAX_SQL = 20_000;
+export const MAX_REQUEST = 6 * MAX_SQL + 4096;
+/** Why a database has no switch: NERV's own or a copy, one of a main checkout, or a page that is not the dashboard. */
+export type ReadOnlyWhy = 'own' | 'primary' | 'phone';
+/** What the owner sees before a statement that writes runs. */
+export interface WriteCard {
+  card: string;
+  sql: string;
+  /** The place and the path of the database. */
+  database: string;
+  acts: WriteAct[];
+  /** So many more are not in `acts`. */
+  moreActs?: number;
+  /** REPLACE may delete rows that are there, which `rows` does not count. */
+  replaces?: true;
+  /** It drops or alters something. */
+  heavy: boolean;
+  /** How many rows it would change; missing when that is not known. */
+  rows?: number;
+}
+export interface WriteResult extends QueryResult {
+  changed: number;
+}
 export interface DatabaseColumn {
   name: string;
   type: string;
@@ -77,6 +106,8 @@ const DOT = new RegExp(String.raw`${NAME}\.[\p{L}\p{N}_$]*$`, 'u');
 const plain = (quoted?: string, word?: string): string => (quoted ? quoted.replaceAll('""', '"') : (word ?? ''));
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 export const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+/** The statement without its texts and remarks. */
+export const bare = (sql: string): string => sql.replace(SAID, ' ');
 const written = (name: string): string =>
   /^[a-z_][a-z0-9_]*$/i.test(name) && !KEYWORDS.includes(name.toUpperCase()) ? name : quoted(name);
 
@@ -84,7 +115,7 @@ const written = (name: string): string =>
 export function suggestions(before: string, text: string, tables: readonly DatabaseTable[]): Suggestion[] {
   const last = [...before.matchAll(SAID)].at(-1);
   if (last && last.index + last[0].length === before.length && !/^'[\s\S]*'$|\*\/$/.test(last[0])) return [];
-  const named = [...text.replace(SAID, ' ').matchAll(NAMED)].flatMap((m) => {
+  const named = [...bare(text).matchAll(NAMED)].flatMap((m) => {
     const table = tables.find((x) => same(x.name, plain(m[1], m[2])));
     return table ? [{ table, as: plain(m[3], m[4]) }] : [];
   });

@@ -20,7 +20,7 @@ import { isRemote, type RemoteFiles } from './remote-files.ts';
 export interface FileRoots {
   home: string;
   /** Repositories and worktrees, named as in the terminals' list. */
-  projects: readonly { id: string; label: string; path: string }[];
+  projects: readonly { id: string; label: string; path: string; readOnly?: true }[];
   /** NERV's own data and install folders. */
   denied: readonly string[];
 }

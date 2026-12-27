@@ -4,13 +4,15 @@
   "parent": "F-174",
   "title": "Database window: writes, after \"Allow writes\" and a card for each statement",
   "goal": "Database window: writes, after \"Allow writes\" and a card for each statement",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md (question 2), section 3: writes only to a database that is not NERV's, after \"Allow writes\" for that connection and session, then a card for each statement with the statement, the connection and the rows it would touch where the engine can say; it runs only on the owner's click",
     "NERV's own databases stay read-only, with no switch, also through a copy of their path, a link or ATTACH",
     "The engine says what a statement is, not its first word; one it cannot classify counts as a write; DROP, ALTER and TRUNCATE are named on the card",
     "\"Allow writes\" is off again after the window closes or the session ends; the ledger has db.write with the label, the kind, the time and the count, never the statement or the rows",
-    "A failing test first, on invented databases: without the switch, without the click, and with a card for another statement nothing is written; SQLite files first, PostgreSQL and MySQL once F-174-T80 is built"
+    "A failing test first, on invented databases: without the switch, without the click, and with a card for another statement nothing is written; SQLite files first, PostgreSQL and MySQL once F-174-T80 is built",
+    "2026-12-27, implemented for SQLite (src/database-write.ts, web/src/database-write-card.ts); the first tests were committed failing. Tests: test/database-writes.test.ts (switch, click, another card, another sign-in, NERV's own by a path, a link, a second name, ATTACH and a plain copy, closed columns through RETURNING, INSERT ... SELECT and a rename, a changed database, a write that is ended, WAL, the ledger) and test/database-writes.browser.mjs in English and Italian. Pictures: docs/design/F-174-T82. PostgreSQL and MySQL come with F-174-T80. Waits for the security review",
+    "2026-12-27, after the review: only the dashboard on this Mac writes, a paired phone reads; the database of a main checkout is not written by whatever place it is reached; the click checks again what the statement does; the card names REPLACE and the acts it leaves out; the ledger has a line before the write too"
   ],
   "dependsOn": [
     "F-174-T18"
@@ -30,13 +32,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 2.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2881,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

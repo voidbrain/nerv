@@ -940,7 +940,7 @@ try {
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
             files: fileRoots,
-            // F-174-T18: read-only, NERV's own databases too (owner 2026-12-19).
+            // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),

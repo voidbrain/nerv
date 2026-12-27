@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -20,6 +21,7 @@ import {
   BxDisclosure,
   BxSelect,
   BxTabs,
+  BxToggle,
   type ComboboxOption,
 } from '@voidbrain/bricks/components';
 import {
@@ -31,6 +33,7 @@ import {
 } from '@voidbrain/bricks/patterns';
 import {
   isPath,
+  MAX_SQL,
   OWN_DATA,
   PAGE_ROWS,
   suggestions,
@@ -41,9 +44,13 @@ import {
   type FoundDatabases,
   type PlaceKind,
   type QueryResult,
+  type ReadOnlyWhy,
+  type WriteCard,
+  type WriteResult,
 } from '../../src/database-view.ts';
 import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
+import { DatabaseWriteCard } from './database-write-card.ts';
 import type { FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -59,7 +66,18 @@ type View = 'tables' | 'query';
  */
 @Component({
   selector: 'nerv-database-window',
-  imports: [BxBadge, BxButton, BxCodeView, BxCombobox, BxDataTable, BxDisclosure, BxSelect, BxTabs],
+  imports: [
+    BxBadge,
+    BxButton,
+    BxCodeView,
+    BxCombobox,
+    BxDataTable,
+    BxDisclosure,
+    BxSelect,
+    BxTabs,
+    BxToggle,
+    DatabaseWriteCard,
+  ],
   template: `
     <div class="open">
       <p class="meta">
@@ -98,7 +116,7 @@ type View = 'tables' | 'query';
           (valueChange)="pick(place(), $event)"
         />
       }
-      <bx-badge appearance="outline" tone="neutral" data-testid="db-badge">{{ t().tmReadOnly }}</bx-badge>
+      <bx-badge appearance="outline" [tone]="grant() ? 'warn' : 'neutral'" data-testid="db-badge">{{ grant() ? t().dbAllowed : t().tmReadOnly }}</bx-badge>
     </div>
     <p class="said" role="status" data-testid="db-note">{{ note() }}</p>
     @if (tables(); as all) {
@@ -143,8 +161,14 @@ type View = 'tables' | 'query';
           <bx-code-view data-testid="db-editor" [label]="t().dbEditor" fileName="query.sql" [editable]="true" [code]="start()" (codeChange)="sql.set($event)" />
           <div class="bar">
             <bx-button size="sm" variant="primary" data-testid="db-run" [disabled]="busy()" (click)="run()">{{ t().dbRun }}</bx-button>
+            @if (writable()) {
+              <bx-toggle data-testid="db-allow" [(checked)]="writes" (checkedChange)="allows($event)">{{ t().dbAllow }}</bx-toggle>
+            }
             <span class="said" role="status" data-testid="db-said">{{ said() }}</span>
           </div>
+          @if (shownCard(); as c) {
+            <nerv-database-write-card [card]="c" (run)="write(c)" (leave)="leaveCard()" />
+          }
           @if (result(); as r) {
             <div class="scroll">
               <bx-data-table data-testid="db-result" [label]="t().dbResult" [columns]="heads(r, false)" [rows]="drawn(r, false)" />
@@ -296,6 +320,17 @@ export class DatabaseWindow {
     { id: 'tables', label: this.t().dbTables, controls: 'db-view' },
     { id: 'query', label: this.t().dbQuery, controls: 'db-view' },
   ]);
+  /** F-174-T82: NERV's own data has no switch at all; the base refuses it too. */
+  protected readonly writable = computed(() => this.place() !== OWN_DATA && !this.locked());
+  /** Why the base lets nobody write here. */
+  private readonly locked = signal<ReadOnlyWhy | ''>('');
+  protected readonly writes = signal(false);
+  /** What the base gave for the switch: for this database, this sign-in and this window. */
+  protected readonly grant = signal('');
+  /** Gone for good with the text it was made for: the same text again needs a new one. */
+  private readonly card = linkedSignal<string, WriteCard | null>({ source: () => this.sql(), computation: () => null });
+  /** Another text in the editor is another statement. */
+  protected readonly shownCard = computed(() => (this.card()?.sql === this.sql() ? this.card() : null));
   protected readonly anywhere = computed<ComboboxOption[]>(() => {
     const t = this.t();
     const found = this.everywhere();
@@ -393,6 +428,8 @@ export class DatabaseWindow {
       const place = this.place();
       untracked(() => void this.look(place));
     });
+    const closed = () => this.readOnly();
+    addEventListener('pagehide', closed);
     let left = false;
     let offers: { dispose(): void } | undefined;
     void suggestIn(() => this.tables() ?? []).then((made) => {
@@ -405,6 +442,8 @@ export class DatabaseWindow {
       this.asking.abort();
       this.search.abort();
       clearTimeout(this.soon);
+      this.readOnly();
+      removeEventListener('pagehide', closed);
     });
     effect(() => {
       if (this.view() === 'query') this.start.set(untracked(this.sql));
@@ -478,6 +517,7 @@ export class DatabaseWindow {
   private async connect(place: string, path: string): Promise<void> {
     this.asking.abort();
     this.asking = new AbortController();
+    this.readOnly();
     this.tables.set(null);
     this.table.set(null);
     this.page.set(null);
@@ -485,8 +525,10 @@ export class DatabaseWindow {
     this.said.set('');
     this.busy.set(false);
     if (!path) return;
-    const got = await this.read<{ tables: DatabaseTable[] }>('databases/tables', { place, path });
-    if (got && place === this.place() && path === this.path()) this.tables.set(got.tables);
+    const got = await this.read<{ tables: DatabaseTable[]; why?: ReadOnlyWhy }>('databases/tables', { place, path });
+    if (!got || place !== this.place() || path !== this.path()) return;
+    this.locked.set(got.why ?? '');
+    this.tables.set(got.tables);
   }
 
   protected show(table: string): void {
@@ -519,8 +561,10 @@ export class DatabaseWindow {
 
   protected async run(): Promise<void> {
     if (!this.sql().trim() || this.busy()) return;
+    if (this.sql().length > MAX_SQL) return this.said.set(this.t().dbLong);
     this.busy.set(true);
     this.result.set(null);
+    this.card.set(null);
     this.said.set(this.t().dbRunning);
     const { signal } = this.asking;
     try {
@@ -534,10 +578,97 @@ export class DatabaseWindow {
       this.said.set(`${found} · ${t.dbTook.replace('{ms}', String(got.ms))}`);
     } catch (e) {
       if (signal.aborted) return;
-      this.said.set(this.problem(e));
+      const { dbCheckout, dbPhone } = this.t();
+      const why = { primary: dbCheckout, phone: dbPhone, own: '' }[this.locked() || 'own'];
+      if (!(e instanceof RequestError && e.code === 'write')) this.said.set(this.problem(e));
+      else if (!this.writable()) this.said.set(why || this.problem(e));
+      else if (this.grant()) await this.plan(this.sql(), signal);
+      else this.said.set(this.t().dbAsk);
     } finally {
       if (!signal.aborted) this.busy.set(false);
     }
+  }
+
+  protected async allows(on: boolean): Promise<void> {
+    if (!on) return this.readOnly();
+    const { signal } = this.asking;
+    this.said.set('');
+    try {
+      const { grant } = (await this.send('allow', {})) as { grant: string };
+      // Turned off, or another database, while the base answered.
+      if (signal.aborted || !this.writes()) this.deny(grant);
+      else this.grant.set(grant);
+    } catch (e) {
+      if (signal.aborted) return;
+      this.writes.set(false);
+      this.said.set(this.problem(e));
+    }
+  }
+  private readOnly(): void {
+    if (this.grant()) this.deny(this.grant());
+    this.grant.set('');
+    this.writes.set(false);
+    this.card.set(null);
+  }
+  /** Also as the page goes; when it does not arrive, the base forgets the switch by itself. */
+  private deny(grant: string): void {
+    const body = JSON.stringify({ grant });
+    this.session.request('databases/deny', { method: 'POST', body, keepalive: true }).catch(() => {});
+  }
+  private send(what: string, value: object, signal?: AbortSignal): Promise<unknown> {
+    const body = JSON.stringify({ place: this.place(), path: this.path(), ...value });
+    return this.session.request(`databases/${what}`, { method: 'POST', body, ...(signal && { signal }) });
+  }
+  private async plan(sql: string, signal: AbortSignal): Promise<void> {
+    try {
+      const card = (await this.send('plan', { grant: this.grant(), sql }, signal)) as WriteCard;
+      if (signal.aborted) return;
+      // Another text was typed while the base looked at this one.
+      if (sql !== this.sql()) return void this.said.set('');
+      this.card.set(card);
+      this.said.set(this.t().dbCardWaits);
+    } catch (e) {
+      if (!signal.aborted) this.refusedWrite(e);
+    }
+  }
+  protected leaveCard(): void {
+    this.card.set(null);
+    this.said.set(this.t().dbCardLeft);
+  }
+  protected async write({ card, sql }: WriteCard): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.card.set(null);
+    this.said.set(this.t().dbRunning);
+    const { signal } = this.asking;
+    try {
+      // Not ended with the window: it runs to its end once it is clicked.
+      const got = (await this.send('write', { grant: this.grant(), card, sql })) as WriteResult;
+      if (signal.aborted) return;
+      if (got.columns.length) this.result.set(got);
+      const t = this.t();
+      const changed = got.changed === 1 ? t.dbChangedOne : t.dbChanged.replace('{n}', String(got.changed));
+      this.said.set(`${changed} · ${t.dbTook.replace('{ms}', String(got.ms))}`);
+      this.table.set(null);
+      this.page.set(null);
+      const now = await this.read<{ tables: DatabaseTable[] }>('databases/tables', {
+        place: this.place(),
+        path: this.path(),
+      });
+      if (now && !signal.aborted) this.tables.set(now.tables);
+    } catch (e) {
+      if (!signal.aborted) this.refusedWrite(e);
+    } finally {
+      if (!signal.aborted) this.busy.set(false);
+    }
+  }
+  private refusedWrite(e: unknown): void {
+    const code = e instanceof RequestError ? e.code : undefined;
+    if (code === 'not-allowed') {
+      this.grant.set('');
+      this.writes.set(false);
+    }
+    this.said.set(code === 'slow' ? this.t().dbWriteSlow : this.problem(e));
   }
 
   /** Undefined when it could not be read: the note says why. */
@@ -561,6 +692,14 @@ export class DatabaseWindow {
       write: t.dbWrite,
       closed: t.dbClosed,
       using: t.dbUsing,
+      never: t.dbNever,
+      primary: t.dbCheckout,
+      phone: t.dbPhone,
+      long: t.dbLong,
+      unnoted: t.dbUnnoted,
+      'not-allowed': t.dbNotAllowed,
+      'no-card': t.dbNoCard,
+      changed: t.dbOther,
       several: t.dbSeveral,
       slow: t.dbSlow,
       busy: t.dbBusy,
