@@ -540,7 +540,7 @@ function readRiverLines(): boolean {
             <span>{{ countText(t().wgCountSelected, sel) }}</span>
           }
         </p>
-        <nerv-graph-picks [areas]="areaPicks()" [chain]="chainOf()" (areaOff)="areaOff.emit($event)" (chainOff)="endChain()" />
+        <nerv-graph-picks [areas]="areaPicks()" [chain]="chainOf()" (areaOff)="areaOff.emit($event)" (chainOff)="refocus(chainOf()); chainOf.set('')" />
         @if (moveUsed()) {
           <button
             type="button"
@@ -2516,23 +2516,24 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
-    /* In the strip under a card's words, beside its buttons; on a list row, on its top edge between two rows (B-634). */
+    /* On the card's bottom edge: the 4px under its buttons and the 8px to a card below hold it, clear of that one's rank,
+       so it covers nothing; on a list row, on its top edge (B-634). */
     .wg-role {
       position: absolute;
-      bottom: 6px;
-      left: 8px;
+      bottom: -8px;
+      left: 14px;
       z-index: 2;
-      padding: 0 6px;
-      border-radius: 9px;
+      padding: 0 5px;
+      border-radius: 6px;
       border: 1px solid var(--accent);
       background: var(--panel2);
       color: var(--text);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
+      line-height: 10px;
     }
     .wg-row .wg-role {
-      inset: -6px 8px auto auto;
-      line-height: 12px;
+      inset: -9px 8px auto auto;
     }
     .wg-tree-card .wg-role {
       position: static;
@@ -3454,14 +3455,7 @@ export class WorkGraphView {
       await this.positionsDraft.save({ positions: r.positions });
       this.pickAdded.set(r.added);
     }
-    // A card that moved lanes is drawn anew, so the focus the menu gave back is lost: it goes to the new card.
-    afterNextRender(
-      () => {
-        if (document.activeElement && document.activeElement !== document.body) return;
-        this.focusCard(id);
-      },
-      { injector: this.injector },
-    );
+    this.refocus(id);
   }
   private readonly injector = inject(Injector);
   /** F-164-T04: Select mode: a checkbox on each open card; the steps picked, in the order picked (numbered 1..n). */
@@ -4831,15 +4825,19 @@ export class WorkGraphView {
     }, 1800);
   }
 
-  private focusCard(id: string): void {
-    this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
-  }
-
-  /** The chip that ends the chain goes with it, so the focus goes to the step's card, as after Escape. */
-  protected endChain(): void {
-    const id = this.chainOf();
-    this.chainOf.set('');
-    afterNextRender(() => this.focusCard(id), { injector: this.injector });
+  /**
+   * The step's card gets the focus once it is drawn, unless something else has it: after a move to another lane, which
+   * draws it anew, and after the chip that ends the chain, which goes with it.
+   */
+  protected refocus(id: string): void {
+    const card = `.wg-node[data-node-id="${CSS.escape(id)}"]`;
+    afterNextRender(
+      () => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>(card)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected closePanel(): void {

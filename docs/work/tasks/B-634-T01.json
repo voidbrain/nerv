@@ -7,7 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "In the Graph, Kanban and List, at 1440 and 390 px, a tag covers no word of any card and shows whole, also under a card that stands close above it",
-    "2026-12-27, implemented: on a card the tag stands in the strip under the words, beside the buttons; on a list row on its top edge, lower and smaller. The check failed first (test/workshop-highlight.browser.mjs)"
+    "2026-12-27, implemented: the tag stands on the bottom edge of its card, or on the top edge of its list row, small enough for the free space there, so it covers no word, button or rank. The check failed first (test/workshop-highlight.browser.mjs)"
   ],
   "dependsOn": [],
   "resources": [
