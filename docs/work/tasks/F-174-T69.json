@@ -4,12 +4,13 @@
   "parent": "F-174",
   "title": "Files window and redaction: a few more names of keys and passwords",
   "goal": "Files window and redaction: a few more names of keys and passwords",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Coordinator 2026-12-24, from the last review of F-174-T13: small, after it",
     "Hidden in text: db_pass=, DB_PWD= and DB_PASSPHRASE= (today DB_PASS=), with ordinary code left as it is",
     "Closed by name in every place: .vault-token, .dockercfg and .my.cnf, their copies too",
-    "Failing tests first in test/files.test.ts and test/coding-job-output.test.ts"
+    "Failing tests first in test/files.test.ts and test/coding-job-output.test.ts",
+    "2026-12-27, built, tests committed first. In small letters a name counts at the start of a line with any value, elsewhere only with a value that has nothing of code in it: `connect(host, db_pass=given)` stays, and so does `START_PWD=$(pwd)`. The step was `planned`, so the claims registry refused it for that reason alone (F-174-T13 is closed on main since #2842)."
   ],
   "dependsOn": [
     "F-174-T13"

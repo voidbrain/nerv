@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "At its start the base deletes the terminal layouts of devices that are no longer paired",
   "goal": "At its start the base deletes the terminal layouts of devices that are no longer paired",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Coordinator 2026-12-24, from the review of F-174-T13: a device that lapses after 90 days without use, or ends with a new admin token, leaves its saved layout behind (terminal_layouts); a layout holds folder names and the path of an open file. Revoking a device already deletes it",
     "At start the base deletes every layout whose device is neither `dashboard` nor in the list of paired devices; one of a device still paired stays",
-    "A test that fails without it: one lapsed device, one paired, the dashboard"
+    "A test that fails without it: one lapsed device, one paired, the dashboard",
+    "2026-12-27, built, the test committed first (test/terminals.test.ts, through the real processes): the server sends the list of paired devices once at its start; the listener of the phone apps, which has no such list, deletes nothing. A new admin token set while the base runs clears the layouts at its next start. The step was `planned`, so the claims registry refused it for that reason alone (F-174-T13 is closed on main since #2842)."
   ],
   "dependsOn": [
     "F-174-T13"
