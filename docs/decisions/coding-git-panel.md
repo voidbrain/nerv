@@ -31,7 +31,8 @@ NERV's own install is never a place, nor is a folder that is not registered in N
   new worktree.
 - **Not offered**: force-push, reset, discard, stash, amend, rebase, deleting a branch or a worktree.
 
-A refusal is one word from the base, which the page puts in English or Italian, with what git said and "Open a terminal
+A refusal is one word from the base, which the page puts in English or Italian, with what git said (of an address no
+more than its host) and "Open a terminal
 here".
 
 ## 2. What keeps it safe
@@ -44,16 +45,26 @@ It runs git in the owner's projects for a page, also on a paired phone.
   plain letters, a message. No path, option, address or commit reaches git from it. When the list or the branch changed
   since, nothing is done.
 - **Arguments** go to git as a list, never through a shell; file names go through its input, taken literally.
-- **Settings of the repository that run programs.** An agent can write them. Hooks (the folder and those of Git 2.54's
-  settings), filters, fsmonitor, signing, submodules and background upkeep are off. On the way to the origin a program
-  named by the repository's own settings (`core.sshCommand`, a credential helper, `ext::` addresses and the like) is a
-  refusal. The owner's own settings count, so a sign-in with the owner's `ssh` or helper works.
+- **A project's own settings** are plain ones or the project is refused, with the setting's name: a list of what is
+  harmless (`PLAIN` in `src/git-panel.ts`), not of what is not, since git knows hundreds of settings and gets new ones.
+  Refused so are a filter, a hook, a helper or an `ssh` command of the project's own, a file it takes in (`include`,
+  `includeIf`), an alias, a rewritten address, a proxy and options for a merge. Of 45 repositories looked at on
+  2026-12-27, by the names of their settings only, none has another than the plain ones.
+- **The owner's own settings** count, so a sign-in with the owner's `ssh` or helper works; but hooks, filters, fsmonitor,
+  signing, checks of signatures and background upkeep are off, also those that hold for one worktree alone.
+- **Addresses** are https, http, ssh, git, file, `host:path` or a folder, as they are after every rewriting; git is told
+  the same. Any other kind would start a program.
+- **Submodules.** Git would work in the other repository with that one's settings. Looking leaves them out; commit, pull,
+  switch and new branch are refused where there is one, and a pull or switch that would bring one. Fetch, push and new
+  worktree work.
 - **Hooks.** A push runs the checkout's own `pre-push` hook, the push guard, as a coding job's push does. A commit runs none,
   as NERV's own commits do not, and is not signed: a project whose `pre-commit` hook checks something finds it in CI.
 - **Filters and partial clones.** With its filter off, Git LFS would write the wrong file, so such files cannot be ticked
   and a pull or a switch that would write one is refused. A partial clone is refused for what writes files: git asks the
   origin for a missing one by itself, with whatever program the settings name, or leaves it out and says all is well.
-- **Git's folders** are named by NERV, not read from the worktree's `.git` file, and no link may stand where git writes.
+- **Git's folders** are named by NERV, not read from the worktree's `.git` file. No link may stand anywhere in what git
+  writes there, and none of the origin's branches may stand for one here. A branch that only stands for another is not
+  offered.
 - **Environment.** Only what git and `ssh` need; none of NERV's own values, also not for the hook.
 - **Time.** 20 s for a question, 60 s for the origin, 120 s for a push or a change of files; then git is ended with all it
   started. One change at a time in a project.
