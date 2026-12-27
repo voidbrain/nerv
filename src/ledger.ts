@@ -763,7 +763,8 @@ export class Ledger {
       | 'terminal.closed'
       | 'terminal.unknown'
       | 'db.connect'
-      | 'db.query',
+      | 'db.query'
+      | 'db.write',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }

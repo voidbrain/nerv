@@ -1,14 +1,22 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { BxButton, BxFileTree, BxSpinner } from '@voidbrain/bricks/components';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { FileText } from '../../src/file-texts.ts';
-import { fileTree, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
+import { fileTree, shownTexts, type FileView as FileViewKind, type ShownTexts } from '../../src/job-changes.ts';
 import { ChangeExplains, type ExplainQuestion, type ShownAnswer } from './change-explains.ts';
 import { ChangedFileLine } from './changed-file.ts';
 import { FileView } from './file-view.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+
+/** F-216-T15: a request from a failure link to open one changed file on a chosen side. */
+export interface JobChangesPick {
+  index: number;
+  path: string;
+  view: FileViewKind;
+  seq: number;
+}
 
 /**
  * F-216-T04 (docs/design/F-216/job-panel-v4-changes-1440.png): what a job changed: its files, each opening to the code
@@ -74,7 +82,7 @@ import { Session } from './session.ts';
                     }
                   </p>
                 } @else if (shown(); as s) {
-                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''">
+                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''" [forceView]="forcedView()">
                     <bx-button bar variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
                     <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
                   </nerv-file-view>
@@ -206,7 +214,10 @@ export class JobChanges {
   readonly prUrl = input('');
   /** B-565: how many secret values the changes hide, in words. */
   readonly hidden = input('');
+  /** F-216-T15: opens this changed file on the requested side once the list is ready. */
+  readonly pick = input<JobChangesPick | null>(null);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly session = inject(Session);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
@@ -214,9 +225,11 @@ export class JobChanges {
   protected readonly changes = signal<CodingJobChanges | null>(null);
   protected readonly failed = signal(false);
   protected readonly opened = signal<number | null>(null);
+  protected readonly forcedView = signal<{ view: FileViewKind; seq: number } | null>(null);
   protected readonly note = signal('');
   protected readonly shown = signal<ShownTexts | null>(null);
   private readonly explains = inject(ChangeExplains);
+  private handledPick = 0;
 
   protected readonly sum = computed(() => {
     const files = this.changes()?.files ?? [];
@@ -235,6 +248,29 @@ export class JobChanges {
       this.running();
       untracked(() => void this.read());
     });
+    effect(() => {
+      const pick = this.pick();
+      const changes = this.changes();
+      if (!pick || !changes || pick.seq === this.handledPick) return;
+      const idx =
+        changes.files[pick.index]?.path === pick.path
+          ? pick.index
+          : changes.files.findIndex((f) => f.path === pick.path);
+      if (idx < 0) return;
+      this.handledPick = pick.seq;
+      untracked(() => this.openPicked(idx, pick.view, pick.seq));
+    });
+  }
+
+  private openPicked(n: number, view: FileViewKind, seq: number): void {
+    this.forcedView.set({ view, seq });
+    if (this.opened() !== n) {
+      this.opened.set(n);
+      this.note.set('');
+      this.shown.set(null);
+      void this.readFile(n);
+    }
+    setTimeout(() => this.host.querySelectorAll('.files > li')[n]?.scrollIntoView({ block: 'nearest' }));
   }
 
   protected async read(): Promise<void> {
@@ -252,6 +288,7 @@ export class JobChanges {
 
   protected toggle(n: number): void {
     const open = this.opened() !== n;
+    this.forcedView.set(null);
     this.opened.set(open ? n : null);
     this.note.set('');
     this.shown.set(null);

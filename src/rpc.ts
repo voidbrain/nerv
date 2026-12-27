@@ -113,6 +113,7 @@ export const communicationGraph = [
       'coding.runs',
       'coding.output',
       'coding.actions',
+      'coding.runInfo',
       'lanes.next',
       'lanes.propose',
       'queue.startStep',

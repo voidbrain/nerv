@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-598-T04",
+  "parent": "B-598",
+  "title": "More ways to type a secret are hidden",
+  "goal": "What people type as a secret in a chat is hidden in more of the ways they write it",
+  "status": "planned",
+  "acceptance": [
+    "Found by the reader who verified B-598-T02: a few more ways to write a secret in words are not recognised. The builder has the examples from the reader; they are not written here",
+    "Each of them is hidden, in Italian and in English, and ordinary sentences with the same words stay readable",
+    "Failing tests first, with invented values, beside those of B-598-T02; a long text still takes no time"
+  ],
+  "dependsOn": [
+    "B-598-T02"
+  ],
+  "resources": [
+    "src/chat-secrets.ts",
+    "docs/work/records/B-598.md",
+    "test/chat-secrets.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2891,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

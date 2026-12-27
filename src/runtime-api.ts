@@ -596,6 +596,12 @@ export interface StoreApi {
     jobId: string,
     input: unknown,
   ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
+  /** F-216-T15: resolves untrusted failure paths against the job's own commit into safe link targets. */
+  codingJobPlaces?(
+    jobId: string,
+    paths: readonly string[],
+    options: { filesReady: boolean; filePlaces?: readonly string[] },
+  ): Promise<import('./failure-links.ts').ResolvedFailurePlaces | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */

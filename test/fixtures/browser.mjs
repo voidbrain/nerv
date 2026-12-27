@@ -69,3 +69,31 @@ export async function closeSearch(evaluate, until) {
 export function jsString(value) {
   return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 }
+
+/**
+ * F-174-T92: picks in a combobox as a person does: the field, some words, Enter on the first option that is left, which
+ * must be `label`.
+ * @param {{ page: Function, evaluate: Function, until: Function }} on
+ * @param {string} id the field's test id
+ * @param {string} words
+ * @param {string} label
+ */
+export async function pickByTyping({ page, evaluate, until }, id, words, label) {
+  const at = `document.querySelector('[data-testid="${id}"]')`;
+  await until(`!!${at}?.querySelector('input:not(:disabled)')`, 15000);
+  const first = `${at}.querySelector('[role="option"] .bx-listbox-label')?.textContent.trim() === ${JSON.stringify(label)}`;
+  // A terminal that has just opened takes the focus when it is ready, and with it what is typed here: then type again.
+  for (let round = 1; ; round++) {
+    await evaluate(`(() => { const i = ${at}.querySelector('input'); i.blur(); i.focus(); i.select(); })()`);
+    await page('Input.insertText', { text: words });
+    try {
+      await until(`${first} && ${at}.contains(document.activeElement)`, 4000);
+      break;
+    } catch (e) {
+      if (round === 4) throw e;
+    }
+  }
+  for (const type of ['keyDown', 'keyUp'])
+    await page('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await until(`${at}.querySelector('input')?.value === ${JSON.stringify(label)}`, 15000);
+}

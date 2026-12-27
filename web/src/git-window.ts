@@ -11,7 +11,16 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { BxAlert, BxBadge, BxButton, BxCheckbox, BxFormField, BxInput, BxSelect } from '@voidbrain/bricks/components';
+import {
+  BxAlert,
+  BxBadge,
+  BxButton,
+  BxCheckbox,
+  BxCombobox,
+  BxFormField,
+  BxInput,
+  BxSelect,
+} from '@voidbrain/bricks/components';
 import {
   MAX_BRANCH,
   MAX_MESSAGE,
@@ -22,6 +31,7 @@ import {
   type GitStatus,
   type GitWhy,
 } from '../../src/git-view.ts';
+import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -42,14 +52,19 @@ interface Trouble {
  */
 @Component({
   selector: 'nerv-git-window',
-  imports: [BxAlert, BxBadge, BxButton, BxCheckbox, BxFormField, BxInput, BxSelect, NgTemplateOutlet],
+  imports: [BxAlert, BxBadge, BxButton, BxCheckbox, BxCombobox, BxFormField, BxInput, BxSelect, NgTemplateOutlet],
   template: `
     <div class="bar">
-      <bx-select
+      <bx-combobox
+        class="place"
         data-testid="git-place"
         [ariaLabel]="t().gitPlace"
+        [listboxLabel]="t().gitPlace"
+        [placeholder]="t().gitPick"
+        [emptyText]="t().foEmpty"
+        [sortable]="false"
         [options]="placeOptions()"
-        [value]="place()"
+        [value]="place() === none ? '' : place()"
         [disabled]="!!doing()"
         (valueChange)="pick($event)"
       />
@@ -174,6 +189,11 @@ interface Trouble {
     :host > bx-alert {
       margin: 8px;
     }
+    .place {
+      flex: 1 1 200px;
+      min-width: 0;
+      max-width: 400px;
+    }
     .bar bx-select {
       min-width: 0;
       max-width: 100%;
@@ -266,14 +286,12 @@ export class GitWindow {
   /** Only the last reading asked for counts. */
   private reading = 0;
 
-  protected readonly placeOptions = computed(() => [
-    ...(this.places().some((p) => p.id === this.place()) ? [] : [{ value: this.place(), label: this.t().gitPick }]),
-    ...this.places().map((p) => ({
-      value: p.id,
-      label:
-        p.kind === 'worktree' ? p.label : `${p.label} (${p.kind === 'job' ? this.t().gitJob : this.t().gitPrimary})`,
-    })),
-  ]);
+  protected readonly placeOptions = computed(() => {
+    const jobs = new Set(this.places().flatMap((p) => (p.kind === 'job' ? [p.id] : [])));
+    return folderOptions(this.places(), this.opener, this.t(), this.place(), (id) =>
+      jobs.has(id) ? this.t().gitJob : '',
+    );
+  });
   protected readonly branchOptions = computed(() => [
     { value: '', label: this.t().gitOther },
     ...(this.status()?.branches ?? []).map((b) => ({ value: b, label: b })),

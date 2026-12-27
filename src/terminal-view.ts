@@ -93,8 +93,11 @@ export interface TerminalList {
   /** null when terminals can be opened. */
   off: TerminalsOff | null;
   terminals: TerminalView[];
-  /** `readOnly`: a protected folder (F-174-T29); the page never picks one by itself. `worktree`: Codex opens here. */
-  folders: { id: string; label: string; readOnly?: true; worktree?: true }[];
+  /**
+   * `readOnly`: a protected folder (F-174-T29); the page never picks one by itself. `worktree`: Codex opens here. `done`:
+   * its work is in main and nothing in it waits (F-174-T92), as far as the base has looked.
+   */
+  folders: { id: string; label: string; readOnly?: true; worktree?: true; done?: true }[];
   /**
    * F-174-T12: `install` is the command that installs a missing one. F-174-T51: `continues` for one that can continue a
    * conversation: it `says` when it no longer finds it, or is `silent` and opens an empty one.

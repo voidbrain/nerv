@@ -425,6 +425,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       host,
       reply,
       body,
+      filesReady: () => !options.native && !!options.files && ownSignIn() !== undefined && terminalsOn(),
       root,
       admin,
       bearer,

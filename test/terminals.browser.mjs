@@ -13,13 +13,14 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
 import { Terminals } from '../src/terminals.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, pickByTyping } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: {
     noGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
-    readOnly: 'relay · read-only',
+    home: 'Home folder',
+    readOnly: 'relay · main checkout · read-only',
     missing: 'not installed: brew install opencode',
     worktree: 'only in a worktree',
     pressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
@@ -39,7 +40,8 @@ const WORDS = {
   },
   it: {
     noGuard: 'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
-    readOnly: 'relay · sola lettura',
+    home: 'Cartella personale',
+    readOnly: 'relay · checkout principale · sola lettura',
     missing: 'non installato: brew install opencode',
     worktree: 'solo in un worktree',
     pressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
@@ -144,7 +146,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     server.on('upgrade', (_req, socket) => connections.push(socket));
     const words = WORDS[language];
     try {
-      await browser(async ({ page, evaluate, until, errors }) => {
+      await browser(async (on) => {
+        const { page, evaluate, until, errors } = on;
         const signIn = async () => {
           const login = await (
             await fetch(origin + '/api/session/codes', {
@@ -192,15 +195,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await signIn();
         await until(`!!document.querySelector('[data-testid="tm-open"]')`, 30000);
-        const options = `[...document.querySelectorAll('[data-testid="tm-folder"] option')]`;
+        const folder = `document.querySelector('[data-testid="tm-folder"] input')`;
+        await until(`${folder}?.value === ${JSON.stringify(words.home)}`, 10000);
+        await evaluate(`${folder}.focus()`);
+        const options = `[...document.querySelectorAll('[data-testid="tm-folder"] [role="option"]')]`;
         await until(`${options}.some((o) => o.textContent.trim() === ${JSON.stringify(words.readOnly)})`, 10000);
-        assert.notEqual(
-          await evaluate(
-            `document.querySelector('[data-testid="tm-folder"] select').selectedOptions[0].textContent.trim()`,
-          ),
-          words.readOnly,
-          'a protected folder is never the default',
-        );
+        assert.equal(await evaluate(`${folder}.value`), words.home, 'a protected folder is never the default');
+        await evaluate(`${folder}.blur()`);
         await press('tm-open');
         await until(`${screen}.includes('ready>')`, 30000);
         await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
@@ -311,12 +312,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // A second one: both side by side, and the new window is the marked one that gets the typing.
         const windows = `[...document.querySelectorAll('.bx-wl-window')]`;
-        const pick = (folder) =>
-          evaluate(`(() => {
-            const e = document.querySelector('[data-testid="tm-folder"] select');
-            e.value = ${JSON.stringify(folder)};
-            e.dispatchEvent(new Event('change', { bubbles: true }));
-          })()`);
         const titles = () => evaluate(`${windows}.map((w) => w.getAttribute('aria-label'))`);
         /** Each window's place as shares of the area, rounded. */
         const places = () =>
@@ -329,7 +324,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(firstPlace[0], 0);
         assert.equal(firstPlace[2], 100);
         assert.ok(firstPlace[1] > 0 && firstPlace[1] + firstPlace[3] === 100, 'first window opens below the controls');
-        await pick('relay/fix-1');
+        await pickByTyping(on, 'tm-folder', 'fix-1', 'relay · fix-1');
         await press('tm-open');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         assert.deepEqual(await titles(), words.titles);
@@ -541,7 +536,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           mobile: true,
         });
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 2`, 10000);
-        await pick('home');
+        await pickByTyping(on, 'tm-folder', words.home, words.home);
         const shown = `document.querySelector('[data-testid="tm-open"]').checkVisibility()`;
         assert.equal(await evaluate(shown), false, 'the launch buttons stand behind the plus');
         await press('tm-plus');
@@ -579,12 +574,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const agent = (id) => `document.querySelector('nerv-terminals-panel [data-agent="${id}"] button')`;
         const why = (id) =>
           `(document.querySelector('nerv-terminals-panel [data-why="${id}"]')?.textContent ?? '').trim()`;
+        // The windows are drawn anew for the wide page: none takes the focus from a field above that is in use.
+        await until(`!!document.querySelector('[data-testid="tm-folder"] input:not(:disabled)')`, 5000);
+        await evaluate(`(() => {
+          window.__took = [];
+          document.addEventListener('focusin', (e) => e.target.closest('[data-testid="tm-screen"]') && window.__took.push(e.target.tagName));
+          document.querySelector('[data-testid="tm-folder"] input').focus();
+        })()`);
         await until(`${agent('opencode')}.checkVisibility()`, 5000);
         assert.equal(await evaluate(`${agent('opencode')}.disabled`), true);
         assert.equal(await evaluate(why('opencode')), words.missing);
         assert.equal(await evaluate(`${agent('codex')}.disabled`), true);
         assert.equal(await evaluate(why('codex')), words.worktree);
-        await pick('relay/fix-1');
+        await until(
+          `[...document.querySelectorAll('[data-testid="tm-screen"]')].filter((x) => x.checkVisibility() && x.textContent.includes('ready>')).length === ${windows}.length`,
+          30000,
+        );
+        await new Promise((done) => setTimeout(done, 500));
+        assert.deepEqual(await evaluate('window.__took'), [], 'no terminal takes the focus from the folder picker');
+        await pickByTyping(on, 'tm-folder', 'fix-1', 'relay · fix-1');
         await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
         const line = 'codex --no-daemon --sandbox danger-full-access';
         const commands = () => asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));

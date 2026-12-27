@@ -4,14 +4,15 @@
   "parent": "B-598",
   "title": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
   "goal": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test asks in chat for a coding job with an invented token in its task: the events misato.request, misato.step and misato.reply do not hold it, and a request that resumes after the owner's decision still goes on correctly.",
     "2026-12-27, evidence: test/action-secrets.test.ts (the coding job asked in chat, approved and resumed: no table holds the token, the job runs with its real task) and test/chat-secrets.test.ts (question and answer, restart, a later request, cut texts, corrected arguments, memory let go at the end; no file of the home holds the token).",
     "2026-12-27, reopened by the review: two paths still kept the original text (the bare answer to a question that asks for a secret, and a settled row of the remote outbox).",
     "2026-12-27, evidence after the review: test/chat-secrets.test.ts (a bare password sent again after a restart, the whole answer to a question that asks for a secret in Italian and English, its value in later events, arguments and cards, typed forms and ordinary text) and test/worker-outbox.test.ts (a remote request has its arguments only while it can be sent; none in a table or in the file once settled, cancelled or stood down).",
     "2026-12-27, set back to ready: the second look of the review asked for three more repairs",
-    "2026-12-27, evidence after the second look: test/chat-secrets.test.ts (the repository stays on the card and the approval works after a restart; which questions ask for a secret, in English and Italian; target fields; a long text), test/worker-outbox.test.ts and test/coordinator-relocation.test.ts (both cancels leave no arguments), test/session-pause.test.ts (the pause note)."
+    "2026-12-27, evidence after the second look: test/chat-secrets.test.ts (the repository stays on the card and the approval works after a restart; which questions ask for a secret, in English and Italian; target fields; a long text), test/worker-outbox.test.ts and test/coordinator-relocation.test.ts (both cancels leave no arguments), test/session-pause.test.ts (the pause note).",
+    "2026-12-27, verified by a reader who did not build it, on the fifth group at c23846b07, closed. Events are written in one place (Ledger.event) and hidden there; test/action-secrets.test.ts finds the invented token in none of misato.request, misato.step and misato.reply, and the approved job runs with its real task. Broken on purpose, so that events are not hidden, 12 tests of action-secrets and chat-secrets fail. Runs of the reader's own through the real Runtime: a request with the token, then approved, rejected or cut by a restart, and a model that answers with nonsense holding it: no file of the home has the token. Not part of this step: rows written before it (the owner's question in docs/work/records/B-598.md), and a few more ways to write a password in words, which the reader gave to the coordinator"
   ],
   "dependsOn": [
     "B-598-T01"
@@ -70,6 +71,10 @@
     {
       "pr": 2885,
       "note": "joined"
+    },
+    {
+      "pr": 2891,
+      "note": "verified"
     }
   ],
   "areas": [

@@ -318,6 +318,8 @@ export class Terminals {
   private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
     folders: () => TerminalFolder[];
+    /** F-174-T92: the worktrees whose work is over, which stand last in the page's lists. */
+    finished?: () => ReadonlySet<string>;
     record: {
       open(x: TerminalOpening): Promise<string>;
       close(x: TerminalEnd): Promise<void>;
@@ -347,6 +349,8 @@ export class Terminals {
     sshHosts?: () => readonly SshHost[];
     /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
     find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
+    /** F-174-T89: one line on the coding job whose folder this is, shown above the shell's first output. */
+    about?: (folder: string) => Promise<string | undefined>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -418,6 +422,8 @@ export class Terminals {
   /** Waits for the terminals that just ended, so what they moved is in it. */
   async list(): Promise<TerminalList> {
     await Promise.all(this.closing);
+    const folders = this.deps.folders();
+    const done = this.deps.finished?.();
     return {
       off: this.off(),
       terminals: [...this.entries.values()]
@@ -453,11 +459,12 @@ export class Terminals {
             ...(otherProtocol && { otherProtocol }),
           }),
         ),
-      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
+      folders: folders.map(({ id, label, readOnly, repo }) => ({
         id,
         label,
         ...(readOnly && { readOnly }),
         ...(repo && { worktree: true }),
+        ...(done?.has(id) && { done: true }),
       })),
       agents: TERMINAL_AGENTS.map((a) => ({
         id: a.id,
@@ -608,6 +615,10 @@ export class Terminals {
           shell: new PasteMode(),
         };
       }
+      // Part of what is shown, never sent to the shell; without an answer the terminal opens as ever.
+      const about =
+        agent || saved || 'within' in place ? undefined : await this.deps.about?.(place.id).catch(() => undefined);
+      if (about) this.appendKept(entry, Buffer.from(`${about}\r\n`));
       entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
     } catch (e) {
       this.entries.delete(id);
