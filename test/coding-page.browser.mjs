@@ -18,11 +18,13 @@ const WORDS = {
   en: {
     nav: 'Coding',
     none: 'No coding job is running.',
+    summary: '2 jobs running · 1 waiting · 1 failed in the last day',
     line: ['NERV F-164-T53 · claude · running', 'Harness F-119-T12 · claude · running'],
   },
   it: {
     nav: 'Coding',
     none: 'Nessun lavoro di codice in corso.',
+    summary: '2 lavori in corso · 1 in attesa · 1 non riuscito nell’ultimo giorno',
     line: ['NERV F-164-T53 · claude · in corso', 'Harness F-119-T12 · claude · in corso'],
   },
 };
@@ -162,6 +164,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(
             await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
             'no sideways scroll at 390 px on the Dashboard',
+          );
+          // F-216-T05: over the lines, how many run, wait for their limit and failed in the last day, one link.
+          const summary = `document.querySelector('[data-testid="cj-summary"]')`;
+          const recent = new Date(Date.now() - 3_600_000).toISOString();
+          jobs = [
+            ...jobs,
+            { ...job('nerv', 'F-164-T60', recent, 'failed'), ended: recent },
+            { ...job('nerv', 'F-164-T61', '2026-12-05T09:00:00.000Z', 'failed'), ended: '2026-12-05T10:00:00.000Z' },
+            {
+              ...job('nerv', 'F-164-T62', recent, 'failed'),
+              ended: recent,
+              goesOn: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+          ];
+          await signIn(page, '/full');
+          await until(
+            `${summary}?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(WORDS[language].summary)}`,
+            30000,
+          );
+          assert.equal(await evaluate(`${summary}.getAttribute('href')`), '/coding');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('nerv-running-agents[lines]')), NO_FINDINGS, 'axe on the summary');
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            'no sideways scroll at 390 px with the summary',
           );
           const empty = `document.querySelector('nerv-running-agents[lines] .empty')?.textContent ?? ''`;
           jobs = [];

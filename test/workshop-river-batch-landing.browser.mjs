@@ -123,9 +123,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Waiting, never Finished, while a PR waits; the steps line apart from the landing line, with the train.
           assert.equal(await text(`${b2}.querySelector('bx-badge')`), w.waiting);
+          // On a line of its own, above the landing line (🧱 Bricks:F-033-T70).
+          assert.equal(await text(`${b2}.querySelector('.bx-bb-note-lead')`), w.finished);
           const note = await text(`${b2}.querySelector('.bx-bb-note')`);
-          assert.ok(note.startsWith(w.finished + ' · '), note);
+          assert.ok(note.startsWith(w.line), note);
           assert.ok(note.endsWith(w.train), note);
+          assert.ok(
+            await evaluate(
+              `${b2}.querySelector('.bx-bb-note-lead').getBoundingClientRect().bottom <= ${b2}.querySelector('.bx-bb-note').getBoundingClientRect().top + 1`,
+            ),
+            'the steps line stands above the landing line',
+          );
           // F-238-T03: a done step's tick names its PR and the PR's state, on hover and to a screen reader; a skipped
           // step has no PR to name. The batch before says its PR merged.
           const ticks = await evaluate(

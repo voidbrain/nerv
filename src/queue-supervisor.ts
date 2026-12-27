@@ -1489,6 +1489,17 @@ export class QueueSupervisor {
     const { st } = ctx;
     const open = b.steps.some((s) => s.state === 'open');
     if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
+    // B-602-T03: a queue on opencode-local runs on its own cards, but its end and its job limit hold as any queue's: once
+    // they do, no job starts and no card is made, until the owner saves it again.
+    const terms = this.queueTerms(queue, ctx.settings, ctx.now);
+    if (terms.runner === 'opencode-local' && !st.job) {
+      if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+      if (this.jobsLeft(queue, ctx.now) === 0) {
+        st.causes = ['approval-limit'];
+        st.agent = terms.runner;
+        return void (st.wait = this.words.jobsUsed);
+      }
+    }
     const propose = () => {
       if (!open) return void (st.wait = this.words.done(b.batch));
       const busy = this.askLater.get(queue);

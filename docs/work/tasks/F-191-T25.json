@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-191-T25",
+  "parent": "F-191",
+  "title": "Automatic landing takes a push only from a named list of approval sources",
+  "goal": "A new way to approve does not land code by itself until it is put on the list",
+  "status": "planned",
+  "acceptance": [
+    "Read in #2758 at e0a77c5c2: approvedPushes (src/auto-land.ts) takes every approval of coding.push_pr with decision approve and never reads the approval's source. Sources in the code today: dashboard, telegram, cli, api (the admin token), peer:<base>, owner-press, owner-words and grant:<id>",
+    "A failing test first: only the sources on one list in the code count, grant:<id> as now only while its queue's grant holds; an unknown or empty source needs Land. The same list is used again just before the lander starts",
+    "A review in a fresh context says, for each source, whether a program without the owner could write it (api and cli above all) and leaves out those that could. B-472-T01 is the same question for verdicts",
+    "2026-12-27, built, the half the records decide: only dashboard, telegram and grant:<id> count, at the first look and just before the lander starts (docs/design/F-191-T02.md: he decides cards on the dashboard and in Telegram). api, cli, peer, panel and any new source need Land. Left: a review in a fresh context, and the owner's answer: should an approval he gives in the terminal (nerv approve) or on a desk panel also let a PR land by itself? Recommended: no"
+  ],
+  "dependsOn": [
+    "F-191-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Reviewed 2026-12-27: the list is built; left is the owner's answer and the review. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2829,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

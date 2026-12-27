@@ -31,16 +31,8 @@ const UNSCHEDULED = {
   },
 };
 
-const PLANNED = {
-  en: [
-    'Planned: 1 queue (set here, not read from running agents)',
-    'Planned: 2 queues (set here, not read from running agents)',
-  ],
-  it: [
-    'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
-    'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
-  ],
-};
+// F-185-T21 (deliberate change): the queues follow the setting now, so the line counts them and says no plan.
+const PLANNED = { en: ['1 queue', '2 queues'], it: ['1 coda', '2 code'] };
 
 const BUDGET = {
   en: 'Q-01 batch: up to 6 agent hours, the default until a batch report records its hours done',
@@ -225,7 +217,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
         const summary = `document.querySelector('[data-testid="tl-summary"]').innerText`;
-        // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+        // F-170-T22, F-185-T21: the queue count in words; this service has no queue health to count the running ones.
         const planned = `document.querySelector('[data-testid="tl-planned"]').textContent.trim()`;
         assert.equal(await evaluate(planned), PLANNED[language][0]);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);

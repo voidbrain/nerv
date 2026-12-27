@@ -13,28 +13,174 @@ input[type=datetime-local]{min-width:0;max-width:100%;-webkit-appearance:none;ap
 /* B-187: checkboxes must not inherit text-field width:100% and UA left margin, which pushes one 4 px outside its card. */
 input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-color:var(--accent)}
 
+/*
+ * B-299-T02: Bricks' colours, each from the theme the page has now (src/dashboard-theme.ts), in this one place. No
+ * component sets a Bricks colour of its own (test/bricks-tokens.test.ts): what a copy missed fell back to Bricks' light
+ * look. Bricks works its parts' colours out again on an element with data-bx-host or a theme of its own, so the map is
+ * there too. A part that differs on purpose is below the map.
+ */
+:root,
+[data-bx-host],
+html [data-bx-theme][data-bx-mode] {
+  --bx-surface: var(--panel);
+  --bx-surface-raised: var(--panel2);
+  --bx-surface-sunken: var(--bg);
+  --bx-border: var(--border);
+  --bx-text: var(--text);
+  --bx-text-muted: var(--muted);
+  --bx-accent: var(--accent);
+  --bx-on-accent: var(--brand-fg);
+  --bx-focus: var(--accent);
+  --bx-ok: var(--ok);
+  --bx-warn: var(--warn);
+  --bx-danger: var(--danger);
+  --bx-info: var(--info);
+  --bx-on-status: var(--on-danger);
+  --bx-series-blue: var(--blue);
+  --bx-series-green: var(--green);
+  --bx-series-orange: var(--orange);
+  --bx-series-violet: var(--eva01);
+  /* The theme has no more hues than these: the other series are mixed from them, so Mono turns them grey too. */
+  --bx-series-neutral: var(--muted);
+  --bx-series-teal: color-mix(in oklab, var(--ok), var(--blue));
+  --bx-series-pink: color-mix(in oklab, var(--danger), var(--eva01));
+  --bx-series-yellow: color-mix(in oklab, var(--warn), var(--green));
+  --bx-series-lime: color-mix(in oklab, var(--ok), var(--green));
+
+  /* Parts whose colour is not the one Bricks works out from those above. */
+  --bx-card-bg: var(--panel);
+  --bx-control-bg: var(--bg);
+  --bx-dialog-bg: var(--panel);
+  --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
+  --bx-form-field-label: var(--muted);
+  --bx-listbox-bg: var(--panel2);
+  --bx-sortable-item-bg: var(--panel);
+  --bx-stat-bg: var(--panel2);
+  --bx-terminal-blue: var(--accent);
+  --bx-terminal-cyan: var(--muted);
+  --bx-code-bg: var(--panel2);
+  /* The strongest tints on which every code colour stays readable (4.5:1) in each theme, mode and accent. */
+  --bx-code-keyword: color-mix(in srgb, var(--accent) 60%, var(--text));
+  --bx-code-string: color-mix(in srgb, var(--ok) 60%, var(--text));
+  --bx-code-type: color-mix(in srgb, var(--blue) 60%, var(--text));
+  --bx-code-number: color-mix(in srgb, var(--warn) 60%, var(--text));
+  --bx-code-comment: color-mix(in srgb, var(--muted) 60%, var(--text));
+  --bx-code-added: color-mix(in srgb, var(--ok) 15%, transparent);
+  --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+/* On purpose not as the map says. On the header line, whose background is the theme's: its text; a tip and the agents panel stand over the page. */
+.ws-display,
+nerv-home .display {
+  --bx-control-bg: transparent;
+  --bx-control-fg: var(--hdr-fg);
+  --bx-control-border: currentColor;
+}
+nerv-pause-all,
+nerv-running-agents .agents {
+  --bx-text: var(--bar-fg, var(--text));
+  --bx-text-muted: var(--bar-fg, var(--text));
+}
+nerv-pause-all .bx-icon-button-tip,
+nerv-agents-panel {
+  --bx-text: var(--text);
+  --bx-text-muted: var(--muted);
+}
+/* Surfaces: raised or sunken against what the part stands on. */
+:is(nerv-update-banner, nerv-base-offer, nerv-service-waiting, nerv-apps-page),
+nerv-health-panel bx-dialog {
+  --bx-surface-raised: var(--panel);
+}
+nerv-workshop-chat[data-bx-host] {
+  --bx-surface-raised: var(--panel);
+  --bx-surface-sunken: var(--panel2);
+  --bx-danger: var(--warn);
+}
+nerv-compare-view,
+nerv-terminals-panel {
+  --bx-surface-sunken: var(--panel);
+}
+nerv-jobs-list,
+nerv-comms-panel {
+  --bx-card-bg: var(--panel2);
+}
+nerv-job-page bx-stat {
+  --bx-stat-bg: var(--panel);
+}
+nerv-work-graph .wg-sheet {
+  --bx-dialog-bg: var(--panel2);
+}
+/* No box of their own: a list in a panel, a log in a panel, the Workshop's quiet filters. */
+nerv-away-panel {
+  --bx-list-row-bg: transparent;
+  --bx-list-row-border: transparent;
+}
+:is(nerv-comms-panel, nerv-home-chat) bx-message-log {
+  --bx-log-bg: transparent;
+  --bx-log-border: transparent;
+}
+/* A step tile of the Workshop's treemap has the colour of its switch, as the boxes above it. */
+.wg-tile {
+  --bx-sc-fill: color-mix(in srgb, var(--wg-tm-colour) 38%, var(--panel));
+}
+.wg-filters bx-combobox {
+  --bx-control-border: transparent;
+}
+@media (max-width: 899px) {
+  .rv-tools {
+    --bx-toolbar-separator: transparent;
+  }
+}
+/* How loud a fold's heading is. */
+:is(nerv-areas-panel, nerv-queues-panel, nerv-runway-panel, nerv-agenda-card .paste, nerv-timeline .tl-info) {
+  --bx-disclosure-fg: var(--muted);
+}
+:is(nerv-bases-panel, nerv-lilith-panel, nerv-tools-panel) {
+  --bx-disclosure-fg: var(--accent);
+}
+nerv-summary-panel .sm-sec {
+  --bx-disclosure-fg: var(--title);
+}
+.wg-problems {
+  --bx-disclosure-fg: var(--warn);
+}
+/* What a colour says there. */
+nerv-home {
+  --bx-card-title: var(--title);
+}
+:is(nerv-bases-panel, nerv-pilots-panel, nerv-job-panel) {
+  --bx-info: var(--accent);
+}
+bx-draft-bar {
+  --bx-danger: var(--warn);
+}
+.glance-tile[data-tone='alert'] bx-stat {
+  --bx-stat-border: var(--danger);
+}
+.glance-tile[data-tone='attn'] bx-stat {
+  --bx-stat-border: var(--warn);
+}
+/* A stage of the sortie not reached yet has a plain border. */
+nerv-sortie-flow {
+  --bx-accent: var(--border);
+  --bx-on-accent: var(--text);
+}
+nerv-update-banner bx-spinner {
+  --bx-text-muted: var(--text);
+}
+
 /* On the phone the Workshop task panel (Bricks' side sheet, full width below 480 px) is full screen: the page under it is out of sight and out of reach until it closes, but for the chat with Misato, which can be asked about that task. */
 @media (max-width:479.98px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open :is(.wg-sheet dialog,nerv-workshop-chat){visibility:visible}html.wg-sheet-open .wg-sheet .wg-panel{padding-block-end:72px}}
 /* Owner 2026-12-16 ("room"): above 480 px the page sits beside the open sheet, never under it, as wide as the sheet is (work-graph.ts measures it). */
 @media (min-width:480px){html.wg-sheet-open nerv-dashboard{margin-inline-end:var(--wg-sheet-room,0px)}}
 /* F-166-T15: a date never breaks across lines (its screen-reader text sits beside it, src/dates.ts). */
 time{white-space:nowrap}
-/* F-130-T20: Bricks' sortable list reads the Bricks tokens: map them to the workspace's, where the list sits. */
-bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortable-item-bg:var(--panel);--bx-sortable-border:var(--border);--bx-sortable-active:var(--accent);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
-/* B-299-T01: Bricks declares its tab tokens on :root, so they keep its light base and blue accent whatever the panel maps; declared again on the tabs, they read the panel's --bx-… map (Pilots, Skills, Bases). */
-bx-tabs{--bx-tabs-tab-bg:var(--bx-surface-raised);--bx-tabs-tab-fg:var(--bx-text);--bx-tabs-tab-border:var(--bx-border);--bx-tabs-active-bg:var(--bx-accent);--bx-tabs-active-fg:var(--bx-on-accent);--bx-tabs-active-border:var(--bx-accent)}
-/* F-130-T23: Bricks' draft bar reads the Bricks tokens: map them to the workspace's, where the bar sits. */
-bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
 /* F-194-T01: under Mono (Bricks' mono) emoji take their text glyph where the platform has one, and pictures render in greys. */
 html[data-accent='mono']{font-variant-emoji:text}html[data-accent='mono'] :is(img,picture,video,canvas){filter:grayscale(1)}
-/* F-196-T03: the loading skeleton and the refresh spinner on the workspace tokens. */
-bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent)}
-/* B-588: the lines above every page (app.ts): Bricks' alert, button and spinner on the page's tokens, on the page's edge. */
-nerv-update-banner,nerv-base-offer,nerv-service-waiting{display:block;--bx-alert-fg:var(--text);--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel);--bx-info:var(--info);--bx-ok:var(--ok);--bx-warn:var(--warn);--bx-danger:var(--danger)}
+/* B-588: the lines above every page (app.ts), on the page's edge. */
+nerv-update-banner,nerv-base-offer,nerv-service-waiting{display:block}
 :is(nerv-update-banner,nerv-base-offer,nerv-service-waiting)>bx-alert{margin:var(--bx-space-4) var(--bx-space-4) 0}
 :is(nerv-update-banner,nerv-base-offer,nerv-service-waiting) p{color:var(--text)}
-/* F-207-T01: bx-copy-block (the text to paste) in the workspace's colours. */
-bx-copy-block{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-sunken:var(--bg)}
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
 bx-surface label{margin:0;font-size:inherit;color:inherit}
 

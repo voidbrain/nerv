@@ -158,11 +158,9 @@ interface Tick {
       flex-direction: column;
       gap: 10px;
     }
-    /* The log takes the height left, 8rem at least, and scrolls; the card grows with all the rest. Bricks declares these on :root, so they are set where it is used. */
+    /* The log takes the height left, 8rem at least, and scrolls; the card grows with all the rest. */
     bx-message-log {
       --bx-log-padding: 0;
-      --bx-log-border: transparent;
-      --bx-log-bg: transparent;
       --bx-log-max-height: none;
       flex: 1 1 0;
       min-height: 8rem;

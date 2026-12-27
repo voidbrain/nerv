@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T81",
+  "parent": "F-174",
+  "title": "Database window: a PostgreSQL or MySQL database through a saved SSH host",
+  "goal": "Database window: a PostgreSQL or MySQL database through a saved SSH host",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: a local port forward (ssh -N -L 127.0.0.1:<free port>:<db host>:<port> <alias>) through a saved host of F-174-T24, run by the terminal host for the life of the panel, then an ordinary local connection",
+    "The forward listens on 127.0.0.1 only, uses the owner's ssh setup without a password question or a change of known_hosts, and ends with the window, on an error and when the terminal host stops: no ssh process is left",
+    "A failing test first, with a stand-in ssh program: no real host and no key of the owner"
+  ],
+  "dependsOn": [
+    "F-174-T18",
+    "F-174-T24",
+    "F-174-T80"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

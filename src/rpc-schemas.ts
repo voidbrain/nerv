@@ -1283,6 +1283,20 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'database.used': {
+    type: 'object',
+    required: ['kind', 'label', 'device', 'ms', 'rows', 'ok'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      kind: { type: 'string', enum: ['db.connect', 'db.query'] },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      ms: { type: 'integer', minimum: 0 },
+      rows: { type: 'integer', minimum: 0 },
+      ok: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
   'terminal.unknown': {
     type: 'object',
@@ -1321,6 +1335,12 @@ export const methodSchemas = {
     properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
+  'terminal.forgetUnpaired': {
+    type: 'object',
+    required: ['paired'],
+    properties: { paired: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 } } },
+    additionalProperties: false,
+  },
   'terminal.saveLayout': {
     type: 'object',
     required: ['device', 'windows'],
@@ -1328,7 +1348,7 @@ export const methodSchemas = {
       device: { type: 'string', minLength: 1, maxLength: 100 },
       windows: {
         type: 'array',
-        maxItems: 16,
+        maxItems: 48,
         items: {
           type: 'object',
           required: ['id', 'folder', 'x', 'y', 'width', 'height'],
@@ -1336,6 +1356,10 @@ export const methodSchemas = {
             id: { type: 'string', minLength: 36, maxLength: 36 },
             folder: { type: 'string', minLength: 1, maxLength: 200 },
             agent: { type: 'string', minLength: 1, maxLength: 20 },
+            host: { type: 'string', minLength: 1, maxLength: 100 },
+            show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
+            path: { type: 'string', minLength: 1, maxLength: 4096 },
+            state: { type: 'string', enum: ['minimized', 'maximized'] },
             x: { type: 'number', minimum: 0, maximum: 1 },
             y: { type: 'number', minimum: 0, maximum: 1 },
             width: { type: 'number', minimum: 0, maximum: 1 },

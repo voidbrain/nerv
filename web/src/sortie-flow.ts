@@ -116,23 +116,6 @@ const MAP_WIDTH = 928;
       display: block;
       min-width: 0;
     }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--border); /* a stage not reached has a plain border */
-      --bx-on-accent: var(--text);
-      --bx-focus-ring: var(--accent);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-info: var(--info);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-    }
     .meta {
       font-size: 13px;
       color: var(--muted);

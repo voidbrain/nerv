@@ -1,9 +1,10 @@
 import type { KeyObject } from 'node:crypto';
+import { baseAccent } from './dashboard-theme.ts';
 import { join } from 'node:path';
 import { announceRefusal, BASE_DASHBOARDS_FILE, BaseDashboards } from './base-dashboards.ts';
 import { buildInfo } from './build.ts';
 import { channelIsFresh, sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
-import { readConfig } from './config.ts';
+import { readConfig, type Base } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { baseKey, type BaseEntry } from './kaji.ts';
 import { ONLINE_MS, sanitizeDashboard, type BaseHealth, type HeardHealth, type RegistryPort } from './kaji-link.ts';
@@ -65,7 +66,7 @@ export class RuntimeBases {
   private tailnetNames?: () => Promise<TailnetNames | undefined>;
   private enrolledRead?: { at: number; done: Promise<boolean> };
   private enrolled?: BaseEntry[];
-  private configuredId?: string;
+  private configured?: Base;
 
   constructor(host: RuntimeBasesHost) {
     this.host = host;
@@ -224,20 +225,20 @@ export class RuntimeBases {
     void this.readEnrolled();
     const selfKey = this.host.getSelfKey();
     return {
-      self: this.enrolled?.find((b) => b.publicKey === selfKey)?.baseId ?? this.configuredBase(),
+      self: this.enrolled?.find((b) => b.publicKey === selfKey)?.baseId ?? this.configuredBase()?.id,
       origins: this.dashboardsHeard.origins(),
     };
   }
 
-  /** The base id config.json gives, for when the registry has not answered; read once. */
-  private configuredBase(): string | undefined {
-    if (this.configuredId === undefined && this.host.home)
+  /** The base config.json gives: its id for when the registry has not answered, and its colour; read once. */
+  private configuredBase(): Base | undefined {
+    if (this.configured === undefined && this.host.home)
       try {
-        this.configuredId = readConfig(this.host.home).base.id;
+        this.configured = readConfig(this.host.home).base;
       } catch {
         /* an unreadable config is doctor's to report */
       }
-    return this.configuredId;
+    return this.configured;
   }
 
   notePeerHealth(baseId: string, health: HeardHealth): void {
@@ -254,7 +255,13 @@ export class RuntimeBases {
     const reasons = [
       ...new Set([...(h.processes.brainAlive === false ? ['brain process not alive'] : []), ...h.degraded]),
     ].slice(0, 3);
-    return { state: reasons.length ? 'degraded' : 'online', reasons, version: buildInfo().version };
+    const accent = this.configuredBase()?.accent;
+    return {
+      state: reasons.length ? 'degraded' : 'online',
+      reasons,
+      version: buildInfo().version,
+      ...(accent ? { accent } : {}),
+    };
   }
 
   async bases() {
@@ -310,6 +317,8 @@ export class RuntimeBases {
         ...b,
         ...(version ? { version } : {}),
         ...(dashboard ? { dashboard } : {}),
+        // F-163-T07: its dashboards' default colour, as its config says it (a peer's: as heard last), else by its id.
+        accent: baseAccent(b.baseId, self ? this.configuredBase()?.accent : heard?.accent),
         channel,
         channelFresh,
         reachable,

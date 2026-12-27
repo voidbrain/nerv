@@ -94,6 +94,8 @@ const SCHEMA =
   // F-268-T08: until when a queue goes on past 90% of a subscription's window (the owner's press).
   'CREATE TABLE IF NOT EXISTS queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, ' +
   'PRIMARY KEY(queue, provider));' +
+  // B-602-T03: where a queue on opencode-local's run began: the last job row (rowid) at its Save.
+  'CREATE TABLE IF NOT EXISTS queue_runs(queue INTEGER PRIMARY KEY, after INTEGER NOT NULL);' +
   // B-512-T02: how a Codex job started by hand (no queue row) ended, for the header's limit reading.
   'CREATE TABLE IF NOT EXISTS hand_codex_ends(job_id TEXT PRIMARY KEY, state TEXT NOT NULL, ended TEXT NOT NULL, ' +
   'cause TEXT, reset_at TEXT);' +
@@ -334,6 +336,33 @@ export class QueueGrants {
     if (s && (usedUp || this.standingLive(s, now)))
       return s.steps === null ? null : { left: Math.max(0, s.steps - started.length), started };
     return steps === null ? null : { left: steps, started: [] };
+  }
+
+  /**
+   * B-602-T03: the owner's Save of a queue on opencode-local starts its run: the jobs before it count for none of it.
+   * `goesOn`: a run already marked keeps its start.
+   */
+  startRun(queue: number, goesOn: boolean): void {
+    this.db
+      .prepare(
+        'INSERT INTO queue_runs(queue, after) VALUES(?, (SELECT COALESCE(MAX(rowid), 0) FROM queue_jobs)) ON CONFLICT(queue) ' +
+          (goesOn ? 'DO NOTHING' : 'DO UPDATE SET after = excluded.after'),
+      )
+      .run(queue);
+  }
+
+  /**
+   * B-602-T03: the jobs a queue on opencode-local limited to `steps` may still start: the steps it started since its
+   * Save (a retry counts once); `steps` when no Save marked its run, null with no limit.
+   */
+  runJobsLeft(queue: number, steps: number | null): number | null {
+    if (steps === null) return null;
+    const used = this.db
+      .prepare(
+        'SELECT COUNT(DISTINCT step) AS n FROM queue_jobs WHERE queue = ? AND rowid > COALESCE((SELECT after FROM queue_runs WHERE queue = ?), 9223372036854775807)',
+      )
+      .get(queue, queue) as { n: number };
+    return Math.max(0, steps - used.n);
   }
 
   /** F-185-T34: the queue grant is approved on this base and its end time not reached. */

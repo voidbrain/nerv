@@ -322,9 +322,6 @@ import { PositionsDraft } from './positions-draft.ts';
       white-space: nowrap;
     }
     bx-dialog {
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
       --bx-dialog-width: min(32rem, calc(100vw - 32px));
     }
     .meta {

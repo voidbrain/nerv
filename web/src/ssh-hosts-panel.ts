@@ -129,26 +129,6 @@ const NOTE = {
       display: block;
       font-size: 0.85rem;
     }
-    /* The Bricks parts read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface-raised: var(--panel2);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
-      --bx-form-field-label: var(--muted);
-      --bx-form-field-error: var(--danger);
-    }
     .ok {
       color: var(--ok);
     }

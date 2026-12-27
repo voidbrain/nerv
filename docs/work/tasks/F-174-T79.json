@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-174-T79",
+  "parent": "F-174",
+  "title": "Database window: saved connections, with their passwords in the macOS Keychain only",
+  "goal": "Database window: saved connections, with their passwords in the macOS Keychain only",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: NERV keeps label, kind, host, port, database, user, path and host alias of a connection; the password lives in the Keychain only (the system security program, service nerv-db, account the label), is read when the connection opens and held in memory only",
+    "The password is never in NERV's database, a log, the ledger, an error, the page after it was typed, or the arguments of a process: how the security program takes it without an argument is tried first and written down",
+    "A pasted connection address is split: its password goes to the Keychain, the rest is saved; removing a connection removes its Keychain entry",
+    "A failing test first, with a stand-in security program and invented passwords: no test reads or writes the owner's Keychain"
+  ],
+  "dependsOn": [
+    "F-174-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

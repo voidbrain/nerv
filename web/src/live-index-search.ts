@@ -1,5 +1,13 @@
 import { Component, computed, DestroyRef, inject, input, model, output, signal } from '@angular/core';
-import { BxDialog, BxInput, BxSearchPopover, BxSelect, type SearchResultRef } from '@voidbrain/bricks/components';
+import {
+  BxDialog,
+  BxInput,
+  BxSearchPopover,
+  BxSelect,
+  BxStepCard,
+  type SearchResultRef,
+  type StepCardItem,
+} from '@voidbrain/bricks/components';
 import {
   isIdQuery,
   SEARCH_FIELDS,
@@ -18,6 +26,28 @@ import { underDialog } from './summary-panel.ts';
 
 /** Waits this long after the last key before asking the index. */
 const TYPE_PAUSE_MS = 300;
+
+/** How bx-step-card draws each state of a hit; the words say which it is. */
+const CARD_STATE = {
+  ready: 'available',
+  'to verify': 'available',
+  waiting: 'locked',
+  blocked: 'blocked',
+  done: 'done',
+} as const satisfies Record<NonNullable<SearchHit['state']>, StepCardItem['state']>;
+
+/** F-178-T17: a step the search found, as bx-step-card draws it in the popover and under the views. */
+function stepItem(h: SearchHit, repos: readonly RepoName[], t: ReturnType<Language['t']>): StepCardItem {
+  const r = repoMark(repos, h.ref.split(':')[0]!);
+  return {
+    id: h.ref,
+    title: h.title,
+    projectLabel: r.name,
+    ...(r.mark === r.name ? {} : { projectMark: r.mark }),
+    ...(h.state ? { state: CARD_STATE[h.state], stateWord: stepStateWord(h.state, stepStateWords(t)) } : {}),
+    ...(h.remainingHours === null ? {} : { meta: `${h.remainingHours} ${t.wgHours}` }),
+  };
+}
 
 /** F-169-T05: what a search found, for the card to filter its views with; null when the box is empty. */
 export interface SearchFound {
@@ -132,16 +162,6 @@ export interface SearchFound {
     :host {
       display: block;
       min-width: 0;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
@@ -352,6 +372,7 @@ export class LiveIndexSearch {
         id: h.ref,
         title: h.title,
         ...(r?.emoji ? { icon: r.emoji } : {}),
+        ...(h.kind === 'step' ? { item: stepItem(h, this.repos(), this.t()) } : {}),
         ...(h.snippet !== h.title ? { detail: h.snippet } : {}),
       };
     }),
@@ -433,14 +454,17 @@ export class LiveIndexSearch {
  */
 @Component({
   selector: 'nerv-live-index-search-outside',
-  imports: [BxDialog],
+  imports: [BxDialog, BxStepCard],
   template: `
     @if (hits().length) {
       <section class="outside" data-testid="li-search-outside" aria-labelledby="li-search-outside-h">
         <h3 id="li-search-outside-h">{{ t().liSearchOutside }}</h3>
         <ul>
           @for (h of hits(); track h.ref) {
-            <li data-testid="li-search-hit">
+            <li data-testid="li-search-hit" [class.step]="h.kind === 'step'">
+              @if (h.kind === 'step') {
+                <bx-step-card size="row" plain [item]="stepItem(h, repos(), t())" [mark]="idQuery() ? '' : query().trim()" />
+              } @else {
               @let r = repoMark(repos(), h.ref.split(':')[0]);
               <span class="head">
                 <span class="project">
@@ -461,6 +485,7 @@ export class LiveIndexSearch {
                   }
                 }
               </span>
+              }
               @if (h.snippet !== h.title) {
                 <span class="snippet">
                   @for (p of marks(h.snippet); track $index) {
@@ -481,13 +506,16 @@ export class LiveIndexSearch {
                 </button>
               }
               <span class="facts">
+                @if (h.kind === 'step') {
+                  <span>{{ kindWord(h) }}</span>
+                }
                 @if (h.area && h.kind !== 'area') {
                   <span>{{ areaTitle(h) }}</span>
                 }
-                @if (h.remainingHours != null) {
+                @if (h.remainingHours != null && h.kind !== 'step') {
                   <span>{{ h.remainingHours }} h</span>
                 }
-                @if (h.state) {
+                @if (h.state && h.kind !== 'step') {
                   <span class="state" [attr.data-state]="h.state">{{ stateWord(h.state) }}</span>
                 }
               </span>
@@ -544,10 +572,6 @@ export class LiveIndexSearch {
     /* An idea reads in a large dialog over the page, as a Summary result does; it scrolls inside. */
     bx-dialog {
       --bx-dialog-width: 1200px;
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-      --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
     }
     .doc-body {
       max-height: 70vh;
@@ -567,6 +591,12 @@ export class LiveIndexSearch {
       font-size: 0.85rem;
       overflow-wrap: anywhere;
       min-width: 0;
+    }
+    /* A step's own card draws its frame. */
+    li.step {
+      padding: 0;
+      border: 0;
+      background: none;
     }
     .head,
     .facts {
@@ -607,7 +637,8 @@ export class LiveIndexSearchOutside {
 
   protected readonly t = inject(Language).t;
   protected readonly repoMark = repoMark;
-  private readonly idQuery = computed(() => isIdQuery(this.query()));
+  protected readonly stepItem = stepItem;
+  protected readonly idQuery = computed(() => isIdQuery(this.query()));
   private readonly session = inject(Session);
   /** F-169-T11: the idea open in the dialog, its rendered file or why it is not there. */
   protected readonly idea = signal<{ ref: string; title: string; html: string; note: string } | null>(null);

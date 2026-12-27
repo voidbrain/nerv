@@ -20,6 +20,8 @@ interface Client {
   hashes?: Hashes;
   /** F-267-T03: the update's status this client was last told of. */
   updater: string;
+  /** F-185-T21: the queues' health this client was last told of. */
+  queues: string;
 }
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64');
 
@@ -31,10 +33,17 @@ export class DashboardFeed {
   private readonly revision: () => Promise<string> | string;
   private readonly pages?: DashboardPages;
   private readonly updater: () => unknown;
-  constructor(revision: () => Promise<string> | string, pages?: DashboardPages, updater: () => unknown = () => null) {
+  private readonly queues: () => unknown;
+  constructor(
+    revision: () => Promise<string> | string,
+    pages?: DashboardPages,
+    updater: () => unknown = () => null,
+    queues: () => unknown = () => null,
+  ) {
     this.revision = revision;
     this.pages = pages;
     this.updater = updater;
+    this.queues = queues;
   }
   connect(res: ServerResponse, authorized: () => boolean, since?: string): boolean {
     if (this.clients.size >= 8) return false;
@@ -43,7 +52,8 @@ export class DashboardFeed {
     res.setHeader('X-Accel-Buffering', 'no');
     res.setTimeout(0);
     res.write(': connected\n\n');
-    this.clients.set(res, { authorized, sent: 0, updater: 'null', ...(since === undefined ? {} : { since }) });
+    const queues = JSON.stringify(this.queues());
+    this.clients.set(res, { authorized, sent: 0, updater: 'null', queues, ...(since === undefined ? {} : { since }) });
     res.once('close', () => {
       this.clients.delete(res);
       if (!this.clients.size) {
@@ -66,12 +76,14 @@ export class DashboardFeed {
       }
     if (!this.clients.size) return;
     // F-267-T03: a file, not the database: told before NERV stops for the update, however slow the pages below are.
-    const updater = JSON.stringify(this.updater());
+    // F-185-T21: nor are the queues' states: they are the supervisor's last pass, in memory.
+    const told = { updater: JSON.stringify(this.updater()), queues: JSON.stringify(this.queues()) };
     for (const [res, c] of this.clients)
-      if (c.updater !== updater) {
-        c.updater = updater;
-        res.write('event: updater\ndata: {}\n\n');
-      }
+      for (const what of ['updater', 'queues'] as const)
+        if (c[what] !== told[what]) {
+          c[what] = told[what];
+          res.write(`event: ${what}\ndata: {}\n\n`);
+        }
     if (this.busy) return;
     this.busy = true;
     try {

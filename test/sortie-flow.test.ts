@@ -66,7 +66,7 @@ test('F-130-T07: with no sortie every route is drawn, and only the conditional o
 
 test('F-130-T07: an action that passed on its own lights the straight way, round the apartment and the consultant', () => {
   const f = flow(
-    { detail: [action('done', 'grant')], timings: [{ role: 'misato', durationMs: 900 }] },
+    { detail: [action('done', 'grant')], timings: [{ role: 'misato', label: 'Misato', durationMs: 900 }] },
     ['misato.request'],
     [
       'ballot',

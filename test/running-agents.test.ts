@@ -4,7 +4,7 @@
 // running job. Neutral invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { projectName, runningAgents } from '../src/running-agents.ts';
+import { jobCounts, projectName, runningAgents } from '../src/running-agents.ts';
 
 const job = (repoId: string, stepId: string | null, started: string, state = 'running') => ({
   jobId: repoId + started,
@@ -41,4 +41,30 @@ describe('F-170-T07 running agents', () => {
       ['NERV', 'Harness', 'Coordinator', 'FPVBuddy', 'Gauntlet', 'OpenBando'],
     );
   });
+});
+
+it('F-216-T05: counts the jobs that run, wait for their limit and failed in the last day', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const ended = (at: string, state = 'failed', over = {}) => ({
+    ...job('nerv', 'F-164-T53', at, state),
+    ended: at,
+    ...over,
+  });
+  assert.deepEqual(
+    jobCounts(
+      [
+        job('nerv', 'F-164-T53', '2026-12-06T10:00:00Z'),
+        // Its process has ended, and it goes on by itself: it waits, it has not failed.
+        ended('2026-12-06T11:00:00Z', 'failed', { goesOn: '2026-12-06T15:00:00Z' }),
+        ended('2026-12-06T11:30:00Z'),
+        ended('2026-12-05T11:30:00Z'),
+        // Its agent ended well and its tests did not pass.
+        ended('2026-12-06T09:00:00Z', 'completed', { result: 'failed' as const }),
+        ended('2026-12-06T09:30:00Z', 'completed'),
+        ended('2026-12-06T09:40:00Z', 'cancelled'),
+      ],
+      now,
+    ),
+    { running: 1, waiting: 1, failed: 2 },
+  );
 });

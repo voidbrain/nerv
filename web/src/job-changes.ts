@@ -104,7 +104,6 @@ import { Session } from './session.ts';
   `,
   styles: `
     :host {
-      --bx-focus: var(--accent);
       display: block;
       min-width: 0;
     }

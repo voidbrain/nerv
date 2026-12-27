@@ -1,8 +1,25 @@
 # A database panel on the Coding page (F-174-T17)
 
-Status: **proposed, the owner decides** (2026-12-19). Owner in chat, 2026-12-15, on the Coding page: "db connect,
+Status: **approved** (owner 2026-12-19, "ok" to every recommended answer: [F-174-T17](../design/F-174-T17.md)). Built:
+SQLite, read-only (F-174-T18, 2026-12-27; "As built" below). Owner in chat, 2026-12-15, on the Coding page: "db connect,
 query, view tables, visual (tables, lines)". "Visual" is the schema diagram: tables as boxes, foreign keys as lines.
-Query results are a table; no charts. Nothing here is built.
+Query results are a table; no charts.
+
+**As built** (F-174-T18: `src/database.ts`, `web/src/database-window.ts`): one Database window; two pickers name a place
+(NERV's own data, a repository or a worktree) and one of the SQLite files found there, and the window keeps them for each
+device, in the place of a saved list of connections. Tables, rows and queries as in sections 1 and 3, with 1,000 rows, 5 MB
+and 10 seconds for a query. Nothing writes, with no switch for it:
+
+- the file is opened read-only, and SQLite asks NERV about each step of a statement (its authorizer): only reading passes.
+  Tried 2026-12-27: with read-only alone `VACUUM INTO` wrote a new file and `ATTACH` opened another database;
+- a database in WAL mode that no program has open is opened with `immutable`: else SQLite leaves two files beside it;
+- a file reached through a link, or outside the place, does not open.
+
+A question runs in a process of its own, which is ended at the limit or when the window closes. The rows are shown as they
+are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
+`db.connect` and `db.query`, one sortie for each database and device. Not built: saved
+connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81), writes (F-174-T82)
+and the diagram (F-174-T19).
 
 ## 1. What the panel does
 

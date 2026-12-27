@@ -124,6 +124,21 @@ export class ShippedReader {
     }
   }
 
+  /**
+   * All files of a PR whose list GitHub cut, page by page; the cut list stays when they cannot be read whole in half the
+   * deadline, so that a slow PR never leaves the whole repository unread.
+   */
+  private async readFiles(repo: string, pr: MergedPr): Promise<void> {
+    if ((pr.changedFiles ?? 0) <= pr.files.length) return;
+    const pages = `repos/voidbrain/${repo}/pulls/${pr.number}/files?per_page=100`;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<string>((done) => (timer = setTimeout(() => done(''), this.deadlineMs / 2)));
+    const read = this.gh(['api', '--paginate', pages, '--jq', '.[].filename']).catch(() => '');
+    const said = await Promise.race([read, late]).finally(() => clearTimeout(timer));
+    const paths = said.split('\n').filter(Boolean);
+    if (paths.length >= pr.changedFiles!) pr.files = paths.map((path) => ({ path }));
+  }
+
   private readOne(state: State, repo: string): Promise<Read> {
     const key = `${state}:${repo}`;
     const kept = this.kept.get(key);
@@ -148,8 +163,9 @@ export class ShippedReader {
             String(state === 'open' ? limit + 1 : limit),
           ]),
         ) as MergedPr[];
-        const list = prs
-          .slice(0, limit)
+        const kept = prs.slice(0, limit);
+        if (state === 'open') await Promise.all(kept.map((pr) => this.readFiles(repo, pr)));
+        const list = kept
           .filter(
             (pr) =>
               this.docsToo ||
