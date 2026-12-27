@@ -16,9 +16,11 @@ export async function jobFailurePlaces(
   paths: readonly string[],
   options: PlacesOptions,
 ): Promise<ResolvedFailurePlaces | undefined> {
-  const loc = findCodingJob(repos, run?.worktreeJob ?? jobId);
+  const runRepo = run ? repos.find((r) => r.id === run.repoId) : undefined;
+  // A recorded run belongs to run.repoId: never link another project's worktree for the same job id.
+  const loc = findCodingJob(run ? (runRepo ? [runRepo] : []) : repos, run?.worktreeJob ?? jobId);
   if (loc) {
-    const repo = repos.find((r) => r.localPath === loc.repoPath);
+    const repo = runRepo ?? repos.find((r) => r.localPath === loc.repoPath);
     return resolveFailureLinks(
       {
         repoId: repo?.id ?? run?.repoId ?? '',
@@ -37,18 +39,16 @@ export async function jobFailurePlaces(
       paths,
     );
   }
-  if (!run) return undefined;
-  const repo = repos.find((r) => r.id === run.repoId);
-  if (!repo) return undefined;
+  if (!run || !runRepo) return undefined;
   return resolveFailureLinks(
     {
-      repoId: repo.id,
-      repoPath: repo.localPath,
+      repoId: runRepo.id,
+      repoPath: runRepo.localPath,
       worktreeJob: run.worktreeJob,
-      worktreePath: codingJobWorktree(repo.localPath, run.worktreeJob),
+      worktreePath: codingJobWorktree(runRepo.localPath, run.worktreeJob),
       worktreeExists: false,
       branch: `coding/${run.worktreeJob}`,
-      baseBranch: repo.defaultBranch,
+      baseBranch: runRepo.defaultBranch,
       ...(run.head ? { runHead: run.head } : {}),
       ...(run.pushed !== undefined ? { pushed: run.pushed } : {}),
       ...(run.prUrl ? { prUrl: run.prUrl } : {}),
