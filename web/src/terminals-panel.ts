@@ -48,7 +48,7 @@ import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
 import { GitWindow, NO_PROJECT } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
-import { FilesWindow, type FileAt } from './files-window.ts';
+import { FilesWindow, hostOf, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -257,12 +257,12 @@ const OLDER_EVERY_MS = 10_000;
                 </ng-template>
                 <ng-template #state>
                   <ng-container [ngTemplateOutlet]="badge" />
-                  @if (w.host) {
+                  @if (isThere(w)) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
                       ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
                     >
                   }
-                  @if (!w.host) {
+                  @if (!isThere(w)) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-here">{{ t().tmHere }}</bx-badge>
                   }
                   @if (!w.show && readOnly(w.folder)) {
@@ -730,8 +730,9 @@ export class TerminalsPanel {
     if (w.show === 'files') {
       const n = FILES_IDS.indexOf(w.id) + 1;
       const folder = this.folderOf(w);
-      const name = folder && (folder.path.split('/').at(-1) || this.place(folder.place));
-      return `${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}${name ? ` · ${name}` : ''}`;
+      const names = folder ? [folder.path.split('/').at(-1), hostOf(folder.place)].filter(Boolean) : [];
+      if (folder && !names.length) names.push(this.place(folder.place));
+      return [`${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}`, ...names].join(' · ');
     }
     if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
     if (w.show === 'git')
@@ -744,9 +745,13 @@ export class TerminalsPanel {
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
     return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}${w.within ? `/${w.within}` : ''}`;
   }
+  /** Whether a window shows another computer: its terminal, its folder or its file. */
+  protected isThere(w: SavedWindow): boolean {
+    return !!w.host || (!!w.show && hostOf(w.folder) !== undefined);
+  }
   /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
   private place(id: string): string {
-    return HOME_PLACES[id] ?? this.name(id.replace(/^project:/, ''));
+    return HOME_PLACES[id] ?? hostOf(id) ?? this.name(id.replace(/^project:/, ''));
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {

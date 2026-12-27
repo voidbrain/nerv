@@ -565,7 +565,7 @@ export function makeServer(
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const may = () => ownSignIn() !== undefined && terminalsOn();
-        await handleFilesRoute(options.files(), req, path, may, body, reply);
+        await handleFilesRoute(options.files(), req, path, may, body, reply, options.terminals?.remote);
       } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);

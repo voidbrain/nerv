@@ -12,9 +12,10 @@ import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { FilesRefused } from './files.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
+import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
-import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
@@ -342,8 +343,20 @@ export class Terminals {
     env?: NodeJS.ProcessEnv;
   };
 
+  /** F-174-T26: the folders and files of the saved hosts, behind the same guard and sign-in as a terminal there. */
+  readonly remote: RemoteFiles;
+
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
+    const env = deps.env ?? process.env;
+    this.remote = new RemoteFiles({
+      hosts: () => deps.sshHosts?.() ?? [],
+      guard: (command) => {
+        if (!deps.guard) throw new TerminalRefused(503, 'Terminals are off on this base.');
+        return deps.guard(command);
+      },
+      env: { ...terminalEnv(env), ...(env.SSH_AUTH_SOCK && { SSH_AUTH_SOCK: env.SSH_AUTH_SOCK }) },
+    });
   }
 
   private now(): number {
@@ -766,6 +779,12 @@ export class Terminals {
   async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
+    const there = readRemotePath(input);
+    if (there !== undefined) {
+      const quoted = quotePath(there, loginShell(terminalEnv(this.deps.env ?? process.env)));
+      const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
+      return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
+    }
     const file = readDropped(input);
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
