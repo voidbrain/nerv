@@ -64,6 +64,39 @@ describe('B-628 sweepRepo says why a sweep failed', () => {
     }
   });
 
+  it('names no path however it is written, nor a host', { skip: process.platform === 'win32' }, async (t) => {
+    const lines = [
+      'cannot read:/Users/someone/private/notes.txt',
+      'cannot read file:/Users/someone/private/notes.txt',
+      'cannot run git -C/Users/someone/private status',
+      'cannot read one\\r/Users/someone/private/notes.txt',
+      "cannot read '/Users/someone's/private/notes.txt' here",
+      'cannot read ${process.cwd()}/../../someone/private/notes.txt',
+      'cannot read ${process.cwd()}.worktrees/../someone/private',
+      'cannot reach git@someone.example.invalid:private.git',
+      'cannot reach host someone.example.invalid',
+      'cannot reach 192.0.2.17: getaddrinfo ENOTFOUND someone.example.invalid',
+    ];
+    for (const line of lines) {
+      const said = await why(relay(t, `console.error(\`${line}\`);\nprocess.exitCode = 1;`));
+      assert.match(said, /^exit code 1/, line);
+      assert.ok(!/someone|private|192\.0/.test(said), said);
+    }
+  });
+
+  it('still says how it ended when the repository went away meanwhile', async (t) => {
+    const repo = relay(
+      t,
+      `import { rmSync } from 'node:fs';\nconst at = process.cwd();\nprocess.chdir('/');\nrmSync(at, { recursive: true });\nconsole.error('cannot read ' + at + '/x');\nprocess.exitCode = 1;`,
+    );
+    assert.equal(await why(repo), 'exit code 1: cannot read relay/x');
+  });
+
+  it('says that a sweep that wrote too much was stopped', async (t) => {
+    const repo = relay(t, `process.stdout.write('x'.repeat(17 * 1024 * 1024));\nsetInterval(() => {}, 1000);`);
+    assert.match(await why(repo), /^stopped: it wrote more than 16 MB/);
+  });
+
   it('is short', async (t) => {
     const said = await why(relay(t, `console.error('x'.repeat(5000));\nprocess.exitCode = 1;`));
     assert.ok(said.length <= 240, String(said.length));
