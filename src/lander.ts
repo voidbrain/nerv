@@ -68,7 +68,10 @@ export function exitWords(code: number | null): string {
     10: 'another lander holds this repository',
     11: 'its checks ran only a selection of the tests, and it needs one full run in a train before it lands',
     64: 'the lander was started wrongly',
+    124: 'the lander ran over its time limit',
+    127: 'the lander could not start',
     130: 'the lander was stopped',
+    137: 'the lander was stopped',
     143: 'the lander was stopped',
   };
   return code === null ? 'the lander was stopped' : (words[code] ?? `the lander ended with exit ${code}`);
@@ -527,6 +530,7 @@ export class Lander {
               ids,
               `Lander for ${repo} ran over its time limit (${Math.round(limit / 60_000)} min) and was stopped`,
               'not-ready',
+              124,
             );
           else await this.settle(repo, ids, end.code, lastLine);
         } finally {
@@ -544,9 +548,10 @@ export class Lander {
   }
 
   /** A run that never reached GitHub's answer: its rows end with the reason, and the owner is told. */
-  private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
-    const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
-    for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
+  private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed', code = 127): void {
+    // F-191-T22: with a code of its own the run counts as a try
+    const set = this.deps.db.prepare('UPDATE landings SET state=?, exit_code=?, reason=?, updated=? WHERE id=?');
+    for (const id of ids) set.run(state, code, why.slice(0, 500), new Date().toISOString(), id);
     const rows = this.rows().filter((r) => ids.includes(r.id));
     this.sayWait(repo, rows, why, `${why}. Not landed: {count}.`);
   }
@@ -598,7 +603,7 @@ export class Lander {
           reason: `GitHub could not be read after the lander (${e instanceof Error ? e.message.slice(0, 200) : 'error'})`,
         };
       }
-      set.run(outcome.state, code, outcome.reason, now, r.id);
+      set.run(outcome.state, code ?? 137, outcome.reason, now, r.id); // F-191-T22: ended by a signal: a try too
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);

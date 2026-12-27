@@ -266,9 +266,15 @@ function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: 
 /** F-191-T11: automatic landing tries a head this many times; the owner can always press Land. */
 const AUTO_TRIES = 3;
 
-/** Why automatic landing does not ask for this head again: its runs failed AUTO_TRIES times. */
+/**
+ * Why automatic landing does not ask for this head again: AUTO_TRIES runs did not land it. F-191-T22: a run over its time
+ * limit and one that could not start count; a wait for another lander (exit 10) and a PR kept out before a run (no code)
+ * do not.
+ */
 function triedOut(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
-  const failed = rows.filter((r) => r.repo === repo && r.pr === pr.pr && r.head === pr.head && !!r.exit_code);
+  const failed = rows.filter(
+    (r) => r.repo === repo && r.pr === pr.pr && r.head === pr.head && !!r.exit_code && r.exit_code !== 10,
+  );
   if (failed.length < AUTO_TRIES) return null;
   return `did not land in ${failed.length} tries: ${exitWords(failed.at(-1)!.exit_code ?? null)}; press Land to try again`;
 }
