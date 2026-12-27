@@ -38,6 +38,7 @@ async function panelLink(
   const store = new Store(':memory:');
   const attacks: string[] = [];
   const controlled: string[] = [];
+  const resumed: string[] = [];
   const server = makePanelServer(Object.assign(store as unknown as StoreApi, extra), {
     auth,
     tls,
@@ -45,6 +46,7 @@ async function panelLink(
     settings: () => ({ language: 'en', timeZone: 'Europe/Rome' }),
     onAttack: (detail) => attacks.push(detail),
     onControl: (detail) => controlled.push(detail),
+    onResume: (message) => resumed.push(message),
     ...(waitMs === null ? {} : { waitMs }),
     ...(printer ? { printer } : {}),
   });
@@ -103,7 +105,22 @@ async function panelLink(
   const cards = async (token: string) => (await call('/api/panel/approvals', { token })).value.cards as Json[];
   const reminders = () => (store.db.prepare('SELECT count(*) AS n FROM reminders').get() as { n: number }).n;
   const port = (server.address() as AddressInfo).port;
-  return { port, ca: tls.cert, home, auth, store, attacks, controlled, reminders, native, call, pair, card, cards };
+  return {
+    port,
+    ca: tls.cert,
+    home,
+    auth,
+    store,
+    attacks,
+    controlled,
+    resumed,
+    reminders,
+    native,
+    call,
+    pair,
+    card,
+    cards,
+  };
 }
 const reminder = (title = 'Water the plants') => ({ title, due: '2099-01-01T00:00:00Z' });
 
@@ -747,18 +764,20 @@ test('F-011-T09: a panel pauses, stops and resumes a queue, each only with its s
   const seen = async (token: string) => (await p.call('/api/panel/queues', { token })).value;
   assert.deepEqual(await seen(all.token), {
     queues: [
-      { queue: 1, state: 'running', control: null, can: ['pause', 'stop'] },
-      { queue: 2, state: 'waiting', control: null, can: ['pause', 'stop'] },
-      { queue: 3, state: 'running', control: 'paused', can: ['stop', 'resume'] },
-      { queue: 4, state: 'stopped', control: 'stopped', can: ['resume'] },
+      { queue: 1, state: 'running', control: null, since: null, can: ['pause', 'stop'] },
+      { queue: 2, state: 'waiting', control: null, since: null, can: ['pause', 'stop'] },
+      { queue: 3, state: 'running', control: 'paused', since: '2026-12-27T08:00:00.000Z', can: ['stop', 'resume'] },
+      { queue: 4, state: 'stopped', control: 'stopped', since: '2026-12-27T08:00:00.000Z', can: ['resume'] },
     ],
   });
   const can = async (token: string) => (await seen(token)).queues.map((q: Json) => q.can.join());
   assert.deepEqual(await can(holds.token), ['pause,stop', 'pause,stop', 'stop', '']);
   assert.deepEqual(await can(starts.token), ['', '', 'resume', 'resume']);
   assert.deepEqual(await can(before.token), ['', '', '', '']);
-  const tell = (token: string, queue: number | string, action: string, control: string | null) =>
-    p.call(`/api/panel/queues/${queue}`, { token, json: { action, control } });
+  const tell = async (token: string, queue: number, action: string, control: string | null) => {
+    const since = (await seen(token)).queues.find((q: Json) => q.queue === queue).since;
+    return p.call(`/api/panel/queues/${queue}`, { token, json: { action, control, since } });
+  };
   assert.equal((await tell(before.token, 1, 'pause', null)).status, 403);
   assert.equal((await tell(starts.token, 1, 'stop', null)).status, 403);
   assert.equal((await tell(holds.token, 3, 'resume', 'paused')).status, 403);
@@ -772,6 +791,24 @@ test('F-011-T09: a panel pauses, stops and resumes a queue, each only with its s
     `${holds.clientId}: stop of queue 1`,
     `${starts.clientId}: resume of queue 1`,
   ]);
+  // Only a resume starts work: the owner reads it in the inbox, with the panel's name.
+  assert.deepEqual(p.resumed, ['Q1 was resumed from the panel "Starts".']);
+});
+
+test('F-011-T09: an order kept from before is refused once the queue was resumed and paused again', async (t) => {
+  const { store, told } = queues();
+  const p = await panelLink(t, store);
+  const { token } = await p.pair(['queues', 'resume']);
+  const tell = (json: unknown) => p.call('/api/panel/queues/3', { token, json });
+  const old = { action: 'resume', control: 'paused', since: '2026-12-27T08:00:00.000Z' };
+  assert.equal((await tell(old)).status, 200);
+  assert.equal((await tell({ action: 'pause', control: null, since: null })).status, 200);
+  assert.equal((await tell(old)).status, 409);
+  assert.deepEqual(told, ['resume 3', 'pause 3']);
+  assert.equal(p.resumed.length, 1);
+  assert.equal((await tell({ ...old, since: '2026-12-27T09:00:00.000Z' })).status, 200);
+  assert.equal((await tell({ action: 'pause', control: null })).status, 400);
+  assert.equal((await tell({ action: 'pause', control: null, since: 7 })).status, 400);
 });
 
 test('F-011-T09: a queue changed since the panel read it, a removed one or another order changes nothing', async (t) => {
@@ -779,24 +816,29 @@ test('F-011-T09: a queue changed since the panel read it, a removed one or anoth
   const p = await panelLink(t, store);
   const { token } = await p.pair(['queues', 'resume']);
   const tell = (queue: number | string, json: unknown) => p.call(`/api/panel/queues/${queue}`, { token, json });
+  const since = '2026-12-27T08:00:00.000Z';
   // The panel shows a pause; the owner has stopped the queue since.
-  assert.equal((await tell(4, { action: 'resume', control: 'paused' })).status, 409);
-  assert.equal((await tell(4, { action: 'pause', control: 'stopped' })).status, 409);
-  assert.equal((await tell(1, { action: 'resume', control: null })).status, 409);
-  assert.equal((await tell(5, { action: 'resume', control: 'stopped' })).status, 409);
-  assert.equal((await tell(8, { action: 'pause', control: null })).status, 409);
+  assert.equal((await tell(4, { action: 'resume', control: 'paused', since })).status, 409);
+  assert.equal((await tell(4, { action: 'pause', control: 'stopped', since })).status, 409);
+  assert.equal((await tell(1, { action: 'resume', control: null, since: null })).status, 409);
+  assert.equal((await tell(5, { action: 'resume', control: 'stopped', since })).status, 409);
+  assert.equal((await tell(8, { action: 'pause', control: null, since: null })).status, 409);
   for (const json of [
-    { action: 'pause' },
-    { action: 'remove', control: 'stopped' },
-    { action: 'pause', control: 'removed' },
-    { action: 'pause', control: null, by: 'page' },
+    { action: 'pause', since: null },
+    { action: 'remove', control: 'stopped', since },
+    { action: 'pause', control: 'removed', since },
+    { action: 'pause', control: null, since: null, by: 'page' },
   ])
     assert.equal((await tell(1, json)).status, 400, JSON.stringify(json));
   const next = await p.pair(['queues', 'resume'], 'Next');
   for (const queue of ['all', '0', '9', '1/next'])
     assert.equal(
-      (await p.call(`/api/panel/queues/${queue}`, { token: next.token, json: { action: 'pause', control: null } }))
-        .status,
+      (
+        await p.call(`/api/panel/queues/${queue}`, {
+          token: next.token,
+          json: { action: 'pause', control: null, since: null },
+        })
+      ).status,
       403,
       queue,
     );
@@ -807,7 +849,7 @@ test('F-011-T09: a NERV that does not know its queues says so, and shows no inve
   const p = await panelLink(t, { ...queues().store, queueHealth: () => [] });
   const { token } = await p.pair(['queues', 'resume']);
   assert.deepEqual((await p.call('/api/panel/queues', { token })).value, { queues: null });
-  const json = { action: 'pause', control: null };
+  const json = { action: 'pause', control: null, since: null };
   assert.equal((await p.call('/api/panel/queues/1', { token, json })).status, 409);
 });
 
