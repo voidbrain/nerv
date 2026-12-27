@@ -102,7 +102,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!${at('fv-save')}.querySelector('button').disabled`, 10000);
         };
         const pageStays = () => evaluate(`!dispatchEvent(new Event('beforeunload', { cancelable: true }))`);
+        // The editor colours its text a moment after it changes, in new elements: axe then names one that is gone.
+        const drawn = `new Promise((done) => {
+          let quiet = setTimeout(done, 300);
+          const again = () => (clearTimeout(quiet), (quiet = setTimeout(done, 300)));
+          const watch = { subtree: true, childList: true, characterData: true };
+          new MutationObserver(again).observe(document.querySelector('nerv-file-window'), watch);
+        }).then(() => true)`;
         const check = async (/** @type {string} */ name) => {
+          await evaluate(drawn);
           if (PICTURES) {
             const { data } = await page('Page.captureScreenshot', { format: 'png' });
             writeFileSync(join(PICTURES, `editor-${name}-${language}.png`), Buffer.from(data, 'base64'));
