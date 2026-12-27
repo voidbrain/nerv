@@ -4,9 +4,10 @@
   "parent": "B-635",
   "title": "Arrange: the area list has the theme's colours",
   "goal": "Arrange: the area list has the theme's colours",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The area list has the colours of the page's other fields in the light and dark theme, Simple and Eva; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-130-T20-arrange-simple.png"
+    "The area list has the colours of the page's other fields in the light and dark theme, Simple and Eva; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-130-T20-arrange-simple.png",
+    "2026-12-28, implemented: Arrange's lists take the theme's text, panel and border colours. test/look-flaws.browser.mjs, failing first, English and Italian"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

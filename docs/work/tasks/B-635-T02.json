@@ -4,9 +4,10 @@
   "parent": "B-635",
   "title": "Home: the field to write to Misato is inside the window, with a line above the page too",
   "goal": "Home: the field to write to Misato is inside the window, with a line above the page too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "At 1440 x 1000 px and at 390 px, with and without a line above the page, the write field is inside the window; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/B-588-T01-home-light.png"
+    "At 1440 x 1000 px and at 390 px, with and without a line above the page, the write field is inside the window; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/B-588-T01-home-light.png",
+    "2026-12-28, implemented: on a desktop window Home takes the height the lines above it leave. Requirement corrected: at 390 px the page scrolls, as the approved drawing docs/design/F-130/home-390.png has it, so there the check is that the field is reached by scrolling and nothing goes sideways. test/look-flaws.browser.mjs, failing first, English and Italian"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

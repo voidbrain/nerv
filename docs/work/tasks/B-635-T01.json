@@ -4,9 +4,10 @@
   "parent": "B-635",
   "title": "Your turn: a card's date field stands with its own card",
   "goal": "Your turn: a card's date field stands with its own card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "In Your turn the space between a card and its own date field is smaller than the space to the next card, at 1440, 1600 and 390 px; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-164-T83-1440-side-column.png"
+    "In Your turn the space between a card and its own date field is smaller than the space to the next card, at 1440, 1600 and 390 px; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-164-T83-1440-side-column.png",
+    "2026-12-28, implemented: the date field stands in the row of the session's words and Keep where there is room, and rows of cards are 14 px apart. test/look-flaws.browser.mjs, failing first, English and Italian"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
