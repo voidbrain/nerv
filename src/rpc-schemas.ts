@@ -2,6 +2,7 @@ import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { GIT_ACTIONS } from './git-view.ts';
 import { HISTORY_LIMIT } from './history.ts';
+import { cloudSpend, codingLeases, modelComplete } from './rpc-model-schemas.ts';
 
 const history = {
   type: 'object',
@@ -107,25 +108,6 @@ const outboxResult = {
     },
   },
   additionalProperties: false,
-};
-/** F-090-T14: local model slots held by running coding jobs, per model name. */
-const codingLeases = {
-  type: 'object',
-  maxProperties: 50,
-  propertyNames: { maxLength: 200 },
-  additionalProperties: { type: 'integer', minimum: 0, maximum: 100 },
-};
-/** F-156: the month's estimated cloud spend by currency, passed to each model call; null when it cannot be estimated. */
-const cloudSpend = {
-  anyOf: [
-    { type: 'null' },
-    {
-      type: 'object',
-      maxProperties: 10,
-      propertyNames: { pattern: '^[A-Z]{3}$' },
-      additionalProperties: { type: 'number', minimum: 0 },
-    },
-  ],
 };
 export const methodSchemas = {
   'coding.modelLeases': { type: 'object', additionalProperties: false },
@@ -293,6 +275,7 @@ export const methodSchemas = {
               cacheWriteTokens: { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               durationMs: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
               outcome: { enum: ['success', 'refused', 'error'] },
+              estimated: { enum: [true] },
             },
             additionalProperties: false,
           },
@@ -611,20 +594,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'model.complete': {
-    type: 'object',
-    required: ['prompt', 'privacy'],
-    properties: {
-      cloudSpend,
-      codingLeases,
-      prompt: { type: 'string', minLength: 1, maxLength: 16000 },
-      system: { type: 'string', maxLength: 8000 },
-      privacy: { enum: ['local-only', 'any'] },
-      route: { enum: ['local', 'cloud'] },
-      think: { enum: [false] },
-    },
-    additionalProperties: false,
-  },
+  'model.complete': modelComplete,
   'sorties.list': {
     type: 'object',
     properties: {

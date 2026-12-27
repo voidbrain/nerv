@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ExplainCost, Explanation } from './change-explain.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
+import { cloudAllows } from './cloud-privacy.ts';
 import { checkCoordinatorLiveness, type CoordinatorLiveness } from './coordinator-liveness.ts';
 import { readConfig, readModelKey } from './config.ts';
-import { parsePrices, type Price } from './model-usage.ts';
+import { parsePrices, usageCost, type Price, type UsageObservation } from './model-usage.ts';
 import { MODEL_TIMEOUT_MS, MODEL_TURN_MS, type Ask, type Reply, type RouteName } from './model.ts';
 import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
 import { detectOllama, ollamaUrlOf, planModels, type ModelChange, type ModelSetup } from './model-setup.ts';
@@ -23,7 +25,7 @@ export interface RuntimeRoutesHost {
     method: Method,
     params: Record<string, unknown>,
     timeoutMs: number,
-    onUsage?: undefined,
+    onUsage?: (observation: UsageObservation | null) => void,
     model?: ModelCall,
   ): Promise<unknown>;
   scheduledHealth(): ReturnType<RuntimeInstrumentality['scheduledHealth']>;
@@ -85,7 +87,13 @@ export class RuntimeRoutes {
       this.host.home,
       planModels(current, change, ollama.reachable ? ollama.models.map((m) => m.name) : undefined),
     );
-    return this.reloadModels();
+    const result = await this.reloadModels();
+    const code = change.cloud?.categories?.code;
+    if (code) {
+      const sortieId = await this.host.nervous.call('sorties.open', { title: `Cloud privacy: code ${code}` });
+      await this.host.nervous.call('sorties.finish', { sortieId, status: result.error ? 'failed' : 'done' });
+    }
+    return result;
   }
 
   async reloadModels() {
@@ -96,6 +104,58 @@ export class RuntimeRoutes {
   async ask(ask: Ask, call?: ModelCall) {
     const timeoutMs = call ? MODEL_TURN_MS : MODEL_TIMEOUT_MS;
     return (await this.host.modelCall('model.complete', { ...ask }, timeoutMs, undefined, call)) as Reply;
+  }
+
+  /** F-216-T18: change-explanation model wiring: cloud permission check and counted cloud cost from usage + prices. */
+  explainModel(): { cloudAllowed: () => boolean; ask: (ask: Ask, call?: ModelCall) => Promise<Explanation> } {
+    const cloudConfig = () => {
+      if (!this.host.home) return undefined;
+      try {
+        return readConfig(this.host.home).models.cloud;
+      } catch {
+        return undefined;
+      }
+    };
+    const readPrices = (): Price[] => {
+      if (!this.host.home) return [];
+      try {
+        return parsePrices(JSON.parse(readFileSync(join(this.host.home, 'model-prices.json'), 'utf8')));
+      } catch {
+        return [];
+      }
+    };
+    return {
+      cloudAllowed: () => {
+        const cloud = cloudConfig();
+        return Boolean(cloud?.enabled && cloudAllows(cloud, 'code'));
+      },
+      ask: async (ask: Ask, call?: ModelCall): Promise<Explanation> => {
+        if (ask.route === 'cloud' && ask.category !== 'code')
+          throw new Error('Cloud explanation requires category "code".');
+        let observed: UsageObservation | null = null;
+        const timeoutMs = call ? MODEL_TURN_MS : MODEL_TIMEOUT_MS;
+        const reply = (await this.host.modelCall(
+          'model.complete',
+          { ...ask },
+          timeoutMs,
+          (o) => {
+            observed = o;
+          },
+          call,
+        )) as Reply;
+        if (reply.route !== 'cloud') return { text: reply.text, model: reply.model };
+        const priced = usageCost(observed, readPrices());
+        let cost: ExplainCost | null = null;
+        if (priced.status === 'estimated') {
+          const rate = cloudConfig()?.eurPerUsd;
+          cost =
+            priced.price.currency === 'USD' && rate !== undefined
+              ? { amount: priced.amount * rate, currency: 'EUR' }
+              : { amount: priced.amount, currency: priced.price.currency };
+        }
+        return { text: reply.text, model: reply.model, cloud: true, cost };
+      },
+    };
   }
 
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */

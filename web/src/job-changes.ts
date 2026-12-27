@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { BxButton, BxFileTree, BxSpinner } from '@voidbrain/bricks/components';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { FileText } from '../../src/file-texts.ts';
-import { fileTree, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
+import { EXPLAIN_CLOUD_WORDS, explainByLine, fileTree, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
 import { ChangeExplains, type ExplainQuestion, type ShownAnswer } from './change-explains.ts';
 import { ChangedFileLine } from './changed-file.ts';
 import { FileView } from './file-view.ts';
@@ -23,7 +23,7 @@ import { Session } from './session.ts';
         <div class="explained" data-testid="jc-explained">
           @if (e.state === 'working') {
             <p class="by work">
-              <bx-spinner [label]="e.writing ? t().jcExplaining : t().jcExplainTurn" />
+              <bx-spinner [label]="workingLabel(e)" />
               <span role="timer">{{ seconds(e.ms) }}</span>
             </p>
           }
@@ -31,17 +31,17 @@ import { Session } from './session.ts';
             @if (e.state === 'working' && e.unstopped) {
               <p>{{ t().jcExplainUnstopped }}</p>
             } @else if (e.state === 'failed') {
-              <p>{{ failure(e.reason, file) }}</p>
+              <p>{{ failure(e, file) }}</p>
             } @else if (e.state === 'ready') {
               <p class="text">{{ e.text }}</p>
               @if (e.left.length) {
                 <p class="by">{{ leftOut(e.left) }}</p>
               }
-              <p class="by">{{ (e.goal ? t().jcExplainBy : t().jcExplainByNoGoal).replace('{model}', e.model) }}</p>
+              <p class="by">{{ byLine(e) }}</p>
             }
           </div>
-          @if (e.state === 'working' || (e.state === 'failed' && e.reason !== 'large')) {
-            <bx-button variant="secondary" size="sm" (pressed)="e.state === 'working' ? stopExplaining(file) : explain(file)">{{ e.state === 'working' ? t().cjStop : t().jcAgain }}</bx-button>
+          @if (e.state === 'working' || (e.state === 'failed' && e.reason !== 'large' && e.reason !== 'denied')) {
+            <bx-button variant="secondary" size="sm" (pressed)="e.state === 'working' ? stopExplaining(file) : explain(file, e.cloud ? 'cloud' : undefined)">{{ e.state === 'working' ? t().cjStop : t().jcAgain }}</bx-button>
           }
         </div>
       }
@@ -58,6 +58,9 @@ import { Session } from './session.ts';
           }
         </p>
         <bx-button variant="secondary" size="sm" data-testid="jc-explain-all" [disabled]="explanation(null)?.state === 'working'" (pressed)="explain(null)">{{ t().jcExplainAll }}</bx-button>
+        @if (cloudAllowed()) {
+          <bx-button variant="secondary" size="sm" data-testid="jc-explain-all-cloud" [disabled]="explanation(null)?.state === 'working'" (pressed)="explain(null, 'cloud')">{{ cw().all }}</bx-button>
+        }
         </div>
         <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: null }" />
         <ul class="files" data-testid="jc-files">
@@ -75,7 +78,12 @@ import { Session } from './session.ts';
                   </p>
                 } @else if (shown(); as s) {
                   <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''">
-                    <bx-button bar variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
+                    <span bar class="bar-actions">
+                      <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
+                      @if (cloudAllowed()) {
+                        <bx-button variant="secondary" size="sm" data-testid="jc-explain-cloud" [ariaLabel]="cw().one + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index, 'cloud')">{{ cw().one }}</bx-button>
+                      }
+                    </span>
                     <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
                   </nerv-file-view>
                 } @else {
@@ -148,6 +156,12 @@ import { Session } from './session.ts';
     .head .sum {
       margin: 0;
     }
+    .bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
     .explained {
       margin: 0 12px 12px;
       padding: 8px 12px;
@@ -217,6 +231,8 @@ export class JobChanges {
   protected readonly note = signal('');
   protected readonly shown = signal<ShownTexts | null>(null);
   private readonly explains = inject(ChangeExplains);
+  protected readonly cloudAllowed = this.explains.cloudAllowed;
+  protected readonly cw = computed(() => EXPLAIN_CLOUD_WORDS[this.language.lang()]);
 
   protected readonly sum = computed(() => {
     const files = this.changes()?.files ?? [];
@@ -240,6 +256,7 @@ export class JobChanges {
   protected async read(): Promise<void> {
     const jobId = this.jobId();
     this.failed.set(false);
+    void this.explains.refreshCloud();
     try {
       const changes = (await this.session.request(this.path(jobId))) as CodingJobChanges;
       if (jobId !== this.jobId()) return;
@@ -267,8 +284,8 @@ export class JobChanges {
     return this.explains.of(this.question(file));
   }
 
-  protected async explain(file: number | null): Promise<void> {
-    if (!(await this.explains.ask(this.question(file)))) void this.read();
+  protected async explain(file: number | null, route?: 'cloud'): Promise<void> {
+    if (!(await this.explains.ask(this.question(file), route))) void this.read();
   }
 
   protected stopExplaining(file: number | null): void {
@@ -279,11 +296,25 @@ export class JobChanges {
     return `${Math.floor(ms / 1000)} s`;
   }
 
-  protected failure(reason: Extract<ShownAnswer, { state: 'failed' }>['reason'], file: number | null): string {
+  protected workingLabel(e: Extract<ShownAnswer, { state: 'working' }>): string {
+    if (e.cloud) return e.writing ? this.cw().writing : this.cw().turn;
+    return e.writing ? this.t().jcExplaining : this.t().jcExplainTurn;
+  }
+
+  protected byLine(e: Extract<ShownAnswer, { state: 'ready' }>): string {
     const t = this.t();
+    return explainByLine(e, this.language.lang(), { withGoal: t.jcExplainBy, noGoal: t.jcExplainByNoGoal });
+  }
+
+  protected failure(e: Extract<ShownAnswer, { state: 'failed' }>, file: number | null): string {
+    const t = this.t();
+    const cw = this.cw();
     const large = file === null ? t.jcExplainLarge : t.jcExplainLargeFile;
-    const { jcExplainSlow: slow, jcExplainFailed: model, jcExplainStopped: stopped, jcExplainLost: lost } = t;
-    return { large, slow, model, stopped, lost }[reason];
+    const slow = e.cloud ? cw.slow : t.jcExplainSlow;
+    const model = e.cloud ? cw.failed : t.jcExplainFailed;
+    const { jcExplainStopped: stopped, jcExplainLost: lost } = t;
+    const { denied, limit } = cw;
+    return { large, slow, model, stopped, lost, denied, limit }[e.reason];
   }
 
   protected leftOut(files: string[]): string {

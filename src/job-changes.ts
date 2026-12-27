@@ -1,3 +1,4 @@
+import type { ChangeAnswer, ExplainCost } from './change-explain.ts';
 import type { DateLanguage } from './dates.ts';
 import type { ChangedFile } from './file-texts.ts';
 import type { FileComparison } from './version-compare.ts';
@@ -180,4 +181,65 @@ export function viewHeight(texts: readonly string[], view: FileView, removed = 0
   const lines = texts.map((t) => t.split('\n').length);
   const shown = view === 'inline' ? (lines.at(-1) ?? 0) + removed : Math.max(...lines);
   return Math.min(TALLEST, shown * LINE + 2 * LINE);
+}
+
+/** F-216-T18: cloud explanation labels, status and refusal messages in English and Italian. */
+export const EXPLAIN_CLOUD_WORDS = {
+  en: {
+    one: 'Explain with cloud',
+    all: 'Explain all with cloud',
+    writing: 'The cloud model is writing…',
+    turn: 'Waiting: the cloud model is answering another question…',
+    slow: 'The cloud model did not answer in time.',
+    failed: 'The cloud model did not answer.',
+    denied:
+      'Code is not allowed for the cloud route. Allow it in Models settings or with nerv models cloud allow code.',
+    limit: 'Cloud monthly limit reached or price unknown: no request was sent.',
+  },
+  it: {
+    one: 'Spiega con il cloud',
+    all: 'Spiega tutte con il cloud',
+    writing: 'Il modello cloud sta scrivendo…',
+    turn: 'In attesa: il modello cloud risponde a un’altra domanda…',
+    slow: 'Il modello cloud non ha risposto in tempo.',
+    failed: 'Il modello cloud non ha risposto.',
+    denied:
+      'Il codice non è consentito per la via cloud. Consentilo nelle impostazioni Modelli o con nerv models cloud allow code.',
+    limit: 'Limite mensile del cloud raggiunto o prezzo sconosciuto: nessuna richiesta inviata.',
+  },
+} as const;
+
+/** Formats a counted cloud cost in the page's language, or says unavailable when unknown (never invents a figure). */
+export function formatExplainCost(cost: ExplainCost | null | undefined, language: DateLanguage): string {
+  const it = language === 'it';
+  if (!cost || !Number.isFinite(cost.amount) || cost.amount < 0) return it ? 'non disponibile' : 'unavailable';
+  const sym = cost.currency === 'EUR' ? '€' : cost.currency === 'USD' ? '$' : `${cost.currency} `;
+  if (cost.amount > 0 && cost.amount < 0.0001) return `< ${sym}${it ? '0,0001' : '0.0001'}`;
+  const n = new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(cost.amount);
+  return `${sym}${n}`;
+}
+
+/** Attribution line for a ready explanation: keeps local wording unchanged, and adds cloud model + counted cost or kept note. */
+export function explainByLine(
+  answer: Extract<ChangeAnswer, { state: 'ready' }>,
+  language: DateLanguage,
+  local: { withGoal: string; noGoal: string },
+): string {
+  if (!answer.cloud) return (answer.goal ? local.withGoal : local.noGoal).replace('{model}', answer.model);
+  const it = language === 'it';
+  const costText = answer.kept
+    ? it
+      ? 'Risposta conservata: nessun costo (nessuna nuova richiesta)'
+      : 'Kept answer: no cost (no new request)'
+    : `${it ? 'Costo' : 'Cost'}: ${formatExplainCost(answer.cost, language)}`;
+  if (it) {
+    const scope = answer.goal
+      ? 'da questa modifica e dallo scopo del passo'
+      : 'da questa modifica (lo scopo del passo non è stato letto)';
+    return `Scritto da un modello cloud (${answer.model}), ${scope} · ${costText}. Può sbagliare: conta il codice qui sotto.`;
+  }
+  const scope = answer.goal
+    ? "from this change and the step's goal"
+    : "from this change (the step's goal was not read)";
+  return `Written by a cloud model (${answer.model}), ${scope} · ${costText}. It can be wrong: the code below is what counts.`;
 }

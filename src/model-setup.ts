@@ -96,7 +96,7 @@ export interface ModelChange {
   casper?: { model: string };
   consultant?: ({ route?: 'local' | 'cloud'; model: string } & RoleParams) | null;
   cloud?: {
-    enabled: boolean;
+    enabled?: boolean;
     model?: string;
     monthlyLimitEur?: number;
     eurPerUsd?: number;
@@ -191,7 +191,7 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     next.cloud = {
       ...next.cloud,
       provider: 'anthropic',
-      enabled: change.cloud.enabled,
+      enabled: change.cloud.enabled ?? next.cloud?.enabled ?? false,
       model: change.cloud.model ?? next.cloud?.model ?? DEFAULT_OPUS,
       ...(change.cloud.monthlyLimitEur !== undefined ? { monthlyLimitEur: change.cloud.monthlyLimitEur } : {}),
       ...(change.cloud.eurPerUsd !== undefined ? { eurPerUsd: change.cloud.eurPerUsd } : {}),
