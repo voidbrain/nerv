@@ -564,15 +564,17 @@
       "id": "browser-workshop-p",
       "files": [
         "test/river-queue-health.browser.mjs",
-        "test/workshop-page.browser.mjs"
+        "test/workshop-page.browser.mjs",
+        "test/workshop-river-job.browser.mjs"
       ],
       "families": [
+        "coding-jobs",
         "workshop-graph",
         "dashboard-operator",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-x",
@@ -634,6 +636,7 @@
       "files": [
         "test/workshop-river-past.browser.mjs",
         "test/workshop-river-queue-phone.browser.mjs",
+        "test/workshop-river-sideways.browser.mjs",
         "test/one-press.browser.mjs"
       ],
       "families": [
@@ -641,7 +644,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 10
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-r",

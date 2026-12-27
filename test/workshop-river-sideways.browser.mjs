@@ -36,6 +36,8 @@ for (const [language, queues] of /** @type {const} */ ([
         clock: CLOCK,
         later: false,
         night: false,
+        // The queues plan every free step: those that wait on another project's stay in the pool.
+        dependsOn: Object.fromEntries([91, 92, 93].map((n) => [`alpha:F-001-T${n}`, ['gamma:F-009-T01']])),
         batches: [21, 31, 41, 51, 61, 71]
           .slice(0, queues - 2)
           .map((from) => Array.from({ length: 9 }, (_, i) => `alpha:F-001-T${from + i}`)),
@@ -61,6 +63,7 @@ for (const [language, queues] of /** @type {const} */ ([
                 await until(`${isWide} === ${plan === 'widened'}`, 5000);
               }
               await until(`${RIVER}.querySelectorAll('.bx-rv-head').length === ${queues}`, 15000);
+              await until(`!!${RIVER}.querySelector('.bx-rv-views button')`, 15000);
               await new Promise((done) => setTimeout(done, 700));
               const over = await evaluate(
                 `(() => { const a = ${RIVER}.querySelector('.bx-rv-scroll'); a.scrollTo({ left: 0 }); return a.scrollWidth - a.clientWidth; })()`,
