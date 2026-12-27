@@ -30,6 +30,11 @@ describe('B-467-T06 the text of a job’s PR', () => {
     assert.ok(prTitle(STEP, 'x'.repeat(400), 'j').length <= 200);
   });
 
+  it('a line break in the step’s title does not reach the PR’s', () => {
+    assert.equal(prTitle(STEP, ' Invented\r\n\n  step\tone\u2028two ', 'j'), 'F-001-T01: Invented step one two');
+    assert.equal(prTitle(STEP, ' \n', 'j'), 'F-001-T01: coding job j');
+  });
+
   it('the text holds the job’s report, the files and who acted', () => {
     const body = prBody({ ...facts, report: 'Changed a.\n\nTests: a.test.ts passes. Not done: the docs.' });
     assert.match(body, /Changed a\.\n\nTests: a\.test\.ts passes\. Not done: the docs\./);
@@ -223,6 +228,43 @@ describe('B-467-T06 the job’s words in a public PR', () => {
     assert.match(body, /12:30:45/);
   });
 
+  it('the Mac’s user name is hidden wherever it stands, in any spelling; a word that holds it stays', () => {
+    const home = process.env.HOME;
+    process.env.HOME = '/invented/zelda.quill';
+    try {
+      const report = 'Signed in as zelda.quill (Zelda Quill, @zelda-quill). The zelda.quillery stays.';
+      const body = prBody({ ...facts, report });
+      assert.doesNotMatch(body, /zelda.quill\b/i);
+      assert.match(body, /The zelda\.quillery stays/);
+      assert.doesNotMatch(prTitle(STEP, 'For zelda.quill', 'j'), /zelda/);
+      process.env.HOME = '/home/runner';
+      assert.match(prBody({ ...facts, report: 'The test runner passes.' }), /The test runner passes/);
+    } finally {
+      if (home === undefined) delete process.env.HOME;
+      else process.env.HOME = home;
+    }
+  });
+
+  it('computer names, MAC addresses and public IPv6 addresses are hidden; what only looks like one stays', () => {
+    for (const hidden of [
+      'invented-mac.local',
+      'http://Invented-Mac.local:4390/x',
+      'invented-mac.lan.local.',
+      '02:00:5e:10:00:ff',
+      '02-00-5E-10-00-FF',
+      '2001:db8::1',
+      '2001:db8::1:',
+      '[2001:DB8:0:0:8:800:200c:417a]:443',
+      '2001:db8:1:2:3:4:5:6/64',
+    ]) {
+      const body = prBody({ ...facts, report: `at ${hidden} now` });
+      assert.doesNotMatch(body, /invented|5e.10|db8|417a/i, hidden);
+      assert.match(body, /\[(?:host|address)\]/, hidden);
+    }
+    const kept = 'at 12:30:45 in .env.local, settings.local.json, ~/.local/bin, std::vector, ::1 and 2026:12';
+    assert.ok(prBody({ ...facts, report: kept }).includes(kept));
+  });
+
   it('it closes no issue: no number in it is a link', () => {
     for (const words of [
       'Closes #12',
@@ -250,6 +292,9 @@ describe('B-467-T06 the job’s words in a public PR', () => {
       `x${'\n'.repeat(400_000)}x`,
       'a'.repeat(400_000),
       'a.'.repeat(200_000),
+      '0a:'.repeat(200_000) + 'z',
+      '2001:'.repeat(100_000),
+      'a-'.repeat(200_000),
       '1:'.repeat(200_000),
     ]) {
       const start = performance.now();
@@ -280,6 +325,24 @@ describe('B-467-T06 a job’s PR and its step’s record, across the join', { sk
       /no note on F-001-T01 from this job in docs\/work\/records\/F-001\.md or docs\/work\/notes\/F-001\//,
     );
     assert.deepEqual(ends, ['ended'], 'the job is neither failed nor retried');
+  });
+
+  it('a status that is none is not repeated', async () => {
+    for (const status of [`@someone ${'x'.repeat(9_000)}`, { a: 1 }, 'constructor', undefined]) {
+      const { run } = setup([
+        (w) => (
+          commit(w, () => {
+            fits(w);
+            writeFileSync(join(w, TASK), task({ status }));
+          }),
+          ok
+        ),
+      ]);
+      const { args } = await run();
+      assert.equal(args.draft, true);
+      assert.match(args.body, /- the step has no known status\n/);
+      assert.doesNotMatch(args.body, /someone|xxx|object|constructor/);
+    }
   });
 
   it('a note in a file of its own counts, as in the record', async () => {
