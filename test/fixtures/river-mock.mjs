@@ -63,7 +63,8 @@ export const GATE = `(() => {
  *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
  *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id);
  *   F-238-T11: `dependsOn` (what a step still needs, by its id); F-181-T15: `nightRun` (the steps, by number, that run
- *   at night); F-238-T15: `night` (false: no night queue, which is queue 8).
+ *   at night); F-238-T15: `night` (false: no night queue, which is queue 8); F-178-T12: `owners` (the kind of each owner
+ *   step, by number).
  */
 export async function riverMock({
   language,
@@ -83,6 +84,7 @@ export async function riverMock({
   dependsOn = {},
   nightRun = [],
   night = true,
+  owners = {},
 }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
@@ -112,7 +114,9 @@ export async function riverMock({
       ? node(i + 1, { claim })
       : i === 5
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
-        : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
+        : owners[i + 1]
+          ? node(i + 1, { title: `Invented ${owners[i + 1]}`, ownerKind: owners[i + 1], ownerHours: 0.5, agentHours: 0 })
+          : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
   for (const [i, { id: repo }] of repos.slice(1).entries())
     for (let n = 1; n <= 20; n++) {
