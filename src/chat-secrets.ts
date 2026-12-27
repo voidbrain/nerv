@@ -88,9 +88,9 @@ const NAMES_OPENER = new RegExp(
   'iu',
 );
 const HAS_OPENER = new RegExp(`(?<![\\p{L}\\p{N}])${OPENER}(?![\\p{L}\\p{N}])`, 'iu');
-/** A question with such a word that asks for something else: a place, a number, a target, a postal code. */
+/** A question with such a word that asks for something else: a place, a number, a target, a postal code, a style. */
 const ASKS_ELSE =
-  /(?<![\p{L}\p{N}])(?:how|where|when|who|why|quant[oaie]|dove|quando|chi|perch[eé]|(?:which|what|quale?|quali|che)\s+(?:repositor(?:y|ies)|repos?|projects?|progett[oi]|branch(?:es)?|files?|folders?|cartell[ae]|steps?|tasks?|agents?|agent[ei]|models?|modell[oi]|languages?|lingu[ae]|bases?|bas[ei]|machines?|macchin[ae])|(?:postal|post|zip|area|country|source|qr|bar|colou?r) codes?|codic[ei] (?:postal[ei]|fiscal[ei]|sorgent[ei]|qr|a barre))(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:how|where|when|who|why|quant[oaie]|dove|quando|chi|perch[eé]|(?:which|what|quale?|quali|che)\s+(?:repositor(?:y|ies)|repos?|projects?|progett[oi]|branch(?:es)?|files?|folders?|cartell[ae]|steps?|tasks?|agents?|agent[ei]|models?|modell[oi]|languages?|lingu[ae]|bases?|bas[ei]|machines?|macchin[ae]|commits?|prs?|pull requests?|styles?|stil[ei])|code styles?|(?:postal|post|zip|area|country|source|qr|bar|colou?r) codes?|codic[ei] (?:postal[ei]|fiscal[ei]|sorgent[ei]|qr|a barre))(?![\p{L}\p{N}])/iu;
 
 const bare = (s: string): string => s.trim().replace(/^["'“«(]+|["'”»).,;:!?]+$/gu, '');
 /** One word that reads like a code or a key, and not like a file, a version, a time or the ID of a step. */
