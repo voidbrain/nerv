@@ -557,7 +557,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
 - **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
   stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
-  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both (B-598).
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598).
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
