@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-492-T02",
+  "parent": "B-492",
+  "title": "Read agy's real answer at a used-up quota and test with it",
+  "goal": "The wait for Antigravity's reset is shown on what agy really prints, not on invented data",
+  "status": "planned",
+  "acceptance": [
+    "Once agy jobs run (B-493-T08): the first time a window is really used up, what agy usage prints then, and what the stopped job printed, are kept without account data as the test's text; the record's Check asks for captured text, and until now the tests use invented data in agy's shape",
+    "That job's step waits for the reset time that was read and goes on after it: job ID, date and times recorded here. No quota is used up on purpose"
+  ],
+  "dependsOn": [
+    "B-493-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "research",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

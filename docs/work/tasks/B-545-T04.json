@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-545-T04",
+  "parent": "B-545",
+  "title": "Live check: Pause and Resume of one queue on the owner's River",
+  "goal": "The record's live condition is seen on the real service",
+  "status": "planned",
+  "acceptance": [
+    "Pausing the owner's queue needs his yes in chat first, naming the queue; it is resumed at the end",
+    "On the live River, on a service with #2436 and #2711: Resume changes the menu at once and the head says it resumes, then that the queue runs or why it waits; a second open tab shows the same within 30 s. Pictures looked at, not committed",
+    "The record's Check also asks that a queue that waits for its approval says so and that its menu opens the card. Since F-268-T04 a queue the owner saved asks for no card, so this part is checked only if a queue with a waiting card is there; otherwise that is recorded"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
