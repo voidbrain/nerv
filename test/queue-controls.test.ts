@@ -9,9 +9,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
+import { heldElsewhere, riverPlan, servedLanes } from '../src/batch-river.ts';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { closeBatch } from '../src/queue-close.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
+import { sweepProposal } from '../src/queue-sweep.ts';
 import { QueueStore, type QueueControlRow } from '../src/queue-store.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { makeServer } from '../src/server.ts';
@@ -179,6 +182,210 @@ describe('F-164-T93 /api/queues/controls', () => {
       });
       store.close();
     }
+  });
+});
+
+// F-251-T01: a Stop gives back the steps no job started; the stopped job's step stays with the queue.
+describe('F-251-T01 Stop releases the unstarted batch steps', () => {
+  const nodes = [1, 2, 3].map((n) => ({
+    id: `alpha:F-00${n}-T01`,
+    repo: 'alpha',
+    kind: 'step',
+    title: `Step ${n}`,
+    status: 'planned',
+    dependsOn: [],
+    blockedBy: [],
+    prs: [],
+  })) as unknown as WorkGraphNode[];
+  const ids = nodes.map((n) => n.id);
+  const build = () => {
+    const db = new DatabaseSync(':memory:');
+    const q = new QueueStore(db);
+    const supervisor = new QueueSupervisor({
+      db,
+      settings: () => ({ queues: 2 }),
+      nodes: async () => nodes,
+      repos: () => ['alpha'],
+      queueRunner: () => DEFAULT_QUEUE_RUNNER,
+      localModel: () => undefined,
+      language: () => 'en',
+      note: () => undefined,
+      approval: () => null,
+      act: async () => ({ outcome: 'approval', reason: '' }),
+      now: () => AT,
+    } as unknown as ConstructorParameters<typeof QueueSupervisor>[0]);
+    return { q, supervisor };
+  };
+
+  it('Stop frees the steps no job started; the running job step stays and Resume never runs a freed one', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    q.grants.claimJob({ queue: 1, batch: 1, step: ids[0]!, runner: 'claude', model: 'default', round: 1 });
+    supervisor.setControl(1, 'stop');
+    assert.deepEqual(
+      q.current(1)!.steps.map((s) => s.state),
+      ['open', 'skipped', 'skipped'],
+    );
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken], [ids[0]!], 'only the stopped job step is held');
+    q.freeze(2, [ids[1]!, ids[2]!], AT);
+    supervisor.setControl(1, 'resume');
+    assert.deepEqual(
+      [...q.heldSteps(nodes, AT, { queue: 2 }).taken].sort(),
+      ids.slice(0, 1),
+      'free again after Resume',
+    );
+    assert.deepEqual(
+      q
+        .current(1)!
+        .steps.filter((s) => s.state === 'open')
+        .map((s) => s.step),
+      [ids[0]],
+    );
+  });
+
+  it('a step whose job is over stays too: it may wait for its limit, its PR or its next try', () => {
+    for (const end of [
+      ['failed', { cause: 'session-resume', resetAt: '2099-01-01T00:00:00.000Z' }],
+      ['failed', { cause: 'crash' }],
+      ['ended', {}],
+    ] as const) {
+      const { q, supervisor } = build();
+      q.freeze(1, ids, AT);
+      const job = q.grants.claimJob({
+        queue: 1,
+        batch: 1,
+        step: ids[0]!,
+        runner: 'claude',
+        model: 'default',
+        round: 1,
+      });
+      q.grants.endJob(job, end[0], null, AT, end[1]);
+      supervisor.setControl(1, 'stop');
+      assert.deepEqual(
+        q.current(1)!.steps.map((s) => s.state),
+        ['open', 'skipped', 'skipped'],
+        JSON.stringify(end),
+      );
+      assert.throws(() => q.freeze(2, [ids[0]!], AT));
+    }
+  });
+
+  it('a batch an agent outside NERV works on stays whole', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    q.start(1, ids[1]!, 'claude', AT);
+    supervisor.setControl(1, 'stop');
+    assert.ok(q.current(1)!.steps.every((s) => s.state === 'open'));
+    supervisor.setControl(1, 'resume');
+    q.end(1, AT);
+    supervisor.setControl(1, 'stop');
+    assert.deepEqual(
+      q.current(1)!.steps.map((s) => s.state),
+      ['skipped', 'open', 'skipped'],
+      'once it ended, only its last step stays',
+    );
+  });
+
+  it('after Resume the River holds a released step for no queue', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    q.grants.claimJob({ queue: 1, batch: 1, step: ids[0]!, runner: 'claude', model: 'default', round: 1 });
+    supervisor.setControl(1, 'stop');
+    supervisor.setControl(1, 'resume');
+    // Above the number, so the queue freezes nothing more and the River names what it still holds.
+    assert.deepEqual([...heldElsewhere(new Map([[1, q.current(1)!.steps]]), 0, [])], [[ids[0], 1]]);
+  });
+
+  for (const where of ['store', 'River'])
+    it(`two Stops in a row are no two skips: the queue carries the steps again (${where})`, () => {
+      const inStore = where === 'store';
+      const { q, supervisor } = build();
+      const free = {
+        state: 'available',
+        block: null,
+        agentHours: 1,
+        estimate: 1,
+        placement: null,
+        areas: [],
+        area: 'misc',
+      };
+      const open = nodes.map((n) => ({ ...n, ...free })) as unknown as WorkGraphNode[];
+      const report = '## Landed\nNone.\n## Failed\nNone.\n## Waiting on the owner\nNone.\n## Next batch\nNone.\n';
+      const close = () => {
+        q.report(1, report);
+        q.sweep(1, 'skipped', 'nothing to close', AT);
+      };
+      const freeze = () => q.next(1, open, AT).batch!.steps.map((s) => s.step);
+      const river = (batch: number) => {
+        const past = q
+          .served()
+          .filter((b) => b.batch > 1)
+          .map((b) => ({
+            queue: 1,
+            batch: b.batch - 1,
+            ended: AT.toISOString(),
+            steps: q.current(1, b.batch - 1)!.steps,
+          }));
+        const { open: running, closed } = servedLanes(q.served(), past);
+        const plan = riverPlan(open, { queues: 1, current: new Map(running.map((b) => [b.queue, b.steps])), closed });
+        return { before: closed.get(1)!.before, next: plan[0]!.steps.map((s) => s.id), batch };
+      };
+      for (const batch of [1, 2]) {
+        if (batch === 1) q.freeze(1, ids, AT);
+        supervisor.setControl(1, 'stop');
+        supervisor.setControl(1, 'resume');
+        close();
+        if (inStore) assert.deepEqual(q.skippedTwice(), []);
+        else assert.deepEqual(river(batch), { before: [], next: ids, batch });
+        assert.deepEqual(freeze(), ids, `carried from batch ${batch}`);
+      }
+      // One real skip beside a Stop, on either side, is one skip; two real ones hold the step as before.
+      const skip = (note: string) => {
+        q.progress(1, ids[0]!, { state: 'skipped', note }, AT);
+        // B-445-T01: its estimate changes, so the skip alone does not hold it.
+        open[0]!.agentHours! += 0.1;
+      };
+      skip('the checks failed');
+      assert.deepEqual(q.skippedTwice(), [], 'a Stop, then a skip');
+      supervisor.setControl(1, 'stop');
+      supervisor.setControl(1, 'resume');
+      close();
+      assert.deepEqual(freeze(), ids);
+      supervisor.setControl(1, 'stop');
+      supervisor.setControl(1, 'resume');
+      assert.deepEqual(q.skippedTwice(), [], 'a skip, then a Stop');
+      close();
+      for (const note of ['the checks failed', 'they failed again']) {
+        assert.ok(freeze().includes(ids[0]!));
+        skip(note);
+        supervisor.setControl(1, 'stop');
+        supervisor.setControl(1, 'resume');
+        close();
+      }
+      assert.deepEqual(
+        q.skippedTwice().map((s) => [s.step, s.reason]),
+        [[ids[0], 'they failed again']],
+      );
+      if (!inStore) assert.deepEqual(river(6), { before: [ids[0]], next: ids.slice(1), batch: 6 });
+      assert.deepEqual(freeze(), ids.slice(1));
+    });
+
+  it('the report of a closed batch lists a released step neither as failed nor as waiting on the owner', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    supervisor.setControl(1, 'stop');
+    const b = q.current(1)!;
+    const { report } = closeBatch(b, sweepProposal(b, new Map()), new Map(), []);
+    assert.match(report, /3 steps given back by a Stop/);
+    assert.match(report, /## Failed\n- none\n\n## Waiting on the owner\n- none/);
+  });
+
+  it('Pause keeps every step of the batch', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    supervisor.setControl(1, 'pause');
+    assert.ok(q.current(1)!.steps.every((s) => s.state === 'open'));
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken].sort(), ids);
   });
 });
 
