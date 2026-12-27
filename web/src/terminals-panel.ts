@@ -29,6 +29,7 @@ import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../..
 import { TREE_PLACE, besideTree, placeBesideTree, placed } from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
+import { DatabaseWindow, NO_PLACE } from './database-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -59,9 +60,10 @@ import {
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
-/** The two windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
+/** The windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
 const FILES_ID = '00000000-0000-4000-8000-000000000001';
 const FILE_ID = '00000000-0000-4000-8000-000000000002';
+const DATABASE_ID = '00000000-0000-4000-8000-000000000003';
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -84,6 +86,7 @@ const OLDER_EVERY_MS = 10_000;
     BxWindow,
     BxWindowLayout,
     CompareButton,
+    DatabaseWindow,
     FileWindow,
     FilesWindow,
     HeldTerminals,
@@ -137,6 +140,7 @@ const OLDER_EVERY_MS = 10_000;
                 >
               }
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
+              <bx-button size="sm" data-testid="tm-database" (click)="database()">{{ t().dbTitle }}</bx-button>
             </div>
           }
           <nerv-compare-button />
@@ -257,6 +261,8 @@ const OLDER_EVERY_MS = 10_000;
                     <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
                   } @else if (w.show === 'file') {
                     <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                  } @else if (w.show === 'database') {
+                    <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
@@ -654,6 +660,7 @@ export class TerminalsPanel {
   /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". */
   protected title(w: SavedWindow): string {
     if (w.show === 'files') return this.t().fwTitle;
+    if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
     const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
     const n = same.findIndex((x) => x.id === w.id) + 1;
@@ -806,6 +813,26 @@ export class TerminalsPanel {
       this.change(this.windows().map((w) => (w.id === FILE_ID ? { ...w, folder: place, path } : w)));
     else this.put({ id: FILE_ID, show: 'file', folder: place, path });
     this.bring(FILE_ID);
+  }
+  /** F-174-T18: shows the Database window, a new one or the one that is there. */
+  protected database(): void {
+    this.plus.set(false);
+    this.showWindows(false);
+    if (!this.windows().some((w) => w.id === DATABASE_ID))
+      this.put({ id: DATABASE_ID, show: 'database', folder: NO_PLACE });
+    this.bring(DATABASE_ID);
+  }
+  /** The query typed there, while the page is open. */
+  protected readonly sql = signal('');
+  /** Keeps what the owner picked in it, for the next visit. */
+  protected picksDatabase({ place, path }: FileAt): void {
+    this.change(
+      this.windows().map((w) => {
+        if (w.id !== DATABASE_ID) return w;
+        const { path: _before, ...rest } = w;
+        return { ...rest, folder: place, ...(path && { path }) };
+      }),
+    );
   }
   /** A window that was only just added is drawn first. */
   private bring(id: string): void {

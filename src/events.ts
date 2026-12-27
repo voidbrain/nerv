@@ -31,6 +31,13 @@ export interface EvaInstanceRef {
   evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
   pilot: string | null;
 }
+interface DatabaseLook {
+  label: string;
+  device: string;
+  ms: number;
+  rows: number;
+  ok: boolean;
+}
 export interface EventPayloads {
   'sortie.opened': { source: string; title: string; trust: Trust };
   'sortie.proactive': { trigger: string; slot: string; stage: string; maxActions: number };
@@ -150,6 +157,9 @@ export interface EventPayloads {
   };
   /** F-174-T72: the terminal host runs a terminal that this base did not open. */
   'terminal.unknown': { id: string; seenAt: string };
+  /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
+  'db.connect': DatabaseLook;
+  'db.query': DatabaseLook;
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -206,6 +216,8 @@ export const EVENT_KINDS = [
   'action.failed',
   'terminal.closed',
   'terminal.unknown',
+  'db.connect',
+  'db.query',
   'sortie.done',
   'sortie.retried',
   'owner.press',

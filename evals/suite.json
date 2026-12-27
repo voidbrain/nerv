@@ -352,6 +352,7 @@
       "id": "browser-workshop-g",
       "files": [
         "test/doctor-run.browser.mjs",
+        "test/database-window.browser.mjs",
         "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",

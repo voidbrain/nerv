@@ -1283,6 +1283,20 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'database.used': {
+    type: 'object',
+    required: ['kind', 'label', 'device', 'ms', 'rows', 'ok'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      kind: { type: 'string', enum: ['db.connect', 'db.query'] },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      ms: { type: 'integer', minimum: 0 },
+      rows: { type: 'integer', minimum: 0 },
+      ok: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
   'terminal.unknown': {
     type: 'object',

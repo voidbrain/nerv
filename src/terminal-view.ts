@@ -37,8 +37,11 @@ export interface SavedWindow {
   agent?: string;
   /** F-174-T25: the label of the saved SSH host its terminal ran on, for the header and for Reopen. */
   host?: string;
-  /** F-174-T13: a window that is no terminal: the tree of files, or one file, `path` from the place `folder` names. */
-  show?: 'files' | 'file';
+  /**
+   * A window that is no terminal: the tree of files or one file (F-174-T13), or a database (F-174-T18), whose `path` is
+   * missing while none is picked. `path` starts from the place `folder` names.
+   */
+  show?: 'files' | 'file' | 'database';
   path?: string;
   x: number;
   y: number;

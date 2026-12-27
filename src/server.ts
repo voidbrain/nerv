@@ -68,6 +68,7 @@ import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { parseGoOn } from './window-hold.ts';
+import { handleDatabaseRoute, type Databases } from './database.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
@@ -164,6 +165,8 @@ export function makeServer(
     sshConfig?: string;
     /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
     files?: () => FileRoots;
+    /** F-174-T18: the SQLite databases the Coding page may read. */
+    databases?: Databases;
     /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
     terminals?: Terminals;
     /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
@@ -553,6 +556,9 @@ export function makeServer(
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const may = () => ownSignIn() !== undefined && terminalsOn();
         await handleFilesRoute(options.files(), req, path, may, body, reply);
+      } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
+        const who = () => (terminalsOn() ? ownSignIn() : undefined);
+        await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
