@@ -4,11 +4,12 @@
   "parent": "F-191",
   "title": "A CHANGES verdict written while the lander runs keeps the PR out",
   "goal": "A PR sent back during its landing does not land",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read in #2758 at e0a77c5c2: NERV reads the verdict and the reasons against automatic landing once, just before it starts tools/merge-when-green.mjs. That tool reads no verdict, and a run may take up to 6 h, so a CHANGES written after the start does not stop the merge. Land and the queues' landing have the same gap",
     "A failing test first: a CHANGES verdict, or GitHub's 'changes requested', that arrives after the start and before the merge keeps the PR out, with that reason; in a train the other PRs still land. A verdict that cannot be read keeps the PR out",
-    "The tool is a copy from Project Harness: a change to it is made there first. F-241-T06 (the lander refuses a PR without a current APPROVE) touches the same place: do them together or name what each does"
+    "The tool is a copy from Project Harness: a change to it is made there first. F-241-T06 (the lander refuses a PR without a current APPROVE) touches the same place: do them together or name what each does",
+    "2026-12-27, implemented in NERV: while a lander runs, its PRs' verdicts are read every 30 s; a CHANGES, GitHub's own included, stops it, the PR stays open with the reason, and the others wait again. Ten failed reads in a row stop it too. Tried with the real tool and a real train: nothing merged (test/lander-train.test.ts). Moved to F-191-T26: a verdict in the last seconds before the merge, and the other PRs of a stopped train, which wait until its branch is deleted (exit 9)"
   ],
   "dependsOn": [
     "F-191-T11"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Reviewed 2026-12-27 after implementing; was 1.5 h agent. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

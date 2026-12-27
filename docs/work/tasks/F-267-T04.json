@@ -4,11 +4,12 @@
   "parent": "F-267",
   "title": "test/update-banner.browser.mjs fails on this Mac: its stand-in service forgets the language",
   "goal": "The test passes on a slow or busy Mac too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-27, run alone on a build of main (cab506928): failed 2 of 2, and 2 of 2 on #2819, at 'NERV si aggiorna: avviato' after 10 s, with the page back in English",
     "Cause: the test's setLanguage answers the chosen language but keeps nothing. After a choice the page reads the status again (web/src/language-control.ts) and takes its language, which is still English, so the Italian line shows only if it comes before that answer. The product is right",
-    "The stand-in keeps the language and answers it in languageSettings; tried in a copy outside the repository: passed 3 of 3. The test then passes on this Mac and in CI"
+    "The stand-in keeps the language and answers it in languageSettings; tried in a copy outside the repository: passed 3 of 3. The test then passes on this Mac and in CI",
+    "2026-12-27, implemented: the stand-in keeps the language and answers it; passed 3 of 3 on this Mac on a build of #2758 with #2826"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Reviewed 2026-12-27 after implementing; was 0.25 h agent. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
