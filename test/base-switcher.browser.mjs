@@ -78,7 +78,7 @@ test(
               `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
             ),
             ['orange', 'ochre', 'green'].map((accent) =>
-              rgb(palette({ ...DEFAULT_THEME, accent: /** @type {any} */ (accent) }).accent),
+              rgb(palette({ ...DEFAULT_THEME, mode: 'dark', accent: /** @type {any} */ (accent) }).accent),
             ),
             `the colours on ${path}`,
           );

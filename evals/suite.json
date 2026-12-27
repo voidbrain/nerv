@@ -566,7 +566,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 13
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-p",

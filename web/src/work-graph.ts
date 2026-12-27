@@ -143,11 +143,13 @@ import {
   BxIcon,
   BxIconButton,
   BxMenu,
+  BxStepCard,
   BxToolbar,
   BxToolbarGroup,
   BxWorkGraph,
   type MenuItem,
   type MenuPoint,
+  type StepCardItem,
   type WorkGraphHighlight,
   type WorkGraphLabels,
   type WorkGraphNode as BxCard,
@@ -327,6 +329,7 @@ function readRiverLines(): boolean {
     BxIcon,
     BxIconButton,
     BxMenu,
+    BxStepCard,
     BxToolbar,
     BxToolbarGroup,
     BxWorkGraph,
@@ -1158,7 +1161,27 @@ function readRiverLines(): boolean {
                   }
                 </button>
               }
-              @for (p of layout().nodes; track p.node.id) {
+              @for (p of treemapTiles(); track p.node.id) {
+                <bx-step-card
+                  size="box"
+                  class="wg-tile"
+                  [item]="tileItem(p.node)"
+                  [selected]="selectedId() === p.node.id"
+                  [highlight]="tileHighlight(p.node)"
+                  [attr.data-node-id]="p.node.id"
+                  [style.--wg-tm-colour]="treemapColour(p.node) ?? areaColour(p.node)"
+                  [style.left.px]="p.x"
+                  [style.top.px]="p.y"
+                  [style.width.px]="p.width"
+                  [style.height.px]="p.height"
+                  (click)="openNode(p.node.id, $event)"
+                  (keydown)="onNodeKey($event, p.node.id)"
+                  (focusin)="hover.show(p.node.id)"
+                  (mouseenter)="hover.show(p.node.id)"
+                  (mouseleave)="hover.leave()"
+                />
+              }
+              @for (p of cards(); track p.node.id) {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
                   @let n = pickNumber(p.node.id);
                   <label
@@ -1217,7 +1240,6 @@ function readRiverLines(): boolean {
                 <button
                   type="button"
                   class="wg-node wg-node-box"
-                  [class.wg-tm]="layoutChoice().kind === 'treemap'"
                   [class.wg-row]="layoutChoice().kind === 'list'"
                   [class.critical]="p.node.onCriticalPath"
                   [class.selected]="selectedId() === p.node.id"
@@ -1230,14 +1252,14 @@ function readRiverLines(): boolean {
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
-                  [style.--wg-area]="layoutChoice().kind === 'treemap' ? (treemapColour(p.node) ?? areaColour(p.node)) : areaColour(p.node)"
+                  [style.--wg-area]="areaColour(p.node)"
                   [style.left.px]="p.x"
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
                   [style.padding-inline-end.px]="layoutChoice().kind === 'list' ? 8 + listControls() : null"
                   [attr.aria-haspopup]="'dialog'"
-                  [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
+                  [attr.title]="recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
                   (contextmenu)="menuAt($event, p.node)"
                   (pointerdown)="pressStart($event, p.node)"
@@ -2181,22 +2203,10 @@ function readRiverLines(): boolean {
       margin: 0;
       color: var(--muted);
     }
-    .wg-node-box.wg-tm {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-content: flex-start;
-      padding: 2px 4px;
-      overflow: hidden;
-      border-width: 1px;
-      border-inline-start-width: 4px;
-      border-radius: 2px;
-    }
-    .wg-node-box.wg-tm .wg-rank,
-    .wg-node-box.wg-tm .wg-node-title,
-    .wg-node-box.wg-tm .wg-starts,
-    .wg-node-box.wg-tm .wg-prereq,
-    .wg-node-box.wg-tm .wg-area-pos {
-      display: none;
+    /* A step's tile fills the box its hours give it; its colour is in styles.css, with Bricks' others. */
+    .wg-tile {
+      position: absolute;
+      z-index: 1;
     }
     /* The step's PRs and its acceptance checklist in the task panel. */
     .wg-pr {
@@ -2578,7 +2588,6 @@ function readRiverLines(): boolean {
     .wg-node-box {
       padding-bottom: 30px;
     }
-    .wg-node-box.wg-tm,
     .wg-node-box.wg-row {
       padding-bottom: 4px;
     }
@@ -4680,7 +4689,9 @@ export class WorkGraphView {
       this.longPressed = false; // the click that ends a long press opened the menu, not the panel
       return;
     }
-    this.opener = ev.currentTarget as HTMLElement | null;
+    // A treemap tile's button is inside bx-step-card, whose own element takes no focus.
+    const at = ev.currentTarget as HTMLElement | null;
+    this.opener = at?.querySelector('button') ?? at;
     this.selectNode(id);
   }
 
@@ -5206,6 +5217,49 @@ export class WorkGraphView {
       return [{ key: id, colour, name, icon: '' }];
     });
   });
+
+  /** F-178-T15: the treemap's steps are bx-step-card tiles; every other layout draws the cards. */
+  protected readonly treemapTiles = computed(() => (this.layoutChoice().kind === 'treemap' ? this.layout().nodes : []));
+  protected readonly cards = computed(() => (this.layoutChoice().kind === 'treemap' ? [] : this.layout().nodes));
+
+  protected tileItem(n: WorkGraphNode): StepCardItem {
+    const repo = repoMark(this.graph().repos, n.repo);
+    const queue = this.queues().get(n.id);
+    const working = this.cardWorking(n.id);
+    const about = this.working().get(n.id);
+    const list = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
+    const runner = list(n.runner, this.runnerPending().has(n.id) && this.t().wgRunnerPendingOk);
+    return {
+      id: n.stepId,
+      title: n.title,
+      state: n.state,
+      critical: n.onCriticalPath,
+      projectLabel: repo.name,
+      projectMark: repo.mark,
+      ...(n.category ? { categoryIcon: n.category, categoryLabel: this.catWords()[n.category] } : {}),
+      // The edge takes the tile's own colour, set on it as a custom property.
+      areaStyle: { area: n.area, colorSlot: 'series-blue', pattern: 'solid', colorToken: '--wg-tm-colour' },
+      meta: list(this.nodeHours(n), this.slackShort(n), this.macroShort(n)),
+      ...(queue === undefined ? {} : { queue: this.queueWord(queue) }),
+      ...(runner ? { runner } : {}),
+      ...(working ? { working: this.workingShort(working) } : {}),
+      ...(this.notes().has(n.id) ? { note: this.t().wgNoted } : {}),
+      tooltip: list(
+        n.id,
+        n.title,
+        this.stateWord(n.state),
+        this.macroFull(n),
+        about && this.workingFull(about),
+        this.recapText(n) + this.startTip(n),
+      ),
+    };
+  }
+
+  /** The focused step's lineage, and what recedes: outside it, or outside the area under the pointer. */
+  protected tileHighlight(n: WorkGraphNode): 'lineage' | 'dim' | null {
+    if (this.inLineage(n.id) === false || this.outside(n)) return 'dim';
+    return this.inLineage(n.id) ? 'lineage' : null;
+  }
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
