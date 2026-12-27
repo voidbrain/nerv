@@ -733,7 +733,8 @@
         "test/terminal-status.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/control-theme.browser.mjs",
-        "test/queue-buttons.browser.mjs"
+        "test/queue-buttons.browser.mjs",
+        "test/queue-buttons-steps.browser.mjs"
       ],
       "families": [
         "workshop-graph",

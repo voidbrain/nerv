@@ -28,19 +28,9 @@ import { Session } from './session.ts';
     }
   `,
   styles: `
-    /* bx-menu reads the Bricks tokens: map them to the workspace's. */
     :host {
       font-size: 13px;
       letter-spacing: normal;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-surface-raised: var(--panel2);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-focus: var(--accent);
     }
     /* Looks as the header's other small buttons (the shell's chrome-btn). */
     .switch {

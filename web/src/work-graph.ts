@@ -105,6 +105,9 @@ import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import { ForecastStore } from './forecast-store.ts';
+import { QueueHealthReading } from './queue-health.ts';
+import { QueueRows, queueActionLabel, type QueueButton } from './queue-rows.ts';
+import { QueueStop } from './queue-stop.ts';
 import {
   areaTokens,
   depDay,
@@ -159,6 +162,7 @@ import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
+import { controlRows } from '../../src/queue-rows.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { parkedPrerequisite } from '../../src/queues.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
@@ -332,6 +336,8 @@ function readRiverLines(): boolean {
     BacklogView,
     BxDraftBar,
     StallAlerts,
+    QueueRows,
+    QueueStop,
   ],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
@@ -1450,6 +1456,9 @@ function readRiverLines(): boolean {
               </span>
             </div>
             <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
+            @if (queueOn(sel.id); as q) {
+              <nerv-queue-rows class="wg-queue-on" [only]="q" />
+            }
             @if (sel.ownerKind && sel.state !== 'done') {
               <!-- An owner step opens with what the problem is and what to do or decide. -->
               <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
@@ -1739,6 +1748,7 @@ function readRiverLines(): boolean {
         [label]="t().wgMenu + ' ' + stepIdOf(menuFor())"
         (chosen)="onMenu($event)"
       />
+      <nerv-queue-stop (stopped)="controlQueue($event.queue, 'stop')" />
     </div>
       <!-- The categories of the steps on screen, each icon with its name. -->
     <ng-template #catLegendTpl>
@@ -1795,12 +1805,6 @@ function readRiverLines(): boolean {
        then the counters and the zoom, each a group apart on one row; a group moves to the next row whole, never split. */
     .wg-bar {
       font-size: 12px;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
     .wg-area-chips {
@@ -1893,10 +1897,6 @@ function readRiverLines(): boolean {
       position: relative;
       transform-origin: 0 0;
     }
-    .wg-view {
-      /* Bricks' scrollbars (data-bx-host): thin, shown on hover, in the workspace's muted colour */
-      --bx-scrollbar-thumb: var(--muted);
-    }
     .wg-view.fill {
       overflow: auto;
       /* Room for the scroll bar kept, so the rows never move when more steps show */
@@ -1936,7 +1936,6 @@ function readRiverLines(): boolean {
     }
     bx-disclosure {
       margin-top: 10px;
-      --bx-disclosure-fg: var(--text);
     }
     .wg-list-row .wg-node-meta {
       text-align: end;
@@ -2034,16 +2033,6 @@ function readRiverLines(): boolean {
        project and step ID, the title on up to two lines, then kind, area and why on one muted line. */
     .wg-turn-graph {
       display: block;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-warn: var(--warn);
-      --bx-ok: var(--ok);
     }
     /* The area's colour on the card's leading edge, as on the Steps tab's cards. */
     .wg-tc {
@@ -2317,12 +2306,6 @@ function readRiverLines(): boolean {
     .wg-head .wg-fold {
       float: right;
       pointer-events: auto;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
     }
     /* A step's category icon: muted beside the ID, its name as tooltip and accessible name; a legend names each one. */
     .wg-cat {
@@ -2366,21 +2349,6 @@ function readRiverLines(): boolean {
       z-index: 4;
       display: inline-flex;
       gap: 4px;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-    }
-    /* A card's menu reads the Bricks list tokens: mapped to the workspace's. */
-    bx-menu {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-focus: var(--accent);
     }
     /* Select mode's checkbox on a card's bottom-left corner, with the pick's number. */
     .wg-pick {
@@ -2956,8 +2924,6 @@ function readRiverLines(): boolean {
     /* The Bricks side sheet takes the panel's own colour and lets its sticky top bar reach the edges. */
     .wg-sheet {
       --bx-dialog-padding: 0;
-      --bx-dialog-bg: var(--panel2);
-      --bx-dialog-fg: var(--text);
     }
     .wg-detail.wg-panel {
       border: 0;
@@ -2998,6 +2964,9 @@ function readRiverLines(): boolean {
       border-inline-start: 3px solid var(--accent);
       border-radius: 6px;
       font-size: 0.85rem;
+    }
+    .wg-queue-on {
+      margin-block: 6px;
     }
     /* An owner step's problem and what to do or decide, on top. */
     .wg-owner-brief {
@@ -3131,6 +3100,10 @@ function readRiverLines(): boolean {
       align-items: center;
       gap: 4px;
       min-width: 0;
+    }
+    /* In words it is long: it wraps before the buttons beside it. */
+    .wg-detail-meta .wg-working {
+      white-space: normal;
     }
     .wg-detail-id-wrap {
       display: inline-flex;
@@ -3366,10 +3339,12 @@ export class WorkGraphView {
     }
     const pick = { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick };
     const runner = [{ value: 'runners', label: t.wgMenuRunner }, ...suggestMenuItems(this.suggestion(), t)];
+    const running = this.queueItems(id);
     const { queues = [], parked = [] } = this.positionsDraft.positions();
     // F-185-T02: a parked step leaves every queue and prioritising until it is unparked.
-    if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }, ...runner];
+    if (parked.includes(id)) return [...running, pick, { value: 'unpark', label: t.wgMenuUnpark }, ...runner];
     return [
+      ...running,
       pick,
       { value: 'prioritise', label: t.wgMenuPrioritise },
       { value: 'pin', label: this.pinned(id) ? t.wgUnpin : t.wgPinNow },
@@ -3425,8 +3400,38 @@ export class WorkGraphView {
     const id = this.menuFor();
     return this.picked().includes(id) ? [...this.picked()] : [id];
   }
+  private readonly queueHealth = inject(QueueHealthReading);
+  private readonly queueStop = viewChild(QueueStop);
+  /** F-221-T04: the queue whose agent is on the step now, from the queues' own health; null without that word. */
+  protected queueOn(id: string): number | null {
+    return [...(this.queueHealth.health()?.values() ?? [])].find((h) => h.job?.step === id)?.queue ?? null;
+  }
+  /** Pause or Resume and Stop of that queue, as in its row on the Timeline (F-221-T03). */
+  private queueItems(id: string): MenuItem[] {
+    const queue = this.queueOn(id);
+    if (queue === null || !this.forecastStore.controlsRead()) return [];
+    const row = controlRows(this.forecastStore.saved(), this.forecastStore.controls(), this.queueHealth.health()).find(
+      (r) => r.queue === queue,
+    );
+    const actions: QueueButton[] = [...(row?.hold ? [row.hold] : []), ...(row?.stop ? (['stop'] as const) : [])];
+    return actions.map((a) => ({ value: `control:${a}`, label: queueActionLabel(this.t(), a, queue) }));
+  }
+  /** A change NERV did not take is said on the step's panel, with Try again. */
+  protected async controlQueue(queue: number, action: QueueButton, step = this.menuFor()): Promise<void> {
+    await this.forecastStore.control(queue, action);
+    this.queueHealth.readSoon();
+    if (this.forecastStore.failed().has(queue)) this.selectNode(step);
+  }
   protected async onMenu(value: string): Promise<void> {
     const id = this.menuFor();
+    if (value.startsWith('control:')) {
+      const queue = this.queueOn(id);
+      const action = value.slice(8) as QueueButton;
+      if (queue === null) return;
+      if (action === 'stop') this.queueStop()?.ask(queue);
+      else void this.controlQueue(queue, action);
+      return;
+    }
     const refs = this.menuRefs();
     if (value === 'runners') {
       this.menuRunners.set(true);
@@ -4268,19 +4273,22 @@ export class WorkGraphView {
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
-    const inChat = (ev: Event) =>
-      ev.composedPath().some((el) => el instanceof Element && el.localName === 'nerv-workshop-chat');
+    // F-164-T57: the Misato chat talks about the selected step, so using it keeps the selection. F-221-T04: so does
+    // the question before a queue's Stop, whose answer shows on the panel.
+    const keeps = (ev: Event) =>
+      ev
+        .composedPath()
+        .some((el) => el instanceof Element && ['nerv-workshop-chat', 'nerv-queue-stop'].includes(el.localName));
     const onDocClick = (ev: MouseEvent) => {
       if (!this.selectedId() || this.ignoreOutsideClick) return;
       // The whole Bricks sheet counts as the panel, its resize edge too.
       const panel = this.panel()?.nativeElement.closest('dialog');
       if (panel && ev.composedPath().includes(panel)) return;
-      // F-164-T57: the Misato chat talks about the selected step, so using it keeps the selection.
-      if (inChat(ev)) return;
+      if (keeps(ev)) return;
       this.closePanel();
     };
     const onDocKeydown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && this.selectedId() && !inChat(ev)) {
+      if (ev.key === 'Escape' && this.selectedId() && !keeps(ev)) {
         ev.preventDefault();
         this.closePanel();
       }

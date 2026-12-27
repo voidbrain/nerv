@@ -104,10 +104,6 @@ const EVERY_MS = 10_000;
       container-type: inline-size;
     }
     bx-stat {
-      --bx-stat-bg: var(--panel);
-      --bx-stat-fg: var(--text);
-      --bx-stat-muted: var(--muted);
-      --bx-stat-border: var(--border);
       --bx-stat-radius: 6px;
       --bx-stat-padding: 8px 10px;
     }

@@ -410,7 +410,7 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       later: false,
       models: runnerModels('claude'),
       control: null,
-      stop: false,
+      stop: true,
       remove: true,
     });
     assert.deepEqual(queueControls(settings, 2, now, [{ queue: 2, control: 'paused' }]), {
@@ -420,16 +420,13 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       stop: true,
       remove: true,
     });
-    // Stopped, it offers Resume and no second Stop; the queue before it is then the last one running and may stop.
+    // Stopped, it offers Resume and no second Stop.
     const stopped = [{ queue: 2, control: 'stopped' as const }];
     assert.equal(queueControls(settings, 2, now, stopped).control, 'stopped');
     assert.equal(queueControls(settings, 2, now, stopped).stop, false);
-    assert.equal(queueControls(settings, 1, now, stopped).stop, false, 'the only queue left running never stops');
-    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, [{ queue: 3, control: 'stopped' }]).stop, true);
-    // B-434 (review of #1862): with queue 1 stopped of 3, Stop stays on the last queue still running (3), not on 2.
-    const firstStopped = [{ queue: 1, control: 'stopped' as const }];
-    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, firstStopped).stop, false);
-    assert.equal(queueControls({ ...settings, queues: 3 }, 3, now, firstStopped).stop, true);
+    // F-221-T04 (changed on purpose): any running queue can be stopped, as on the Timeline and in the agents panel.
+    assert.equal(queueControls(settings, 1, now, stopped).stop, true);
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, []).stop, true);
     assert.deepEqual(queueControls(settings, 3, now, []), {
       later: true,
       models: runnerModels('codex'),

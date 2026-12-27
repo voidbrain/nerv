@@ -129,21 +129,6 @@ const PROJECT_KEY = 'nerv.compare.project';
   `,
   styles: `
     :host {
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--panel);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-focus: var(--accent);
       display: block;
       min-width: 0;
       container: compare / inline-size;

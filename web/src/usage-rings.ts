@@ -117,15 +117,6 @@ type ShownWindow = UnknownWindow & { known: UsageWindow | null };
       list-style: none;
       font-size: 12px;
       color: var(--muted);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      /* Bricks declares these on :root, so they keep its light colours unless declared again here. */
-      --bx-ring-meter-track: var(--bx-border);
-      --bx-meter-mark: var(--bx-text);
     }
     li {
       display: inline-flex;
@@ -137,7 +128,6 @@ type ShownWindow = UnknownWindow & { known: UsageWindow | null };
     }
     li {
       position: relative; /* its popover opens under it */
-      --bx-accent: var(--accent);
     }
     button.name {
       min-height: 24px;
