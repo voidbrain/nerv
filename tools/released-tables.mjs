@@ -3,7 +3,7 @@
 // in CI, not on the live NERV. After a change that adds a table or a column: `node tools/released-tables.mjs`.
 // `--from DATABASE` starts from that database's tables instead, for those made only when first used. It reads names and
 // columns, never a row. Nothing may leave the file: the tool refuses, as the update would.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -104,7 +104,14 @@ function schemaOf(database) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const [option, from, ...more] = process.argv.slice(2);
   if (more.length || (option !== undefined && (option !== '--from' || !from))) {
     console.error('Usage: node tools/released-tables.mjs [--from DATABASE]');

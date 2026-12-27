@@ -188,7 +188,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(agents.typed[5] ?? '', /--session-id [a-f0-9-]{36}\r$/);
         assert.ok(!ids.some((id) => agents.typed[5]?.includes(String(id))), 'a new conversation');
         await until(`!document.querySelector('[data-testid="tm-gone"]')`, 5000);
-        assert.equal(await evaluate(`document.querySelectorAll('nerv-terminal-window').length`), 2, 'the same window');
+        // The same window: the new one may stand beside the old one for a moment.
+        await until(`document.querySelectorAll('nerv-terminal-window').length === 2`, 5000);
 
         // agy takes no ID, OpenCode does not say when one is gone.
         await start('agy');

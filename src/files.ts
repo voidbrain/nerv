@@ -13,6 +13,7 @@ import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
 import { open, opendir, readdir, readlink, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { removeMade } from './made-file.ts';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import { closed, holdsKeys, inside, keepsSignIns, names } from './file-names.ts';
@@ -253,7 +254,10 @@ const otherName = (info: Stats, path: string, k: Known): boolean =>
 export async function openReal(path: string, flags: number = constants.O_RDONLY, mode?: number): Promise<FileHandle> {
   const noLinks = process.platform === 'darwin' ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
   const file = await open(path, flags | (constants.O_NONBLOCK ?? 0) | noLinks, mode);
-  if (process.platform !== 'linux' || (await readlink(`/proc/self/fd/${file.fd}`)) === path) return file;
+  if (process.platform !== 'linux') return file;
+  const real = await readlink(`/proc/self/fd/${file.fd}`).catch(() => '');
+  if (real === path) return file;
+  if (flags & constants.O_CREAT && flags & constants.O_EXCL) await removeMade(file, real);
   await file.close();
   throw new FilesRefused('gone');
 }
