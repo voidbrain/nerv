@@ -101,10 +101,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }).length;
         })()`;
           assert.ok((await evaluate(outside)) > 0, 'zoomed in, some cards are out of view');
-          const shown = await evaluate(`document.querySelectorAll('.wg-node[data-node-id]').length`);
           await evaluate(`${fit}.click()`);
           await until(`${outside} === 0`, 5000);
-          assert.equal(await evaluate(`document.querySelectorAll('.wg-node[data-node-id]').length`), shown);
+          // F-205-T02 (deliberate): 50 steps are drawn at a time, and Fit draws the others that come into view.
+          await until(`document.querySelectorAll('.wg-node[data-node-id]').length === 60 && ${outside} === 0`, 5000);
           await evaluate(key('0'));
           await until(`${scale} === 1`, 5000);
 
