@@ -63,8 +63,9 @@ const NAMED = /\.(?:db3?|sqlite3?)$/i;
  */
 const OWN_SHOWN: readonly string[] = ['nerv.sqlite', 'coordinator-standby.sqlite'];
 /**
- * Columns of NERV's own data that hold a key, a sign-in or an address that is one: listed with their table, never read.
- * A test compares this with the tables that the code makes; the last six are in files that are not shown at all.
+ * Columns of NERV's own databases, and of a copy of one anywhere, that hold a key, a sign-in or an address that is one:
+ * listed with their table, never read. A test compares this with the names in the tables that the code makes; a new
+ * column with an ordinary name that holds one is added here by hand. Free text is shown as it is.
  */
 export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   'push_vapid.private_key',
@@ -79,6 +80,8 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   'worker_jobs.owner_key',
   'worker_approvals.lease',
   'peer_approvals_used.token',
+  'kaji_outbox_approvals.approval',
+  'session_limit_targets.session_id',
   'root_migrations.nonce',
   'root_migration_resource.nonce',
   'resource.nonce',
@@ -93,6 +96,11 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
  * (tried 2026-12-27, SQLite 3.54.0). The words are refused wherever they stand, in a text or a comment too.
  */
 const JOINS_BY_NAME = /\b(?:using|natural)\b/i;
+/** A database with all tables of one of these is NERV's own or a copy: its store, and the file of its sign-ins. */
+const OWN_TABLES = [
+  ['push_vapid', 'registry'],
+  ['identity', 'tickets', 'clients'],
+];
 
 const WHY = {
   'not-shown': [403, 'NERV does not show this.'],
@@ -275,12 +283,17 @@ const allowedOfOwn = (action: number, what: string | null, column: string | null
     ? constants.SQLITE_DENY
     : allowed(action, what);
 
+/** Of a database whose closed columns are kept closed: whether a view in it joins by equal names. */
+interface Guarded {
+  joins: boolean;
+}
+
 /**
  * SQLite makes two files beside a database in WAL mode as soon as anyone reads it, and leaves them when that one may not
  * write. A program that has it open has made them already; where they are missing nobody writes, and `immutable` reads
  * without them.
  */
-async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
+async function openReading(path: string, place: string): Promise<{ db: DatabaseSync; guarded?: Guarded }> {
   const head = await header(path);
   if (!head) throw new DatabaseRefused('no-database');
   const still = head[18] === 2 && !existsSync(`${path}-wal`);
@@ -289,8 +302,17 @@ async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
     readBigInts: true,
     timeout: 2000,
   });
+  const made = db.prepare("SELECT name, type, sql FROM sqlite_schema WHERE type IN ('table', 'view')").all() as {
+    name: string;
+    type: string;
+    sql: string | null;
+  }[];
+  const tables = new Set(made.filter((x) => x.type === 'table').map((x) => x.name.toLowerCase()));
+  const own = place === OWN_DATA || OWN_TABLES.some((all) => all.every((name) => tables.has(name)));
   db.setAuthorizer(own ? allowedOfOwn : allowed);
-  return db;
+  // NERV makes no such view; one that was added to a copy would hide the words from the look at the statement.
+  const joins = made.some((x) => x.type === 'view' && JOINS_BY_NAME.test(x.sql ?? ''));
+  return { db, ...(own && { guarded: { joins } }) };
 }
 
 const cell = (value: unknown): DatabaseCell => {
@@ -481,12 +503,16 @@ export async function databaseApart(
     if (busy >= MAX_BUSY) throw new DatabaseRefused('busy');
     busy++;
   }
-  const { answer, gone } = askApart<{ done: unknown } | { refused: DatabaseRefused['code']; said: string }>(
-    import.meta.url,
-    CHILD_FLAG,
-    request,
-    { ms, threads: what === 'find' ? PLACES_AT_ONCE : 4, ...(signal && { signal }) },
-  );
+  type Heard = { done: unknown } | { refused: DatabaseRefused['code']; said: string };
+  let asking: ReturnType<typeof askApart<Heard>>;
+  try {
+    const threads = what === 'find' ? PLACES_AT_ONCE : 4;
+    asking = askApart<Heard>(import.meta.url, CHILD_FLAG, request, { ms, threads, ...(signal && { signal }) });
+  } catch (e) {
+    leave();
+    throw e;
+  }
+  const { answer, gone } = asking;
   void gone.then(leave);
   const heard = await answer.catch((e: unknown) => {
     throw new DatabaseRefused(e instanceof NoAnswer ? 'slow' : 'unread');
@@ -498,11 +524,10 @@ export async function databaseApart(
 async function answered(what: What, roots: DatabaseRoots, a: Asked): Promise<object> {
   if (what === 'files') return databasesIn(roots, a.place);
   if (what === 'find') return isPath(a.text!) ? findPath(roots, a.text!) : findAnywhere(roots, a.text!, a.ms!);
-  const own = a.place === OWN_DATA;
-  if (own && what === 'query' && JOINS_BY_NAME.test(a.sql!)) throw new DatabaseRefused('using');
-  const db = await openReading(await located(roots, a.place, a.path!), own);
+  const { db, guarded } = await openReading(await located(roots, a.place, a.path!), a.place);
   try {
     if (what === 'tables') return { tables: tablesOf(db) };
+    if (guarded && (guarded.joins || JOINS_BY_NAME.test(a.sql ?? ''))) throw new DatabaseRefused('using');
     return what === 'rows' ? rowsOf(db, a) : answerOf(db, a.sql!);
   } finally {
     db.close();

@@ -25,10 +25,15 @@ Of NERV's own data only `nerv.sqlite` and a standby base's `coordinator-standby.
 `src/database.ts`; any other file there, such as `native-auth.sqlite` with its sign-ins, is not listed, found or opened. A
 database with a second name (a hard link) opens nowhere, since the other name may be there or in a closed folder.
 
-In those two, a column with a key or a sign-in is listed and never read (`CLOSED_COLUMNS`, such as
+In those two, and in a copy of one or of the sign-ins' file anywhere, a column with a key or a sign-in is listed and never read (`CLOSED_COLUMNS`, such as
 `push_vapid.private_key`): SQLite's authorizer refuses the statement, also through a view, `SELECT *` or a subquery. It says
 nothing of a join by equal names, and a `FULL JOIN … USING` showed the value (tried 2026-12-27), so `USING` and `NATURAL`
-are refused on NERV's own data. A test compares the list with the tables in the code.
+are refused there. A test repeats this against SQLite itself, so another version is looked at again. A copy is known by its
+tables (`OWN_TABLES`).
+
+What the list does not cover: a test finds only new columns whose names sound like a key, so one with an ordinary name, as
+`kaji_outbox_approvals.approval`, needs a decision by hand; and free text (`events.payload`, `actions.args`, the logs of
+runs) is shown as it is.
 
 A question runs in a process of its own, which is ended at the limit or when the window closes. The other rows are shown as
 they are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
