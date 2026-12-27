@@ -324,3 +324,66 @@ test('what the page gets is the same whatever the password, its length too', asy
   }
   assert.equal(new Set(answers).size, 1, answers.join());
 });
+
+test('a password that a pasted address holds in another part is refused, so it is neither kept nor shown', () => {
+  for (const address of [
+    'postgres://reader%3AInv-9@h/parts',
+    'postgres://reader;password=Inv-9@h/parts',
+    'postgres://reader@h/parts;password=Inv-9',
+    'postgres://reader@h/parts%3Fpassword%3DInv-9',
+    'postgres://reader@h/parts%26password%3DInv-9',
+    'postgres://reader@h/parts%23Inv-9',
+    'postgres://reader%3AInv-9%40h@h/parts',
+    '//reader:Inv-9@h/parts',
+    '/reader:Inv-9@h/parts',
+    '//reader:Inv/9@h/parts',
+    '//h/parts?user=reader&password=Inv-9',
+  ])
+    assert.equal(splitAddress(address), undefined, address);
+  for (const path of ['/data/parts.db', '/data/a@b/parts.db', '/data/12:30/parts.db', '~/parts & more.db'])
+    assert.deepEqual(splitAddress(path), { saved: { kind: 'sqlite', path } });
+  assert.equal(splitAddress('postgres://reader%40club@h/parts-2_b')?.saved.user, 'reader@club');
+});
+
+test("another base's Keychain entry of the same name is neither overwritten nor removed", async (t) => {
+  const m = mac(t);
+  const store = new Store(':memory:', undefined, { home: m.dir });
+  t.after(() => store.close());
+  const there = new DatabaseConnections(store.db, m.keychain);
+  await m.connections.save({ label: 'Parts', address: ADDRESS });
+  const before = m.items();
+  const other = 'postgres://reader@new.example.test/parts';
+  await assert.rejects(there.save({ label: 'Parts', address: other, password: 'theirs' }), refused('elsewhere'));
+  assert.deepEqual([there.list(), m.items()], [[], before]);
+  await there.save({ label: 'Parts', address: other });
+  await there.remove({ label: 'Parts' });
+  assert.deepEqual(m.items(), before);
+  assert.equal(await m.connections.password('Parts'), 'Inv@nted-9');
+  // The same server and user, and a write that fails: what was there stays.
+  store.db.exec("CREATE TRIGGER full BEFORE INSERT ON database_connections BEGIN SELECT RAISE(ABORT, 'no room'); END");
+  await assert.rejects(there.save({ label: 'Parts', address: ADDRESS, password: 'theirs' }), /no room/);
+  assert.deepEqual(m.items(), before);
+  assert.equal(await m.connections.password('Parts'), 'Inv@nted-9');
+});
+
+test('an entry left by a NERV that ended before its row was written is taken over by the same connection', async (t) => {
+  const m = mac(t);
+  await m.connections.save({ label: 'Parts', address: ADDRESS });
+  m.store.db.exec('DELETE FROM database_connections');
+  await assert.rejects(
+    m.connections.save({ label: 'Parts', address: 'postgres://reader@new.example.test/parts', password: 'other' }),
+    refused('elsewhere'),
+  );
+  await m.connections.save({ label: 'Parts', address: ADDRESS, password: 'again' });
+  assert.equal(await m.connections.password('Parts'), 'again');
+  await m.connections.remove({ label: 'Parts' });
+  assert.deepEqual(m.items(), {});
+});
+
+test('half a sign in a name is refused: two such names are one in the Keychain', async (t) => {
+  const m = mac(t);
+  for (const label of ['\ud800', 'Parts \udc01'])
+    await assert.rejects(m.connections.save({ label, address: ADDRESS }), refused('label'));
+  assert.deepEqual([m.connections.list(), m.items()], [[], {}]);
+  assert.equal((await m.connections.save({ label: 'Parts \u{1f527}', address: ADDRESS })).length, 1);
+});
