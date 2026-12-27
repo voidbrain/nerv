@@ -282,3 +282,21 @@ test("no link anywhere in what git writes, and no origin's branch that stands fo
   await assert.rejects(gitWorktree(p.folder('relay'), 'next'), refused('failed'));
   assert.deepEqual(readdirSync(join(outside, 'worktrees')), ['lane']);
 });
+
+test("git's words show no more of an address than its host", async (t) => {
+  const p = project(t);
+  for (const url of [
+    'http://127.0.0.1:1/x.git?word=invented-word',
+    'http://127.0.0.1:1/x.git#invented-word',
+    'http://invented-word@127.0.0.1:1/x.git',
+    'http://one:invented-word@127.0.0.1:1/invented-word/x.git',
+    'nowhere/x.git?word=invented-word',
+  ]) {
+    run(p.primary, 'remote', 'set-url', 'origin', url);
+    await assert.rejects(gitFetch(p.folder()), (e: unknown) => {
+      refused('offline')(e);
+      assert.doesNotMatch((e as GitRefused).detail ?? '', /invented-word/, url);
+      return true;
+    });
+  }
+});
