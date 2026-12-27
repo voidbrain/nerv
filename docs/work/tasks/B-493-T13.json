@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "estimateAgentHours": 2
   },
   "category": "code",

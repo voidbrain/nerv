@@ -7,11 +7,15 @@
   "status": "implemented",
   "acceptance": [
     "src/server.ts under 1,000 lines with route modules per area; the same tests, unchanged, pass before and after (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)",
-    "check:source-sizes fails when a file grows past its recorded ceiling (today's size for files already over 600, 600 for the rest) (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)"
+    "check:source-sizes fails when a file grows past its recorded ceiling (today's size for files already over 600, 600 for the rest) (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)",
+    "2026-12-27, implemented and read by the joiner: the routes stand in the same order with the same conditions, bodies and limits as before the move, by a comparison of the whole text. The Git, database, file and working-terminal routes that came since stand in src/server.ts beside the terminals'. The new files ask for a security review as src/server.ts does (.harness.json, test/review-class.test.ts), and the packs' import rule reads them too. The ceilings are the sizes of the day it lands; a file over 600 lines cannot grow after that."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/server.ts",
+    "src/server-routes.ts",
+    "tools/check-source-sizes.mjs",
+    "tools/source-size-ceilings.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -25,10 +29,10 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 5
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
