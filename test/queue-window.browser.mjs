@@ -43,7 +43,7 @@ for (const [language, words, month] of /** @type {const} */ ([
   [
     'en',
     {
-      held: /93% of Codex’s 30-day limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d on \d+ \w+\./,
+      held: /93% of Codex’s 30-day limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d on \d+ \w+( \d{4})?\./,
       heldOne: /93% of Codex’s 30-day limit is used \(read at \d\d:\d\d\)\. Q-02 goes on at /,
       press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
       on: 'Q-01 goes on past 90% of Codex’s 30-day limit until ',
@@ -108,8 +108,12 @@ for (const [language, words, month] of /** @type {const} */ ([
         );
       use(93);
       // The 30 days are long: the button itself says until which day the queue goes on.
-      const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Rome' });
-      const presses = words.press.map((name) => (month ? `${name} until ${day.format(new Date(ends))}` : name));
+      const rome = (/** @type {Intl.DateTimeFormatOptions} */ parts, at = new Date()) =>
+        new Intl.DateTimeFormat('en-GB', { ...parts, timeZone: 'Europe/Rome' }).format(at);
+      // In December the day is in the next year, and says so.
+      const year = rome({ year: 'numeric' }, new Date(ends)) !== rome({ year: 'numeric' });
+      const day = rome({ day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }, new Date(ends));
+      const presses = words.press.map((name) => (month ? `${name} until ${day}` : name));
       const goes = (/** @type {number} */ q) =>
         store.queues().grants.goesOn(q, provider, { percent: 93, until: ends, read }, new Date());
       Object.assign(store, {
