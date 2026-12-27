@@ -32,7 +32,7 @@ type RouteKind = 'loop' | 'answer' | 'declined' | 'relay';
 type FlowAction = FeedSortieDetail['detail'][number];
 
 /** GET /api/sorties/:id: the sortie, its actions, and the model timings that the old page read too. */
-export type FlowDetail = FeedSortie & FeedSortieDetail & { timings?: { role: string; durationMs: number }[] };
+export type FlowDetail = FeedSortie & FeedSortieDetail;
 
 /** The routes of the map, as dashboard.js EDGES. */
 const ROUTES: readonly (readonly [Stage, Stage, RouteKind?])[] = [

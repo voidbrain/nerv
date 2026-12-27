@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { palette } from '../src/dashboard-theme.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -30,7 +31,7 @@ test(
     const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
     store.bases = async () => [
       base('NERV-01', 'Neo Tokyo-3', { self: true }),
-      ...(known ? [base('NERV-02', 'Tabgha', { dashboard: OTHER })] : []),
+      ...(known ? [base('NERV-02', 'Tabgha', { dashboard: OTHER, accent: 'ochre' })] : []),
     ];
     store.dashboards = () => ({ self: 'NERV-01', origins: known ? [OTHER] : [] });
     const token = 'o'.repeat(32);
@@ -115,6 +116,17 @@ test(
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="base-offer-text"]').textContent.trim()`),
           'NERV-01 is off, NERV-02 is up.',
+        );
+        // F-163-T07: each base in the line has a mark in its own colour, NERV-01's by its id.
+        const mode = await evaluate('document.documentElement.style.colorScheme');
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="base-offer-mark"]')].map((m) => [m.dataset.base, m.style.getPropertyValue('--mark'), m.getAttribute('aria-hidden')])`,
+          ),
+          [
+            ['NERV-01', palette({ theme: 'simple', mode, accent: 'orange' }).accent, 'true'],
+            ['NERV-02', palette({ theme: 'simple', mode, accent: 'ochre' }).accent, 'true'],
+          ],
         );
         await new Promise((done) => setTimeout(done, 1000));
         assert.equal(await evaluate('location.origin'), homeOrigin, 'still on the first base: no switch without a tap');

@@ -1067,6 +1067,7 @@ export const messages = {
     tlCalendar: 'Sessioni e notti',
     tlCalendarLabel: 'Le tue sessioni, le corse notturne e gli atterraggi',
     // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandings: 'Atterraggi',
     tlLandTrain: 'Treno',
     tlLandPr: 'PR',
     tlLandPrs: 'PR',
@@ -1186,8 +1187,10 @@ export const messages = {
     tlLandingFew: '(tutti i repository: meno di 4 settimane di unioni)',
     tlLandingOthers: 'altri',
     tlBasisSet: 'ore al giorno scelte da te',
-    tlPlannedOne: 'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
-    tlPlanned: 'Previste: {n} code (impostate qui, non lette dagli agenti in esecuzione)',
+    queuesOne: '1 coda',
+    queuesMany: '{n} code',
+    queuesWorking: '{n} al lavoro ora',
+    queueRuns: 'esegue {step} ({runner})',
     tlRatio: 'ore reali / stimate',
     // F-185-T17: each queue's batch budget and its basis, in the Timeline's info.
     tlBudget:
@@ -1367,7 +1370,6 @@ export const messages = {
     qfCap: 'Tetto totale in dollari (facoltativo)',
     rvIdle: 'Niente è in corso nelle code di NERV: un lotto tenuto fuori da esse non appare In corso.',
     rvRun: 'Esecuzione',
-    rvRunPlan: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
     rvAskMisato: 'Chiedi a Misato',
     rvAddRun: "+ Aggiungi un'esecuzione",
     rvTrainStarted: 'partito alle',
@@ -3204,6 +3206,7 @@ export const messages = {
     tlCalendar: 'Sessions and nights',
     tlCalendarLabel: 'Your sessions, the night runs and the landings',
     // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandings: 'Landings',
     tlLandTrain: 'Train',
     tlLandPr: 'PR',
     tlLandPrs: 'PRs',
@@ -3322,8 +3325,10 @@ export const messages = {
     tlLandingFew: '(all repositories: fewer than 4 weeks of merges)',
     tlLandingOthers: 'others',
     tlBasisSet: 'hours a day set by you',
-    tlPlannedOne: 'Planned: 1 queue (set here, not read from running agents)',
-    tlPlanned: 'Planned: {n} queues (set here, not read from running agents)',
+    queuesOne: '1 queue',
+    queuesMany: '{n} queues',
+    queuesWorking: '{n} running now',
+    queueRuns: 'runs {step} ({runner})',
     tlRatio: 'actual / estimated hours',
     tlBudget:
       '{queue} batch: up to {h} agent hours, the median of the hours done in its last measured batches ({list})',
@@ -3498,7 +3503,6 @@ export const messages = {
     qfCap: 'Total dollar cap (optional)',
     rvIdle: "Nothing runs in NERV's queue store: a batch tracked outside it does not show as Running.",
     rvRun: 'Run',
-    rvRunPlan: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
     rvAskMisato: 'Ask Misato',
     rvAddRun: '+ Add a run',
     rvTrainStarted: 'started',

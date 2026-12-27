@@ -1542,7 +1542,12 @@ function migrateTheme(name) { return { "eva-full":["eva", "dark", "orange"], "ev
    page simply starts on the default. */
 const PREFS = "nerv.dashboard.prefs";
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; } }
-function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify({ theme:state.theme, mode:state.mode, accent:state.accent, crt:!!state.crt })); } catch { /* storage blocked: not remembered */ } }
+/* F-163-T07: the colour this browser chose, stored only then; until then the page has its base's own colour, from the
+   list of bases the workspace keeps in this browser (nerv.bases), then from the live list (live.js). */
+let chosenAccent;
+function keptBaseAccent() { try { return JSON.parse(localStorage.getItem("nerv.bases") || "[]").find(b => b.self).accent; } catch { return undefined; } }
+function useBaseAccent(accent) { if (!chosenAccent && ACCENTS[accent] && accent !== state.accent) setTheme(state.theme, state.mode, accent); }
+function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify({ theme:state.theme, mode:state.mode, accent:chosenAccent, crt:!!state.crt })); } catch { /* storage blocked: not remembered */ } }
 /* Each band pass varies distances and time between eased waypoints. Zero velocity at joins keeps
    slowdowns, pauses and occasional short reversals smooth. Randomness is cosmetic only. */
 function crtBandPass(index, random = Math.random) {
@@ -1606,7 +1611,7 @@ function updateCrtMotion() {
 crtMotionPreference.addEventListener("change", updateCrtMotion);
 document.addEventListener("visibilitychange", updateCrtMotion);
 function setCrt(on) { state.crt = on; document.body.classList.toggle("crt-on", on && state.theme === "eva"); const b = document.getElementById("btn-crt"); if (b) b.setAttribute("aria-pressed", String(on)); updateCrtMotion(); }
-for (const id of ["theme", "mode", "accent"]) document.getElementById(id).addEventListener("change", () => { setTheme(document.getElementById("theme").value, document.getElementById("mode").value, document.getElementById("accent").value); savePrefs(); });
+for (const id of ["theme", "mode", "accent"]) document.getElementById(id).addEventListener("change", () => { if (id === "accent") chosenAccent = document.getElementById(id).value; setTheme(document.getElementById("theme").value, document.getElementById("mode").value, document.getElementById("accent").value); savePrefs(); });
 document.getElementById("btn-crt").addEventListener("click", () => { setCrt(!state.crt); savePrefs(); });
 document.getElementById("btn-spear").addEventListener("click", spearAll);
 document.getElementById("btn-dummy").addEventListener("click", () => { state.dummy = true; document.getElementById("dummy-banner").classList.remove("hidden"); log("Dummy Plug: S² and Umbilical unreachable", "danger"); renderAll(); });
@@ -1627,7 +1632,8 @@ if (LIVE) { state = freshState(); state.upcoming = []; BASES.splice(1); LINKS.le
 // is mapped to its nearest Theme · Mode · Accent.
 { const prefs = readPrefs(), q = new URLSearchParams(location.search); const t = q.get("theme") || prefs.theme; const old = migrateTheme(t);
   if (prefs.crt === true) setCrt(true);
-  setTheme(old ? old[0] : t, q.get("mode") || (old ? old[1] : prefs.mode), q.get("accent") || (old ? old[2] : prefs.accent)); }
+  chosenAccent = q.get("accent") || (old ? old[2] : prefs.accent);
+  setTheme(old ? old[0] : t, q.get("mode") || (old ? old[1] : prefs.mode), chosenAccent || keptBaseAccent()); }
 initMap(); requestAnimationFrame(frame);
 
 new ResizeObserver(() => { void initMap(); }).observe(document.querySelector(".mapwrap"));

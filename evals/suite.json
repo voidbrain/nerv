@@ -225,6 +225,7 @@
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
         "test/timeline-landings.browser.mjs",
+        "test/timeline-trains.browser.mjs",
         "test/graph-problems.browser.mjs",
         "test/panel-history.browser.mjs",
         "test/workshop-river-blockers.browser.mjs",
@@ -247,7 +248,7 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 43
+      "minimumTests": 45
     },
     {
       "id": "browser-workshop-d",
@@ -401,6 +402,8 @@
         "test/sorties-panel.browser.mjs",
         "test/sortie-flow.browser.mjs",
         "test/sortie-spear.browser.mjs",
+        "test/sortie-plan.browser.mjs",
+        "test/fit-window.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs"
       ],
@@ -472,6 +475,8 @@
         "test/eva-cages.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
         "test/workshop-river-past-unread.browser.mjs",
+        "test/queue-live-views.browser.mjs",
+        "test/base-accent.browser.mjs",
         "test/page-theme.browser.mjs",
         "test/eva-old-look.browser.mjs",
         "test/eva-columns.browser.mjs",
@@ -483,7 +488,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-m",

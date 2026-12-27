@@ -2250,8 +2250,14 @@ export class Store {
         if (off || was.runner !== t.runner) grants.clearGoOn(queue);
         if (off || t.runner === 'opencode-local') {
           grants.endStanding(queue, ended, now);
-          if (off || !isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]))
-            endOwnBatch(queue);
+          // B-602-T03: a Save starts the run of a queue on opencode-local: its limit counts from here, and a batch card
+          // approved before it counts for no job of the new run. The same setting with jobs left goes on with its run.
+          const goesOn =
+            !off &&
+            isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]) &&
+            grants.runJobsLeft(queue, t.steps) !== 0;
+          if (!off) grants.startRun(queue, goesOn);
+          if (!goesOn) endOwnBatch(queue);
           continue;
         }
         const cap = was.capUsd;

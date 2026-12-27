@@ -83,6 +83,8 @@ export class LiveFeed {
 
   /** F-267-T03: counts the stream's words that NERV's own update moved; the update banner then reads it. */
   readonly updaterMoved = signal(0);
+  /** F-185-T21: counts the stream's words that a queue changed; the queues' views then read them again. */
+  readonly queuesMoved = signal(0);
 
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
@@ -369,6 +371,7 @@ export class LiveFeed {
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
           if (read.updater) this.updaterMoved.update((n) => n + 1);
+          if (read.queues) this.queuesMoved.update((n) => n + 1);
           if (read.parts.length) {
             // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
             if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);

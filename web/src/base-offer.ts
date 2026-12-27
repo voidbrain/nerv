@@ -1,9 +1,11 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { BxAlert, BxButton } from '@voidbrain/bricks/components';
+import { palette, type Accent } from '../../src/dashboard-theme.ts';
 import { BaseSwitch, type BaseOffer as Offer } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { refreshShellHeaders } from './shell-cache.ts';
+import { ThemeService } from './theme.ts';
 import { UpdateWatch } from './update-watch.ts';
 
 /**
@@ -17,7 +19,18 @@ import { UpdateWatch } from './update-watch.ts';
     @if (!updates.shown() && offer(); as o) {
       <bx-alert tone="warn" announce="polite" data-testid="base-offer">
         @for (u of o.up; track u.baseId) {
-          <p data-testid="base-offer-text">{{ text(o.off, u.baseId) }}</p>
+          <p>
+            @for (b of [{ id: o.off, accent: o.offAccent }, { id: u.baseId, accent: u.accent }]; track b.id) {
+              <span
+                class="mark"
+                aria-hidden="true"
+                data-testid="base-offer-mark"
+                [attr.data-base]="b.id"
+                [style.--mark]="colour(b.accent)"
+              ></span>
+            }
+            <span data-testid="base-offer-text">{{ text(o.off, u.baseId) }}</span>
+          </p>
           <bx-button variant="secondary" (pressed)="bases.go(u)">{{
             t().baseOfferOpen.replace('{up}', u.baseId)
           }}</bx-button>
@@ -30,6 +43,15 @@ import { UpdateWatch } from './update-watch.ts';
     p {
       margin: var(--bx-space-2) 0;
     }
+    /* Each base named in the line, in its own colour; the words name it. */
+    .mark {
+      display: inline-block;
+      inline-size: 0.75em;
+      block-size: 0.75em;
+      margin-inline-end: var(--bx-space-1);
+      border-radius: 50%;
+      background: var(--mark);
+    }
   `,
 })
 export class BaseOffer {
@@ -37,6 +59,7 @@ export class BaseOffer {
   protected readonly offer = signal<Offer | null>(null);
   private readonly session = inject(Session);
   protected readonly bases = inject(BaseSwitch);
+  private readonly theme = inject(ThemeService);
   /** F-267-T03: a base that is off for its own update is not offered another: the update banner says it comes back. */
   protected readonly updates = inject(UpdateWatch);
 
@@ -50,6 +73,11 @@ export class BaseOffer {
         .catch(() => undefined);
     });
     void this.bases.offer().then((o) => this.offer.set(o));
+  }
+
+  /** A base's colour in the theme and mode this page has. */
+  protected colour(accent: Accent): string {
+    return palette({ ...this.theme.choice(), mode: this.theme.mode(), accent })['accent']!;
   }
 
   protected text(off: string, up: string): string {

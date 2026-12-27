@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -573,15 +574,25 @@ export class TerminalsPanel {
       this.areaTop.set(head ? Math.max(0, Math.ceil(head.getBoundingClientRect().bottom + window.scrollY)) : 0);
     };
     const updateWidth = () => {
-      updateHeader();
       const width = this.host.clientWidth;
       if (width <= 0) return;
       const narrow = width < NARROW_WINDOWS_PX;
       if (narrow) this.frozenWidth.set(null);
       this.narrow.set(narrow);
     };
-    afterNextRender(updateWidth);
-    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(updateWidth) : undefined;
+    afterNextRender(() => {
+      updateHeader();
+      updateWidth();
+    });
+    const changes = inject(ChangeDetectorRef);
+    const follow = () => {
+      const top = this.areaTop();
+      updateHeader();
+      // B-626: in the same frame, or a header that grew is painted over the windows once.
+      if (this.areaTop() !== top) changes.detectChanges();
+      updateWidth();
+    };
+    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(follow) : undefined;
     sized?.observe(this.host);
     const compare = inject(CompareOpener);
     effect(() => {

@@ -1,3 +1,4 @@
+import { isAccent, type Accent } from './dashboard-theme.ts';
 import { baseVersion } from './base-version.ts';
 import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { validPage, wordsIfLong } from './comms-view.ts';
@@ -92,12 +93,14 @@ export interface BaseHealth {
   reasons: string[];
   /** F-163-T02: the version it runs; an older base says none. */
   version?: string;
+  /** F-163-T07: its dashboards' default colour; an older base says none. */
+  accent?: Accent;
 }
 /** A peer's report as this base heard it, stamped with this base's clock when it arrived. */
 export interface HeardHealth extends BaseHealth {
   at: string;
 }
-/** Keeps only a well-formed report; reasons are short display text (never instructions), at most three of 200 characters, and the version a short name. */
+/** Keeps only a well-formed report; reasons are short display text (never instructions), at most three of 200 characters, the version a short name, and the colour a known accent. */
 export function sanitizeHealth(value: unknown): BaseHealth | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const h = value as Record<string, unknown>;
@@ -109,7 +112,12 @@ export function sanitizeHealth(value: unknown): BaseHealth | undefined {
         .map((r) => r.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 200))
     : [];
   const version = baseVersion(h.version);
-  return { state: h.state, reasons: h.state === 'online' ? [] : reasons, ...(version ? { version } : {}) };
+  return {
+    state: h.state,
+    reasons: h.state === 'online' ? [] : reasons,
+    ...(version ? { version } : {}),
+    ...(isAccent(h.accent) ? { accent: h.accent } : {}),
+  };
 }
 /** Missed heartbeats in a row before a peer is logged unreachable: as many as fit in the online window (3 at 30 s / 90 s). */
 export const missesToLog = (everyMs: number) => Math.max(1, Math.ceil(ONLINE_MS / everyMs));

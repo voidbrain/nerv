@@ -140,6 +140,7 @@ function wideScreen() {
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
+    '[class.fits]': 'fits()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
     '[class.eva-old]': 'evaOld()',
@@ -263,7 +264,7 @@ function wideScreen() {
       </p>
     </header>
     <nerv-crt-overlay />
-    <main>
+    <main [attr.tabindex]="fits() && coding ? 0 : null">
       <nerv-update-prompt [t]="t()" />
       <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
       @if (!session.token()) {
@@ -319,7 +320,7 @@ function wideScreen() {
           }
         </section>
         <!-- Simple's order; under Eva the old page's three columns (eva-columns.ts). -->
-        <div [nervEvaColumns]="evaOld()">
+        <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
               <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
@@ -416,6 +417,48 @@ function wideScreen() {
         display: flex;
         flex-direction: column;
       }
+    }
+    /* On a wide screen the Dashboard under Simple and Coding are the window's height too: under the bar the
+       Dashboard's panels, below the glance strip, and Coding's page scroll inside. Positioned as the Workshop's. */
+    :host(.fits) {
+      position: relative;
+      box-sizing: border-box;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    :host(.fits) main {
+      flex: 1 1 auto;
+      min-height: 0;
+      align-content: start;
+      overflow-y: auto;
+    }
+    :host(.fits) main:has(> .board) {
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+    /* Positioned, so that text for screen readers only, which is absolute, scrolls with it and never stretches the frame. */
+    :host(.fits) :is(main, .board) {
+      position: relative;
+    }
+    :host(.fits) .board {
+      flex: 1 1 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 16px;
+      /* The round chat button stands over the end. */
+      padding-bottom: 80px;
+      overflow-y: auto;
+    }
+    :host(.fits) :is(main, .board):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
     }
     /* Bricks' stat at the old nerv-stat's sizes. */
     bx-stat {
@@ -646,6 +689,12 @@ export class DashboardShell {
   /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
   private readonly wide = wideScreen();
   protected readonly columns = computed(() => (this.evaOld() && this.wide() ? 'region' : null));
+  /** F-130-T22: Simple's Dashboard and Coding are the window's height on a wide screen; what is longer scrolls inside. */
+  protected readonly fits = computed(
+    () => this.wide() && !this.evaOld() && !this.workshop && !this.gauntlet && !this.apps,
+  );
+  /** Simple's panels scroll as one named area, which the keyboard reaches. */
+  protected readonly panels = computed(() => (this.fits() ? 'region' : null));
   /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   protected readonly codingJobs = computed(() => this.params().getAll('job'));
@@ -725,9 +774,9 @@ export class DashboardShell {
       // F-164-T30: the dashboard reads the modules through its Modules panel; the Workshop page reads them here.
       if (signedIn && this.workshop) untracked(() => void this.modules.load());
     });
-    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their columns.
+    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their places.
     const target = this.route.snapshot.fragment;
-    if (target && this.columns()) {
+    if (target && this.wide()) {
       const first = afterRenderEffect(() => {
         if (!this.session.token()) return;
         this.reach(target);
@@ -736,9 +785,9 @@ export class DashboardShell {
     }
   }
 
-  /** The router scrolls the page to a link's panel, not the column it stands in. */
+  /** The router scrolls the page to a link's panel, not the part of it that scrolls. */
   protected reach(id: string): void {
-    if (this.columns()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    if (this.wide()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
   }
 
   protected async copyBuild(commit: string): Promise<void> {

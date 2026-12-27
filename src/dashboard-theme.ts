@@ -94,14 +94,22 @@ const MONO = {
 
 export const DEFAULT_THEME: ThemeSetting = { theme: 'simple', mode: 'auto', accent: 'orange' };
 
-/** A stored or typed choice, each part checked; anything unknown falls back to the default part. */
-export function themeChoice(value: unknown): ThemeSetting {
+export const isAccent = (value: unknown): value is Accent => typeof value === 'string' && Object.hasOwn(ACCENTS, value);
+
+/** F-163-T07 (owner 2026-12-21): the colour each of the owner's bases starts with. */
+const BASE_ACCENTS: Readonly<Record<string, Accent>> = { 'NERV-01': 'orange', 'NERV-02': 'ochre', 'NERV-03': 'green' };
+
+/** F-163-T07: a base's default colour: the one its config says (`base.accent`), else the one of its id. */
+export const baseAccent = (baseId: string, said?: unknown): Accent =>
+  isAccent(said) ? said : (BASE_ACCENTS[baseId] ?? DEFAULT_THEME.accent);
+
+/** A stored or typed choice, each part checked; anything unknown falls back to the default part, the colour to the base's. */
+export function themeChoice(value: unknown, accent = DEFAULT_THEME.accent): ThemeSetting {
   const v = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   return {
     theme: v.theme === 'eva' || v.theme === 'simple' ? v.theme : DEFAULT_THEME.theme,
     mode: v.mode === 'light' || v.mode === 'dark' || v.mode === 'auto' ? v.mode : DEFAULT_THEME.mode,
-    accent:
-      typeof v.accent === 'string' && Object.hasOwn(ACCENTS, v.accent) ? (v.accent as Accent) : DEFAULT_THEME.accent,
+    accent: isAccent(v.accent) ? v.accent : accent,
   };
 }
 

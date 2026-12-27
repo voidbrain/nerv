@@ -2,8 +2,10 @@ import { Component, ElementRef, computed, inject, input, viewChild } from '@angu
 import { BxAlert, BxButton, BxIconButton } from '@voidbrain/bricks/components';
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { nearWhen } from '../../src/dates.ts';
+import type { QueueJob } from '../../src/queue-idle.ts';
 import { controlRows, type ControlRow } from '../../src/queue-rows.ts';
 import { queueName, type QueueControlAction } from '../../src/queue-runs.ts';
+import { stepName } from '../../src/running-agents.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueHealthReading } from './queue-health.ts';
@@ -30,6 +32,10 @@ export function queueActionLabel(
 ): string {
   return `${{ pause: t.rvPause, stop: t.rvStop, resume: t.rvResume }[action]} ${queueName(queue)}`;
 }
+
+/** F-185-T21: "runs NERV F-101-T01 (claude)": the job of a queue that works. */
+export const jobText = (job: QueueJob, t: { queueRuns: string }): string =>
+  t.queueRuns.replace('{step}', stepName(job.step)).replace('{runner}', job.runner);
 
 /**
  * F-221-T03: one row per queue with its state in words, why it starts nothing, and Pause or Resume and Stop, through
@@ -168,8 +174,14 @@ export class QueueRows {
 
   protected detail(r: ControlRow): string {
     const about = this.about();
+    const job = about ? null : this.reading.health()?.get(r.queue)?.job;
     const why = !r.ending ? r.why : r.state === 'stopped' ? this.t().qrEnding : this.t().qrFinishes;
-    return [...(why ? [why] : []), ...(about ? [about.lines.get(r.queue) ?? about.unknown] : [])].join('\n');
+    // F-185-T21: the agents panel's own lines say the job, with more of it.
+    return [
+      ...(job ? [jobText(job, this.t())] : []),
+      ...(why ? [why] : []),
+      ...(about ? [about.lines.get(r.queue) ?? about.unknown] : []),
+    ].join('\n');
   }
 
   protected label(action: QueueButton, queue: number): string {

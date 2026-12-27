@@ -55,8 +55,8 @@ import {
   heldSkipSteps,
   noEndSteps,
   laneStatus,
+  idleOverQueues,
   laneRuns,
-  overQueues,
   heldSteps,
   landingPrs,
   overNumberText,
@@ -116,6 +116,8 @@ import { runErrorText } from './queue-length.ts';
 import { QueueStop } from './queue-stop.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
+import { onQueuesMoved, QueueHealthReading } from './queue-health.ts';
+import { jobText } from './queue-rows.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
@@ -141,7 +143,7 @@ import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
-import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
+import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -961,15 +963,7 @@ export class RiverView {
   /** F-181-T07: each queue's latest batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly served = signal<readonly ServedBatch[]>([]);
   /** B-602: the queues whose batch has nothing left to do and nobody on it, though its sweep has not closed it. */
-  private readonly over = computed(() => {
-    const working = this.working();
-    const jobs = this.jobs();
-    const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
-    return overQueues(this.served(), new Map(this.nodes().map((n) => [n.id, n])), (b) => {
-      const steps = b.steps.map((s) => s.step);
-      return laneRuns(steps, { active: steps.find(active), agent: b.agent, jobs });
-    });
-  });
+  private readonly over = computed(() => idleOverQueues(this.served(), this.nodes(), this.working(), this.jobs()));
   /** B-435-T02: each queue's batch number; a batch that is closed or over leaves its lane for the past. */
   private readonly split = computed(() => servedLanes(this.served(), this.pastKept(), this.over()));
   /** What each open batch has of `pick`, by queue. */
@@ -1016,8 +1010,9 @@ export class RiverView {
   );
   /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
   private readonly prWaits = computed((): ReadonlyMap<number, PrWait> => this.byQueue((b) => b.prWait));
+  private readonly reading = inject(QueueHealthReading);
   /** B-441-T06: each queue's health from GET /api/queues/health, by queue; empty until read or when it cannot be. */
-  private readonly health = signal<ReadonlyMap<number, QueueHealth>>(new Map());
+  private readonly health = computed((): ReadonlyMap<number, QueueHealth> => this.reading.health() ?? new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = computed((): ReadonlyMap<number, QueueAgent> => this.byQueue((b) => b.agent));
 
@@ -1164,21 +1159,12 @@ export class RiverView {
     this.readLive();
     // B-368-T02: the queues, their agents and the landers change while the page is open: read again every 30 s.
     const live = setInterval(() => this.readLive(), LIVE_EVERY_MS);
-    this.destroyRef.onDestroy(() => {
-      clearInterval(live);
-      this.healthReads.forEach(clearTimeout);
-    });
+    onQueuesMoved(() => this.readQueues());
+    this.destroyRef.onDestroy(() => clearInterval(live));
   }
 
-  /** B-441-T06: each queue's health for its head and its running batch's line. */
-  private readHealth(): void {
-    void this.session
-      .request('queues/health')
-      .then((r) => this.health.set(new Map(((r as { queues?: QueueHealth[] }).queues ?? []).map((h) => [h.queue, h]))))
-      .catch(() => this.health.set(new Map()));
-  }
-
-  private readLive(): void {
+  /** The queues' batches and controls; the health of each has its own reading. */
+  private readQueues(): void {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
@@ -1192,7 +1178,11 @@ export class RiverView {
         /* not read: every queue's batch is frozen from the order, as before */
       });
     void this.store.readControls();
-    this.readHealth();
+  }
+
+  private readLive(): void {
+    this.readQueues();
+    void this.reading.read();
     // F-238-T02: where each done step's PR stands, for the finished batches' landing lines.
     void this.session
       .request('live-index/step-landings')
@@ -1766,7 +1756,7 @@ export class RiverView {
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
-    return this.t().rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
+    return laneName(queue, this.t());
   }
   /**
    * Each queue's runner, from the Run block's first row (src/queue-runs.ts), the queues in parallel; B-368: a running
@@ -1851,7 +1841,8 @@ export class RiverView {
       return { status: { text: state, tone: h ? queueHealthTone(h) : 'waiting', ...(why ? { detail: why } : {}) } };
     }
     if (!h) return {};
-    const detail = queueHealthWait(h);
+    // F-185-T21: a queue that works says its job; one that starts nothing, why.
+    const detail = h.job ? jobText(h.job, this.t()) : queueHealthWait(h);
     const day = (iso: string) => {
       const { short } = formatDate(iso, this.language());
       return isoDay(Date.parse(iso)) === this.today ? null : short;
@@ -2041,19 +2032,12 @@ export class RiverView {
     const landings = this.landings();
     const details = this.tickDetails();
     return this.pastList().map((b) => ({
-      id: b.id,
-      label: `${queueName(b.queue)}·${b.batch}`,
-      queue: this.queueName(b.queue),
-      zone: 'past' as const,
-      done: b.done,
-      total: b.total,
-      hoursLeft: 0,
+      ...pastBand(b, this.t()),
       // F-238-T02: a past batch whose PRs wait says so, as a running one does.
-      status: landings.get(b.id)?.finished === false ? ('waiting' as const) : ('done' as const),
+      ...(landings.get(b.id)?.finished === false ? { status: 'waiting' as const } : {}),
       ...(landings.has(b.id) ? this.landingNote(landings.get(b.id)!) : {}),
       day: dayLabel(isoDay(b.ended), this.language()),
       start: b.ended,
-      ...(b.train ? { train: b.train } : {}),
       steps: b.steps.map((s) => {
         const n = byId.get(s.id);
         // F-185-T19: a skipped step says why (↷), and where it went when its queue's next batch took it.
@@ -2433,7 +2417,7 @@ export class RiverView {
     this.saving.set(true);
     if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
     this.saving.set(false);
-    this.readHealthSoon();
+    this.reading.readSoon();
   }
   /**
    * F-268-T08: per subscription, the queues held at 90% of its window and those the owner's Go on anyway moves past it,
@@ -2505,18 +2489,13 @@ export class RiverView {
       this.goOnRefused.set(words.replace('{queue}', this.queueName(queue)));
     }
     this.goingOn.set(false);
-    this.readHealthSoon();
+    this.reading.readSoon();
   }
   /** B-545: the pass that obeys a control goes on after the answer: the queue's health is read as it ends, too. */
   protected async control(queue: number, action: QueueControlAction): Promise<void> {
     await this.store.control(queue, action);
-    this.readHealthSoon();
+    this.reading.readSoon();
   }
-  private readHealthSoon(): void {
-    this.readHealth();
-    for (const ms of [3_000, 10_000]) this.healthReads.push(setTimeout(() => this.readHealth(), ms));
-  }
-  private readonly healthReads: ReturnType<typeof setTimeout>[] = [];
   /** B-545: a queue's controls for its menu, a Pause, Stop or Resume on its way shown as done. */
   private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number, above: boolean): MenuControls {
     const pending = this.store.pending();
