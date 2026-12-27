@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
   formatBriefPushPayload,
@@ -166,7 +167,10 @@ export class StorePush {
         return {
           deliveryId: delivery?.id,
           payload: (receipt?: string) =>
-            (delivery!.kind === 'alert' ? formatAlertPushPayload : formatBriefPushPayload)(delivery!, receipt),
+            (delivery!.kind === 'alert' ? formatAlertPushPayload : formatBriefPushPayload)(
+              { ...delivery!, message: redactOutput(delivery!.message) },
+              receipt,
+            ),
         };
       }),
     );

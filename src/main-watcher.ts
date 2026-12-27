@@ -1,5 +1,6 @@
 import type { NoticeLevel } from './notice-levels.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
+import { RpcFault } from './rpc.ts';
 /**
  * F-135-T02: the watcher of the watcher (docs/design/main-base-watcher.md). On a base that is not the main one, the
  * Kaji heartbeat says each round whether the main base answered; after the silence limit this tells the owner once,
@@ -40,8 +41,8 @@ const minutes = (ms: number, language: DateLanguage) => {
 };
 
 export class MainWatcher {
-  /** The outage the owner was told about: which main, and when it was last heard. */
-  private told?: { main: string; since: string };
+  /** The outage the owner was told about: which main, when it was last heard, and whether the warning timed out. */
+  private told?: { main: string; since: string; late?: true };
   /**
    * B-436-T04: the main base answered again after `silentMs`, and that notice is not known to have arrived. Apart from
    * `told`: a late call may have delivered it, so a new silence is a new outage to tell.
@@ -71,7 +72,9 @@ export class MainWatcher {
       }
       return;
     }
-    if (this.told || !lastHeard || now.getTime() - Date.parse(lastHeard) < this.options.limitMs) return;
+    if ((this.told && !this.told.late) || !lastHeard || now.getTime() - Date.parse(lastHeard) < this.options.limitMs)
+      return;
+    const previous = this.told;
     this.told = { main: main.id, since: lastHeard };
     try {
       await this.options.notify(
@@ -83,8 +86,9 @@ export class MainWatcher {
         'urgent',
       );
     } catch (e) {
-      // Not delivered: told again on the next round.
-      this.told = undefined;
+      // Timed out (-32001): may have arrived; other errors mean refused (keep an earlier late warning).
+      const late = e instanceof RpcFault && e.code === -32001;
+      this.told = late ? { main: main.id, since: lastHeard, late: true } : previous;
       throw e;
     }
     // The new outage replaces the end of the one before it.

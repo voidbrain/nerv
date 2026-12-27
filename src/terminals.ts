@@ -7,14 +7,16 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import { FilesRefused, inside } from './files.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
+import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
-import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
@@ -223,7 +225,12 @@ const real = (path: string): string | undefined => {
     return undefined;
   }
 };
-const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep);
+/** The longest folder path and label that the records of a terminal take (src/rpc-schemas.ts). */
+const MAX_FOLDER = 1000;
+const MAX_LABEL = 200;
+/** A label by its two ends when it is too long. */
+const shortLabel = (label: string): string =>
+  label.length <= MAX_LABEL ? label : `${label.slice(0, MAX_LABEL / 2 - 1)}…${label.slice(-MAX_LABEL / 2)}`;
 const WORKTREE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /**
@@ -337,6 +344,8 @@ export class Terminals {
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
     /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
     sshHosts?: () => readonly SshHost[];
+    /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
+    find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -351,8 +360,20 @@ export class Terminals {
     env?: NodeJS.ProcessEnv;
   };
 
+  /** F-174-T26: the folders and files of the saved hosts, behind the same guard and sign-in as a terminal there. */
+  readonly remote: RemoteFiles;
+
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
+    const env = deps.env ?? process.env;
+    this.remote = new RemoteFiles({
+      hosts: () => deps.sshHosts?.() ?? [],
+      guard: (command) => {
+        if (!deps.guard) throw new TerminalRefused(503, 'Terminals are off on this base.');
+        return deps.guard(command);
+      },
+      env: { ...terminalEnv(env), ...(env.SSH_AUTH_SOCK && { SSH_AUTH_SOCK: env.SSH_AUTH_SOCK }) },
+    });
   }
 
   private now(): number {
@@ -401,9 +422,24 @@ export class Terminals {
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
         .map(
-          ({ id, folder, label, started, agent, conversation, gone, host, ssh, status, unknown, otherProtocol }) => ({
+          ({
             id,
             folder,
+            within,
+            label,
+            started,
+            agent,
+            conversation,
+            gone,
+            host,
+            ssh,
+            status,
+            unknown,
+            otherProtocol,
+          }) => ({
+            id,
+            folder,
+            ...(within && { within }),
             label,
             started,
             ...(agent && { agent }),
@@ -459,12 +495,9 @@ export class Terminals {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
     // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
     const remote = 'host' in input;
-    if (
-      Object.keys(input).some(
-        (k) => !(remote ? ['host', 'cols', 'rows'] : ['folder', 'agent', 'conversation', 'cols', 'rows']).includes(k),
-      ) ||
-      !isSize(cols, rows)
-    )
+    // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
+    const takes = remote ? ['host'] : 'within' in input ? ['folder', 'within'] : ['folder', 'agent', 'conversation'];
+    if (Object.keys(input).some((k) => ![...takes, 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
     if (remote && !saved) throw new TerminalRefused(400, 'No saved host has that label.');
@@ -474,7 +507,10 @@ export class Terminals {
     if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
     const { guard } = this.deps;
     if (!guard || this.off()) throw new TerminalRefused(503, `Terminals are off on this base (${this.off()}).`);
-    const place = this.deps.folders().find((f) => f.id === folder);
+    const place: (TerminalFolder & { within?: string }) | undefined =
+      'within' in input
+        ? await this.placeWithin(folder, input.within)
+        : this.deps.folders().find((f) => f.id === folder);
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
     const agent = TERMINAL_AGENTS.find((a) => a.id === agentId);
     if ('agent' in input && !agent) throw new TerminalRefused(400, 'No such agent.');
@@ -515,6 +551,7 @@ export class Terminals {
     const entry: Entry = {
       id,
       folder: place.id,
+      ...('within' in place && { within: place.within }),
       label: saved?.label ?? place.label,
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
@@ -581,6 +618,7 @@ export class Terminals {
     const waits = entry.toType?.enter === false;
     const note = encodeNote({
       folder: place.id,
+      ...('within' in place && { within: place.within }),
       label: saved?.label ?? place.label,
       path: place.path,
       ...(agent && { agent: agent.id }),
@@ -596,6 +634,41 @@ export class Terminals {
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
     return { id, waits, ...(conversation && { conversation }) };
+  }
+
+  /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
+  private async find(place: unknown, path: unknown): Promise<string> {
+    if (!this.deps.find) throw new TerminalRefused(404, 'This base shows no files.');
+    try {
+      return await this.deps.find({ place, path });
+    } catch (e) {
+      if (!(e instanceof FilesRefused)) throw e;
+      // The page reads a 403 as "sign in".
+      throw new TerminalRefused(e.status === 403 ? 400 : e.status, e.message);
+    }
+  }
+
+  /**
+   * F-174-T66: the folder at `within` from a listed one. It counts as part of the innermost listed folder its real path
+   * is in, so one reached through home inside a primary checkout is marked read-only too.
+   */
+  private async placeWithin(
+    folder: unknown,
+    within: unknown,
+  ): Promise<(TerminalFolder & { within?: string }) | undefined> {
+    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    if (path.length > MAX_FOLDER)
+      throw new TerminalRefused(
+        400,
+        `This folder's path is longer than ${MAX_FOLDER} characters: no terminal opens there.`,
+      );
+    const [around] = this.deps
+      .folders()
+      .filter((f) => inside(path, f.path))
+      .sort((a, b) => b.path.length - a.path.length);
+    if (!around) return undefined;
+    const rest = path.slice(around.path.length + 1);
+    return { ...around, path, ...(rest && { within: rest, label: shortLabel(`${around.label}/${rest}`) }) };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
@@ -768,6 +841,12 @@ export class Terminals {
   async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
+    const there = readRemotePath(input);
+    if (there !== undefined) {
+      const quoted = quotePath(there, loginShell(terminalEnv(this.deps.env ?? process.env)));
+      const found = quoted === undefined ? [] : [{ label: there, text: `${quoted} ` }];
+      return { found, partial: false, unread: [], silent: [], unsafe: !found.length };
+    }
     const file = readDropped(input);
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
@@ -1025,6 +1104,7 @@ export class Terminals {
     return {
       id: t.id,
       folder: note?.folder ?? '',
+      ...(note?.within && { within: note.within }),
       label: note?.label ?? known?.label ?? '',
       ...(note?.host && { host: note.host }),
       ...(agent && { agent }),

@@ -1,5 +1,6 @@
 import { parseActor } from './actor.ts';
 import { readCodingJobNotice } from './coding-job-notice.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { withSurface } from './inbox-surfaces.ts';
@@ -50,7 +51,15 @@ export class StoreInbox {
   }
 
   inbox() {
-    return this.host.db.prepare('SELECT * FROM deliveries ORDER BY created DESC').all();
+    const rows = this.host.db.prepare('SELECT * FROM deliveries ORDER BY created DESC').all() as {
+      id: string;
+      reminder_id: string | null;
+      kind: string;
+      message: string;
+      created: string;
+      read_at: string | null;
+    }[];
+    return rows.map((row) => ({ ...row, message: redactOutput(row.message) }));
   }
 
   /**
@@ -89,7 +98,7 @@ export class StoreInbox {
     const now = new Date().toISOString();
     return historyPage(
       rows.map(({ actor, approvalId, expires, decision, tool, ...row }) => {
-        const entry = withSurface(row) as InboxEntry;
+        const entry = withSurface({ ...row, message: redactOutput(row.message) }) as InboxEntry;
         if (approvalId && expires && tool)
           entry.approval = { id: approvalId, expires, pending: decision === null && expires > now, tool };
         const parsed = parseActor(actor);
@@ -108,12 +117,12 @@ export class StoreInbox {
         .get(new Date(since).toISOString()) as { count: number }
     ).count;
     // B-401-T02: the latest daily brief; owner notices (Runtime.notice, watch, session-limit) are briefs with no day.
-    const brief =
-      this.host.db
-        .prepare(
-          'SELECT d.id,d.message,d.created,d.read_at FROM deliveries d JOIN daily_briefs b ON b.delivery_id=d.id ORDER BY d.rowid DESC LIMIT 1',
-        )
-        .get() ?? null;
+    const briefRow = this.host.db
+      .prepare(
+        'SELECT d.id,d.message,d.created,d.read_at FROM deliveries d JOIN daily_briefs b ON b.delivery_id=d.id ORDER BY d.rowid DESC LIMIT 1',
+      )
+      .get() as { id: string; message: string; created: string; read_at: string | null } | undefined;
+    const brief = briefRow ? { ...briefRow, message: redactOutput(briefRow.message) } : null;
     const pending = (
       this.host.db
         .prepare('SELECT count(*) AS count FROM reminders WHERE delivered IS NULL AND cancelled IS NULL')
@@ -256,7 +265,7 @@ export class StoreInbox {
       const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, noticeJson, held, level, ...item }) => {
         const notice = readCodingJobNotice(noticeJson);
         return {
-          ...withSurface(item),
+          ...withSurface({ ...item, message: redactOutput(item.message) }),
           ...(notice ? { notice } : {}),
           ...(held ? { held: true } : {}),
           ...(level === 'digest' ? { digest: true } : {}),

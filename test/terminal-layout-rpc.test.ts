@@ -20,6 +20,7 @@ const WITH: { [K in keyof Required<SavedWindow>]: SavedWindow & Required<Pick<Sa
     agent: { ...shell, agent: 'codex' },
     conversation: { ...shell, agent: 'claude', conversation: id(2) },
     host: { ...shell, host: 'A host' },
+    within: { ...shell, within: 'Desktop/parts' },
     show: file,
     path: file,
     state: { ...shell, state: 'minimized' },
@@ -46,6 +47,7 @@ test('a layout with every kind of window is kept through the real processes', as
       { id: id(2), folder: 'home', host: 'A host', state: 'minimized', ...place },
       { id: FILES_IDS[0]!, folder: 'relay/lane', show: 'files', path: 'src', ...place },
       { id: fileWindowOf(FILES_IDS[0]!), folder: 'relay/lane', show: 'file', path: 'src/a.ts', ...place },
+      { id: id(4), folder: 'home', within: 'Desktop/parts', ...place },
       { id: DATABASE_ID, folder: 'database', show: 'database', ...place },
     ];
     while (windows.length < MAX_WINDOWS) windows.push({ id: id(windows.length + 10), folder: 'home', ...place });

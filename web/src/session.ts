@@ -50,8 +50,11 @@ export class RequestError extends Error {
   readonly late: boolean;
   /** The base's own word for a refusal, where it gives one (src/database.ts). */
   readonly code: string | undefined;
-  constructor(status: number, message: string, waits = false, late = false, code?: string) {
+  /** What a program the base ran said about it (src/git-panel.ts). */
+  readonly detail: string | undefined;
+  constructor(status: number, message: string, waits = false, late = false, code?: string, detail?: string) {
     super(message);
+    this.detail = detail;
     this.code = code;
     this.status = status;
     this.waits = waits;
@@ -329,6 +332,7 @@ export class Session {
           (this.updating() === 'off' && ![401, 403, 404].includes(response.status)),
         (data as { late?: unknown }).late === true,
         (data as { code?: string }).code,
+        (data as { detail?: string }).detail,
       );
     }
     return data;

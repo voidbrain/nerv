@@ -15,6 +15,8 @@ export interface AgentSays {
 export interface TerminalView {
   id: string;
   folder: string;
+  /** F-174-T66: the way from `folder` to the one it was opened in from the Files window; none is `folder` itself. */
+  within?: string;
   label: string;
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
@@ -38,6 +40,8 @@ export interface TerminalView {
 export interface SavedWindow {
   id: string;
   folder: string;
+  /** F-174-T66: as in `TerminalView`. */
+  within?: string;
   agent?: string;
   /** F-174-T51: the ID of its agent's conversation, never its text. */
   conversation?: string;

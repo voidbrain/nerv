@@ -710,6 +710,30 @@ export class Store {
     return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
   }
   /**
+   * F-191-T12: the owner's card (coding.followup_job, owner: true) asking the coding job whose PR did not land to fix it.
+   * One card waits per job. False when the gate gives none, and it throws for a job that cannot be asked now; nothing
+   * runs before the owner approves it.
+   */
+  proposeFollowupCard(jobId: string, prompt: string): boolean {
+    this.assertActiveCoordinator();
+    if (!this.codingJobs) return false;
+    this.codingJobs.changeable(jobId);
+    const waiting = this.db
+      .prepare(
+        `SELECT 1 FROM approvals p JOIN actions a ON a.id = p.action_id
+         WHERE p.decision IS NULL AND p.expires > ? AND a.tool = 'coding.followup_job' AND json_extract(a.args, '$.jobId') = ?`,
+      )
+      .get(new Date().toISOString(), jobId);
+    if (waiting) return true;
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `NERV asks: follow up coding job ${jobId}`, 'trusted');
+    const result = this.runAction(sortieId, {
+      tool: 'coding.followup_job',
+      stage: 'production',
+      args: { jobId, prompt },
+    });
+    return result.outcome === 'approval' && !!result.approvalId;
+  }
+  /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
    * grant or a lane). The approval shows in the approvals view and, once approved, installs and restarts the job.
    */
@@ -963,6 +987,7 @@ export class Store {
       readVerdict: readPrVerdict,
       autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
       language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
+      proposeFollowup: (jobId, prompt) => this.proposeFollowupCard(jobId, prompt),
     });
     return this.landerValue;
   }
