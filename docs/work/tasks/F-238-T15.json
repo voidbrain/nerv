@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-238-T15",
+  "parent": "F-238",
+  "title": "The pool's head stays in view while the River scrolls sideways",
+  "goal": "The pool's head stays in view while the River scrolls sideways",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-27, measured on main: with six or eight queues, or with the plan widened, the River scrolls sideways and the head of the steps in no batch is as wide as all the queues, so its Group by and its Flow and List switch are out of view (at 1440 px with eight queues by up to 1159 px); nothing shows that more lies to the side, as scrollbars are drawn only under the pointer. The cause is in 🧱 Bricks: F-033-T69 there keeps the head in the width in view and fades the side with more, with the scrollbar drawn",
+    "NERV pins the published 🧱 Bricks next build that has it; a browser test with six and eight queues at 1440 and 1920 px, the plan open and widened, finds the whole head in view at both ends of the scroll; axe, Italian and English",
+    "NERV's own gap rule for every line goes if 🧱 Bricks B-106-T06 (room for the lines where the river scrolls sideways) is in the same build; four queues at 1440 px still fit"
+  ],
+  "dependsOn": [
+    "bricks:F-033-T69"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2812,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
