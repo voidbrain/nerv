@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-436-T11",
+  "parent": "B-436",
+  "title": "Late answers of the nervous process: find what blocks it",
+  "goal": "A call to the nervous process is answered within its 5 seconds, or NERV says what it waited for",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-27, from the close-out reading: the queue no longer fills, but 'timed out after 5000 ms; outcome may be unknown' still comes, by service start, oldest first: 0, 1, 0, 3, 4, 8, 11, 0, 99, 28, 27, 1, 10, and 2 since that day's start; the last ones are nervous approvals.pending, late and tried once more",
+    "Find what holds the nervous process: a late answer leaves one log line, at most one a minute, with what ran in it at that time and for how long, never a request's text; the causes found are written here with numbers",
+    "Say whether it only happens when this Mac is overloaded: the line also has the Mac's load, and the same calls are measured on a quiet Mac and on one kept busy, with invented data and a data folder of its own, never the live NERV",
+    "A test runs two real queues together with stand-in agents, and no approvals.pending is late meanwhile; it fails first when a cause is found. A cause inside NERV is repaired here, or gets its own step when it is large"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/process-client.ts",
+    "src/nervous-process.ts",
+    "test/process-queue-full.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2894,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

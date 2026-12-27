@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Reopen a window that ran an agent: offer to continue the same conversation, and warn before an update ends a working agent",
   "goal": "After a restart or an update of NERV the owner goes on with the agent where he left it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"will agents / panels keep memory / context if i change page or close and reopen browser?\" Changing the page or the browser is covered (docs/decisions/web-terminals.md section 2: the terminals run on, and a reload redraws the last 256 KB). A service restart or `nerv update` ends every terminal, and Reopen only opens the same folder. This step adds the conversation",
     "A failing test first. Reopen on a window that ran an agent offers \"Continue the conversation\" and \"Start new\". Nothing continues by itself: only the owner's press starts it, in the same folder; a folder that is gone is said, and nothing starts",
@@ -17,7 +17,8 @@
     "2026-12-27, second of two PRs (the warning): since F-174-T72 an update and a restart no longer end the terminals of the default data folder, so on the owner's Mac they ask nothing; `nerv service stop`, uninstall, an owner's lifecycle-apply and `kaji promote` end them everywhere, and an update, a restart and a move do with another data folder. All of these name the terminals whose agent works or is quiet and need a yes in a terminal. \"Update now\" on the page cannot take the yes: like the night's update it stops nothing and says to run `nerv update` in a terminal (test/terminal-working.test.ts, committed first)",
     "Italian and English, browser test with axe; a test ends the terminal host and reopens two agent windows of one folder, each with its own conversation",
     "2026-12-27, after the review of the warning: the question asked once the coding jobs have ended stands for 5 minutes, then it is a no and jobs start again, and `nerv update --cancel-drain` ends it; a yes counts for one terminal, by its id; the running service is asked first, whatever the database lists; names are printed without control characters. test/terminal-working.test.ts, committed failing first; the question itself (yes, Ctrl-C, Ctrl-D, the end of its time) was tried by hand in a pseudo-terminal",
-    "2026-12-27: an update also asks about an agent that began while it waited for the running actions, once they have ended and before the stop. test/update-action-gate.test.ts, committed failing first"
+    "2026-12-27: an update also asks about an agent that began while it waited for the running actions, once they have ended and before the stop. test/update-action-gate.test.ts, committed failing first",
+    "2026-12-27, closed by a reader who did not build it, on main d3a794dfc (CI green, run 52126037399): each line has its test: continuing by the program's own command and ID, two windows of one folder, a missing ID or folder said in words (test/terminal-conversation.test.ts 10; test/terminals-continue.browser.mjs in Italian and English with axe, green in #2885's CI), and the yes before an update or a stop (test/terminal-working.test.ts 10, test/update-action-gate.test.ts 22, test/update-drain.test.ts 15). The one try of each program is in docs/decisions/web-terminals.md; I did not repeat it. Codex and agy cannot continue, and their windows say so."
   ],
   "dependsOn": [
     "F-174-T03",
@@ -52,10 +53,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -78,6 +79,10 @@
     {
       "pr": 2888,
       "note": "names #2862 and #2865"
+    },
+    {
+      "pr": 2894,
+      "note": "closed"
     }
   ],
   "areas": [
