@@ -34,7 +34,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2824,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ],

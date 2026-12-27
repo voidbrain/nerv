@@ -32,7 +32,12 @@
     "agentHours": 0.25
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2824,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
