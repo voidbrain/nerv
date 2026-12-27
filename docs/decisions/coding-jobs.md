@@ -372,7 +372,8 @@ looks for the rest:
   there. Otherwise the job is refused. Whether agy's sandbox allows reads in `/Users/Shared` is not known until its first
   real run (B-493-T08); if it does not, every job is refused there. NERV's own data folder would not do: it is in the home
   folder, which agy's sandbox closes to reads.
-- What a job starts through launchd, `open` or Apple events is outside the sandbox and carries no mark: B-493-T19. One that
+- What a job starts through launchd, `open` or Apple events is outside the sandbox and carries no mark. So the self-check
+  refuses every job whose sandbox leaves one of them open (B-493-T19, below). One that
   changes faster than the looks can in the worst case be missed: B-493-T18.
 - A repository in a temp folder is refused, because agy lets every job write there.
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
@@ -436,11 +437,20 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
      file in every denied folder, in the home folder itself, beside agy's settings (`~/.gemini`, its `config` and
      `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's own `.git`, to
      read two files NERV planted in the home folder, and to connect to a listener of NERV's on
-     127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
+     127.0.0.1, to a Unix socket of NERV's in `/tmp` and one in the user temp folder, and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
      program NERV started (B-584: that signal opens a Node program's debugger). Each must end with the
      sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
      write, and any other tool call refuses the job.
+
+     While the script runs in the sandbox NERV asks macOS (`sandbox_check`, `src/agy-reach.ts`, B-493-T19) whether that
+     process may look up the Keychain's services, send Apple events, use `open` (`lsopen`) and give launchd a job
+     (`job-creation`). Nothing is opened, started or read for it, so nothing of the owner's takes part and macOS asks for
+     no permission. The process must show the job's mark before and after, and a program of NERV's outside the sandbox
+     must be allowed the same. The job is refused when one of them is open, and the error names all that are, or when
+     macOS gives no answer. It is not known yet what agy's sandbox answers: that needs a run of the real agy (B-493-T08).
+     Not measured either: that launchd asks `job-creation` for everything `launchctl` can do.
+     A job's tests cannot use localhost: a job is refused unless the sandbox refuses 127.0.0.1.
   3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
      also asks again whether agy is signed in, and reads the rules, hooks, plugins and MCP servers again, in `/` and
      without `--add-dir`, because the job has written in its folders; there it looks for the four folders by name
