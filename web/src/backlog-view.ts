@@ -235,7 +235,10 @@ export class BacklogView {
   }
   /** F-205-T01: the Done section, the table's open record, and on a phone each open one. */
   protected readonly doneOpen = signal(false);
-  protected readonly opened = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected readonly opened = linkedSignal<string, { rowId: string; columnId: string | null } | null>({
+    source: () => this.project(),
+    computation: () => null,
+  });
   protected readonly opens = signal<ReadonlySet<string>>(new Set());
   protected setOpen(id: string, open: boolean): void {
     this.opens.update((s) => new Set(open ? [...s, id] : [...s].filter((x) => x !== id)));
