@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   BxDisclosure,
   BxMeter,
@@ -8,7 +8,7 @@ import {
   type SelectOption,
   type StepCardItem,
 } from '@voidbrain/bricks/components';
-import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { BxDataTable, type TableColumn, type TableRow, type TableSort } from '@voidbrain/bricks/patterns';
 import {
   ALL_PROJECTS,
   backlogArea,
@@ -25,6 +25,8 @@ import { stepState, stepStateWord, stepStateWords } from '../../src/step-state.t
 import { repoMark } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MoreRows } from './more-rows.ts';
+import { PAGE } from './work-graph-pages.ts';
 
 /**
  * F-200-T01: the Workshop's Backlog view. Pick a project and read its records in the solution order (their first placed
@@ -36,7 +38,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-backlog',
-  imports: [BxDataTable, BxDisclosure, BxMeter, BxSelect, BxStepCard, NgTemplateOutlet],
+  imports: [BxDataTable, BxDisclosure, BxMeter, BxSelect, BxStepCard, MoreRows, NgTemplateOutlet],
   template: `
     <section class="bl-view" data-testid="wg-backlog" [attr.aria-label]="t().wgViewBacklog">
       <div class="bl-head">
@@ -56,26 +58,29 @@ import { Language } from './language.ts';
             data-testid="bl-table"
             [label]="all() ? t().blAllProjects : t().blTable"
             [columns]="columns()"
-            [rows]="openTable()"
+            [rows]="openTable().slice(0, shown())"
             [rowPanel]="panel"
+            [(panelOpen)]="opened"
+            (sortChange)="sort.set($event)"
           />
         }
         @if (done().length) {
           <div class="bl-done" data-testid="bl-done">
-            <bx-disclosure [summary]="t().blDone + ' (' + done().length + ')'">
+            <bx-disclosure [summary]="t().blDone + ' (' + done().length + ')'" [(open)]="doneOpen">
               <bx-data-table
                 data-testid="bl-done-table"
                 [label]="t().blDone"
                 [columns]="columns()"
-                [rows]="doneTable()"
+                [rows]="doneTable().slice(0, shownDone())"
                 [rowPanel]="panel"
+                (sortChange)="doneSort.set($event)"
               />
             </bx-disclosure>
           </div>
         }
       } @else if (open().length || done().length) {
         <ol class="bl-list">
-          @for (r of open(); track r.id) {
+          @for (r of open().slice(0, shown()); track r.id) {
             <li data-testid="bl-record" [attr.data-record]="r.id">
               <ng-container *ngTemplateOutlet="row; context: { $implicit: r }" />
             </li>
@@ -83,9 +88,9 @@ import { Language } from './language.ts';
         </ol>
         @if (done().length) {
           <div class="bl-done" data-testid="bl-done">
-            <bx-disclosure [summary]="t().blDone + ' (' + done().length + ')'">
+            <bx-disclosure [summary]="t().blDone + ' (' + done().length + ')'" [(open)]="doneOpen">
               <ol class="bl-list">
-                @for (r of done(); track r.id) {
+                @for (r of done().slice(0, shownDone()); track r.id) {
                   <li data-testid="bl-record" [attr.data-record]="r.id">
                     <ng-container *ngTemplateOutlet="row; context: { $implicit: r }" />
                   </li>
@@ -97,8 +102,11 @@ import { Language } from './language.ts';
       } @else {
         <p class="bl-empty">{{ t().blEmpty }}</p>
       }
+      @if (shown() < open().length + (doneOpen() ? done().length : 0)) {
+        <nerv-more-rows [drawn]="shown()" (near)="shown.set(shown() + size)" />
+      }
       <ng-template #row let-r>
-        <bx-disclosure [summary]="line(r)">
+        <bx-disclosure [summary]="line(r)" [open]="opens().has(r.id)" (openChange)="setOpen(r.id, $event)">
           <ng-container *ngTemplateOutlet="steps; context: { $implicit: r }" />
         </bx-disclosure>
       </ng-template>
@@ -127,6 +135,7 @@ import { Language } from './language.ts';
   `,
   styles: `
     .bl-view {
+      position: relative;
       display: grid;
       gap: 0.5rem;
       padding: 0.5rem;
@@ -209,8 +218,33 @@ export class BacklogView {
       { id: 'ends', label: t.blColEnds, sortable: true },
     ];
   });
-  protected readonly openTable = computed(() => this.table(this.open()));
-  protected readonly doneTable = computed(() => this.table(this.done()));
+  /** F-205-T02: how many records are drawn, the open ones first; more as the reader nears the last. */
+  protected readonly size = PAGE;
+  protected readonly shown = linkedSignal({ source: () => this.project(), computation: () => PAGE });
+  protected readonly shownDone = computed(() => Math.max(0, this.shown() - this.open().length));
+  protected readonly sort = signal<TableSort | null>(null);
+  protected readonly doneSort = signal<TableSort | null>(null);
+  protected readonly openTable = computed(() => this.sorted(this.open(), this.sort()));
+  protected readonly doneTable = computed(() => this.sorted(this.done(), this.doneSort()));
+  /** A table sorts only the rows it has, so all are sorted here, by the same numbers, before the first are drawn. */
+  private sorted(rows: readonly BacklogRow[], sort: TableSort | null): TableRow[] {
+    const all = this.table(rows);
+    if (!sort) return all;
+    const by = (r: TableRow) => Number(r.sort?.[sort.column]) * (sort.direction === 'ascending' ? 1 : -1);
+    return all.sort((a, b) => by(a) - by(b));
+  }
+  /** F-205-T01: the Done section, the table's open record, and on a phone each open one. */
+  protected readonly doneOpen = signal(false);
+  protected readonly opened = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected readonly opens = signal<ReadonlySet<string>>(new Set());
+  protected setOpen(id: string, open: boolean): void {
+    this.opens.update((s) => new Set(open ? [...s, id] : [...s].filter((x) => x !== id)));
+  }
+  foldAll(fold: boolean): void {
+    this.doneOpen.set(!fold);
+    this.opens.set(new Set(fold ? [] : this.rows().map((r) => r.id)));
+    if (fold) this.opened.set(null);
+  }
   private readonly byId = computed(() => new Map(this.rows().map((r) => [r.id, r])));
 
   constructor() {

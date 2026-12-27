@@ -35,7 +35,7 @@ describe('drawnCards', () => {
   it('draws the first page before anything was measured, and keeps the focused step drawn', () => {
     const cards = column(200);
     assert.equal(drawnCards(cards, { x: 0, y: 0, width: 0, height: 0 }, true).to, 50);
-    const kept = drawnCards(cards, at(0), true, 'alpha:s180');
+    const kept = drawnCards(cards, at(0), true, ['', 'alpha:s180']);
     assert.deepEqual([kept.cards.length, kept.to], [51, 50]);
     assert.equal(kept.cards.at(-1)!.node.id, 'alpha:s180');
   });
@@ -51,10 +51,10 @@ describe('drawnCards', () => {
 describe('foldAreas', () => {
   const nodes = [node('a', 'core'), node('b', 'web'), node('c', 'core'), node('d', 'docs')];
   const edges = [
-    { from: 'alpha:a', to: 'alpha:c' },
-    { from: 'alpha:a', to: 'alpha:b' },
-    { from: 'alpha:c', to: 'alpha:b', bridged: true },
-    { from: 'alpha:d', to: 'alpha:b' },
+    { from: 'alpha:a', to: 'alpha:c', crossRepo: false },
+    { from: 'alpha:a', to: 'alpha:b', crossRepo: false },
+    { from: 'alpha:c', to: 'alpha:b', crossRepo: false, bridged: true as const },
+    { from: 'alpha:d', to: 'alpha:b', crossRepo: false },
   ];
   const title = (ref: string) => `Area ${ref}`;
   it('puts one card at the first step of a folded area, with every step counted in it', () => {
@@ -69,8 +69,8 @@ describe('foldAreas', () => {
       ['alpha:a', 'alpha:c'],
     );
     assert.deepEqual(f.edges, [
-      { from: head.id, to: 'alpha:b' },
-      { from: 'alpha:d', to: 'alpha:b' },
+      { from: head.id, to: 'alpha:b', crossRepo: false },
+      { from: 'alpha:d', to: 'alpha:b', crossRepo: false },
     ]);
   });
   it('changes nothing with no folded area', () => {

@@ -43,8 +43,6 @@ import {
   proposalDocTarget,
   resolveDocLink,
   seenWindow,
-  windowSteps,
-  type WindowBlock,
   type HighlightMode,
   type Seen,
 } from './work-graph-layout.ts';
@@ -161,7 +159,21 @@ import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
+import { MoreRows } from './more-rows.ts';
 import { blockText } from './runway-panel.ts';
+import { drawLines } from './work-graph-lines.ts';
+import {
+  areaRef,
+  drawnCards,
+  foldAreas,
+  forgetWindow,
+  keepLocal,
+  openTree,
+  PAGE,
+  pageText,
+  stepsLeft,
+  treePath,
+} from './work-graph-pages.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { controlRows } from '../../src/queue-rows.ts';
@@ -248,17 +260,6 @@ const RIVER_LINES_KEY = 'nerv.workshop.river-dependency-lines';
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 2;
 const ZOOM_STEP = 1.25;
-/** F-164-T21: where the window of steps stands, remembered on this device. */
-const WINDOW_KEY = 'nerv.workshop.window';
-function readWindowStart(): number {
-  try {
-    const n = Number(localStorage.getItem(WINDOW_KEY));
-    return Number.isInteger(n) && n >= 0 ? n : 0;
-  } catch {
-    return 0;
-  }
-}
-
 const VERIFY_KEY = 'nerv.workshop.hideVerify';
 /** F-164-T60: the categories hidden from the graph, remembered on this device. */
 const CATEGORIES_KEY = 'nerv.workshop.hideCategories';
@@ -334,6 +335,7 @@ function readRiverLines(): boolean {
     BxToolbarGroup,
     BxWorkGraph,
     NgTemplateOutlet,
+    MoreRows,
     TimelineView,
     RiverView,
     BacklogView,
@@ -366,8 +368,8 @@ function readRiverLines(): boolean {
         </bx-toolbar-group>
         @if (mode() !== 'river') {
         <bx-toolbar-group [label]="t().wgViews">
-          <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
-          <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
+          <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="foldWords(t().wgCollapseAll)" [disabled]="noGroups()" (pressed)="foldAll(true)" />
+          <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="foldWords(t().wgExpandAll)" [disabled]="noGroups()" (pressed)="foldAll(false)" />
           <bx-icon-button
             kind="switch"
             size="sm"
@@ -748,7 +750,7 @@ function readRiverLines(): boolean {
           }
         </div>
       } @else if (mode() === 'timeline') {
-        <!-- every step the filters leave: the 10-step window pages the list views only -->
+        <!-- every step the filters leave -->
         <nerv-timeline
           [nodes]="filtered()"
           [allNodes]="graph().nodes"
@@ -777,7 +779,7 @@ function readRiverLines(): boolean {
           <div class="wg-legend"><ng-container *ngTemplateOutlet="groupByTpl" /></div>
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
-            @for (r of tree(); track r.key) {
+            @for (r of treeDrawn(); track r.key) {
               <li
                 class="wg-tree-row"
                 [style.padding-inline-start.px]="r.depth * 18"
@@ -932,29 +934,13 @@ function readRiverLines(): boolean {
               </li>
             }
           </ul>
+          @if (treeDrawn().length < tree().length) {
+            <nerv-more-rows [drawn]="treeDrawn().length" (near)="treeRows.set(treeRows() + pageSize)" />
+          }
         </div>
       } @else {
-        @if (shown().total > windowSize && !views().expanded) {
-          <div class="wg-window" role="group" [attr.aria-label]="t().wgWindow">
-            <button type="button" class="wg-btn" data-testid="wg-window-prev" [disabled]="shown().from === 1" (click)="moveWindow(-1)">
-              {{ t().wgPrev }}
-            </button>
-            <span data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</span>
-            <button
-              type="button"
-              class="wg-btn"
-              data-testid="wg-window-next"
-              [disabled]="shown().to === shown().total"
-              (click)="moveWindow(1)"
-            >
-              {{ t().wgNext }}
-            </button>
-          </div>
-        }
-        @if (shown().before; as b) {
-          <button type="button" class="wg-btn wg-stack" data-testid="wg-stack-before" aria-expanded="false" (click)="openBlock('before')">
-            {{ blockText(t().wgStackBefore, b) }}
-          </button>
+        @if (layoutChoice().kind !== 'treemap' && shown().length > pageSize) {
+          <p class="wg-window" data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</p>
         }
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           @if (layoutChoice().kind === 'treemap' || layoutChoice().kind === 'matrix') {
@@ -1182,6 +1168,28 @@ function readRiverLines(): boolean {
                 />
               }
               @for (p of cards(); track p.node.id) {
+                @if (folds().heads.get(p.node.id); as steps) {
+                <button
+                  type="button"
+                  class="wg-node wg-node-box wg-area-head"
+                  data-testid="wg-area-head"
+                  aria-expanded="false"
+                  [style.--wg-area]="areaColour(p.node)"
+                  [style.left.px]="p.x"
+                  [style.top.px]="p.y"
+                  [style.width.px]="p.width"
+                  [style.--wg-card-h.px]="p.height"
+                  (click)="reveal(steps[0]!.id, true)"
+                >
+                  @let repo = repoMark(graph().repos, p.node.repo);
+                  <span class="wg-node-top"
+                    ><span class="wg-tree-chev" aria-hidden="true"></span><span class="wg-sr">{{ repo.name }}</span
+                    ><span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span></span
+                  >
+                  <span class="wg-node-title">{{ p.node.title }}</span>
+                  <span class="wg-node-time">{{ stepsText(steps) }}</span>
+                </button>
+                } @else {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
                   @let n = pickNumber(p.node.id);
                   <label
@@ -1371,21 +1379,11 @@ function readRiverLines(): boolean {
                     }</span
                   >
                 </button>
+                }
               }
             </div>
             </div>
           </div>
-          @if (shown().after; as a) {
-            <button
-              type="button"
-              class="wg-btn wg-stack"
-              data-testid="wg-stack"
-              aria-expanded="false"
-              (click)="openBlock('after')"
-            >
-              {{ blockText(t().wgStack, a) }}
-            </button>
-          }
       }
       </div>
 
@@ -2555,13 +2553,10 @@ function readRiverLines(): boolean {
       border-style: dotted;
       border-color: var(--info);
     }
-    .wg-stack {
-      justify-self: start;
+    .wg-tree-wrap {
+      position: relative;
     }
     .wg-window {
-      display: flex;
-      align-items: center;
-      gap: 8px;
       margin: 0 0 6px;
       font-size: 12px;
       color: var(--muted);
@@ -3661,10 +3656,7 @@ export class WorkGraphView {
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
   private readonly viewsStore = inject(WorkshopViewsStore);
   protected readonly views = this.viewsStore.views;
-  /** F-164-T20, F-164-T21: the window of steps shown, and which of its two blocks is open. */
-  protected readonly windowSize = 10;
-  private readonly windowStart = signal(readWindowStart());
-  private readonly openBlocks = signal({ openBefore: false, openAfter: false });
+  protected readonly pageSize = PAGE;
   /** The steps the area pick, the search and Hide to verify leave, in queue order (done ones included). */
   private readonly filtered = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
@@ -3705,25 +3697,26 @@ export class WorkGraphView {
         ).filter(toVerify).length
       : 0,
   );
-  protected readonly shown = computed(() => {
-    const ordered = this.filtered();
-    return windowSteps(ordered, {
-      ...this.views(),
-      start: this.windowStart(),
-      ...this.openBlocks(),
-      size: this.windowSize,
-    });
+  protected readonly shown = computed(() =>
+    this.views().showDone ? this.filtered() : this.filtered().filter((n) => n.state !== 'done'),
+  );
+  /** F-205-T01: the areas folded in the Graph and the List, for this visit; each starts open. */
+  private readonly foldedAreas = signal<ReadonlySet<string>>(new Set());
+  protected readonly folds = computed(() => {
+    const kind = this.layoutChoice().kind;
+    const folded = kind === 'tree' || kind === 'list' ? this.foldedAreas() : new Set<string>();
+    return foldAreas(this.shown(), this.edges(), folded, (ref) => this.areaTitle(ref));
   });
   /** F-164-T22: the category words, and the categories of the steps on screen in the set's order, for the legend. */
   protected readonly catWords = computed(() => stepCategoryWords(this.t()));
   protected readonly catLegend = computed(() => {
     if (this.layoutChoice().kind === 'treemap') return [];
-    const on = new Set(this.shown().visible.map((n) => n.category));
+    const on = new Set(this.shown().map((n) => n.category));
     return STEP_CATEGORIES.filter((c) => on.has(c));
   });
   /** F-164-T49: open steps and hours in the graph, in what the filters and the area pick leave, and selected. */
   protected readonly counts = computed(() =>
-    workshopCounts(this.graph().nodes, this.shown().visible, this.selectedId() ? [this.selectedId()] : null),
+    workshopCounts(this.graph().nodes, this.shown(), this.selectedId() ? [this.selectedId()] : null),
   );
   protected countText(template: string, c: Count): string {
     const n = (x: number) => x.toLocaleString(this.language.lang() === 'it' ? 'it-IT' : 'en-US');
@@ -3795,12 +3788,13 @@ export class WorkGraphView {
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
-    const nodes = this.shown().visible;
+    const { nodes, edges } = this.folds();
+    const order = nodes.map((n) => n.id);
     if (c.kind === 'list')
       return layoutList(
         nodes,
-        this.edges(),
-        this.order(),
+        edges,
+        order,
         Math.max(280, this.wrapWidth() - 12),
         this.listControls(),
         this.listCoarse() ? ROW_BAND_COARSE : this.moveUsed() && this.narrow() ? ROW_BAND_NARROW : 0,
@@ -3808,8 +3802,8 @@ export class WorkGraphView {
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
-        this.edges(),
-        this.order(),
+        edges,
+        order,
         c.rows,
         c.cols,
         new Set(this.running()),
@@ -3827,7 +3821,7 @@ export class WorkGraphView {
         c.size,
         c.group,
       );
-    return layoutSituationTree(nodes, this.edges(), this.order(), this.narrow() ? 1 : this.columns());
+    return layoutSituationTree(nodes, edges, order, this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal(readLines());
@@ -3849,15 +3843,15 @@ export class WorkGraphView {
   }
   protected toggleFold(h: { kind: string; key: string }): void {
     const side = h.kind === 'col' ? 'cols' : 'rows';
-    this.folded.update((f) => ({
+    const f = this.folded();
+    this.keepFolded({
       ...f,
       [side]: f[side].includes(h.key) ? f[side].filter((k) => k !== h.key) : [...f[side], h.key],
-    }));
-    try {
-      localStorage.setItem(FOLD_KEY, JSON.stringify(this.folded()));
-    } catch {
-      // storage unavailable: the fold still works for this visit
-    }
+    });
+  }
+  private keepFolded(f: { cols: string[]; rows: string[] }): void {
+    this.folded.set(f);
+    keepLocal(FOLD_KEY, JSON.stringify(this.folded()));
   }
   /** A recap opens what it folds: its lane when the lane is folded, else its column. */
   protected unfold(r: LayoutRecap): void {
@@ -3900,19 +3894,11 @@ export class WorkGraphView {
   }
   private saveCategories(cats: StepCategory[]): void {
     this.hiddenCats.set(cats);
-    try {
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
-    } catch {
-      // storage unavailable: the chips still work for this visit
-    }
+    keepLocal(CATEGORIES_KEY, JSON.stringify(cats));
   }
   protected toggleHideVerify(): void {
     this.hideVerify.update((v) => !v);
-    try {
-      localStorage.setItem(VERIFY_KEY, JSON.stringify(this.hideVerify()));
-    } catch {
-      // storage unavailable: the switch still works for this visit
-    }
+    keepLocal(VERIFY_KEY, JSON.stringify(this.hideVerify()));
   }
   /** F-164-T59: done but not finished, in words: implemented and waiting for verification, or in an open PR. */
   protected waitingWords(n: WorkGraphNode): string {
@@ -4148,6 +4134,9 @@ export class WorkGraphView {
   }
   /** F-197-T01: the rows the owner opened; the Tree lists what the filters leave (the toolbar's Goal filter included). */
   private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
+  /** F-205-T02: how many of the Tree's rows are drawn; more as the reader nears the last. */
+  protected readonly treeRows = signal(PAGE);
+  protected readonly treeDrawn = computed(() => this.tree().slice(0, this.treeRows()));
   protected readonly tree = computed(() =>
     treeRows(this.filtered(), this.rankOf(), this.treeToggled(), this.layoutChoice().group),
   );
@@ -4157,6 +4146,25 @@ export class WorkGraphView {
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
+  /** F-205-T02: a step drawn wherever it is: the one to bring into view, or the focused or selected one. */
+  private readonly revealed = signal<{ id: string; focus: boolean } | null>(null);
+  private readonly kept = computed(() => [this.revealed()?.id ?? '', this.litId()]);
+  /** The first card on screen once the reader has scrolled down, kept there when the cards per row change. */
+  private topId = '';
+  /** Brings a step's card into view (a link, a search, an opened area), with its group open in the Tree. */
+  protected reveal(id: string, focus = false): void {
+    const node = this.graph().nodes.find((n) => n.id === id);
+    if (!node) return;
+    this.foldedAreas.update((f) => (f.has(areaRef(node)) ? new Set([...f].filter((x) => x !== areaRef(node))) : f));
+    if (this.mode() === 'tree') {
+      const path = treePath(openTree(this.filtered(), this.rankOf(), this.layoutChoice().group), id);
+      if (path) {
+        this.treeToggled.update((s) => new Set([...s, ...path.keys]));
+        this.treeRows.update((n) => Math.max(n, path.at + PAGE));
+      }
+    }
+    this.revealed.set({ id, focus });
+  }
   /** B-238: canvas pixels per CSS pixel, so lines stay sharp and whole on a high-density screen. */
   protected readonly pixelRatio = signal(1);
   /** F-164-T28, F-164-T67: as many cards side by side as the canvas has room for (220 px each, 28 px apart). */
@@ -4180,6 +4188,8 @@ export class WorkGraphView {
     effect(() => {
       chat.item.set(this.selectedId());
     });
+    // F-205-T02 (owner 2026-12-27): the graph opens at the start of the order; the place kept before goes.
+    forgetWindow();
     void this.viewsStore.read();
     void this.readNotes();
     // F-185-T19: Your turn reads the steps skipped twice when it shows.
@@ -4193,50 +4203,14 @@ export class WorkGraphView {
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
-      const { x: seenX, y: seenY } = this.seen();
+      this.seen();
       const ratio = this.pixelRatio();
       const roles = this.lineRoles();
       this.theme.tokens();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
-      const css = getComputedStyle(canvas);
-      const colour = {
-        // B-397: the List's lines run beside the rows' borders; in the border colour they read as more borders.
-        plain: css.getPropertyValue(this.layoutChoice().kind === 'list' ? '--muted' : '--border').trim(),
-        critical: css.getPropertyValue('--accent').trim(),
-        flow: css.getPropertyValue('--muted').trim(),
-        waits: css.getPropertyValue('--info').trim(),
-      };
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(ratio, 0, 0, ratio, -seenX * ratio, -seenY * ratio);
-      this.drawn().forEach((e, i) => {
-        // F-164-T19: while a step is focused, what it needs is solid, what waits on it dotted, the rest faint.
-        const role = roles?.[i];
-        ctx.globalAlpha = roles && !role ? 0.2 : 1;
-        ctx.strokeStyle = ctx.fillStyle =
-          role === 'needs' || role === 'same'
-            ? colour.critical
-            : role === 'waits'
-              ? colour.waits
-              : e.critical
-                ? colour.critical
-                : e.kind === 'flow'
-                  ? colour.flow
-                  : colour.plain;
-        ctx.lineWidth = role === 'needs' || role === 'waits' || role === 'same' || e.critical ? 3 : 1.5;
-        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : e.bridged ? [3, 3] : []);
-        ctx.stroke(new Path2D(e.path));
-        ctx.setLineDash([]);
-        const { x, y, dx, dy } = e.tip;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 + dx * 4);
-        ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 - dx * 4);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
+      drawLines(canvas, ctx, this.drawn(), roles, this.seen(), ratio, this.layoutChoice().kind === 'list');
     });
     const destroy = inject(DestroyRef);
     const tick = setInterval(() => this.clock.set(new Date()), 60_000);
@@ -4251,8 +4225,11 @@ export class WorkGraphView {
       const clips = [this.wrap(), this.fill() ? this.viewBox() : undefined]
         .filter((r) => !!r)
         .map((r) => r.nativeElement.getBoundingClientRect());
+      const box = stage.getBoundingClientRect();
+      const top = (Math.max(0, ...clips.map((c) => c.top)) - box.top) / this.zoom();
+      this.topId = (top > 0 && this.layout().nodes.find((p) => p.y >= top)?.node.id) || '';
       const next = seenWindow(
-        stage.getBoundingClientRect(),
+        box,
         [...clips, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }],
         this.zoom(),
         this.layout(),
@@ -4267,6 +4244,22 @@ export class WorkGraphView {
       this.layout();
       this.zoom();
       measureSeen(true);
+    });
+    effect(() => {
+      this.columns();
+      const id = untracked(this.selectedId) || this.topId;
+      if (id) this.revealed.set({ id, focus: false });
+    });
+    afterRenderEffect(() => {
+      const to = this.revealed();
+      this.cards();
+      this.treeDrawn();
+      const card =
+        to && this.host.nativeElement.querySelector<HTMLElement>(`.wg-view [data-node-id="${CSS.escape(to.id)}"]`);
+      if (!to || !card) return;
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (to.focus) card.focus();
+      this.revealed.set(null);
     });
     let frame = 0;
     const onScroll = () => {
@@ -4438,31 +4431,15 @@ export class WorkGraphView {
     return (this.graph().nodes.find((n) => n.id === id) ?? this.metDone().get(id))?.title ?? '';
   }
 
-  protected blockText(template: string, b: WindowBlock): string {
-    return template.replace('{count}', String(b.count)).replace('{hours}', String(b.hours));
-  }
+  /** F-205-T02: which steps are drawn, a folded area's all counted; the Kanban's do not stand in order, so how many. */
   protected windowText(): string {
-    const w = this.shown();
-    return this.t()
-      .wgWindowPos.replace('{from}', String(w.from))
-      .replace('{to}', String(w.to))
-      .replace('{total}', String(w.total));
+    const t = this.t();
+    const words = this.layoutChoice().kind === 'matrix' ? t.wgWindowSome : t.wgWindowPos;
+    return pageText(words, this.page(), this.layout().nodes, this.folds().heads);
   }
-  /** F-164-T21: Previous and Next move the window by its size; where it stands is remembered on this device. */
-  protected moveWindow(dir: 1 | -1): void {
-    const w = this.shown();
-    const next = Math.max(0, w.from - 1 + dir * this.windowSize);
-    this.windowStart.set(next);
-    this.openBlocks.set({ openBefore: false, openAfter: false });
-    try {
-      localStorage.setItem(WINDOW_KEY, String(next));
-    } catch {
-      // storage unavailable: the window still moves for this visit
-    }
-  }
-  /** F-164-T20: a block opens in place; the window moves on with Previous and Next. */
-  protected openBlock(which: 'before' | 'after'): void {
-    this.openBlocks.update((o) => (which === 'before' ? { ...o, openBefore: true } : { ...o, openAfter: true }));
+  /** F-205-T01: a folded area's open steps and hours left. */
+  protected stepsText(steps: readonly WorkGraphNode[]): string {
+    return stepsLeft(steps, this.t().wgTreeOpen);
   }
 
   /** F-169-T02: the owner's notes on steps, by step id. */
@@ -4675,10 +4652,27 @@ export class WorkGraphView {
   private readonly router = inject(Router);
 
   /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
-  /** F-164-T20: Collapse all closes every block and brings the window back. */
-  protected collapseAll(): void {
-    this.openBlocks.set({ openBefore: false, openAfter: false });
-    void this.setViews({ expanded: false });
+  private readonly timeline = viewChild(TimelineView);
+  private readonly backlog = viewChild(BacklogView);
+  /** F-205-T01: the Treemap is one map of every step, with no groups to fold. */
+  protected readonly noGroups = computed(() => this.mode() === 'graph' && this.layoutChoice().kind === 'treemap');
+  protected foldWords(label: string): string {
+    return this.noGroups() ? `${label}: ${this.t().wgNoGroups}` : label;
+  }
+  /** F-205-T01: Collapse all and Expand all fold and open the groups of the view on screen, never its results. */
+  protected foldAll(fold: boolean): void {
+    const mode = this.mode();
+    if (mode === 'timeline') {
+      this.timeline()?.foldAll(fold);
+      void this.setViews({ expanded: !fold });
+    } else if (mode === 'backlog') this.backlog()?.foldAll(fold);
+    else if (mode === 'tree') {
+      const rows = fold ? [] : openTree(this.filtered(), this.rankOf(), this.layoutChoice().group);
+      this.treeToggled.set(new Set(rows.filter((r) => r.kind !== 'node').map((r) => r.key)));
+    } else if (this.layoutChoice().kind === 'matrix') {
+      const rows = this.layout().heads.filter((h) => h.kind === 'row');
+      this.keepFolded({ cols: fold ? this.folded().cols : [], rows: fold ? rows.map((h) => h.key) : [] });
+    } else this.foldedAreas.set(new Set(fold ? this.shown().map(areaRef) : []));
   }
   protected setViews(change: Partial<WorkshopViews>): Promise<void> {
     return this.viewsStore.set(change);
@@ -4722,6 +4716,7 @@ export class WorkGraphView {
     this.ignoreOutsideClick = true;
     setTimeout(() => (this.ignoreOutsideClick = false), 0);
     this.selectedId.set(id);
+    this.reveal(id);
     this.ownerLink.set('');
     this.explainText.set('');
     this.explainState.set('');
@@ -4930,8 +4925,7 @@ export class WorkGraphView {
               : undefined;
     if (ev.key.startsWith('Arrow')) ev.preventDefault();
     if (!nextId) return;
-    const stage = (ev.currentTarget as Element | null)?.closest('.wg-stage');
-    stage?.querySelector<HTMLButtonElement>(`[data-node-id="${CSS.escape(nextId)}"]`)?.focus();
+    this.reveal(nextId, true);
   }
 
   /** Cards sit 40 px apart in queue order: a title is cut to the card (its sides keep room for controls) so its text never runs under the next card. */
@@ -5183,7 +5177,7 @@ export class WorkGraphView {
     const by = this.layoutChoice().colour;
     // F-164-T80: by Category a project box takes its steps' most common category too.
     if (!('id' in box) && box.kind === 'project' && by !== 'category') return { by: 'project', key: box.key };
-    const key = treemapColourKey(by, box, this.treemapPath(), this.shown().visible);
+    const key = treemapColourKey(by, box, this.treemapPath(), this.shown());
     return key === null ? null : { by, key };
   }
 
@@ -5220,7 +5214,11 @@ export class WorkGraphView {
 
   /** F-178-T15: the treemap's steps are bx-step-card tiles; every other layout draws the cards. */
   protected readonly treemapTiles = computed(() => (this.layoutChoice().kind === 'treemap' ? this.layout().nodes : []));
-  protected readonly cards = computed(() => (this.layoutChoice().kind === 'treemap' ? [] : this.layout().nodes));
+  /** F-205-T02: the cards around what is on screen, 50 at a time. */
+  protected readonly page = computed(() =>
+    drawnCards(this.layout().nodes, this.seen(), this.layoutChoice().kind !== 'matrix', this.kept()),
+  );
+  protected readonly cards = computed(() => (this.layoutChoice().kind === 'treemap' ? [] : this.page().cards));
 
   protected tileItem(n: WorkGraphNode): StepCardItem {
     const repo = repoMark(this.graph().repos, n.repo);
