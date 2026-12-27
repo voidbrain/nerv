@@ -2,6 +2,7 @@ import { codingRunsQuery } from './coding-job-history.ts';
 import { readJobPress } from './job-press.ts';
 import { validCodingJobId } from './coding-job-view.ts';
 import { validatePlacesRequest } from './failure-links.ts';
+import { MAX_FAILURE_PLACES_BODY } from './failure-places.ts';
 import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { RouteContext } from './server-route-context.ts';
@@ -162,7 +163,7 @@ export async function handleCodingRoutes(c: RouteContext): Promise<boolean> {
     if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
     else if (!store.codingJobPlaces) reply(503, { error: 'Coding jobs unavailable.' });
     else {
-      const paths = validatePlacesRequest(await body(req, 32_768));
+      const paths = validatePlacesRequest(await body(req, MAX_FAILURE_PLACES_BODY));
       const filesReady = c.filesReady();
       const filePlaces = filesReady ? options.files!().projects.map((p) => `project:${p.id}`) : [];
       const resolved = await store.codingJobPlaces(jobId, paths, { filesReady, filePlaces });

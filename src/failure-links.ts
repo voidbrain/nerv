@@ -5,12 +5,10 @@
 import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { redactOutput } from './coding-job-output.ts';
-import type { FailureLinkTarget } from './failure-places.ts';
+import { MAX_FAILURE_PATH_LENGTH, MAX_FAILURE_PATHS, type FailureLinkTarget } from './failure-places.ts';
 import { readChangedFiles, repositoryGit, type RunGit } from './file-texts.ts';
 import { closedByName } from './files.ts';
 
-const MAX_FAILURE_PATHS = 200;
-const MAX_PATH_LENGTH = 1024;
 const FULL_COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const REGULAR_MODES = new Set(['100644', '100755']);
 
@@ -47,8 +45,8 @@ export function validatePlacesRequest(body: Record<string, unknown>): string[] {
     throw new Error(`At most ${MAX_FAILURE_PATHS} paths may be resolved at once.`);
   const out: string[] = [];
   for (const item of body.paths) {
-    if (typeof item !== 'string' || item.length > MAX_PATH_LENGTH)
-      throw new Error(`Each path must be a string up to ${MAX_PATH_LENGTH} characters.`);
+    if (typeof item !== 'string' || item.length > MAX_FAILURE_PATH_LENGTH)
+      throw new Error(`Each path must be a string up to ${MAX_FAILURE_PATH_LENGTH} characters.`);
     out.push(item);
   }
   return out;
@@ -62,7 +60,7 @@ function resolveCommitPath(
   regularList: readonly string[],
   worktreePrefixes: readonly string[],
 ): string | undefined {
-  if (!raw || raw.length > MAX_PATH_LENGTH || /[\x00-\x1f\x7f]/.test(raw)) return undefined;
+  if (!raw || raw.length > MAX_FAILURE_PATH_LENGTH || /[\x00-\x1f\x7f]/.test(raw)) return undefined;
   // Reject URL/URI schemes (http:, https:, file:, javascript:, mailto:, node:, etc.).
   if (/^[A-Za-z][A-Za-z0-9+.-]{1,}:/.test(raw)) return undefined;
   // Reject UNC paths (\\host\share or //host/share).
@@ -77,7 +75,8 @@ function resolveCommitPath(
 
   let rel = norm;
   const isWinAbs = /^[A-Za-z]:\//.test(norm);
-  if (norm.startsWith('/') || isWinAbs) {
+  const isAbs = norm.startsWith('/') || isWinAbs;
+  if (isAbs) {
     let matched: string | undefined;
     for (const prefix of worktreePrefixes) {
       if (!prefix) continue;
@@ -100,7 +99,8 @@ function resolveCommitPath(
   const parts = rel.split('/');
   if (parts.some((s) => !s || s === '.' || s === '..' || s.toLowerCase() === '.git')) return undefined;
 
-  if (regularFiles.has(rel)) return rel;
+  // Only paths with a folder (or anchored at the worktree root) resolve directly; bare names must match one file.
+  if ((isAbs || rel.includes('/')) && regularFiles.has(rel)) return rel;
   const suffix = `/${rel}`;
   const matches = regularList.filter((f) => f === rel || f.endsWith(suffix));
   return matches.length === 1 ? matches[0] : undefined;

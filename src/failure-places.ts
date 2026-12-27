@@ -55,6 +55,9 @@ const DEFAULT_WORDS: Record<'en' | 'it', FailureLinkWords> = {
 };
 
 const MAX_POS = 10_000_000;
+export const MAX_FAILURE_PATHS = 200;
+export const MAX_FAILURE_PATH_LENGTH = 1024;
+export const MAX_FAILURE_PLACES_BODY = 32_768;
 
 // CSI, OSC and two-byte ESC terminal colour/link sequences.
 const ANSI = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
@@ -161,14 +164,27 @@ export function failurePlacesInText(rawText: string): FailureLine[] {
   return result;
 }
 
+const utf8Bytes = new TextEncoder();
+
 /** Collects unique candidate raw paths across texts, bounded for a single resolution request. */
-export function candidatePaths(texts: readonly string[], limit = 200): string[] {
+export function candidatePaths(
+  texts: readonly string[],
+  limit = MAX_FAILURE_PATHS,
+  maxPathLength = MAX_FAILURE_PATH_LENGTH,
+  maxBodyBytes = MAX_FAILURE_PLACES_BODY,
+): string[] {
+  if (limit <= 0) return [];
   const found = new Set<string>();
+  let bytes = 12; // {"paths":[]}
   for (const text of texts) {
     if (!text) continue;
     for (const { places } of failurePlacesInText(text)) {
       for (const p of places) {
+        if (p.path.length > maxPathLength || found.has(p.path)) continue;
+        const added = (found.size ? 1 : 0) + utf8Bytes.encode(JSON.stringify(p.path)).length;
+        if (bytes + added > maxBodyBytes) return [...found];
         found.add(p.path);
+        bytes += added;
         if (found.size >= limit) return [...found];
       }
     }

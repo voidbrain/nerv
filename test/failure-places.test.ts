@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  candidatePaths,
   failureLinkLabel,
   failurePlacesInLine,
   failurePlacesInText,
   linkedSegments,
+  MAX_FAILURE_PATH_LENGTH,
+  MAX_FAILURE_PLACES_BODY,
   stripAnsi,
   type FailurePlace,
 } from '../src/failure-places.ts';
@@ -251,4 +254,30 @@ test('F-216-T15: a long line with no place is read at once', () => {
   for (const text of ['a'.repeat(50_000), 'a.'.repeat(25_000), '/'.repeat(50_000), '+'.repeat(50_000)])
     assert.equal(failurePlacesInText(text)[0]!.places.length, 0);
   assert.ok(performance.now() - started < 1_000);
+});
+
+test('candidatePaths drops over-long paths and stops before the request body limit', () => {
+  const atLimit = `${'a'.repeat(MAX_FAILURE_PATH_LENGTH - 3)}.ts`;
+  const tooLong = `${'b'.repeat(MAX_FAILURE_PATH_LENGTH - 2)}.ts`;
+  assert.equal(atLimit.length, MAX_FAILURE_PATH_LENGTH);
+  assert.equal(tooLong.length, MAX_FAILURE_PATH_LENGTH + 1);
+
+  const kept = candidatePaths([`${tooLong}:1:1`, `${atLimit}:2:3`, 'src/dates.ts:48:11']);
+  assert.deepEqual(kept, [atLimit, 'src/dates.ts']);
+
+  // 200 paths of 170 characters would exceed the 32,768-byte JSON body limit.
+  const many = Array.from({ length: 200 }, (_, i) => `p${String(i).padStart(3, '0')}/${'x'.repeat(162)}.ts`);
+  assert.equal(many[0]!.length, 170);
+  const bounded = candidatePaths(many.map((p) => `${p}:1:1`));
+  assert.ok(bounded.length > 0 && bounded.length < many.length);
+  assert.ok(Buffer.byteLength(JSON.stringify({ paths: bounded })) <= MAX_FAILURE_PLACES_BODY);
+  const withNext = [...bounded, many[bounded.length]!];
+  assert.ok(Buffer.byteLength(JSON.stringify({ paths: withNext })) > MAX_FAILURE_PLACES_BODY);
+
+  // JSON escaping doubles backslashes; byte counting must still stay within the body limit.
+  const winSeg = '\\x'.repeat(50);
+  const winMany = Array.from({ length: 200 }, (_, i) => `C:\\p${String(i).padStart(3, '0')}${winSeg}\\a.ts`);
+  const winBounded = candidatePaths(winMany.map((p) => `${p}:1:1`));
+  assert.ok(winBounded.length > 0 && winBounded.length < winMany.length);
+  assert.ok(Buffer.byteLength(JSON.stringify({ paths: winBounded })) <= MAX_FAILURE_PLACES_BODY);
 });
