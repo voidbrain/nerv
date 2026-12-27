@@ -107,9 +107,9 @@ export interface WeekNotice {
 }
 const WEEK_WORDS = {
   en: (name: string, percent: number, day: string) =>
-    `${name} has used ${percent}% of its weekly window. It renews on ${day}. At ${WINDOW_HOLD_PERCENT}% the running step finishes, the work is saved and one card asks you how to go on.`,
+    `${name} has used ${percent}% of its weekly window. It renews on ${day}. At ${WINDOW_HOLD_PERCENT}% a coding session finishes its step, saves and asks you how to go on; the queues keep running.`,
   it: (name: string, percent: number, day: string) =>
-    `${name} ha usato il ${percent}% della finestra settimanale. Si rinnova ${day}. Al ${WINDOW_HOLD_PERCENT}% lo step in corso finisce, il lavoro viene salvato e una scheda ti chiede come proseguire.`,
+    `${name} ha usato il ${percent}% della finestra settimanale. Si rinnova ${day}. Al ${WINDOW_HOLD_PERCENT}% una sessione di programmazione finisce lo step, salva e ti chiede come proseguire; le code continuano.`,
 };
 
 /** F-272-T05: the subscriptions whose week is at 80% or more at `now` (ms); a reading that is unknown, old or without a reset says nothing. */
@@ -129,7 +129,8 @@ function weekNotices(
     const day = new Intl.DateTimeFormat(language, { weekday: 'long', timeZone }).format(end);
     return [
       {
-        key: `${provider}:${last.until.slice(0, 10)}`,
+        // Later by the slack: two readings of a reset at midnight can lie on both sides of it.
+        key: `${provider}:${new Date(end + CLOCK_SLACK_MS).toISOString().slice(0, 10)}`,
         message: WEEK_WORDS[language](name, Math.floor(last.percent), day),
       },
     ];

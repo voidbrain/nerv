@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { redactValue } from './coding-job-output.ts';
 import type { SessionLimitRecord, SessionLimitResumes } from './session-limit-resume.ts';
 import type { SessionLimit } from './window-hold.ts';
 
@@ -52,9 +53,6 @@ const LISTS = [
 ] as const;
 const TEXTS = ['repo', 'coordinatorFolder', 'next'] as const;
 
-const SECRET =
-  /(gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b\d{8,10}:[A-Za-z0-9_-]{30,}\b|bearer\s+[A-Za-z0-9._-]{20,})/i;
-
 /** Names every refusal of a note; empty when the note may be kept. */
 export function noteProblems(note: HandoffNote): string[] {
   const out: string[] = [];
@@ -68,7 +66,8 @@ export function noteProblems(note: HandoffNote): string[] {
     if (w.uncommitted) out.push(`The note names uncommitted work in ${w.path}: commit it first.`);
     if (!w.stopped) out.push(`Agent ${w.agent} in ${w.path} has not stopped.`);
   }
-  if (SECRET.test(JSON.stringify(note))) out.push('The note holds what looks like a secret: take it out.');
+  if (JSON.stringify(redactValue(note)) !== JSON.stringify(note))
+    out.push('The note holds what looks like a secret: take it out.');
   return out;
 }
 
