@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1114.75 h agent + 31.25 h owner across 754 open steps of 134 features and 144 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1113.75 h agent + 31.25 h owner across 754 open steps of 134 features and 144 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -703,9 +703,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-436-T08 — Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner (Planned).
+💻 **→** Next: B-436-T08 — Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -717,8 +717,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-436-t08"></a>B-436-T08 — Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner | — | 0 h | 1 h | Planned | updates-and-reliability | — |
-| 🟢 Small | **Total** | — | 0 h (0 of 10 steps recorded) | 1 h | 9 of 10 completed | | |
+| 🟢 Small | <a id="b-436-t08"></a>B-436-T08 — Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #2849](https://github.com/voidbrain/nerv/pull/2849) opened by NERV |
+| 🟢 Small | **Total** | — | 0 h (0 of 10 steps recorded) | 0 h | 9 of 10 completed | | |
 
 <details><summary>Done steps (9)</summary>
 
@@ -743,7 +743,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-436-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded; [PR #2025](https://github.com/voidbrain/nerv/pull/2025) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-436-T02: [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-436-T03: [PR #2551](https://github.com/voidbrain/nerv/pull/2551) recorded · B-436-T04: [PR #2557](https://github.com/voidbrain/nerv/pull/2557) recorded · B-436-T05: [PR #2269](https://github.com/voidbrain/nerv/pull/2269) step recorded; [PR #2278](https://github.com/voidbrain/nerv/pull/2278) opened by NERV; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-436-T06: [PR #2445](https://github.com/voidbrain/nerv/pull/2445) the page says what waits and tries again by itself; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-436-T07: [PR #2421](https://github.com/voidbrain/nerv/pull/2421) joined with F-257-T01; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-436-T09: [PR #2642](https://github.com/voidbrain/nerv/pull/2642) recorded · B-436-T10: [PR #2642](https://github.com/voidbrain/nerv/pull/2642) recorded; [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25. — |
+| PR / evidence | Steps: B-436-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded; [PR #2025](https://github.com/voidbrain/nerv/pull/2025) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-436-T02: [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-436-T03: [PR #2551](https://github.com/voidbrain/nerv/pull/2551) recorded · B-436-T04: [PR #2557](https://github.com/voidbrain/nerv/pull/2557) recorded · B-436-T05: [PR #2269](https://github.com/voidbrain/nerv/pull/2269) step recorded; [PR #2278](https://github.com/voidbrain/nerv/pull/2278) opened by NERV; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-436-T06: [PR #2445](https://github.com/voidbrain/nerv/pull/2445) the page says what waits and tries again by itself; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-436-T07: [PR #2421](https://github.com/voidbrain/nerv/pull/2421) joined with F-257-T01; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-436-T08: [PR #2849](https://github.com/voidbrain/nerv/pull/2849) opened by NERV · B-436-T09: [PR #2642](https://github.com/voidbrain/nerv/pull/2642) recorded · B-436-T10: [PR #2642](https://github.com/voidbrain/nerv/pull/2642) recorded; [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
