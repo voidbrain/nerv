@@ -362,6 +362,7 @@
         "test/home-pair-code.browser.mjs",
         "test/home-page.browser.mjs",
         "test/base-offer.browser.mjs",
+        "test/git-settings.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
