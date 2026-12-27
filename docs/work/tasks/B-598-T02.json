@@ -4,16 +4,30 @@
   "parent": "B-598",
   "title": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
   "goal": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A test asks in chat for a coding job with an invented token in its task: the events misato.request, misato.step and misato.reply do not hold it, and a request that resumes after the owner's decision still goes on correctly."
+    "A test asks in chat for a coding job with an invented token in its task: the events misato.request, misato.step and misato.reply do not hold it, and a request that resumes after the owner's decision still goes on correctly.",
+    "2026-12-27, evidence: test/action-secrets.test.ts (the coding job asked in chat, approved and resumed: no table holds the token, the job runs with its real task) and test/chat-secrets.test.ts (question and answer, restart, a later request, cut texts, corrected arguments, memory let go at the end; no file of the home holds the token)."
   ],
   "dependsOn": [
     "B-598-T01"
   ],
   "resources": [
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/B-598.md",
+    "docs/work/tasks/B-598-T02.json",
+    "src/coding-job-output.ts",
+    "src/events.ts",
     "src/ledger.ts",
-    "src/runtime-planning.ts"
+    "src/misato.ts",
+    "src/nervous-process.ts",
+    "src/rpc-schemas.ts",
+    "src/rpc.ts",
+    "src/runtime-approvals.ts",
+    "src/runtime-chat.ts",
+    "src/runtime-planning.ts",
+    "test/action-secrets.test.ts",
+    "test/chat-secrets.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -27,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
