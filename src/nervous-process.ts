@@ -39,10 +39,11 @@ import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
+import { watchThisProcess } from './held-watch.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
-import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
+import { MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
 import { ownServers } from './own-servers.ts';
 import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
@@ -159,9 +160,11 @@ const schedule = () => {
 };
 await step('first scheduler tick');
 schedule();
+const held = watchThisProcess((line) => console.error(line));
+const { dispatch } = held;
 const timer = setInterval(() => {
   try {
-    schedule();
+    held.run('the scheduler', schedule);
   } catch {
     console.error('Nervous scheduler tick failed.');
   }
@@ -255,7 +258,7 @@ process.on('message', (value: unknown) => {
     stop();
     return;
   }
-  void dispatchRpc(value, (method, params) => {
+  void dispatch(value, (method, params) => {
     switch (method) {
       case 'instrumentality.claim':
         return store.instrumentality.claim(params.slot as string, params.now as string);
@@ -849,9 +852,7 @@ process.on('message', (value: unknown) => {
         else process.send?.(reply);
       }
     })
-    .catch(() => {
-      console.error('Nervous IPC failed.');
-    });
+    .catch(() => console.error('Nervous IPC failed.'));
 });
 let stopped = false;
 function stop() {

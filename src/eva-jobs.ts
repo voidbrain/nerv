@@ -222,6 +222,9 @@ export function lockHolder(db: DatabaseSync, key: string): EvaReceipt | undefine
   return row && toReceipt(row);
 }
 
+/** B-436-T11: this process's start time never changes, and asking `ps` for it holds every answer: once is enough. */
+let ownStart: string | null | undefined;
+
 export class EvaJobs {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
@@ -265,7 +268,7 @@ export class EvaJobs {
           job.hash,
           now.toISOString(),
           process.pid,
-          processStarted(process.pid) ?? '',
+          (ownStart ??= processStarted(process.pid)) ?? '',
         );
       return this.receipt(job.id)!;
     });
