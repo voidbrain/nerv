@@ -78,7 +78,7 @@ describe('B-628 sweepRepo says why a sweep failed', () => {
       "cannot read '/Users/someone's/private/notes.txt' here",
       'cannot read ${process.cwd()}/../../someone/private/notes.txt',
       'cannot read ${process.cwd()}.worktrees/../someone/private',
-      'cannot read /srv/one\\u2028/Users/someone/private',
+      'cannot read /Users/someone/private\\u2028/srv/one',
       'cannot reach git@someone.example.invalid:private.git',
       'cannot reach host someone.example.invalid',
       'cannot reach 192.0.2.17: getaddrinfo ENOTFOUND someone.example.invalid',
