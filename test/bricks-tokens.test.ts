@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 const BRICKS = 'node_modules/@voidbrain/bricks/styles/';
 const MAP = 'web/src/styles.css';
@@ -36,7 +35,7 @@ const OWN_COLOUR = /var\(--(?!bx-|control-font|rv-)[\w-]+/;
 
 test('no component sets a Bricks colour: the one map in styles.css does', () => {
   const copies = readdirSync('web/src', { recursive: true, encoding: 'utf8' })
-    .map((f) => join('web/src', f))
+    .map((f) => 'web/src/' + f.replaceAll('\\', '/'))
     .filter((f) => /\.(ts|css|html)$/.test(f) && !GLOBAL.includes(f))
     .flatMap((f) =>
       declared(bare(readFileSync(f, 'utf8'))).flatMap(([n, v]) =>
