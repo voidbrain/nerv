@@ -260,7 +260,7 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
   assert.equal(night[0]!.start, '2030-01-07T23:00', 'the night run');
 });
 
-test('a bar, open or closed, takes the colour its area has on the cards (F-170-T36)', () => {
+test('an open bar takes the colour its area has on the cards (F-170-T36), a closed area is muted (F-170-T37)', () => {
   const nodes = [
     node('F-001-T01', { placement: 1 }),
     node('F-001-T02', { placement: 2, area: 'docs', areas: ['docs'], areaRank: 2 }),
@@ -277,8 +277,9 @@ test('a bar, open or closed, takes the colour its area has on the cards (F-170-T
   const cards = areaTokens(nodes);
   assert.equal(cards.get('docs'), '--eva01');
   for (const rows of ['step', 'queue', 'area'] as const)
-    for (const b of bars(nodes, rows)) assert.equal(b.colorToken, cards.get(b.colorKey!), `${rows}: ${b.id}`);
-  assert.ok(bars(nodes, 'area').some((b) => b.id === 'closed:later' && b.colorToken === '--orange'));
+    for (const b of bars(nodes, rows).filter((b) => b.group !== 'closed'))
+      assert.equal(b.colorToken, cards.get(b.colorKey!), `${rows}: ${b.id}`);
+  assert.equal(bars(nodes, 'area').find((b) => b.id === 'closed:later')!.colorToken, '--muted');
 });
 
 test('the rows choice reads back, areas by default', () => {
@@ -308,6 +309,8 @@ test('B-612-T04: held steps show on their queue row and detail with the River wo
       forecast: f,
       nodes,
       rows,
+      order: 'solution',
+      running: new Set(),
       areaTokens: areaTokens(nodes),
       words,
       areaTitle: (_repo, area) => area,
