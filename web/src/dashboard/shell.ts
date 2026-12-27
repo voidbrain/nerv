@@ -52,7 +52,8 @@ import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { liveLine } from '../../../src/live-line.ts';
-import { nextPick, sameValue, shortId, type SortiePick } from '../../../src/dashboard-view.ts';
+import { shortId } from '../../../src/dashboard-view.ts';
+import { sortiePick } from '../sortie-pick.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { SshHostsPanel } from '../ssh-hosts-panel.ts';
@@ -67,11 +68,6 @@ import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { EvaColumns } from './eva-columns.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
-
-/**
- * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
- * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
- */
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -337,7 +333,7 @@ function wideScreen() {
         <div [nervEvaColumns]="evaOld()" [attr.role]="panels()" [attr.aria-label]="panels() && t().dashTitle" [attr.tabindex]="panels() && 0">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
-              <nerv-sorties-panel #sortiesPanel [selected]="picked()" (selectedChange)="choose($event)" />
+              <nerv-sorties-panel #sortiesPanel [selected]="picked()" (selectedChange)="pick.choose($event)" />
               <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
@@ -361,7 +357,7 @@ function wideScreen() {
             <nerv-comms-panel [sortie]="picked()" [find]="sortiesPanel.q()" />
           </div>
           <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
-            <nerv-away-panel [selected]="picked()" (selectedChange)="choose($event)" />
+            <nerv-away-panel [selected]="picked()" (selectedChange)="pick.choose($event)" />
             <nerv-health-panel />
             <nerv-settings-panel />
             <nerv-push-panel />
@@ -712,10 +708,8 @@ export class DashboardShell {
   }
   private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
-  protected readonly pick = signal<SortiePick>({ id: null, by: 'page' }, { equal: sameValue });
+  protected readonly pick = sortiePick();
   protected readonly picked = computed(() => this.pick().id);
-  /** F-130-T49: the sorties there were when a request went out, until its own is there. */
-  private before: ReadonlySet<string> | undefined;
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
@@ -775,16 +769,6 @@ export class DashboardShell {
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');
     });
-    const sent = chat.sent();
-    effect(() => {
-      if (chat.sent() > sent) this.before = new Set(untracked(this.feed.sorties).map((s) => s.realId));
-    });
-    effect(() => {
-      const pick = untracked(this.pick);
-      const next = nextPick(pick, this.feed.sorties(), this.before);
-      if (next !== pick && next.by === 'sent') this.before = undefined;
-      this.pick.set(next);
-    });
     effect(() => {
       const signedIn = !!this.session.token();
       // F-164-T30: the dashboard reads the modules through its Modules panel; the Workshop page reads them here.
@@ -799,11 +783,6 @@ export class DashboardShell {
         first.destroy();
       });
     }
-  }
-
-  /** The owner picks a sortie, or lets it go with a second click. */
-  protected choose(id: string | null): void {
-    this.pick.set({ id, by: 'owner' });
   }
 
   /** The router scrolls the page to a link's panel, not the part of it that scrolls. */
