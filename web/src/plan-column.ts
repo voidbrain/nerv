@@ -191,13 +191,19 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       box-sizing: border-box;
       inline-size: 100%;
     }
-    /* One row with Week | Month in the column's 320 px, as drawn. */
+    /* One row with Week | Month in the column's 320 px, as drawn: their letters, and room for a font wider than macOS'. */
+    .rp-cal ::ng-deep .bx-cal-head {
+      gap: var(--bx-space-1);
+    }
+    .rp-cal ::ng-deep .bx-cal-btn {
+      padding-inline: calc(var(--bx-space-1) * 1.5);
+    }
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--bx-space-1);
-      --bx-font-size-md: var(--bx-font-size-sm);
+      --bx-font-size-md: var(--bx-font-size-xs);
       --bx-space-2: var(--bx-space-1);
     }
     .rp-scroll {
