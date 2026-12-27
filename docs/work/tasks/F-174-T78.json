@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2877,
+      "note": "opened by NERV"
+    }
+  ],
   "ownerLink": "docs/decisions/web-terminals.md"
 }
