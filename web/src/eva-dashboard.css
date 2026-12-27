@@ -362,7 +362,7 @@
   }
 
   /* Buttons and fields. */
-  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act button, .mu-btn, .open, .fresh) {
+  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act button, .open, .fresh) {
     min-height: 24px;
     padding: 2px 6px;
     background: transparent;
@@ -374,7 +374,7 @@
     padding: 4px 8px;
     font-size: 11px;
   }
-  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act button, .mu-btn, .open, .fresh):is(:hover, :focus-visible, [aria-pressed='true']) {
+  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act button, .open, .fresh):is(:hover, :focus-visible, [aria-pressed='true']) {
     border-color: var(--accent);
     color: var(--accent);
   }
