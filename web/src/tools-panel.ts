@@ -1,11 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxDisclosure } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { pilotsWords, toolsView } from '../../src/pilots-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** Tools change when the owner grants one: read them once a minute, as the old dashboard did. */
 const POLL_MS = 60_000;
@@ -17,9 +16,9 @@ const POLL_MS = 60_000;
  */
 @Component({
   selector: 'nerv-tools-panel',
-  imports: [Panel, BxButton, BxDisclosure],
+  imports: [BxCard, BxButton, BxDisclosure],
   template: `
-    <nerv-panel [heading]="w().toolsTitle" headingId="dash-tools" id="tools">
+    <bx-card class="nerv-panel" flow [heading]="w().toolsTitle" headingId="dash-tools" id="tools">
       @if (failure()) {
         <p class="warn" role="status" data-testid="to-failed">{{ failure() }}</p>
       }
@@ -62,7 +61,7 @@ const POLL_MS = 60_000;
       } @else {
         <p class="meta">{{ w().reading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

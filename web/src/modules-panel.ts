@@ -1,10 +1,10 @@
 import { Component, computed, inject, Injectable, signal } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import type { ModuleRow } from '../../src/module-row.ts';
 import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-159, B-546-T01: the owner's modules (MCP servers and built-in packs), shared by the Settings panel and the cards
@@ -65,9 +65,9 @@ export class Modules {
 /** F-159: the Modules panel in Settings: one switch per module, with whether it answers and how many tools it gives. */
 @Component({
   selector: 'nerv-modules-panel',
-  imports: [Panel],
+  imports: [BxCard],
   template: `
-    <nerv-panel [heading]="eva() ? t().modTitleEva : t().modTitle" headingId="dash-modules">
+    <bx-card class="nerv-panel" flow [heading]="eva() ? t().modTitleEva : t().modTitle" headingId="dash-modules">
       <p class="meta">{{ t().modHint }}</p>
       @if (modules.problem(); as p) {
         <p role="alert" class="warn">{{ t().modFailed }} {{ p }}</p>
@@ -96,7 +96,7 @@ export class Modules {
           <li class="meta">{{ modules.loaded() ? t().modNone : t().modLoading }}</li>
         }
       </ul>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     .meta {

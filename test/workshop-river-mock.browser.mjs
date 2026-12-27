@@ -129,7 +129,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
           for (const sel of [
-            '.panel-head:has(> .view-tabs-wrap.river-head) > h2',
+            '.bx-card-head:has(.view-tabs-wrap.river-head) > h2',
             '.view-tabs-wrap.river-head [role="tablist"]',
             '[data-testid="rv-stack-all"]',
             '[data-testid="rv-now"]',
@@ -347,12 +347,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const narrow = await evaluate(`${headTabs}.getBoundingClientRect().width`);
           await evaluate(`(async () => {
             const style = document.createElement('style');
-            style.textContent = '.panel-head, .panel-head * { letter-spacing: 0.25em !important; }';
+            style.textContent = '.bx-card-head, .bx-card-head * { letter-spacing: 0.25em !important; }';
             document.head.append(style);
             await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
           })()`);
           const wide = await evaluate(`(() => {
-            const head = document.querySelector('.panel-head:has(> .view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
+            const head = document.querySelector('.bx-card-head:has(.view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
             const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', 
               '[data-testid="rv-stack-all"]', '[data-testid="rv-now"]', '[data-testid="qf-open"]'];
             return { tabs: ${headTabs}.getBoundingClientRect().width,

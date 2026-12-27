@@ -247,7 +247,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // The tiles are NERV's, and no word in them is broken.
             assert.deepEqual(
               await evaluate(`(() => {
-                const panel = getComputedStyle(document.querySelector('nerv-job-page nerv-panel')).backgroundColor;
+                const panel = getComputedStyle(document.querySelector('nerv-job-page .nerv-panel > .bx-card')).backgroundColor;
                 const broken = (e) => [...e.firstChild.data.matchAll(/\\S+/g)].some((m) => {
                   const r = document.createRange();
                   r.setStart(e.firstChild, m.index);

@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { PushSwitch } from './push-switch.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T04: Notifications on /full, moved from the old dashboard's Settings: Turn on asks permission inside the tap,
@@ -10,9 +10,9 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-push-panel',
-  imports: [Panel],
+  imports: [BxCard],
   template: `
-    <nerv-panel [heading]="t().puTitle" headingId="dash-push" id="push">
+    <bx-card class="nerv-panel" flow [heading]="t().puTitle" headingId="dash-push" id="push">
       @if (!push.available) {
         @if (safariTab) {
           <p class="meta" data-testid="pu-unavailable">{{ t().puUnavailable }}</p>
@@ -36,7 +36,7 @@ import { Panel } from './ui.ts';
           {{ push.failed() ? t().pushError : push.declined() ? t().puDeclined : '' }}
         </p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

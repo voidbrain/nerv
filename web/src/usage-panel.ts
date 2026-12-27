@@ -1,11 +1,11 @@
 import { Component, computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { USAGE_PAGE, usageView, type UsagePage } from '../../src/coming-up-view.ts';
 import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T09: the recorded model calls, one page at a time (GET /api/model-usage?limit=5&before=), shared by the Model
@@ -53,10 +53,10 @@ export class ModelUsage {
 /** F-130-T09: Model usage on /full: the page's accounting line and each call (live.js renderBudget), read again on each feed change. */
 @Component({
   selector: 'nerv-usage-panel',
-  imports: [Panel],
+  imports: [BxCard],
   template: `
-    <nerv-panel [heading]="t().muTitle" headingId="dash-usage" id="usage">
-      <span panel-meta class="mu-muted">{{
+    <bx-card class="nerv-panel" flow [heading]="t().muTitle" headingId="dash-usage" id="usage">
+      <span bx-card-meta class="mu-muted">{{
         usage.failed() ? t().muFailed : usage.page() ? usage.page()!.items.length + ' ' + t().muCalls : t().muLoading
       }}</span>
       <p>{{ view().heading }}</p>
@@ -93,7 +93,7 @@ export class ModelUsage {
           {{ t().muOlder }}
         </button>
       </nav>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

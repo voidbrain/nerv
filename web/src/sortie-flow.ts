@@ -10,7 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { BxBadge, BxWorkGraph, type WorkGraphEdge, type WorkGraphNode } from '@voidbrain/bricks/components';
+import { BxBadge, BxCard, BxWorkGraph, type WorkGraphEdge, type WorkGraphNode } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { sephirotTree } from '../../src/sephirot.ts';
 import {
@@ -29,7 +29,6 @@ import { LiveFeed } from './live-feed.ts';
 import { SephirotTree } from './sephirot-tree.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** How long the replay stays on each stage, as on the old page. */
 const REPLAY_MS = 450;
@@ -48,10 +47,10 @@ const MAP_WIDTH = 928;
  */
 @Component({
   selector: 'nerv-sortie-flow',
-  imports: [BxBadge, BxWorkGraph, Panel, SephirotTree],
+  imports: [BxBadge, BxWorkGraph, BxCard, SephirotTree],
   template: `
-    <nerv-panel [heading]="w().title" headingId="dash-flow" id="flow">
-      <span panel-meta class="meta" data-testid="fl-sortie">{{ flow()?.code }}</span>
+    <bx-card class="nerv-panel" flow [heading]="w().title" headingId="dash-flow" id="flow">
+      <span bx-card-meta class="meta" data-testid="fl-sortie">{{ flow()?.code }}</span>
       @if (failure()) {
         <p class="danger" role="status">{{ failure() }}</p>
       } @else if (!sortie()) {
@@ -85,7 +84,7 @@ const MAP_WIDTH = 928;
           </p>
         }
       }
-    </nerv-panel>
+    </bx-card>
     <ng-template #stage let-node>
       @if (byName().get(node.id); as s) {
         <span class="stage" [attr.data-stage]="s.id" [attr.data-state]="s.state">

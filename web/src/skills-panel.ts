@@ -1,11 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
+import { BxCard, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { SKILL_STAGES, skillsView, skillsWords, type SkillsStage } from '../../src/skills-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** The skills change rarely: read them once a minute, as the old dashboard did. */
 const POLL_MS = 60_000;
@@ -17,10 +16,10 @@ const POLL_MS = 60_000;
  */
 @Component({
   selector: 'nerv-skills-panel',
-  imports: [Panel, BxTabs, BxTabPanel],
+  imports: [BxCard, BxTabs, BxTabPanel],
   template: `
-    <nerv-panel [heading]="words().title" headingId="dash-skills" id="skills">
-      <span panel-meta class="meta">{{ words().stages }}</span>
+    <bx-card class="nerv-panel" flow [heading]="words().title" headingId="dash-skills" id="skills">
+      <span bx-card-meta class="meta">{{ words().stages }}</span>
       @switch (view().state) {
         @case ('reading') {
           <p class="meta" role="status">{{ words().reading }}</p>
@@ -51,7 +50,7 @@ const POLL_MS = 60_000;
           </bx-tabs>
         }
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

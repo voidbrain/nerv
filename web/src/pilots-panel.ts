@@ -1,12 +1,11 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxAvatar, BxBadge, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
+import { BxAvatar, BxBadge, BxCard, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { elapsed, PILOT_TABS, pilotsView, pilotsWords, thinkingRows, type PilotTab } from '../../src/pilots-view.ts';
 import { Language } from './language.ts';
 import { PilotNames } from './pilot-names.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** The roster and who is thinking, re-read as often as the old page's feed. */
 const POLL_MS = 10_000;
@@ -25,9 +24,9 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
  */
 @Component({
   selector: 'nerv-pilots-panel',
-  imports: [Panel, BxTabs, BxTabPanel, BxBadge, BxAvatar, PilotNames],
+  imports: [BxCard, BxTabs, BxTabPanel, BxBadge, BxAvatar, PilotNames],
   template: `
-    <nerv-panel [heading]="w().pilotsTitle" headingId="dash-pilots" id="pilots">
+    <bx-card class="nerv-panel" flow [heading]="w().pilotsTitle" headingId="dash-pilots" id="pilots">
       <div class="thinking" role="status" aria-live="polite" data-testid="pi-thinking">
         @for (t of thinking(); track t.id) {
           <p class="meta">
@@ -92,7 +91,7 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
       } @else {
         <p class="meta">{{ w().reading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

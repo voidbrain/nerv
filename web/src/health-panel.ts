@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxButton, BxDialog, BxDisclosure } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxDialog, BxDisclosure } from '@voidbrain/bricks/components';
 import {
   baseUpdateQuestion,
   degradedBanner,
@@ -17,7 +17,6 @@ import { healthGlance, onlyTheUpdate } from '../../src/dashboard-view.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 const POLL_MS = 30_000;
 const RESTART_WAIT_MS = 16 * 60_000;
@@ -30,10 +29,10 @@ const RESTART_WAIT_MS = 16 * 60_000;
  */
 @Component({
   selector: 'nerv-health-panel',
-  imports: [BxButton, BxDialog, BxDisclosure, Panel],
+  imports: [BxButton, BxDialog, BxDisclosure, BxCard],
   template: `
-    <nerv-panel [heading]="t().hlTitle" headingId="dash-health" id="health">
-      <button panel-meta type="button" class="open" data-testid="hl-run-doctor" [disabled]="running()" (click)="runDoctor()">
+    <bx-card class="nerv-panel" flow [heading]="t().hlTitle" headingId="dash-health" id="health">
+      <button bx-card-meta type="button" class="open" data-testid="hl-run-doctor" [disabled]="running()" (click)="runDoctor()">
         {{ t().hlRunDoctor }}
       </button>
       <div role="status" aria-live="polite" data-testid="hl-run">
@@ -144,7 +143,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
           }
         </bx-disclosure>
       }
-    </nerv-panel>
+    </bx-card>
     <bx-dialog [dismissible]="true" [open]="!!asked()" [heading]="asked()?.heading ?? ''" (closed)="asked.set(null)">
       <p>{{ asked()?.text }}</p>
       <div class="actions" bx-dialog-actions>

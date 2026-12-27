@@ -4,13 +4,14 @@
   "parent": "F-130",
   "title": "Swap the workspace panel (nerv-panel) for bricks bx-card",
   "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1): the Workshop page makes the panel fill the window and its steps view grow and scroll inside, through CSS on the panel's direct children; bx-card wraps them in an inner body, so the swap waits on 🧱 bricks:F-006-T19 (bx-card fill)",
     "Every nerv-panel becomes bx-card; [panel-meta] becomes [bx-card-meta]; the workspace tokens are mapped onto the bx-card tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts is removed with no dead code; the browser tests and axe pass; the Workshop page keeps its full-height layout",
     "Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". The step waits for the owner's side-by-side check: the agent prepares before and after screenshots of the workspace panel at 1440 px in Simple and in Eva; the owner accepts the difference or asks for token mapping",
-    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-006-T19 (bx-card fill) met: closed, shipped in Bricks v0.22.0; NERV pins ^0.38.0. The owner's side-by-side check above still stands"
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-006-T19 (bx-card fill) met: closed, shipped in Bricks v0.22.0; NERV pins ^0.38.0. The owner's side-by-side check above still stands",
+    "2026-12-27, closed as superseded by F-178-T08, the same swap, which supersedes it: the owner's words of 2026-12-15 and the side-by-side check above are a condition there; nothing was built here"
   ],
   "dependsOn": [
     "bricks:F-006-T19"
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-27: superseded by F-178-T08; no actual: superseded, nothing was done.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
