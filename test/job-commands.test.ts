@@ -99,6 +99,14 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
   it('B-386: the job rules say browser and e2e tests run in CI only (owner decision 2026-12-14)', () => {
     assert.match(JOB_RULES, /Browser and e2e tests run in CI only: do not run them in a job/);
   });
+
+  it('B-452-T06: the job rules say a commit that names files is refused, and what to do in its place', () => {
+    assert.match(JOB_RULES, /git commit --only <file> and git commit <file> are refused/);
+    assert.match(
+      JOB_RULES,
+      /git add only those files, git restore --staged any other, then git commit -m "…" with no file/,
+    );
+  });
 });
 
 describe("B-524: a job's worktree starts without node_modules, so it installs before its first npm check", () => {
