@@ -7,6 +7,7 @@ import { isPressedWindow, type GoesOn, type Subscription, type WindowHold } from
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { redactOutput } from './coding-job-output.ts';
 import type { RunFailureCause } from './queue-health.ts';
 import type { Runner } from './queue-runs.ts';
 import type { CodexLimitHit } from './usage-allowance.ts';
@@ -128,11 +129,15 @@ interface GrantRow extends Omit<QueueGrant, 'steps' | 'switchTo'> {
   steps: string;
   switch_to: Runner | null;
 }
+const hide = (s: string | null): string | null => (s === null ? null : redactOutput(s));
 const toGrant = ({ switch_to, ...r }: GrantRow): QueueGrant => ({
   ...r,
+  reason: hide(r.reason),
   steps: JSON.parse(r.steps) as CardStep[],
   switchTo: switch_to ?? null,
 });
+const toJob = (r: QueueJob): QueueJob => ({ ...r, reason: hide(r.reason) });
+const toStanding = (r: StandingGrant): StandingGrant => ({ ...r, reason: hide(r.reason) });
 const JOB_COLUMNS =
   'queue, batch, step, job_id AS jobId, runner, model, state, round, reason, started, ended, cause, ' +
   'reset_at AS resetAt, notified, stopped, grant_id AS "grant" FROM queue_jobs';
@@ -243,13 +248,13 @@ export class QueueGrants {
         "SELECT * FROM queue_standing WHERE queue = ? ORDER BY state IN ('proposed', 'approved') DESC, created DESC, rowid DESC LIMIT 1",
       )
       .get(queue) as StandingGrant | undefined;
-    return r ? { ...r } : null;
+    return r ? toStanding(r) : null;
   }
 
   /** F-185-T34: a queue grant by its id. */
   standingById(id: string): StandingGrant | null {
     const r = this.db.prepare('SELECT * FROM queue_standing WHERE id = ?').get(id) as StandingGrant | undefined;
-    return r ? { ...r } : null;
+    return r ? toStanding(r) : null;
   }
 
   /** F-268-T03: the owner's Save, approved in the Ledger as `approval`, takes the place of the queue's grant. */
@@ -499,14 +504,14 @@ export class QueueGrants {
         : this.db
             .prepare(`SELECT ${JOB_COLUMNS} WHERE queue = ? AND batch = ? AND round = ? ORDER BY started`)
             .all(queue, batch, round);
-    return (rows as unknown as QueueJob[]).map((r) => ({ ...r }));
+    return (rows as unknown as QueueJob[]).map(toJob);
   }
 
   /** The queue's running job, if any. */
   running(queue: number): QueueJob | undefined {
     const r = this.db.prepare(`SELECT ${JOB_COLUMNS} WHERE queue = ? AND state = 'running'`).get(queue) as
       QueueJob | undefined;
-    return r && { ...r };
+    return r && toJob(r);
   }
 
   /**
