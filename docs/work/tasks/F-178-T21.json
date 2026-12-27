@@ -4,11 +4,12 @@
   "parent": "F-178",
   "title": "The base switcher and NERV's other menu buttons use bx-menu's own open state and focus",
   "goal": "A menu whose items are all disabled can be read and closed from the keyboard",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Proposal for 🧱 Bricks, found by the review of #2247 on 2026-12-22; its records were searched and have none (B-027, B-029 and B-063 are about place and size). When every item of bx-menu is disabled nothing takes focus (projects/bricks/components/menu.ts focuses the first enabled item only), and Escape is heard only inside the menu, so it does not close; bx-menu also never sets aria-expanded on its anchor.",
     "Asked of Bricks, failing test first there: with every item disabled the menu itself takes focus and closes on Escape and Tab, giving focus back; bx-menu sets aria-haspopup and aria-expanded on its anchor and takes them away with it.",
-    "Here, after that release: the switcher drops its own aria-expanded, and a browser test with every other base off opens the menu, closes it with Escape and finds focus on the button. Until then that case stays as the review found it. When Bricks has its step, it goes into dependsOn."
+    "Here, after that release: the switcher drops its own aria-expanded, and a browser test with every other base off opens the menu, closes it with Escape and finds focus on the button. Until then that case stays as the review found it. When Bricks has its step, it goes into dependsOn.",
+    "2026-12-26 (Q-03, batch 47), implemented on branch coding/f-178-t21-fda7683e: the pinned 🧱 Bricks next build (next-bad0cdc, 0.41.0) has both parts, read in the installed package: a menu with every item disabled takes the focus itself, and bx-menu sets aria-haspopup and aria-expanded on its anchor's button unless the button has its own. So the switcher and the Workshop's Change selected button drop theirs (Change selected never said it was open); the Run block's ⋯ already had none; the card, queue and Assign to… menus open from Bricks' own buttons or at a point. Its Bricks step ID is not visible from this repository, so dependsOn is unchanged. test/base-switcher.browser.mjs (every other base off, Escape, focus on the button) and test/workshop-bulk-select.browser.mjs check it; browser tests run in CI only, so their first run is the PR's."
   ],
   "dependsOn": [
     "F-163-T01"
@@ -22,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2783,
+      "train": 2800,
+      "commit": "41e795d4e3b2fcabb727974f30fe3d04c28a0ae7"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,16 +40,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 0.75
+    "estimate": "0.25 h agent remaining",
+    "basis": "Estimated 2026-12-22 at agent speed: 0.75 h. Not a measurement. 2026-12-26: built; the PR's CI, with the browser tests, and landing remain.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.75
   },
   "category": "code",
   "prs": [
     {
       "pr": 2402,
       "note": "recorded"
+    },
+    {
+      "pr": 2783,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

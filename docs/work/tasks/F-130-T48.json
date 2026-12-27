@@ -12,7 +12,8 @@
     "\"Updates\" stands once, as the first row's label",
     "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form or covers the paired devices: test/settings-panel.browser.mjs checks it with the time drawn 0, 18 and 40 px wider than the system draws it, on a Mac and in CI on Linux. Swept on a Mac only, not tested: pages of 320 to 2560 px with the time up to 60 px wider, where nothing leaves the form, but at about 1201 px under Eva (a form of 145 px) the brief's checkbox and time then take two rows. The floor is a form of 150 px: at or under it, with fields at 16 px, a time 60 px wider leaves the form; no page with such fields has a form under 229 px; in Simple the Automatic row stands as close as the others",
     "The Automatic switch's name says what it switches: \"Updates Automatic\"",
-    "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
+    "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner",
+    "2026-12-26, read on main: the step stays open. Left: Look at the Settings column on /full in Simple and Eva; the promised before and after pictures were not found."
   ],
   "dependsOn": [
     "F-130-T38"

@@ -4,10 +4,11 @@
   "parent": "F-011",
   "title": "The Apps page shows a paired panel with a link to its own page",
   "goal": "The owner opens the Mosaico's page from NERV's list of apps",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A card per entry of panels in GET /api/apps (F-011-T08), with the Apps page's own card (F-265-T05): the owner's name for it, the host name as text, Open in a new tab without opener or referrer, only to http://<host>.local/nerv, in English and Italian",
-    "The card goes away once the panel is withdrawn; a browser test covers both"
+    "The card goes away once the panel is withdrawn; a browser test covers both",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/apps-view.ts panelCard, isPanelAddress; web/src/apps-page.ts; apps-view.test.ts 'F-011-T10' (en/it, other addresses refused), apps-page.browser.mjs:507 (open with noopener,noreferrer; card gone after withdrawal; axe)"
   ],
   "dependsOn": [
     "F-265-T05"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

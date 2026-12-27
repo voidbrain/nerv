@@ -12,7 +12,8 @@
     "2026-12-13 (Queue A batch 54, #1564): the guard fails on 🧱 Bricks 0.30.0 (River about 28 s per route with dependency lines on, 1.36 s with them off, against a 220 ms budget); cause in bx-river's routing with milestone labels as obstacles, recorded as 🧱 Bricks:B-053 (bricks#300); no NERV fix; the guard stays unchanged (numbers in docs/work/records/B-346.md)",
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)",
-    "2026-12-22 (sweep #2391), kept implemented: missing: the time the River takes to open on the live index, and the owner's call on the budget (note of 2026-12-15)."
+    "2026-12-22 (sweep #2391), kept implemented: missing: the time the River takes to open on the live index, and the owner's call on the budget (note of 2026-12-15).",
+    "2026-12-26, read on main: the step stays open. Left: Open the live Workshop, switch from Timeline to River, and say whether it opens fast enough and whether the budget of three times the Timeline stays."
   ],
   "dependsOn": [
     "bricks:B-049-T01"

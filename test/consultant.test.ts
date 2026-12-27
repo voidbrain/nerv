@@ -47,6 +47,7 @@ async function fake(advice: string, script: string[]) {
         if (sys.startsWith('You are a consultant')) {
           asked.consultant++;
           asked.consultantPrompts.push(r.messages.at(-1)!.content);
+          if (advice === 'FAIL') return void res.writeHead(500).end('{"error":"invented failure"}');
           out = advice;
         } else if (sys.startsWith('You are Casper')) out = '{"vote":"approve","reason":"Matches.","confidence":0.9}';
         else {
@@ -160,6 +161,59 @@ test(
     }
   },
 );
+test(
+  'B-621: with more tools than the consultant call takes it still advises, and the tools the request names are among those it gets',
+  { timeout: 30000 },
+  async () => {
+    const f = await fake('Check the shelf first.', ['{"reply":"Hello."}']);
+    const t = await runtimeWith(f.url, true);
+    const real = t.r.externalTools.bind(t.r);
+    t.r.externalTools = async (force) => {
+      const own = await real(force);
+      const doc = (name: string, about: string) => ({
+        ...own.docs[0],
+        name,
+        about,
+        args: '{}',
+        effect: 'read' as const,
+      });
+      const many = Array.from({ length: 60 }, (_, i) => doc(`invented.tool_${i}`, 'An invented tool'));
+      return { ...own, docs: [...own.docs, ...many, doc('shelf.count', 'How many filament spools are on the shelf')] };
+    };
+    try {
+      const chat = await t.r.chat('How many filament spools do I have?');
+      assert.equal(f.asked.consultant, 1, 'the consultant is asked');
+      const tools = (JSON.parse(f.asked.consultantPrompts[0]!) as { tools: { name: string }[] }).tools;
+      assert.equal(tools.length, 80);
+      assert.ok(
+        tools.some((x) => x.name === 'shelf.count'),
+        'the tool the request is about',
+      );
+      assert.ok((await t.r.events(chat.sortieId)).some((e) => e.kind === 'misato.consult'));
+    } finally {
+      await t.close();
+      await f.close();
+    }
+  },
+);
+test('B-621: a consultant call that fails is told in the log, without the request', { timeout: 30000 }, async () => {
+  const f = await fake('FAIL', ['{"reply":"Hello."}']);
+  const t = await runtimeWith(f.url, true);
+  const said: string[] = [];
+  const log = console.error;
+  console.error = (...a: unknown[]) => void said.push(a.join(' '));
+  try {
+    const chat = await t.r.chat('An invented private question');
+    assert.equal(chat.reply, 'Hello.', 'Misato answers all the same');
+    const line = said.find((l) => /adviser/i.test(l));
+    assert.ok(line, said.join('\n'));
+    assert.doesNotMatch(line, /invented private/);
+  } finally {
+    console.error = log;
+    await t.close();
+    await f.close();
+  }
+});
 test(
   'no consultant set, or one with nothing to say: Misato plans without advice and nothing is recorded',
   { timeout: 30000 },
