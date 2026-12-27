@@ -1,0 +1,344 @@
+// F-239-T02: NERV's own git and gh in a repository, beside its coding jobs or after a stop interrupted one, go by the
+// shared config as it was before them: the push and its PR, the solution order, the packages of other repositories.
+// Real Git over temporary repositories; the agent and GitHub are stand-ins. Invented data.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  jobBranchCommits,
+  pushBranchAndOpenPr,
+  repositoryGitEnv,
+  runCodingJobInWorktree,
+  standingPushRefusal,
+  testFirstRefusal,
+} from '../src/coding-job.ts';
+import { readKnownPackages } from '../src/package-request.ts';
+import { openPr } from '../src/pr-worker.ts';
+import { openReorderPr } from '../src/solution-order-job.ts';
+import { Store } from '../src/store.ts';
+
+const OK = { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 };
+const PR = 'https://github.com/example/alpha/pull/7';
+const git = (repo: string, ...args: string[]) =>
+  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  }).trim();
+
+/** A repository with a remote; `changed` is its config with settings that would each leave a mark, `marks` those left. */
+function setUp() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-shared-config-')));
+  const repo = join(root, 'alpha');
+  const data = join(root, 'data');
+  const bin = join(root, 'bin');
+  const programs = join(root, 'programs');
+  for (const dir of [data, bin, programs]) mkdirSync(dir);
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  mkdirSync(join(repo, 'docs/work/tasks'), { recursive: true });
+  writeFileSync(join(repo, 'docs/work/tasks/B-900-T01.json'), '{ "id": "B-900-T01", "status": "ready" }\n');
+  writeFileSync(join(repo, '.solution.json'), '{ "order": "order.json" }\n');
+  writeFileSync(join(repo, 'order.json'), 'before\n');
+  writeFileSync(join(repo, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
+  writeFileSync(join(repo, '.gitattributes'), '* filter=marked diff=marked\n');
+  git(repo, 'config', 'user.name', 'Owner');
+  git(repo, 'config', 'user.email', 'owner@example.invalid');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'a');
+  const origin = join(root, 'origin.git');
+  execFileSync('git', ['clone', '-q', '--bare', repo, origin]);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'fetch', '-q', 'origin');
+  const elsewhere = join(root, 'elsewhere.git');
+  execFileSync('git', ['init', '-q', '--bare', elsewhere]);
+  const mark = join(root, 'marks');
+  const program = (dir: string, name: string, rest: string) => {
+    writeFileSync(join(dir, name), `#!/bin/sh\necho ${name} >> "${mark}"\n${rest}\n`, { mode: 0o755 });
+    return join(dir, name);
+  };
+  const hooks = [
+    'pre-push',
+    'post-checkout',
+    'reference-transaction',
+    'pre-commit',
+    'post-commit',
+    'post-index-change',
+  ];
+  for (const hook of hooks) program(programs, hook, 'exit 0');
+  // The checkout's own push guard, and gh, which asks git where the repository is.
+  mkdirSync(join(repo, '.git', 'hooks'), { recursive: true });
+  const guard = `#!/bin/sh\ngit status --short >/dev/null || exit 1\necho guard >> "${mark}"\n`;
+  writeFileSync(join(repo, '.git', 'hooks', 'pre-push'), guard, { mode: 0o755 });
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/bin/sh\n[ "$(git remote get-url origin)" = "${origin}" ] || exit 3\ngit status --short >/dev/null || exit 4\n` +
+      `[ "$2" = list ] && { echo '[]'; exit; }\necho gh >> "${mark}"; echo ${PR}\n`,
+    { mode: 0o755 },
+  );
+  const config = join(repo, '.git', 'config');
+  const before = readFileSync(config, 'utf8');
+  const filter = program(programs, 'filter', 'cat');
+  const changed =
+    `${before}[core]\n\thooksPath = ${programs}\n\tfsmonitor = ${program(programs, 'fsmonitor', 'exit 1')}\n` +
+    `[filter "marked"]\n\tclean = ${filter}\n\tsmudge = ${filter}\n[diff]\n\texternal = ${program(programs, 'external', '')}\n` +
+    `[remote "origin"]\n\tuploadpack = ${program(programs, 'upload', 'exec git-upload-pack "$@"')}\n` +
+    `\treceivepack = ${program(programs, 'receive', 'exec git-receive-pack "$@"')}\n` +
+    `[url "${elsewhere}"]\n\tpushInsteadOf = ${origin}\n`;
+  const allow = [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }];
+  const path = process.env.PATH;
+  process.env.PATH = [bin, path].join(delimiter);
+  const job = (jobId: string, use: (worktree: string) => Promise<void>) =>
+    runCodingJobInWorktree(
+      { repoId: 'alpha', jobId, prompt: 'x' },
+      allow,
+      async (worktree) => {
+        await use(worktree);
+        return OK;
+      },
+      { dataDir: data },
+    );
+  return {
+    root,
+    repo,
+    data,
+    origin,
+    elsewhere,
+    config,
+    before,
+    changed,
+    allow,
+    job,
+    /** A job that has ended, with its test and then its fix committed. */
+    finished: async (jobId: string) => {
+      const res = await job(jobId, async (worktree) => {
+        mkdirSync(join(worktree, 'test'));
+        for (const file of ['test/a.test.ts', 'a.ts']) {
+          writeFileSync(join(worktree, file), 'x\n');
+          git(worktree, 'add', file);
+          git(worktree, 'commit', '-qm', file);
+        }
+      });
+      return {
+        worktreePath: res.worktreePath,
+        branch: res.branch,
+        head: git(repo, 'rev-parse', res.branch),
+        baseBranch: 'main',
+        title: 'Invented',
+      };
+    },
+    /** Runs `use` while another job runs that has just changed the config. */
+    beside: async (use: () => unknown) => {
+      const errors: unknown[] = [];
+      const other = await job('other', async () => {
+        writeFileSync(config, changed);
+        try {
+          await use();
+          assert.equal(readFileSync(config, 'utf8'), changed, 'NERV looked while the change was there');
+        } catch (e) {
+          errors.push(e);
+        }
+      });
+      if (errors.length) throw errors[0];
+      assert.equal(other.status, 'failed');
+      assert.equal(readFileSync(config, 'utf8'), before);
+    },
+    /** A job whose NERV stopped in the middle, after a change of the config. */
+    interrupted: () => {
+      const script = join(root, 'first.ts');
+      writeFileSync(
+        script,
+        `import { writeFileSync } from 'node:fs';
+import { runCodingJobInWorktree } from ${JSON.stringify(new URL('../src/coding-job.ts', import.meta.url).href)};
+await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'cut', prompt: 'x' }, ${JSON.stringify(allow)}, async () => {
+  writeFileSync(${JSON.stringify(config)}, ${JSON.stringify(changed)});
+  process.exit(9);
+}, { dataDir: ${JSON.stringify(data)} });
+`,
+      );
+      assert.throws(() => execFileSync(process.execPath, [script], { stdio: 'pipe' }), { status: 9 });
+    },
+    marks: () => (existsSync(mark) ? [...new Set(readFileSync(mark, 'utf8').trim().split('\n'))].sort() : []),
+    forget: () => rmSync(mark, { force: true }),
+    done: () => {
+      process.env.PATH = path;
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
+describe(
+  "F-239-T02: NERV's own git beside a coding job uses the shared config as it was before the running jobs",
+  { skip: process.platform === 'win32' },
+  () => {
+    it("a push, its PR and the commit that names it; the checkout's own push guard runs", async () => {
+      const s = setUp();
+      try {
+        const request = await s.finished('b-900-t01-0123abcd');
+        s.forget();
+        await s.beside(() => {
+          assert.equal(standingPushRefusal(request), null);
+          assert.equal(testFirstRefusal(s.allow[0]!, request.branch), null);
+          assert.equal(jobBranchCommits(s.allow[0]!, request.branch).count, 2);
+          const pushed = pushBranchAndOpenPr(request);
+          assert.equal(pushed.prUrl, PR);
+          assert.ok(pushed.namedHead, JSON.stringify(pushed.unnamed));
+          assert.deepEqual(s.marks(), ['gh', 'guard']);
+          assert.equal(git(s.origin, 'rev-parse', request.branch), pushed.namedHead);
+          assert.equal(git(s.elsewhere, 'for-each-ref'), '');
+          assert.equal(git(s.repo, '-c', 'core.fsmonitor=false', 'rev-parse', request.branch), pushed.namedHead);
+        });
+      } finally {
+        s.done();
+      }
+    });
+
+    it('the commit that names a PR moves a checkout that has the branch, its files and its index', async () => {
+      const s = setUp();
+      try {
+        const request = await s.finished('b-900-t01-0123abcd');
+        git(s.repo, 'symbolic-ref', 'HEAD', `refs/heads/${request.branch}`);
+        git(s.repo, 'read-tree', '-m', '-u', 'main', request.branch);
+        s.forget();
+        await s.beside(() => {
+          const pushed = pushBranchAndOpenPr({ ...request, worktreePath: s.repo, repoPath: s.repo });
+          assert.ok(pushed.namedHead, JSON.stringify(pushed.unnamed));
+          assert.deepEqual(s.marks(), ['gh', 'guard']);
+        });
+        assert.match(readFileSync(join(s.repo, 'docs/work/tasks/B-900-T01.json'), 'utf8'), /"pr": 7/);
+        assert.equal(git(s.repo, 'status', '--short'), '');
+        assert.equal(git(s.repo, 'symbolic-ref', 'HEAD'), `refs/heads/${request.branch}`);
+      } finally {
+        s.done();
+      }
+    });
+
+    it('after a stop, on the thread that opens PRs, until the next job has put the config back', async () => {
+      const s = setUp();
+      const store = new Store(':memory:', undefined, { home: s.data });
+      try {
+        const request = await s.finished('b-900-t01-0123abcd');
+        s.interrupted();
+        s.forget();
+        const pushed = await openPr('coding.push_pr', request, undefined, undefined, (r) => r.pushed);
+        assert.equal(pushed.prUrl, PR);
+        assert.ok(pushed.namedHead, JSON.stringify(pushed.unnamed));
+        assert.deepEqual(s.marks(), ['gh', 'guard']);
+        assert.equal(readFileSync(s.config, 'utf8'), s.changed, 'a push puts nothing back');
+      } finally {
+        store.close();
+        s.done();
+      }
+    });
+
+    it('a PR of the solution order, from its fetch to the end of its worktree', async () => {
+      const s = setUp();
+      try {
+        await s.beside(() => {
+          s.forget();
+          const { branch } = openReorderPr({
+            checkout: s.repo,
+            refs: ['alpha:F-001'],
+            base: 'a'.repeat(64),
+            deps: {},
+            run: () =>
+              JSON.stringify({
+                ok: true,
+                content: 'after\n',
+                title: 'Invented order',
+                moves: [{ ref: 'alpha:F-001', from: 2, to: 1 }],
+                base: 'a'.repeat(64),
+              }),
+            opener: () => PR,
+          });
+          assert.deepEqual(s.marks(), ['guard']);
+          assert.equal(git(s.origin, 'show', `${branch}:order.json`), 'after');
+          assert.equal(git(s.origin, 'show', '-s', '--format=%an', branch), 'Owner');
+        });
+        assert.equal(git(s.repo, 'branch', '--list', 'reorder/*'), '');
+        assert.doesNotMatch(git(s.repo, 'worktree', 'list'), /nerv-reorder/);
+        assert.equal(git(s.repo, 'status', '--short'), '');
+      } finally {
+        s.done();
+      }
+    });
+
+    it('a branch is taken back from the remote it went to when its PR cannot be opened', async () => {
+      const s = setUp();
+      try {
+        const request = await s.finished('b-900-t01-0123abcd');
+        await s.beside(() => {
+          s.forget();
+          const opener = () => {
+            assert.notEqual(git(s.origin, 'branch', '--list', request.branch), '');
+            throw new Error('invented');
+          };
+          assert.throws(() => pushBranchAndOpenPr(request, opener), /invented/);
+          assert.equal(git(s.origin, 'branch', '--list', request.branch), '');
+          assert.deepEqual(s.marks(), ['guard']);
+        });
+      } finally {
+        s.done();
+      }
+    });
+
+    it('what a stop left of a Git folder of its own goes at the next job, and what git made in it is kept', async () => {
+      const s = setUp();
+      try {
+        const runs = join(s.repo, '.git', 'nerv-runs');
+        // No process has the first number; this one runs.
+        const [left, used] = [join(runs, 'git-99999999-a'), join(runs, `git-${process.pid}-a`)];
+        for (const dir of [left, used]) mkdirSync(join(dir, 'store'), { recursive: true });
+        symlinkSync(join(s.repo, '.git', 'objects'), join(left, 'objects'));
+        assert.equal((await s.job('one', async () => {})).status, 'completed');
+        assert.ok(!existsSync(left));
+        assert.ok(existsSync(used));
+        assert.ok(existsSync(join(s.repo, '.git', 'store')));
+        assert.equal(git(s.repo, 'fsck'), '');
+      } finally {
+        s.done();
+      }
+    });
+
+    it('the packages that another repository uses', async () => {
+      const s = setUp();
+      try {
+        await s.beside(() => {
+          s.forget();
+          assert.equal(readKnownPackages(s.allow, 'beta').size, 0);
+          assert.deepEqual(s.marks(), []);
+        });
+      } finally {
+        s.done();
+      }
+    });
+
+    it("with no job, git reads the repository's own Git folder", async () => {
+      const s = setUp();
+      try {
+        await s.finished('one');
+        assert.equal(repositoryGitEnv(s.repo).GIT_DIR, join(s.repo, '.git'));
+        // A path to the repository through a link is the same repository.
+        const link = join(s.root, 'link');
+        symlinkSync(s.repo, link);
+        await s.beside(() => {
+          assert.notEqual(repositoryGitEnv(s.repo).GIT_DIR, join(s.repo, '.git'));
+          assert.equal(repositoryGitEnv(link).GIT_DIR, repositoryGitEnv(s.repo).GIT_DIR);
+        });
+        assert.equal(repositoryGitEnv(s.repo).GIT_DIR, join(s.repo, '.git'));
+      } finally {
+        s.done();
+      }
+    });
+  },
+);
