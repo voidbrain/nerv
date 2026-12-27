@@ -304,7 +304,7 @@ for (const [language, words] of /** @type {const} */ ([
           await click('button.area[data-area="alpha:core"]');
           await evaluate(`localStorage.setItem('nerv.workshop.folded', '{"cols":["verify"],"rows":[]}')`);
           await click('[data-testid="li-tab-summary"]');
-          const link = `document.querySelector('[data-testid="sm-sec-projects"] [data-testid="li-summary-to-verify"]')`;
+          const link = `document.querySelector('[data-testid="sm-sec-projects"] [data-testid="li-summary-to-verify"] button')`;
           await until(`!!${link}`, 10000);
           assert.equal(await evaluate(`${link}.textContent.trim()`), words.verify);
           await evaluate(`${link}.click()`);

@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { BxButton } from '@voidbrain/bricks/components';
 import { resultsToCheck, type ReviewMark } from '../../src/review-marks.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -8,17 +9,18 @@ import { FOLD_KEY, LAYOUT_KEY, readFolded, readLayoutChoice, VERIFY_KEY } from '
 
 /**
  * F-166-T31: what waits for a check, two counts of different things: the results of the projects' reviews, and the steps
- * merged and not yet verified, whose words are a link to them in the Workshop.
+ * merged and not yet verified, whose words are a button that shows them in the Workshop.
  */
 @Component({
   selector: 'nerv-summary-to-check',
+  imports: [BxButton],
   template: `
     <p data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + results()) }}</p>
     @if (steps(); as n) {
       <p>
-        <button type="button" data-testid="li-summary-to-verify" (click)="show()">
-          {{ n === 1 ? t().smToVerifyOne : t().smToVerify.replace('{n}', '' + n) }}
-        </button>
+        <bx-button variant="ghost" size="sm" data-testid="li-summary-to-verify" (pressed)="show()">{{
+          n === 1 ? t().smToVerifyOne : t().smToVerify.replace('{n}', '' + n)
+        }}</bx-button>
       </p>
     }
   `,
@@ -27,21 +29,6 @@ import { FOLD_KEY, LAYOUT_KEY, readFolded, readLayoutChoice, VERIFY_KEY } from '
       margin: 0 0 var(--bx-space-2);
       font-size: 0.8rem;
       color: var(--muted);
-    }
-    button {
-      min-height: 24px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--accent);
-      font: inherit;
-      text-align: start;
-      text-decoration: underline;
-      cursor: pointer;
-    }
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
   `,
 })
