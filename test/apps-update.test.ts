@@ -4,6 +4,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -18,8 +19,10 @@ import { join } from 'node:path';
 import type { AppRow } from '../src/app-row.ts';
 import { appsApi } from '../src/apps-api.ts';
 import { runApps, type AppsTerminal } from '../src/apps-cli.ts';
+import { processStart } from '../src/apps-lock.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
-import { jobPlist, readRecord, updateFile } from '../src/apps-update-record.ts';
+import { macProbes, type Probes } from '../src/apps-state.ts';
+import { jobPlist, readRecord, updateFile, writeRecord } from '../src/apps-update-record.ts';
 import { UpdateJob, runBuild, type BuildRequest, type UpdateTools } from '../src/apps-update.ts';
 import { readApps, writeApps, type MacApp } from '../src/apps.ts';
 import { PID, mac as fakeMac, posix, type Mac } from './fixtures/fake-mac.ts';
@@ -732,5 +735,204 @@ test(
         child.once('close', () => done(out.trim()));
       });
     assert.deepEqual(await Promise.all([run('standin'), run('clay')]), ['0', '0']);
+  },
+);
+
+const alive = (pid: number): boolean => {
+  if (pid <= 1) return false;
+  const stat = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'stat='])
+    .stdout.toString()
+    .trim();
+  return Boolean(stat && !stat.startsWith('Z'));
+};
+
+const realPs = (m: Mac): Probes => ({
+  ...m.probes,
+  run: (program, args, env) =>
+    program === '/bin/ps' ? macProbes.run(program, args, env) : m.probes.run(program, args, env),
+});
+
+const killGroup = (pid: number | undefined): void => {
+  if (!pid || pid <= 1) return;
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // already gone
+  }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    // already gone
+  }
+};
+
+test(
+  'F-265-T14: a build and its child left by a killed update job end before the next update makes its folder',
+  { ...posix, timeout: 60_000 },
+  async (t) => {
+    const m = mac(t);
+    const hang = join(m.place.userHome, 'hang');
+    const pids = join(m.place.userHome, 'pids');
+    writeFileSync(hang, '');
+    // While `hang` exists the build spawns a child and waits; without it, it builds the new version.
+    writeFileSync(
+      join(m.base, 'app/build.mjs'),
+      `import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const [folder, commit] = process.argv.slice(2);
+if (existsSync(${JSON.stringify(hang)})) {
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  writeFileSync(${JSON.stringify(pids + '.tmp')}, process.pid + ',' + child.pid);
+  renameSync(${JSON.stringify(pids + '.tmp')}, ${JSON.stringify(pids)});
+  setInterval(() => {}, 1000);
+} else {
+  const own = (name) => new URL(name, import.meta.url);
+  for (const name of ['server.mjs', 'build.mjs']) copyFileSync(own(name), join(folder, name));
+  const app = JSON.parse(readFileSync(own('app.json'), 'utf8'));
+  app.version = '1.3.0';
+  app.source.commit = commit;
+  writeFileSync(join(folder, 'app.json'), JSON.stringify(app, null, 2));
+}`,
+    );
+    const jobCode = `
+import { UpdateJob } from ${JSON.stringify(join(import.meta.dirname, '../src/apps-update.ts'))};
+import { macProbes } from ${JSON.stringify(join(import.meta.dirname, '../src/apps-state.ts'))};
+const place = ${JSON.stringify(m.place)};
+const probes = {
+  now: Date.now,
+  connects: async () => false,
+  health: async () => null,
+  run: async (program, args, env) => {
+    if (program === '/bin/ps') return macProbes.run(program, args, env);
+    if (program === '/usr/bin/git') {
+      if (args.includes('rev-parse')) return { status: 0, out: ${JSON.stringify(NEWER + '\n')} };
+      return { status: 0, out: args.includes('log') ? 'refs/remotes/origin/main@{1798031100}\\n' : '' };
+    }
+    if (program === '/usr/sbin/lsof') return { status: 0, out: '' };
+    return { status: 113, out: '' };
+  },
+};
+await new UpdateJob(place, { probes }).run('standin', 'update');`;
+    const jobChild = spawn(process.execPath, ['--input-type=module', '-e', jobCode], { stdio: 'ignore' });
+    let buildPid = 0;
+    let childPid = 0;
+    try {
+      for (let i = 0; i < 200 && !existsSync(pids); i++) await new Promise((done) => setTimeout(done, 50));
+      assert.ok(existsSync(pids), 'the stand-in build started');
+      [buildPid, childPid] = readFileSync(pids, 'utf8').split(',').map(Number) as [number, number];
+      assert.ok(buildPid > 1 && childPid > 1, 'both build and child have process numbers');
+      for (let i = 0; i < 100 && !readRecord(m.place.home, 'standin')?.build; i++)
+        await new Promise((done) => setTimeout(done, 20));
+      jobChild.kill('SIGKILL');
+      await once(jobChild, 'exit');
+      assert.ok(alive(buildPid) && alive(childPid), 'killing the job alone leaves both running');
+      const recorded = readRecord(m.place.home, 'standin')?.build;
+
+      rmSync(hang);
+      let aliveAtBuild: [boolean, boolean] | undefined;
+      await job(m, {
+        probes: realPs(m),
+        build: runBuild,
+        between: async (step) => {
+          if (step === 'build') aliveAtBuild = [alive(buildPid), alive(childPid)];
+        },
+      }).run('standin', 'update');
+      assert.deepEqual(aliveAtBuild, [false, false], 'both ended before the next update made its folder');
+      assert.equal(recorded?.pid, buildPid);
+      assert.ok(recorded?.started);
+      assert.equal(entry(m).current, `versions/${NEWER}`);
+      assert.equal(readRecord(m.place.home, 'standin')?.build, undefined);
+    } finally {
+      try {
+        jobChild.kill('SIGKILL');
+      } catch {
+        // already gone
+      }
+      if (!buildPid && existsSync(pids)) {
+        const [b = 0, c = 0] = readFileSync(pids, 'utf8').split(',').map(Number);
+        buildPid = b;
+        childPid = c;
+      }
+      killGroup(buildPid);
+      killGroup(childPid);
+    }
+  },
+);
+
+test(
+  'F-265-T14: a process whose start time differs or cannot be read is never ended',
+  { ...posix, timeout: 60_000 },
+  async (t) => {
+    const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    const pid = bystander.pid!;
+    try {
+      const started = await processStart(macProbes, pid);
+      assert.ok(started, 'the bystander has a start time');
+
+      // Same process number, different start time: another program has it now.
+      const reused = mac(t);
+      assert.ok(await killAt(reused, 'build'));
+      const r1 = readRecord(reused.place.home, 'standin')!;
+      writeRecord(reused.place.home, { ...r1, build: { pid, started: 'Mon Jan 1 00:00:00 2020' } });
+      await job(reused, { probes: realPs(reused) }).run('standin', 'update');
+      assert.ok(alive(pid), 'a reused process number is not ended');
+      assert.equal(entry(reused).current, `versions/${NEWER}`);
+      assert.equal(readRecord(reused.place.home, 'standin')?.build, undefined);
+
+      // Start time cannot be read (ps fails or throws): end nothing even when the stored time matches.
+      for (const mode of ['empty', 'throw'] as const) {
+        const unreadable = mac(t);
+        assert.ok(await killAt(unreadable, 'build'));
+        const r2 = readRecord(unreadable.place.home, 'standin')!;
+        writeRecord(unreadable.place.home, { ...r2, build: { pid, started } });
+        const base = realPs(unreadable);
+        const probes: Probes = {
+          ...base,
+          run: async (program, args, env) => {
+            if (program === '/bin/ps' && Number(args.at(-1)) === pid) {
+              if (mode === 'throw') throw new Error('ps failed');
+              return { status: 1, out: '' };
+            }
+            return base.run(program, args, env);
+          },
+        };
+        await job(unreadable, { probes }).run('standin', 'update');
+        assert.ok(alive(pid), `not ended when ps ${mode}`);
+        assert.equal(entry(unreadable).current, `versions/${NEWER}`);
+      }
+    } finally {
+      killGroup(pid);
+    }
+  },
+);
+
+test(
+  'F-265-T14: a failed build clears its process entry, and a bad build entry in the record is refused',
+  { ...posix, timeout: 60_000 },
+  async (t) => {
+    const m = mac(t);
+    writeFileSync(join(m.base, 'app/build.mjs'), 'setTimeout(() => process.exit(1), 150);');
+    await job(m, { probes: realPs(m), build: runBuild }).run('standin', 'update');
+    const after = readRecord(m.place.home, 'standin');
+    assert.equal(after?.failed?.why, 'build');
+    assert.equal(after?.build, undefined);
+
+    const record = updateFile(m.place.home, 'standin', 'json');
+    for (const bad of [
+      null,
+      { pid: 0, started: 'Tue Dec 22 10:00:00 2026' },
+      { pid: 1, started: 'Tue Dec 22 10:00:00 2026' },
+      { pid: -5, started: 'Tue Dec 22 10:00:00 2026' },
+      { pid: 1.5, started: 'Tue Dec 22 10:00:00 2026' },
+      { pid: 4242, started: '' },
+      { pid: 4242, started: '   ' },
+    ]) {
+      writeFileSync(record, JSON.stringify({ ...after, build: bad }));
+      assert.throws(() => readRecord(m.place.home, 'standin'), /cannot read the record/, JSON.stringify(bad));
+    }
   },
 );

@@ -1137,9 +1137,18 @@ export const methodSchemas = {
     properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
     additionalProperties: false,
   },
-  'misato.said': {
+  'misato.older': {
     type: 'object',
     properties: { before: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
+    additionalProperties: false,
+  },
+  'misato.said': {
+    type: 'object',
+    required: ['sortieId'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      after: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+    },
     additionalProperties: false,
   },
   'misato.claim': {
@@ -1387,6 +1396,7 @@ export const methodSchemas = {
             id: { type: 'string', minLength: 36, maxLength: 36 },
             folder: { type: 'string', minLength: 1, maxLength: 200 },
             agent: { type: 'string', minLength: 1, maxLength: 20 },
+            conversation: { type: 'string', minLength: 1, maxLength: 100 },
             host: { type: 'string', minLength: 1, maxLength: 100 },
             show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
             path: { type: 'string', minLength: 1, maxLength: 4096 },

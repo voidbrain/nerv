@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-497-T11",
+  "parent": "B-497",
+  "title": "Failing test first: a model that asks for the same slice twice never ends a print request with \"Fatto\"; NERV asks whether to print",
+  "goal": "After a finished slice the owner always learns that the plate is ready and what to answer",
+  "status": "implemented",
+  "acceptance": [
+    "Owner's sortie b2415d9c, 2026-12-27: the plate was sliced, the model proposed fleet.print again, and the guard against repeats closed the request with \"Fatto: fleet.print.\", with no card and no question.",
+    "A failing test first, with stand-ins (test/print-question.test.ts).",
+    "A repeated action after a finished slice that never started gets NERV's fixed question of B-497-T09; the plate is not sliced again.",
+    "A print that already went out is not asked about again."
+  ],
+  "dependsOn": [
+    "B-497-T09"
+  ],
+  "resources": [
+    "src/print-question.ts",
+    "src/runtime-planning.ts",
+    "test/print-question.test.ts",
+    "docs/work/records/B-497.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Done 2026-12-27; not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2885,
+      "note": "fixed"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}

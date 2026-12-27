@@ -22,7 +22,7 @@ import {
   type Trust,
   type Verdict,
 } from './policy.ts';
-import { redactOutput, redactValue } from './coding-job-output.ts';
+import { asksForSecret, hideParts, hideSecrets, redactValue, secretParts } from './chat-secrets.ts';
 import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
 import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
@@ -32,6 +32,7 @@ import type { TraceEvent } from './trace-event.ts';
 import {
   EVENT_SCHEMA_VERSION,
   encodePayload,
+  hides,
   readPayload,
   type EvaInstanceRef,
   type EventKind,
@@ -162,7 +163,17 @@ const MAX_REASON_CHARS = 500;
 /** Payload bytes per event page, so a page fits one IPC frame (rpc.ts MAX_FRAME_BYTES) with room for the envelope. */
 const EVENT_PAGE_BYTES = 32_768;
 const clampVerdict = (v: Verdict | undefined) =>
-  v && typeof v.reason === 'string' ? { ...v, reason: redactOutput(v.reason).slice(0, MAX_REASON_CHARS) } : v;
+  v && typeof v.reason === 'string' ? { ...v, reason: hideSecrets(v.reason).slice(0, MAX_REASON_CHARS) } : v;
+/** B-598-T02: the events an open request reads back to go on (`said`, `claimResume`). */
+const READ_BACK: ReadonlySet<EventKind> = new Set<EventKind>([
+  'misato.request',
+  'misato.asked',
+  'misato.answered',
+  'misato.step',
+  'misato.consult',
+  'action.done',
+  'action.failed',
+]);
 /** Key order never changes the hash, so a grant binds the exact arguments that were reviewed. */
 const canonical = (v: unknown): string =>
   Array.isArray(v)
@@ -191,15 +202,45 @@ export class Ledger {
   private external = new Map<string, Tool>();
   /** B-598: the arguments of open actions that hold a secret, as they were proposed: only here, never in the database. */
   private readonly unkept = new Map<string, Record<string, unknown>>();
+  /**
+   * B-598-T02: what an open request said with a secret in it, by event: only here, so that it goes on with the secret
+   * after the owner's decision or answer. Let go when the request ends; after a restart it is gone (`hides`).
+   */
+  private readonly unsaid = new Map<number, { sortieId: string; payload: unknown }>();
+  /** B-598-T02: what the owner answered when a request asked for a secret, by request: hidden in all it writes after. */
+  private readonly answered = new Map<string, string[]>();
+  /** What the database may keep of something this request says or does. */
+  private hide<T>(sortieId: string, value: T): T {
+    return this.hider(sortieId)(value);
+  }
+  private hideArgs(sortieId: string, args: Record<string, unknown>): Record<string, unknown> {
+    return this.hide(sortieId, { args }).args;
+  }
+  /** The same for what outlives the request, such as one sent to another base. */
+  hider(sortieId: string): <T>(value: T) => T {
+    const parts = this.answered.get(sortieId) ?? [];
+    return (value) => hideParts(redactValue(value), parts);
+  }
+  /** Too long a text is hidden before it is cut: a part of a secret no longer looks like one. */
+  private cut(sortieId: string, text: string, max: number): string {
+    return text.length <= max ? text : this.hide(sortieId, text).slice(0, max);
+  }
   /** The arguments an action runs with; `kept` is what the database has of them. */
   argsOf(actionId: string, kept: string): Record<string, unknown> {
     return this.unkept.get(actionId) ?? (JSON.parse(kept) as Record<string, unknown>);
   }
   /** The owner's corrected arguments for an action that still waits: what the database may keep of them. */
   replaceArgs(actionId: string, args: Record<string, unknown>): void {
-    const kept = JSON.stringify(redactValue(args));
+    const { sortie_id } = this.db.prepare('SELECT sortie_id FROM actions WHERE id=?').get(actionId) as {
+      sortie_id: string;
+    };
+    const kept = JSON.stringify(this.hideArgs(sortie_id, args));
     if (this.unkept.has(actionId)) this.unkept.set(actionId, args);
     this.db.prepare('UPDATE actions SET args=? WHERE id=?').run(kept, actionId);
+  }
+  /** Whether a text of this request holds a secret, one the owner answered with included. */
+  hidesIn(sortieId: string, text: string): boolean {
+    return this.hide(sortieId, text) !== text;
   }
   hidesSecret(actionId: string): boolean {
     const row = this.db.prepare('SELECT ballot FROM actions WHERE id=?').get(actionId) as
@@ -218,6 +259,14 @@ export class Ledger {
        AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
     );
     for (const id of this.unkept.keys()) if (!open.get(id)) this.unkept.delete(id);
+    for (const [sequence, { sortieId }] of this.unsaid) if (!this.isOpen(sortieId)) this.unsaid.delete(sequence);
+    // An action can end after its request, and say the secret in its error.
+    const of = this.db.prepare('SELECT 1 FROM actions WHERE id=? AND sortie_id=?');
+    for (const id of this.answered.keys())
+      if (!this.isOpen(id) && ![...this.unkept.keys()].some((action) => of.get(action, id))) this.answered.delete(id);
+  }
+  private isOpen(sortieId: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM sorties WHERE id=? AND status='open'").get(sortieId);
   }
   setExternal(tools: Tool[]): void {
     this.external = new Map(tools.map((t) => [t.name, t]));
@@ -255,16 +304,24 @@ export class Ledger {
       this.db.exec("INSERT INTO provenance_migrations VALUES('context-v1')");
     });
   }
+  /** Every event is written here, so every one keeps its secrets hidden (B-598-T02); `hidden` marks one that had any. */
   private event<K extends EventKind>(
     sortieId: string,
     actionId: string | null,
     kind: K,
     payload: EventPayloads[K],
     now: Date,
+    kept = this.hide(sortieId, payload),
   ) {
-    this.db
+    const hidden = JSON.stringify(kept) !== JSON.stringify(payload);
+    const text = encodePayload(kind, hidden ? { ...kept, hidden: true } : payload);
+    const { lastInsertRowid } = this.db
       .prepare('INSERT INTO events(sortie_id,action_id,kind,payload,created,v) VALUES(?,?,?,?,?,?)')
-      .run(sortieId, actionId, kind, encodePayload(kind, payload), iso(now), EVENT_SCHEMA_VERSION);
+      .run(sortieId, actionId, kind, text, iso(now), EVENT_SCHEMA_VERSION);
+    // A transaction that was taken back gives its number to the next event.
+    this.unsaid.delete(Number(lastInsertRowid));
+    if (hidden && READ_BACK.has(kind) && this.isOpen(sortieId))
+      this.unsaid.set(Number(lastInsertRowid), { sortieId, payload });
   }
   private tx<T>(work: () => T): T {
     return transaction(this.db, work);
@@ -289,7 +346,7 @@ export class Ledger {
       (trust !== 'trusted' && trust !== 'tainted')
     )
       throw new Error('Invalid sortie.');
-    title = redactOutput(title.trim());
+    title = hideSecrets(title.trim());
     // Avoid four-character short-ID collisions with existing sorties when possible (B-061).
     let id = randomUUID();
     const exists = this.db.prepare('SELECT 1 FROM sorties WHERE id LIKE ? LIMIT 1');
@@ -595,7 +652,7 @@ export class Ledger {
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
       if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
-      const keptArgs = redactValue(p.args);
+      const keptArgs = this.hideArgs(sortieId, p.args);
       const kept = JSON.stringify(keptArgs);
       if (kept !== JSON.stringify(p.args)) {
         result.hidden = true;
@@ -607,7 +664,8 @@ export class Ledger {
       if (source) result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       if (result.hidden) this.unkept.set(actionId, p.args);
-      result.reason = redactOutput(result.reason);
+      result.reason = this.hide(sortieId, result.reason);
+      result.verdicts = result.verdicts.map((v) => ({ ...v, reason: this.hide(sortieId, v.reason) }));
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')
         .run(actionId, sortieId, p.tool, kept, JSON.stringify(result), iso(now));
@@ -784,7 +842,12 @@ export class Ledger {
       const q = this.question(conversation, now);
       if (!q || q.sequence !== sequence) return null;
       if (typeof text !== 'string' || !text.trim() || text.length > 4000) throw new Error('Invalid answer.');
-      this.event(q.sortieId, null, 'misato.answered', { text, questionSequence: q.sequence }, now);
+      const payload = { text, questionSequence: q.sequence };
+      // B-598-T02: a bare password does not look like one; the question says what it is.
+      if (asksForSecret(q.text, text)) {
+        this.answered.set(q.sortieId, [...(this.answered.get(q.sortieId) ?? []), ...secretParts(text)]);
+        this.event(q.sortieId, null, 'misato.answered', payload, now, { ...payload, text: '[redacted]' });
+      } else this.event(q.sortieId, null, 'misato.answered', payload, now);
       return { sortieId: q.sortieId };
     });
   }
@@ -819,7 +882,16 @@ export class Ledger {
     withinMs = 30 * 60_000,
     limit = 3,
     now = new Date(),
-  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
+  ): {
+    request: string;
+    about?: string;
+    reply?: string;
+    actions?: string[];
+    source?: string;
+    tainted?: boolean;
+    /** B-598-T02: a secret is hidden in it. */
+    secretGone?: true;
+  }[] {
     if (typeof key !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,30})?$/.test(key) || key.length > 40)
       throw new Error('Invalid conversation.');
     const rows = this.db
@@ -827,14 +899,20 @@ export class Ledger {
         "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? ORDER BY sequence DESC LIMIT ?",
       )
       .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
-    return rows.reverse().map((r) => this.exchange(r.sortie_id, r.payload));
+    const hidden = this.db.prepare(
+      "SELECT 1 FROM events WHERE sortie_id=? AND kind IN ('misato.request','misato.reply','action.done') AND json_extract(payload,'$.hidden')=1 LIMIT 1",
+    );
+    return rows.reverse().map((r) => ({
+      ...this.exchange(r.sortie_id, r.payload),
+      ...(hidden.get(r.sortie_id) ? { secretGone: true as const } : {}),
+    }));
   }
   /**
    * F-250-T03: what the owner and Misato said, in every conversation, before `before` (a sequence), oldest first: a
    * page of at most SAID_PAGE lines, its texts alone, with the cursor of the page before it. A message whose text is no
    * longer kept (the nightly prune, F-137-T03, leaves "…") or that cannot be read is left out.
    */
-  said(before = Number.MAX_SAFE_INTEGER): {
+  saidBefore(before = Number.MAX_SAFE_INTEGER): {
     events: (TraceEvent & { conversation: string | null })[];
     next: number | null;
   } {
@@ -933,7 +1011,7 @@ export class Ledger {
             .run(iso(now), sortieId).changes,
         ) > 0;
       if (!changed) return false;
-      this.event(sortieId, null, 'misato.reply', { text: reply.slice(0, 4000) }, now);
+      this.event(sortieId, null, 'misato.reply', { text: this.cut(sortieId, reply, 4000) }, now);
       this.event(sortieId, null, 'sortie.failed', {}, now);
       return true;
     });
@@ -944,6 +1022,8 @@ export class Ledger {
     now = new Date(),
   ): {
     request: string;
+    /** B-598-T02: a secret of the request is gone: what is given here has it hidden. */
+    secretGone?: true;
     steps: { step: Step; actionId?: string }[];
     decisions: {
       actionId: string;
@@ -958,15 +1038,22 @@ export class Ledger {
   } | null {
     return this.tx(() => {
       if (!this.resumable().includes(sortieId)) return null;
+      let secretGone = false;
+      const said = (r: { sequence: number; payload: string }) => {
+        const payload = this.unsaid.get(r.sequence)?.payload ?? (JSON.parse(r.payload) as unknown);
+        secretGone ||= hides(payload);
+        return payload;
+      };
       const read = (kind: string) =>
         (
           this.db
-            .prepare('SELECT payload FROM events WHERE sortie_id=? AND kind=? ORDER BY sequence')
-            .all(sortieId, kind) as { payload: string }[]
-        ).map((r) => JSON.parse(r.payload) as unknown);
+            .prepare('SELECT sequence,payload FROM events WHERE sortie_id=? AND kind=? ORDER BY sequence')
+            .all(sortieId, kind) as { sequence: number; payload: string }[]
+        ).map(said);
       const request =
         (read('misato.request').at(-1) as { text: string } | undefined)?.text ??
         (this.db.prepare('SELECT title FROM sorties WHERE id=?').get(sortieId) as { title: string }).title;
+      const steps = read('misato.step') as { step: Step; actionId?: string }[];
       const ids = (read('misato.waiting').at(-1) as { approvalIds: string[] }).approvalIds;
       const decisions = ids.flatMap((id) => {
         const row = this.db
@@ -977,15 +1064,23 @@ export class Ledger {
         if (!row) return [];
         const done = this.db
           .prepare(
-            "SELECT kind,payload FROM events WHERE action_id=? AND kind IN ('action.done','action.failed') ORDER BY sequence DESC LIMIT 1",
+            "SELECT sequence,kind,payload FROM events WHERE action_id=? AND kind IN ('action.done','action.failed') ORDER BY sequence DESC LIMIT 1",
           )
-          .get(row.action_id) as { kind: string; payload: string } | undefined;
-        const outcome = done ? (JSON.parse(done.payload) as { result?: unknown; error?: string }) : {};
+          .get(row.action_id) as { sequence: number; kind: string; payload: string } | undefined;
+        const outcome = done ? (said(done) as { result?: unknown; error?: string }) : {};
+        // Its real arguments, also once it ran: those of its step, unless the owner corrected them on the card.
+        const args =
+          this.unkept.get(row.action_id) ??
+          steps
+            .filter((s) => s.actionId === row.action_id)
+            .map((s) => s.step.args)
+            .find((a) => a && JSON.stringify(this.hideArgs(sortieId, a)) === row.args);
+        if (!args && this.hidesSecret(row.action_id)) secretGone = true;
         return [
           {
             actionId: row.action_id,
             tool: row.tool,
-            args: promptArgs(row.tool, JSON.parse(row.args) as Record<string, unknown>),
+            args: promptArgs(row.tool, args ?? (JSON.parse(row.args) as Record<string, unknown>)),
             decision: row.decision,
             ...(done?.kind === 'action.done' ? { result: outcome.result } : {}),
             ...(done?.kind === 'action.failed' ? { error: outcome.error } : {}),
@@ -994,7 +1089,7 @@ export class Ledger {
         ];
       });
       this.event(sortieId, null, 'misato.resumed', {}, now);
-      return { request, steps: read('misato.step') as { step: Step; actionId?: string }[], decisions };
+      return { request, ...(secretGone ? { secretGone } : {}), steps, decisions };
     });
   }
   private _queries?: LedgerQueries;
@@ -1098,7 +1193,7 @@ export class Ledger {
         null,
         'misato.reply',
         {
-          text: text.slice(0, 4000),
+          text: this.cut(sortieId, text, 4000),
           ...(durationMs !== undefined ? { durationMs, ...tokens } : {}),
           ...(model ? { model: model.slice(0, 200) } : {}),
         },
@@ -1131,8 +1226,7 @@ export class Ledger {
           'action.failed',
           {
             tool,
-            // B-598: hidden before the cut, which could leave a part of a secret that no longer looks like one.
-            error: redactOutput(outcome.error).slice(0, 500),
+            error: this.cut(sortieId, outcome.error, 500),
             ...(outcome.unknown ? { unknown: true as const } : {}),
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...(evaInstance ? { evaInstance } : {}),
@@ -1253,8 +1347,8 @@ export class Ledger {
             .prepare("UPDATE sorties SET status=?,closed=? WHERE id=? AND status='open'")
             .run(status, iso(now), sortieId).changes,
         ) > 0;
-      if (changed && status === 'failed')
-        this.event(sortieId, null, 'sortie.failed', reason ? { reason: redactOutput(reason) } : {}, now);
+      if (changed) for (const [n, e] of this.unsaid) if (e.sortieId === sortieId) this.unsaid.delete(n);
+      if (changed && status === 'failed') this.event(sortieId, null, 'sortie.failed', reason ? { reason } : {}, now);
       else if (changed) this.event(sortieId, null, 'sortie.done', {}, now);
       return changed;
     });
@@ -1267,8 +1361,20 @@ export class Ledger {
       )
       .all() as { id: string; sequence: number }[];
   }
+  /** B-598-T02: `events` for the open request itself to go on: with its secrets while they are in memory, else `hides`. */
+  said(sortieId: string, after = 0, limit = 50): SortieEvent[] {
+    return this.events(sortieId, after, limit, (r) => {
+      const real = this.unsaid.get(r.sequence);
+      return real ? JSON.stringify(real.payload) : r.payload;
+    });
+  }
   /** Events in order after `after`: at most `limit`, and fewer when their payloads would exceed one frame (always at least one). Page on with the last sequence. */
-  events(sortieId: string, after = 0, limit = 50): SortieEvent[] {
+  events(
+    sortieId: string,
+    after = 0,
+    limit = 50,
+    read: (r: { sequence: number; payload: string }) => string = (r) => r.payload,
+  ): SortieEvent[] {
     if (
       typeof sortieId !== 'string' ||
       !sortieId ||
@@ -1288,9 +1394,10 @@ export class Ledger {
     const page: SortieEvent[] = [];
     let bytes = 0;
     for (const r of rows) {
-      bytes += Buffer.byteLength(r.payload);
+      const text = read(r);
+      bytes += Buffer.byteLength(text);
       if (page.length && bytes > EVENT_PAGE_BYTES) break;
-      page.push({ ...r, payload: readPayload(r.kind, r.payload) } as SortieEvent);
+      page.push({ ...r, payload: readPayload(r.kind, text) } as SortieEvent);
     }
     return page;
   }

@@ -44,7 +44,7 @@ const JOINED_READS: ReadonlySet<Method> = new Set<Method>([
   'memory.exchanges',
   'memory.history',
   'memory.list',
-  'misato.said',
+  'misato.older',
   'pilots.unmatched',
   'push.key',
   'push.status',
