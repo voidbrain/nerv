@@ -291,6 +291,7 @@ test("F-174-T86: one search finds the databases of all places, checkouts first a
       { place: 'project:relay/job-1a2b', path: 'data/parts.db', label: 'relay · job-1a2b', kind: 'job' },
     ],
     more: false,
+    unfinished: [],
   });
   const places = async (text: string) => (await m.find(text)).files.map((f) => f.place);
   assert.deepEqual(await places(' MAPS '), ['project:atlas']);
@@ -304,11 +305,71 @@ test('F-174-T86: the search ends after a number and a time, says so, and a name 
   const all = await m.find('');
   assert.equal(all.more, true);
   assert.ok(all.files.length <= 300);
+  assert.deepEqual(all.unfinished, ['relay'], 'it says which project was not searched to the end');
   assert.deepEqual(
     (await m.find('parts.db')).files.map((f) => f.place),
     ['project:relay', 'project:relay/fix', 'project:relay/job-1a2b'],
   );
-  assert.deepEqual(await m.find('', { findMs: 0 }), { files: [], more: true });
+  assert.deepEqual(await m.find('', { findMs: 0 }), {
+    files: [],
+    more: true,
+    unfinished: ['relay', 'atlas', 'NERV', 'relay · fix', 'relay · job-1a2b'],
+  });
+});
+
+test('F-174-T86: a project with very many folders is searched to its end while there is time', async (t) => {
+  const m = manyPlaces(t);
+  for (let i = 0; i < 5100; i++) mkdirSync(join(m.relay, `f/${i}`), { recursive: true });
+  m.make(join(m.relay, 'f/9/deep/far.db'), 'CREATE TABLE a(b)');
+  const { files, more } = await m.find('far', { findMs: 60_000 });
+  assert.deepEqual([files.map((f) => f.path), more], [['f/9/deep/far.db'], false]);
+});
+
+test("F-174-T86: of NERV's own data only the databases named for it are shown; one with keys or sign-ins by no way", async (t) => {
+  const m = manyPlaces(t);
+  const OWN = ['coordinator-standby.sqlite', 'nerv.pre-standby.sqlite', 'nerv.sqlite'];
+  for (const name of [...OWN.slice(0, 2), 'native-auth.sqlite', 'pairings.db', 'nerv.sqlite3'])
+    m.make(join(m.data, name), 'CREATE TABLE a(b)');
+  const keys = join(m.data, 'native-auth.sqlite');
+  assert.deepEqual((await m.ask<FoundDatabases>('files', { place: 'nerv' })).files, OWN);
+  const own = (await m.find('')).files.filter((f) => f.place === 'nerv');
+  assert.deepEqual(
+    own.map((f) => f.path),
+    OWN,
+  );
+  assert.deepEqual((await m.find('native')).files, []);
+
+  // A second name of the same file, and a link, in a repository and beside it.
+  linkSync(keys, join(m.relay, 'hard.db'));
+  symlinkSync(keys, join(m.relay, 'soft.db'));
+  mkdirSync(join(m.home, 'Documents'));
+  linkSync(keys, join(m.home, 'Documents/hard.db'));
+  symlinkSync(m.data, join(m.home, 'Documents/folder'));
+  assert.deepEqual((await m.find('hard')).files, [], 'the search does not offer it');
+  for (const path of [
+    keys,
+    '~/.nerv/native-auth.sqlite',
+    '~/.nerv/NATIVE-AUTH.SQLITE',
+    '~/.NERV/Native-Auth.sqlite',
+    '~/.nerv/../.nerv/native-auth.sqlite',
+    '~/.nerv/pairings.db',
+    join(m.relay, 'hard.db'),
+    join(m.relay, 'soft.db'),
+    '~/Documents/hard.db',
+    '~/Documents/folder/native-auth.sqlite',
+  ])
+    await assert.rejects(m.find(path), refused('not-shown'), path);
+  for (const [place, path] of [
+    ['nerv', 'native-auth.sqlite'],
+    ['nerv', 'NATIVE-AUTH.sqlite'],
+    ['nerv', 'pairings.db'],
+    ['home', '.nerv/native-auth.sqlite'],
+    [PLACE, 'hard.db'],
+    [PLACE, 'soft.db'],
+    ['documents', 'hard.db'],
+  ] as const)
+    for (const what of ['tables', 'query'] as const)
+      await assert.rejects(m.ask(what, { place, path, sql: 'SELECT 1' }), refused('not-shown'), `${place} ${path}`);
 });
 
 test('F-174-T86: searches wait for each other and take no place from the databases that are read', async (t) => {
