@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
@@ -14,19 +15,25 @@ import {
 } from '../../src/comms-trace.ts';
 import { TRACE_KEEP } from '../../src/trace-event.ts';
 import { shortId } from '../../src/dashboard-view.ts';
+import { markOf } from '../../src/pixel-mark.ts';
 import { saidAt, saidFrom } from '../../src/older-messages.ts';
 import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
+import { PixelMark } from './pixel-mark.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 /**
  * F-130-T26: the trace of Misato and Maya (the live feed's sortie events, src/comms-trace.ts) joins the chat lines in
  * one log, with the All, This sortie and Chat only filter of live.js; a reply shows its checklist (bx-surface), and a
  * request queued behind others says how many are ahead, with Cancel.
+ *
+ * B-405-T03: under Eva as on the old page: its title, the filters in the title bar, each line on one row with the
+ * speaker's portrait (web/src/eva-dashboard.css). The log and the field are the same elements in every theme.
  *
  * F-130-T08: the Comms chat on /full, moved from the old dashboard: the composer with its slash-command menu
  * (GET /api/commands), a request to Misato or a command to Maya, New conversation, and the
@@ -35,19 +42,14 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-comms-panel',
-  imports: [Panel, BxComposer, BxMessage, BxMessageLog, BxSurface],
+  imports: [Panel, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface],
   template: `
-    <nerv-panel [heading]="t().cmTitle" headingId="dash-comms" id="comms">
-      <div class="cm-filters" role="group" [attr.aria-label]="t().cmFilter" data-testid="cm-filters">
-        @for (f of filters; track f) {
-          <button type="button" class="cm-btn" [attr.aria-pressed]="filter() === f" [attr.data-filter]="f" (click)="filter.set(f)">
-            {{ label(f) }}
-          </button>
-        }
-        @if (chat.more()) {
-          <button type="button" class="cm-btn cm-older" data-testid="cm-older" (click)="older()">{{ t().cmOlder }}</button>
-        }
-      </div>
+    <nerv-panel [heading]="eva() ? t().cmTitleEva : t().cmTitle" headingId="dash-comms" id="comms">
+      @if (eva()) {
+        <div panel-meta class="cm-bar"><ng-container [ngTemplateOutlet]="filterBar" /></div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="filterBar" />
+      }
       @if (chat.unread()) {
         <p class="meta" role="status" data-testid="cm-unread">
           {{ t().wcUnread }}
@@ -60,7 +62,11 @@ import { Panel } from './ui.ts';
       <bx-message-log [label]="t().cmTitle" data-testid="cm-log">
         @for (m of lines(); track m.key) {
           @if (memory()?.at === $index) {
-            <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
+            <bx-message who="Maya" data-who="memory">
+              @if (eva()) {
+                <nerv-pixel-mark bx-message-avatar key="maya" />
+              }
+              {{ memory()?.text }}</bx-message>
           }
           <bx-message
             [who]="name(m.who)"
@@ -71,7 +77,11 @@ import { Panel } from './ui.ts';
             [context]="where(m)"
             [attr.data-who]="m.who"
             [attr.data-sortie]="m.sortie || null"
-            >{{ m.text }}
+            >
+            @if (eva()) {
+              <nerv-pixel-mark bx-message-avatar [key]="mark(m.who)" />
+            }
+            {{ m.text }}
             @if (m.cancel) {
               <button type="button" class="fresh" data-testid="cm-cancel" (click)="chat.cancel($any(m))">{{ t().cmCancel }}</button>
             }
@@ -85,7 +95,11 @@ import { Panel } from './ui.ts';
           }
         }
         @if (memory()?.at === lines().length) {
-          <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
+          <bx-message who="Maya" data-who="memory">
+              @if (eva()) {
+                <nerv-pixel-mark bx-message-avatar key="maya" />
+              }
+              {{ memory()?.text }}</bx-message>
         }
       </bx-message-log>
       <bx-composer
@@ -96,11 +110,26 @@ import { Panel } from './ui.ts';
         [commandsLabel]="t().cmCommands"
         (send)="send($event)"
       >
+        @if (eva()) {
+          <nerv-pixel-mark bx-composer-avatar key="you" />
+        }
         <button bx-composer-actions type="button" class="fresh" data-testid="cm-new" [title]="t().cmNewWhat" (click)="chat.fresh()">
           {{ t().cmNew }}
         </button>
       </bx-composer>
     </nerv-panel>
+    <ng-template #filterBar>
+      <div class="cm-filters" role="group" [attr.aria-label]="t().cmFilter" data-testid="cm-filters">
+        @for (f of filters; track f) {
+          <button type="button" class="cm-btn" [attr.aria-pressed]="filter() === f" [attr.data-filter]="f" (click)="filter.set(f)">
+            {{ label(f) }}
+          </button>
+        }
+        @if (chat.more()) {
+          <button type="button" class="cm-btn cm-older" data-testid="cm-older" (click)="older()">{{ t().cmOlder }}</button>
+        }
+      </div>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -176,6 +205,9 @@ export class CommsPanel {
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  private readonly theme = inject(ThemeService);
+  protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
+  protected readonly mark = markOf;
   private readonly lang = computed(() => this.language.lang());
   private readonly catalog = signal<unknown>(null);
   protected readonly commands = computed(() => composerCommands(this.catalog(), this.lang()));

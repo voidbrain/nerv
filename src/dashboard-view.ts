@@ -19,6 +19,7 @@ export interface FeedSortie {
   patterns: string[];
   why: string;
   origin?: string;
+  spent?: number;
   reply?: string;
   question?: { text: string; expires: string };
 }
@@ -61,8 +62,10 @@ export interface SortieRow {
   waiting: number;
   /** The pattern of each action the MAGI voted on: green, orange or blue. */
   patterns: readonly string[];
-  /** F-130-T42: `telegram`, `brief` or `base:<id>`; and the last line of the reply. */
+  /** F-130-T42: `telegram`, `terminal`, `page`, `brief` or `base:<id>`; and the last line of the reply. */
   origin?: string;
+  /** B-405-T03: in dollars, when known. */
+  spent?: number;
   reply?: string;
 }
 
@@ -79,7 +82,7 @@ export interface SortiePick {
  */
 export function nextPick(pick: SortiePick, sorties: readonly SortieRow[], before?: ReadonlySet<string>): SortiePick {
   if (before && !(pick.by === 'owner' && pick.id)) {
-    const sent = sorties.find((s) => !before.has(s.realId) && !s.origin);
+    const sent = sorties.find((s) => !before.has(s.realId) && (s.origin ?? 'page') === 'page');
     if (sent) return { id: sent.realId, by: 'sent' };
   }
   const active = sorties.filter((s) => s.status === 'active');
@@ -136,6 +139,7 @@ export function toSortie(s: FeedSortie): SortieRow {
     waiting: s.waiting,
     patterns: s.patterns,
     ...(s.origin ? { origin: s.origin } : {}),
+    ...(s.spent ? { spent: s.spent } : {}),
     ...(s.reply ? { reply: s.reply } : {}),
   };
 }

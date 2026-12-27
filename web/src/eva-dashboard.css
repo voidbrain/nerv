@@ -538,12 +538,55 @@
     color: var(--warn);
   }
 
-  /* Comms: the log on a darker ground. */
+  /* Comms: the log on a darker ground, each line on one row with its portrait, in the colour of its kind; a long line
+     goes on under its own words. */
   & nerv-comms-panel bx-message-log {
     --bx-log-padding: 8px;
     --bx-log-bg: var(--panel2);
+    --bx-log-max-height: 300px;
+    height: 300px;
+    gap: 0;
     font-size: 10px;
     line-height: 1.5;
+  }
+  & nerv-comms-panel bx-message {
+    flex: none;
+    gap: 6px;
+    padding: 2px 0;
+    border: 0;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  & nerv-comms-panel bx-message[data-tone='ok'] {
+    color: var(--ok);
+  }
+  & nerv-comms-panel bx-message[data-tone='warn'] {
+    color: var(--warn);
+  }
+  & nerv-comms-panel bx-message[data-tone='danger'] {
+    color: var(--danger);
+  }
+  & nerv-comms-panel bx-message[data-own] {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  & nerv-comms-panel bx-message :is(.bx-message-head, .bx-message-body) {
+    display: inline;
+  }
+  & nerv-comms-panel .bx-message-muted {
+    margin-right: 6px;
+    color: var(--muted);
+  }
+  & nerv-comms-panel .bx-message-who {
+    margin-right: 4px;
+  }
+  & nerv-comms-panel span.bx-message-muted {
+    margin-right: 4px;
+  }
+  & nerv-comms-panel span.bx-message-muted::after {
+    content: ' ·';
+  }
+  & nerv-comms-panel .cm-filters {
+    margin: 0;
   }
   & nerv-comms-panel bx-message-log bx-message :is(div, p, span, time, strong, b) {
     font-size: 10px;

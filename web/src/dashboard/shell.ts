@@ -41,6 +41,7 @@ import { ComingUp } from '../coming-up-panel.ts';
 import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
+import { liveLine } from '../../../src/live-line.ts';
 import { nextPick, sameValue, shortId, type SortiePick } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
@@ -61,7 +62,6 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveDetails'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -153,7 +153,11 @@ function wideScreen() {
     @if (evaOld()) {
       <!-- The old page's LIVE line, over its header: what the old header did not have stands here, so it keeps one line. -->
       <div class="eva-live">
-        <p class="feed" role="status">{{ feedLabel() }}</p>
+        <p class="feed" role="status" [class.sr-only]="live()">{{ feedLabel() }}</p>
+        @if (live(); as line) {
+          <!-- Not a live region: its time changes with every read. -->
+          <p class="live"><b>{{ line.head }}</b> <span>— {{ line.text }}</span></p>
+        }
         <ng-container [ngTemplateOutlet]="links" />
         <nerv-language-control />
       </div>
@@ -363,16 +367,6 @@ function wideScreen() {
               <nerv-bases-panel />
             </div>
             <nerv-eva-cages-panel />
-            <nerv-panel class="moving-here" [heading]="t().movingHere" headingId="dash-moving">
-              <p class="meta">
-                {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
-              </p>
-              <ul class="moving">
-                @for (m of moving; track m) {
-                  <li>{{ t()[m] }}</li>
-                }
-              </ul>
-            </nerv-panel>
           </div>
         </div>
       }
@@ -641,21 +635,9 @@ function wideScreen() {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
-    .moving {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
     .meta {
       color: var(--muted);
       font-size: 12px;
-    }
-    .moving li {
-      padding: 2px 0;
-      font-size: 14px;
-    }
-    p.meta a {
-      color: var(--accent);
     }
     .problem {
       margin: 0;
@@ -709,7 +691,6 @@ export class DashboardShell {
   protected readonly status = inject(WorkshopStatus);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  protected readonly moving = MOVING;
   protected readonly page = pageFeed(() => !!this.status.stale());
   private readonly timeZone = localTimeZone();
   protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
@@ -748,6 +729,17 @@ export class DashboardShell {
     ];
   });
   protected readonly feedLabel = this.page.label;
+  private readonly basesPanel = viewChild(BasesPanel);
+  /** B-405-T03: what the old page's LIVE line says, once the page has read. */
+  protected readonly live = computed(() => {
+    const read = this.feed.readAt();
+    const problem = this.feed.problem();
+    if (!this.session.token() || (read === null && !problem)) return null;
+    return liveLine(
+      { bases: this.basesPanel()?.list(), recent: this.feed.sorties().length, read, problem },
+      this.language.lang(),
+    );
+  });
   protected readonly problemText = this.page.problem;
 
   constructor() {

@@ -24,7 +24,7 @@ test('B-405-T03: the LIVE line says this base, the others with their state, the 
   });
   assert.deepEqual(liveLine({ bases, recent: 2, read, problem: null }, 'it'), {
     head: 'LIVE · B1 · One',
-    text: 'linea Kaji: Two in linea, Three degradata, Four non in linea · 2 sortite recenti · letta 09:05:07',
+    text: 'linea Kaji: Two in linea, Three degradata, Four fuori linea · 2 sortite recenti · letta 09:05:07',
   });
 });
 
