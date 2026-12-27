@@ -14,12 +14,13 @@ import {
   keepLoadedValue,
 } from '../../src/model-settings-view.ts';
 import type { ModelSetup } from '../../src/model-setup.ts';
+import { ChangeExplains } from './change-explains.ts';
+import { CloudRouteSection } from './cloud-route.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import {
-  BxButton,
   BxCombobox,
   BxSelect,
   type ComboboxOption,
@@ -71,7 +72,7 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [Panel, BxButton, BxCombobox, BxSelect],
+  imports: [Panel, BxCombobox, BxSelect, CloudRouteSection],
   template: `
     <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
       <span panel-meta class="meta">
@@ -211,23 +212,14 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
               }
             </div>
             @if (catalogue()?.cloud; as cloud) {
-              <div class="cloud-row" data-setting="cloud">
-                <p class="field-label">
-                  {{ t().mdlCloudRoute }}: {{ cloud.enabled ? t().mdlOn : t().mdlOff }} ·
-                  {{ cloud.hasKey ? t().mdlKeySaved : t().mdlKeyMissing }}
-                </p>
-                <bx-button
-                  size="sm"
-                  variant="secondary"
-                  [ariaLabel]="(cloud.enabled ? t().mdlTurnOff : t().mdlTurnOn) + ': ' + t().mdlCloudRoute"
-                  [disabled]="busy() !== ''"
-                  (pressed)="setCloud(!cloud.enabled)"
-                  >{{ cloud.enabled ? t().mdlTurnOff : t().mdlTurnOn }}</bx-button
-                >
-                @if (!cloud.hasKey) {
-                  <p class="meta">{{ t().mdlKeyHow }} <code>nerv models key</code></p>
-                }
-              </div>
+              <nerv-cloud-route
+                [enabled]="cloud.enabled"
+                [hasKey]="cloud.hasKey"
+                [categories]="setup()?.models?.cloud?.categories"
+                [disabled]="busy() !== ''"
+                (toggleEnabled)="setCloud($event)"
+                (toggleCode)="setCloudCode($event)"
+              />
             }
           </section>
         </div>
@@ -287,13 +279,6 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
       margin: 0;
       overflow-wrap: anywhere;
     }
-    .cloud-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
     .field-label {
       font-size: 13px;
       font-weight: 600;
@@ -310,6 +295,7 @@ export class ModelsPanel {
   private readonly session = inject(Session);
   private readonly theme = inject(ThemeService);
   private readonly feed = inject(LiveFeed);
+  private readonly explains = inject(ChangeExplains);
   protected readonly t = inject(Language).t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
 
@@ -530,6 +516,12 @@ export class ModelsPanel {
     await this.saveModels('cloud', { cloud: { enabled } });
   }
 
+  protected async setCloudCode(allow: boolean): Promise<void> {
+    await this.saveModels('cloud:code', {
+      cloud: { categories: { code: allow ? 'allow' : 'deny' } },
+    });
+  }
+
   protected async setPilotModel(pilotId: string, model: string): Promise<void> {
     this.busy.set('pilot:' + pilotId);
     this.problem.set('');
@@ -559,6 +551,7 @@ export class ModelsPanel {
       ]);
       this.catalogue.set(cat);
       this.setup.set(setup);
+      this.explains.applyCloud(setup?.models?.cloud);
       this.pilots.set(pilotRes.pilots ?? []);
     } catch (e) {
       this.unread.set(e instanceof Error ? e.message : 'Request failed');
@@ -597,6 +590,7 @@ export class ModelsPanel {
       ]);
       this.catalogue.set(cat);
       this.setup.set(setup);
+      this.explains.applyCloud(setup?.models?.cloud);
     } catch {
       // Keep the last known catalogue if refresh fails.
     }

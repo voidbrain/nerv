@@ -1,4 +1,5 @@
 import type { ChatOptions, LoopOptions } from './chat-options.ts';
+import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
@@ -289,6 +290,8 @@ export class Runtime implements StoreApi {
       freeGB?: () => number;
       /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
       modelsApi?: string;
+      /** F-216-T18 (tests only): the brain sends cloud completions to this address instead of Anthropic. */
+      cloudApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
       /** B-586-T04 (tests only): stand-in tools process, short retry pauses and log sink. */
@@ -320,12 +323,7 @@ export class Runtime implements StoreApi {
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(
-      brainEntry,
-      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
-      'brain',
-      1500,
-    );
+    this.brain = new ProcessClient(brainEntry, brainArgs(home, test), 'brain', 1500);
     if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
@@ -2094,7 +2092,7 @@ export class Runtime implements StoreApi {
       const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
       return stepGoal(job.repoPath, run?.stepId);
     };
-    return explainChange({ job, goal, ask: this.ask.bind(this) }, input, this.changeExplanations);
+    return explainChange({ job, goal, ...this.routesController.explainModel() }, input, this.changeExplanations);
   }
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);

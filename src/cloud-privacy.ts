@@ -1,4 +1,6 @@
 import { ModelError, type CloudRoute } from './model.ts';
+import { CLOUD_CATEGORIES, cloudCategoryAllowed, type CloudCategory } from './cloud-categories.ts';
+export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-categories.ts';
 /**
  * F-156-T02: what may go to the cloud route, by category, as the owner allows or denies it. Everything is denied unless
  * allowed, except the owner's own question. Applied before the cloud request is built; Casper never uses the cloud.
@@ -24,18 +26,6 @@ interface PlannerInput<T extends Turn> {
   context?: T[];
   cloudSummaries?: boolean;
 }
-export const CLOUD_CATEGORIES = [
-  'question',
-  'conversation',
-  'tool-results',
-  'tool-results-tainted',
-  'memory-facts',
-  'memory-summaries',
-  'grover',
-  'reminders',
-] as const;
-export type CloudCategory = (typeof CLOUD_CATEGORIES)[number];
-export type CloudCategories = Partial<Record<CloudCategory, 'allow' | 'deny'>>;
 const LABEL: Record<CloudCategory, string> = {
   question: "the owner's question",
   conversation: 'earlier messages of the conversation',
@@ -45,9 +35,17 @@ const LABEL: Record<CloudCategory, string> = {
   'memory-summaries': 'memory summaries',
   grover: 'Grover data',
   reminders: 'reminders',
+  code: 'code',
+};
+const REPORT_LABEL: Partial<Record<CloudCategory, string>> = {
+  code: "a job's changes and its step's goal go to the cloud provider, secrets hidden",
 };
 export function cloudAllows(cloud: CloudRoute | undefined, category: CloudCategory): boolean {
-  return (cloud?.categories?.[category] ?? (category === 'question' ? 'allow' : 'deny')) === 'allow';
+  return cloudCategoryAllowed(cloud?.categories, category);
+}
+export function cloudRefusal(cloud: CloudRoute | undefined, category: CloudCategory = 'question'): string | undefined {
+  if (cloudAllows(cloud, category)) return undefined;
+  return `Cloud route refused: ${LABEL[category]} may not be sent to the cloud (nerv models cloud allow ${category}).`;
 }
 const tainted = (cloud: CloudRoute | undefined, item: { tainted?: boolean }) =>
   !item.tainted || cloudAllows(cloud, 'tool-results-tainted');
@@ -60,9 +58,7 @@ function stepCategory(step: Step): CloudCategory {
 /** The planner input with denied categories removed; refused when a denied tool result or the question is needed. */
 export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: CloudRoute | undefined): I {
   const refuse = (c: CloudCategory) => {
-    throw new ModelError(
-      `Cloud route refused: ${LABEL[c]} may not be sent to the cloud (nerv models cloud allow ${c}).`,
-    );
+    throw new ModelError(cloudRefusal(cloud, c)!);
   };
   if (!cloudAllows(cloud, 'question')) refuse('question');
   for (const step of input.history) {
@@ -90,5 +86,7 @@ export function cloudTurns<T extends Turn>(turns: T[], cloud: CloudRoute | undef
 }
 /** `nerv models cloud categories`: each category and the owner's choice. */
 export function cloudCategoriesReport(cloud: CloudRoute | undefined): string {
-  return CLOUD_CATEGORIES.map((c) => `${c}: ${cloudAllows(cloud, c) ? 'allow' : 'deny'} (${LABEL[c]})`).join('\n');
+  return CLOUD_CATEGORIES.map(
+    (c) => `${c}: ${cloudAllows(cloud, c) ? 'allow' : 'deny'} (${REPORT_LABEL[c] ?? LABEL[c]})`,
+  ).join('\n');
 }

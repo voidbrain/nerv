@@ -22,6 +22,8 @@ const MEASURED = {
   'bx-code-view': 'test/dashboard-theme.test.ts measures each code colour on each tint, in every theme',
   '.doc': 'textContrast, below',
   'nerv-job-changes > .name': 'textContrast, below',
+  // The editor's own layer is millions of pixels wide and cut off by its box; axe takes it to lie over the names below.
+  'nerv-changed-file .file': 'textContrast, below',
 };
 const SHOTS = process.env.JOB_CHANGES_SHOTS;
 const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
@@ -51,8 +53,15 @@ export const WORDS = {
     prStopped: 'Stopped: check browser failed',
     prWaiting: 'Waiting for your approval',
     explain: ['Explain all changes', 'Explain'],
+    explainCloud: ['Explain all with cloud', 'Explain with cloud'],
     writing: 'The local model is writing…',
+    writingCloud: 'The cloud model is writing…',
     by: "Written by a local model (invented-7b), from this change and the step's goal. It can be wrong: the code below is what counts.",
+    byCloud:
+      "Written by a cloud model (claude-sonnet-5-5), from this change and the step's goal · Cost: €0.0123. It can be wrong: the code below is what counts.",
+    byCloudKept:
+      "Written by a cloud model (claude-sonnet-5-5), from this change and the step's goal · Kept answer: no cost (no new request). It can be wrong: the code below is what counts.",
+    limitCloud: 'Cloud monthly limit reached or price unknown: no request was sent.',
     left: 'Not read, because too large or without text: docs/reminders.png, package-lock.json.',
     turn: 'Waiting: the local model is answering another question…',
     stop: 'Stop',
@@ -87,8 +96,15 @@ export const WORDS = {
     prStopped: 'Fermata: controllo browser fallito',
     prWaiting: 'In attesa della tua approvazione',
     explain: ['Spiega tutte le modifiche', 'Spiega'],
+    explainCloud: ['Spiega tutte con il cloud', 'Spiega con il cloud'],
     writing: 'Il modello locale sta scrivendo…',
+    writingCloud: 'Il modello cloud sta scrivendo…',
     by: 'Scritto da un modello locale (invented-7b), da questa modifica e dallo scopo del passo. Può sbagliare: conta il codice qui sotto.',
+    byCloud:
+      'Scritto da un modello cloud (claude-sonnet-5-5), da questa modifica e dallo scopo del passo · Costo: €0,0123. Può sbagliare: conta il codice qui sotto.',
+    byCloudKept:
+      'Scritto da un modello cloud (claude-sonnet-5-5), da questa modifica e dallo scopo del passo · Risposta conservata: nessun costo (nessuna nuova richiesta). Può sbagliare: conta il codice qui sotto.',
+    limitCloud: 'Limite mensile del cloud raggiunto o prezzo sconosciuto: nessuna richiesta inviata.',
     left: 'Non letti, perché troppo grandi o senza testo: docs/reminders.png, package-lock.json.',
     turn: 'In attesa: il modello locale risponde a un’altra domanda…',
     stop: 'Ferma',
@@ -156,8 +172,9 @@ const commit = (folder) => {
  * Runs `check` on the open page at 1440 and at 390 px, with what it needs to press, read and measure.
  * @param {'en' | 'it'} language
  * @param {(page: any) => Promise<void>} check
+ * @param {{ cloudAllowed?: boolean }} [options]
  */
-export async function onJobChanges(language, check) {
+export async function onJobChanges(language, check, options = {}) {
   const W = WORDS[language];
   const root = mkdtempSync(join(tmpdir(), 'nerv-job-changes-web-'));
   const web = join(root, 'web');
@@ -194,16 +211,37 @@ export async function onJobChanges(language, check) {
   });
   const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
   const find = (id) => findCodingJob(allow, id);
-  // F-216-T13: the model's questions: each begins, answers or fails when the test lets it.
-  /** @type {(import('../../src/rpc.ts').ModelCall & { prompt: string, answer: (reply: { text: string, model: string }) => void, fail: () => void })[]} */
+  // F-216-T13 / F-216-T18: the model's questions: each begins, answers or fails when the test lets it.
+  /** @type {(import('../../src/rpc.ts').ModelCall & { prompt: string, route: 'local' | 'cloud', category?: string, answer: (reply: import('../../src/change-explain.ts').Explanation) => void, fail: (err?: Error) => void })[]} */
   const calls = [];
   const kept = new ChangeExplanations();
-  const ask = ({ prompt }, call) =>
-    new Promise((answer, fail) => calls.push({ ...call, prompt, answer, fail: () => fail(new Error('invented')) }));
+  const ask = (asked, call) =>
+    new Promise((answer, fail) =>
+      calls.push({
+        ...call,
+        prompt: asked.prompt,
+        route: asked.route ?? 'local',
+        category: asked.category,
+        answer,
+        fail: (err = new Error('invented')) => fail(err),
+      }),
+    );
   // The service as the test needs it for a moment: a file that cannot be read, an answer that takes its time.
-  /** @type {{ refuse?: boolean, explain?: string, list?: Promise<void>, file?: Promise<void> }} */
-  const gate = {};
+  /** @type {{ refuse?: boolean, explain?: string, list?: Promise<void>, file?: Promise<void>, cloudAllowed?: boolean }} */
+  const gate = { cloudAllowed: !!options.cloudAllowed };
   Object.assign(store, {
+    modelSetup: async () => ({
+      models: {
+        cloud: {
+          provider: 'anthropic',
+          model: 'claude-sonnet-5-5',
+          enabled: !!gate.cloudAllowed,
+          ...(gate.cloudAllowed ? { monthlyLimitEur: 5, categories: { code: 'allow' } } : {}),
+        },
+      },
+      cloudKey: !!gate.cloudAllowed,
+      ollama: { reachable: true, url: 'http://127.0.0.1:11434', models: [] },
+    }),
     // F-191-T08: the PR's buttons ask for its state; each action is the owner's card.
     githubPr: async (repo, number) => ({
       state: 'ready',
@@ -242,7 +280,14 @@ export async function onJobChanges(language, check) {
       const job = find(id);
       const { do: act } = /** @type {{ do?: string }} */ (input);
       if (gate.explain && gate.explain === act) throw new Error('invented');
-      return job && explainChange({ job, goal: async () => 'Sort the reminders by due day', ask }, input, kept);
+      return (
+        job &&
+        explainChange(
+          { job, goal: async () => 'Sort the reminders by due day', cloudAllowed: () => !!gate.cloudAllowed, ask },
+          input,
+          kept,
+        )
+      );
     },
     codingJobFile: async (id, head, n) => {
       const job = find(id);
@@ -313,7 +358,7 @@ export async function onJobChanges(language, check) {
             NO_FINDINGS,
             `axe ${width} px: ${what}`,
           );
-          assert.deepEqual(await evaluate(textContrast('nerv-job-changes > .name, nerv-job-changes .doc')), []);
+          assert.deepEqual(await evaluate(textContrast('nerv-job-changes > .name, nerv-job-changes .doc, nerv-changed-file .file')), []);
         };
         const login = await (
           await fetch(origin + '/api/session/codes', {
