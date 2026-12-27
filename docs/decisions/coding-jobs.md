@@ -179,7 +179,8 @@ has the tool to enter another worktree (B-614).
    with more than one link (a hard link) is refused, before any object is copied, and so are objects
    of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). The index is read before the
    objects are copied, so a refused one leaves none; a `tmp_obj_*` name git left for an object is deleted from the lent
-   folder first and does not count as a second link (B-493-T14). A failed
+   folder first and does not count as a second link (B-493-T14). The lent folder is checked and copied in pieces of about
+   10 ms and deleted by a process of its own, so NERV's other work goes on, however many objects the job made (B-493-T13). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
