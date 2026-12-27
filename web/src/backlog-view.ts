@@ -26,7 +26,7 @@ import { repoMark } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { MoreRows } from './more-rows.ts';
-import { PAGE } from './work-graph-pages.ts';
+import { PAGE, windowLine } from './work-graph-pages.ts';
 
 /**
  * F-200-T01: the Workshop's Backlog view. Pick a project and read its records in the solution order (their first placed
@@ -52,6 +52,9 @@ import { PAGE } from './work-graph-pages.ts';
         />
       </div>
       <p class="bl-what">{{ all() ? t().blWhatAll : t().blWhat }}</p>
+      @if (rows().length > size) {
+        <p class="bl-what" data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</p>
+      }
       @if (!narrow() && (open().length || done().length)) {
         @if (open().length) {
           <bx-data-table
@@ -191,7 +194,7 @@ export class BacklogView {
     const own = ids.filter((id) => id !== ALL_PROJECTS);
     return ids.includes(this.pick()) ? this.pick() : (own[0] ?? '');
   });
-  private readonly rows = computed(() => {
+  protected readonly rows = computed(() => {
     const g = this.graph();
     const { speed, settings } = this.store.plan(g.nodes, this.now);
     const f = forecast(g.nodes, settings, speed, this.now);
@@ -222,8 +225,23 @@ export class BacklogView {
   protected readonly size = PAGE;
   protected readonly shown = linkedSignal({ source: () => this.project(), computation: () => PAGE });
   protected readonly shownDone = computed(() => Math.max(0, this.shown() - this.open().length));
-  protected readonly sort = signal<TableSort | null>(null);
-  protected readonly doneSort = signal<TableSort | null>(null);
+  /** Which records are drawn, and how many are in the folded Done section. */
+  protected readonly windowText = computed(() => {
+    const t = this.t();
+    const total = this.open().length + (this.doneOpen() ? this.done().length : 0);
+    const n = Math.min(this.shown(), total);
+    const words = { range: t.blWindowPos, some: t.blWindowPos, folded: t.wgWindowFolded };
+    return windowLine(words, { from: 1, to: n, n, total }, this.rows().length);
+  });
+  /** A table that is made anew, after a phone's width say, starts unsorted. */
+  protected readonly sort = linkedSignal<boolean, TableSort | null>({
+    source: () => !this.narrow() && this.open().length > 0,
+    computation: () => null,
+  });
+  protected readonly doneSort = linkedSignal<boolean, TableSort | null>({
+    source: () => !this.narrow() && this.done().length > 0,
+    computation: () => null,
+  });
   protected readonly openTable = computed(() => this.sorted(this.open(), this.sort()));
   protected readonly doneTable = computed(() => this.sorted(this.done(), this.doneSort()));
   /** A table sorts only the rows it has, so all are sorted here, by the same numbers, before the first are drawn. */

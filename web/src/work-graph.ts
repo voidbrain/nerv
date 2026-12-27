@@ -165,15 +165,18 @@ import { drawLines } from './work-graph-lines.ts';
 import {
   areaRef,
   drawnCards,
+  drawnSteps,
   foldAreas,
   forgetWindow,
   keepLocal,
   openTree,
   PAGE,
-  pageText,
   stepsLeft,
+  stepsLine,
+  treeLine,
   treePath,
 } from './work-graph-pages.ts';
+import { WindowLine, onScrollFrame, placeNow, putBack, sheetRoom, type Place } from './work-graph-place.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { controlRows } from '../../src/queue-rows.ts';
@@ -336,6 +339,7 @@ function readRiverLines(): boolean {
     BxWorkGraph,
     NgTemplateOutlet,
     MoreRows,
+    WindowLine,
     TimelineView,
     RiverView,
     BacklogView,
@@ -777,6 +781,7 @@ function readRiverLines(): boolean {
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           <div class="wg-legend"><ng-container *ngTemplateOutlet="groupByTpl" /></div>
+          <nerv-window-line [line]="windowText()" [missing]="notShown()" />
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of treeDrawn(); track r.key) {
@@ -939,9 +944,7 @@ function readRiverLines(): boolean {
           }
         </div>
       } @else {
-        @if (layoutChoice().kind !== 'treemap' && shown().length > pageSize) {
-          <p class="wg-window" data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</p>
-        }
+        <nerv-window-line [line]="windowText()" [missing]="notShown()" />
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           @if (layoutChoice().kind === 'treemap' || layoutChoice().kind === 'matrix') {
           <div class="wg-legend" data-testid="wg-legend">
@@ -1174,6 +1177,9 @@ function readRiverLines(): boolean {
                   class="wg-node wg-node-box wg-area-head"
                   data-testid="wg-area-head"
                   aria-expanded="false"
+                  [attr.data-area-head]="p.node.id"
+                  (keydown)="onNodeKey($event, p.node.id)"
+                  (focus)="focusedCard.set(p.node.id)"
                   [style.--wg-area]="areaColour(p.node)"
                   [style.left.px]="p.x"
                   [style.top.px]="p.y"
@@ -1195,6 +1201,7 @@ function readRiverLines(): boolean {
                   <label
                     class="wg-pick"
                     data-testid="wg-pick"
+                    (focusin)="focusedCard.set(p.node.id)"
                     [style.left.px]="layoutChoice().kind === 'list' ? null : p.x + 4"
                     [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + moveW() + 4 : null"
                     [style.top.px]="p.y + p.height - (listCoarse() ? 40 : 28)"
@@ -1215,6 +1222,7 @@ function readRiverLines(): boolean {
                   <span
                     class="wg-move"
                     data-testid="wg-move"
+                    (focusin)="focusedCard.set(p.node.id)"
                     role="group"
                     [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
                     [style.left.px]="p.x + p.width - moveW()"
@@ -1275,7 +1283,7 @@ function readRiverLines(): boolean {
                   (pointercancel)="pressEnd()"
                   (pointerleave)="pressEnd()"
                   (keydown)="onNodeKey($event, p.node.id)"
-                  (focus)="hover.show(p.node.id)"
+                  (focus)="focusedCard.set(p.node.id); hover.show(p.node.id)"
                   (mouseenter)="hover.show(p.node.id)"
                   (mouseleave)="hover.leave()"
                 >
@@ -2555,11 +2563,6 @@ function readRiverLines(): boolean {
     }
     .wg-tree-wrap {
       position: relative;
-    }
-    .wg-window {
-      margin: 0 0 6px;
-      font-size: 12px;
-      color: var(--muted);
     }
     .wg-node.selected {
       border-color: var(--accent);
@@ -4148,13 +4151,24 @@ export class WorkGraphView {
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
   /** F-205-T02: a step drawn wherever it is: the one to bring into view, or the focused or selected one. */
   private readonly revealed = signal<{ id: string; focus: boolean } | null>(null);
-  private readonly kept = computed(() => [this.revealed()?.id ?? '', this.litId()]);
-  /** The first card on screen once the reader has scrolled down, kept there when the cards per row change. */
-  private topId = '';
+  /** The card that has the focus, or had it last: drawn wherever it is, or the focus would fall to the page. */
+  protected readonly focusedCard = signal('');
+  private readonly kept = computed(() => [this.revealed()?.id ?? '', this.focusedCard(), this.selectedId()]);
+  private place: Place | null = null;
+  /** The selected step when this view does not hold it: a done one while they are hidden, a filtered or a folded one. */
+  protected readonly notShown = computed(() => {
+    const id = this.selectedId();
+    const cards = this.mode() === 'tree' || this.mode() === 'graph';
+    return id && cards && !this.inView(id) ? (this.graph().nodes.find((n) => n.id === id)?.stepId ?? '') : '';
+  });
+  private readonly inView = (id: string): boolean =>
+    this.mode() === 'tree'
+      ? this.tree().some((r) => r.key === id)
+      : this.mode() === 'graph' && this.layout().nodes.some((p) => p.node.id === id);
   /** Brings a step's card into view (a link, a search, an opened area), with its group open in the Tree. */
   protected reveal(id: string, focus = false): void {
     const node = this.graph().nodes.find((n) => n.id === id);
-    if (!node) return;
+    if (!node) return this.revealed.set(this.folds().heads.has(id) ? { id, focus } : null);
     this.foldedAreas.update((f) => (f.has(areaRef(node)) ? new Set([...f].filter((x) => x !== areaRef(node))) : f));
     if (this.mode() === 'tree') {
       const path = treePath(openTree(this.filtered(), this.rankOf(), this.layoutChoice().group), id);
@@ -4226,8 +4240,13 @@ export class WorkGraphView {
         .filter((r) => !!r)
         .map((r) => r.nativeElement.getBoundingClientRect());
       const box = stage.getBoundingClientRect();
-      const top = (Math.max(0, ...clips.map((c) => c.top)) - box.top) / this.zoom();
-      this.topId = (top > 0 && this.layout().nodes.find((p) => p.y >= top)?.node.id) || '';
+      const at = { stage, box, clips, zoom: this.zoom(), kind: this.layoutChoice().kind };
+      const was = fresh ? this.place : null;
+      this.place = placeNow(at, this.layout().nodes, untracked(this.selectedId));
+      // The open sheet can also wrap the toolbar, which leaves the view less height.
+      if (was?.whole && was.nodes !== this.place.nodes)
+        this.revealed.set({ id: untracked(this.selectedId), focus: false });
+      if (was && putBack(at, was, this.place)) return measureSeen();
       const next = seenWindow(
         box,
         [...clips, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }],
@@ -4245,33 +4264,24 @@ export class WorkGraphView {
       this.zoom();
       measureSeen(true);
     });
-    effect(() => {
-      this.columns();
-      const id = untracked(this.selectedId) || this.topId;
-      if (id) this.revealed.set({ id, focus: false });
-    });
     afterRenderEffect(() => {
       const to = this.revealed();
       this.cards();
       this.treeDrawn();
       const card =
-        to && this.host.nativeElement.querySelector<HTMLElement>(`.wg-view [data-node-id="${CSS.escape(to.id)}"]`);
+        to &&
+        this.host.nativeElement.querySelector<HTMLElement>(
+          `.wg-view :is([data-node-id="${CSS.escape(to.id)}"], [data-area-head="${CSS.escape(to.id)}"])`,
+        );
+      // One that this view does not hold is let go, so nothing jumps to it later; `notShown` says so.
+      if (to && !card && !this.inView(to.id)) this.revealed.set(null);
       if (!to || !card) return;
       card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      untracked(() => measureSeen()); // before the open sheet makes the graph narrower, so the card stays on screen
       if (to.focus) card.focus();
       this.revealed.set(null);
     });
-    let frame = 0;
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), measureSeen()));
-    };
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    addEventListener('resize', onScroll);
-    destroy.onDestroy(() => {
-      document.removeEventListener('scroll', onScroll, { capture: true });
-      removeEventListener('resize', onScroll);
-      cancelAnimationFrame(frame);
-    });
+    onScrollFrame(destroy, () => measureSeen());
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
@@ -4301,19 +4311,7 @@ export class WorkGraphView {
     // Owner 2026-12-16 ("room"): the open sheet never covers the Workshop; the page (its top bar and graph) sits
     // beside it, as wide as the sheet is now, its resize too (web/src/styles.css). Bricks keeps that width inside
     // bx-dialog, so it is measured here.
-    effect((cleanup) => {
-      const sheet = this.panel()?.nativeElement.closest('dialog');
-      if (!sheet || typeof ResizeObserver !== 'function') return;
-      const html = document.documentElement;
-      const observer = new ResizeObserver(() =>
-        html.style.setProperty('--wg-sheet-room', Math.round(sheet.getBoundingClientRect().width) + 'px'),
-      );
-      observer.observe(sheet);
-      cleanup(() => {
-        observer.disconnect();
-        html.style.removeProperty('--wg-sheet-room');
-      });
-    });
+    effect((cleanup) => sheetRoom(this.panel()?.nativeElement.closest('dialog'), cleanup));
     destroy.onDestroy(() => {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onDocKeydown);
@@ -4431,12 +4429,14 @@ export class WorkGraphView {
     return (this.graph().nodes.find((n) => n.id === id) ?? this.metDone().get(id))?.title ?? '';
   }
 
-  /** F-205-T02: which steps are drawn, a folded area's all counted; the Kanban's do not stand in order, so how many. */
-  protected windowText(): string {
-    const t = this.t();
-    const words = this.layoutChoice().kind === 'matrix' ? t.wgWindowSome : t.wgWindowPos;
-    return pageText(words, this.page(), this.layout().nodes, this.folds().heads);
-  }
+  /** F-205-T02: which steps are drawn and how many are folded; the Kanban's do not stand in order, so how many. */
+  protected readonly windowText = computed(() => {
+    const kind = this.layoutChoice().kind;
+    if (this.mode() === 'tree') return treeLine(this.t(), this.treeDrawn(), this.tree(), this.filtered().length);
+    if (kind === 'treemap') return '';
+    const part = drawnSteps(this.page(), this.layout().nodes, this.folds().heads);
+    return stepsLine(this.t(), part, this.shown().length, kind !== 'matrix');
+  });
   /** F-205-T01: a folded area's open steps and hours left. */
   protected stepsText(steps: readonly WorkGraphNode[]): string {
     return stepsLeft(steps, this.t().wgTreeOpen);

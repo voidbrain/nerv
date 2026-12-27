@@ -100,19 +100,55 @@ export function stepsLeft(steps: readonly WorkGraphNode[], template: string): st
   return template.replace('{open}', String(open.length)).replace('{hours}', String(hours));
 }
 
-/** F-205-T02: which steps are drawn, or how many, in the words of `template`; a folded area counts all of its own. */
-export function pageText(
-  template: string,
-  page: { cards: readonly unknown[]; from: number; to: number },
+/** The steps drawn: how many (`n`) of the `total` that are not in a folded group, and, in order, from which to which. */
+export interface DrawnSteps {
+  from?: number;
+  to?: number;
+  n: number;
+  total: number;
+}
+
+/** F-205-T02: the steps among the drawn cards; a folded area's card (`heads`) is no step. */
+export function drawnSteps(
+  page: { cards: readonly PlacedNode[]; from: number; to: number },
   placed: readonly PlacedNode[],
-  heads: ReadonlyMap<string, readonly WorkGraphNode[]>,
+  heads: ReadonlyMap<string, unknown>,
+): Required<DrawnSteps> {
+  const steps = (cards: readonly PlacedNode[]) => cards.filter((p) => !heads.has(p.node.id)).length;
+  const from = steps(placed.slice(0, Math.max(0, page.from - 1))) + 1;
+  return { from, to: steps(placed.slice(0, page.to)), n: steps(page.cards), total: steps(placed) };
+}
+
+/** F-205-T02: the line above a view: which steps are drawn, and how many of `all` are in folded groups. */
+export function windowLine(
+  words: { range: string; some: string; folded: string },
+  { from = 1, to = 0, n, total }: DrawnSteps,
+  all: number,
 ): string {
-  const steps = (end: number) => placed.slice(0, end).reduce((n, p) => n + (heads.get(p.node.id)?.length ?? 1), 0);
-  return template
-    .replace('{n}', String(page.cards.length))
-    .replace('{from}', String(steps(page.from - 1) + 1))
-    .replace('{to}', String(steps(page.to)))
-    .replace('{total}', String(steps(placed.length)));
+  const put = (text: string, x: Record<string, number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(x[k]));
+  return [
+    total ? put(to < from ? words.some : words.range, { from, to, n, total }) : '',
+    all > total ? put(words.folded, { n: all - total }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+type LineWords = { wgWindowPos: string; wgWindowSome: string; wgWindowFolded: string };
+
+/** The line for the cards of a view; '' while it has no more steps than are drawn at a time. */
+export function stepsLine(t: LineWords, part: DrawnSteps, all: number, inOrder = true): string {
+  const words = { range: t.wgWindowPos, some: t.wgWindowSome, folded: t.wgWindowFolded };
+  return all > PAGE ? windowLine(words, inOrder ? part : { n: part.n, total: part.total }, all) : '';
+}
+
+type Rows = readonly { kind: string }[];
+
+/** The line for the Tree's rows, from its first. */
+export function treeLine(t: LineWords, drawn: Rows, open: Rows, all: number): string {
+  const steps = (rows: Rows) => rows.filter((r) => r.kind === 'node').length;
+  const n = steps(drawn);
+  return stepsLine(t, { from: 1, to: n, n, total: steps(open) }, all);
 }
 
 /** F-205-T02: until 2026-12-27 a browser kept the place of a window of 10 steps; it goes. */

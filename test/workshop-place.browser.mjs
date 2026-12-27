@@ -56,17 +56,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       source: { file: `docs/work/tasks/${record(n)}-T01.json`, url: null },
     });
     const numbers = Array.from({ length: OPEN + 1 }, (_, i) => i + 1);
-    // 100 open records and 20 done ones.
-    const records = numbers.slice(0, 120).map((n) => ({
+    // As many open records as open steps, and 20 done ones.
+    const records = Array.from({ length: OPEN + 20 }, (_, i) => i + 1).map((n) => ({
       id: `alpha:${record(n)}`,
       repo: 'alpha',
       recordId: record(n),
       kind: 'F',
       title: `Invented record ${n}`,
       priority: n % 2 ? 'P2' : 'P1',
-      status: n > 100 ? 'Closed' : 'Open',
+      status: n > OPEN ? 'Closed' : 'Open',
       steps: 1,
-      stepsDone: n > 100 ? 1 : 0,
+      stepsDone: n > OPEN ? 1 : 0,
     }));
     let gone = 0;
     const answer = () => {
@@ -119,7 +119,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: `${origin}${path}#code=${login.code}` });
         };
-        const press = (/** @type {string} */ x) => evaluate(`${q(x)}.querySelector('button').click()`);
+        const press = (/** @type {string} */ x) => evaluate(`(${q(x)}.querySelector('button') ?? ${q(x)}).click()`);
         const says = (/** @type {string} */ words, ms = 10000) => until(`${line} === ${JSON.stringify(words)}`, ms);
         const key = (/** @type {string} */ k) =>
           evaluate(
@@ -187,21 +187,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await says(`${OPEN + 1} ${w.folded}`);
         await press('wg-expand-all');
         const rows = `document.querySelectorAll('.wg-tree-card').length`;
-        await until(`${rows} > 0`, 5000);
-        assert.equal(await evaluate(line), range(await evaluate(rows), OPEN + 1));
+        // Rows are added by themselves until the last is out of sight: the line and the rows are read together.
+        const says1to = (/** @type {number | string} */ to) => range(to, OPEN + 1).replace(String(to), `\${${rows}}`);
+        await until(`${rows} > 0 && ${line} === \`${says1to('ROWS')}\``, 5000);
+        const first50 = await evaluate(rows);
+        assert.ok(first50 < OPEN, `${first50} of ${OPEN + 1} rows`);
         await evaluate(`[...document.querySelectorAll('.wg-tree-row')].at(-1).scrollIntoView()`);
-        await until(`${line} !== ${JSON.stringify(range(await evaluate(rows), OPEN + 1))}`, 5000);
+        await until(`${rows} > ${first50} && ${line} === \`${says1to('ROWS')}\``, 5000);
 
         // The Backlog: 50 records, then more near the last; its done ones are a group.
-        const table = `document.querySelectorAll('[data-testid="bl-table"] tbody tr')`;
+        const table = `document.querySelectorAll('[data-testid="bl-table"] tbody tr:not(.bx-data-table-panel-row)')`;
         await press('wg-view-backlog');
-        await says(range(50, 100, 20, w.records));
-        assert.equal(await evaluate(`${table}.length`), 50);
-        await evaluate(`${table}[49].scrollIntoView()`);
-        await says(range(100, 100, 20, w.records));
-        assert.equal(await evaluate(`${table}.length`), 100);
+        const drawnRecords = `${table}.length`;
+        const lineAndRows = `${line} === \`${range('ROWS', OPEN, 20, w.records).replace('ROWS', `\${${drawnRecords}}`)}\``;
+        await until(`${drawnRecords} >= 50 && ${lineAndRows}`, 10000);
+        await new Promise((done) => setTimeout(done, 500));
+        const firstRecords = await evaluate(drawnRecords);
+        assert.ok(firstRecords < OPEN && firstRecords % 50 === 0, `${firstRecords} of ${OPEN} records`);
+        await evaluate(`[...${table}].at(-1).scrollIntoView()`);
+        await until(`${drawnRecords} > ${firstRecords} && ${lineAndRows}`, 5000);
         await press('wg-expand-all');
-        await until(`${line}.includes(' ${w.of} 120') && !${line}.includes('${w.folded}')`, 5000);
+        await until(`${line}.includes(' ${w.of} ${OPEN + 20}') && !${line}.includes('${w.folded}')`, 5000);
 
         // Sorted, then a phone's width and back: the new table's heading and rows agree again.
         const first = `${table}[0].textContent`;

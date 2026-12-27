@@ -20,11 +20,13 @@
   "resources": [
     "web/src/work-graph.ts",
     "web/src/work-graph-pages.ts",
+    "web/src/work-graph-place.ts",
     "web/src/more-rows.ts",
     "web/src/backlog-view.ts",
     "web/src/i18n.ts",
     "docs/STYLE-GUIDE.md",
     "test/workshop-window.browser.mjs",
+    "test/workshop-place.browser.mjs",
     "test/workshop-views.test.ts",
     "test/work-graph-pages.test.ts"
   ],
