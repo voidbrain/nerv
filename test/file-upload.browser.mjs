@@ -4,7 +4,17 @@
 // chooser, existing drags kept intact, axe and 390 px. Invented names only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { recordFileSave } from '../src/file-ledger.ts';
@@ -25,6 +35,11 @@ const WORDS = {
     uploadedTwo: 'Uploaded 2 files into docs.',
     folderRefused: 'Only files can be uploaded here, not folders.',
     replaceNote: 'note.txt already exists here. Replace it?',
+    replaceRun: 'go.sh already exists here and can be run. Replace it? The new file can be run too.',
+    keptRun: 'Kept go.sh as it was.',
+    tools:
+      'Uploaded note.txt into .husky. Tools run what is in this file by themselves: a change counts at once, with no further question.',
+    turned: 'aexe.txt is not a plain file name, so it was not uploaded.',
     keptNote: 'Kept note.txt as it was.',
     uploadDocs: 'Upload files · docs',
     uploadedPicked: 'Uploaded picked.txt into docs.',
@@ -37,6 +52,11 @@ const WORDS = {
     uploadedTwo: 'Caricati 2 file in docs.',
     folderRefused: 'Qui si possono caricare solo file, non cartelle.',
     replaceNote: 'note.txt esiste già qui. Sostituirlo?',
+    replaceRun: 'go.sh esiste già qui ed è un file che si può eseguire. Sostituirlo? Anche il nuovo si potrà eseguire.',
+    keptRun: 'go.sh lasciato com’è.',
+    tools:
+      'Caricato note.txt in .husky. Gli strumenti eseguono da soli quello che c’è in questo file: una modifica vale subito, senza altre domande.',
+    turned: 'Il nome aexe.txt non è un nome semplice, quindi non è stato caricato.',
     keptNote: 'note.txt lasciato com’è.',
     uploadDocs: 'Carica file · docs',
     uploadedPicked: 'Caricato picked.txt in docs.',
@@ -62,10 +82,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     };
     put('code/relay/README.md', '# Relay\n');
     put('code/relay.worktrees/due-days/docs/intro.md', 'intro\n');
+    chmodSync(put('code/relay.worktrees/due-days/docs/go.sh', 'echo\n'), 0o755);
+    put('code/relay.worktrees/due-days/.husky/pre-push', 'true\n');
     const deskFile = put('Desktop/plan.stl', 'solid invented\n');
     const noteV1 = makeSource('note.txt', 'first version\n');
     const oneFile = makeSource('one.txt', 'one\n');
     const twoFile = makeSource('two.txt', 'two\n');
+    const goFile = makeSource('go.sh', 'echo new\n');
+    const turnedFile = makeSource('a\u202eexe.txt', 'x\n');
     const pickedFile = makeSource('picked.txt', 'from chooser\n');
 
     const relay = join(home, 'code/relay');
@@ -238,6 +262,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('[data-testid="fw-replace-yes"] button').click()`);
         await until(`${noteText} === ${JSON.stringify(words.uploadedNote)}`, 10000);
         assert.equal(readFileSync(join(docsDir, 'note.txt'), 'utf8'), 'second version\n');
+
+        // A file that runs is said so before it is replaced; where tools run what they find, so is that.
+        await dropOnRow('docs', [goFile]);
+        await until(`${replaceAsk} === ${JSON.stringify(words.replaceRun)}`, 10000);
+        await evaluate(`document.querySelector('[data-testid="fw-replace-no"] button').click()`);
+        await until(`${noteText} === ${JSON.stringify(words.keptRun)}`, 10000);
+        assert.equal(readFileSync(join(docsDir, 'go.sh'), 'utf8'), 'echo\n');
+        await dropOnRow('.husky', [noteV1]);
+        await until(`${noteText} === ${JSON.stringify(words.tools)}`, 10000);
+        // A name that turns the reading direction is refused, and not shown turned.
+        await dropOnRow('docs', [turnedFile]);
+        await until(`${noteText} === ${JSON.stringify(words.turned)}`, 10000);
 
         // Upload without dragging: button in folder controls disabled on read-only, works via file chooser on docs.
         await evaluate(`${named('relay')}.focus()`);

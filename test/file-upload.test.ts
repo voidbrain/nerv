@@ -369,6 +369,57 @@ test(
   },
 );
 
+test('asking before a replace says whether the old file runs', { skip: process.platform === 'win32' }, async (t) => {
+  const m = mac(t);
+  for (const [mode, runs] of [
+    [0o644, undefined],
+    [0o755, true],
+    [0o744, true],
+  ] as const) {
+    chmodSync(m.put('docs/go.sh', 'echo\n'), mode);
+    await assert.rejects(m.upload({ name: 'go.sh', bytes: 'new\n' }), (e: unknown) => {
+      assert.ok(e instanceof UploadRefused && e.code === 'exists');
+      assert.equal(e.about?.runs, runs, mode.toString(8));
+      return true;
+    });
+  }
+});
+
+test('an upload where tools run what they find says so, new or in place of another', async (t) => {
+  const m = mac(t);
+  for (const [path, name, tools] of [
+    ['.claude', 'settings.json', true],
+    ['.husky', 'pre-commit', true],
+    ['.github/workflows', 'ci.yml', true],
+    ['.github', 'labels.yml', undefined],
+    ['docs', 'claude.md', undefined],
+  ] as const) {
+    mkdirSync(join(m.fix, path), { recursive: true });
+    assert.equal((await m.upload({ path, name, bytes: 'one\n' })).tools, tools, path);
+    await assert.rejects(
+      m.upload({ path, name, bytes: 'two\n' }),
+      (e: unknown) => e instanceof UploadRefused && e.code === 'exists' && e.about?.tools === tools,
+      path,
+    );
+  }
+  const at = { place: 'home', path: 'code/relay.worktrees/fix/.claude', name: 'more.json', bytes: '{}\n' };
+  // The same folder asked for from the personal folder: closed there, or said just the same.
+  const said = await m.upload(at).catch((e: unknown) => (assert.ok(e instanceof FilesRefused), undefined));
+  assert.ok(!said || said.tools === true);
+});
+
+test('a name that turns the reading direction is refused', async (t) => {
+  const m = mac(t);
+  for (const c of '\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
+    await assert.rejects(
+      m.upload({ name: `photo${c}gpj.sh`, bytes: 'x' }),
+      uploadRefused('bad-name'),
+      c.codePointAt(0)!.toString(16),
+    );
+  assert.deepEqual(readdirSync(join(m.fix, 'docs')), ['README.md']);
+  await m.upload({ name: 'שלום.txt', bytes: 'x' });
+});
+
 test('a folder swapped for a link around the temporary file takes nothing', async (t) => {
   for (const mode of ['swap-before', 'swap-after']) {
     const m = mac(t);
@@ -501,6 +552,10 @@ test('over HTTP: auth, phone, size limit refused before reading it all, and ledg
   assert.equal(conflict.status, 409);
   assert.equal(conflict.body.code, 'exists');
   assert.equal(conflict.body.version, sha256('private-upload-body'));
+  assert.equal('runs' in conflict.body, false);
+  chmodSync(m.put('docs/go.sh', 'echo\n'), 0o755);
+  const go = { place: FIX, path: 'docs', name: 'go.sh', data: Buffer.from('new').toString('base64') };
+  if (process.platform !== 'win32') assert.equal((await call('files/upload', session, go)).body.runs, true);
 
   const replaced = await call('files/upload', session, {
     place: FIX,
