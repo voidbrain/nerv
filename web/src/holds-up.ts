@@ -62,6 +62,7 @@ import { Language } from './language.ts';
       margin: 0;
     }
     .hu-says {
+      color: var(--text);
       font-size: 14px;
     }
     ul {
@@ -71,6 +72,12 @@ import { Language } from './language.ts';
     }
     .hu-muted {
       color: var(--muted);
+    }
+    /* The Bricks toggle's own transition: its rule for reduced motion is in a sheet NERV does not load. */
+    @media (prefers-reduced-motion: reduce) {
+      :host {
+        --bx-duration-fast: 0s;
+      }
     }
   `,
 })
