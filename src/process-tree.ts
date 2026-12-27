@@ -47,10 +47,35 @@ export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<Proce
 
 /** The processes that take in one whose parent has ended: 1, or on Linux an ancestor of NERV that asked for it. */
 function adopters(table: readonly ProcessEntry[]): Set<number> {
+  if (process.platform === 'darwin') return new Set([1]);
   const parentOf = new Map(table.map((e) => [e.pid, e.ppid]));
   const found = new Set([1]);
   for (let pid = parentOf.get(process.pid); pid && !found.has(pid); pid = parentOf.get(pid)) found.add(pid);
   return found;
+}
+
+/** What a program prints, or '' when it cannot be asked. */
+const printed = (file: string, args: string[]) =>
+  new Promise<string>((resolve) => {
+    execFile(file, args, { maxBuffer: 8 * 1024 * 1024, timeout: 2000, killSignal: 'SIGKILL' }, (err, out) =>
+      resolve(err ? '' : out),
+    );
+  }).catch(() => '');
+
+/**
+ * B-493-T10: those of `pids` that launchd started itself. They have parent 1 as an orphan has, and on a Mac some come
+ * every few seconds (Spotlight). It lists its services; an app's extension or XPC service is told by its file.
+ */
+async function startedByLaunchd(pids: readonly number[], launchctl: string, psPath: string): Promise<Set<number>> {
+  const [services, files] = await Promise.all([
+    printed(launchctl, ['list']),
+    printed(psPath, ['-o', 'pid=,comm=', '-p', pids.join(',')]),
+  ]);
+  const found = [
+    ...services.matchAll(/^(\d+)\t/gm),
+    ...files.matchAll(/^ *(\d+) .*\.(?:appex|xpc)\/Contents\/MacOS\//gm),
+  ];
+  return new Set(found.map((m) => Number(m[1])));
 }
 
 /** What a stop left: `known` false when the process table could not tell. */
@@ -80,6 +105,8 @@ interface TrackerOptions {
   readonly onChange?: (processes: KnownProcess[], self: KnownProcess) => void;
   /** Processes of the job known from before, each just found in the table with this start time. */
   readonly known?: Iterable<KnownProcess>;
+  /** macOS: tells what launchd started itself. */
+  readonly launchctl?: string | undefined;
 }
 
 /**
@@ -105,6 +132,7 @@ export class DescendantTracker {
   private readonly group: { readonly endedAt: number | undefined } | undefined;
   private readonly onChange: TrackerOptions['onChange'];
   private readonly psTimeoutMs: number | undefined;
+  private readonly launchctl: string | undefined;
   private waiting = 0;
   private noted = '';
   /** When the table was last read, and which of the known were then in a process group of their own. */
@@ -126,7 +154,7 @@ export class DescendantTracker {
     rootPid: number,
     psPath: string,
     runs: () => boolean,
-    { intervalMs = 100, group, onChange, known, psTimeoutMs }: TrackerOptions = {},
+    { intervalMs = 100, group, onChange, known, psTimeoutMs, launchctl }: TrackerOptions = {},
   ) {
     this.rootPid = rootPid;
     this.psPath = psPath;
@@ -134,6 +162,7 @@ export class DescendantTracker {
     this.group = group;
     this.onChange = onChange;
     this.psTimeoutMs = psTimeoutMs;
+    this.launchctl = launchctl;
     if (known) this.known = new Map(known);
     // One at a time: slow readings would queue up, and the one that counts would wait behind them.
     this.timer = setInterval(() => this.waiting === 0 && void this.sample(), intervalMs);
@@ -209,8 +238,15 @@ export class DescendantTracker {
     let left = await this.running();
     for (const until = Date.now() + 1000; left?.length && Date.now() < until; left = await this.running())
       await new Promise((done) => setTimeout(done, 100));
-    const table = this.late?.length ? await this.read() : [];
-    const maybe = table && this.late ? this.late.filter((e) => isRunning(table, e)).map(([pid]) => pid) : [];
+    let late = this.late ?? [];
+    if (late.length && this.launchctl) {
+      const pids = late.map(([pid]) => pid);
+      const services = await startedByLaunchd(pids, this.launchctl, this.psPath);
+      late = late.filter(([pid]) => !services.has(pid));
+    }
+    // Read after launchd was asked: what still runs then had its number all the time.
+    const table = late.length ? await this.read() : [];
+    const maybe = table ? late.filter((e) => isRunning(table, e)).map(([pid]) => pid) : [];
     return { left: left ?? [], maybe, known: this.tracked && this.before !== undefined };
   }
   private note(self: number | undefined): void {
@@ -287,7 +323,7 @@ export class DescendantTracker {
  *
  * B-614-T03: the agent can start a process between that note and the signal. So its group is read again once it has
  * ended. One it started then in a group of its own has nothing that leads back to the agent: it is told by the moment it
- * came, given as `maybe` and never signalled (B-493-T10). `known`: what another tracker of the job has seen, because it
+ * came, given as `maybe` and never signalled (B-493-T10), without what launchd says it started itself. `known`: what another tracker of the job has seen, because it
  * cannot be found by its parent any more.
  */
 export async function endAgent(
@@ -296,6 +332,7 @@ export async function endAgent(
   psPath = '/bin/ps',
   endedAt: () => number | undefined = () => undefined,
   known?: TrackerOptions['known'],
+  launchctl = process.platform === 'darwin' ? '/bin/launchctl' : undefined,
 ): Promise<LeftByStop> {
   const pid = child.pid;
   if (pid === undefined) return { left: [], maybe: [], known: true };
@@ -305,7 +342,7 @@ export async function endAgent(
       return endedAt();
     },
   };
-  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group, known });
+  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group, known, launchctl });
   tracker.hurry();
   /** All it left, read now that it has ended; null: no table read. */
   const left = async () => ((await tracker.sample()) === null ? null : tracker.lastSeen());

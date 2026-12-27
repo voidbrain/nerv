@@ -540,8 +540,14 @@ function leftByStop({ left, maybe, known }: LeftByStop): string | undefined {
       return false;
     }
   });
-  const pids = [...left, ...own];
-  if (pids.length) return `something it started may still run: pid ${pids.join(', ')}`;
+  const said = [
+    ...(left.length ? [`something it started may still run: pid ${left.join(', ')}`] : []),
+    // Told by the moment they came only.
+    ...(own.length
+      ? [`NERV cannot tell whether it or another program started what may still run: pid ${own.join(', ')}`]
+      : []),
+  ];
+  if (said.length) return said.join('; ');
   return known ? undefined : 'NERV could not check whether something it started still runs';
 }
 
