@@ -156,6 +156,16 @@ const WORDS = {
     chatFailed: 'failed',
     chatUnreached: 'service unreachable',
     chatDetails: 'details in Health.',
+    degradedHint: 'Review the system notices in config.json, or run "nerv doctor".',
+    notReported: 'not reported',
+    secDetails: {
+      instrumentality: 'Last Instrumentality run',
+      promptSizes: 'Prompt sizes (last day)',
+      usageSources: 'Silent usage sources',
+      desktopControl: 'Desktop control',
+      mcp: 'MCP servers',
+      coordinator: 'Coordinator epoch and fence',
+    },
   },
   it: {
     scheduler: 'Scheduler (nervous)',
@@ -261,6 +271,16 @@ const WORDS = {
     chatFailed: 'fallito',
     chatUnreached: 'servizio irraggiungibile',
     chatDetails: 'dettagli in Salute.',
+    degradedHint: 'Controlla gli avvisi di sistema in config.json, oppure esegui "nerv doctor".',
+    notReported: 'non riportato',
+    secDetails: {
+      instrumentality: "Ultima esecuzione dell'Instrumentality",
+      promptSizes: 'Dimensioni dei prompt (ultimo giorno)',
+      usageSources: "Fonti d'uso silenziose",
+      desktopControl: 'Controllo del desktop',
+      mcp: 'Server MCP',
+      coordinator: 'Epoca e fence del Coordinator',
+    },
   },
 } satisfies Record<DateLanguage, Record<string, string | string[] | Record<string, string>>>;
 
@@ -457,12 +477,45 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
 }
 
 /** B-101: the DEGRADED banner: every reason, and whether requests that need a model fail now. */
-export function degradedBanner(doctor: unknown, language: DateLanguage): { title: string; reasons: string[] } | null {
+export function degradedBanner(
+  doctor: unknown,
+  language: DateLanguage,
+): { title: string; reasons: string[]; hint: string } | null {
   const reasons = list(obj(doctor)['degraded']).map(str);
   if (!reasons.length) return null;
   const w = WORDS[language];
   const modelDown = reasons.some((r) => / route down since |brain process not answering/.test(r));
-  return { title: w.degraded + (modelDown ? ` · ${w.dummyPlug}` : ''), reasons };
+  return { title: w.degraded + (modelDown ? ` · ${w.dummyPlug}` : ''), reasons, hint: w.degradedHint };
+}
+
+const SECRET_NAME = /token|secret|password|bearer|auth|privatekey/i;
+
+/** F-130-T47: a copy with every string, list or object whose name holds a secret word blanked, at any depth. Numbers and flags stay: they are counts, not secrets. */
+export function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      SECRET_NAME.test(k) && v != null && typeof v !== 'number' && typeof v !== 'boolean'
+        ? '[redacted]'
+        : redactSecrets(v),
+    ]),
+  );
+}
+
+/** F-130-T47: what GET /api/doctor says that the other Health parts do not show, for the folded "All the details". */
+export function detailSections(doctor: unknown, language: DateLanguage): { id: string; title: string; text: string }[] {
+  const w = WORDS[language],
+    d = obj(doctor);
+  return (Object.keys(w.secDetails) as (keyof typeof w.secDetails)[]).map((id) => {
+    const v = d[id];
+    return {
+      id,
+      title: w.secDetails[id],
+      text: v == null ? w.notReported : JSON.stringify(redactSecrets(v), null, 2),
+    };
+  });
 }
 
 /** F-152: the diagnostics: the service sample and one card per peer link, from GET /api/health/metrics. */
