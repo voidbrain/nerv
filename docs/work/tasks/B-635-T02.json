@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-635-T02",
+  "parent": "B-635",
+  "title": "Home: the field to write to Misato is inside the window, with a line above the page too",
+  "goal": "Home: the field to write to Misato is inside the window, with a line above the page too",
+  "status": "planned",
+  "acceptance": [
+    "At 1440 x 1000 px and at 390 px, with and without a line above the page, the write field is inside the window; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/B-588-T01-home-light.png"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

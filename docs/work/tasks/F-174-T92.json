@@ -4,14 +4,15 @@
   "parent": "F-174",
   "title": "Coding windows open where the owner works, and the folder list is short and searchable",
   "goal": "A new Git, Files, Database or Compare window starts in the folder of the last active window, and the folder lists put what is in use first and are searched by typing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-27, on three windows that each showed another worktree: \"nice panels are not forced to point same project. but is it useful?\" The freedom stays; only the start changes, no window is linked to another",
     "A new Git, Files, Database or Compare window opens on the folder of the last active window, a terminal's included; with none, on the last folder used. A saved window keeps its own, and an open one does not change when another gets the focus",
     "The folder lists put first the folders open in other windows, then those of working jobs, then the recently used ones, then the rest; merged, clean worktrees come last; main checkouts are named as such; typing searches the list",
     "A Database window whose folder has no database offers the databases of the other open folders and Open a database",
     "Failing tests first; English and Italian, by keyboard, at 390 px",
-    "2026-12-27, implemented: the order and the start in src/folder-order.ts, the finished worktrees in src/finished-folders.ts (read by git beside the page, at most once an hour; a squashed merge is not seen), the pickers in web/src/folder-options.ts. A folder just picked in the list above the windows counts as the last one used. Tests: test/folder-order.test.ts, test/finished-folders.test.ts, test/window-start.browser.mjs in English and Italian. Pictures: docs/design/F-174-T92"
+    "2026-12-27, implemented: the order and the start in src/folder-order.ts, the finished worktrees in src/finished-folders.ts (read by git beside the page, at most once an hour; a squashed merge is not seen), the pickers in web/src/folder-options.ts. A folder just picked in the list above the windows counts as the last one used. Tests: test/folder-order.test.ts, test/finished-folders.test.ts, test/window-start.browser.mjs in English and Italian. Pictures: docs/design/F-174-T92",
+    "2026-12-28, closed by an agent that did not build it (F-247-T03), on main 2a27c439a: windows start where the owner works, the folder list is grouped and searched by typing, and a folder without a database offers the others, as in docs/design/F-174-T92, at 1440 and 390 px, English and Italian. The group of working jobs was seen only in its unit test. Pictures: docs/evaluations/2026-12-28-look-checks/README.md"
   ],
   "dependsOn": [
     "F-174-T86"
@@ -32,8 +33,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
     "agentHours": 0
   },
   "category": "code",
