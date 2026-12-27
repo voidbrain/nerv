@@ -8,7 +8,8 @@
   "acceptance": [
     "When the update job alone is ended with SIGKILL, its build and the build's own children end, or the next update ends them before it makes its folder; a real-process test fails before the fix",
     "No process that NERV did not start is ended: the process number and its start time are both checked, as for the app's lock",
-    "2026-12-27, built by Antigravity, reviewed and tested by Claude: the update's record keeps the build's process number and start time while it runs; the next update ends that process group only when both still match. test/apps-update.test.ts, real processes: the job killed with SIGKILL, its build and the build's child end before the next update makes its folder (fails without the fix); a reused number, or a start time that cannot be read, ends nothing. Left: children of a build whose own first process has already ended by itself are not found, because its start time can no longer be read."
+    "2026-12-27, built by Antigravity, reviewed and tested by Claude: the update's record keeps the build's process number and start time while it runs; the next update ends that process group only when both still match. test/apps-update.test.ts, real processes: the job killed with SIGKILL, its build and the build's child end before the next update makes its folder (fails without the fix); a reused number, or a start time that cannot be read, ends nothing. Left: children of a build whose own first process has already ended by itself are not found, because its start time can no longer be read.",
+    "2026-12-27, read on main d3a794dfc (CI green, run 52126037399) by a reader who did not build it, kept implemented: test/apps-update.test.ts (33 pass) kills the update job with SIGKILL in real processes, and the next update ends its build and the build's child; a reused number or an unreadable start time ends nothing. Left: when the build's own first process has already ended, its children are not found and go on (`#endLeftBuild` compares that process's start time)."
   ],
   "dependsOn": [
     "F-265-T07"
@@ -32,7 +33,7 @@
     "size": "small",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed: one more field in the update's record, a check before the build folder is made, one real-process test. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-27",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1

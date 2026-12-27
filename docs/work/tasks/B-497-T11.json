@@ -4,12 +4,13 @@
   "parent": "B-497",
   "title": "Failing test first: a model that asks for the same slice twice never ends a print request with \"Fatto\"; NERV asks whether to print",
   "goal": "After a finished slice the owner always learns that the plate is ready and what to answer",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner's sortie b2415d9c, 2026-12-27: the plate was sliced, the model proposed fleet.print again, and the guard against repeats closed the request with \"Fatto: fleet.print.\", with no card and no question.",
     "A failing test first, with stand-ins (test/print-question.test.ts).",
     "A repeated action after a finished slice that never started gets NERV's fixed question of B-497-T09; the plate is not sliced again.",
-    "A print that already went out is not asked about again."
+    "A print that already went out is not asked about again.",
+    "2026-12-27, closed by a reader who did not build it, on main d3a794dfc (CI green, run 52126037399): a finished slice whose print never started gets the fixed question of B-497-T09 (`askStart('no-answer')`, src/runtime-planning.ts), with no second slice, and a print that went out is not asked about again (test/print-question.test.ts, 19 pass, stand-ins). Not observed on the live service. Limit: a model that writes such an ending in its own words is not caught."
   ],
   "dependsOn": [
     "B-497-T09"
@@ -33,7 +34,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Done 2026-12-27; not a measurement.",
+    "basis": "Done 2026-12-27; not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
