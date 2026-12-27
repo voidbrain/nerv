@@ -1,12 +1,12 @@
 import type { NoticeLevel } from './notice-levels.ts';
 import { createHash } from 'node:crypto';
-import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   computeHeadlessResumeFingerprint,
   createHeadlessResumeDeps,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
+  checkSession,
   inJobWorktree,
   JOB_WORKTREE_REFUSED,
   saysOnlyLimit,
@@ -19,6 +19,7 @@ import {
 } from './resume-intent.ts';
 import { endLeftOver, isRunning, listProcesses, SLOW_PS_MS } from './process-tree.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { SessionPauses } from './session-pauses.ts';
 
 /**
  * F-090-T04: coding sessions that stopped at their usage limit, recorded with their reset time, so `serve` resumes each
@@ -131,7 +132,6 @@ export const promptHash = (prompt: string): string => createHash('sha256').updat
 
 const runIds = (kept: string | null): string[] => (kept ? (JSON.parse(kept) as string[]) : []);
 
-const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_MS = 7 * DEFAULT_WINDOW_MS;
 /** How long what a killed NERV left running has to end by itself. */
@@ -144,21 +144,19 @@ export const NEEDS_ATTENTION = 'Needs attention';
 export class SessionLimitResumes {
   private readonly db: DatabaseSync;
   private readonly intents: ResumeIntentStore;
+  /** F-272-T04: the pauses of sessions that wake themselves; NERV resumes none of them. */
+  readonly pauses: SessionPauses;
   constructor(db: DatabaseSync, intents: ResumeIntentStore) {
     this.db = db;
     this.intents = intents;
+    this.pauses = new SessionPauses(db);
   }
 
   /** Records a session stopped at its limit. Recording it again while its resume is still waiting returns the same one. */
   record(input: SessionLimitInput, now = Date.now()): SessionLimitRecord {
     const agent = input.agent ?? 'claude';
     if (agent !== 'claude') throw new Error(`Unsupported coding agent "${agent}"; only claude resumes headless.`);
-    if (typeof input.sessionId !== 'string' || !SAFE_SESSION_ID.test(input.sessionId))
-      throw new Error('Invalid session ID.');
-    if (typeof input.repoPath !== 'string' || !isAbsolute(input.repoPath))
-      throw new Error('The repository path must be absolute.');
-    if (typeof input.branch !== 'string' || !input.branch.trim() || input.branch.length > 255)
-      throw new Error('A branch name is required.');
+    checkSession(input);
     if (!input.job && inJobWorktree(input.repoPath)) throw new Error(`Not recorded: ${JOB_WORKTREE_REFUSED}.`);
     if (!Number.isFinite(input.resetAt)) throw new Error('The reset time must be a valid time.');
     const windowMs = input.windowMs ?? DEFAULT_WINDOW_MS;
@@ -459,6 +457,8 @@ export async function runSessionLimitTick(
   options: SessionLimitTickOptions,
 ): Promise<ResumeEngineTickResult> {
   const now = options.now ?? Date.now();
+  // F-272-T04: NERV starts nothing for a paused session; it looks, and tells the owner once when nobody took the pause.
+  resumes.pauses.look(now, (message) => options.notify(message, 'important'));
   const targets = resumes.targets();
   await endLeftRuns(intents, options, now, targets);
   const timeoutMs = options.timeoutMs ?? 300_000;

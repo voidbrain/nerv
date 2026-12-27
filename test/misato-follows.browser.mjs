@@ -3,7 +3,7 @@
 // with Misato on the Workshop, the Dashboard and the Coding page. The floating chat stays open with its messages from
 // page to page, each page and what is selected there go as the About line, the Dashboard's Comms panel is the same
 // conversation, and Misato's next turn (the real Runtime, its model scripted) carries the earlier messages. A reload
-// shows what she still remembers; New conversation starts fresh. Italian and English, axe, 1440 and 390 px. In Chrome
+// shows what was said before (F-250-T03); New conversation starts fresh. Italian and English, axe, 1440 and 390 px. In Chrome
 // (run `npm run build` first). Neutral invented data. NERV_SHOTS=<dir> also writes screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -310,7 +310,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
         }
 
-        // A reload: what Misato still remembers is shown, in the words it was asked. A failed read says so, with a retry.
+        // A reload: what was said is shown, in the words it was asked. A failed read says so, with a retry.
         const read = runtime.chatHistory.bind(runtime);
         runtime.chatHistory = async () => {
           throw new Error('Not now.');
@@ -380,7 +380,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${said}.some((l) => l.includes('Answer 5.'))`, 20000);
         await new Promise((done) => setTimeout(done, 500));
         assert.deepEqual(
-          (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
+          (await evaluate(said)).slice(-4).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
           [w.asks[0].split(' ').slice(-2).join(' '), 'Answer 4.', `${w.you} late?`, 'Answer 5.'],
         );
         // B-563: what is sent while the read of the earlier messages waits is shown once, in its order: answered before
@@ -419,12 +419,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         while (m.turns.length < 8) await new Promise((done) => setTimeout(done, 50));
         release();
         await until(`${said}.some((l) => l.includes('Answer 7.'))`, 10000);
-        // She sees the last three exchanges: the sixth, the seventh and this one.
-        assert.deepEqual((await lastWords()).slice(0, 5), [...once, 'one more'], 'while it waits');
+        assert.deepEqual((await lastWords()).slice(-5), [...once, 'one more'], 'while it waits');
         assert.equal((await lastWords()).filter((/** @type {string} */ l) => l === 'one more').length, 3);
         answer();
         await until(`${said}.some((l) => l.includes('Answer 8.'))`, 30000);
-        assert.deepEqual(await lastWords(), [...once, 'one more', 'Answer 8.'], 'and once answered');
+        assert.deepEqual((await lastWords()).slice(-6), [...once, 'one more', 'Answer 8.'], 'and once answered');
         runtime.chatHistory = read;
         assert.deepEqual(errors, [], 'no page errors');
       });

@@ -7,11 +7,23 @@
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './sqlite-transaction.ts';
 import { isConversation } from './terminal-conversation.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
 
-export const TERMINAL_LAYOUT_SCHEMA = `
+/** F-174-T73: `unguarded` came later; a terminal from before it has the guard. */
+export function terminalLayoutSchema(db: DatabaseSync): void {
+  db.exec(TERMINAL_LAYOUT_SCHEMA);
+  // As B-444-T12: the look and the ALTER are one write transaction (a second process cannot add the column between them).
+  transaction(db, () => {
+    const columns = (db.prepare('PRAGMA table_info(terminal_open)').all() as { name: string }[]).map((c) => c.name);
+    if (!columns.includes('unguarded'))
+      db.exec('ALTER TABLE terminal_open ADD COLUMN unguarded INTEGER NOT NULL DEFAULT 0');
+  });
+}
+
+const TERMINAL_LAYOUT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS terminal_layouts (
   device TEXT PRIMARY KEY,
   windows TEXT NOT NULL,
@@ -128,6 +140,8 @@ export interface OpenTerminalRecord {
   mains: Record<string, string>;
   /** What the owner calls it: the agent and the folder. */
   label: string;
+  /** F-174-T73: opened without the guard. Kept here and not in the host's note, which is the host's word. */
+  unguarded?: true;
   /** Its end is in the ledger; the host still has to hear that, or a second end would be written for it. */
   ended?: true;
 }
@@ -199,7 +213,8 @@ export function listOpenTerminals(db: DatabaseSync): OpenTerminalRecord[] {
   return (
     db
       .prepare(
-        'SELECT id, sortie_id, folder, device, started, mains, label, ended FROM terminal_open ORDER BY started, id',
+        `SELECT id, sortie_id, folder, device, started, mains, label, ended, unguarded
+         FROM terminal_open ORDER BY started, id`,
       )
       .all() as {
       id: string;
@@ -210,6 +225,7 @@ export function listOpenTerminals(db: DatabaseSync): OpenTerminalRecord[] {
       mains: string;
       label: string;
       ended: number;
+      unguarded: number;
     }[]
   ).map((row) => ({
     id: row.id,
@@ -219,6 +235,7 @@ export function listOpenTerminals(db: DatabaseSync): OpenTerminalRecord[] {
     started: row.started,
     mains: JSON.parse(row.mains) as Record<string, string>,
     label: row.label,
+    ...(row.unguarded && { unguarded: true as const }),
     ...(row.ended && { ended: true as const }),
   }));
 }
@@ -226,9 +243,18 @@ export function listOpenTerminals(db: DatabaseSync): OpenTerminalRecord[] {
 export function saveOpenTerminal(db: DatabaseSync, entry: OpenTerminalRecord): void {
   if (!UUID.test(entry.id)) throw new Error('Invalid terminal id.');
   db.prepare(
-    `INSERT OR REPLACE INTO terminal_open (id, sortie_id, folder, device, started, mains, label)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(entry.id, entry.sortieId, entry.folder, entry.device, entry.started, JSON.stringify(entry.mains), entry.label);
+    `INSERT OR REPLACE INTO terminal_open (id, sortie_id, folder, device, started, mains, label, unguarded)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    entry.id,
+    entry.sortieId,
+    entry.folder,
+    entry.device,
+    entry.started,
+    JSON.stringify(entry.mains),
+    entry.label,
+    entry.unguarded ? 1 : 0,
+  );
 }
 
 /** Called in the same transaction as the ledger's end, so an exit handed over twice is written once. */

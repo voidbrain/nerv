@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { BxBadge, BxButton } from '@voidbrain/bricks/components';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
@@ -7,6 +7,7 @@ import { CODE_THEME } from './code-theme.ts';
 import { filesProblem, hostOf, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { notReached, RequestError, Session } from './session.ts';
+import { UnsavedText } from './unsaved-text.ts';
 
 type WordKey = 'jcHiddenHere' | Extract<keyof ReturnType<Language['t']>, `fe${string}`>;
 /** Why a file is not edited here, or was not saved, by the base's word for it. */
@@ -137,6 +138,8 @@ export class FileWindow {
   readonly window = input('');
   /** F-174-T86: this file, to be opened in the Database window. */
   readonly database = output<FileAt>();
+  /** It asks about unsaved text, so its window comes to the front. */
+  readonly asks = output();
   private readonly read = signal<FileRead | null>(null);
   private readonly problem = signal<unknown>(null);
   private readonly notSaved = signal<unknown>(null);
@@ -179,6 +182,7 @@ export class FileWindow {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(inject(UnsavedText).add(this));
     effect((clean) => {
       this.place();
       this.path();
@@ -243,8 +247,9 @@ export class FileWindow {
 
   /** Does `then` at once, or once the owner lets the unsaved changes go. */
   leave(then: () => void): void {
-    if (this.unsaved()) this.leaving.set(then);
-    else then();
+    if (!this.unsaved()) return then();
+    this.leaving.set(then);
+    this.asks.emit();
   }
   protected drop(): void {
     const then = this.leaving();

@@ -12,6 +12,7 @@ const GLYPHS = {
   N: '110101101101101',
   P: '110101110100100',
   R: '110101110101101',
+  Y: '101101010010010',
   '0': '111101101101111',
   '1': '010110010010111',
   '2': '111001111100111',
@@ -25,6 +26,8 @@ const MARKS = {
   gendo: { glyph: 'G', colour: '#ff6600' },
   misato: { glyph: 'M', colour: '#e0457b' },
   magi: { glyph: 'M', colour: '#ff6600' },
+  maya: { glyph: 'Y', colour: '#4ec9f2' },
+  you: { glyph: 'Y', colour: '#ffffff' },
   penpen: { glyph: 'P', colour: '#9ad0ff' },
   ritsuko: { glyph: 'R', colour: '#f2c14e' },
   'eva-00': { glyph: '0', colour: 'var(--eva00)' },
@@ -33,6 +36,11 @@ const MARKS = {
   'eva-03': { glyph: '3', colour: 'var(--eva03)' },
 } as const;
 export type MarkKey = keyof typeof MARKS;
+
+/** B-405-T03: the mark of who speaks in the trace; Maya's for anyone without one, as on the old page. */
+export function markOf(who: string): MarkKey {
+  return Object.hasOwn(MARKS, who) ? (who as MarkKey) : 'maya';
+}
 
 export interface PixelMark {
   width: number;

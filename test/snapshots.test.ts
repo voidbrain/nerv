@@ -114,6 +114,52 @@ test('the schedule takes the snapshot once and logs a failure by reason only, wi
   }
 });
 
+test('F-137-T03: the night’s snapshot comes first, then the prune; without the snapshot nothing is pruned', async () => {
+  const f = fixture();
+  const night = async (day: string, database: () => string) => {
+    const lines: string[] = [];
+    let calls = 0;
+    const stop = startSnapshots(
+      f.home,
+      database,
+      () => 'UTC',
+      (l) => lines.push(l),
+      5,
+      undefined,
+      undefined,
+      () => new Date(`${day}T12:00:00Z`),
+      undefined,
+      undefined,
+      async (date) => {
+        assert.equal(date, day);
+        assert.equal(snapshotDates(snapshotDir(f.home))[0], day, 'the snapshot is there already');
+        calls++;
+        f.db.exec("DELETE FROM reminders WHERE title='Water the plants'");
+        throw new Error('prune broke after deleting');
+      },
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    await stop();
+    return { calls, log: lines.join('\n') };
+  };
+  try {
+    const none = await night('2030-01-14', () => join(f.home, 'missing.sqlite'));
+    assert.equal(none.calls, 0);
+    assert.match(none.log, /snapshot for 2030-01-14 failed/);
+    const done = await night('2030-01-15', () => f.database);
+    assert.equal(done.calls, 1);
+    assert.match(done.log, /Nightly prune for 2030-01-15 stopped \(unexpected error\)/);
+    const copy = new DatabaseSync(join(snapshotDir(f.home), 'nerv-2030-01-15.sqlite'), { readOnly: true });
+    try {
+      assert.ok(copy.prepare("SELECT 1 FROM reminders WHERE title='Water the plants'").get(), 'in the snapshot');
+    } finally {
+      copy.close();
+    }
+  } finally {
+    f.done();
+  }
+});
+
 test('B-067-T01: stop waits for an in-flight snapshot tick and skips new work after stop', async () => {
   const f = fixture();
   try {

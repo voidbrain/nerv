@@ -1,5 +1,5 @@
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
-import { underTestRunner } from './slicer.ts';
+import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
 import { parseCodingJobRequest } from './coding-job-start.ts';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
-import { cloudAllows, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
+import { cloudAllows, cloudRefusal, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
 const accounting = new AsyncLocalStorage<{
   observation: UsageObservation | null;
   cloudSpend?: CloudSpend;
@@ -72,11 +72,9 @@ import { measureMisatoPrompt } from './prompt-samples.ts';
 import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 // Execution boundary: model routes, the Casper seat and Misato's planning step. It plans and reviews; it never executes a tool.
 // The data home arrives as argv; the cloud key is read here from its private file, never passed in env or argv.
-const home = process.argv[2];
 // F-259-T03: under the test runner only, a fake Models API's address.
-const modelsApi = underTestRunner()
-  ? process.argv.find((arg) => arg.startsWith('--models-api='))?.slice('--models-api='.length)
-  : undefined;
+// F-216-T18: under the test runner only, a fake cloud Messages API's address.
+const { home, modelsApi, cloudApi } = readBrainArgs(process.argv);
 if (home) provideModelLists(() => readModelLists(home)); // F-259-T03: which efforts a model takes
 let models: Models = {};
 let key: string | undefined;
@@ -182,6 +180,7 @@ async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
         ? { onFirstToken: () => firstTokens.record(modelName, warm, performance.now() - started) }
         : {}),
       ...(stop ? { signal: stop } : {}),
+      ...(cloudApi ? { cloudBaseUrl: cloudApi } : {}),
       timeoutMs: MODEL_TIMEOUT_MS - 5000,
       observe: (o) => {
         const active = accounting.getStore();
@@ -338,8 +337,8 @@ process.on('message', (value: unknown) => {
         if (configError) throw new RpcFault(-32010, configError);
         try {
           const ask = params as unknown as Ask;
-          if (selectRoute(ask, models, !!key) === 'cloud' && !cloudAllows(models.cloud, 'question'))
-            throw new ModelError("Cloud route refused: the owner's question may not be sent to the cloud.");
+          const why = selectRoute(ask, models, !!key) === 'cloud' && cloudRefusal(models.cloud, ask.category);
+          if (why) throw new ModelError(why);
           return await run(ask, models);
         } catch (e) {
           throw new RpcFault(-32010, e instanceof ModelError ? e.message : 'Model route failed.');
@@ -367,7 +366,7 @@ process.on('message', (value: unknown) => {
         // F-090-T08: "fai F-153-T06 con opencode" / "start F-153-T06 with codex" is read without a model and becomes the
         // coding.start_job card (or one question for what is missing); the card and the service do the rest.
         if (!skill && !proactive && !(params.history as Step[]).length) {
-          const repos = (readConfig(home).codingRepos ?? []).map((r) => r.id);
+          const repos = (readConfig(home!).codingRepos ?? []).map((r) => r.id);
           const job = repos.length ? parseCodingJobRequest(params.request as string, repos, models.local?.model) : null;
           if (job)
             return {
@@ -383,7 +382,7 @@ process.on('message', (value: unknown) => {
         });
         const catalogue = [
           ...builtinPackRegistry
-            .filterToolDocs(toolDocs, readConfig(home).packs)
+            .filterToolDocs(toolDocs, readConfig(home!).packs)
             .filter((t) => !proactive?.readOnly || t.effect === 'read'),
           ...((params.external as ToolDoc[] | undefined) ?? []),
           ...(remote.length ? [remoteToolDoc(remote)] : []),

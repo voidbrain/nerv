@@ -1,4 +1,5 @@
 import { firstOf, oneLine } from './outside-text.ts';
+import { checkSendAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -1379,9 +1380,7 @@ export class StoreSorties {
     const sortie = db.prepare('SELECT source,title,trust,status FROM sorties WHERE id=?').get(sortieId) as
       { source: string; title: string; trust: 'trusted' | 'tainted'; status: string } | undefined;
     if (!sortie) return null;
-    if (sortie.source !== OWNER_SOURCE && sortie.source !== MISATO_SOURCE)
-      throw new Error('Only your own requests can be sent again; NERV tries its own work again by itself.');
-    if (sortie.status !== 'failed') throw new Error('Only a failed sortie can be sent again.');
+    checkSendAgain(sortie, [OWNER_SOURCE, MISATO_SOURCE]);
     const last = db
       .prepare(
         `SELECT e.kind,x.id,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id

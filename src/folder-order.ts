@@ -14,6 +14,8 @@ const NONE = new Set(['files', 'database', 'git', 'nerv']);
 /** The folders of the home folder that the Files window has places for. */
 const HOME_FOLDERS = ['Desktop', 'Downloads', 'Documents'];
 const MAX_USED = 10;
+/** A folder of another computer (src/remote-files.ts): only the owner's own click asks something there. */
+const isRemote = (place: string): boolean => place.startsWith('ssh:');
 
 /** The terminals' and the Git window's name of a place; empty when it is no project's. */
 export const projectOf = (place: string): string => (place.startsWith('project:') ? place.slice(8) : '');
@@ -22,7 +24,7 @@ export const projectOf = (place: string): string => (place.startsWith('project:'
 export function placeOfWindow(w: SavedWindow): Place | null {
   if (w.host) return null;
   if (w.show === 'files' || w.show === 'file' || w.show === 'database') {
-    if (NONE.has(w.folder)) return null;
+    if (NONE.has(w.folder) || isRemote(w.folder)) return null;
     const path = w.path ?? '';
     if (w.show === 'files') return { place: w.folder, path };
     return { place: w.folder, path: w.show === 'file' ? path.slice(0, Math.max(0, path.lastIndexOf('/'))) : '' };
@@ -43,7 +45,7 @@ export function startPlace(
   there: (project: string) => boolean,
   projectsOnly = false,
 ): Place | null {
-  const fits = ({ place }: Place) => (projectOf(place) ? there(projectOf(place)) : !projectsOnly);
+  const fits = ({ place }: Place) => (projectOf(place) ? there(projectOf(place)) : !projectsOnly && !isRemote(place));
   return [...(last ? [last] : []), ...recent.map((place) => ({ place, path: '' }))].find(fits) ?? null;
 }
 

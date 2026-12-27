@@ -21,6 +21,7 @@ import {
   matchesSearch,
   mergeSorties,
   originLabel,
+  sortieCost,
   patternLabel,
   rowWhen,
   showAllLabel,
@@ -90,7 +91,7 @@ const THINKING_MS = 3_000;
                 <span class="so-sid">{{ s.id }}</span><span class="so-title"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: s.title }" /></span>
               }
               <span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
-              <span class="so-sub">@if (origin(s); as from) {{{ from }} · }{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {&ngsp;<span [class]="eva() ? 'so-pattern' : 'so-letter'" role="img" [attr.data-pattern]="p" [title]="pattern(p)" [attr.aria-label]="pattern(p)">{{ p[0]?.toUpperCase() }}</span>}</span>
+              <span class="so-sub">@if (origin(s); as from) {{{ from }} · }@if (eva() && cost(s); as usd) {{{ usd }} · }{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {&ngsp;<span [class]="eva() ? 'so-pattern' : 'so-letter'" role="img" [attr.data-pattern]="p" [title]="pattern(p)" [attr.aria-label]="pattern(p)">{{ p[0]?.toUpperCase() }}</span>}</span>
               @for (e of thinking().get(s.realId); track e.id) {
                 <span class="so-sub so-thinks">{{ e.text }} · {{ since(e.startedAt) }}</span>
               }
@@ -304,6 +305,9 @@ export class SortiesPanel {
 
   protected origin(s: SortieRow): string {
     return originLabel(s.origin, this.language(), this.eva());
+  }
+  protected cost(s: SortieRow): string {
+    return sortieCost(s.spent);
   }
   protected pattern(p: string): string {
     return patternLabel(p, this.language());

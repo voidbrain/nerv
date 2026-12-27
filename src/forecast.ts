@@ -727,13 +727,13 @@ export function macroAreaForecast(
 /** F-198-T05: the value each sortable number or day column of the Summary areas table sorts by (no end: null). */
 export const AREA_SORT_VALUES: Record<
   string,
-  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'start' | 'end'>) => number | null
+  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'start' | 'endHigh'>) => number | null
 > = {
   done: (a) => a.done + a.implemented,
   percent: (a) => a.percent,
   hours: (a) => a.hoursLeft,
   start: (a) => a.start,
-  end: (a) => a.end,
+  end: (a) => a.endHigh, // F-170-T37: the Timeline's bars and the Backlog end there too
 };
 
 /**

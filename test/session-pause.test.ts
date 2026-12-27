@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, chmodSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, chmodSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -56,7 +56,7 @@ const note = (over: Partial<HandoffNote> = {}): HandoffNote => ({
 const open = (home: string) => new Store(join(home, 'nerv.db'), readScrolls(home), { home });
 const input = (home: string, store: Store, over: Record<string, unknown> = {}) => ({
   home,
-  sessionLimits: store.sessionLimits,
+  sessionPauses: store.sessionLimits.pauses,
   limits: [limit()],
   note: note(),
   sessionId: 'sess-0001',
@@ -72,7 +72,7 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     const store = open(home);
     try {
       const out = pauseSession(input(home, store));
-      assert.equal(out.record.intent.resetAt, Date.parse(RESET));
+      assert.equal(out.pause.resetAt, Date.parse(RESET));
       assert.equal(out.wakeAt, Date.parse(RESET) + WAKE_AFTER_RESET_MS);
       assert.equal(WAKE_AFTER_RESET_MS, 180_000);
     } finally {
@@ -86,8 +86,8 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       pauseSession(input(home, store));
       const again = pauseSession(input(home, store));
-      assert.equal(again.record.existing, true);
-      assert.equal(store.sessionLimits.list().length, 1);
+      assert.equal(again.existing, true);
+      assert.equal(store.sessionLimits.pauses.list().length, 1);
     } finally {
       store.close();
     }
@@ -166,7 +166,7 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       const worktrees = [{ ...note().worktrees[0]!, stopped: false }];
       assert.throws(() => pauseSession(input(home, store, { note: note({ worktrees }) })), /agent-a.*not stopped/);
-      assert.equal(store.sessionLimits.list().length, 0);
+      assert.equal(store.sessionLimits.pauses.list().length, 0);
     } finally {
       store.close();
     }
@@ -178,6 +178,28 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     try {
       for (const secret of ['ghp_' + 'a'.repeat(36), 'github_pat_' + 'b'.repeat(30), 'API_KEY=' + 'c'.repeat(12)])
         assert.throws(() => pauseSession(input(home, store, { note: note({ next: `use ${secret}` }) })), /secret/);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('F-272-T04: refuses a session, folder or branch it cannot keep, before anything is written', () => {
+    const home = tempDir();
+    const store = open(home);
+    writeFileSync(join(home, 'config.json'), '{"kept":true}');
+    try {
+      for (const sessionId of ['../config', 'a/b', 'a\\b', '..', '', 'ab', 'x'.repeat(129)])
+        assert.throws(() => pauseSession(input(home, store, { sessionId })), /Invalid session ID/, sessionId);
+      assert.throws(() => pauseSession(input(home, store, { repoPath: 'work/example' })), /absolute/);
+      for (const branch of ['', '  ', 'b'.repeat(256)])
+        assert.throws(() => pauseSession(input(home, store, { branch })), /branch name/);
+      assert.throws(
+        () => pauseSession(input(home, store, { repoPath: '/work/example.worktrees/job-a' })),
+        /Not paused: the folder is a coding job’s worktree/,
+      );
+      assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), '{"kept":true}');
+      assert.equal(existsSync(join(home, 'handoffs')), false);
+      assert.equal(store.sessionLimits.pauses.list().length, 0);
     } finally {
       store.close();
     }

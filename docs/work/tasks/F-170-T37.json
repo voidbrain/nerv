@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-170-T37",
+  "parent": "F-170",
+  "title": "Timeline: rows by what starts or closes next, today first, finished areas in one muted row",
+  "goal": "The owner sees what starts and what closes next on the Timeline, from today, with finished work apart",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-27, with two pictures of the Timeline: \"in timeline i cannot order by next starting / closing. why are the running ones at the bottom?\" The bars at the bottom were finished areas; the window began on 16 December, at the oldest of them",
+    "An Order choice beside Rows: the solution's, starts next, closes next, for the rows by area, by queue and by step, kept on the device. What runs now starts first. Landings and Pinned stay on top and their own bars follow the choice. The order is that of the dates the bars are drawn at",
+    "Every zoom but All opens with today at the left edge; Previous or a scroll to the left shows the past, Today comes back",
+    "The finished areas share one row, Closed, the last, folded, in the muted colour",
+    "The Summary's Forecast end sorts by the date the bar ends (the high estimate), as the Timeline and the Backlog do; it sorted by the median",
+    "test/timeline-rows.test.ts and test/timeline-order.browser.mjs, seen failing first; en, it, 1440 and 390 px, axe",
+    "2026-12-27, built. Known: a pinned step's bar is in the Pinned row, so an area whose last step is pinned closes earlier on the Timeline than in the Summary"
+  ],
+  "dependsOn": [
+    "F-170-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2901,
+      "note": "built"
+    },
+    {
+      "pr": 2905,
+      "note": "joined"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -14,8 +14,12 @@ export interface StepTokens {
 }
 const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
 export function stepTokens(
-  o: Pick<UsageObservation, 'inputTokens' | 'outputTokens'> | { inputTokens?: unknown; outputTokens?: unknown } | null,
+  o:
+    | Pick<UsageObservation, 'inputTokens' | 'outputTokens' | 'estimated'>
+    | { inputTokens?: unknown; outputTokens?: unknown; estimated?: unknown }
+    | null,
 ): StepTokens {
+  if (o?.estimated) return {};
   const tokensIn = count(o?.inputTokens),
     tokensOut = count(o?.outputTokens);
   return { ...(tokensIn !== null ? { tokensIn } : {}), ...(tokensOut !== null ? { tokensOut } : {}) };

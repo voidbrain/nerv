@@ -144,7 +144,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!document.querySelector('nerv-timeline [data-gantt-group="core"]')`, 10000);
         assert.match(await evaluate(text), /core[\s\S]*docs/);
         await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="tl-rows"]'); s.value = 'step'; s.dispatchEvent(new Event('change')); })()`,
+          `(() => { const s = document.querySelector('[data-testid="tl-rows"] select'); s.value = 'step'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(`${text}.includes('F-001-T03')`, 5000);
         const all = await evaluate(text);
@@ -227,7 +227,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await until(`!!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
         await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="tl-rows"]'); s.value = 'queue'; s.dispatchEvent(new Event('change')); })()`,
+          `(() => { const s = document.querySelector('[data-testid="tl-rows"] select'); s.value = 'queue'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(`${text}.includes(${JSON.stringify(language === 'it' ? 'Q-02' : 'Q-02')})`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);

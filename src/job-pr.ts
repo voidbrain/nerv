@@ -3,9 +3,10 @@
  * step's, the text the job's own report with the files changed; what the job did not report is said, never guessed.
  * Plain TypeScript.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { homedir, hostname, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { besideJobsGitEnv, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
@@ -185,30 +186,35 @@ interface TaskFile {
 }
 
 /** The step's title on the job's branch, and what in its record does not fit a job that says it is done. */
-export function stepFit(
+export async function stepFit(
   repo: AllowedCodingRepo,
   branch: string,
   stepId: string,
-): { title?: string; misfits: string[] } {
+  signal: AbortSignal,
+): Promise<{ title?: string; misfits: string[] }> {
   if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return { misfits: [] };
-  const { base, head } = jobBranchCommits(repo, branch);
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
+  const { base, head } = await jobBranchCommits(repo, branch, signal);
+  const run = promisify(execFile);
+  const git = async (...args: string[]) => {
+    const { stdout } = await run('git', ['-C', resolve(repo.localPath), ...args], {
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore'],
+      signal,
       env: besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' }),
     });
-  const task = (ref: string): TaskFile | undefined => {
+    return stdout;
+  };
+  const task = async (ref: string): Promise<TaskFile | undefined> => {
     try {
-      return JSON.parse(git('show', `${ref}:docs/work/tasks/${stepId}.json`)) as TaskFile;
+      return JSON.parse(await git('show', `${ref}:docs/work/tasks/${stepId}.json`)) as TaskFile;
     } catch {
+      signal.throwIfAborted();
       return undefined; // No such file, or not JSON: nothing to compare.
     }
   };
-  const now = task(head);
+  const now = await task(head);
   if (!now) return { misfits: [] };
-  const before = task(base);
+  const before = await task(base);
   const title = typeof now.title === 'string' ? { title: now.title } : {};
   const misfits: string[] = [];
   const done = now.status === 'implemented' || now.status === 'closed';
@@ -219,17 +225,17 @@ export function stepFit(
     misfits.push(`the step still has its ${String(hours)} hours`);
   const parent = typeof now.parent === 'string' && /^[A-Z]-\d{3}$/.test(now.parent) ? now.parent : stepId.slice(0, 5);
   const [record, notes] = [`docs/work/records/${parent}.md`, `docs/work/notes/${parent}/`];
-  const added = (path: string, words: string) =>
-    git('diff', '--no-ext-diff', '--no-textconv', `${base}...${head}`, '--', path)
+  const added = async (path: string, words: string) =>
+    (await git('diff', '--no-ext-diff', '--no-textconv', `${base}...${head}`, '--', path))
       .split('\n')
       .some((l) => l.startsWith('+') && !l.startsWith('+++') && l.includes(words));
-  if (!added(record, stepId) && !added(notes, ''))
+  if (!(await added(record, stepId)) && !(await added(notes, '')))
     misfits.push(`no note on ${stepId} from this job in ${record} or ${notes}`);
   return { ...title, misfits };
 }
 
 /** What a finished job's Open PR card holds; `judged`: whether the step's record is held against the result. */
-export function prCard(p: {
+export async function prCard(p: {
   repo: AllowedCodingRepo;
   jobId: string;
   stepId: string | undefined;
@@ -237,9 +243,11 @@ export function prCard(p: {
   branch: { stat: string; count: number; head: string };
   actedBy: string;
   judged: boolean;
+  /** Ends git, which the job's repository waits for. */
+  signal: AbortSignal;
 }) {
   const { repo, jobId, stepId, res, branch, actedBy } = p;
-  const fit = stepId ? stepFit(repo, res.branch, stepId) : { misfits: [] };
+  const fit = stepId ? await stepFit(repo, res.branch, stepId, p.signal) : { misfits: [] };
   const misfits = p.judged ? fit.misfits : [];
   const args = {
     worktreePath: res.worktreePath,

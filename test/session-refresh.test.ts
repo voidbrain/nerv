@@ -207,3 +207,15 @@ test("B-607-T02: the line that a change was sent again stays through the page's 
   t.mock.timers.tick(10_000);
   assert.equal(session.resent(), false);
 });
+
+test('F-174-T93: the names of the folders used last go with the sign-in, of a tab and of a paired device', async () => {
+  for (const installed of [false, true]) {
+    const app = memoryStorage();
+    if (installed) app.map.set('nerv.device', 'e'.repeat(64));
+    app.map.set('nerv.coding.folders', '["project:relay/fix"]');
+    const session = new Session(deps(memoryStorage(), { appStorage: () => app, installed }));
+    await session.start(null);
+    session.end();
+    assert.equal(app.map.size, 0);
+  }
+});
