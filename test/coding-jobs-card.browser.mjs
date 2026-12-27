@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Store } from '../src/store.ts';
+import { settledOutcome, Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
@@ -296,7 +296,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
           "SELECT p.id AS id FROM approvals p JOIN actions a ON a.id = p.action_id WHERE a.tool = 'coding.approve_pr' AND p.decision IS NULL",
         )
         .get();
-      await store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner').result;
+      const approved = store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner');
+      assert.equal((await settledOutcome(approved)).error, undefined);
       assert.deepEqual(
         ghCalls.filter((args) => args[1] !== 'view'),
         [
