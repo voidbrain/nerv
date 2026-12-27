@@ -68,3 +68,30 @@ function cell(t: Words, value: DatabaseCell): TableCell {
 }
 
 export const count = (x: DatabaseTable): string => `${x.rows}${x.more ? '+' : ''}`;
+
+export const tableListColumns = (t: Words): TableColumn[] => [
+  { id: 'name', label: t.dbName },
+  { id: 'rows', label: t.dbRows, align: 'end' },
+];
+
+export const tableListRows = (t: Words, tables: readonly DatabaseTable[]): TableRow[] =>
+  tables.map((x) => ({
+    id: x.name,
+    cells: { name: x.name, rows: x.kind === 'view' ? t.dbView : x.rows === undefined ? '' : count(x) },
+  }));
+
+export const columnListColumns = (t: Words): TableColumn[] => [
+  { id: 'name', label: t.dbColumn },
+  { id: 'type', label: t.dbType },
+  { id: 'key', label: t.dbKey },
+];
+
+export const columnListRows = (t: Words, table: DatabaseTable | undefined): TableRow[] =>
+  (table?.columns ?? []).map((c) => ({
+    id: c.name,
+    cells: {
+      name: c.name,
+      type: c.type,
+      key: [c.key ? t.dbPrimary : '', c.to ? `→ ${c.to}` : ''].filter(Boolean).join(', '),
+    },
+  }));

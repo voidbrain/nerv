@@ -64,9 +64,9 @@ test(
     const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false' };
     assert.equal(gate('validate', reused), 0);
     assert.notEqual(gate('validate', { ...reused, CHECKS: 'failure' }), 0);
-    const parts = { PLAN: 'success', PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped' };
+    const parts = { PLAN: 'success', PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', PART_4: 'skipped' };
     assert.equal(gate('browser-extended', { ...parts, FRONTEND: 'false' }), 0);
-    assert.notEqual(gate('browser-extended', { ...parts, PART_3: 'failure', FRONTEND: 'false' }), 0);
+    assert.notEqual(gate('browser-extended', { ...parts, PART_4: 'failure', FRONTEND: 'false' }), 0);
     assert.notEqual(gate('browser-extended', { ...parts, FRONTEND: '' }), 0, 'a plan without an answer never passes');
     assert.equal(gate('windows', { PLAN: 'success', SHARDS: 'success', DOCS_ONLY: 'false', UNIT: 'false' }), 0);
     assert.match(job('full-suite'), /if: always\(\) && needs\.plan\.outputs\.full == 'true'\n/);

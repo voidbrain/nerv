@@ -653,6 +653,27 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 - `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
   `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before). The first page also says in `of` how many runs the question finds, how many of them run, and every run's projects and agents to choose from (F-216-T09).
 
+## Agents outside NERV's queues
+
+B-368-T04 and F-276-T01, `src/outside-agents.ts`: an agent NERV did not start (a sub-agent of a chat, Antigravity, a session
+on another machine) says itself what it does. NERV never looks for one.
+
+- **`nerv agent start`** takes `--what` and a `--name`, a `--step` or both; `beat` and `end` find it by the same. Two agents
+  on one step need names: a second one without a name is refused, and a step alone never ends an agent that has a name.
+  A name that starts again has gone on to its next work: the piece before ends then (`next`).
+- **One row a piece of work** (`outside_agent_runs`): start, last sign of life, end and how it ended, which the agent says
+  (`finished`, `failed`, `stopped`). With no beat for 30 minutes it leaves the job list and reads "not heard from since",
+  never finished; nothing is written then. A beat or an end reaches only the newest record of its name (or of its step), and
+  is refused when that one has ended: a late word never changes an older record.
+- **30 days** after its end or its last beat the night deletes it, as the detail of coding jobs (F-137-T03).
+- **Its words are text from outside:** one line, at most 200 characters, hidden characters
+  removed and secrets hidden before they are stored. A name over 60 characters, a step over 120, or either with a secret in
+  it is refused, not cut.
+- **A wrapper** runs its agent through `node tools/outside-agent.mjs --name NAME --what WORDS [--step REPO:ID] -- COMMAND`:
+  start, a beat every 10 minutes and the end follow by themselves, with the command's own exit code. A NERV that is missing,
+  slow or refuses costs one line and never the work; after a beat that failed the end is still said.
+- `nerv agent list` says the last 24 hours.
+
 ## Out of scope
 
 Web terminals (stage 3), jobs on other bases, and automatic job selection by a pilot (after coordinator:F-019).
