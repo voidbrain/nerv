@@ -598,14 +598,15 @@
         "test/double-press-home.browser.mjs",
         "test/workshop-header-menu.browser.mjs",
         "test/window-buttons.browser.mjs",
-        "test/dashboard-shell.browser.mjs"
+        "test/dashboard-shell.browser.mjs",
+        "test/database-diagram.browser.mjs"
       ],
       "families": [
         "workshop-river",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 11
     },
     {
       "id": "browser-workshop-y",
