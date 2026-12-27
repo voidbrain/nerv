@@ -4,14 +4,15 @@
   "parent": "F-216",
   "title": "The job panel's words: one short state, review words, one sentence when the PR's buttons are missing",
   "goal": "The owner reads the panel without GitHub's or NERV's inner words",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-23, from the coordinator's comparison of F-216-T04 with its drawings; the words are older than that step (web/src/coding-jobs-card.ts and web/src/pr-buttons.ts on main)",
     "The panel's state is one short word, as the owner decided for the list (F-216-T09): Running, Finished, No changes, Failed, Stopped; Italian too. A job that ran to its end with failing tests says Failed. The list and the page of a job take the same words from one place",
     "A review's state is in words: comment, approved, asks for changes; not COMMENTED",
     "When the PR's state cannot be read, one sentence says that landing and updating it are not possible now and that approving is; today it reads \"PR buttons unavailable: PR state unavailable.\" above a button Approve the PR that works, because that one reads the job's own data",
     "A failing browser test first; Italian and English; axe; 390 px",
-    "2026-12-27, implemented on the job branch coding/f-216-t17-f7cbc5bd. Failing tests first, in their own commit: test/job-panel-words.test.ts (the five words from jobResultOf and resultOf, the review words, the sentence in both languages) and the browser tests test/coding-jobs-card.browser.mjs (Finished, Finito) and test/job-changes.browser.mjs (comment, commento). The panel's state comes from jobResultOf in src/job-panel.ts, the words from resultOf in src/job-page.ts, the same as the list and the page of a job; CodingJobSummary carries the history's result when it has one. The browser tests run in CI only; no browser test of the sentence itself, which the unit test covers"
+    "2026-12-27, implemented on the job branch coding/f-216-t17-f7cbc5bd. Failing tests first, in their own commit: test/job-panel-words.test.ts (the five words from jobResultOf and resultOf, the review words, the sentence in both languages) and the browser tests test/coding-jobs-card.browser.mjs (Finished, Finito) and test/job-changes.browser.mjs (comment, commento). The panel's state comes from jobResultOf in src/job-panel.ts, the words from resultOf in src/job-page.ts, the same as the list and the page of a job; CodingJobSummary carries the history's result when it has one. The browser tests run in CI only; no browser test of the sentence itself, which the unit test covers",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/job-panel-words.test.ts passes: the five words, the review's words and the one sentence, in both languages; the list, the page and the panel take the state from one place (src/job-panel.ts, src/job-page.ts). The words on the page are in test/coding-jobs-card.browser.mjs and test/job-changes.browser.mjs, green in that CI run."
   ],
   "dependsOn": [
     "F-216-T04"
@@ -32,7 +33,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -41,6 +42,10 @@
     {
       "pr": 2816,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [

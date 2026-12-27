@@ -8,6 +8,6 @@ Shown, in English and Italian: the line for a card that waits, the line for a pu
 - Letting go needs a confirmation: the finished work stays on the job's branch, but the step can start again and be done twice.
 - At 390 px the rows are one column; the buttons wrap under the words.
 
-**Not done here:** the PNG renders at 1440 and 390 px. No browser starts in a job, so open the HTML at both widths, or have the PR's CI/owner machine render it, before the owner decides.
+Pictures, made from the HTML in Chrome on 2026-12-27: [1440 px](held-1440.png) and [390 px](held-390.png).
 
 🧑 Owner: approve the picture and its words (or change them) before B-516-T10 starts.

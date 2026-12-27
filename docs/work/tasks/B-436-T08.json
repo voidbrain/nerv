@@ -4,12 +4,13 @@
   "parent": "B-436",
   "title": "Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner",
   "goal": "A tap on a card in Telegram that the full queue refuses is applied by itself within a few seconds, so the owner does not tap twice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Seen in the code, 2026-12-23 (B-436-T04): when the nervous process's queue is full, a tap answers 'Not applied: Process queue is full.' (src/telegram.ts), the card keeps its buttons and the owner has to tap again",
     "A failing test first: a tap refused with -32004 (nothing was sent to the nervous process) is tried again for a few seconds and applied once; when the queue stays full the answer is as today and the card keeps its buttons",
     "Never tried again after -32001 (timed out: the decision may have been applied) or any other error, and never once the card has expired; one approval runs its action once. Telegram's time limit for answering a tap is respected",
-    "2026-12-27, built on branch coding/b-436-t08-6ad5f1dc (PR number added by NERV): a tap refused with -32004 is tried again every 250 ms for 5 s (src/telegram.ts, option tapRetryMs for tests); -32001, other errors and an expired card are never tried again. Tests test/b436-t08-tap-retry.test.ts, failing first (commit 53745f63d), then pass; check:fast passes. Not seen on a phone."
+    "2026-12-27, built on branch coding/b-436-t08-6ad5f1dc (PR number added by NERV): a tap refused with -32004 is tried again every 250 ms for 5 s (src/telegram.ts, option tapRetryMs for tests); -32001, other errors and an expired card are never tried again. Tests test/b436-t08-tap-retry.test.ts, failing first (commit 53745f63d), then pass; check:fast passes. Not seen on a phone.",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/b436-t08-tap-retry.test.ts passes: only -32004 is tried again, every 250 ms for 5 s, then the answer is as before and the buttons stay; -32001 and any other error are tried once. An expired card comes back as a decision, not as that error, so it is never tried again. Not seen on a phone."
   ],
   "dependsOn": [
     "B-436-T04"
@@ -31,8 +32,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -41,6 +42,10 @@
     {
       "pr": 2849,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [
