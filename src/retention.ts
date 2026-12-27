@@ -189,6 +189,16 @@ function dueRequests(tables: ReadonlySet<string>): string {
     ${tables.has('eva_jobs') ? `AND id NOT IN (SELECT sortie_id FROM eva_jobs WHERE ${HELD_JOB})` : ''}`;
 }
 
+/** A record as it was written; one that cannot be read holds nothing that is known. */
+function read(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Blanks one request's texts and returns how many rows that changed. */
 function blankRequest(db: Db, id: string): number {
   let rows = 1;
@@ -210,7 +220,7 @@ function blankRequest(db: Db, id: string): number {
     }
   };
   rewrite('events', 'sequence', 'payload', ',kind', 'sortie_id=?', (r: { v: string; kind: string }) =>
-    eventWithoutText(r.kind, JSON.parse(r.v) as Record<string, unknown>),
+    eventWithoutText(r.kind, read(r.v)),
   );
   rewrite(
     'approvals',
@@ -219,7 +229,7 @@ function blankRequest(db: Db, id: string): number {
     '',
     'action_id IN (SELECT id FROM actions WHERE sortie_id=?)',
     (r: { v: string }) => {
-      const { args, ...card } = JSON.parse(r.v) as Record<string, unknown>;
+      const { args, ...card } = read(r.v);
       return {
         ...(withoutText(card, new Set([...OWN_WORDS, 'tool'])) as object),
         ...(args === undefined ? {} : { args: withoutText(args) }),
@@ -227,7 +237,7 @@ function blankRequest(db: Db, id: string): number {
     },
   );
   rewrite('actions', 'id', 'args', ',tool', 'sortie_id=?', (r: { v: string; tool: string }) =>
-    argsWithoutText(r.tool, JSON.parse(r.v)),
+    argsWithoutText(r.tool, read(r.v)),
   );
   db.prepare("UPDATE sorties SET title='' WHERE id=?").run(id);
   return rows;
@@ -257,6 +267,7 @@ export async function pruneRetention(
 ): Promise<Record<string, number>> {
   const tables = tablesOf(db);
   const done: Record<string, number> = {};
+  const failed: string[] = [];
   let left = NIGHT_ROWS;
   /** Takes the due rows of one table, a few at a time, until none is left or the night's share is used. */
   const take = async (
@@ -266,7 +277,8 @@ export async function pruneRetention(
     guards: string[],
     work: (ids: string[]) => number,
   ) => {
-    while (left > 0 && !stopped()) {
+    // One table that fails, such as one a later version's rows still name, does not stop the others.
+    while (left > 0 && !stopped() && !failed.includes(table)) {
       const size = Math.min(CHUNK, left);
       const ids = db
         .prepare(`${select} LIMIT ${size}`)
@@ -274,7 +286,14 @@ export async function pruneRetention(
         .map((r) => String(r.k));
       if (!ids.length) return;
       let gone = 0;
-      transaction(db, () => withoutGuards(db, guards, () => void (gone = work(ids))));
+      try {
+        transaction(db, () => withoutGuards(db, guards, () => void (gone = work(ids))));
+      } catch (e) {
+        failed.push(table);
+        console.error(
+          `Prune of ${table} failed (${String((e as { errcode?: unknown }).errcode ?? 'unexpected error')}).`,
+        );
+      }
       done[table] = (done[table] ?? 0) + gone;
       await sleep(5);
     }
@@ -337,6 +356,7 @@ export async function pruneRetention(
         )
         .run(cut(now, RETENTION.workDays)),
     );
+  if (failed.length) throw new Error(`Not pruned: ${failed.join(', ')}.`);
   return done;
 }
 
