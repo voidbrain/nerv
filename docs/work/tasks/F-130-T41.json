@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "A sortie's plan on /full says who asked, who advised, how long and what was answered",
   "goal": "The plan tells the whole story again",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan shows started by and its status, Advised by, the planning rounds, timings and each action's duration, and Misato's reply; a sortie with no actions says why",
@@ -12,7 +12,9 @@
     "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
     "Found in the review of #2544, 2026-12-23: a sortie that has ended while its request for another base has no answer yet says so in its plan and offers to cancel that request (the service already can: POST /api/sorties/:id/spear); today the plan of an ended sortie has no button",
     "2026-12-27, implemented: the plan says who asked and how it stands, who advised, the model rounds among the actions, how long each part and action took, the reply, and why there are no actions. A sortie another base answered is read there on a press, and a base that does not answer is said. An ended sortie whose request for another base has no answer says so and can cancel it. test/sortie-plan.browser.mjs, red first: en and it, axe in four looks, 390 px.",
-    "2026-12-27, built without a claim: the registry refused it because expired claims (F-130-T33, F-130-T37, F-130-T38, F-130-T44, B-405-T01) overlapped its files; no live claim, queue or PR held it. A refused claim is a stop: the next time it is asked first"
+    "2026-12-27, built without a claim: the registry refused it because expired claims (F-130-T33, F-130-T37, F-130-T38, F-130-T44, B-405-T01) overlapped its files; no live claim, queue or PR held it. A refused claim is a stop: the next time it is asked first",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): test/sortie-plan.browser.mjs passes (en, it): who asked and advised, the rounds, times and reply, a sortie read on another base and one that does not answer, the open request of an ended sortie cancelled after a yes; axe, 390 px.",
+    "2026-12-27: the check in the line above was made by another agent, not the builder (PR #2834), on commit cdce25cb8; it is carried here from #2867 as it was written"
   ],
   "dependsOn": [
     "F-130-T06",
@@ -39,7 +41,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },

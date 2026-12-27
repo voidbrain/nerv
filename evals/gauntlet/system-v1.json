@@ -1148,6 +1148,7 @@
         "src/runtime.ts",
         "src/runtime-planning.ts",
         "src/server.ts",
+        "src/server-routes-reminders.ts",
         "src/telegram.ts",
         "test/core.test.ts",
         "test/f046-existing-check.test.ts"
@@ -1220,6 +1221,8 @@
         "src/policy.ts",
         "src/runtime.ts",
         "src/server.ts",
+        "src/server-routes-owner.ts",
+        "src/server-routes-settings.ts",
         "src/store.ts",
         "test/pilots.test.ts",
         "test/consultant.test.ts",
@@ -1261,6 +1264,8 @@
         "src/misato.ts",
         "src/runtime.ts",
         "src/server.ts",
+        "src/server-routes-activity.ts",
+        "src/server-routes-owner.ts",
         "src/store.ts",
         "test/mcp.test.ts",
         "test/tool-listing.test.ts",
@@ -1323,6 +1328,8 @@
         "src/runtime.ts",
         "src/runtime-peers.ts",
         "src/server.ts",
+        "src/server-routes-chat.ts",
+        "src/server-routes-owner.ts",
         "test/whole-job-handoff.test.ts",
         "test/operator-directory.test.ts"
       ]

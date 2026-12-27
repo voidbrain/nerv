@@ -128,6 +128,22 @@ test('B-497-T09: a model that times out after the slice does not throw the plate
   assert.deepEqual(finished, []);
 });
 
+test('B-497-T11: a model that slices the same plate again never ends the request with "Fatto": NERV asks', async () => {
+  // Owner's sortie b2415d9c, 2026-12-27: "Fatto: fleet.print.", no card and no question.
+  const again: Plan = { action: { tool: 'fleet.print', args: { phrase: WORDS } } };
+  const { out, gated, finished } = await turn({ models: [{ plan: again }] });
+  assert.match(out.question?.text ?? out.reply ?? '', /La piastra è pronta: 1 × "GPS buzzer fin".*La stampo\?/s);
+  assert.doesNotMatch(out.reply ?? '', /Fatto/);
+  assert.deepEqual(gated, [], 'it is not sliced a second time');
+  assert.deepEqual(finished, [], 'the sortie stays open for the answer');
+
+  const started = await turn({
+    steps: [slice(), { tool: 'printer.start', args: lanPrint, outcome: 'grant', result: {} }],
+    models: [{ plan: again }],
+  });
+  assert.equal(started.out.question, undefined, 'a print that went out is not asked about again');
+});
+
 test('B-497-T09: a time-out with no finished slice fails as before', async () => {
   for (const steps of [[], [slice({ sliced: false, lanPrint: undefined })]]) {
     const { out, finished } = await turn({ steps, models: [TIMED_OUT] });

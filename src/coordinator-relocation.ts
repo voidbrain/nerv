@@ -11,6 +11,7 @@ import {
 } from './coordinator-snapshot.ts';
 import { KAJI_CLOCK_SKEW_MS } from './kaji-auth.ts';
 import { canonical } from './kaji.ts';
+import { forgetOutboxArgs } from './store-kaji-outbox.ts';
 
 /** The standby store a base keeps next to `nerv.sqlite` (decision §1). */
 export const STANDBY_DB_FILE = 'coordinator-standby.sqlite';
@@ -453,15 +454,14 @@ export function quarantineUncertainOutbox(db: DatabaseSync, previousEpoch: numbe
   const legacy = has('worker_legacy_outbox')
     ? "EXISTS (SELECT 1 FROM worker_legacy_outbox h WHERE h.id = q.id AND h.state = 'pending')"
     : '0';
+  const reason = `Uncertain: sent under coordinator epoch ${previousEpoch} before relocation; reconcile by hand, never resent.`;
   const res = db
     .prepare(
       `INSERT OR IGNORE INTO worker_outbox_cancels(id, reason, created)
        SELECT q.id, ?, ? FROM kaji_outbox q WHERE q.done IS NULL AND ((${attempted}) OR (${legacy}))`,
     )
-    .run(
-      `Uncertain: sent under coordinator epoch ${previousEpoch} before relocation; reconcile by hand, never resent.`,
-      nowIso,
-    );
+    .run(reason, nowIso);
+  forgetOutboxArgs(db, 'id IN (SELECT id FROM worker_outbox_cancels WHERE reason=? AND created=?)', reason, nowIso);
   return Number(res.changes);
 }
 

@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The README and the threat map name the terminals, the Files window and the saved SSH hosts",
   "goal": "Who reads the README finds what the Coding page does, and the threat map ties each of its three doors to the tests that hold it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Full audit 2026-12-24, finding 2: the README's Coding row says only \"The coding jobs, each with its own job view\", while the terminals (F-174-T02), the Files window (F-174-T13) and the saved SSH hosts (F-174-T24) are on main; docs/security/agentic-threats.md names none of them",
     "README: the Coding row and \"What works today\" name them in plain words, with who may open them (the dashboard's sign-in or a paired phone, never a program's token)",
@@ -37,6 +37,14 @@
     {
       "pr": 2649,
       "note": "recorded"
+    },
+    {
+      "pr": 2876,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2885,
+      "note": "joined, corrected"
     }
   ],
   "areas": [
