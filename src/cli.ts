@@ -129,6 +129,8 @@ import {
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { lastingNode, launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { hasProgram } from './terminal-agents.ts';
+import { terminalFirstLine } from './terminal-first-line.ts';
 import { terminalGuard } from './terminal-guard.ts';
 import { startLaunchdHost } from './terminal-host-link.ts';
 import { terminalPackageInstalled } from './terminal-host.ts';
@@ -904,6 +906,12 @@ try {
               read: (device) => runtime.terminalLayout(device),
               save: (device, windows) => runtime.saveTerminalLayout(device, windows),
             },
+            about: (folder) =>
+              terminalFirstLine(folder, {
+                runs: async (q, project) => (await runtime.codingRuns({ q, project })).runs,
+                language: () => runtime.language(),
+                hasClaude: () => hasProgram('claude'),
+              }),
             sshHosts: () => runtime.sshHosts().list(),
             commands: {
               used: () => runtime.terminalCommandsUsed(),

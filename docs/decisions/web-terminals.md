@@ -54,6 +54,12 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   From the Files window (F-174-T66) also any folder its tree may show: the page names a listed folder and the way from
   there, the base finds the real path by the rules of `src/files.ts` and refuses the rest, and the same guard holds. A
   folder inside a primary checkout is marked read-only, however it was reached. No agent's button opens there.
+- **The first line in a job's folder** (F-174-T89). A plain terminal in a coding job's worktree starts with one line in
+  the owner's language: the step, whether the agent still works or how its newest run ended, the PR NERV has for it, and
+  that `claude` starts Claude there, when it is installed. NERV puts it before the shell's output in what the page is
+  sent, so the shell never gets it: it is not run and not in the history. It holds only what NERV recorded, without control
+  characters, and tells how things stood at the opening. A page that connects again sees it in its place, once; after
+  a restart of NERV, whose kept output comes from the terminal host, it is gone.
 - **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
   primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
   writable. It stops mistakes; it is not a wall against a program that asks another app to write or read. Without it NERV
