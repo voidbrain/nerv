@@ -217,7 +217,7 @@ describe('F-276-T01 outside agents keep their times', () => {
     const path = databasePath(home);
     const tables = () => {
       const db = new DatabaseSync(path);
-      const names = db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'outside_agent%'").all();
+      const names = db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'outside_agent%' ORDER BY name").all();
       db.close();
       return names.map((r) => r.name);
     };
