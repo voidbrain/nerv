@@ -59,6 +59,9 @@ class Refusal extends Error {
   }
 }
 
+/** The connections one address may hold at once; a panel needs one or two. */
+const PER_ADDRESS = 4;
+
 /** Only this machine and the private IPv4 ranges: a router that forwards the port opens nothing. */
 export const panelAddress = (address = ''): boolean => address.startsWith('127.') || privateIpv4(address);
 
@@ -81,7 +84,10 @@ function line(text: string, max: number, home: string): { text: string; whole: b
     cut += '…';
   }
   // What the owner cannot judge: a hidden secret, NERV's own data, a character that shows nothing or turns the text around.
-  const odd = /[^\P{C}\t\n\r]/u.test(text);
+  // U+FE0F right after an emoji only makes it a picture.
+  const odd = /[^\P{C}\t\n\r]|\p{Default_Ignorable_Code_Point}|\u2800/u.test(
+    text.replace(/(?<=\p{Extended_Pictographic})\ufe0f/gu, ''),
+  );
   return { text: cut, whole: fits && shown === text && !odd && !text.includes(home) };
 }
 
@@ -368,8 +374,15 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
         throw refused.status === 429 ? refused : new Refusal(400, 'Invalid, expired or used invitation.');
       }
     }
-    const panel = options.auth.panel(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '');
+    const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+    const panel = options.auth.panel(token);
     if (!panel) throw wrongKey(address, 'Pair this panel again.');
+    // The owner may withdraw the panel while its request is still coming in.
+    const sent = async () => {
+      const value = await read();
+      if (!options.auth.panel(token)) throw new Refusal(401, 'Pair this panel again.');
+      return value;
+    };
     const allow = (scope: 'read' | 'decide' | 'ask') => {
       if (!panel.scopes.includes(scope)) throw new Refusal(403, 'This panel may not do that.');
       if (over(panel.id, scope)) throw new Refusal(429, 'Too many requests. Wait a minute.');
@@ -386,11 +399,11 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     const card = /^POST \/api\/panel\/approvals\/([a-f0-9-]{1,64})$/.exec(route)?.[1];
     if (card) {
       allow('decide');
-      return [200, await decide(card, panel, await read())];
+      return [200, await decide(card, panel, await sent())];
     }
     if (route === 'POST /api/panel/ask') {
       allow('ask');
-      return ask(panel, await read());
+      return ask(panel, await sent());
     }
     if (route === 'GET /api/panel/answer') {
       if (!panel.scopes.includes('ask')) throw new Refusal(403, 'This panel may not do that.');
@@ -410,6 +423,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       headersTimeout: 10_000,
       requestTimeout: 15_000,
       keepAliveTimeout: 15_000,
+      // Node looks for connections past these times every 30 seconds unless told.
+      connectionsCheckingInterval: 2000,
       maxHeaderSize: 4096,
     },
     (req, res) => {
@@ -432,8 +447,18 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     },
   );
   server.maxConnections = 16;
+  // One device on the network cannot take every connection from the panels.
+  const held = new Map<string, number>();
   server.on('connection', (socket: Socket) => {
-    if (!panelAddress(socket.remoteAddress)) socket.destroy();
+    const address = socket.remoteAddress ?? '';
+    const mine = held.get(address) ?? 0;
+    if (!panelAddress(address) || mine >= PER_ADDRESS) return void socket.destroy();
+    held.set(address, mine + 1);
+    socket.once('close', () => {
+      const left = held.get(address)! - 1;
+      if (left) held.set(address, left);
+      else held.delete(address);
+    });
   });
   return server;
 }
