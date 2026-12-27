@@ -664,11 +664,13 @@ describe('F-216-T08: one row a run, with what it came to', () => {
 describe('F-216-T08: jobs from before the history', () => {
   it('B-623: a history made before the prompt was kept takes new runs, and keeps its rows', () => {
     const db = new DatabaseSync(':memory:');
-    const run = (runId: string): CodingJobSummary => ({
-      jobId: runId,
-      runId,
+    const run = (jobId: string): CodingJobSummary => ({
+      jobId,
+      worktreeJob: jobId,
       repoId: 'sample',
       agent: 'claude',
+      model: null,
+      stepId: null,
       started: new Date().toISOString(),
       state: 'running',
     });
@@ -678,7 +680,7 @@ describe('F-216-T08: jobs from before the history', () => {
     history.begin(run('job-00000002'), { prompt: 'Fix the gate.' });
     assert.equal(history.promptOf('job-00000002'), 'Fix the gate.');
     assert.equal(history.promptOf('job-00000001'), undefined);
-    assert.equal(history.firstOf('job-00000001')?.runId, 'job-00000001');
+    assert.equal(history.firstOf('job-00000001')?.jobId, 'job-00000001');
     assert.equal(history.firstOf('job-00000002')?.older, undefined, 'a new run is no older one');
     new CodingJobHistory(db);
     db.close();

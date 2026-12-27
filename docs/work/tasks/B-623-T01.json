@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-623-T01",
+  "parent": "B-623",
+  "title": "Add the missing column when the history opens",
+  "goal": "Add the missing column when the history opens",
+  "status": "implemented",
+  "acceptance": [
+    "A history without the column gains it, keeps its rows and writes a new run with its prompt; after the live base's update, a new job's page shows its steps.",
+    "2026-12-27, The history adds the missing prompt column when it opens; the test fails without it ('table coding_runs has no column named prompt') and passes with it. Left: after the live base's update, a new job's page shows its steps."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
