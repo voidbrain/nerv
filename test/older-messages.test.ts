@@ -58,7 +58,7 @@ test('F-250-T03: the ledger gives what was said in pages, newest first, and noth
 test('F-250-T03: a message whose text is no longer kept (F-137) is left out, and the page still opens', () => {
   const store = new Store(':memory:');
   try {
-    const old = store.ledger.openSortie('misato', '', 'trusted', minutesAgo(9));
+    const old = store.ledger.openSortie('misato', 'Neutral old ask', 'trusted', minutesAgo(9));
     store.db
       .prepare("INSERT INTO events(sortie_id,kind,payload,created) VALUES(?,'misato.request','{}',?)")
       .run(old, minutesAgo(9).toISOString());
