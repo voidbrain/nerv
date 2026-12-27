@@ -355,6 +355,8 @@ const text = (args: Record<string, unknown>, key: string) => {
   if (typeof v !== 'string') throw new Error(`Argument ${key} must be a string.`);
   return v;
 };
+const texts = <K extends string>(args: Record<string, unknown>, ...keys: K[]) =>
+  Object.fromEntries(keys.map((k) => [k, text(args, k)])) as Record<K, string>;
 /** B-143: reminder defaults with `now` at the sortie's request time, when the ledger has it. */
 const requestDefaults = <T extends object>(defaults: T, sortie: { created?: string } | null | undefined) =>
   sortie?.created && Number.isFinite(Date.parse(sortie.created))
@@ -1851,11 +1853,7 @@ function executeRaw(
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
       const request = {
-        worktreePath: text(args, 'worktreePath'),
-        branch: text(args, 'branch'),
-        baseBranch: text(args, 'baseBranch'),
-        title: text(args, 'title'),
-        head: text(args, 'head'),
+        ...texts(args, 'worktreePath', 'branch', 'baseBranch', 'title', 'head'),
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
         ...(args.draft === true ? { draft: true } : {}),

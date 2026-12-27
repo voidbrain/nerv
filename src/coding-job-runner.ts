@@ -48,8 +48,7 @@ import { installApprovedPackage, type InstallInput, type InstallOutcome } from '
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepFile } from './step-file.ts';
-import { MAX_ARGS_BYTES } from './ledger.ts';
-import { cut, prBody, prTitle, stepFit } from './job-pr.ts';
+import { prCard } from './job-pr.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -1228,21 +1227,7 @@ export class CodingJobs {
     try {
       const branch = jobBranchCommits(repo, res.branch);
       if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
-      const fit = stepId ? stepFit(repo, res.branch, stepId) : { misfits: [] };
-      const misfits = judged ? fit.misfits : [];
-      const args = {
-        worktreePath: res.worktreePath,
-        branch: res.branch,
-        baseBranch: repo.defaultBranch,
-        title: prTitle(stepId, fit.title, jobId),
-        body: '',
-        ...(misfits.length ? { draft: true as const } : {}),
-        diffSummary: cut(branch.stat, 2_000) || `${branch.count} commit(s)`,
-        head: branch.head,
-      };
-      // The ledger refuses a larger card: the job's report takes what the rest leaves.
-      const max = MAX_ARGS_BYTES - Buffer.byteLength(JSON.stringify(args));
-      args.body = prBody({ stepId, report: res.testResult.report ?? '', stat: branch.stat, actedBy, misfits, max });
+      const args = prCard({ repo, jobId, stepId, res, branch, actedBy, judged });
       this.deps.proposePr({ jobId, args, line });
       return true;
     } catch (e) {

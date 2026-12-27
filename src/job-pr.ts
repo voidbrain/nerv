@@ -6,8 +6,9 @@
 import { execFileSync } from 'node:child_process';
 import { homedir, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { jobBranchCommits, type AllowedCodingRepo } from './coding-job.ts';
+import { jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { MAX_ARGS_BYTES } from './ledger.ts';
 
 const MAX_TITLE = 200;
 /** What is read of a report: far more than a card holds, so no pattern below ever meets an endless text. */
@@ -216,4 +217,33 @@ export function stepFit(
   if (!added(record, stepId) && !added(notes, ''))
     misfits.push(`no note on ${stepId} from this job in ${record} or ${notes}`);
   return { ...title, misfits };
+}
+
+/** What a finished job's Open PR card holds; `judged`: whether the step's record is held against the result. */
+export function prCard(p: {
+  repo: AllowedCodingRepo;
+  jobId: string;
+  stepId: string | undefined;
+  res: CodingJobResult;
+  branch: { stat: string; count: number; head: string };
+  actedBy: string;
+  judged: boolean;
+}) {
+  const { repo, jobId, stepId, res, branch, actedBy } = p;
+  const fit = stepId ? stepFit(repo, res.branch, stepId) : { misfits: [] };
+  const misfits = p.judged ? fit.misfits : [];
+  const args = {
+    worktreePath: res.worktreePath,
+    branch: res.branch,
+    baseBranch: repo.defaultBranch,
+    title: prTitle(stepId, fit.title, jobId),
+    body: '',
+    ...(misfits.length ? { draft: true as const } : {}),
+    diffSummary: cut(branch.stat, 2_000) || `${branch.count} commit(s)`,
+    head: branch.head,
+  };
+  // The ledger refuses a larger card: the job's report takes what the rest leaves.
+  const max = MAX_ARGS_BYTES - Buffer.byteLength(JSON.stringify(args));
+  args.body = prBody({ stepId, report: res.testResult.report ?? '', stat: branch.stat, actedBy, misfits, max });
+  return args;
 }

@@ -3,13 +3,8 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
-import {
-  CodingAgentError,
-  gitCommandEnv,
-  NO_CODING_ON_WINDOWS,
-  toolDirs,
-  type CodingJobAgentRunner,
-} from './coding-job.ts';
+import { CodingAgentError, NO_CODING_ON_WINDOWS, type CodingJobAgentRunner } from './coding-job.ts';
+import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   jobSystemRules,
