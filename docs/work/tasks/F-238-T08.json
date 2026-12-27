@@ -68,6 +68,10 @@
     {
       "pr": 2573,
       "note": "recorded"
+    },
+    {
+      "pr": 2804,
+      "note": "The return line of a train whose broken PR is not known"
     }
   ],
   "areas": [
