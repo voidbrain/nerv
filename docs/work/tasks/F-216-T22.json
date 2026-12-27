@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-216-T22",
+  "parent": "F-216",
+  "title": "The second half of a split secret does not show in a job's last message",
+  "goal": "The inbox notice and the job's summary hide the end of a secret that began in the message before",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-26 while building F-216-T07, by reading, not reproduced: a claude job's end result repeats its last text message, which is hidden by itself (src/coding-agents.ts, src/claude-sdk-runner.ts), so when a secret is cut in two before that message its second half can stand in the notice and the summary",
+    "A failing test first with invented values, for the CLI and the Agent SDK runner; the B-550 and F-216-T07 tests pass unchanged"
+  ],
+  "dependsOn": [
+    "F-216-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2788,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -10,7 +10,7 @@ import {
   toolDirs,
   type CodingJobAgentRunner,
 } from './coding-job.ts';
-import { redactOutput } from './coding-job-output.ts';
+import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   jobSystemRules,
   jobCommandVerdict,
@@ -407,6 +407,7 @@ export function createClaudeSdkRunner(
     }
     // The key and the job's token are hidden from everything the job shows, whatever the agent prints.
     const hide = (text: string) => redactOutput(hideKey(hideKey(text, key), grant.token));
+    const split = new SplitSecrets();
     const abortController = new AbortController();
     let stopped: string | null = null;
     const stop = (why: string) => {
@@ -543,7 +544,8 @@ export function createClaudeSdkRunner(
       })) {
         onMessage?.(message);
         if (message.type === 'assistant')
-          for (const block of message.message.content) if (block.type === 'text') onOutput?.(hide(block.text) + '\n');
+          for (const block of message.message.content)
+            if (block.type === 'text') onOutput?.(hide(split.next(block.text)) + '\n');
         if (message.type === 'result') result = message;
       }
       if (stopped) throw new Error(stopped);
