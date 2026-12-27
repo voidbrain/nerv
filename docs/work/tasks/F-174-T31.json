@@ -15,7 +15,8 @@
     "On the phone, where one window shows at a time under tabs, there is no maximize or minimize",
     "Closing is not here: F-174-T13 (Files), T16 (git), T18 and T19 (database, diagram) and the terminal steps have it",
     "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one",
-    "2026-12-27, built, tests committed first (test/terminal-windows.test.ts, test/terminals.test.ts, test/window-buttons.browser.mjs in English and Italian, keyboard, axe, 1440 and 390 px; pictures in docs/design/F-174-T31). Bricks' part, F-095-T03, is on its main and in the version pinned here. A Files window's folder is the one opened last in it: its title says it, and it is open again after a reload. A file still shows in a window of its own, as F-174-T13 has it, but each Files window has its own: picking in one leaves the other's file. A new window takes no account of the minimized ones, and an arrangement moves only the windows on screen. The step was `planned`, so the claims registry refused it for that reason alone."
+    "2026-12-27, built, tests committed first (test/terminal-windows.test.ts, test/terminals.test.ts, test/window-buttons.browser.mjs in English and Italian, keyboard, axe, 1440 and 390 px; pictures in docs/design/F-174-T31). Bricks' part, F-095-T03, is on its main and in the version pinned here. A Files window's folder is the one opened last in it: its title says it, and it is open again after a reload. A file still shows in a window of its own, as F-174-T13 has it, but each Files window has its own: picking in one leaves the other's file. A new window takes no account of the minimized ones, and an arrangement moves only the windows on screen. The step was `planned`, so the claims registry refused it for that reason alone.",
+    "2026-12-27, read and run on main 153c0b52b by a reader who did not build it, kept implemented: every line on what the page does is met (web/src/terminals-panel.ts:226-256, 905-935 and 1054-1066, src/terminal-layout.ts, src/terminal-windows.ts); test/terminal-windows.test.ts, test/terminals.test.ts and, on a new build, test/window-buttons.browser.mjs, test/files-window.browser.mjs, test/terminals.browser.mjs and test/terminal-status.browser.mjs pass in English and Italian. Left: \"a picture beside the approved one\". docs/design/F-174-T31 has the built pictures alone, and the approved one is not in the repository."
   ],
   "dependsOn": [
     "F-174-T03",
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0.25 h agent: the picture beside the approved one",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
