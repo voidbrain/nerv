@@ -216,3 +216,38 @@ it('the original is kept only while its request is open', () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+it('a resumed request reads the arguments as the owner corrected them, and the error with what was in it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-chat-secrets-'));
+  const store = new Store(join(home, 'nerv.db'));
+  try {
+    const { ledger } = store;
+    const resumed = (correct: boolean, restart = false) => {
+      const id = ledger.openSortie('misato', 'A request', 'trusted');
+      ledger.note(id, 'misato.request', { text: 'Start the job', conversation: 'cli' });
+      const args = { repoId: 'alpha', agent: 'claude', prompt: `Use ${SECRET}` };
+      const { actionId, approvalId } = ledger.propose(id, { tool: 'coding.start_job', args, stage: 'production' });
+      ledger.note(id, 'misato.step', { step: { tool: 'coding.start_job', args, outcome: 'approval' }, actionId });
+      ledger.note(id, 'misato.waiting', { approvalIds: [approvalId!] });
+      if (correct) ledger.replaceArgs(actionId, { ...args, prompt: `Use ${SECRET} twice` });
+      ledger.decide(approvalId!, 'reject', 'owner');
+      ledger.finished(id, actionId, 'coding.start_job', { error: `Refused ${SECRET}` });
+      const reader = restart ? new Store(join(home, 'nerv.db')) : store;
+      try {
+        // Lets go of the arguments of an action that ended.
+        reader.ledger.expire();
+        const claim = reader.ledger.claimResume(id)!;
+        return { prompt: claim.decisions[0]!.args.prompt, error: claim.decisions[0]!.error, gone: claim.secretGone };
+      } finally {
+        if (restart) reader.close();
+      }
+    };
+    const error = `Refused ${SECRET}`;
+    assert.deepEqual(resumed(false), { prompt: `Use ${SECRET}`, error, gone: undefined });
+    assert.deepEqual(resumed(true), { prompt: 'Use [redacted] twice', error, gone: true });
+    assert.deepEqual(resumed(false, true), { prompt: 'Use [redacted]', error: 'Refused [redacted]', gone: true });
+  } finally {
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
