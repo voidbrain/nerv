@@ -28,6 +28,7 @@ import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
 import { PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
+import { STOPPED } from './stopped-request.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
@@ -941,11 +942,13 @@ export class Runtime implements StoreApi {
       reply?: string;
       source?: string;
     }[];
-    return turns.map(({ request, reply, source }) => ({
-      request,
-      ...(reply ? { reply } : {}),
-      ...(source ? { sortieId: source } : {}),
-    }));
+    return turns
+      .filter((t) => t.request !== STOPPED)
+      .map(({ request, reply, source }) => ({
+        request,
+        ...(reply ? { reply } : {}),
+        ...(source ? { sortieId: source } : {}),
+      }));
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {

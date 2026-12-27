@@ -2,6 +2,7 @@
 // and the ID of what it made: none of the owner's words, which were wrong or taken back. Invented data only.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { STOPPED } from '../src/stopped-request.ts';
 import { Store } from '../src/store.ts';
 
 const DUE = '2030-01-01T10:00:00.000Z';
@@ -49,6 +50,7 @@ test('F-130-T51: the next question knows the ID of what a stopped request added,
   assert.equal(turns.length, 1);
   assert.deepEqual(turns[0]!.actions, [`In a request the owner stopped: reminders.add → reminder ${String(made)}`]);
   assert.doesNotMatch(JSON.stringify(turns), /misheard|plants|invented page/i);
+  assert.equal(turns[0]!.request, STOPPED);
   assert.deepEqual(b.store.ledger.exchangesBetween('2000-01-01', '2100-01-01'), []);
 });
 
@@ -90,10 +92,10 @@ test('F-130-T51: only what changed something is said to have run', (t) => {
   b.run(first, 'reminders.add', { title: 'Water the plants', due: DUE });
   const id = b.ask('misheard');
   b.run(id, 'reminders.add', { title: 'Water the plants', due: DUE });
-  b.run(id, 'reminders.cancel', { ids: ['rem-none'] });
+  b.done(id, 'reminders.cancel', { cancelled: [], ids: ['rem-none'] });
   b.done(id, 'fleet.chat', { handled: true, reply: 'Battery #7 not found.' });
   b.done(id, 'fleet.print', { handled: true, sliced: false, reply: 'An invented reason.' });
-  b.done(id, 'coding.stop_job', { stopped: false });
+  b.done(id, 'coding.stop_job', { jobId: 'job-1', stopping: [] });
   b.done(id, 'batteries.chat', { status: 'not_found', message: 'an invented text' });
   b.done(id, 'memory.forget', { forgotten: false });
   b.done(id, 'lists.add_items', { list: { id: 'lst_1' }, added: [], duplicates: ['Misheard'] });
