@@ -338,11 +338,15 @@ export class QueueGrants {
     return steps === null ? null : { left: steps, started: [] };
   }
 
-  /** B-602-T03: the owner's Save of a queue on opencode-local starts its run: the jobs before it count for none of it. */
-  startRun(queue: number): void {
+  /**
+   * B-602-T03: the owner's Save of a queue on opencode-local starts its run: the jobs before it count for none of it.
+   * `goesOn`: a run already marked keeps its start.
+   */
+  startRun(queue: number, goesOn: boolean): void {
     this.db
       .prepare(
-        'INSERT INTO queue_runs(queue, after) VALUES(?, (SELECT COALESCE(MAX(rowid), 0) FROM queue_jobs)) ON CONFLICT(queue) DO UPDATE SET after = excluded.after',
+        'INSERT INTO queue_runs(queue, after) VALUES(?, (SELECT COALESCE(MAX(rowid), 0) FROM queue_jobs)) ON CONFLICT(queue) ' +
+          (goesOn ? 'DO NOTHING' : 'DO UPDATE SET after = excluded.after'),
       )
       .run(queue);
   }
