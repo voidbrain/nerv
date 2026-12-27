@@ -214,6 +214,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Reload: the dragged window stays above the section and the saved layout is not rewritten on load.
         await signIn();
         await until(`${windows}.length === 2`, 30000);
+        // B-626: the header's last parts may still arrive; between their arrival and the next frame nothing is laid out.
+        await evaluate(
+          `new Promise((done) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => done(true); c.port2.postMessage(0); }))`,
+        );
         const afterReload = await evaluate(`(() => {
           const r = ${windows}[0].getBoundingClientRect();
           const head = document.querySelector('header.dash-head').getBoundingClientRect();
@@ -222,6 +226,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         })()`);
         assert.ok(afterReload.top < afterReload.hideBottom - 10, 'reloaded window stays above the section');
         assert.ok(afterReload.top >= afterReload.headBottom - 1, 'reloaded window stays below the header');
+        // B-626: a header that grows takes the windows along in the same frame. This observer comes after the page's own,
+        // so it runs in the frame in which the header grew, before that frame is painted.
+        const grown = await evaluate(`new Promise((done) => {
+          const head = document.querySelector('header.dash-head');
+          const before = head.getBoundingClientRect().bottom;
+          const seen = new ResizeObserver(() => {
+            const headBottom = head.getBoundingClientRect().bottom;
+            if (headBottom < before + 30) return;
+            seen.disconnect();
+            const top = ${windows}[0].getBoundingClientRect().top;
+            head.style.minBlockSize = '';
+            done({ top, headBottom });
+          });
+          seen.observe(head);
+          head.style.minBlockSize = before + 40 + 'px';
+        })`);
+        assert.ok(
+          grown.top >= grown.headBottom - 1,
+          `window follows the header in the same frame (${grown.top} >= ${grown.headBottom})`,
+        );
         await new Promise((done) => setTimeout(done, 1200));
         assert.deepEqual(kept(), savedBeforeReload, 'saved layout is not rewritten until the owner moves something');
 
