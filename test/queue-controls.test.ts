@@ -182,6 +182,63 @@ describe('F-164-T93 /api/queues/controls', () => {
   });
 });
 
+// F-251-T01: a Stop gives back the steps no job started; the stopped job's step stays with the queue.
+describe('F-251-T01 Stop releases the unstarted batch steps', () => {
+  const nodes = [1, 2, 3].map((n) => ({
+    id: `alpha:F-00${n}-T01`,
+    repo: 'alpha',
+    kind: 'step',
+    title: `Step ${n}`,
+    status: 'planned',
+    dependsOn: [],
+    blockedBy: [],
+    prs: [],
+  })) as unknown as WorkGraphNode[];
+  const ids = nodes.map((n) => n.id);
+  const build = () => {
+    const db = new DatabaseSync(':memory:');
+    const q = new QueueStore(db);
+    const supervisor = new QueueSupervisor({
+      db,
+      settings: () => ({ queues: 2 }),
+      nodes: async () => nodes,
+      repos: () => ['alpha'],
+      queueRunner: () => DEFAULT_QUEUE_RUNNER,
+      localModel: () => undefined,
+      language: () => 'en',
+      note: () => undefined,
+      approval: () => null,
+      act: async () => ({ outcome: 'approval', reason: '' }),
+      now: () => AT,
+    } as unknown as ConstructorParameters<typeof QueueSupervisor>[0]);
+    return { q, supervisor };
+  };
+
+  it('Stop frees the steps no job started; the running job step stays and Resume never runs a freed one', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    Object.assign(q.grants, { running: () => ({ queue: 1, step: ids[0] }) });
+    supervisor.setControl(1, 'stop');
+    assert.deepEqual(
+      q.current(1)!.steps.map((s) => s.state),
+      ['open', 'skipped', 'skipped'],
+    );
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken], [ids[0]!], 'only the stopped job step is held');
+    q.freeze(2, [ids[1]!, ids[2]!], AT);
+    supervisor.setControl(1, 'resume');
+    assert.deepEqual([...q.heldSteps(nodes, AT, { queue: 2 }).taken].sort(), ids.slice(0, 1), 'free again after Resume');
+    assert.deepEqual(q.current(1)!.steps.filter((s) => s.state === 'open').map((s) => s.step), [ids[0]]);
+  });
+
+  it('Pause keeps every step of the batch', () => {
+    const { q, supervisor } = build();
+    q.freeze(1, ids, AT);
+    supervisor.setControl(1, 'pause');
+    assert.ok(q.current(1)!.steps.every((s) => s.state === 'open'));
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken].sort(), ids);
+  });
+});
+
 // codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and this join, run on macOS and Linux.
 describe('F-164-T93 Stop and Resume across the join', { skip: process.platform === 'win32' }, () => {
   it('Stop reaches the running job through queue.stopJob; Resume starts its step again on the same card', async () => {
