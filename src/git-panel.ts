@@ -180,6 +180,14 @@ function git(args: readonly string[], { cwd, env, ms = LOCAL_MS, input = '' }: C
   });
 }
 
+const SCHEMES = ['https', 'http', 'ssh', 'git', 'file'];
+/** A web, ssh, git or file address, `host:path`, or a folder on this computer; never `<helper>::<address>`. */
+function knownAddress(url: string): boolean {
+  const scheme = url.indexOf('://');
+  if (scheme >= 0) return SCHEMES.includes(url.slice(0, scheme));
+  return !url.startsWith('-') && !url.split('/')[0]!.includes('::');
+}
+
 /** What git and `ssh` need of the service's environment. Nothing else of it, NERV's secrets say, reaches them or a hook. */
 const KEPT_ENV = [
   'HOME',
@@ -204,6 +212,8 @@ const ownEnv = (): NodeJS.ProcessEnv => ({
   // A partial clone would ask its origin in the middle of any command, past the check of its settings.
   GIT_NO_LAZY_FETCH: '1',
   GIT_NO_REPLACE_OBJECTS: '1',
+  // Any other kind of address would start the program `git-remote-<kind>`.
+  GIT_ALLOW_PROTOCOL: SCHEMES.join(':'),
   GIT_TERMINAL_PROMPT: '0',
   SSH_ASKPASS_REQUIRE: 'never',
 });
@@ -575,8 +585,7 @@ async function fetchOrigin(r: Repository): Promise<void> {
 async function origin(r: Repository, way: 'fetch' | 'push'): Promise<string[]> {
   const args = ['remote', 'get-url', ...(way === 'push' ? ['--push'] : []), '--all', 'origin'];
   const urls = (await r.own(args).catch(() => '')).split('\n').filter(Boolean);
-  // `<helper>::<address>` starts the program `git-remote-<helper>`.
-  if (urls.some((url) => url.startsWith('-') || url.split('/')[0]!.includes('::'))) throw new GitRefused('address');
+  if (!urls.every(knownAddress)) throw new GitRefused('address');
   return urls;
 }
 
