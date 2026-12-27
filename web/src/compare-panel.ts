@@ -105,7 +105,7 @@ export class ComparePanel {
   }
 
   protected close(): void {
-    this.own.closeAway(COMPARE_WINDOW_ID);
+    void this.own.closeAway(COMPARE_WINDOW_ID);
     this.ownNote.set('');
     this.opener.open.set(false);
     this.drawn(() => {

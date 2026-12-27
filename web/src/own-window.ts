@@ -33,6 +33,12 @@ export type OwnWindowMessage =
   | { readonly kind: 'bring-back'; readonly id: string }
   | { readonly kind: 'stay'; readonly id: string }
   | { readonly kind: 'closed'; readonly id: string }
+  /** It shows another terminal now, one that was opened again. */
+  | { readonly kind: 'became'; readonly id: string; readonly to: string }
+  /** What it stored of itself changed, such as its folder. */
+  | { readonly kind: 'changed'; readonly id: string }
+  /** It is no own window any more: its page went on to the whole of Coding. */
+  | { readonly kind: 'left'; readonly id: string }
   | { readonly kind: 'signed-out' };
 
 export type WindowPlaceState = 'here' | 'away';
@@ -87,13 +93,16 @@ export function isOwnWindowMessage(value: unknown): value is OwnWindowMessage {
   const keys = Object.keys(value);
   const { kind, id } = value;
   if (kind === 'who' || kind === 'signed-out') return keys.length === 1;
+  if (kind === 'became') return keys.length === 3 && isOwnWindowId(id) && isOwnWindowId(value['to']);
   if (
     kind === 'showing' ||
     kind === 'gone' ||
     kind === 'show' ||
     kind === 'bring-back' ||
     kind === 'stay' ||
-    kind === 'closed'
+    kind === 'closed' ||
+    kind === 'changed' ||
+    kind === 'left'
   )
     return keys.length === 2 && isOwnWindowId(id);
   return false;
@@ -137,7 +146,10 @@ export function applyChannelToPage(state: OwnWindowPageState, message: OwnWindow
       return markAway(state, message.id);
     case 'gone':
     case 'closed':
+    case 'left':
       return markHere(state, message.id);
+    case 'became':
+      return markAway(markHere(state, message.id), message.to);
     case 'stay':
       return markRefused(state, message.id, 'unsaved');
     default:

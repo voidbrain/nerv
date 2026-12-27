@@ -56,6 +56,7 @@ import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { COMPARE_WINDOW_ID, windowHoldsText } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
+import { readLayout, saveCoding, withId, withStored } from './own-window-layout.ts';
 import { RequestError, Session } from './session.ts';
 import { readRecent, saveRecent } from './recent-folders.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -702,14 +703,17 @@ export class TerminalsPanel {
     });
     opener.mounted.set(true);
     this.own.announcePage();
-    effect(() => {
-      const closed = this.own.closedWindow();
-      if (!closed) return;
-      untracked(() => {
-        if (this.windows().some((w) => w.id === closed.id))
-          this.change(this.windows().filter((w) => w.id !== closed.id));
+    const detach = this.own.attachCoding({
+      closed: (id) => {
+        if (this.windows().some((w) => w.id === id)) this.change(this.windows().filter((w) => w.id !== id));
         void this.refresh();
-      });
+      },
+      became: (id, to) => {
+        if (this.windows().some((w) => w.id === id)) this.change(withId(this.windows(), id, to));
+        void this.takes(to);
+        void this.refresh();
+      },
+      changed: (id) => void this.takes(id),
     });
     effect(() => {
       const n = this.own.notice();
@@ -756,6 +760,7 @@ export class TerminalsPanel {
     });
     inject(DestroyRef).onDestroy(() => {
       sized?.disconnect();
+      detach();
       opener.mounted.set(false);
       opener.folders.set(new Set());
       if (this.saving) void this.save();
@@ -888,7 +893,7 @@ export class TerminalsPanel {
   private async load(): Promise<void> {
     if (!this.known) {
       try {
-        const { windows } = (await this.session.request('terminals/layout')) as { windows: SavedWindow[] };
+        const windows = await readLayout(this.session);
         if (!this.known) this.windows.set(windows);
         this.known = true;
       } catch (e) {
@@ -916,14 +921,7 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
-      if (swap)
-        this.change(
-          this.windows().map((w) => {
-            if (w.id !== swap.from) return w;
-            const { conversation: _before, ...rest } = w;
-            return { ...rest, id: swap.to, ...(swap.conversation && { conversation: swap.conversation }) };
-          }),
-        );
+      if (swap) this.change(withId(this.windows(), swap.from, swap.to, swap.conversation));
       // One that cannot be shown has no window, also not the one it had before an update.
       const windowless = new Set(terminals.filter(held).map((x) => x.id));
       if (this.windows().some((w) => windowless.has(w.id)))
@@ -1200,8 +1198,8 @@ export class TerminalsPanel {
     return true;
   }
   protected async close(id: string): Promise<void> {
+    if (!(await this.own.closeAway(id))) return;
     if (this.runs(id) && !(await this.end(id))) return;
-    this.own.closeAway(id);
     this.own.clearNotice(id);
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));
@@ -1237,7 +1235,9 @@ export class TerminalsPanel {
   ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
-      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show && !this.holdsText(x.id));
+      const closed =
+        all.find((x) => !x.show && !this.runs(x.id)) ??
+        all.find((x) => x.show && !this.own.isAway(x.id) && !this.holdsText(x.id));
       all = all.filter((x) => x !== closed);
     }
     const windows = onScreen(all);
@@ -1291,14 +1291,26 @@ export class TerminalsPanel {
   private async save(): Promise<void> {
     clearTimeout(this.saving);
     this.saving = undefined;
+    // Each at its own place, trimmed: a layout kept from before F-174-T65 may end a hair outside the area.
+    const mine = placed(this.windows(), this.windows());
+    const theirs = mine.map((w) => w.id).filter((id) => this.own.isAway(id) || this.taking.has(id));
     try {
-      await this.session.request('terminals/layout', {
-        method: 'PUT',
-        // Each at its own place, trimmed: a layout kept from before F-174-T65 may end a hair outside the area.
-        body: JSON.stringify({ windows: placed(this.windows(), this.windows()) }),
-      });
+      await saveCoding(this.session, mine, theirs);
     } catch (e) {
       this.failed(e);
+    }
+  }
+  /** Own windows that changed what is stored of them, until it is read here. */
+  private readonly taking = new Set<string>();
+  private async takes(id: string): Promise<void> {
+    this.taking.add(id);
+    try {
+      const stored = await readLayout(this.session);
+      this.windows.update((mine) => withStored(mine, stored, [id]));
+    } catch (e) {
+      this.failed(e);
+    } finally {
+      this.taking.delete(id);
     }
   }
 }

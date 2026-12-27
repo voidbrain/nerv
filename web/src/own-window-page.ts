@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BxBadge, BxButton, BxIconButton } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import { NO_FOLDER, placed } from '../../src/terminal-windows.ts';
+import { NO_FOLDER } from '../../src/terminal-windows.ts';
 import { AgentSaysLine, AgentState } from './agent-says.ts';
 import { CompareView } from './compare-view.ts';
 import { DatabaseWindow } from './database-window.ts';
@@ -21,6 +21,7 @@ import {
   type AuthAskMessage,
 } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
+import { changeLayout, readLayout, withId } from './own-window-layout.ts';
 import { RequestError, Session } from './session.ts';
 import { SignIn } from './sign-in.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
@@ -322,6 +323,13 @@ export class OwnWindowPage {
     });
     const onPageHide = () => this.announceGone();
     window.addEventListener('pagehide', onPageHide);
+    // Back from the browser's cache it shows again, and must be able to say gone once more.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || this.leaving()) return;
+      this.announcedGone = false;
+      if (this.session.token() && this.id()) this.own.post({ kind: 'showing', id: this.id() });
+    };
+    window.addEventListener('pageshow', onPageShow);
     const onVisibility = () => {
       if (!document.hidden && this.session.token()) void this.syncDoctor();
     };
@@ -352,8 +360,10 @@ export class OwnWindowPage {
 
     inject(DestroyRef).onDestroy(() => {
       stopHandshake();
+      this.announceGone('left');
       detach();
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisibility);
     });
   }
@@ -401,8 +411,8 @@ export class OwnWindowPage {
   private async load(retryMissing: boolean): Promise<void> {
     this.loading.set(true);
     try {
-      const [{ windows }, list] = await Promise.all([
-        this.session.request('terminals/layout') as Promise<{ windows: SavedWindow[] }>,
+      const [windows, list] = await Promise.all([
+        readLayout(this.session),
         this.session.request('terminals') as Promise<TerminalList>,
       ]);
       this.windows.set(windows);
@@ -480,14 +490,9 @@ export class OwnWindowPage {
       })) as { id: string; waits: boolean; key?: string };
       if (key) this.key.set(key);
       this.note.set(waits ? this.t().tmPressEnter : '');
-      const updated = this.windows().map((x) => {
-        if (x.id !== w.id) return x;
-        const { conversation: _before, ...rest } = x;
-        return { ...rest, id, ...(conversation && { conversation }) };
-      });
-      await this.saveLayout(updated);
-      this.own.post({ kind: 'gone', id: w.id });
       this.id.set(id);
+      await this.saveLayout((all) => withId(all, w.id, id, conversation));
+      this.own.post({ kind: 'became', id: w.id, to: id });
       history.replaceState(null, '', `/coding?window=${id}`);
       this.fresh.set(id);
       await this.refresh();
@@ -500,39 +505,34 @@ export class OwnWindowPage {
   }
 
   protected saveFolder(id: string, at: FileAt | null): void {
-    const updated = this.windows().map((w) => {
-      if (w.id !== id) return w;
-      const { path: _before, ...rest } = w;
-      return { ...rest, folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) };
-    });
-    void this.saveLayout(updated);
+    void this.saveEntry(id, ({ path: _before, ...rest }) => ({
+      ...rest,
+      folder: at?.place ?? NO_FOLDER,
+      ...(at?.path && { path: at.path }),
+    }));
   }
 
   protected saveDatabase({ place, path }: FileAt): void {
-    const id = this.id();
-    const updated = this.windows().map((w) => {
-      if (w.id !== id) return w;
-      const { path: _before, ...rest } = w;
-      return { ...rest, folder: place, ...(path && { path }) };
-    });
-    void this.saveLayout(updated);
+    void this.saveEntry(this.id(), ({ path: _before, ...rest }) => ({ ...rest, folder: place, ...(path && { path }) }));
   }
 
   protected saveGit(folder: string): void {
-    const id = this.id();
-    const updated = this.windows().map((w) => (w.id === id ? { ...w, folder } : w));
-    void this.saveLayout(updated);
+    void this.saveEntry(this.id(), (w) => ({ ...w, folder }));
   }
 
-  private async saveLayout(windows: SavedWindow[]): Promise<void> {
-    this.windows.set(windows);
+  private async saveEntry(id: string, change: (w: SavedWindow) => SavedWindow): Promise<void> {
+    if (await this.saveLayout((all) => all.map((w) => (w.id === id ? change(w) : w))))
+      this.own.post({ kind: 'changed', id });
+  }
+  /** Changes the list as it is stored now: Coding may have opened and closed windows since this one read it. */
+  private async saveLayout(change: (windows: SavedWindow[]) => SavedWindow[]): Promise<boolean> {
+    this.windows.update(change);
     try {
-      await this.session.request('terminals/layout', {
-        method: 'PUT',
-        body: JSON.stringify({ windows: placed(windows, windows) }),
-      });
+      await changeLayout(this.session, change);
+      return true;
     } catch (e) {
       this.failed(e);
+      return false;
     }
   }
 
@@ -572,8 +572,7 @@ export class OwnWindowPage {
         }
       }
     }
-    const remaining = this.windows().filter((w) => w.id !== id);
-    await this.saveLayout(remaining);
+    await this.saveLayout((all) => all.filter((w) => w.id !== id));
     this.announcedGone = true;
     this.leaving.set(true);
     this.own.post({ kind: 'closed', id });
@@ -586,10 +585,10 @@ export class OwnWindowPage {
     window.close();
   }
 
-  private announceGone(): void {
+  private announceGone(kind: 'gone' | 'left' = 'gone'): void {
     if (this.announcedGone) return;
     this.announcedGone = true;
     const id = this.id();
-    if (id) this.own.post({ kind: 'gone', id });
+    if (id) this.own.post({ kind, id });
   }
 }

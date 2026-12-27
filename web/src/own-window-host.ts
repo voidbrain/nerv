@@ -17,6 +17,8 @@ import { Session } from './session.ts';
 
 /** How long Bring back waits for the own window's gone notice before restoring the place by itself. */
 const BRING_BACK_WAIT_MS = 150;
+/** The same for Close, which a slow window with unsaved text must be able to refuse. */
+const CLOSE_WAIT_MS = 1000;
 /** How long a window that said gone, but is still there, may take to load again, and how often to look. */
 const RELOAD_WAIT_MS = 5000;
 const RELOAD_LOOK_MS = 100;
@@ -30,6 +32,13 @@ export interface OwnWindowAttachment {
   readonly onBringBack: () => void;
 }
 
+/** What the Coding page does when an own window changed something of it. */
+export interface CodingAttachment {
+  readonly closed: (id: string) => void;
+  readonly became: (id: string, to: string) => void;
+  readonly changed: (id: string) => void;
+}
+
 /**
  * F-174-T45: coordinates the Coding page and its standalone browser windows over one same-origin BroadcastChannel,
  * keeps popup window references for Show it / Bring back / sign-out, and handles one-time admin-token handoff.
@@ -39,16 +48,16 @@ export class OwnWindowHost {
   private readonly session = inject(Session);
   private readonly state = signal<OwnWindowPageState>(INITIAL_OWN_WINDOWS);
   readonly notice = computed(() => this.state().notice);
-  /** Updated when an own window closes itself via its Close button so the Coding page removes it and refreshes. */
-  readonly closedWindow = signal<{ id: string; seq: number } | null>(null);
   private readonly verifySignOut = signOutCheck(this.session);
   private readonly refs = new Map<string, PopupWindow>();
   private readonly returning = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Closing waits for these own windows to say whether they go. */
+  private readonly asked = new Map<string, (goes: boolean) => void>();
   private readonly handoff = new TokenHandoff(typeof location === 'undefined' ? '' : location.origin);
   private readonly channel = openOwnWindowChannel((message) => this.hear(message));
   private ownWindow: OwnWindowAttachment | null = null;
+  private coding: CodingAttachment | null = null;
   private pollTimer: ReturnType<typeof setInterval> | undefined;
-  private closedSeq = 0;
 
   constructor() {
     const offSignOut = this.session.onSignOut(() => this.onLocalSignOut());
@@ -92,6 +101,13 @@ export class OwnWindowHost {
     };
   }
 
+  attachCoding(attachment: CodingAttachment): () => void {
+    this.coding = attachment;
+    return () => {
+      if (this.coding === attachment) this.coding = null;
+    };
+  }
+
   isAway(id: string): boolean {
     return windowPlaceState(this.state(), id) === 'away';
   }
@@ -121,7 +137,7 @@ export class OwnWindowHost {
     this.channel.post({ kind: 'show', id });
   }
 
-  bringBack(id: string): void {
+  bringBack(id: string, wait = BRING_BACK_WAIT_MS): void {
     const ref = this.refs.get(id);
     if (ref?.closed) {
       this.dropRef(id);
@@ -131,19 +147,29 @@ export class OwnWindowHost {
     this.channel.post({ kind: 'bring-back', id });
     // Wait briefly for the own window to reply gone (or stay if it holds text), else close and restore.
     this.cancelReturn(id);
-    const timer = setTimeout(() => {
-      const current = this.refs.get(id);
-      if (current && !current.closed) current.close();
-      this.dropRef(id);
-      this.finishReturn(id);
-    }, BRING_BACK_WAIT_MS);
-    this.returning.set(id, timer);
+    this.returning.set(
+      id,
+      setTimeout(() => this.restore(id), wait),
+    );
   }
 
-  /** Closes an away window because its Close button was pressed on the Coding page. */
-  closeAway(id: string): void {
-    if (!this.isAway(id) && !this.refs.has(id)) return;
-    this.channel.post({ kind: 'bring-back', id });
+  /** Close was pressed on the Coding page; false when the own window stays, for it holds unsaved text. */
+  closeAway(id: string): Promise<boolean> {
+    if (!this.isAway(id) && !this.refs.has(id)) return Promise.resolve(true);
+    return new Promise((done) => {
+      this.answer(id, false);
+      this.asked.set(id, done);
+      this.bringBack(id, CLOSE_WAIT_MS);
+    });
+  }
+  private answer(id: string, goes: boolean): void {
+    this.asked.get(id)?.(goes);
+    this.asked.delete(id);
+  }
+
+  private restore(id: string): void {
+    const ref = this.refs.get(id);
+    if (ref && !ref.closed) ref.close();
     this.dropRef(id);
     this.finishReturn(id);
   }
@@ -163,21 +189,39 @@ export class OwnWindowHost {
     }
     if (message.kind === 'showing') {
       this.cancelReturn(message.id);
+      this.answer(message.id, false);
       this.handoff.revokeWindow(message.id);
       this.state.update((s) => applyChannelToPage(s, message));
     } else if (message.kind === 'gone') {
-      // Bring back's own wait closes the window and restores the place.
+      // Bring back's own wait closes the window and restores the place; Close goes on at once.
+      if (this.asked.has(message.id)) this.restore(message.id);
       if (this.returning.has(message.id)) return;
       if (this.refs.has(message.id)) this.awaitReload(message.id);
       else this.state.update((s) => applyChannelToPage(s, message));
+    } else if (message.kind === 'left') {
+      // A whole Coding page now, so nothing here may close it.
+      this.dropRef(message.id);
+      this.finishReturn(message.id);
+    } else if (message.kind === 'became') {
+      this.cancelReturn(message.id);
+      this.answer(message.id, false);
+      const ref = this.refs.get(message.id);
+      if (ref) this.refs.set(message.to, ref);
+      this.refs.delete(message.id);
+      this.state.update((s) => applyChannelToPage(s, message));
+      this.coding?.became(message.id, message.to);
+    } else if (message.kind === 'changed') {
+      this.coding?.changed(message.id);
     } else if (message.kind === 'stay') {
       this.cancelReturn(message.id);
+      this.answer(message.id, false);
       this.state.update((s) => applyChannelToPage(s, message));
     } else if (message.kind === 'closed') {
       this.cancelReturn(message.id);
       this.dropRef(message.id);
       this.state.update((s) => applyChannelToPage(s, message));
-      this.closedWindow.set({ id: message.id, seq: ++this.closedSeq });
+      this.answer(message.id, true);
+      this.coding?.closed(message.id);
     }
   }
 
@@ -203,6 +247,7 @@ export class OwnWindowHost {
     this.handoff.revokeAll();
     for (const timer of this.returning.values()) clearTimeout(timer);
     this.returning.clear();
+    for (const id of [...this.asked.keys()]) this.answer(id, false);
     for (const ref of this.refs.values()) if (!ref.closed) ref.close();
     this.refs.clear();
     this.stopPolling();
@@ -227,6 +272,7 @@ export class OwnWindowHost {
   private finishReturn(id: string): void {
     this.cancelReturn(id);
     this.state.update((s) => markHere(s, id));
+    this.answer(id, true);
   }
 
   private checkClosed(): void {
