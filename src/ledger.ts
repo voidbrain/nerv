@@ -844,7 +844,7 @@ export class Ledger {
     // page costs the same however long the history is.
     const newest = SAID.map(
       (kind) =>
-        `SELECT * FROM (SELECT e.* FROM events e CROSS JOIN sorties s ON s.id=e.sortie_id WHERE e.kind='${kind}' AND e.sequence<:before AND s.source='misato' ORDER BY e.sequence DESC LIMIT :limit)`,
+        `SELECT * FROM (SELECT e.* FROM events e CROSS JOIN sorties s ON s.id=e.sortie_id WHERE e.kind='${kind}' AND e.sequence<:before AND s.source='misato' AND json_extract(e.payload,'$.text') IS NOT NULL ORDER BY e.sequence DESC LIMIT :limit)`,
     ).join(' UNION ALL ');
     const rows = this.db
       .prepare(

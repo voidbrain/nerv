@@ -242,8 +242,9 @@ export class CommsPanel {
     return [...some(this.kept(), Infinity), ...some(this.all())]
       .sort((a, b) => a.at - b.at)
       .map((l) => {
-        const exchange = l.exchange ?? (l.sortie && l.chat ? l.key.split(':')[0] : undefined);
-        return { ...l, exchange, from: from.get(exchange) };
+        // Every line of a request belongs to its exchange, so the line about her memory never stands inside one.
+        const exchange = l.exchange ?? (l.sortie ? l.key.split(':')[0] : undefined);
+        return { ...l, exchange, from: l.chat ? from.get(exchange) : undefined };
       });
   });
   protected readonly memory = computed(() => (this.find().trim() ? null : this.chat.memory(this.lines())));

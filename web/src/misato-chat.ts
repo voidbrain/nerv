@@ -187,7 +187,7 @@ export class MisatoChat {
   async cancel(line: Said): Promise<void> {
     const id = line.cancel;
     if (!id) return;
-    this.said.update((all) => all.map((l) => (l === line ? { ...l, cancel: undefined } : l)));
+    this.said.update((all) => all.map((l) => (l.cancel === id ? { ...l, cancel: undefined } : l)));
     let problem: string | undefined;
     try {
       await this.session.request('queue/' + encodeURIComponent(id), { method: 'DELETE' });
