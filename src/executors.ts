@@ -864,9 +864,8 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about:
-      "Approves a coding job's open PR, at the commit on the card, with the owner's gh login after approval. Never merges.",
-    args: '{"jobId": string, "repo": string, "pr": number, "head": string (40-character commit)}',
+    about: "Approves a job's PR at that head after the owner's card; never merges.",
+    args: '"jobId", + as github.update_branch',
   },
   {
     name: 'bambu.handoff',
