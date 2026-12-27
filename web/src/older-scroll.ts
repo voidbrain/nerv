@@ -14,8 +14,11 @@ export async function showOlder(host: HTMLElement, injector: Injector, load: () 
   // Once the page has drawn them: in that same render the log moves to its end, if the reader was there.
   await new Promise<void>((done) => afterNextRender({ read: () => done() }, { injector }));
   if (!log) return;
-  if (first?.previousElementSibling)
+  if (first?.previousElementSibling) {
     log.scrollTop += first.getBoundingClientRect().top - log.getBoundingClientRect().bottom;
+    // Told at once: until the browser says it scrolled, a line that comes meanwhile would send the log back to its end.
+    log.dispatchEvent(new Event('scroll'));
+  }
   if (button && !button.isConnected) log.focus({ preventScroll: true });
   log.setAttribute('aria-live', 'polite');
 }

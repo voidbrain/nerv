@@ -250,8 +250,7 @@ import { LaneStarter } from './lane-starter.ts';
 import { Lanes, type LaneStart } from './lanes.ts';
 import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
-import { saidIn, type SaidPage } from './older-messages.ts';
-import type { TraceEvent } from './trace-event.ts';
+import { olderMessages, stillSeen } from './conversation-reads.ts';
 /** B-586-T04: growing pauses before trying the tools process again after a failed start (5 retries, then give up). */
 const TOOLS_RETRY_PAUSES_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
 
@@ -937,30 +936,13 @@ export class Runtime implements StoreApi {
   handsFree(message: string, conversation?: string): boolean {
     return this.chatController.handsFree(message, conversation);
   }
-  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
-  async chatHistory(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]> {
-    const turns = (await this.nervous.call('misato.context', { conversation })) as {
-      request: string;
-      reply?: string;
-      source?: string;
-    }[];
-    return turns.map(({ request, reply, source }) => ({
-      request,
-      ...(reply ? { reply } : {}),
-      ...(source ? { sortieId: source } : {}),
-    }));
+  /** F-250-T01: what Misato still sees of a conversation, its words only. */
+  chatHistory(conversation: string) {
+    return stillSeen(this.nervous, conversation);
   }
-  /** F-250-T03: a page of what was said with Misato, before `before`; the newest page also says what she still sees. */
-  async chatOlder(conversation: string, before?: number): Promise<SaidPage> {
-    const page = (await this.nervous.call('misato.older', before ? { before } : {})) as {
-      events: (TraceEvent & { conversation: string | null })[];
-      next: number | null;
-    };
-    return {
-      events: page.events.map(({ conversation: of, ...e }) => ({ ...e, channel: saidIn(of, conversation) })),
-      next: page.next,
-      ...(before ? {} : { remembers: (await this.chatHistory(conversation)).flatMap((e) => e.sortieId ?? []) }),
-    };
+  /** F-250-T03: a page of what was said with her, before `before`. */
+  chatOlder(conversation: string, before?: number) {
+    return olderMessages(this.nervous, conversation, before);
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {

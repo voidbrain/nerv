@@ -25,6 +25,9 @@ const answerShape = (properties: Record<string, unknown>) => ({
   properties,
   additionalProperties: false,
 });
+const inConversation = answerShape({
+  conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 },
+});
 const inboxAnswer = {
   anyOf: [
     answerShape({ optionIds: { type: 'array', maxItems: 20, items: surfaceId }, other: answerNote(500) }),
@@ -1096,12 +1099,7 @@ export const methodSchemas = {
     properties: { text: { type: 'string', minLength: 1, maxLength: 8000 } },
     additionalProperties: false,
   },
-  'misato.question': {
-    type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
-    additionalProperties: false,
-  },
+  'misato.question': inConversation,
   'misato.ask': {
     type: 'object',
     required: ['sortieId', 'text', 'conversation'],
@@ -1131,12 +1129,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  'misato.context': {
-    type: 'object',
-    required: ['conversation'],
-    properties: { conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 } },
-    additionalProperties: false,
-  },
+  'misato.context': inConversation,
   'misato.older': {
     type: 'object',
     properties: { before: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },

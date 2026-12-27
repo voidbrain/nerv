@@ -19,6 +19,14 @@ export interface SaidPage {
   remembers?: string[];
 }
 
+/** What the service reads back of the conversations with Misato. */
+export interface ChatHistoryApi {
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]>;
+  /** A page of everything said with Misato (GET /api/chat/history). */
+  chatOlder?(conversation: string, before?: number): Promise<SaidPage>;
+}
+
 const WORDS = {
   en: {
     begins: 'From here on Misato remembers this conversation.',

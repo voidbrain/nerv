@@ -48,6 +48,7 @@ import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
+import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
@@ -718,8 +719,6 @@ process.on('message', (value: unknown) => {
           })),
         ];
       }
-      case 'misato.question':
-        return store.ledger.question(params.conversation as string);
       case 'misato.ask':
         return store.ledger.ask(
           params.sortieId as string,
@@ -732,12 +731,11 @@ process.on('message', (value: unknown) => {
         );
       case 'misato.answer':
         return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);
+      case 'misato.question':
       case 'misato.context':
-        return store.ledger.conversation(params.conversation as string);
       case 'misato.older':
-        return store.ledger.saidBefore(params.before as number | undefined);
       case 'misato.said':
-        return store.ledger.said(params.sortieId as string, params.after as number | undefined);
+        return readConversation(store.ledger, method, params);
       case 'misato.claim':
         return store.claimResume(params.sortieId as string);
       case 'worker.refuseApproval':

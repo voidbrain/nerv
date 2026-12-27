@@ -28,7 +28,6 @@ import type { Step } from './misato.ts';
 import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
-import type { TraceEvent } from './trace-event.ts';
 import {
   EVENT_SCHEMA_VERSION,
   encodePayload,
@@ -39,9 +38,6 @@ import {
   type EventPayloads,
   type SortieEvent,
 } from './events.ts';
-/** F-250-T03: the events that are words of the owner or of Misato, and how many a page of older messages has. */
-const SAID = ['misato.request', 'misato.asked', 'misato.answered', 'misato.reply'];
-const SAID_PAGE = 40;
 /** Central Dogma (F-024): sorties, actions, grants (A.T. Fields), approvals (Misato's apartment) and append-only events. */
 export const LEDGER_SCHEMA = `
  CREATE TABLE IF NOT EXISTS sorties(id TEXT PRIMARY KEY, source TEXT NOT NULL, title TEXT NOT NULL, trust TEXT NOT NULL, status TEXT NOT NULL, rejects INTEGER NOT NULL DEFAULT 0, spent REAL NOT NULL DEFAULT 0, created TEXT NOT NULL, closed TEXT);
@@ -906,41 +902,6 @@ export class Ledger {
       ...this.exchange(r.sortie_id, r.payload),
       ...(hidden.get(r.sortie_id) ? { secretGone: true as const } : {}),
     }));
-  }
-  /**
-   * F-250-T03: what the owner and Misato said, in every conversation, before `before` (a sequence), oldest first: a
-   * page of at most SAID_PAGE lines, its texts alone, with the cursor of the page before it. A message whose text is no
-   * longer kept (the nightly prune, F-137-T03, leaves "…") or that cannot be read is left out.
-   */
-  saidBefore(before = Number.MAX_SAFE_INTEGER): {
-    events: (TraceEvent & { conversation: string | null })[];
-    next: number | null;
-  } {
-    if (!Number.isSafeInteger(before) || before < 1) throw new Error('Invalid cursor.');
-    // Each kind by the index on kind and sequence, and a sortie's request by the one on sortie (hence +r.kind), so a
-    // page costs the same however long the history is.
-    const newest = SAID.map(
-      (kind) =>
-        `SELECT * FROM (SELECT e.* FROM events e CROSS JOIN sorties s ON s.id=e.sortie_id WHERE e.kind='${kind}' AND e.sequence<:before AND s.source='misato' AND CASE WHEN json_valid(e.payload) THEN json_extract(e.payload,'$.text') END<>'…' ORDER BY e.sequence DESC LIMIT :limit)`,
-    ).join(' UNION ALL ');
-    const rows = this.db
-      .prepare(
-        `SELECT e.sequence,e.sortie_id AS sortieId,e.kind,json_extract(e.payload,'$.text') AS text,e.created,
-   (SELECT CASE WHEN json_valid(r.payload) THEN json_extract(r.payload,'$.conversation') END FROM events r WHERE r.sortie_id=e.sortie_id AND +r.kind='misato.request' ORDER BY r.sequence LIMIT 1) AS conversation
-   FROM (${newest}) e ORDER BY e.sequence DESC LIMIT :limit`,
-      )
-      .all({ before, limit: SAID_PAGE + 1 }) as unknown as (TraceEvent & {
-      text: string;
-      conversation: string | null;
-    })[];
-    const events: (TraceEvent & { conversation: string | null })[] = [];
-    let bytes = 0;
-    for (const { text, ...e } of rows) {
-      bytes += Buffer.byteLength(JSON.stringify(text)) + 300;
-      if (events.length === SAID_PAGE || (events.length && bytes > EVENT_PAGE_BYTES)) break;
-      events.unshift({ ...e, payload: { text } });
-    }
-    return { events, next: events.length < rows.length ? events[0]!.sequence : null };
   }
   /** When the owner last asked Misato anything, for Instrumentality's idle mode. */
   lastRequestAt(): string | null {
