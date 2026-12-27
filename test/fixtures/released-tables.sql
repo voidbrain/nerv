@@ -287,6 +287,7 @@ CREATE TABLE orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL
 CREATE TABLE orchestration_piece_sorties(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, sortie_id TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
 CREATE TABLE orchestration_plan_calls(sortie_id TEXT NOT NULL, plan_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY(sortie_id, plan_hash));
 CREATE TABLE orchestration_runs(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('planned','running','completed','failed','blocked','cancelled')), plan_json TEXT NOT NULL, limits_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE outside_agent_runs(id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', step TEXT, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL, ended TEXT, how TEXT);
 CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL);
 CREATE TABLE pantry_items (
   id TEXT PRIMARY KEY,
