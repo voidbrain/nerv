@@ -4,13 +4,14 @@
   "parent": "F-130",
   "title": "A sortie's plan on /full says who asked, who advised, how long and what was answered",
   "goal": "The plan tells the whole story again",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan shows started by and its status, Advised by, the planning rounds, timings and each action's duration, and Misato's reply; a sortie with no actions says why",
     "A sortie forwarded to another base has Inspect on that base (GET /api/bases/:id/sorties/:id) and the words for forwarded and answered; a base that does not answer is said",
     "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
-    "Found in the review of #2544, 2026-12-23: a sortie that has ended while its request for another base has no answer yet says so in its plan and offers to cancel that request (the service already can: POST /api/sorties/:id/spear); today the plan of an ended sortie has no button"
+    "Found in the review of #2544, 2026-12-23: a sortie that has ended while its request for another base has no answer yet says so in its plan and offers to cancel that request (the service already can: POST /api/sorties/:id/spear); today the plan of an ended sortie has no button",
+    "2026-12-27, implemented: the plan says who asked and how it stands, who advised, the model rounds among the actions, how long each part and action took, the reply, and why there are no actions. A sortie another base answered is read there on a press, and a base that does not answer is said. An ended sortie whose request for another base has no answer says so and can cancel it. test/sortie-plan.browser.mjs, red first: en and it, axe in four looks, 390 px."
   ],
   "dependsOn": [
     "F-130-T06",
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

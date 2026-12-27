@@ -71,6 +71,7 @@ import {
   type WorkerInferRequest,
 } from './model.ts';
 import type { Effect, Stage } from './policy.ts';
+import type { SortieStory } from './sortie-story.ts';
 import type { ModelRound, RoleTimingStats, SortieTiming } from './timing.ts';
 import type {
   PilotRegistry,
@@ -620,7 +621,13 @@ export class Runtime implements StoreApi {
   }
   async sortie(id: string) {
     return (await this.nervous.call('sorties.get', { id })) as
-      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | null;
+      | (SortieSummary & {
+          detail: ActionDetail[];
+          timings?: SortieTiming[];
+          rounds?: ModelRound[];
+          story?: SortieStory;
+        })
+      | null;
   }
   async events(sortieId: string, after = 0, limit = 50) {
     return (await this.nervous.call('events.page', { sortieId, after, limit })) as SortieEvent[];
