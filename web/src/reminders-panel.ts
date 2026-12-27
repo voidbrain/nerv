@@ -1,8 +1,9 @@
-import { Component, computed, effect, ElementRef, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { BxButton, BxCard, BxListRow } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { formatDate } from '../../src/dates.ts';
-import { reminderWhen } from '../../src/home-view.ts';
+import { reminderIn, reminderWhen } from '../../src/home-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed, type ComingReminder } from './live-feed.ts';
 import { Session } from './session.ts';
@@ -24,10 +25,18 @@ const SHOWN = 3;
  */
 @Component({
   selector: 'nerv-reminders',
-  imports: [BxButton, BxCard, BxListRow],
+  imports: [BxButton, BxCard, BxListRow, NgTemplateOutlet],
   template: `
-    <bx-card [heading]="t().hmNext" [headingLevel]="2">
-      <bx-button bx-card-meta class="new" size="sm" variant="secondary" [expanded]="adding()" (pressed)="startAdd()">{{ t().hmNew }}</bx-button>
+    @if (embedded()) {
+      <bx-button class="new" size="sm" variant="secondary" [expanded]="adding()" (pressed)="startAdd()">{{ t().hmNew }}</bx-button>
+      <ng-container [ngTemplateOutlet]="body" />
+    } @else {
+      <bx-card [heading]="t().hmNext" [headingLevel]="2">
+        <bx-button bx-card-meta class="new" size="sm" variant="secondary" [expanded]="adding()" (pressed)="startAdd()">{{ t().hmNew }}</bx-button>
+        <ng-container [ngTemplateOutlet]="body" />
+      </bx-card>
+    }
+    <ng-template #body>
       @if (problem(); as text) {
         <p role="alert" class="bad">{{ text }}</p>
       }
@@ -72,7 +81,7 @@ const SHOWN = 3;
           every() ? t().hmFewer : t().hmAll.replace('{n}', '' + pending())
         }}</bx-button>
       }
-    </bx-card>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -156,6 +165,8 @@ export class RemindersPanel {
   private readonly lang = inject(Language);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly t = this.lang.t;
+  /** Drawn inside another panel (Coming up on /full): no card of its own, and how far away each one is. */
+  readonly embedded = input(false);
   protected readonly adding = signal(false);
   protected readonly editing = signal<string | null>(null);
   protected readonly problem = signal('');
@@ -178,7 +189,8 @@ export class RemindersPanel {
   }
 
   protected at(r: ComingReminder): string {
-    return reminderWhen(r, new Date(), this.lang.lang());
+    const when = reminderWhen(r, new Date(), this.lang.lang());
+    return this.embedded() ? `${when} · ${reminderIn(this.target(r), new Date(), this.lang.lang())}` : when;
   }
   /** The time the owner edits: an "until" reminder's end, else when it is due. */
   protected target(r: ComingReminder): string {

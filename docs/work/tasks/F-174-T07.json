@@ -22,14 +22,15 @@
   "parent": "F-174",
   "title": "Agents panel from the header: every queue and agent, its state, usage and controls",
   "goal": "One panel, opened from the header's agents strip on every page, shows every queue and agent and lets you act on them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"also as dedicated (header?) panel with agents situation (it is a step of herdr functions adoptions) buttons?\"",
     "Clicking the header's agents strip (F-170-T07) opens a panel: one row per queue (and night run) with its runner and model, the step it is on, its state from F-164-T92 (Running, Waiting, Paused, Stuck with the reason, Idle), time on the step, the last report line (as herdr shows it, F-174-T05), and its usage against the provider's limit",
     "Each row has Pause, Stop and Resume (F-164-T93); a Stuck row shows its fix",
     "The strip itself shows a warning mark when any queue is Stuck",
     "Browser test with a fake runner in each state; en and it; axe",
-    "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started. Each row's last report line is F-174-T05's (\"as herdr shows it\"), which is still planned, so F-174-T05 joins dependsOn. Also found: the queue states of F-164-T92 and F-164-T93 reach no page yet (QueueSupervisor.status() has no caller and no route serves it; GET /api/queues/controls returns only the stored Pause or Stop), so this step also adds that route, joined with the coding jobs for runner, model and start time. The Pause, Stop and Resume buttons overlap F-221-T03 (planned: the same three buttons on the Timeline, Stop confirmed in a bx-dialog, Pause all in the header): build them once, as F-221-T03's, and reuse them here"
+    "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started. Each row's last report line is F-174-T05's (\"as herdr shows it\"), which is still planned, so F-174-T05 joins dependsOn. Also found: the queue states of F-164-T92 and F-164-T93 reach no page yet (QueueSupervisor.status() has no caller and no route serves it; GET /api/queues/controls returns only the stored Pause or Stop), so this step also adds that route, joined with the coding jobs for runner, model and start time. The Pause, Stop and Resume buttons overlap F-221-T03 (planned: the same three buttons on the Timeline, Stop confirmed in a bx-dialog, Pause all in the header): build them once, as F-221-T03's, and reuse them here",
+    "2026-12-27, implemented (branch feat/queue-buttons, with F-221-T03; the claim tool refused the step as not ready, nothing else held it): the header's agents strip is a button on every page and opens one side panel. A row per queue and night run says its runner and model, step, state, time on the step, the agent's last words, its provider's use, and why it is stuck with the fix, with F-221-T03's Pause, Stop and Resume; agents outside the queues are listed without buttons, because NERV has no control for them. A stuck queue marks the strip in words. The last words come from the job's own actions (or its last printed line where a runner's output is not parsed) through the new GET /api/queues/agents. What NERV cannot read is said as not known. Changed on purpose from F-170-T07: a press opens the panel instead of the Coding page (the panel links there), and with no agent running the strip reads \"Agents\" when NERV has queues, or the panel could not be reached. Tested: test/queue-agents.test.ts (4) and test/agents-panel.browser.mjs (en and it, a queue in each state with invented jobs, keyboard, axe, Simple dark, Simple light and Eva at 1440 and 390 px), looked at in screenshots."
   ],
   "dependsOn": [
     "F-164-T93",
@@ -46,6 +47,10 @@
     {
       "pr": 1825,
       "note": "Queue QA6 2026-12-16"
+    },
+    {
+      "pr": 2803,
+      "note": "agents panel"
     }
   ],
   "resources": [

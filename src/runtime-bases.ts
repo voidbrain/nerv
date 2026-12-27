@@ -1,6 +1,7 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import { announceRefusal, BASE_DASHBOARDS_FILE, BaseDashboards } from './base-dashboards.ts';
+import { buildInfo } from './build.ts';
 import { channelIsFresh, sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
 import { readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
@@ -247,13 +248,13 @@ export class RuntimeBases {
     this.reachableHeard.set(baseId, { peers: [...peers], at });
   }
 
-  /** This base's health as it reports it to its peers: degraded with the reasons doctor and status give. */
+  /** This base's health as it reports it to its peers: degraded with the reasons doctor and status give, and its version. */
   async baseHealth(): Promise<BaseHealth> {
     const h = await this.host.health();
     const reasons = [
       ...new Set([...(h.processes.brainAlive === false ? ['brain process not alive'] : []), ...h.degraded]),
     ].slice(0, 3);
-    return { state: reasons.length ? 'degraded' : 'online', reasons };
+    return { state: reasons.length ? 'degraded' : 'online', reasons, version: buildInfo().version };
   }
 
   async bases() {
@@ -303,8 +304,11 @@ export class RuntimeBases {
               : null;
       const dashboard =
         b.status !== 'enrolled' ? undefined : self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
+      // F-163-T02: a base that is offline keeps the version it said last.
+      const version = b.status !== 'enrolled' ? undefined : self ? buildInfo().version : heard?.version;
       return {
         ...b,
+        ...(version ? { version } : {}),
         ...(dashboard ? { dashboard } : {}),
         channel,
         channelFresh,

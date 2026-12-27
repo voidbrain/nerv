@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import type { ChannelState } from '../src/channel-state.ts';
 import { makeServer } from '../src/server.ts';
 import assert from 'node:assert/strict';
+import { buildInfo } from '../src/build.ts';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { createServer } from 'node:net';
 import { Store } from '../src/store.ts';
@@ -523,6 +524,7 @@ test(
         online: boolean;
         self: boolean;
         health: { state: string; reasons: string[] } | null;
+        version?: string;
       };
       await until(
         async () => ((await b.bases()) as Base[]).find((x) => x.baseId === 'NERV-01')?.health?.state === 'degraded',
@@ -531,6 +533,7 @@ test(
       const seenByB = (await b.bases()) as Base[];
       const tokyo = seenByB.find((x) => x.baseId === 'NERV-01')!;
       assert.ok(tokyo.online);
+      assert.equal(tokyo.version, buildInfo().version, 'F-163-T02: the version came with its heartbeat');
       assert.match(tokyo.health!.reasons[0]!, /^S² local route down since .*: Local route \(S²\) unreachable\./);
       assert.equal(
         seenByB.find((x) => x.self)!.health!.state,

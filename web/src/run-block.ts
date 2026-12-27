@@ -52,6 +52,12 @@ import { QueueForm } from './queue-form.ts';
       @if (!running()) {
         <p class="rb-idle" data-testid="rv-idle" [attr.title]="t().rvIdle">{{ t().rvIdle }}</p>
       }
+      @for (gone of removed(); track gone.queue) {
+        <p class="rb-removed" data-testid="rv-removed">
+          {{ gone.words }}
+          <bx-button size="sm" variant="secondary" (click)="bringBack.emit(gone.queue)">{{ gone.back }}</bx-button>
+        </p>
+      }
       <div class="rb-add">
         <nerv-queue-form [today]="today()" [label]="t().rvAddRun" />
         <bx-button
@@ -127,6 +133,13 @@ import { QueueForm } from './queue-form.ts';
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    .rb-removed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-2);
+      margin: 0;
+    }
     .rb-add {
       display: flex;
       flex-wrap: wrap;
@@ -152,6 +165,8 @@ export class RunBlock {
   readonly previewing = input(false);
   /** F-181-T21: What if: +1 agent now, previewed in the river before it changes the Run rows. */
   readonly whatIf = output<void>();
+  /** F-185-T43: a removed queue's Bring back: its number. */
+  readonly bringBack = output<number>();
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
@@ -199,9 +214,32 @@ export class RunBlock {
     ].join(' · ');
   }
 
+  /** F-185-T43: the queues off the River, each with its way back. */
+  protected readonly removed = computed(() =>
+    this.store
+      .controls()
+      .filter((c) => c.removed)
+      .map(({ queue }) => {
+        const name = this.t().rvQueue.replace('{n}', queueName(queue));
+        return {
+          queue,
+          words: this.t().rvRemoved.replace('{queue}', name),
+          back: this.t().rvBringBack.replace('{queue}', name),
+        };
+      }),
+  );
+
   protected readonly rows = computed(() => {
     const t = this.t();
-    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now(), this.last())
+    // The stopped queues are left out by number: any of them may be stopped or removed, not only the last.
+    const stopped = new Set(
+      this.store
+        .controls()
+        .filter((c) => c.control === 'stopped')
+        .map((c) => c.queue),
+    );
+    return runRows({ ...this.store.saved(), queues: this.store.saved().queues ?? 1 }, this.now(), this.last())
+      .map((row) => (row.start === 'now' ? { ...row, agents: row.agents.filter((a) => !stopped.has(a.queue)) } : row))
       .map((row, i) => ({
         key: i,
         summary: runRowSummary(

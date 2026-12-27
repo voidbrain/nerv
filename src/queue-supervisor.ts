@@ -30,7 +30,15 @@ import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type NervHold, type StepBlock } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
-import { queueName, runnerAgent, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
+import {
+  queueName,
+  runnerAgent,
+  runRows,
+  type QueueControlAction,
+  type QueueRun,
+  type Runner,
+  type RunnerChoice,
+} from './queue-runs.ts';
 import {
   cardRequest,
   ownCardNote,
@@ -617,13 +625,13 @@ export class QueueSupervisor {
    * (a card the owner declined stays declined). The Stop reaches the running job in the pass that follows, and again in
    * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
-  async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+  async control(queue: number | 'all', action: QueueControlAction): Promise<void> {
     this.setControl(queue, action);
     return this.tick();
   }
 
   /** B-545: the control stored, without the pass that obeys it. */
-  setControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): void {
+  setControl(queue: number | 'all', action: QueueControlAction): void {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
@@ -632,7 +640,7 @@ export class QueueSupervisor {
           this.resumed.add(q);
           this.freezeWait.delete(q);
         }
-      else throw new Error('Stop acts on one queue; all queues take Pause or Resume.');
+      else throw new Error('Stop and Remove act on one queue; all queues take Pause or Resume.');
     } else if (action === 'resume') {
       this.store.setControl(queue, null);
       this.resumed.add(queue);
@@ -640,7 +648,8 @@ export class QueueSupervisor {
       this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
-    else throw new Error('A queue takes pause, stop or resume.');
+    else if (action === 'remove') this.store.remove(queue, now);
+    else throw new Error('A queue takes pause, stop, resume or remove.');
   }
 
   /** One pass at a time; a tick asked for during a pass runs once after it. */

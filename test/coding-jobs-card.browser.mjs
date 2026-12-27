@@ -212,7 +212,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('installing')`,
         10000,
       );
-      assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /completed/);
+      assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /^\s*Finished\s*$/);
 
       // Ended, no PR: Open PR (the coding.push_pr card) and Ask for changes; never a merge button.
       await openTab(2);
@@ -258,7 +258,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       assert.deepEqual(followUps, [{ source: 'owner-press', args: { jobId, prompt: 'rename the helper' } }]);
       // The new run is a job of its own in the list, in the first one's folder; the rest of the test stays on the first.
       const next = `nerv-coding-jobs-card li[data-job^="${jobId}-c"]`;
-      await until(`/completed/.test(document.querySelector('${next} .state')?.textContent ?? '')`, 30000);
+      await until(`/Finished/.test(document.querySelector('${next} .state')?.textContent ?? '')`, 30000);
       assert.equal(runs.length, 2);
       assert.equal(runs[1].folder, runs[0].folder);
       assert.match(runs[1].prompt, /rename the helper/);
@@ -294,7 +294,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       await choose(evaluate, SELECT.lang, 'it');
       await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi')`, 5000);
-      assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /finito/);
+      assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /^\s*Finito\s*$/);
       await openTab(4);
       await until(
         `document.querySelector('${row} [data-testid="cj-live"]')?.textContent.includes('Il lavoro è finito')`,

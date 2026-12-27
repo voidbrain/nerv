@@ -88,7 +88,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${next}?.querySelector('[data-queued="req-1"]')`, 30000);
         if (language === 'it') await choose(evaluate, 0, 'it');
         await until(`!!${button(next, w.cancel)}`, 10000);
-        assert.match(await evaluate(`${next}.querySelector('[data-reminder]').textContent`), /Neutral reminder/);
+        // F-130-T39: the reminder row is Home's, with Edit and Cancel and how far away it is.
+        const row = `${next}.querySelector('[data-reminder-id]')`;
+        await until(
+          `!!${row}?.querySelector('.edit-btn button') && !!${row}?.querySelector('.cancel-btn button')`,
+          10000,
+        );
+        assert.match(await evaluate(`${row}.textContent`), /Neutral reminder/);
+        assert.match(await evaluate(`${row}.textContent`), language === 'it' ? /tra \d+ g/ : /in \d+ d/);
+        await evaluate(`${row}.querySelector('.edit-btn button').click()`);
+        await until(`!!${row}?.querySelector('.rem-edit input')`, 10000);
+        await evaluate(
+          `(() => { const i = ${row}.querySelector('.rem-edit input'); i.value = 'Neutral renamed'; i.dispatchEvent(new Event('input')); ${row}.querySelector('.rem-edit').dispatchEvent(new Event('submit')); })()`,
+        );
+        await until(`${row}?.textContent.includes('Neutral renamed')`, 10000);
         assert.match(await evaluate(`${next}.querySelector('[data-recent]').textContent`), /Neutral delivered/);
         await until(`${usage}.querySelectorAll('[data-usage]').length === 5`, 10000);
         await until(

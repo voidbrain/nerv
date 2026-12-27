@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Remove any queue with nothing running from its menu on the River, and bring it back",
   "goal": "The owner takes a queue he does not use off the River, whichever its number, and can bring it back",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"remove q-01 (and shift)?\". The same day he moved Q-01 to the Claude subscription and restarted it, so Q-01 stays; this step is for any queue he does not use",
     "Read in the code 2026-12-22 (main 5af1b4255). A stopped queue keeps its number and its empty column on the River, its head offering Resume; only its batches go (web/src/river-view.ts lanes, src/batch-river.ts riverPlan). The menu offers Stop only on the last queue not stopped, while another runs (src/queue-runs.ts queueControls); the API stops any queue",
@@ -14,7 +14,9 @@
     "The other queues keep their numbers, approvals, batches and history. No renumbering: jobs, approvals, branches and history are stored by queue number (the owner's \"and shift\" is answered this way)",
     "The removed queue's open steps are free for the other queues, and are not worked on twice when it comes back",
     "The Run panel names each removed queue with Bring back, which is today's Resume; Resume all leaves removed queues out (test/queue-controls.test.ts changes on purpose)",
-    "Browser test in English and Italian, 1440 and 390 px, axe clean (test/workshop-river-queue-menu.browser.mjs changes on purpose: a stopped queue's head no longer stays)"
+    "Browser test in English and Italian, 1440 and 390 px, axe clean (test/workshop-river-queue-menu.browser.mjs changes on purpose: a stopped queue's head no longer stays)",
+    "2026-12-26, Done 2026-12-26: Remove skips the open steps with no hold and marks the queue removed; Bring back is Resume; the admin token may not remove. Owner that day: \"put this in another queue and close this\", without losing or parking its steps",
+    "2026-12-27, with F-221-T03 and F-174-T07 (PR #2803): a removed queue has no queue row on the Timeline or in the agents panel, GET /api/queues/agents leaves it out, and the header offers no Resume all for it; the River's Run block still brings it back (test/queue-rows.test.ts, test/queue-agents.test.ts, test/queue-buttons.browser.mjs)"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,13 +42,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed from the code read. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 3.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2784,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],

@@ -210,7 +210,7 @@ import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
-import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
+import { DEFAULT_QUEUE_RUNNER, runRows, type QueueControlAction } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
@@ -2426,7 +2426,7 @@ export class Runtime implements StoreApi {
    * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
    * answer comes once the control is stored; the pass that obeys it goes on by itself.
    */
-  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+  async queueControl(queue: number | 'all', action: QueueControlAction): Promise<QueueControlRow[]> {
     const supervisor = this.queueSupervisor();
     supervisor.setControl(queue, action);
     void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));

@@ -22,6 +22,7 @@ import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { pageFeed } from '../page-feed.ts';
 import { UsageRings } from '../usage-rings.ts';
+import { PauseAll } from '../pause-all.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
@@ -133,6 +134,7 @@ function wideScreen() {
     BaseSwitcher,
     UpdatePrompt,
     UsageRings,
+    PauseAll,
     RunningAgents,
   ],
   host: {
@@ -204,6 +206,7 @@ function wideScreen() {
       <ng-template #links>
         @if (session.token()) {
           <nerv-usage-rings />
+          <nerv-pause-all />
           <nerv-running-agents />
         }
         @if (!workshop) {
@@ -444,6 +447,10 @@ function wideScreen() {
     .dash-head p,
     .dash-head label {
       color: var(--hdr-fg);
+    }
+    /* The queues' buttons and the agents strip, in the bar's own colour: Eva's bar is a filled band. */
+    .dash-head :is(nerv-pause-all, nerv-running-agents) {
+      --bar-fg: var(--hdr-fg);
     }
     .dash-brand {
       font-weight: 700;

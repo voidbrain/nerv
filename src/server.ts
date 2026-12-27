@@ -49,6 +49,8 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
+import { LastLines } from './last-lines.ts';
+import { queueAgents } from './queue-agents.ts';
 import { parseQueueSetting, queueTerms } from './queue-setting.ts';
 import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
@@ -192,6 +194,8 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
+  /** F-174-T07: what each queue's agent said last. */
+  const lastLines = new LastLines(store);
   // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
   const feed = store.dashboardRevision
     ? new DashboardFeed(
@@ -1135,11 +1139,16 @@ export function makeServer(
           const action = b.action;
           if (
             Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
-            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume' && action !== 'remove') ||
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
-            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop, resume or remove.');
           // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          // F-185-T43: Remove gives the queue's steps away, so it is the owner's too.
+          if (root && action === 'remove') {
+            reply(403, { error: 'Not removed: press Remove on the page; the admin token only pauses and stops.' });
+            return;
+          }
           if (root && action === 'resume') {
             reply(403, {
               error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',
@@ -1197,6 +1206,30 @@ export function makeServer(
           return;
         }
         reply(200, { queues: store.queueHealth() });
+      } else if (req.method === 'GET' && path === '/api/queues/agents') {
+        // F-174-T07: each queue's runner, model, step and last words, for the agents panel while it is open.
+        if (url.search) throw new Error('Unknown queue agents query.');
+        if (!store.queueHealth) {
+          reply(404, { error: 'Queue health unavailable.' });
+          return;
+        }
+        const now = new Date(options.clock ? options.clock() : Date.now());
+        const settings = store.forecastSettings?.().get() ?? {};
+        const nights = store.queues?.().nightPlans() ?? [];
+        const home = (store as { home?: string }).home;
+        const config = home ? readConfig(home) : undefined;
+        // F-185-T43: a removed queue has no row on the page.
+        const removed = new Set(store.queueControls?.().flatMap((c) => (c.removed ? [c.queue] : [])));
+        const agents = queueAgents(
+          store.queueHealth().filter((h) => !removed.has(h.queue)),
+          (await store.codingJobList?.()) ?? [],
+          (queue) =>
+            nights.find((n) => n.queue === queue) ??
+            queueTerms(settings, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model),
+        );
+        lastLines.keep(agents.flatMap((a) => (a.jobId ? [a.jobId] : [])));
+        const line = async (jobId: string | null) => (jobId ? await lastLines.of(jobId) : null);
+        reply(200, { agents: await Promise.all(agents.map(async (a) => ({ ...a, line: await line(a.jobId) }))) });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');

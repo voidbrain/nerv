@@ -1,6 +1,7 @@
 // @ts-check
 // F-170-T07: the header strip names the running agents (project and step each) next to the usage bar, on the Workshop
-// and on /full; a click opens the coding jobs on /coding (F-174-T11; on /full before); nothing shows when no agent runs. In Chrome (run `npm run build`
+// and on /full; since F-174-T07 (requirement changed) a press opens the agents panel, whose link opens the coding jobs on
+// /coding (F-174-T11); nothing shows when no agent runs and NERV has no queues. In Chrome (run `npm run build`
 // first), Italian and English, axe clean, no sideways scroll at 390 px. Neutral invented jobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.deepEqual(await evaluate(textContrast('nerv-running-agents .dot')), [], 'the dot is readable');
         // A click opens the coding jobs, on the Coding page since F-174-T11.
-        await evaluate(`${strip}.querySelector('a').click()`);
+        await evaluate(`${strip}.querySelector('button').click()`);
+        const link = `document.querySelector('[data-testid="agents-panel"] dialog[open] a[href="/coding"]')`;
+        await until(`!!${link}`, 10000);
+        await evaluate(`${link}.click()`);
         await until(`location.pathname === '/coding' && !!document.querySelector('nerv-coding-jobs-card')`, 30000);
         await until(`!!${strip}`, 30000);
         await page('Emulation.setDeviceMetricsOverride', {

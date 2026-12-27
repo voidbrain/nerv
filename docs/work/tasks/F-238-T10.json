@@ -4,12 +4,13 @@
   "parent": "F-238",
   "title": "A train's panel lists its CI jobs and its reruns again",
   "goal": "A train's panel lists its CI jobs and its reruns again",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The old Landing zone named each CI job of a train with its state in words and its reruns (F-191-T13). The landing board counts the jobs and names only the failed ones, as drawn; the rest belongs in the train's panel, and 🧱 Bricks bx-train-panel draws neither the jobs nor the reruns it is given: a Bricks step first",
     "Failing browser test first: test/workshop-landing-jobs.browser.mjs reads each job with its state in words, the failed one as a link to its run, and the reruns, in the panel; en and it, axe",
     "2026-12-23, Implemented: the panel lists each CI job with its state in words, the failed one as a link to its run, and the reruns, in NERV's words, in the River and in the Timeline's calendar, which share them. test/workshop-landing-jobs.browser.mjs, committed failing first, en and it, axe. On 🧱 Bricks:B-126-T01.",
-    "2026-12-26, read on main: the step stays open. Left: Only the side-by-side picture with the approved drawing is missing; the step names none."
+    "2026-12-26, read on main: the step stays open. Left: Only the side-by-side picture with the approved drawing is missing; the step names none.",
+    "2026-12-27, closed: Side-by-side, built left and approved right: docs/design/river-v2/side-by-side-2026-12-27-train-jobs-en-dark-1440.png beside docs/design/river-v2/matrix-1440.png; invented data. The drawing has no open panel; it takes the place of the plan column and lists each CI job, the reruns and the PRs."
   ],
   "dependsOn": [
     "F-238-T04"
@@ -38,9 +39,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-23. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-23. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -52,6 +53,10 @@
     {
       "pr": 2573,
       "note": "recorded"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

@@ -4,12 +4,13 @@
   "parent": "B-514",
   "title": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
   "goal": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The header ⋯ panel stays inside the viewport whatever side its button sits on: it aligns to the button edge that keeps it on screen (Bricks positioning first; a Bricks fix if the component lacks it)",
     "A failing browser test first at a narrow width (en and it, axe) that checks the panel and the language select lie fully inside the viewport",
     "A screenshot beside the owner report",
-    "2026-12-26, read on main: the step stays open. Left: The promised screenshot beside the owner's report is not in the repository or the PR."
+    "2026-12-26, read on main: the step stays open. Left: The promised screenshot beside the owner's report is not in the repository or the PR.",
+    "2026-12-27, closed: the picture at 390 px is docs/design/B-514/header-menu-en-dark-390.png: the panel and its four choices are inside the screen. The owner's own screenshot is not in Git, so it stands beside his report in words in docs/work/records/B-514.md. test/workshop-header-menu.browser.mjs passes on main 58d9d9d03."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -49,6 +50,10 @@
     {
       "pr": 2685,
       "note": "new Bricks build and the browser test"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ]
 }

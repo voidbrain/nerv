@@ -37,6 +37,13 @@ export type QueueCause =
 /** How long a queue that should work may start nothing before it is idle. */
 export const QUEUE_IDLE_AFTER_MS = 10 * 60_000;
 
+/** F-174-T07: the job a queue runs. */
+export interface QueueJob {
+  step: string;
+  jobId: string;
+  runner: string;
+}
+
 /** What the supervisor says of one queue after a pass (src/queue-supervisor.ts QueueStatus). */
 export interface QueueIdleStatus {
   queue: number;
@@ -48,7 +55,7 @@ export interface QueueIdleStatus {
   /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
   drains?: boolean;
   batch: number | null;
-  job: unknown;
+  job: QueueJob | null;
   wait: string | null;
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
@@ -70,6 +77,8 @@ export interface QueueHealth {
    */
   state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
   batch: number | null;
+  /** F-174-T07: the job it runs; absent when it runs none. */
+  job?: QueueJob;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
@@ -190,7 +199,16 @@ function healthOf(
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)
-      return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+      return {
+        queue: s.queue,
+        state: 'working',
+        batch: s.batch,
+        job: s.job,
+        wait: null,
+        causes: [],
+        since: null,
+        action: null,
+      };
     // B-471-T01: the owner's Pause or Stop is its own state, not a wait.
     if (s.control === 'paused' || s.control === 'stopped')
       return {
@@ -239,15 +257,46 @@ export interface QueueHealthWords {
   rvHealthIdle: string;
   rvHealthPaused: string;
   rvHealthStopped: string;
+  rvHealthOwner: string;
+  rvHealthOwnerSince: string;
+  rvHealthOwnerDay: string;
+  rvHealthWaitingDay: string;
+  rvHealthIdleDay: string;
 }
 
-/** B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54". */
-export function queueHealthHead(h: QueueHealth, words: QueueHealthWords, when: (iso: string) => string): string {
+/** The causes that end only when the owner acts: a decision or step, a card, a Save, a reconcile. */
+const OWNERS: ReadonlySet<QueueCause> = new Set(['owner', 'card', 'needs-save', 'approval-limit', 'update-uncertain']);
+const needsOwner = (h: QueueHealth): boolean =>
+  (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
+
+/** B-441-T06: how the queue does, for its mark on the River: it works, waits, is stuck, or needs the owner. */
+export function queueHealthTone(h: QueueHealth): 'ok' | 'waiting' | 'stuck' | 'owner' {
+  if (needsOwner(h)) return 'owner';
+  return h.state === 'working' ? 'ok' : h.state === 'idle' ? 'stuck' : 'waiting';
+}
+
+/**
+ * B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54",
+ * "needs you since 10:08". `day` gives a time on another day as its day alone, null for one today.
+ */
+export function queueHealthHead(
+  h: QueueHealth,
+  words: QueueHealthWords,
+  when: (iso: string) => string,
+  day: (iso: string) => string | null = () => null,
+): string {
   if (h.state === 'working') return words.rvHealthWorking;
   if (h.state === 'paused') return words.rvHealthPaused;
   if (h.state === 'stopped') return words.rvHealthStopped;
-  if (h.since === null) return words.rvHealthWaiting;
-  return (h.state === 'idle' ? words.rvHealthIdle : words.rvHealthWaitingSince).replace('{time}', when(h.since));
+  const owner = needsOwner(h);
+  if (h.since === null) return owner ? words.rvHealthOwner : words.rvHealthWaiting;
+  const [time, date] = owner
+    ? [words.rvHealthOwnerSince, words.rvHealthOwnerDay]
+    : h.state === 'idle'
+      ? [words.rvHealthIdle, words.rvHealthIdleDay]
+      : [words.rvHealthWaitingSince, words.rvHealthWaitingDay];
+  const other = day(h.since);
+  return other === null ? time.replace('{time}', when(h.since)) : date.replace('{day}', other);
 }
 
 /** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */

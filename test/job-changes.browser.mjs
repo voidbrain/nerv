@@ -53,6 +53,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok((await evaluate(text(`${li} nerv-job-changes`))).includes(W.folder));
         assert.ok((await evaluate(text(`${li} bx-file-tree`))).includes('src'));
         await fits('the list');
+        // F-216-T19: on a phone each name has a line of its own, its note and numbers below it.
+        if (!wide) {
+          const rows = await evaluate(`[...document.querySelectorAll(${JSON.stringify(`${li} .file`)})].map((row) => {
+              const box = (s) => row.querySelector(s)?.getBoundingClientRect();
+              const path = box('.path');
+              return {
+                oneLine: path.height < 24,
+                wordBelow: !box('.word') || box('.word').top >= path.bottom,
+                countsBelow: !box('.counts') || box('.counts').top >= path.bottom,
+              };
+            })`);
+          assert.equal(rows.length, 7);
+          for (const row of rows) assert.deepEqual(row, { oneLine: true, wordBelow: true, countsBelow: true });
+        }
         // The editor's files are those the build names as such for the service worker (tools/lazy-editor.mjs): a size
         // does not tell them apart, the workspace's own largest script is as large as some of them. Its stylesheet and
         // its icon font go by their names too.
@@ -161,7 +175,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press(`${tab}:nth-child(3)`);
         await until(`${text(`${li} [data-testid="cj-pr"]`)} === ${JSON.stringify(W.pr)}`, 10000);
         assert.deepEqual(await evaluate(texts(`${li} .checks li`)), W.checks);
-        assert.match(await evaluate(text(`${li} .comment`)), /^reviewer · COMMENTED: Is a reminder/);
+        // F-216-T17: a review's state in words, not GitHub's COMMENTED.
+        assert.match(
+          await evaluate(text(`${li} .comment`)),
+          new RegExp(`^reviewer · ${language === 'it' ? 'commento' : 'comment'}: Is a reminder`),
+        );
         assert.equal(await evaluate(text(`${li} [data-testid="cj-approve"]`)), W.approve);
         assert.equal(await evaluate(`!!document.querySelector('${li} [data-testid="cj-ask-changes"]')`), true);
         // F-191-T08: the PR's own buttons are in this tab too; one makes the owner's card, bound to the PR's head.

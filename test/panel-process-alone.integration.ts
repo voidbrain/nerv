@@ -90,7 +90,7 @@ test(
       assert.equal(panelOpen, true);
       const pair = spawnSync(
         process.execPath,
-        ['src/cli.ts', 'pair', '--panel', 'Kitchen', '--read-only', '--host', '192.168.0.2'],
+        ['src/cli.ts', 'pair', '--panel', 'Kitchen', '--read-only', '--host', '192.0.2.2'],
         { env, encoding: 'utf8' },
       );
       assert.equal(pair.status, 0, pair.stderr);

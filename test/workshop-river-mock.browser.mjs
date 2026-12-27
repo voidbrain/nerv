@@ -8,7 +8,7 @@
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
 // 11 the running card's finish at now plus its hours, before the next card's (F-181-T43); 12 (F-181-T41) a stacked
-// band's done fold first, at most four open cards, a waiting band folded to its count, inside the first screen of a
+// band's done fold first, then every open card, a waiting band folded to its count, inside the first screen of a
 // 1440 × 1036 window. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,6 @@ const WORDS = {
     cardDocs: /^docs · to do ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^code · now ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 done',
-    more: '+ 3 more',
     waitingFold: '10 steps · 10 h',
     flow: 'Flow',
     run: 'Run 2 agents',
@@ -58,7 +57,6 @@ const WORDS = {
     cardDocs: /^documentazione · da fare ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^codice · ora ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 fatto',
-    more: '+ 3 altri',
     waitingFold: '10 passi · 10 h',
     flow: 'Flusso',
     run: 'Esegui 2 agenti',
@@ -196,19 +194,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(rail.length >= 2 && rail.every((r) => /^\d\d:\d\d$/.test(r)), JSON.stringify(rail));
 
           // Zone 12 (F-181-T41, 🧱 Bricks:F-033-T26): a stacked running band folds its done steps first ("✓ 3 done",
-          // shown with Show done off too, owner 2026-12-19), then at most four open cards, the rest in "+ 3 more"; the
-          // queue's next waiting band folds to its count and hours. The done fold and the cards sit inside the first
+          // shown with Show done off too, owner 2026-12-19), then every open card in the same list (owner 2026-12-26, "remove the +n more"); the
+          // queue's next waiting band folds to its count and hours. The done fold and the first four cards sit inside the first
           // screen; since F-238-T04 (matrix-1440.png, owner 2026-12-22) the trains and landers above take the room that
           // band's head had, until they stack (F-238-T07).
           const stack = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
           const stackRows = await evaluate(
             `[...${stack}.children].map((c) => c.tagName === 'BX-DISCLOSURE' ? c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim() : c.tagName)`,
           );
-          assert.deepEqual(
-            stackRows,
-            [w.doneFold, 'BX-STEP-CARD', 'BX-STEP-CARD', 'BX-STEP-CARD', 'BX-STEP-CARD', w.more],
-            JSON.stringify(stackRows),
-          );
+          assert.deepEqual(stackRows, [w.doneFold, ...Array(7).fill('BX-STEP-CARD')], JSON.stringify(stackRows));
           assert.equal(
             await evaluate(
               `${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack bx-disclosure summary')?.textContent.replace(/\\s+/g, ' ').trim()`,
@@ -218,7 +212,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const screen = await evaluate(`(() => {
             const box = (e) => e.getBoundingClientRect();
             const scroll = ${river}.querySelector('.bx-rv-scroll'), bottom = Math.min(innerHeight, box(scroll).bottom);
-            const fold = ${stack}.querySelector('bx-disclosure'), cards = [...${stack}.querySelectorAll(':scope > bx-step-card')];
+            const fold = ${stack}.querySelector('bx-disclosure'), cards = [...${stack}.querySelectorAll(':scope > bx-step-card')].slice(0, 4);
             const next = ${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-head');
             return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), time: /\\d\\d:\\d\\d/.test(next.textContent) };
           })()`);

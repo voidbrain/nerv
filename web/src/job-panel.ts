@@ -31,10 +31,18 @@ import {
   type OutputRead,
 } from '../../src/coding-job-output.ts';
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
-import { canStop, jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
+import {
+  canStop,
+  jobLines,
+  jobResultOf,
+  jobRows,
+  mergeActions,
+  reviewWord,
+  timelineWords,
+} from '../../src/job-panel.ts';
 import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
-import { retryText, type jobOffers, type resultOf } from '../../src/job-page.ts';
+import { resultOf, retryText, type jobOffers } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
 import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
@@ -212,7 +220,7 @@ const AGAIN_MS = 3000;
                 @if (v.comments.length) {
                   <h4>{{ t().cjComments }}</h4>
                   @for (c of v.comments; track $index) {
-                    <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + c.state : '' }}: {{ c.body }}</p>
+                    <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + reviewWord(c.state) : '' }}: {{ c.body }}</p>
                   }
                 }
                 @if (offersJobActions(j.state)) {
@@ -467,8 +475,8 @@ export class JobPanel {
   protected readonly lines = computed(() => jobLines(this.job(), this.now(), this.language.lang()));
   protected readonly words = computed(() => timelineWords(this.language.lang()));
   protected readonly tone = computed(() => {
-    const state = this.job().state;
-    return state === 'running' ? 'accent' : state === 'completed' ? 'ok' : state === 'failed' ? 'danger' : 'neutral';
+    const result = jobResultOf(this.job());
+    return result === 'running' ? 'accent' : result === 'finished' ? 'ok' : result === 'failed' ? 'danger' : 'neutral';
   });
   protected readonly tabs = computed(() => [
     { id: 'actions', label: this.t().jpActions },
@@ -529,15 +537,7 @@ export class JobPanel {
   }
 
   protected stateWord(): string {
-    const t = this.t();
-    const words = {
-      running: t.cjRunning,
-      completed: t.cjCompleted,
-      cancelled: t.cjCancelled,
-      not_started: t.cjNotStarted,
-      failed: t.cjFailed,
-    };
-    return words[this.job().state];
+    return resultOf({ result: jobResultOf(this.job()) }, this.language.lang()).word;
   }
 
   protected detail(id: string): string {
@@ -602,6 +602,10 @@ export class JobPanel {
     const v = this.view();
     return v?.hidden ? (v.hidden === 1 ? t.cjHiddenOne : t.cjHidden.replace('{n}', String(v.hidden))) : '';
   });
+
+  protected reviewWord(state: string): string {
+    return reviewWord(state, this.language.lang());
+  }
 
   protected prState(state: string): string {
     const t = this.t();

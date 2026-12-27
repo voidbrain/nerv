@@ -48,6 +48,10 @@ const HOLD = `(() => {
   const limit = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(window.__controls.mode.startsWith('silent') ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
+  // B-369-T05: the River's 30 s timer, run at once instead of waited for (as GATE in fixtures/river-mock.mjs does).
+  const timer = window.setInterval.bind(window), every = [];
+  window.setInterval = (f, ms, ...a) => { if (ms === 30000) every.push(f); return timer(f, ms, ...a); };
+  window.__refresh = () => { every.forEach((f) => f()); return every.length; };
   window.fetch = (url, init) => {
     const c = window.__controls;
     // The first reads of the controls fail when the test asks for it.
@@ -250,9 +254,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await menu()).includes(w.pause));
           store?.queues().setControl(1, 'stopped');
           await evaluate('void (window.__controls.slow = 400)');
-          // The River reads its live state every 30 s.
-          await new Promise((done) => setTimeout(done, 32000));
-          const now = await menu();
+          // The River reads its live state every 30 s: that timer runs now.
+          assert.ok((await evaluate('window.__refresh()')) > 0, 'a 30 s timer on the page');
+          let now = await menu();
+          for (let i = 0; i < 50 && !now.includes(w.resume); i++) {
+            await new Promise((done) => setTimeout(done, 100));
+            now = await menu();
+          }
           assert.ok(now.includes(w.resume), JSON.stringify(now));
         });
 

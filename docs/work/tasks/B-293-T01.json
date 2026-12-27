@@ -14,7 +14,8 @@
     "2026-12-12 (closing sweep #1536): kept implemented: the record names a look at the river in a dark and a light theme after green CI, not recorded yet",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the record asks for a look at the river in a dark and a light theme after green CI; not recorded",
     "2026-12-22 (sweep #2391), kept implemented: missing: a look at the River's Blocked group in a dark and a light theme; no picture in docs/design/river-v2 shows it with blockers.",
-    "2026-12-26, read on main: the step stays open. Left: The promised contrast of 4.5:1 in every theme is tested in the default theme only, and the look at the group in a dark and a light theme is not recorded."
+    "2026-12-26, read on main: the step stays open. Left: The promised contrast of 4.5:1 in every theme is tested in the default theme only, and the look at the group in a dark and a light theme is not recorded.",
+    "2026-12-27, kept implemented: test/workshop-river-blockers.browser.mjs now measures the open Blocked group at 4.5:1 in Simple and EVA, dark and light, en and it. Seen in both themes and modes: docs/design/river-v2/built-2026-12-27-blocked-simple-1440.png and docs/design/river-v2/built-2026-12-27-blocked-eva-1440.png. Left: the unknown prerequisite, the only blocker that was to stay red, is drawn in amber by Bricks' card; either Bricks draws it red or the owner accepts amber."
   ],
   "dependsOn": [
     "bricks:F-033-T06"
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 1,
+    "reviewed": "2026-12-27",
+    "agentHours": 0.25,
     "estimateAgentHours": 1
   },
   "category": "code",
@@ -65,6 +66,10 @@
     {
       "pr": 2391,
       "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 2809,
+      "note": "contrast test and pictures"
     }
   ],
   "areas": [
