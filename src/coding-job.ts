@@ -2004,6 +2004,10 @@ async function addJobFiles(worktreePath: string, env: NodeJS.ProcessEnv, args: r
   await git('add', ...args, ...(args.includes('--') ? [] : ['--']), ...nested);
 }
 
+/** The tree of an index: git may write the index again here, and then runs a filter on a file of the same second. */
+const writeJobTree = async (worktreePath: string, env: NodeJS.ProcessEnv): Promise<string> =>
+  (await execFileAsync('git', ['write-tree'], { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+
 /** B-614: a job's work as its run left it: the commit, and every file that Git does not ignore. */
 export interface JobWorkState {
   head: string;
@@ -2044,15 +2048,12 @@ export async function jobWorkState(worktreePath: string, dataDir?: string): Prom
     if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not at ${branch}`);
     await git('read-tree', tip);
-    await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath, dataDir }, (own) => {
+    return await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath, dataDir }, async (own) => {
       const { GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES } = env;
-      return addJobFiles(
-        worktreePath,
-        { ...own, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES },
-        ['-A'],
-      );
+      const ownEnv = { ...own, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES };
+      await addJobFiles(worktreePath, ownEnv, ['-A']);
+      return { head: tip, files: await writeJobTree(worktreePath, ownEnv) };
     });
-    return { head: tip, files: await git('write-tree') };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -2103,10 +2104,11 @@ export async function commitOnJobTip(
     if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
     await git(jobEnv, 'read-tree', tip);
-    await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath }, async (env) => {
-      await stage((...args) => addJobFiles(worktreePath, { ...env, GIT_INDEX_FILE: index }, args));
+    const tree = await withOwnGitFolder(repoPath, { base: jobBase(), worktree: worktreePath }, async (own) => {
+      const env = { ...own, GIT_INDEX_FILE: index };
+      await stage((...args) => addJobFiles(worktreePath, env, args));
+      return writeJobTree(worktreePath, env);
     });
-    const tree = await git(jobEnv, 'write-tree');
     if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
     // repository's configured one when it has one, else NERV's own.
