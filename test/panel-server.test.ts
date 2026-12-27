@@ -7,7 +7,7 @@ import { request } from 'node:https';
 import { homedir, tmpdir } from 'node:os';
 import type { AddressInfo, Server } from 'node:net';
 import { join } from 'node:path';
-import type { TLSSocket } from 'node:tls';
+import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { appsApi } from '../src/apps-api.ts';
 import { AppRunner } from '../src/apps-launchd.ts';
 import { appsPlace } from '../src/apps.ts';
@@ -100,7 +100,8 @@ async function panelLink(
   };
   const cards = async (token: string) => (await call('/api/panel/approvals', { token })).value.cards as Json[];
   const reminders = () => (store.db.prepare('SELECT count(*) AS n FROM reminders').get() as { n: number }).n;
-  return { home, auth, store, attacks, reminders, native, call, pair, card, cards };
+  const port = (server.address() as AddressInfo).port;
+  return { port, home, auth, store, attacks, reminders, native, call, pair, card, cards };
 }
 const reminder = (title = 'Water the plants') => ({ title, due: '2099-01-01T00:00:00Z' });
 
@@ -535,6 +536,115 @@ test('the listener hangs up on an address outside the home network', () => {
   for (const a of ['127.0.0.1', '10.0.0.7', '172.20.10.3', '192.168.4.9']) assert.equal(panelAddress(a), true, a);
   for (const a of ['', '8.8.8.8', '100.64.0.1', '172.32.0.1', '192.0.2.4', '::1'])
     assert.equal(panelAddress(a), false, a);
+});
+
+test('a card with a character that shows nothing is decided in the dashboard only', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  for (const unseen of ['\u{e0141}', '\ufe00', '\u3164', '\u034f', '\u2800', '\u115f', '\ufe0f', '☀\ufe0f\ufe0f']) {
+    const id = p.card('reminders.add', reminder(`Water${unseen}`));
+    const card = (await p.cards(token)).find((c) => c.id === id)!;
+    assert.equal(card.canDecide, false, `U+${unseen.codePointAt(0)!.toString(16)}`);
+    const asked = { version: card.version, decision: 'approve' };
+    assert.notEqual((await p.call(`/api/panel/approvals/${id}`, { token, json: asked })).status, 200);
+    p.store.decide(id, 'reject');
+  }
+  assert.equal(p.reminders(), 0);
+  // The mark that makes an emoji a picture is no hidden text.
+  p.card('reminders.add', reminder('Sun ☀\ufe0f'));
+  assert.equal((await p.cards(token))[0]!.canDecide, true);
+});
+
+test('a card is decided on a panel only when each of its characters is one that surely shows', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const decides = async (title: string) => {
+    const id = p.card('reminders.add', reminder(title));
+    const card = (await p.cards(token)).find((c) => c.id === id)!;
+    p.store.decide(id, 'reject');
+    return card.canDecide;
+  };
+  const unsure = [
+    `Call${' '.repeat(260)}Anna`,
+    'Call  Anna',
+    'Call\tAnna',
+    'Call\u00a0Anna',
+    'Call\u3000Anna',
+    'Call\n\n\nAnna',
+    ...['\u{13441}', '\u{13442}', '\u{1d159}', '\u{16fe4}', '\ufffc', '\u05d0', '\u0336', '\u{1fffd}'].map(
+      (c) => `Call ${c} Anna`,
+    ),
+  ];
+  for (const title of unsure) assert.equal(await decides(title), false, JSON.stringify(title));
+  for (const title of ['Più caffè: è “già” l’ora… 5 × 3 € → 40 °C ☎\ufe0f 🚁', 'Call Anna\nand Bea\n\nthen Carl'])
+    assert.equal(await decides(title), true, title);
+});
+
+test('one address holds only some of the connections, and one that asks nothing is soon closed', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const idle = await Promise.all(
+    Array.from(
+      { length: 16 },
+      () =>
+        new Promise<{ closed: boolean; end: () => void }>((resolve) => {
+          const held = { closed: false, end: () => void socket.destroy() };
+          const socket = tlsConnect({ host: '127.0.0.1', port: p.port, rejectUnauthorized: false }, () =>
+            resolve(held),
+          );
+          socket.resume();
+          socket.on('error', () => {});
+          socket.on('close', () => {
+            held.closed = true;
+            resolve(held);
+          });
+        }),
+    ),
+  );
+  const open = () => idle.filter((s) => !s.closed).length;
+  // Ended here also when a check fails: the server waits for them to close.
+  try {
+    assert.ok(open() >= 2 && open() <= 6, `${open()} of 16 are held`);
+    const from = Date.now();
+    while (open() && Date.now() - from < 20_000) await new Promise((done) => setTimeout(done, 250));
+    assert.equal(open(), 0, 'closed within 20 seconds');
+    assert.equal((await p.call('/api/panel', { token })).status, 200);
+  } finally {
+    idle.forEach((s) => s.end());
+  }
+});
+
+test('a panel withdrawn while it sends its decision decides nothing', async (t) => {
+  const p = await panelLink(t);
+  const { token, clientId } = await p.pair();
+  const id = p.card('reminders.add', reminder());
+  const [card] = await p.cards(token);
+  const payload = JSON.stringify({ version: card!.version, decision: 'approve' });
+  const status = await new Promise<number>((resolve, reject) => {
+    const req = request(
+      {
+        hostname: '127.0.0.1',
+        port: p.port,
+        path: `/api/panel/approvals/${id}`,
+        method: 'POST',
+        rejectUnauthorized: false,
+        agent: false,
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Length': payload.length },
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode!);
+      },
+    );
+    req.on('error', reject);
+    req.write(payload.slice(0, 5));
+    setTimeout(() => {
+      p.auth.revoke(clientId);
+      req.end(payload.slice(5));
+    }, 200);
+  });
+  assert.equal(status, 401);
+  assert.equal(p.reminders(), 0);
 });
 
 test('a panel with a page of its own is listed for the owner until it is withdrawn; a wrong page is ignored', async (t) => {

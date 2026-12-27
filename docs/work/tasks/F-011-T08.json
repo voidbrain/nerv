@@ -13,7 +13,9 @@
     "2026-12-24, security review by agy at b4751c6af: CHANGES with 9 findings; fixed: the version is compared in the decision's own step, a slow or lost decision is told from the ledger, blocked addresses reach no ticket, cards with NERV's own paths or control characters go to the dashboard, a mistyped option makes no invitation, and the tests cover each refusal alone",
     "2026-12-24, a panel may name its own page when it pairs; GET /api/apps lists it for the signed-in owner until the panel is withdrawn (the card on the Apps page is F-011-T10)",
     "2026-12-24, second review by agy at ccfe6ff3a: CHANGES with 6 findings; fixed: every word of pair --panel is checked, an answer Node already gave is not given twice, a stronger test of who reads the panels list. Not changed: the column added before any release needs no migration, serve already handles the listener's errors, and the notice is already limited to one an hour",
-    "2026-12-26, verified on main, kept implemented. Left: The last review said CHANGES and nobody reviewed the fixes in a fresh context."
+    "2026-12-26, verified on main, kept implemented. Left: The last review said CHANGES and nobody reviewed the fixes in a fresh context.",
+    "2026-12-27, read on main by a reader who did not build it, kept implemented. Every other line holds: test/panel-server.test.ts (18 tests, real TLS) and test/panel-process-alone.integration.ts pass. That reader also read the fixes after ccfe6ff3a against the second review's six findings, and found each fixed or answered; no review verdict is posted on #2675, whose last one says CHANGES. Left: a review's verdict on those fixes.",
+    "2026-12-27, a security review of the fixes after ccfe6ff3a, in a fresh context, asked for changes: three checks of the panel link (a card's text, the connections, a withdrawn panel) are repaired with failing tests first (test/panel-server.test.ts). Left: that reviewer's verdict on the repair. Also found, small: `nerv pair --panel` still names the port when the listener did not open."
   ],
   "dependsOn": [],
   "resources": [
@@ -53,6 +55,10 @@
     {
       "pr": 2675,
       "note": "panel link"
+    },
+    {
+      "pr": 2842,
+      "note": "recorded"
     }
   ],
   "areas": [
