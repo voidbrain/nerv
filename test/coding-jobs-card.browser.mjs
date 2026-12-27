@@ -72,14 +72,19 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     notify: () => {},
     gh: (args) => {
       ghCalls.push(args);
-      return openPr(args, onlyJob(), jobHead());
+      return openPr(args, firstJob(), jobHead());
     },
   });
   /** @type {string[][]} */
   const ghCalls = [];
-  const onlyJob = () => /** @type {CodingJobs} */ (store.codingJobs).list()[0].jobId;
+  // Not its follow-up, whose ID is the first one's and a suffix.
+  const firstJob = () =>
+    /** @type {CodingJobs} */ (store.codingJobs)
+      .list()
+      .map((job) => job.jobId)
+      .sort()[0];
   const jobHead = () =>
-    execFileSync('git', ['-C', repo, 'rev-parse', `coding/${onlyJob()}`], { encoding: 'utf8' }).trim();
+    execFileSync('git', ['-C', repo, 'rev-parse', `coding/${firstJob()}`], { encoding: 'utf8' }).trim();
   let prOpen = false;
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
@@ -273,7 +278,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         'the first job stays open',
       );
 
-      // With its PR open: Approve, whose approved card runs gh pr review --approve and nothing that merges.
+      // With its PR open: Approve, whose approved card approves that commit and nothing that merges.
       prOpen = true;
       await evaluate(`document.querySelector('${row} .toggle button').click()`);
       await until(`!document.querySelector('${row} [data-testid="cj-view"]')`, 5000);
