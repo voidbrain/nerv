@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-621",
+  "kind": "bug",
+  "title": "No adviser was asked once NERV had more than 80 tools",
+  "priority": "P1",
+  "opened": "2026-12-26",
+  "reviewed": "2026-12-26"
+}

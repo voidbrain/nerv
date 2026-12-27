@@ -47,6 +47,9 @@ export const WORDS = {
     pr: '#9001 · open',
     checks: ['test: passed', 'browser: failed', 'package: running'],
     approve: 'Approve the PR',
+    prButtons: ['Update from main', 'Rerun failed check'],
+    prStopped: 'Stopped: check browser failed',
+    prWaiting: 'Waiting for your approval',
     explain: ['Explain all changes', 'Explain'],
     writing: 'The local model is writing…',
     by: "Written by a local model (invented-7b), from this change and the step's goal. It can be wrong: the code below is what counts.",
@@ -80,6 +83,9 @@ export const WORDS = {
     pr: '#9001 · aperta',
     checks: ['test: superato', 'browser: non riuscito', 'package: in corso'],
     approve: 'Approva la PR',
+    prButtons: ['Aggiorna da main', 'Rilancia il controllo fallito'],
+    prStopped: 'Fermata: controllo browser fallito',
+    prWaiting: 'In attesa della tua approvazione',
     explain: ['Spiega tutte le modifiche', 'Spiega'],
     writing: 'Il modello locale sta scrivendo…',
     by: 'Scritto da un modello locale (invented-7b), da questa modifica e dallo scopo del passo. Può sbagliare: conta il codice qui sotto.',
@@ -93,6 +99,7 @@ export const WORDS = {
     again: 'Riprova',
   },
 };
+export const PR_HEAD = 'c'.repeat(40);
 const lines = (n, word) => Array.from({ length: n }, (_, i) => `${word} ${i + 1};\n`).join('');
 const BEFORE = {
   'docs/work/tasks/F-900-T02.json': JSON.stringify({ title: 'Sort the reminders by due day' }),
@@ -197,6 +204,30 @@ export async function onJobChanges(language, check) {
   /** @type {{ refuse?: boolean, explain?: string, list?: Promise<void>, file?: Promise<void> }} */
   const gate = {};
   Object.assign(store, {
+    // F-191-T08: the PR's buttons ask for its state; each action is the owner's card.
+    githubPr: async (repo, number) => ({
+      state: 'ready',
+      pr: {
+        repo,
+        pr: number,
+        state: 'open',
+        draft: false,
+        fork: false,
+        mergeable: 'mergeable',
+        mergeState: 'blocked',
+        head: PR_HEAD,
+        base: 'main',
+        headBranch: 'coding/invented',
+        headOwner: 'owner',
+        checks: 'failed',
+        failed: ['browser'],
+        status: 'failed',
+      },
+    }),
+    act: (action) => {
+      const id = store.ledger.openSortie('owner', action.request, 'trusted');
+      return store.runAction(id, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+    },
     liveIndexGraph: () => ({ state: 'ready', graph }),
     codingJobView: async (id) => {
       const job = find(id);
@@ -313,6 +344,7 @@ export async function onJobChanges(language, check) {
           calls,
           kept,
           gate,
+          store,
         });
         // The next width starts with the diff again.
         await evaluate(`localStorage.removeItem('nerv.code.view')`);

@@ -4,7 +4,20 @@
   "parent": "F-130",
   "title": "Models on /full: keep loaded, first reply times, the cloud route on or off",
   "goal": "The model settings of the old page are back",
-  "status": "planned",
+  "status": "implemented",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Implemented on the step's branch, 0 h remain: Models on /full has Keep loaded (15 min to 24 h, Always) with the memory warning, the first reply cold and warm per model, the cloud route with its key and Turn on or off, the number of local models and Ollama's address; models that cannot be read are said in the panel. Tested locally in Chrome with an invented Ollama and data: test/models-panel.browser.mjs (service, config.json and panel; English and Italian; axe in Simple and Eva, dark and light; 320 px), pictures read at 1440 and 390 px, test/model-settings-view.test.ts. No real model or cloud call was made."
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2760,
+      "train": 2807,
+      "commit": "030626eb372b646a922a5f41021c0d38e0cce5b3"
+    }
+  ],
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "Keep loaded (15 min to 24 h, or Always, F-144-T07) with the memory warning; the first reply cold and warm (F-144-T05); the cloud route's state, whether its key is saved, and Turn on or Turn off; how many local models there are and the Ollama address",
@@ -15,7 +28,10 @@
     "F-130-T09"
   ],
   "resources": [
+    "src/model-settings-view.ts",
     "web/src/models-panel.ts",
+    "web/src/live-feed.ts",
+    "test/model-settings-view.test.ts",
     "test/models-panel.browser.mjs",
     "web/src/i18n.ts",
     "docs/acceptance/f130-old-dashboard-moved.md",
@@ -33,16 +49,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2540,
       "note": "recorded"
+    },
+    {
+      "pr": 2760,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

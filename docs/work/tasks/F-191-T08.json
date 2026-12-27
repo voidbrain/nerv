@@ -4,11 +4,13 @@
   "parent": "F-191",
   "title": "PR buttons in the task panel and the coding job view, Send to an agent for a conflict",
   "goal": "PR buttons in the task panel and the coding job view, Send to an agent for a conflict",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-191-T02 (docs/design/F-191-T02.md, build part 4): on each open PR Land, Add to train, Update from main and Rerun failed check; a conflicting PR shows Send to an agent instead of Land and Update, never an automatic resolution; each result in words in a polite live region ('Waiting for your approval', 'In the train with #12, #14', 'Landed', 'Stopped: check lint failed'); Italian and English; a browser test with axe committed failing first",
     "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: tests committed failing first (6c416bb2d: test/pr-buttons.test.ts, test/workshop-pr-buttons.browser.mjs). src/pr-buttons.ts (pure): the buttons per PR state (green, pending or behind: Land, Add to train, Update from main; a failed check: Update and Rerun failed check; a conflict: Send to an agent, with Rerun when a check failed; merged, closed, draft or fork: none) and the one result in words (Landed; Stopped: <reason>, or check <names> failed; In the train with #n, from the Landing zone; Waiting for your approval; Conflict: send it to an agent). web/src/pr-buttons.ts (nerv-pr-buttons, 🧱 Bricks bx-button) in the task panel's PRs row for each open PR and in the coding job view for an open PR: each button posts its action (github.land_pr, github.train_add, github.update_branch or github.rerun_failed with repo, pr and the head read from GET /api/github/pr; Send to an agent posts coding.start_job on the PR's repository with a fixed prompt: merge the base, never rebase or force-push, keep both sides), and the result is said in a polite live region. Browser test passed in English and Italian, axe clean at 1440 and 390 px (local Chrome, 2026-12-15); test/coding-jobs-card.browser.mjs and test/workshop-step-fields.browser.mjs still pass. Assumptions, cheap to change: Send to an agent uses the claude runner; the button says Update from main whatever the PR's base. Not done: the coding job view's buttons have no browser test of their own (the same component); the gate and lander are not exercised on the live service",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-26, verified on main, kept implemented. Left: The buttons in the coding job view have no test, and no real landing or train was tried from the buttons on the live service.",
+    "2026-12-27, verified on main by a reader who did not build it, closed: the coding job view's buttons have their test: test/job-changes.browser.mjs presses Rerun failed check in the job panel's PR tab (owner's card, repo, PR and head; en and it, axe). Task panel: test/workshop-pr-buttons.browser.mjs (Land, Add to train, Update, Send to an agent on a conflict, In the train with); every state and word: test/pr-buttons.test.ts. Not seen: a real landing started from a button; no line above asks for it, and what the card then runs is F-191-T06 and F-191-T07, both closed."
   ],
   "dependsOn": [
     "F-191-T06",
@@ -21,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +54,10 @@
     {
       "pr": 1736,
       "note": "recorded"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [

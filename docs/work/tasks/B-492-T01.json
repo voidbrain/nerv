@@ -4,10 +4,11 @@
   "parent": "B-492",
   "title": "Capture agy's quota message and read it as a limit with its reset",
   "goal": "Capture agy's quota message and read it as a limit with its reset",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "agy's quota message (captured from a real run, or agy usage) is read as a limit with its reset time, and the queue waits for it; a test with the captured text.",
-    "2026-12-23, read from agy usage, not from agy's own quota message, which nobody has seen: an Antigravity job that fails while the window of its model (Gemini, or Claude and GPT) is used up waits for that window's reset; one that failed after the last reading waits for the next, 10 minutes at most; a window named without its share may be used up, so the queue waits for a reading that has it, an hour at most, and says so; then it is a crash like any other. Only a crash, quota or rate limit waits. The 90% rule is F-268-T07; it finds the readings in the queue supervisor's allowances"
+    "2026-12-23, read from agy usage, not from agy's own quota message, which nobody has seen: an Antigravity job that fails while the window of its model (Gemini, or Claude and GPT) is used up waits for that window's reset; one that failed after the last reading waits for the next, 10 minutes at most; a window named without its share may be used up, so the queue waits for a reading that has it, an hour at most, and says so; then it is a crash like any other. Only a crash, quota or rate limit waits. The 90% rule is F-268-T07; it finds the readings in the queue supervisor's allowances",
+    "2026-12-26, verified on main by a reader who did not build it, closed: Read from agy usage, which the step allows. test/queue-supervisor.test.ts:1826 on (waits for the reset, next reading, unknown share, then a crash); test/agy-usage.test.ts parses invented data in agy's shape. Both pass. agy's own quota text was never seen."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-20",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

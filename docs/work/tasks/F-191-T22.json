@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-191-T22",
+  "parent": "F-191",
+  "title": "Automatic landing also counts time-outs and failed starts as tries",
+  "goal": "A PR that automatic landing cannot land is asked for three times at most, whatever ended the runs",
+  "status": "planned",
+  "acceptance": [
+    "Read in #2758 at e0a77c5c2: triedOut (src/queue-land.ts) counts only rows with an exit code. A run stopped at its time limit (6 h) and a lander that could not start end through Lander.fail (src/lander.ts), which writes none, so automatic landing asks for the same head again at its next pass, every 5 minutes, without end",
+    "A failing test first: three runs of one head that ended by time limit, by a failed start, or by a mix with exit codes are three tries, and the next pass asks for nothing. A row that waited because another lander holds the repository (exit 10) is not a try. A new head starts at zero",
+    "The owner's own Land still works after the three tries"
+  ],
+  "dependsOn": [
+    "F-191-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2826,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
