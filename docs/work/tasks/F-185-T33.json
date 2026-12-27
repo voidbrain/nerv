@@ -4,13 +4,14 @@
   "parent": "F-185",
   "title": "Queue menu: Change agent… beside Change model…",
   "goal": "The owner changes a queue's runner (claude, claude-sdk, codex, antigravity, opencode-local) without removing and re-adding the queue",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The queue's ⋯ menu offers Change agent…: a bx-dialog with the runner and its model pick list; saving keeps the queue's batch, start and length, lets a running step finish, and the next start card names the new runner; a test across the river menu and the forecast settings; owner asked 2026-12-16 ('i cannot change queue provider once it is set?')",
     "2026-12-18, implemented by the queue job; its commit failed on B-452 (job pack), so the coordinator committed the work on branch coding/f-185-t33-salvage: src/queue-runs.ts changeQueueAgent (runner and model checked against the runner's list; start and other runs kept; the supervisor reads the run at the next start, so a running step finishes on the old runner); web/src/queue-menu.ts Change agent… beside Change model… (bx-dialog, runner select, model select follows the runner); River keeps it through the forecast settings (changeQueueAgent in river-view.ts). Unit test in test/queue-runs.test.ts (passes); the browser test test/workshop-river-queue-menu.browser.mjs is extended for the menu and dialog and runs in CI only. Left: CI, a screenshot on the PR.",
     "2026-12-19, kept implemented (verification sweep #2002): visual: the change-agent dialog's screenshot on the PR is still to attach; its browser test runs in CI",
     "2026-12-22, kept implemented (closing sweep #2390): left: its next-start-card test is in (review of #1971); left: a screenshot of the dialog, and B-430-T01, its browser test's race.",
-    "2026-12-26, read on main: the step stays open. Left: The screenshot of the Change agent dialog, which the record says is still to attach, does not exist."
+    "2026-12-26, read on main: the step stays open. Left: The screenshot of the Change agent dialog, which the record says is still to attach, does not exist.",
+    "2026-12-27, closed: the picture of the Change agent dialog is docs/design/F-185-T33/change-agent-en-dark-1440.png (invented data): agent, model and Save. test/workshop-river-queue-menu.browser.mjs passes on main 58d9d9d03, and B-430-T01, its race, is implemented."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -50,6 +51,10 @@
     {
       "pr": 2390,
       "note": "closing sweep 2026-12-22: kept"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ],
   "areas": [

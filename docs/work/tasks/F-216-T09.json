@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "Every coding job in a list at /coding/jobs, with search and filters",
   "goal": "Find any coding job and see how it ended",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: /coding keeps the running jobs and the last few; /coding/jobs lists every job",
     "Drawn in docs/design/F-216/jobs-list-1440.png and jobs-list-390.png: step and title, agent and model, when and how long, result in words, PR and its state, tests, cost; on the phone one card a job",
@@ -21,7 +21,8 @@
     "2026-12-23, titles: a job from before the history gets its step's title from the repository's own step file, once a start of NERV (as a new job does), and search finds it; empty when the step is not there",
     "2026-12-23, a PR's state comes from the thread NERV's PR poller keeps of each PR NERV opened, until it is merged or closed; the list reads no GitHub",
     "2026-12-23: pins 🧱 Bricks 0.41.0 (npm), which has F-044-T08 and F-044-T09; compared with next-a97bcd6, no export, entry point or CSS token is gone",
-    "2026-12-26, read on main: the step stays open. Left: The real screenshot beside jobs-list-1440.png and jobs-list-390.png, asked for before landing, is not recorded."
+    "2026-12-26, read on main: the step stays open. Left: The real screenshot beside jobs-list-1440.png and jobs-list-390.png, asked for before landing, is not recorded.",
+    "2026-12-27, closed: Side-by-side, built left and approved right: docs/design/F-216/side-by-side-2026-12-27-jobs-list-en-dark-1440.png beside docs/design/F-216/jobs-list-1440.png, and docs/design/F-216/side-by-side-2026-12-27-jobs-list-en-dark-390.png beside docs/design/F-216/jobs-list-390.png; invented data. As drawn at 1440 px. On the phone the search has its label above it, and a card says its result once, in the badge, with the reason as its last line (owner, 2026-12-22 about 23:38). test/jobs-list.browser.mjs passes on main 58d9d9d03."
   ],
   "dependsOn": [
     "F-216-T08"
@@ -67,8 +68,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed: a route and one view on released parts. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "basis": "Estimated 2026-12-22 at agent speed: a route and one view on released parts. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -79,6 +80,10 @@
     {
       "pr": 2549,
       "note": "implemented"
+    },
+    {
+      "pr": 2809,
+      "note": "closed"
     }
   ]
 }
