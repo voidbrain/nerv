@@ -79,6 +79,25 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
       assert.equal(refusing.calls().length, 1, 'no end for a start that was refused');
     }));
 
+  it('tries the end after a start reaches its time limit', () =>
+    temp(async (dir) => {
+      const nerv = fake(
+        dir,
+        "if (process.argv[3] === 'start') { console.error('Still starting.'); setTimeout(() => {}, 20_000); }",
+      );
+      const r = await start([...NAMED, '--', process.execPath, '-e', WORK], {
+        NERV_COMMAND: nerv.bin,
+        // Long enough for the fake nerv to start on a busy Mac: it writes its call down first.
+        NERV_AGENT_CALL_MS: '3000',
+      }).ended;
+      assert.deepEqual([r.status, r.stdout], [0, 'work done\n']);
+      assert.deepEqual(nerv.calls(), [
+        `agent start ${NAMED.join(' ')}`,
+        'agent end --name Helper 1 --step beta:F-002-T01 --result finished',
+      ]);
+      assert.equal(r.stderr, 'NERV did not record this agent (start): Still starting.\n');
+    }));
+
   it('it says that the agent still runs while it does', () =>
     temp(async (dir) => {
       const nerv = fake(dir);
