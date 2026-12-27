@@ -78,9 +78,13 @@ list by its path; servers are saved and open with F-174-T80. The password goes t
 - the entry holds with the password a digest of the server, port, database, user and SSH host it was typed for. When the
   name comes to mean another one, `password()` gives nothing and the owner types it again: the old password never goes to
   a new address;
+- all NERVs of a Mac share the Keychain, and the account is the label alone. An entry of another server is not overwritten:
+  the save is refused with a word on how to go on, also for one left by a NERV that ended halfway. A removal deletes only
+  the entry of its own server and user. Two NERVs that save the same server and user under one name share one entry;
 - a base without a Keychain says so, saves servers without a password, and keeps a password nowhere else.
 
-An address where `@`, `/`, `#`, `?` or `%` in the password may have moved a piece of it into another part is refused.
+An address where `@`, `/`, `#`, `?` or `%` in the password may have moved a piece of it into another part is refused, and so is one with `:` or an option such as
+`;password=` in its user or database, or a path that looks like an address without its `postgres:`.
 
 ## 1. What the panel does
 

@@ -12,7 +12,8 @@
     "Tables, columns, keys and rows as for SQLite; an error is redacted before it reaches the page; the ledger holds the label and counts, never the statement or the rows",
     "A failing test first against a local throwaway server or a stand-in, never a database of the owner: a DELETE inside a WITH is refused by the engine",
     "From F-174-T82, closed 2026-12-27 for SQLite: writes to these servers, after \"Allow writes\" and a card for each statement (docs/decisions/coding-database-panel.md, section 3), are not in this read-only step; before it closes they have a step of their own, planned after it",
-    "From F-174-T79: a saved server opens from Saved connections; its password is read from the Keychain at that moment (password() of src/database-connections.ts, which gives none when the address or user is not the one it was typed for) and held in memory only"
+    "From F-174-T79: a saved server opens from Saved connections; its password is read from the Keychain at that moment (password() of src/database-connections.ts, which gives none when the address or user is not the one it was typed for) and held in memory only",
+    "From F-174-T79: options of a pasted address such as sslmode are not kept, and the page does not say so. A missing option is no leave to connect without checking the server's certificate"
   ],
   "dependsOn": [
     "F-174-T18",

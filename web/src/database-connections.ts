@@ -151,6 +151,7 @@ export class DatabaseConnectionsList {
       address: t.dcBadAddress,
       password: t.dcBadPassword,
       'no-keychain': t.dcNoKeychain,
+      elsewhere: t.dcElsewhere,
       keychain: t.dcKeychain,
       gone: t.dcGone,
       off: t.tmSignIn,

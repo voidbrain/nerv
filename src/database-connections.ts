@@ -17,6 +17,8 @@ const REFUSALS = {
   password: `A password has at most ${PASSWORD_MAX_BYTES} bytes, and a file has none.`,
   host: 'That is no name of an SSH host.',
   'no-keychain': 'This base has no macOS Keychain, and NERV keeps a password nowhere else: save it without one.',
+  elsewhere:
+    'The macOS Keychain has a password of this name for another server, perhaps from another NERV: choose another name. When no NERV uses it, remove nerv-db with this name in Keychain Access.',
   keychain: 'The macOS Keychain did not do this, so nothing was changed.',
   unread: 'NERV could not read what was sent.',
   gone: 'No saved connection has that name.',
@@ -93,15 +95,21 @@ export class DatabaseConnections {
       const { password: given = '' } = input;
       if (typeof given !== 'string' || (given && kind === 'sqlite')) throw new ConnectionRefused('password');
       const password = given || split.password;
+      let undo = async (): Promise<void> => {};
       if (password) {
         if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) throw new ConnectionRefused('password');
         if (!this.hasKeychain) throw new ConnectionRefused('no-keychain');
-        const target = targetOf({ label, ...split.saved, ...(hostAlias !== null && { hostAlias }) });
+        const target = targetOf({ label, ...split.saved, ...(hostAlias !== null && { hostAlias }) }) + ' ';
+        // Every NERV of this Mac keeps its passwords in the one Keychain.
+        const before = await this.keychain.read(label).catch(() => {
+          throw new ConnectionRefused('keychain');
+        });
+        if (before !== undefined && !before.startsWith(target)) throw new ConnectionRefused('elsewhere');
+        undo = () => (before === undefined ? this.keychain.remove(label) : this.keychain.save(label, before));
         try {
-          await this.keychain.save(label, `${target} ${password}`);
+          await this.keychain.save(label, target + password);
         } catch {
-          // Whatever it kept is not the password of anything.
-          await this.keychain.remove(label).catch(() => {});
+          await undo().catch(() => {});
           throw new ConnectionRefused('keychain');
         }
       }
@@ -113,7 +121,7 @@ export class DatabaseConnections {
           )
           .run(label, kind, host, port, database, user, path, hostAlias);
       } catch (e) {
-        if (password) await this.keychain.remove(label).catch(() => {});
+        await undo().catch(() => {});
         throw e;
       }
       return this.list();
@@ -126,9 +134,13 @@ export class DatabaseConnections {
       if (!saved) throw new ConnectionRefused('gone');
       // A file never had a password, and a base without a Keychain has none to remove.
       if (saved.kind !== 'sqlite' && this.hasKeychain) {
-        await this.keychain.remove(saved.label).catch(() => {
+        try {
+          // Not the entry another NERV of this Mac has under this name.
+          const kept = await this.keychain.read(saved.label);
+          if (kept?.startsWith(targetOf(saved) + ' ')) await this.keychain.remove(saved.label);
+        } catch {
           throw new ConnectionRefused('keychain');
-        });
+        }
       }
       this.db.prepare('DELETE FROM database_connections WHERE label = ?').run(saved.label);
       return this.list();
