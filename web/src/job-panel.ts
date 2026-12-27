@@ -481,8 +481,12 @@ export class JobPanel {
   protected readonly refused = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
-  /** How often the panel was hidden: an answer to a press from before that says nothing any more. */
+  /** F-216-T20: the note is a refusal: it stays while the panel is hidden, until the next press. */
+  private noteRefused = false;
+  /** How often the panel was hidden: a taken action's answer from before that says nothing any more. */
   private hides = 0;
+  /** The last press: an answer to an older one says nothing. */
+  private presses = 0;
   private readonly presser = new JobPresser();
   private readonly router = inject(Router);
   /** A request is on its way. */
@@ -508,15 +512,24 @@ export class JobPanel {
         if (on) void this.follow(jobId);
         else {
           this.hides++;
-          this.actNote.set('');
+          if (!this.noteRefused) this.actNote.set('');
         }
       });
     });
     inject(DestroyRef).onDestroy(() => this.stream?.abort());
   }
 
-  private answer(hides: number, note: string): void {
-    if (hides === this.hides) this.actNote.set(note);
+  /** A press is on its way: its words replace the last answer. Returns what shows its own answer. */
+  private pressed(words: string): (note: string, refused: boolean) => void {
+    const press = ++this.presses;
+    const hides = this.hides;
+    this.noteRefused = false;
+    this.actNote.set(words);
+    return (note, refused) => {
+      if (press !== this.presses || (!refused && hides !== this.hides)) return;
+      this.noteRefused = refused;
+      this.actNote.set(note);
+    };
   }
 
   protected stateWord(): string {
@@ -543,12 +556,12 @@ export class JobPanel {
   protected async press(ask: JobAsk): Promise<void> {
     if (this.busy()) return;
     const t = this.t();
-    const hides = this.hides;
     this.busy.set(true);
-    this.actNote.set(t.jgStarting);
+    const answer = this.pressed(t.jgStarting);
     const done = await this.presser.send(this.session, ask, this.language.lang());
     this.busy.set(false);
-    this.answer(hides, 'started' in done ? t.jgStarted : `${t.jgNotStarted} ${done.why}`);
+    if ('started' in done) answer(t.jgStarted, false);
+    else answer(`${t.jgNotStarted} ${done.why}`, true);
     if ('started' in done && this.offers()) void this.router.navigate(['/coding/jobs', done.started]);
   }
 
@@ -556,24 +569,18 @@ export class JobPanel {
   protected async act(tool: string, args: Record<string, unknown>): Promise<void> {
     const t = this.t();
     const job = this.job();
-    const hides = this.hides;
     this.busy.set(true);
-    this.actNote.set(t.cjActSending);
+    const answer = this.pressed(t.cjActSending);
     try {
       const r = (await this.session.request('actions', {
         method: 'POST',
         body: JSON.stringify({ request: `${tool} ${job.stepId ?? job.worktreeJob}`, tool, args, stage: 'production' }),
       })) as { outcome: string; reason?: string };
-      this.answer(
-        hides,
-        r.outcome === 'approval'
-          ? t.cjActWaiting
-          : r.outcome === 'grant'
-            ? t.cjActDone
-            : `${t.cjActRefused} ${r.reason ?? ''}`,
-      );
+      if (r.outcome === 'approval') answer(t.cjActWaiting, false);
+      else if (r.outcome === 'grant') answer(t.cjActDone, false);
+      else answer(`${t.cjActRefused} ${r.reason ?? ''}`, true);
     } catch (e) {
-      this.answer(hides, `${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+      answer(`${t.cjActRefused} ${e instanceof Error ? e.message : ''}`, true);
     } finally {
       this.busy.set(false);
     }
