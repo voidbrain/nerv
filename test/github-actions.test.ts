@@ -336,6 +336,10 @@ describe('the card text (review change 8)', () => {
       'alpha#7 su cccccccc: rilancia i controlli falliti di questo commit',
     );
     assert.equal(githubCardText('memory.edit', args, 'en'), null);
+    assert.equal(
+      githubCardText('coding.approve_pr', { ...args, jobId: 'job-1' }, 'en'),
+      'alpha#7 at cccccccc: approve the PR at this commit',
+    );
     const row = {
       id: 'a1',
       sortie: 'S-0001',
@@ -466,8 +470,13 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
         await refused(act('github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }), /merged/);
         prView();
         await refused(act('github.update_branch', { repo: 'alpha', pr: '7', head: HEAD }), /pr must be/);
+        // B-632: approving a job's PR has the same checks.
+        const approve = { repo: 'alpha', pr: 7, head: HEAD, jobId: 'job-1' };
+        assert.equal((await act('coding.approve_pr', approve)).outcome, 'approval');
+        await refused(act('coding.approve_pr', { ...approve, head: MOVED }), /new head/);
+        await refused(act('coding.approve_pr', { jobId: 'job-1' }), /Repository/);
         const waiting = await r.approvals(20);
-        assert.equal(waiting.length, 1, 'only the good proposal made a card');
+        assert.equal(waiting.length, 2, 'only the good proposals made a card');
       } finally {
         await r.close();
         await f.close();

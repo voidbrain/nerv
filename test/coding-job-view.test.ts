@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { openPr } from './fixtures/open-pr.mjs';
 import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
@@ -533,10 +534,10 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
       allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
       runnerFor: () => async () => ({ testPassed: true, testSummary: '', tokens: 0, costUsd: 0 }),
       notify: () => {},
-      gh: (args, cwd) => (cwds.push(cwd), ''),
+      gh: (args, cwd) => (cwds.push(cwd), openPr(args, jobId)),
     });
-    await jobs.approvePr(jobId);
-    assert.deepEqual(cwds, [repoPath, repoPath]);
+    await jobs.approvePr({ jobId, repo: 'sample', pr: 7, head: 'c'.repeat(40) });
+    assert.deepEqual(cwds, [repoPath, repoPath, repoPath]);
     assert.ok(root);
   });
 

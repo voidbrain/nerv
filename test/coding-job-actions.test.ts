@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { openPr } from './fixtures/open-pr.mjs';
 import { settledOutcome, Store } from '../src/store.ts';
 
 // F-090-T12: a job's actions, each the owner's approval card: stop, ask for changes (a follow-up run on the same
@@ -44,7 +45,7 @@ function setup() {
       notify: () => {},
       gh: (args) => {
         gh.push(args);
-        return '';
+        return openPr(args, store.codingJobs!.list()[0]!.jobId);
       },
     });
   store.codingJobs = service();
@@ -209,8 +210,19 @@ describe('F-090-T12 job actions are approval cards', () => {
     await started(1);
     gates.shift()!();
     await store.codingJobs!.settled(jobId);
-    assert.equal((await settledOutcome(card('coding.approve_pr', { jobId }))).error, undefined);
-    assert.deepEqual(gh, [['pr', 'review', `coding/${jobId}`, '--approve']]);
+    assert.equal(
+      (await settledOutcome(card('coding.approve_pr', { jobId, repo: 'sample', pr: 7, head: 'c'.repeat(40) }))).error,
+      undefined,
+    );
+    assert.deepEqual(
+      gh.filter((args) => args[1] !== 'view'),
+      [
+        [
+          ...['api', '-X', 'POST', 'repos/voidbrain/sample/pulls/7/reviews'],
+          ...['-f', `commit_id=${'c'.repeat(40)}`, '-f', 'event=APPROVE'],
+        ],
+      ],
+    );
     assert.ok(!gh.flat().includes('merge'), 'no tool merges');
   });
 });
