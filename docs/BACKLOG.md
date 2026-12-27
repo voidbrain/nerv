@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1121.5 h agent + 31 h owner across 758 open steps of 134 features and 144 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1118.5 h agent + 31 h owner across 757 open steps of 134 features and 144 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6017,6 +6017,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-598"></a>[🐞 B-598](#top)
+
+**A secret in a coding job's task or in an action's error stays readable in the ledger**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-598-T02 — A secret typed in chat is hidden in what the ledger keeps of the conversation (Planned).
+
+| | |
+|---|---|
+| **Issue** | A coding job's task is kept as its action's arguments (actions.args) and on its card (approvals.card), and an executor's error as the event action.failed, both as they came. A secret typed in the task, or repeated in an error, stays readable in the ledger, its snapshots and the copy on a standby base. Older than F-216-T11, whose own event (owner.press_refused) hides secrets; found in its security review, 2026-12-23. |
+| **Reproduce** | With an invented token, start a coding job whose task holds it and whose start fails with it in the error: both rows of the ledger show the token. |
+| **Check** | A test starts a job with an invented token in the task and in the error: no table of the ledger holds it, the approved arguments still bind the run, and the owner still sees on the card that something was hidden. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-598-t02"></a>B-598-T02 — A secret typed in chat is hidden in what the ledger keeps of the conversation | — | 0 h | 1 h | Planned | security | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-598-t01"></a>B-598-T01 — Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs | — | 0 h | Completed | [PR #2797](https://github.com/voidbrain/nerv/pull/2797) opened by NERV; [PR #2845](https://github.com/voidbrain/nerv/pull/2845) Verified on main and closed |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-598.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-598-T01: [PR #2797](https://github.com/voidbrain/nerv/pull/2797) opened by NERV; [PR #2845](https://github.com/voidbrain/nerv/pull/2845) Verified on main and closed. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
 ### <a id="b-612"></a>[🐞 B-612](#top)
 
 **A lower number of queues hides a queue that still has a running job or holds steps**
@@ -7616,48 +7665,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-588-T01: [PR #2523](https://github.com/voidbrain/nerv/pull/2523) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-23 |
-| Verification | Pending |
-| Reviewed | 2026-12-23 |
-
-</details>
-
----
-
-### <a id="b-598"></a>[🐞 B-598](#top)
-
-**A secret in a coding job's task or in an action's error stays readable in the ledger**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-598-T01 — Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | A coding job's task is kept as its action's arguments (actions.args) and on its card (approvals.card), and an executor's error as the event action.failed, both as they came. A secret typed in the task, or repeated in an error, stays readable in the ledger, its snapshots and the copy on a standby base. Older than F-216-T11, whose own event (owner.press_refused) hides secrets; found in its security review, 2026-12-23. |
-| **Reproduce** | With an invented token, start a coding job whose task holds it and whose start fails with it in the error: both rows of the ledger show the token. |
-| **Check** | A test starts a job with an invented token in the task and in the error: no table of the ledger holds it, the approved arguments still bind the run, and the owner still sees on the card that something was hidden. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-598-t01"></a>B-598-T01 — Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs | — | 0 h | 3 h | Implemented; verification pending | — | [B-598-T02](#b-598-t02) | security | [PR #2797](https://github.com/voidbrain/nerv/pull/2797) opened by NERV |
-| 🟢 Small | <a id="b-598-t02"></a>B-598-T02 — A secret typed in chat is hidden in what the ledger keeps of the conversation | — | 0 h | 1 h | Planned | [B-598-T01](#b-598-t01) | — | security | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-598.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-598-T01: [PR #2797](https://github.com/voidbrain/nerv/pull/2797) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
