@@ -75,7 +75,7 @@ import { Language } from './language.ts';
       font-size: 12px;
       overflow-wrap: anywhere;
     }
-    /* F-216-T19: on a phone the name has a line of its own, breaking at a slash first; its note and lines stand below. */
+    /* On a phone the name has a line of its own, breaking at a slash first; its note and lines stand below. */
     @media (max-width: 600px) {
       .file {
         display: grid;
