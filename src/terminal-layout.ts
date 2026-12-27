@@ -45,7 +45,9 @@ const isWindow = (w: unknown): w is SavedWindow => {
   if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
     return false;
   if ('host' in w && ('show' in w || 'agent' in w)) return false;
-  if ('show' in w ? 'agent' in w || !['files', 'file', 'database'].includes(show as string) : 'path' in w) return false;
+  if ('show' in w ? 'agent' in w || !['files', 'file', 'database', 'git'].includes(show as string) : 'path' in w)
+    return false;
+  if (show === 'git' && 'path' in w) return false;
   if (show === 'file' && !('path' in w)) return false;
   if (show === 'files' && rest.folder === NO_FOLDER && 'path' in w) return false;
   if ('state' in w && state !== 'minimized' && state !== 'maximized') return false;
