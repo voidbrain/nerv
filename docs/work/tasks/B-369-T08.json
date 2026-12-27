@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-369-T08",
+  "parent": "B-369",
+  "title": "Browser groups levelled by the slowest of eight CI runs",
+  "goal": "No browser group fails a pull request only for its time",
+  "status": "implemented",
+  "acceptance": [
+    "By each file's time in eight whole CI runs of 2026-12-27, no group passes about 110 s in the slowest of them; no test changed, dropped or run twice; the limit and the number of groups stay",
+    "The three CI jobs stay under their 20 minutes",
+    "2026-12-27, implemented: 35 files moved between the 30 groups that exist. Group H had failed twice on #2906 (run 52151658328, 164 s) with every test passed, and that run's second job took 1,194 of its 1,200 s. By each file's time in runs 52151658328, 52153590709, 52153352032, 52149012059, 52144902214, 52143471945, 52142771819 and 52141416533, every group takes 112 s or less in the slowest of them, and each job at most 1,102 s of groups. What no CI run has measured yet is assumed: 15 s for test/page-history.browser.mjs and 18 s more in four files that grew. minimumTests is the real number of tests in every group touched. The groups are full: the next long test needs a new group and a fourth job, not another move. Still to see: the groups' times in CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "evals/suite.json",
+    "evals/gauntlet/system-v1.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
