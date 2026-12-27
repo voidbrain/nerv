@@ -1,0 +1,75 @@
+import { Component, computed, inject, input, output } from '@angular/core';
+import { resultsToCheck, type ReviewMark } from '../../src/review-marks.ts';
+import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import { toVerify } from '../../src/step-state.ts';
+import { Language } from './language.ts';
+import { FOLD_KEY, LAYOUT_KEY, readFolded, readLayoutChoice, VERIFY_KEY } from './work-graph.ts';
+
+/**
+ * F-166-T31: what waits for a check, two counts of different things: the results of the projects' reviews, and the steps
+ * merged and not yet verified, whose words are a link to them in the Workshop.
+ */
+@Component({
+  selector: 'nerv-summary-to-check',
+  template: `
+    <p data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + results()) }}</p>
+    @if (steps(); as n) {
+      <p>
+        <button type="button" data-testid="li-summary-to-verify" (click)="show()">
+          {{ n === 1 ? t().smToVerifyOne : t().smToVerify.replace('{n}', '' + n) }}
+        </button>
+      </p>
+    }
+  `,
+  styles: `
+    p {
+      margin: 0 0 var(--bx-space-2);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    button {
+      min-height: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      text-align: start;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  `,
+})
+export class SummaryToCheck {
+  readonly view = input<LiveIndexHealthView | null>(null);
+  readonly marks = input<readonly ReviewMark[]>([]);
+  /** The findings declined since the view was read, by their key. */
+  readonly declined = input<ReadonlyMap<string, string>>(new Map());
+  readonly nodes = input<readonly WorkGraphNode[]>([]);
+  /** The Workshop is set to show the steps: the card opens it. */
+  readonly opened = output();
+  protected readonly t = inject(Language).t;
+  protected readonly results = computed(() => {
+    const v = this.view();
+    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declined().keys())) : 0;
+  });
+  protected readonly steps = computed(() => this.nodes().filter((n) => n.kind === 'step' && toVerify(n)).length);
+
+  /** The Workshop's own settings on this device, read when it opens: the Kanban with its To verify column unfolded. */
+  protected show(): void {
+    const folded = readFolded();
+    try {
+      localStorage.setItem(VERIFY_KEY, 'false');
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ ...readLayoutChoice(), kind: 'matrix' }));
+      localStorage.setItem(FOLD_KEY, JSON.stringify({ ...folded, cols: folded.cols.filter((c) => c !== 'verify') }));
+    } catch {
+      // storage unavailable: the Workshop opens as this device last had it
+    }
+    this.opened.emit();
+  }
+}
