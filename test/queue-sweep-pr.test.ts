@@ -21,13 +21,16 @@ const B = 'alpha:F-001-T02';
 const file = (step: string) => `docs/work/tasks/${step.split(':')[1]}.json`;
 const HOUR = 60 * 60_000;
 
+/** The last line of a step whose record says that nothing is left to look at. */
+const DONE = '2030-01-07, implemented: tests failing first, now green. Nothing is left to check.';
+
 type Task = Record<string, unknown> & { status: string; acceptance: string[]; prs: { pr: number; note?: string }[] };
 const task = (step: string, extra: Partial<Task> = {}): Task => ({
   version: 1,
   id: step.split(':')[1],
   title: 'Invented step',
   status: 'implemented',
-  acceptance: ['It works.'],
+  acceptance: ['It works.', DONE],
   effort: { size: 'small', agentHours: 1 },
   category: 'code',
   prs: [{ pr: 7, note: 'implemented' }],
@@ -67,6 +70,7 @@ afterEach(() => {
 interface OpenPr {
   number: number;
   isDraft?: boolean;
+  isCrossRepository?: boolean;
   headRefName: string;
 }
 
@@ -375,6 +379,159 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     assert.equal(w.opened.length, 1);
     assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
     assert.match(w.q.closing(1, 1)!.note!, /left open.*F-002-T01.*planned/);
+  });
+
+  it('closes only a step whose last dated line says that nothing is left to check, in those words', async () => {
+    const said: Record<string, string[]> = {
+      silent: ['It works.', '2030-01-07, implemented: tests failing first, now green.'],
+      undated: ['It works.', 'Nothing is left to check.'],
+      older: ['It works.', DONE, '2030-01-08: the second window is still to do.'],
+      // Words a list of warnings missed on real records.
+      later: ['It works.', '2030-01-07, implemented. The copy is still to do.'],
+      read: ['It works.', '2030-01-07, implemented. Still to read after some days.'],
+      not: [
+        'It works.',
+        '2030-01-07, implemented. Not done, left open: the third case. Nothing else is left to check.',
+      ],
+      both: ['It works.', '2030-01-07, implemented. Left: a look on the live service. Nothing is left to check.'],
+      earlier: ['A visual check of the page.', DONE],
+      negated: ['It works.', '2030-01-07, implemented. Nobody says yet that nothing is left to check.'],
+    };
+    const id = (i: number) => `alpha:F-003-T0${i + 1}`;
+    const steps = Object.fromEntries(Object.values(said).map((acceptance, i) => [id(i), task(id(i), { acceptance })]));
+    const w = world({
+      tasks: { ...steps, [A]: task(A) },
+      evidence: new Map([A, ...Object.keys(steps)].map((s) => [s, merged])),
+    });
+    w.finish(Object.fromEntries([A, ...Object.keys(steps)].map((s) => [s, 7])));
+    await w.pass();
+    assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
+  });
+
+  it('leaves a step whose record on main does not name the merged PR', async () => {
+    const w = world({ tasks: { [A]: task(A), [B]: task(B, { prs: [{ pr: 9 }] }) } });
+    w.finish({ [A]: 7, [B]: 8 });
+    await w.pass();
+    assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
+    assert.match(w.q.closing(1, 1)!.note!, /left open.*F-001-T02 \(.*#8/);
+  });
+
+  it('leaves a file that would not come back byte for byte', async () => {
+    const text = JSON.stringify(task(B, { prs: [{ pr: 8 }] }), null, 2) + '\n';
+    for (const other of [
+      text.replace('"version": 1', '"version": 1.0'),
+      text.trimEnd(),
+      text.replaceAll('\n', '\r\n'),
+    ]) {
+      const w = world({ tasks: { [A]: task(A), [B]: other } });
+      w.finish({ [A]: 7, [B]: 8 });
+      await w.pass();
+      assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
+    }
+  });
+
+  it('takes only the steps of the repository it was asked for, letter for letter', async () => {
+    const w = world();
+    w.finish({ [A]: 7, 'Alpha:F-001-T02': 8, 'alph_:F-001-T02': 8 });
+    const { SweepPrs } = await import('../src/queue-sweep-prs.ts');
+    const s = new SweepPrs(w.store.db);
+    const now = new Date('2030-01-08T10:00:00Z');
+    const item = (step: string, pr: number) => ({
+      step,
+      verdict: 'close' as const,
+      reason: `PR #${pr} merged`,
+      pr,
+      runs: [1],
+    });
+    s.add(1, 1, [item(A, 7), item('Alpha:F-001-T02', 8), item('alph_:F-001-T02', 8)], now);
+    assert.deepEqual(
+      s.waiting('alpha').map((r) => r.step),
+      [A],
+    );
+    assert.deepEqual(
+      s.waiting('alph_').map((r) => r.step),
+      ['alph_:F-001-T02'],
+    );
+    w.store.db.exec("UPDATE queue_sweep_prs SET state = 'opening', branch = 'sweep/00000000', approval = 'x'");
+    assert.equal(s.unanswered('alph_', now).length, 1);
+    w.store.db.exec("DELETE FROM queue_sweep_prs WHERE step LIKE 'alph\\_:%' ESCAPE '\\'");
+    assert.deepEqual(s.unanswered('alph_', now), []);
+  });
+
+  it('a pull request from a fork holds nothing, whatever its branch is called', async () => {
+    const w = world();
+    w.prs.push({ number: 5, isCrossRepository: true, headRefName: 'sweep/0a0b0c0d' });
+    w.finish({ [A]: 7 });
+    await w.pass();
+    assert.equal(w.opened.length, 1);
+  });
+
+  it('a step with two merged PRs is closed once, and no batch says that it was left', async () => {
+    const w = world({ tasks: { [A]: task(A, { prs: [{ pr: 7 }, { pr: 8 }] }) } });
+    w.finish({ [A]: 7 });
+    await w.pass();
+    assert.equal(w.opened.length, 1);
+    // The step went on and its second PR is of a second batch; the sweep PR has merged meanwhile.
+    w.pushMain(file(A), JSON.stringify(task(A, { status: 'closed', prs: [{ pr: 7 }, { pr: 8 }] }), null, 2) + '\n');
+    w.closed.push(...w.prs.splice(0));
+    w.later(HOUR);
+    w.finish({ [A]: 8 });
+    await w.pass();
+    w.later(HOUR);
+    await w.pass();
+    assert.equal(w.opened.length, 1);
+    assert.doesNotMatch(w.q.closing(1, 1)!.note! + w.q.closing(1, 2)!.note!, /left open/);
+    // Both waiting at once: the one PR closes the step, and the other row goes with it.
+    const two = world({ tasks: { [A]: task(A, { prs: [{ pr: 7 }, { pr: 8 }] }) } });
+    two.prs.push({ number: 5, headRefName: 'sweep/0a0b0c0d' });
+    two.finish({ [A]: 7 });
+    await two.pass();
+    two.later(HOUR);
+    two.finish({ [A]: 8 });
+    await two.pass();
+    two.closed.push(...two.prs.splice(0));
+    two.later(HOUR);
+    await two.pass();
+    two.closed.push(...two.prs.splice(0));
+    two.later(HOUR);
+    await two.pass();
+    assert.equal(two.opened.length, 1);
+    assert.doesNotMatch(two.q.closing(1, 1)!.note! + two.q.closing(1, 2)!.note!, /left open/);
+  });
+
+  it('twenty-five steps do not hold the process: every wait for git is off its thread', async () => {
+    const steps = Array.from({ length: 25 }, (_, i) => `alpha:F-004-T${String(i + 1).padStart(2, '0')}`);
+    const w = world({ tasks: Object.fromEntries(steps.map((s) => [s, task(s)])) });
+    const { SweepPrs } = await import('../src/queue-sweep-prs.ts');
+    new SweepPrs(w.store.db).add(
+      1,
+      1,
+      steps.map((step) => ({ step, verdict: 'close' as const, reason: 'PR #7 merged', pr: 7, runs: [1] })),
+      new Date('2030-01-08T10:00:00Z'),
+    );
+    // The push itself is a worker's in the service; with an injected opener it runs here, so the clock stops before it.
+    const decide = w.store.decide.bind(w.store);
+    let longest = 0;
+    let last = performance.now();
+    let on = true;
+    const beat = () => {
+      if (!on) return;
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+      setImmediate(beat);
+    };
+    beat();
+    w.store.decide = ((...a: Parameters<typeof decide>) => {
+      longest = Math.max(longest, performance.now() - last);
+      on = false;
+      return decide(...a);
+    }) as typeof decide;
+    const r = await w.store.openSweepPr('alpha', new Date('2030-01-08T10:00:00Z'));
+    on = false;
+    assert.equal(r.state, 'opened');
+    assert.equal(w.changed(w.branches()[0]!).length, 25);
+    console.log(`longest hold with 25 steps: ${Math.round(longest)} ms`);
+    assert.ok(longest < 200, `${Math.round(longest)} ms`);
   });
 
   it('a step the owner answered, or one an answer names, is never closed by it', async () => {
