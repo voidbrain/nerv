@@ -133,6 +133,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               [0, true, true],
               `${name}: its last part is reached inside`,
             );
+            // Nothing hidden stretches the frame: a jump that asks for more than the end does not move the header away.
+            await evaluate(`document.querySelector(${JSON.stringify(last)}).scrollIntoView({ block: 'start' })`);
+            assert.ok(
+              await evaluate(`document.querySelector('header').getBoundingClientRect().top >= 0`),
+              `${name}: the header stays after a jump`,
+            );
             // By the keyboard: End goes to the end.
             await evaluate(`(${at}.scrollTo({ top: 0, behavior: 'instant' }), ${at}.focus({ preventScroll: true }))`);
             if (await evaluate(`document.activeElement === ${at}`)) {
