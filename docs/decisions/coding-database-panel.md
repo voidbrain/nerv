@@ -15,8 +15,28 @@ and 10 seconds for a query. Nothing writes, with no switch for it:
 - a database in WAL mode that no program has open is opened with `immutable`: else SQLite leaves two files beside it;
 - a file reached through a link, or outside the place, does not open.
 
-A question runs in a process of its own, which is ended at the limit or when the window closes. The rows are shown as they
-are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
+The field "Open a database" (F-174-T86) needs no place first. A part of a name searches all places: the repositories' own
+checkouts first, then NERV's own data, worktrees, and coding jobs' worktrees last. It runs when the field is used, one
+search at a time beside the two questions, for 6 seconds and 300 databases at most, and names the projects it did not
+search to the end. A path opens where the Files window shows the file (F-174-T13: repositories, Desktop, Downloads,
+Documents and the home folder, without what is hidden there). In the Files window a SQLite file offers "Open as database".
+
+Of NERV's own data only `nerv.sqlite` and a standby base's `coordinator-standby.sqlite` are shown, named in
+`src/database.ts`; any other file there, such as `native-auth.sqlite` with its sign-ins, is not listed, found or opened. A
+database with a second name (a hard link) opens nowhere, since the other name may be there or in a closed folder.
+
+In those two, and in a copy of one or of the sign-ins' file anywhere, a column with a key or a sign-in is listed and never read (`CLOSED_COLUMNS`, such as
+`push_vapid.private_key`): SQLite's authorizer refuses the statement, also through a view, `SELECT *` or a subquery. It says
+nothing of a join by equal names, and a `FULL JOIN … USING` showed the value (tried 2026-12-27), so `USING` and `NATURAL`
+are refused there. A test repeats this against SQLite itself, so another version is looked at again. A copy is known by its
+tables (`OWN_TABLES`).
+
+What the list does not cover: a test finds only new columns whose names sound like a key, so one with an ordinary name, as
+`kaji_outbox_approvals.approval`, needs a decision by hand; and free text (`events.payload`, `actions.args`, the logs of
+runs) is shown as it is.
+
+A question runs in a process of its own, which is ended at the limit or when the window closes. The other rows are shown as
+they are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
 `db.connect` and `db.query`, one sortie for each database and device. Not built: saved
 connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81), writes (F-174-T82)
 and the diagram (F-174-T19).

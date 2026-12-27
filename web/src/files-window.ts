@@ -9,6 +9,7 @@ import {
   type MenuPoint,
 } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
+import { DATABASE_NAME } from '../../src/database-view.ts';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -33,7 +34,7 @@ const MAX_ROW = 72;
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
  * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
- * under the tree or from the folder's menu.
+ * under the tree or from the folder's menu. F-174-T86: a SQLite file has a menu too, to open it as a database.
  */
 @Component({
   selector: 'nerv-files-window',
@@ -61,11 +62,11 @@ const MAX_ROW = 72;
     </div>
     <bx-menu
       data-testid="fw-menu"
-      [label]="here()?.name ?? ''"
-      [items]="[{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
+      [label]="file()?.name ?? here()?.name ?? ''"
+      [items]="file() ? [{ value: 'database', label: t().fwOpenDatabase }] : [{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
       [point]="point()"
       [(open)]="menu"
-      (chosen)="openHere()"
+      (chosen)="file() ? database.emit({ place: file()!.place, path: file()!.path }) : openHere()"
     />
   `,
   styles: `
@@ -114,6 +115,8 @@ export class FilesWindow {
   readonly open = output<FileAt>();
   /** A folder to open a terminal in. */
   readonly terminal = output<FileAt>();
+  /** A SQLite file, to be opened in the Database window. */
+  readonly database = output<FileAt>();
   /** No terminal opens now. */
   readonly shut = input(false);
   readonly shown = input<FileAt | null>(null);
@@ -122,6 +125,8 @@ export class FilesWindow {
   readonly folderChange = output<FileAt | null>();
   /** The folder the owner was on last: the button and the menu are for it. */
   protected readonly here = signal<(FileAt & { name: string }) | null>(null);
+  /** The file the menu is for; null when it is for the folder. */
+  protected readonly file = signal<(FileAt & { name: string }) | null>(null);
   protected readonly menu = signal(false);
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
@@ -263,6 +268,12 @@ export class FilesWindow {
     const entry = this.entryAt(path);
     return at && !hostOf(at.place) && entry?.kind === 'folder' ? { ...at, name: entry.name } : null;
   }
+  /** The file at a path of the tree when it is named as a SQLite file and is on this Mac. */
+  private databaseAt(path: string): (FileAt & { name: string }) | null {
+    const at = this.at(path);
+    if (!at || hostOf(at.place) || this.entryAt(path)?.kind !== 'file' || !DATABASE_NAME.test(path)) return null;
+    return { ...at, name: path.slice(path.lastIndexOf('/') + 1) };
+  }
   private entryAt(path: string, entries: readonly FileTreeEntry[] = this.tree()): FileTreeEntry | undefined {
     const e = entries.find((x) => path === x.path || path.startsWith(`${x.path}/`));
     return e && e.path !== path ? this.entryAt(path, e.children ?? []) : e;
@@ -274,8 +285,10 @@ export class FilesWindow {
   }
   protected showMenu({ path, point }: FileTreeMenuRequest): void {
     const folder = this.folderAt(path);
-    if (!folder) return;
-    this.here.set(folder);
+    const file = folder ? null : this.databaseAt(path);
+    if (!folder && !file) return;
+    if (folder) this.here.set(folder);
+    this.file.set(file);
     this.point.set(point);
     this.menu.set(true);
   }
