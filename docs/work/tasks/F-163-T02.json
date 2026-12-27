@@ -4,7 +4,13 @@
   "parent": "F-163",
   "title": "Per-base version on the dashboard",
   "goal": "The owner sees which build each base runs",
-  "status": "planned",
+  "status": "implemented",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Implemented on the step's branch, 0 h remain: each base says its version in its signed heartbeat's health, GET /api/bases gives every enrolled base's version (its own as the service reports it, a peer's as heard, kept while that base is offline; an older base that says none shows none), and the switcher and the base cards show it. Tested locally: test/base-versions.test.ts, test/kaji-link.test.ts (two linked runtimes), and in Chrome test/base-switcher.browser.mjs (Home and /full, axe, 390 px) and test/bases-panel.browser.mjs (plain and Eva, English and Italian, axe, 390 px). Invented bases and versions; not seen between two real bases."
+    }
+  ],
   "acceptance": [
     "Owner request 2026-12-02.",
     "The status of every known base includes its version (the same value the service reports about itself)",
@@ -40,15 +46,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed; the per-base status already flows through the Kaji link diagnostics. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2765,
+      "note": "opened by NERV"
+    }
   ]
 }

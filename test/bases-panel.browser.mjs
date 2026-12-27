@@ -20,12 +20,14 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
   const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
   const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
   let heard = ago(12);
+  store.setLanguage = async (/** @type {string} */ language) => ({ language });
   store.bases = async () => [
     {
       baseId: 'NERV-01',
       name: 'Alpha',
       address: '192.0.2.1',
       fingerprint: 'abcdef0123456789',
+      version: '1.482',
       status: 'enrolled',
       self: true,
       online: true,
@@ -40,6 +42,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       name: 'Beta',
       address: '192.0.2.2',
       fingerprint: '9876543210fedcba',
+      version: '1.401',
       status: 'enrolled',
       self: false,
       online: true,
@@ -68,11 +71,11 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       assert.equal(await evaluate(`${panel}.querySelector('h2').textContent.trim()`), 'Machines · mesh');
       assert.match(
         await evaluate(text('[data-base="NERV-01"]')),
-        /^NERV-01 · Alpha MAIN online this machine · key abcdef012 · local Telegram · local channel ● Midori API · responding · checked /,
+        /^NERV-01 · Alpha MAIN online this machine · version 1\.482 · key abcdef012 · local Telegram · local channel ● Midori API · responding · checked /,
       );
       assert.match(
         await evaluate(text('[data-base="NERV-02"]')),
-        /^NERV-02 · Beta degraded 192\.0\.2\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
+        /^NERV-02 · Beta degraded 192\.0\.2\.2 · version 1\.401 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
       );
       assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
 
@@ -124,6 +127,27 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         'axe',
       );
       assert.deepEqual(await evaluate(textContrast('bx-topology-map')), [], 'the map can be read');
+
+      // F-163-T02: the version is on the cards in the Eva voice and in Italian too.
+      const pick = (/** @type {number} */ index, /** @type {string} */ value) =>
+        evaluate(
+          `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+        );
+      await pick(1, 'eva');
+      await until(`${panel}.querySelector('h2').textContent.trim() === 'NERV bases · Kaji line'`, 5000);
+      assert.match(await evaluate(text('[data-base="NERV-02"]')), /10\.0\.0\.2 · version 1\.401 · key/i);
+      await pick(0, 'it');
+      await until(`/versione 1\\.482/i.test(${text('[data-base="NERV-01"]')})`, 10000);
+      await evaluate(`${panel}.scrollIntoView()`);
+      if (process.env.SHOTS) await picture('bases-eva-it.png');
+      assert.deepEqual(
+        await evaluate(axeRun('nerv-bases-panel', { 'bx-topology-map': 'measured by textContrast below' })),
+        { violations: [], undecided: [] },
+        'axe under Eva, in Italian',
+      );
+      await pick(1, 'simple');
+      await pick(0, 'en');
+      await until(`${panel}.querySelector('h2').textContent.trim() === 'Machines · mesh'`, 10000);
 
       await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][1].click()`);
       await until(`!!${panel}.querySelector('[data-testid="ba-chronicle"]')`, 5000);
