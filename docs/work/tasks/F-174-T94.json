@@ -4,15 +4,20 @@
   "parent": "F-174",
   "title": "Coding page: ask before another page takes unsaved text",
   "goal": "Coding page: ask before another page takes unsaved text",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The coordinator, 2026-12-27, from the repair of F-174-T15 (#2878): leaving the Coding page for another NERV page dropped the text typed in a file window without a question. A link, a page that NERV opens itself and the browser's Back ask first, in the file's own window, also when the windows are hidden; Go on editing stays on the page, Drop the changes goes where the owner was going. Failing test first in test/file-editor.browser.mjs, in English and Italian with axe."
+    "The coordinator, 2026-12-27, from the repair of F-174-T15 (#2878): leaving the Coding page for another NERV page dropped the text typed in a file window without a question. A link, a page that NERV opens itself and the browser's Back ask first, in the file's own window, also when the windows are hidden; Go on editing stays on the page, Drop the changes goes where the owner was going. Failing test first in test/file-editor.browser.mjs, in English and Italian with axe.",
+    "2026-12-27, built on branch coding/leave-unsaved-text, on top of #2878: a guard on /coding (web/src/unsaved-text.ts) asks the open editors before another page of NERV takes their text; the file's window comes to the front, also when the windows are hidden. test/file-editor.browser.mjs was committed first, failing. Known limit: when the sign-in ends (12 hours, or a sign-out) the page shows the sign-in and an unsaved text goes without a question."
   ],
   "dependsOn": [
     "F-174-T15"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/unsaved-text.ts",
+    "web/src/app.ts",
+    "web/src/file-window.ts",
+    "web/src/terminals-panel.ts",
+    "test/file-editor.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
