@@ -586,13 +586,10 @@ interface ServedBatch extends ServedLane {
       --bx-series-violet: var(--eva01);
     }
     @media (min-width: 900px) {
+      /* 320 px, as drawn, and 2 px less between: at 1440 px the River keeps four queues with every line on. */
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
-      }
-      /* 370 px leaves the River its four queues at 1440 px, a line back to a batch between them too; 320 px, the drawing's,
-         waits for the panels to be Bricks' dock. */
-      .rv-wrap:has(.rv-plan) {
-        grid-template-columns: minmax(0, 1fr) 370px;
+        column-gap: 0.875rem;
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
@@ -684,9 +681,9 @@ interface ServedBatch extends ServedLane {
       --rv-gap-least: 0.75rem;
       --rv-gap-room: var(--bx-river-gap-return);
     }
-    /* Every dependency's line: room for three beside each other, 10px apart, at any number of queues. Four then scroll
-       about 50px sideways at 1440px; with less room some lines were left out, and with five queues all of them. */
-    .rv-river.rv-lines-on {
+    /* Every dependency's line: room for three beside each other, 10px apart, at any number of queues; with less
+       some lines were left out, and with five queues all of them. */
+    .rv-river.rv-lines-on ::ng-deep .bx-rv[data-needs] {
       --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
       --rv-gap-least: var(--rv-gap-room);
     }

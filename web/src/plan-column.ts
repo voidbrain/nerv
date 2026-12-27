@@ -191,11 +191,14 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       box-sizing: border-box;
       inline-size: 100%;
     }
+    /* One row with Week | Month in the column's 320 px, as drawn. */
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--bx-space-3);
+      gap: var(--bx-space-1);
+      --bx-font-size-md: var(--bx-font-size-sm);
+      --bx-space-2: var(--bx-space-1);
     }
     .rp-scroll {
       display: flex;

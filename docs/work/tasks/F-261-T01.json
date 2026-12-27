@@ -15,7 +15,8 @@
     "Failing browser tests first; en and it, axe, 390 and 1440 px; the style guide follows",
     "Before any PR is marked ready: a real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing, and every difference is fixed or named (docs/design/river-v2/panels-default-1440.png, panels-open-1440.png, river-phone.png)",
     "2026-12-22: the owner approved the drawings in chat (\"approve\"), through the coordinator; no owner step is left before the build. Related: F-178-T08 (one panel shell for every page) and F-181-T38 (the four panels of today)",
-    "From the review of #2392, 2026-12-22: the Run panel opens folded to its one line (\"4 agents until 07:00\", compact-1440.png). The 370 px width F-238-T04 set goes with the 480 px one"
+    "From the review of #2392, 2026-12-22: the Run panel opens folded to its one line (\"4 agents until 07:00\", compact-1440.png). The 370 px width F-238-T04 set goes with the 480 px one",
+    "2026-12-27: the plan column is 320 px already (F-238-T11), as four queues at 1440 px did not fit beside 370 px. The widened 480 px stays until the dock is built"
   ],
   "dependsOn": [
     "bricks:F-056-T05"
