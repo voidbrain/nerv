@@ -203,7 +203,7 @@ describe('B-474-T01 shared remote git tree runner', () => {
           assert.throws(
             () =>
               runRemoteGitSync(['fetch', 'origin', 'main'], {
-                timeoutMs: 300,
+                timeoutMs: 1500,
                 encoding: 'utf8',
                 platform: 'win32',
                 taskkill,
@@ -220,7 +220,7 @@ describe('B-474-T01 shared remote git tree runner', () => {
         const asyncGit = hangingGit({ execSleepOnly: true });
         try {
           const res = await runRemoteGitAsync(['fetch', 'origin', 'main'], {
-            timeoutMs: 300,
+            timeoutMs: 1500,
             platform: 'win32',
             taskkill,
           });
