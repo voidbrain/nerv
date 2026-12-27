@@ -75,6 +75,8 @@ import {
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
+/** The places of the Files window that are folders of the home folder; their names are the Mac's own. */
+const HOME_PLACES: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -284,7 +286,9 @@ const OLDER_EVERY_MS = 10_000;
                       [shown]="shownFile(w.id)"
                       [folder]="folderOf(w)"
                       (folderChange)="opensFolder(w.id, $event)"
+                      [shut]="shut()"
                       (open)="file($event, w.id)"
+                      (terminal)="openAt($event)"
                     />
                   } @else if (w.show === 'file') {
                     <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
@@ -301,7 +305,7 @@ const OLDER_EVERY_MS = 10_000;
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w, w.host)"
+                      (reopen)="open(w.folder, w.agent, w, w.host, w.within)"
                       (says)="hear(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
@@ -725,15 +729,16 @@ export class TerminalsPanel {
     }
     if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
-    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
+    const same = this.windows().filter(
+      (x) => x.folder === w.folder && x.within === w.within && x.agent === w.agent && x.host === w.host,
+    );
     const n = same.findIndex((x) => x.id === w.id) + 1;
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
-    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}`;
+    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}${w.within ? `/${w.within}` : ''}`;
   }
   /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
   private place(id: string): string {
-    const own: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
-    return own[id] ?? this.name(id.replace(/^project:/, ''));
+    return HOME_PLACES[id] ?? this.name(id.replace(/^project:/, ''));
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
@@ -833,15 +838,32 @@ export class TerminalsPanel {
     this.plus.set(false);
     return this.open('home', undefined, undefined, host);
   }
-  /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
-  protected async open(folder: string, agent?: string, instead?: SavedWindow, host?: string): Promise<void> {
+  /** F-174-T66: a new terminal in a folder of the Files window. */
+  protected openAt({ place, path }: FileAt): Promise<void> {
+    const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
+    const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
+    return this.open(folder, undefined, undefined, undefined, within);
+  }
+  /**
+   * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`
+   * the way from `folder` to the one it opens in.
+   */
+  protected async open(
+    folder: string,
+    agent?: string,
+    instead?: SavedWindow,
+    host?: string,
+    within?: string,
+  ): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
       const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
-        body: JSON.stringify(host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...this.size }),
+        body: JSON.stringify(
+          host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...(within && { within }), ...this.size },
+        ),
       })) as { id: string; waits: boolean };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
@@ -849,7 +871,7 @@ export class TerminalsPanel {
       await this.refresh(instead && { from: instead.id, to: id });
       // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
       if (!this.windows().some((w) => w.id === id) && !this.runs(id))
-        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }), ...(within && { within }) });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
@@ -951,11 +973,14 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, agent, host }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+  private add({ id, folder, within, agent, host }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(within && { within }), ...(agent && { agent }), ...(host && { host }) });
   }
   /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
-  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>, from?: string): void {
+  private put(
+    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'host' | 'show' | 'path'>,
+    from?: string,
+  ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
       const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);

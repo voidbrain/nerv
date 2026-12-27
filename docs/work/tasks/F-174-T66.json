@@ -4,14 +4,17 @@
   "parent": "F-174",
   "title": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
   "goal": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Cut from F-174-T13 on 2026-12-24.",
     "\"Open a terminal here\" on any folder of the tree (F-174-T02's terminal, under the guard of F-174-T29)",
     "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)",
     "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 2: \"Open folder\" takes any folder under his home that he picks, never above it and never the coding jobs' denied folders",
     "2026-12-24, from F-174-T04: a file of the tree dragged onto a terminal pastes its path, by the same rules (src/terminal-drop.ts, PasteMode.path); the base checks that the path lies in a folder the tree may show",
-    "Security review: a folder that comes from the page becomes a terminal's folder and a root of the drop's search. Browser test in English and Italian with axe"
+    "Security review: a folder that comes from the page becomes a terminal's folder and a root of the drop's search. Browser test in English and Italian with axe",
+    "2026-12-27 (Q-03, batch 53, branch coding/f-174-t66-37dc8e3f): implemented. PR #2802 only touched records and nothing of this step was on main, so it was built here. A folder of the tree opens a terminal from the button under the tree, a right click, the menu key or Shift+F10; the page sends a listed folder and the way from there, the base finds the real path by the rules of src/files.ts (never above home, hidden folders, Library, NERV's data or install folder), and the terminal runs inside the guard of F-174-T29. A file dragged from the tree onto a terminal pastes its quoted path between paste marks. Tests: test/terminals.test.ts (F-174-T66, two tests), test/files-window.browser.mjs in English and Italian with axe.",
+    "Assumption, 2026-12-27: \"Open folder\" is read as opening a terminal in any folder under home that the tree shows. A picked folder kept as a place of its own at the top of the tree (docs/decisions/coding-remote-hosts.md, section 1) is not built.",
+    "Left, 2026-12-27: the extended browser test has not run yet (no browser in the job; CI runs it), no picture was taken, and the security review by a reader who did not build it is still to do."
   ],
   "dependsOn": [
     "F-174-T04",
@@ -21,7 +24,12 @@
   "resources": [
     "src/files.ts",
     "src/terminals.ts",
+    "src/terminal-layout.ts",
+    "src/terminal-view.ts",
+    "src/cli.ts",
     "web/src/files-window.ts",
+    "web/src/terminal-window.ts",
+    "web/src/terminals-panel.ts",
     "test/**"
   ],
   "capabilities": [
@@ -37,16 +45,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 2
+    "estimate": "0.5 h agent remaining",
+    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement. Built 2026-12-27; what remains is the independent security review and the picture.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 2631,
       "note": "recorded"
+    },
+    {
+      "pr": 2854,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

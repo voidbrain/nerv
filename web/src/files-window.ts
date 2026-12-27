@@ -1,5 +1,12 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { BxFileTree, type FileTreeEntry } from '@voidbrain/bricks/components';
+import {
+  BxButton,
+  BxFileTree,
+  BxMenu,
+  type FileTreeEntry,
+  type FileTreeMenuRequest,
+  type MenuPoint,
+} from '@voidbrain/bricks/components';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -16,13 +23,14 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
 
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
- * the base decides (src/files.ts); this only draws what it gets.
+ * the base decides (src/files.ts); this only draws what it gets. F-174-T66: a terminal opens in a folder from the button
+ * under the tree or from the folder's menu.
  */
 @Component({
   selector: 'nerv-files-window',
-  imports: [BxFileTree],
+  imports: [BxButton, BxFileTree, BxMenu],
   template: `
-    <div class="tree">
+    <div class="tree" (focusin)="stand($event)">
       <bx-file-tree
         data-testid="fw-tree"
         [label]="t().fwTitle"
@@ -32,9 +40,23 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
         [selected]="picked()"
         (selectedChange)="pick($event)"
         (opened)="read($event)"
+        (menuRequest)="showMenu($event)"
       />
     </div>
     <p class="note" role="status" data-testid="fw-note">{{ note() }}</p>
+    <div class="foot">
+      <bx-button size="sm" data-testid="fw-here" [disabled]="shut() || !here()" (click)="openHere()"
+        >{{ t().fwHere }}{{ here() ? ' · ' + here()!.name : '' }}</bx-button
+      >
+    </div>
+    <bx-menu
+      data-testid="fw-menu"
+      [label]="here()?.name ?? ''"
+      [items]="[{ value: 'terminal', label: t().fwHere, disabled: shut() }]"
+      [point]="point()"
+      [(open)]="menu"
+      (chosen)="openHere()"
+    />
   `,
   styles: `
     :host {
@@ -64,6 +86,9 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
       font-size: 12px;
       color: var(--muted);
     }
+    .foot {
+      padding: 4px 8px 8px;
+    }
     .note:empty {
       padding: 0;
     }
@@ -74,10 +99,18 @@ export class FilesWindow {
   protected readonly t = inject(Language).t;
   /** A file the owner picked, to be shown. */
   readonly open = output<FileAt>();
+  /** A folder to open a terminal in. */
+  readonly terminal = output<FileAt>();
+  /** No terminal opens now. */
+  readonly shut = input(false);
   readonly shown = input<FileAt | null>(null);
   /** F-174-T31: the folder opened last in this window, open again when it comes back. */
   readonly folder = input<FileAt | null>(null);
   readonly folderChange = output<FileAt | null>();
+  /** The folder the owner was on last: the button and the menu are for it. */
+  protected readonly here = signal<(FileAt & { name: string }) | null>(null);
+  protected readonly menu = signal(false);
+  protected readonly point = signal<MenuPoint | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
@@ -194,9 +227,36 @@ export class FilesWindow {
     this.listed.update((all) => ({ ...all, [path]: read }));
   }
 
+  /** The folder at a path of the tree; a file, a line that is no entry and the heading over the repositories are none. */
+  private folderAt(path: string): (FileAt & { name: string }) | null {
+    const at = this.at(path);
+    const find = (entries: readonly FileTreeEntry[]): FileTreeEntry | undefined => {
+      const e = entries.find((x) => path === x.path || path.startsWith(`${x.path}/`));
+      return e && e.path !== path ? find(e.children ?? []) : e;
+    };
+    const entry = at && find(this.tree());
+    return at && entry?.kind === 'folder' ? { ...at, name: entry.name } : null;
+  }
+  protected stand(event: Event): void {
+    const path = (event.target as Element).closest<HTMLElement>('[data-path]')?.dataset.path;
+    const folder = path === undefined ? null : this.folderAt(path);
+    if (folder) this.here.set(folder);
+  }
+  protected showMenu({ path, point }: FileTreeMenuRequest): void {
+    const folder = this.folderAt(path);
+    if (!folder) return;
+    this.here.set(folder);
+    this.point.set(point);
+    this.menu.set(true);
+  }
+  protected openHere(): void {
+    const here = this.here();
+    if (here) this.terminal.emit({ place: here.place, path: here.path });
+  }
   protected pick(path: string): void {
     const at = this.at(path);
-    if (!at?.path || path.endsWith('/')) return;
+    // Asking for a row's menu selects it, a folder's too.
+    if (!at?.path || path.endsWith('/') || this.folderAt(path)) return;
     this.open.emit(at);
   }
 }

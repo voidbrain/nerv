@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { WebSocket } from 'ws';
 import { DEVICE_IDLE_MS, DeviceBook } from '../src/device-book.ts';
+import { filesApart } from '../src/files.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
@@ -1293,4 +1294,72 @@ test('F-174-T25: a dropped link ends the window and nothing reconnects by itself
   await new Promise((done) => setTimeout(done, 50));
   assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 0, 'the window ended');
   assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'no second open came by itself');
+});
+
+/** A base with a repository "relay" (guarded) under home, whose Files window and terminals know the same folders. */
+async function withFiles(t: TestContext) {
+  let home = '';
+  const folders = () => [
+    { id: 'home', label: '~', path: home },
+    { id: 'relay', label: 'relay', path: join(home, 'code/relay'), readOnly: true as const },
+  ];
+  const b = await base(t, {
+    env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' },
+    folders,
+    find: (asked) =>
+      filesApart(
+        'folder',
+        { home, projects: folders().slice(1), denied: [join(home, 'nerv-app')] },
+        asked,
+      ) as Promise<string>,
+  });
+  home = b.home;
+  for (const at of ['code/relay/src', 'Desktop/parts', '.ssh', 'nerv-app/x', 'Library/x'])
+    mkdirSync(join(home, at), { recursive: true });
+  return b;
+}
+
+test('F-174-T66: a terminal opens in any folder the tree may show, inside the guard', noTerminal, async (t) => {
+  const b = await withFiles(t);
+  const open = (value: object, bearer = b.session) => b.call('POST', '/api/terminals', bearer, value);
+  const last = async () => (await b.call('GET', '/api/terminals', b.session)).body.terminals.at(-1)!;
+  const asked = () => b.host.asked.flatMap((m) => (m.type === 'open' ? [m] : [])).at(-1)!;
+
+  const { id } = (await open({ folder: 'home', within: 'Desktop/parts' })).body;
+  assert.equal(asked().cwd, join(b.home, 'Desktop/parts'));
+  assert.equal(asked().command[0], 'guard');
+  const { folder, within, label } = await last();
+  assert.deepEqual({ folder, within, label }, { folder: 'home', within: 'Desktop/parts', label: '~/Desktop/parts' });
+
+  assert.equal((await open({ folder: 'home', within: 'code/relay/src' })).status, 201);
+  assert.deepEqual([(await last()).folder, (await last()).within], ['relay', 'src'], 'the guarded folder it is in');
+  assert.equal((await open({ folder: 'home', within: 'code/relay' })).status, 201);
+  assert.deepEqual([(await last()).folder, (await last()).within], ['relay', undefined]);
+
+  symlinkSync(join(b.home, '.ssh'), join(b.home, 'Desktop/keys'));
+  writeFileSync(join(b.home, 'Desktop/a.txt'), 'invented');
+  const before = b.host.asked.length;
+  for (const [wrong, status] of [
+    ['.ssh', 400],
+    ['Desktop/keys', 400],
+    ['nerv-app/x', 400],
+    ['Library/x', 400],
+    ['..', 400],
+    ['/', 400],
+    [7, 400],
+    ['Desktop/a.txt', 404],
+    ['none', 404],
+  ] as const)
+    assert.equal((await open({ folder: 'home', within: wrong })).status, status, String(wrong));
+  assert.equal((await open({ folder: 'none', within: 'src' })).status, 404);
+  assert.equal((await open({ folder: 'home', within: 'Desktop', agent: 'claude' })).status, 400, 'no agent there');
+  assert.equal((await open({ folder: 'home', within: 'Desktop' }, TOKEN)).status, 403, 'the admin token');
+  assert.equal(b.host.asked.length, before, 'nothing refused reached the host');
+
+  const window = { id, folder: 'home', within: 'Desktop/parts', x: 0, y: 0, width: 1, height: 1 };
+  const save = (w: object) => b.call('PUT', '/api/terminals/layout', b.session, { windows: [w] });
+  assert.equal((await save(window)).status, 200);
+  assert.deepEqual((await b.call('GET', '/api/terminals/layout', b.session)).body.windows, [window]);
+  for (const odd of [{ within: '' }, { within: 1 }, { host: 'NERV-02' }, { show: 'files' }])
+    assert.equal((await save({ ...window, ...odd })).status, 400, JSON.stringify(odd));
 });

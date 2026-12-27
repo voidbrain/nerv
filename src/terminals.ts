@@ -7,9 +7,10 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import { FilesRefused } from './files.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
@@ -325,6 +326,8 @@ export class Terminals {
     commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
     /** F-174-T25: the saved SSH hosts (label and alias); without it no remote terminal opens. */
     sshHosts?: () => readonly SshHost[];
+    /** F-174-T66: the real path of a folder the Files window may show (src/files.ts); without it none is taken. */
+    find?: (asked: { place: unknown; path: unknown }) => Promise<string>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -388,9 +391,10 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, host, ssh, status, unknown, otherProtocol }) => ({
+        .map(({ id, folder, within, label, started, agent, host, ssh, status, unknown, otherProtocol }) => ({
           id,
           folder,
+          ...(within && { within }),
           label,
           started,
           ...(agent && { agent }),
@@ -436,12 +440,9 @@ export class Terminals {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
     // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
     const remote = 'host' in input;
-    if (
-      Object.keys(input).some(
-        (k) => !(remote ? ['host', 'cols', 'rows'] : ['folder', 'agent', 'cols', 'rows']).includes(k),
-      ) ||
-      !isSize(cols, rows)
-    )
+    // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
+    const takes = remote ? ['host'] : 'within' in input ? ['folder', 'within'] : ['folder', 'agent'];
+    if (Object.keys(input).some((k) => ![...takes, 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     const saved = remote ? this.deps.sshHosts?.().find((h) => h.label === hostLabel) : undefined;
     if (remote && !saved) throw new TerminalRefused(400, 'No saved host has that label.');
@@ -451,7 +452,10 @@ export class Terminals {
     if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
     const { guard } = this.deps;
     if (!guard || this.off()) throw new TerminalRefused(503, `Terminals are off on this base (${this.off()}).`);
-    const place = this.deps.folders().find((f) => f.id === folder);
+    const place: (TerminalFolder & { within?: string }) | undefined =
+      'within' in input
+        ? await this.placeWithin(folder, input.within)
+        : this.deps.folders().find((f) => f.id === folder);
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
     const agent = TERMINAL_AGENTS.find((a) => a.id === agentId);
     if ('agent' in input && !agent) throw new TerminalRefused(400, 'No such agent.');
@@ -485,6 +489,7 @@ export class Terminals {
     const entry: Entry = {
       id,
       folder: place.id,
+      ...('within' in place && { within: place.within }),
       label: saved?.label ?? place.label,
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
@@ -544,6 +549,7 @@ export class Terminals {
     const waits = entry.toType?.enter === false;
     const note = encodeNote({
       folder: place.id,
+      ...('within' in place && { within: place.within }),
       label: saved?.label ?? place.label,
       path: place.path,
       ...(agent && { agent: agent.id }),
@@ -558,6 +564,36 @@ export class Terminals {
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
     return { id, waits };
+  }
+
+  /** The real path of a folder the page names in the Files window. What that may not show opens nowhere. */
+  private async find(place: unknown, path: unknown): Promise<string> {
+    if (!this.deps.find) throw new TerminalRefused(404, 'This base shows no files.');
+    try {
+      return await this.deps.find({ place, path });
+    } catch (e) {
+      if (!(e instanceof FilesRefused)) throw e;
+      // The page reads a 403 as "sign in".
+      throw new TerminalRefused(e.status === 403 ? 400 : e.status, e.message);
+    }
+  }
+
+  /**
+   * F-174-T66: the folder at `within` from a listed one. It counts as part of the innermost listed folder its real path
+   * is in, so one reached through home inside a primary checkout is marked read-only too.
+   */
+  private async placeWithin(
+    folder: unknown,
+    within: unknown,
+  ): Promise<(TerminalFolder & { within?: string }) | undefined> {
+    const path = await this.find(folder === 'home' ? 'home' : `project:${String(folder)}`, within);
+    const [around] = this.deps
+      .folders()
+      .filter((f) => inside(path, f.path))
+      .sort((a, b) => b.path.length - a.path.length);
+    if (!around) return undefined;
+    const rest = relative(around.path, path);
+    return { ...around, path, ...(rest && { within: rest, label: `${around.label}/${rest}` }) };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
@@ -987,6 +1023,7 @@ export class Terminals {
     return {
       id: t.id,
       folder: note?.folder ?? '',
+      ...(note?.within && { within: note.within }),
       label: note?.label ?? known?.label ?? '',
       ...(note?.host && { host: note.host }),
       ...(agent && { agent }),
