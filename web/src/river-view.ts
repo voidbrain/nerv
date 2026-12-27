@@ -1211,12 +1211,16 @@ export class RiverView {
       .then((r) => {
         const view = r as LandingZoneView;
         this.unread.set(view.state !== 'ready');
-        if (view.state !== 'ready') return;
+        if (view.state !== 'ready') return this.trainsRead.update((s) => (s === 'read' ? s : 'failed'));
+        this.trainsRead.set('read');
         this.zone.set(view);
         this.landing.set(view.trains);
         this.landersReadAt.set(Date.now());
       })
-      .catch(() => this.unread.set(true))
+      .catch(() => {
+        this.unread.set(true);
+        this.trainsRead.update((s) => (s === 'read' ? s : 'failed'));
+      })
       .finally(() => {
         clearTimeout(slow);
         this.opened.set(true);
@@ -1233,6 +1237,8 @@ export class RiverView {
   /** F-238-T04: whether the last landing read failed or is late, and when one last answered. */
   private readonly unread = signal(false);
   private readonly landersReadAt = signal<number | null>(null);
+  /** B-528: whether the trains were ever read; until they are, a past batch is not "in no train", it is not known. */
+  private readonly trainsRead = signal<'pending' | 'read' | 'failed'>('pending');
   protected readonly unreadWords = computed(() => {
     const at = this.landersReadAt();
     if (!this.unread()) return '';
@@ -2931,6 +2937,8 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
+      // B-528: "Not in a train" only after the trains were read.
+      pastLoose: { pending: t.rvTrainsReading, failed: t.rvTrainsUnread, read: t.rvNotInTrain }[this.trainsRead()],
       // B-535: over the whole past, how many trains landed (🧱 Bricks:B-096-T02 fills `{count}` in).
       pastCount: t.rvPastLanded.split('|')[this.landing().filter((x) => x.landed).length === 1 ? 0 : 1]!,
       // F-238-T08: the return lines in words, on the batches they join.
