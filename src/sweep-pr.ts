@@ -210,6 +210,92 @@ async function pushRefusal(git: Git, base: string, head: string, ids: readonly s
   const files = (await git(['diff', '--no-renames', '--name-only', '-z', base, head, '--']))
     .split('\0')
     .filter(Boolean);
+  const stray = strayFile(files, ids);
+  if (stray !== undefined) return `the sweep would change ${stray}: nothing was pushed.`;
+  const harness = await plainFile(git, base, '.harness.json');
+  return protectedPushFiles(files, harness).length ? 'the push guard refused it: nothing was pushed.' : null;
+}
+
+const dropBranch = async (git: Git, branch: string): Promise<void> => {
+  try {
+    await git(['update-ref', '-d', `refs/heads/${branch}`]);
+  } catch {
+    // it is not here
+  }
+};
+
+/** A PR whose opening did not answer (a stop, a time limit): GitHub says whether it is there, before anything opens. */
+async function askUnanswered(
+  host: SweepPrHost,
+  prs: SweepPrs,
+  repo: string,
+  git: Git,
+  now: Date,
+): Promise<string | null> {
+  for (const { branch, approval, due } of prs.unanswered(repo, now)) {
+    if (!due) return 'its last PR has not answered yet';
+    const found = (await listPrs(host, repo, '--head', branch, '--state', 'all')).find((p) => !p.isCrossRepository);
+    if (found) prs.opened(branch, found.number, now);
+    else prs.back(branch, now);
+    const sortie = host.db
+      .prepare('SELECT x.sortie_id AS id FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.id = ?')
+      .get(approval) as { id: string } | undefined;
+    if (sortie) host.ledger.spear(sortie.id, 'its sweep PR did not answer; GitHub was asked');
+    await dropBranch(git, branch);
+  }
+  return null;
+}
+
+/**
+ * The nervous RPC `queue.openSweepPr`: one records-only PR that closes the repository's waiting steps. Nothing opens
+ * while another sweep PR is open, at the limit of open PRs, or when GitHub does not answer. A failure rejects and its
+ * steps wait for the next look.
+ */
+export async function openSweepPr(host: SweepPrHost, repoId: string, now = new Date()): Promise<SweepPrResult> {
+  const repo = host.codingJobs?.repo(repoId);
+  if (!repo) throw new SweepError(`${repoId} is not in the owner's coding repositories.`);
+  host.assertActiveCoordinator();
+  host.queues();
+  const prs = new SweepPrs(host.db);
+  const git = await ownGit(repo);
+  const unanswered = await askUnanswered(host, prs, repoId, git, now);
+  if (unanswered) return { state: 'waits', why: unanswered };
+  const waiting = prs.waiting(repoId);
+  if (!waiting.length) return { state: 'none' };
+  const open = await listPrs(host, repoId, '--state', 'open');
+  const why = held(host, open);
+  if (why) return { state: 'waits', why };
+
+  const base = await fetchBase(repo, git);
+  const numbers = new Set(open.map((p) => p.number));
+  const files = new Map<string, string>();
+  const closes: SweepRow[] = [];
+  const left: (SweepRow & { why: string })[] = [];
+  let stillOpen: number | undefined;
+  for (const row of waiting) {
+    if (closes.length === SWEEP_PR_STEPS) break;
+    const id = idOf(row.step);
+    const raw = STEP.test(id) ? await plainFile(git, base, taskFile(id)) : null;
+    const r =
+      raw === null
+        ? { left: 'main has no file of it' }
+        : closeTask(raw, id, row.pr, numbers, now.toISOString().slice(0, 10));
+    if ('closed' in r) prs.closed([row], now);
+    else if ('waits' in r) stillOpen = r.waits;
+    else if ('left' in r) left.push({ ...row, why: r.left });
+    else {
+      files.set(taskFile(id), r.text);
+      closes.push(row);
+    }
+  }
+  if (left.length) prs.left(left, now);
+  if (!closes.length)
+    return stillOpen === undefined ? { state: 'none' } : { state: 'waits', why: `#${stillOpen} of its step is open` };
+
+  const ids = closes.map((r) => idOf(r.step));
+  const title = `Closing sweep: ${ids.length} ${ids.length === 1 ? 'step' : 'steps'} closed on merged PRs`;
+  const lines = closes.map((r) => `- ${idOf(r.step)}: #${r.pr} merged; CI on main passed on the first attempt`);
+  const head = await commitFiles(git, base, files, `${title}\n\n${lines.join('\n')}`);
   const refusal = await pushRefusal(git, base, head, ids);
   if (refusal) throw new SweepError(refusal);
 
