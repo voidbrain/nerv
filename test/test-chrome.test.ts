@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+// @ts-expect-error a plain ES module tool without types
 import { testChrome } from '../tools/test-chrome.mjs';
 
 const dirs: string[] = [];
@@ -26,7 +27,7 @@ function mac(shells: string[], { installed = true } = {}) {
   for (const shell of shells) make(at(shell));
   const said: string[] = [];
   const choose = (env: Record<string, string> = {}, platform = 'darwin') =>
-    testChrome({ env, platform, home, installed: [app], say: (line) => said.push(line) });
+    testChrome({ env, platform, home, installed: [app], say: (line: string) => said.push(line) });
   return { app, at, said, choose };
 }
 const shell = (n: number) => `chromium_headless_shell-${n}/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
