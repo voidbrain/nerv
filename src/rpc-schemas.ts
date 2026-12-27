@@ -1335,6 +1335,12 @@ export const methodSchemas = {
     properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
+  'terminal.forgetUnpaired': {
+    type: 'object',
+    required: ['paired'],
+    properties: { paired: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 } } },
+    additionalProperties: false,
+  },
   'terminal.saveLayout': {
     type: 'object',
     required: ['device', 'windows'],

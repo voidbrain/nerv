@@ -896,6 +896,10 @@ export class Runtime implements StoreApi {
   async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
     await this.nervous.call('terminal.saveLayout', { device, windows });
   }
+  /** F-174-T68: deletes the layouts of devices that are no longer paired. */
+  async forgetUnpairedLayouts(paired: string[]): Promise<void> {
+    await this.nervous.call('terminal.forgetUnpaired', { paired });
+  }
   /** F-174-T12: the launch buttons' commands the owner has run once. */
   terminalCommandsUsed(): Promise<string[]> {
     return this.nervous.call('terminal.usedCommands', {}) as Promise<string[]>;

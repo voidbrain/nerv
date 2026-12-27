@@ -15,6 +15,7 @@ import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import {
   forgetOpenTerminal,
+  forgetUnpairedLayouts,
   listOpenTerminals,
   readTerminalLayout,
   saveOpenTerminal,
@@ -783,6 +784,9 @@ process.on('message', (value: unknown) => {
         return readTerminalLayout(store.db, params.device as string);
       case 'terminal.saveLayout':
         saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
+        return {};
+      case 'terminal.forgetUnpaired':
+        forgetUnpairedLayouts(store.db, params.paired as string[]);
         return {};
       case 'terminal.usedCommands':
         return usedCommands(store.db);

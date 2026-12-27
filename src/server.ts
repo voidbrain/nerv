@@ -243,6 +243,13 @@ export function makeServer(
   // rotated admin token). It may do what a dashboard session may (see DeviceBook, PairingCodes).
   const devices = new DeviceBook(currentToken, options.deviceFile, { now: options.clock });
   const pairing = new PairingCodes({ now: options.clock, token: currentToken });
+  // F-174-T68: a device that lapsed, or ended with a new admin token, leaves no layout. The native listener has no list.
+  if (!options.native)
+    void store
+      .forgetUnpairedLayouts?.(devices.list().map((d) => d.id))
+      .catch((e: unknown) =>
+        console.error(`Terminal layouts not cleared: ${e instanceof Error ? e.message : String(e)}`),
+      );
   const listener: RequestListener = async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
