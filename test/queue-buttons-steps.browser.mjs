@@ -120,12 +120,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
             'its job still runs, so its card has Resume',
           );
           await shut();
-          for (const n of [2, 3])
-            (assert.ok(
-              !(await menu(n)).some((i) => /Q-0\d$/.test(i) && [w.pause, w.stop, w.resume].includes(i)),
-              `T0${n}`,
-            ),
-              await shut());
+          for (const n of [2, 3]) {
+            const own = (await menu(n)).filter((i) => [w.pause, w.stop, w.resume].includes(i));
+            assert.deepEqual(own, [], `T0${n}`);
+            await shut();
+          }
 
           // The card's panel says how the queue does and has the same buttons.
           await evaluate(`${card(1)}.click()`);
