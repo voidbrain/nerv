@@ -62,7 +62,7 @@ export interface RiverPlanBatch {
   status: 'running' | 'waiting' | 'done';
   steps: RiverPlanStep[];
   /** F-185-T25: the highest tier of its steps, the skipped ones left out: what its queue's model follows. */
-  tier: StepTier | null;
+  tier?: StepTier | null;
   /** F-181-T07: how many of its steps are done. */
   done: number;
   /** B-294: the open steps' remaining estimates only. */

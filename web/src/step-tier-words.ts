@@ -22,7 +22,7 @@ export function cardWords(tier: StepTier | null | undefined, language: PageLangu
 /** A band's lines, with the batch's tier and the model its queue runs it on first; a first line of its own stays. */
 export function withTier<T extends { noteLead?: string; note?: string }>(
   lines: T,
-  batch: { queue: number; tier: StepTier | null },
+  batch: { queue: number; tier?: StepTier | null },
   settings: RunSettings,
   now: number,
   language: PageLanguage,
