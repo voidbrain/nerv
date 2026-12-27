@@ -345,6 +345,9 @@ function lockOf(
 const versionOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 /** Hooks, an agent's settings and workflows: what stands in them runs by itself. */
 const STEERS_TOOLS = /(?:^|\/)(?:\.husky|\.claude|\.github\/workflows)\//;
+/** Whether a file of a project is one of those; `tools: true` for the page, or nothing. */
+export const toolsRun = (path: string, project: { path: string }): { tools?: true } =>
+  STEERS_TOOLS.test(names(path, project.path).join('/')) ? { tools: true } : {};
 
 function asEdited(
   path: string,
@@ -357,7 +360,7 @@ function asEdited(
   return {
     ...shown,
     ...(locked ? { locked } : !shown.hidden && { version: versionOf(bytes) }),
-    ...(STEERS_TOOLS.test(names(path, project.path).join('/')) && { tools: true as const }),
+    ...toolsRun(path, project),
   };
 }
 

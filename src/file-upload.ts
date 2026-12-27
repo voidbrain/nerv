@@ -21,9 +21,10 @@ import {
   placePath,
   resolved,
   shown,
+  toolsRun,
   type FileRoots,
 } from './files.ts';
-import { MAX_UPLOAD_BYTES, type FileSave, type FileUploaded } from './files-view.ts';
+import { MAX_UPLOAD_BYTES, type FileInPlace, type FileSave, type FileUploaded } from './files-view.ts';
 import { recorded, type Recorder } from './joined-record.ts';
 import { isRemote } from './remote-files.ts';
 
@@ -32,7 +33,8 @@ export const MAX_UPLOAD_BODY = Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 32_768;
 const MAX_NAME_BYTES = 255;
 const UPLOAD_MS = 5000;
 const CHILD_FLAG = '--nerv-upload';
-const CONTROL = /\p{Cc}/u;
+/** Also what turns the reading direction: it would show a name as another one. */
+const CONTROL = /[\p{Cc}\p{Bidi_Control}]/u;
 /** What base64 has none of. A pattern for the whole text overflows the stack at 5 MB, so its end is looked at apart. */
 const NOT_BASE64 = /[^A-Za-z0-9+/]/;
 /** An upload ends or is killed before this: what is left of it is in no use. */
@@ -49,11 +51,13 @@ export class UploadRefused extends Error {
   readonly status: number;
   readonly code: keyof typeof UPLOAD_WHY;
   readonly version: string | undefined;
-  constructor(code: keyof typeof UPLOAD_WHY, version?: string) {
+  readonly about: FileInPlace | undefined;
+  constructor(code: keyof typeof UPLOAD_WHY, version?: string, about?: FileInPlace) {
     super(UPLOAD_WHY[code][1]);
     this.status = UPLOAD_WHY[code][0];
     this.code = code;
     this.version = version;
+    this.about = about;
   }
 }
 
@@ -180,8 +184,11 @@ export async function uploadFile(roots: FileRoots, input: UploadInput): Promise<
       })
     : wanted;
   if (dirname(target) !== folder || closed(target)) throw new FilesRefused('not-shown');
+  const tools = k.projects.some((p) => inside(folder, p)) ? toolsRun(target, owner) : {};
+  const exists = (now: { info: Stats; version: string }) =>
+    new UploadRefused('exists', now.version, { ...(now.info.mode & 0o111 ? { runs: true } : {}), ...tools });
   if (input.version === undefined) {
-    if (existing) throw new UploadRefused('exists', existing.version);
+    if (existing) throw exists(existing);
   } else if (!existing || existing.version !== input.version) {
     throw new FilesRefused('changed');
   }
@@ -210,7 +217,7 @@ export async function uploadFile(roots: FileRoots, input: UploadInput): Promise<
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
           const raced = await inspectExisting(target);
-          if (raced) throw new UploadRefused('exists', raced.version);
+          if (raced) throw exists(raced);
           throw new FilesRefused('changed');
         }
         throw e;
@@ -232,6 +239,7 @@ export async function uploadFile(roots: FileRoots, input: UploadInput): Promise<
     path: relative(top, target).replaceAll('\\', '/'),
     size: input.bytes.length,
     version,
+    ...tools,
   };
 }
 
@@ -246,7 +254,7 @@ interface ApartRequest {
 type ApartAnswer =
   | { done: FileUploaded }
   | { refused: FilesRefused['code'] }
-  | { uploadRefused: UploadRefused['code']; version?: string };
+  | { uploadRefused: UploadRefused['code']; version?: string; about?: FileInPlace };
 
 /** Runs the upload in a short-lived process of its own so a hung disk never stalls the server. */
 export async function uploadApart(
@@ -279,7 +287,7 @@ export async function uploadApart(
   } catch {
     throw new FilesRefused('silent');
   }
-  if ('uploadRefused' in result) throw new UploadRefused(result.uploadRefused, result.version);
+  if ('uploadRefused' in result) throw new UploadRefused(result.uploadRefused, result.version, result.about);
   if ('refused' in result) throw new FilesRefused(result.refused);
   return result.done;
 }
@@ -338,7 +346,7 @@ export async function handleFileUpload(
     }
   } catch (e) {
     if (e instanceof UploadRefused) {
-      reply(e.status, { error: e.message, code: e.code, ...(e.version && { version: e.version }) });
+      reply(e.status, { error: e.message, code: e.code, ...(e.version && { version: e.version }), ...e.about });
       return;
     }
     throw e;
@@ -352,7 +360,11 @@ answerApart<ApartRequest>(CHILD_FLAG, async ({ roots, place, path, name, data, v
   } catch (e) {
     const err = mapError(e, false);
     if (err instanceof UploadRefused)
-      return { uploadRefused: err.code, ...(err.version !== undefined && { version: err.version }) };
+      return {
+        uploadRefused: err.code,
+        ...(err.version !== undefined && { version: err.version }),
+        ...(err.about && { about: err.about }),
+      };
     return { refused: err.code };
   }
 });

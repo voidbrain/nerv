@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES } from '../../src/files-view.ts';
+import { MAX_UPLOAD_BYTES, type FileInPlace, type FileUploaded } from '../../src/files-view.ts';
 import type { Language } from './language.ts';
 import { notReached, RequestError, type Session } from './session.ts';
 
@@ -45,6 +45,9 @@ function toBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
+/** A name without what turns the reading direction, which would turn the words around it too. */
+const plain = (name: string): string => name.replace(/\p{Bidi_Control}/gu, '');
+
 /** Why one file was not uploaded, in the owner's words. */
 function uploadProblem(e: unknown, t: Words, name: string): string {
   const fill = (text: string) => text.replace('{name}', () => name);
@@ -68,13 +71,18 @@ function uploadProblem(e: unknown, t: Words, name: string): string {
   return fill(byCode[e.code ?? ''] ?? (e.status === 0 ? t.tmOffline : t.fuNotUploaded));
 }
 
+/** The question before a file takes another one's place: also that it can be run, or that tools run it. */
+function replaceQuestion(t: Words, name: string, { runs, tools }: FileInPlace): string {
+  return `${(runs ? t.fuReplaceRuns : t.fuReplace).replace('{name}', () => name)}${tools ? ` ${t.feTools}` : ''}`;
+}
+
 async function sendOne(
   session: Session,
   target: UploadTarget,
   name: string,
   data: string,
-  hooks: { t: () => Words; gone: () => boolean; askReplace: (name: string) => Promise<boolean> },
-): Promise<'uploaded' | 'kept' | string> {
+  hooks: { t: () => Words; gone: () => boolean; askReplace: (question: string) => Promise<boolean> },
+): Promise<'uploaded' | 'tools' | 'kept' | string> {
   const post = (version?: string) =>
     session.request(
       'files/upload',
@@ -90,21 +98,20 @@ async function sendOne(
       },
       true,
     );
+  const done = (value: unknown) => ((value as FileUploaded).tools ? 'tools' : 'uploaded');
   try {
-    await post();
-    return 'uploaded';
+    return done(await post());
   } catch (e) {
     if (e instanceof RequestError && e.code === 'exists' && e.version) {
-      const yes = await hooks.askReplace(name);
+      const yes = await hooks.askReplace(replaceQuestion(hooks.t(), name, e.inPlace));
       if (!yes || hooks.gone()) return 'kept';
       try {
-        await post(e.version);
-        return 'uploaded';
+        return done(await post(e.version));
       } catch (second) {
         return uploadProblem(second, hooks.t(), name);
       }
     }
-    return uploadProblem(e, hooks.t(), name);
+    return uploadProblem(e, hooks.t(), plain(name));
   }
 }
 
@@ -118,7 +125,7 @@ export async function runFileUploads(
     t: () => Words;
     gone: () => boolean;
     note: (text: string) => void;
-    askReplace: (name: string) => Promise<boolean>;
+    askReplace: (question: string) => Promise<boolean>;
     refresh: () => Promise<void>;
   },
 ): Promise<void> {
@@ -126,37 +133,40 @@ export async function runFileUploads(
   if (hadFolders) notes.push(hooks.t().fuFolderRefused);
   let uploaded = 0;
   let lastName = '';
+  let tools = false;
   for (let i = 0; i < files.length; i++) {
     if (hooks.gone()) return;
     const file = files[i]!;
     const words = hooks.t();
+    const name = plain(file.name);
     hooks.note(
       files.length === 1
-        ? words.fuUploadingOne.replace('{name}', () => file.name)
+        ? words.fuUploadingOne.replace('{name}', () => name)
         : words.fuUploadingMany
-            .replace('{name}', () => file.name)
+            .replace('{name}', () => name)
             .replace('{n}', String(i + 1))
             .replace('{total}', String(files.length)),
     );
     if (file.size > MAX_UPLOAD_BYTES) {
-      notes.push(words.fuTooBig.replace('{name}', () => file.name));
+      notes.push(words.fuTooBig.replace('{name}', () => name));
       continue;
     }
     let data: string;
     try {
       data = toBase64(await file.arrayBuffer());
     } catch {
-      notes.push(words.fuNotUploaded.replace('{name}', () => file.name));
+      notes.push(words.fuNotUploaded.replace('{name}', () => name));
       continue;
     }
     if (hooks.gone()) return;
     const outcome = await sendOne(session, target, file.name, data, hooks);
     if (hooks.gone()) return;
-    if (outcome === 'uploaded') {
+    if (outcome === 'uploaded' || outcome === 'tools') {
+      tools ||= outcome === 'tools';
       uploaded++;
-      lastName = file.name;
+      lastName = name;
     } else if (outcome === 'kept') {
-      notes.push(hooks.t().fuKept.replace('{name}', () => file.name));
+      notes.push(hooks.t().fuKept.replace('{name}', () => name));
     } else {
       notes.push(outcome);
     }
@@ -170,6 +180,7 @@ export async function runFileUploads(
         ? words.fuDoneOne.replace('{name}', () => lastName).replace('{folder}', () => target.name)
         : words.fuDoneMany.replace('{n}', String(uploaded)).replace('{folder}', () => target.name),
     );
+    if (tools) notes.splice(1, 0, words.feTools);
   }
   hooks.note(notes.join(' '));
 }

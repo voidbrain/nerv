@@ -87,7 +87,7 @@ const MAX_ROW = 72;
       </p>
     }
     @if (replace(); as ask) {
-      <p class="note" role="alert" data-testid="fw-replace">{{ replaceAsk(ask.name) }}</p>
+      <p class="note" role="alert" data-testid="fw-replace">{{ ask.question }}</p>
       <div class="bar">
         <bx-button size="sm" variant="primary" data-testid="fw-replace-yes" (pressed)="ask.decide(true)">{{ t().fuReplaceYes }}</bx-button>
         <bx-button size="sm" variant="secondary" data-testid="fw-replace-no" (pressed)="ask.decide(false)">{{ t().fuReplaceNo }}</bx-button>
@@ -208,7 +208,7 @@ export class FilesWindow {
     if (!target) return '';
     return (target.readOnly ? this.t().fuReadOnlyDrag : this.t().fuInto).replace('{name}', () => target.name);
   });
-  protected readonly replace = signal<{ name: string; decide: (yes: boolean) => void } | null>(null);
+  protected readonly replace = signal<{ question: string; decide: (yes: boolean) => void } | null>(null);
   private markedRow: HTMLElement | null = null;
   private gone = false;
   protected readonly menu = signal(false);
@@ -439,9 +439,6 @@ export class FilesWindow {
     const here = this.here();
     if (here) this.terminal.emit({ place: here.place, path: here.path });
   }
-  protected replaceAsk(name: string): string {
-    return this.t().fuReplace.replace('{name}', () => name);
-  }
   private markRow(row: HTMLElement | null, kind: 'upload' | 'readonly' | null): void {
     if (this.markedRow && this.markedRow !== row) this.markedRow.removeAttribute('data-drop-target');
     this.markedRow = kind ? row : null;
@@ -506,8 +503,8 @@ export class FilesWindow {
         t: () => this.t(),
         gone: () => this.gone,
         note: (text) => this.note.set(text),
-        askReplace: async (name) => {
-          const yes = await new Promise<boolean>((decide) => this.replace.set({ name, decide }));
+        askReplace: async (question) => {
+          const yes = await new Promise<boolean>((decide) => this.replace.set({ question, decide }));
           this.replace.set(null);
           return yes;
         },

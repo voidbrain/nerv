@@ -37,6 +37,8 @@ export const FILE_WINDOW_WORDS = {
     fuDoneMany: 'Caricati {n} file in {folder}.',
     fuFolderRefused: 'Qui si possono caricare solo file, non cartelle.',
     fuReplace: '{name} esiste già qui. Sostituirlo?',
+    fuReplaceRuns:
+      '{name} esiste già qui ed è un file che si può eseguire. Sostituirlo? Anche il nuovo si potrà eseguire.',
     fuReplaceYes: 'Sostituisci',
     fuReplaceNo: 'Lascia com’è',
     fuKept: '{name} lasciato com’è.',
@@ -86,6 +88,7 @@ export const FILE_WINDOW_WORDS = {
     fuDoneMany: 'Uploaded {n} files into {folder}.',
     fuFolderRefused: 'Only files can be uploaded here, not folders.',
     fuReplace: '{name} already exists here. Replace it?',
+    fuReplaceRuns: '{name} already exists here and can be run. Replace it? The new file can be run too.',
     fuReplaceYes: 'Replace',
     fuReplaceNo: 'Keep existing',
     fuKept: 'Kept {name} as it was.',
