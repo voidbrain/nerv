@@ -81,6 +81,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
               });
             } else if (m.type === 'input') hear({ type: 'data', id: m.id, data: Buffer.from(m.data) });
+            else if (m.type === 'close') queueMicrotask(() => hear({ type: 'exit', id: m.id, code: 0 }));
           },
           stop: async () => hear({ type: 'gone' }),
         };
@@ -308,14 +309,43 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(trees), 8);
         const measured = {
           '.bx-wl-title': 'measured below',
+          'bx-file-tree': 'measured below',
           'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
           'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
           '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
         };
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), { violations: [], undecided: [] });
-        assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, .bx-wl-bar)')), []);
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, .bx-wl-bar, bx-file-tree)')),
+          [],
+        );
         await saved((all) => all.filter((w) => w.show === 'files').length === 8);
+
+        // Every window in the bar: its end can be scrolled out from under the chat button.
+        await evaluate(`(async () => {
+          for (;;) {
+            const b = [...document.querySelectorAll('.bx-wl-window')].filter((w) => w.checkVisibility({ visibilityProperty: true }))
+              .map((w) => [...w.querySelectorAll('.bx-wl-title button')].find((x) => x.getAttribute('aria-label') === ${J(words.minimize)}))[0];
+            if (!b) return;
+            b.click();
+            await new Promise((done) => setTimeout(done, 50));
+          }
+        })()`);
+        await until(`${chips}.length === 11`, 10000);
+        await size(1000, 800);
+        await until(`document.querySelector('.bx-wl-bar').scrollWidth > innerWidth`, 10000);
+        assert.ok(
+          await evaluate(`(() => {
+            const bar = document.querySelector('.bx-wl-bar');
+            bar.scrollLeft = bar.scrollWidth;
+            const last = [...bar.querySelectorAll('button')].at(-1);
+            const r = last.getBoundingClientRect();
+            return last.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          })()`),
+          'the last one is free',
+        );
+        await picture('all-in-bar');
         assert.deepEqual(errors, []);
       });
     } finally {
