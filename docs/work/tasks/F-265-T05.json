@@ -14,7 +14,7 @@
     "A website's card has what the approved drawing shows: F-265-T03's add-site keeps only a name and an address, so its icon and its line of text are settled here, with the command if they need the owner's words",
     "After a Stop, and before the tap on Update, the page says the contract's line about a tab that still holds something unsaved (Update's words come with F-265-T07)",
     "2026-12-26, read on main: code and tests are there, the step stays open. Left: a side-by-side picture of the built page and its drawing.",
-    "2026-12-27, verified on main by a reader who did not build it, closed: the pictures of the built page stand beside the drawing with their four differences in docs/design/F-265/README.md (1440 and 390 px). test/apps-page.browser.mjs passes: cards, heights, Open through the waiting tab, Stop with its line about unsaved work, websites only away from the Mac, 320 px, en and it, Plain and Eva, axe. A website's icon and line come from add-site (test/apps.test.ts)."
+    "2026-12-27, verified on main by a reader who did not build it, closed: side-by-side in docs/design/F-265/README.md, with the four differences named: docs/design/F-265/built-1440.png beside docs/design/F-265/apps-1440.png, and docs/design/F-265/built-390.png beside docs/design/F-265/apps-390.png. test/apps-page.browser.mjs passes: cards, heights, Open through the waiting tab, Stop with its line about unsaved work, websites only away from the Mac, 320 px, en and it, Plain and Eva, axe. A website's icon and line come from add-site (test/apps.test.ts)."
   ],
   "dependsOn": [
     "F-265-T01",
