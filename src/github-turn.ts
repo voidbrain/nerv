@@ -95,9 +95,9 @@ export const saidBy = (e: unknown) =>
     .split('\n')[0]!
     .slice(0, 200);
 
-/** GitHub refused it, or gh never ran: nothing took effect. Any other end leaves open whether it arrived. */
+/** GitHub refused it, or gh never ran: nothing took effect. Any other end, a 408 too, leaves open whether it arrived. */
 function answered(e: unknown): boolean {
   const { code, stderr } = e as { code?: unknown; stderr?: string };
   if (stderr === undefined || typeof code === 'string') return true;
-  return /\(?HTTP 4\d\d\b|^GraphQL: /m.test(stderr);
+  return /\(?HTTP 4(?!08)\d\d\b|^GraphQL: /m.test(stderr);
 }
