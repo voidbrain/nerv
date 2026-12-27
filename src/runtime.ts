@@ -9,11 +9,11 @@ import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
-import type { CodingRunInfo } from './coding-job-history.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
-import { resolveFailureLinks } from './failure-links.ts';
+import type { CodingRunInfo } from './coding-run-info.ts';
+import { jobFailurePlaces, type PlacesOptions } from './failure-links-job.ts';
 import { compareApi } from './version-compare-routes.ts';
-import { codingJobWorktree, findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
+import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
 import { watchQuiet, type WatchWork } from './watch.ts';
@@ -2129,53 +2129,9 @@ export class Runtime implements StoreApi {
     const job = this.codingJob(jobId);
     return job && readCodingJobFile(job, head, n);
   }
-  async codingJobPlaces(
-    jobId: string,
-    paths: readonly string[],
-    options: { filesReady: boolean; filePlaces?: readonly string[] },
-  ) {
-    const repos = this.home ? (readConfig(this.home).codingRepos ?? []) : [];
+  async codingJobPlaces(jobId: string, paths: readonly string[], options: PlacesOptions) {
     const run = (await this.nervous.call('coding.runInfo', { jobId })) as CodingRunInfo | null;
-    const loc = findCodingJob(repos, run?.worktreeJob ?? jobId);
-    if (loc) {
-      const repo = repos.find((r) => r.localPath === loc.repoPath);
-      return resolveFailureLinks(
-        {
-          repoId: repo?.id ?? run?.repoId ?? '',
-          repoPath: loc.repoPath,
-          worktreeJob: loc.jobId,
-          worktreePath: loc.worktreePath,
-          worktreeExists: true,
-          branch: loc.branch,
-          baseBranch: loc.baseBranch,
-          ...(run?.head ? { runHead: run.head } : {}),
-          ...(run?.pushed !== undefined ? { pushed: run.pushed } : {}),
-          ...(run?.prUrl ? { prUrl: run.prUrl } : {}),
-          filesReady: options.filesReady,
-          ...(options.filePlaces ? { filePlaces: options.filePlaces } : {}),
-        },
-        paths,
-      );
-    }
-    if (!run) return undefined;
-    const repo = repos.find((r) => r.id === run.repoId);
-    if (!repo) return undefined;
-    return resolveFailureLinks(
-      {
-        repoId: repo.id,
-        repoPath: repo.localPath,
-        worktreeJob: run.worktreeJob,
-        worktreePath: codingJobWorktree(repo.localPath, run.worktreeJob),
-        worktreeExists: false,
-        branch: `coding/${run.worktreeJob}`,
-        baseBranch: repo.defaultBranch,
-        ...(run.head ? { runHead: run.head } : {}),
-        ...(run.pushed !== undefined ? { pushed: run.pushed } : {}),
-        ...(run.prUrl ? { prUrl: run.prUrl } : {}),
-        filesReady: false,
-      },
-      paths,
-    );
+    return jobFailurePlaces(this.home ? (readConfig(this.home).codingRepos ?? []) : [], run, jobId, paths, options);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
@@ -2476,7 +2432,7 @@ export class Runtime implements StoreApi {
    * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
    * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
-  queuesSaved(countChanged: boolean): Promise<void> {
+  async queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
   }
   /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */

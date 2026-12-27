@@ -33,7 +33,7 @@ const EVERY_MS = 10_000;
           @if (r.result !== 'running') {
             <section class="came" [attr.data-tone]="result()!.tone" [attr.aria-label]="t().jgResult" data-testid="jg-came">
               @if (r.detail) {
-                <p class="detail"><nerv-linked-text [text]="r.detail" [places]="panel()?.places() ?? null" (open)="openPlace($event)" />{{ notPushed() ? ' ' + t().jgNotPushed : '' }}</p>
+                <p class="detail"><nerv-linked-text [text]="r.detail" [places]="panel()?.links.places() ?? null" (open)="openPlace($event)" />{{ notPushed() ? ' ' + t().jgNotPushed : '' }}</p>
               }
               @if (r.interrupted) {
                 <p>{{ t().jgInterrupted }}</p>
@@ -167,7 +167,7 @@ export class JobPage {
   });
 
   protected openPlace(ask: FailurePlaceOpen): void {
-    this.panel()?.openPlace(ask);
+    this.panel()?.links.show(ask);
   }
 
   constructor() {

@@ -30,18 +30,20 @@ Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a
 
 **Off by default.** Only `"panel": {"port": 4320}` in `config.json` opens the listener (`src/panel-server.ts`), after a restart and with `native-init` done. It is NERV's only listener on the network, a server of its own that knows no admin token, session, companion, page or socket. It hangs up on an address outside 127/8, 10/8, 172.16/12 and 192.168/16. It takes TLS 1.2 with forward secrecy and authenticated encryption, because small boards have no 1.3; the other listeners are unchanged.
 
-**Keys.** `nerv pair --panel NAME [--read-only] [--host ADDRESS]` prints one line, `nerv1:<host>:<port>:<certificate sha256>:<ticket>`, good once and for two minutes. The panel pins the certificate and gets a key for 30 days with the invitation's scopes: `read`, `decide`, `ask`. `nerv clients` lists panels, `nerv revoke ID` withdraws one, a new invitation for the same name replaces its key. Panels have their own tables in `native-auth.sqlite`, whose schema version stays 1: an earlier version refuses a higher one, so an update rolled back could not start.
+**Keys.** `nerv pair --panel NAME [--read-only | --queues --resume] [--host ADDRESS]` prints one line, `nerv1:<host>:<port>:<certificate sha256>:<ticket>`, good once and for two minutes. The panel pins the certificate and gets a key for 30 days with the invitation's scopes: `read`, `decide`, `ask`, and only when asked for by name `queues` (Pause and Stop) and `resume`. A panel paired before keeps what it had: a new invitation gives it more. `nerv clients` lists panels, `nerv revoke ID` withdraws one, a new invitation for the same name replaces its key. Panels have their own tables in `native-auth.sqlite`, whose schema version stays 1: an earlier version refuses a higher one, so an update rolled back could not start.
 
 | Route | Answer |
 |---|---|
 | `POST /api/pairing/claim` `{"ticket"}`, optional `"name"`, `"page"` | 201 `{"token","expiresAt","scopes",…}` |
-| `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped"},"printer":null,"ageMs"}` |
+| `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped","known"},"printer","printerState","usage","credit","ageMs","key":{"endsInS","soon"}}`; `soon` in the last five days; `known` false while NERV has not looked at its queues, just after a start: the numbers then say nothing |
 | `GET /api/panel/approvals` | `{"cards":[{"id","version","title","text","canDecide","expiresInS"}]}`, at most 5 |
 | `POST /api/panel/approvals/<id>` `{"version","decision":"approve" or "reject"}` | `{"ok":true}`; 409 changed, expired or decided; 403 dashboard only |
 | `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer","sortie"}`, up to 300; 202 `{"thinking":true}` when Misato needs more than 18 seconds; 503 when she cannot. Queues and approvals are answered from NERV's numbers, without a sortie |
+| `GET /api/panel/queues` | `{"queues":[{"queue","state","control","since","can"}]}`: `state` running, waiting or stopped; `control` null, paused or stopped, and `since` when; `can` what this panel may do now. `queues` is null when NERV does not know them, as just after a start |
+| `POST /api/panel/queues/<1 to 8>` `{"action":"pause", "stop" or "resume","control","since"}`, the last two as shown | `{"ok":true}`; 409 the queue changed since |
 | `GET /api/panel/answer` | the same for this panel's last question, for ten minutes after its answer; 404 without one |
 
-Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null until NERV keeps a reading (F-011-T09). `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
+Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null unless a print runs or is paused; `printerState` is null when no printer is set or it was not read yet; its `state` is `no-answer` when the printer is off or not on the network, because NERV cannot know which, and `unknown` when its base does not answer. A word a panel does not know counts as no reading. `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
 
 **A panel's own page.** A panel may send its host name (1 to 40 letters, digits and hyphens) as `name` and `page` as exactly `http://<name>.local/nerv`. Anything else in the two is ignored and the panel still pairs. The signed-in owner's `GET /api/apps` then lists it in `panels`: `{"id","name","host","address"}`, `name` from the invitation. It leaves the list when the panel is withdrawn or its key ends. The link is plain HTTP to the device: NERV sends nothing with it, and the page opens it in a new tab without an opener or a referrer (F-011-T10).
 
@@ -49,7 +51,9 @@ Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, 
 
 **A question** goes through Misato and the gate like any chat message, so what the gate grants without a card runs without one. It takes no slash commands, and its words never pause a print by themselves: a microphone hears more people than the owner.
 
-**Remaining risk.** Whoever holds the panel can press its buttons, so it decides only ordinary cards. A key copied from the panel works on the home network until it is withdrawn or ends. Queue controls and a renewal without the owner are left out (F-011-T09).
+**Queues** (owner, 24 December 2026, F-011-T09): a panel may pause, stop and resume a queue. Resume starts work with no card and elsewhere needs the owner's session (F-268-T03), so it is a scope of its own, given at the invitation. Never from a panel: all queues at once, Remove, or bringing a removed queue back. The answer names no step, repository or agent. An order says the control and its time as the panel showed them, so one kept from before is refused after another resume and pause. A running queue has no such time: an old Pause or Stop can be repeated, which never starts work; it would take the panel's key and its TLS connection, and F-011-T17 has NERV refuse it too. Each change gives one line in the service log with the panel's id, and a Resume also one in the owner's inbox with the panel's name.
+
+**Remaining risk.** Whoever holds the panel can press its buttons, so it decides only ordinary cards. A key copied from the panel works on the home network until it is withdrawn or ends. With `resume` it can start work that costs allowance, within the queue's own saved limits. A renewal needs the owner's new invitation (owner, 24 December 2026).
 
 ## Alternatives and reconsideration
 

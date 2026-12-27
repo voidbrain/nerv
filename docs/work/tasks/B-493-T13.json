@@ -4,13 +4,15 @@
   "parent": "B-493",
   "title": "Giving an agy job's Git folder back does not block NERV",
   "goal": "While NERV takes back a lent Git folder, its other work goes on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Before any agy job starts (B-493-T07). giveBack reads and copies in one go: 2 to 4 seconds at 5,000 objects (review of #2590), and the 2 GiB limit allows about 524,000. The work goes to a process of its own, or in small pieces; a test with many objects shows that NERV answers meanwhile (failing test first)."
+    "Before any agy job starts (B-493-T07). giveBack reads and copies in one go: 2 to 4 seconds at 5,000 objects (review of #2590), and the 2 GiB limit allows about 524,000. The work goes to a process of its own, or in small pieces; a test with many objects shows that NERV answers meanwhile (failing test first).",
+    "2026-12-27, implemented on branch coding/b-493-t13-738c7a7a, test first (test/coding-job-lend.test.ts: 5,000 objects, one object of 128 MiB): giveBack returns a promise; it lists, checks and copies in pieces of about 10 ms, with a turn of the event loop between them, and /bin/rm deletes the lent folder. The index (64 MiB at most) is still read and written in one go. Not in this step: adoptJobCommits, which runs next for every coding job, still lists and deletes the run folder in one go. Left: CI and a check on main."
   ],
   "dependsOn": [],
   "resources": [
     "src/coding-job.ts",
+    "src/coding-agents.ts",
     "test/coding-job-lend.test.ts"
   ],
   "capabilities": [
@@ -25,13 +27,23 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "estimateAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2866,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2885,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

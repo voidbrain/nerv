@@ -61,11 +61,12 @@ export interface ManualUpdateDeps {
   releaseOf?: (revision: string) => Promise<string | null>;
   /**
    * F-226: the outside updater drains NERV (no new coding job starts) and waits for the running jobs instead of being
-   * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped.
+   * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped;
+   * F-174-T51: `agents` asks about the terminals once more after the wait, when another agent may work.
    */
-  drain?: (stopped: () => Promise<boolean>) => Promise<Drained>;
+  drain?: (stopped: () => Promise<boolean>, agents: (signal?: AbortSignal) => Promise<string[]>) => Promise<Drained>;
   /** F-174-T72: why the open terminals keep this revision from being installed now, or nothing. */
-  terminals?: (revision: string) => Promise<string[]>;
+  terminals?: (revision: string, signal?: AbortSignal) => Promise<string[]>;
   /** The language of a drain's refusal; English by default. */
   language?: 'en' | 'it';
   /** B-555-T02: why the disk is too full for the update, asked before the stop. */
@@ -248,7 +249,10 @@ async function updateOnce(
     // between this plan and the stop; any other blocker refuses first, before a wait.
     const jobs = (b: string) => b.startsWith(AGENT_JOBS_RUNNING);
     if (deps.drain && preview.blockers.every((b) => b === STOP_FIRST || jobs(b))) {
-      const drain = await deps.drain(() => observedStopped(host));
+      const drain = await deps.drain(
+        () => observedStopped(host),
+        async (signal) => (await deps.terminals?.(targetRevision, signal)) ?? [],
+      );
       if (!drain.ok)
         return {
           outcome: 'refused',

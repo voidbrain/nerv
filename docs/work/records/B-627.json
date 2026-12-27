@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-627",
-  "kind": "bug",
-  "title": "The Workshop says nothing waits while approval cards do",
-  "priority": "P3",
-  "opened": "2026-12-27",
-  "reviewed": "2026-12-27"
-}

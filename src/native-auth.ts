@@ -15,13 +15,18 @@ export interface Invitation {
   fingerprint: string;
   expiresAt: number;
 }
-/** What a panel may do, chosen by the owner when the invitation is made. */
-export const PANEL_SCOPES = ['read', 'decide', 'ask'] as const;
+/**
+ * What a panel may do, chosen by the owner when the invitation is made. F-011-T09: `queues` pauses and stops a queue;
+ * `resume` starts one again, which is work with no card, so it is given apart.
+ */
+export const PANEL_SCOPES = ['read', 'decide', 'ask', 'queues', 'resume'] as const;
 export type PanelScope = (typeof PANEL_SCOPES)[number];
 export interface PanelClient {
   id: string;
   label: string;
   scopes: PanelScope[];
+  /** When its key ends. */
+  expires: number;
 }
 /**
  * The host name of a panel that has a web page of its own, as it says so when it pairs: only `http://<name>.local/nerv`
@@ -38,7 +43,7 @@ const panelPage = (host: string) => `http://${host}.local/nerv`;
 /** `read` always, once each and in a fixed order; anything unknown is refused. */
 function panelScopes(value: unknown): PanelScope[] {
   if (!Array.isArray(value) || value.some((v) => !PANEL_SCOPES.includes(v as PanelScope)))
-    throw new Error('Panel scopes are read, decide and ask.');
+    throw new Error('Panel scopes are read, decide, ask, queues and resume.');
   return PANEL_SCOPES.filter((s) => s === 'read' || value.includes(s));
 }
 export class NativeAuth {
@@ -164,8 +169,8 @@ export class NativeAuth {
   panel(token: string, now = Date.now()): PanelClient | undefined {
     if (!/^[a-f0-9]{64}$/.test(token)) return undefined;
     const row = this.db
-      .prepare('SELECT id,label,scopes FROM panels WHERE hash=? AND expires>? AND revoked=0')
-      .get(hash(token), now) as { id: string; label: string; scopes: string } | undefined;
+      .prepare('SELECT id,label,scopes,expires FROM panels WHERE hash=? AND expires>? AND revoked=0')
+      .get(hash(token), now) as { id: string; label: string; scopes: string; expires: number } | undefined;
     return row && { ...row, scopes: row.scopes.split(' ') as PanelScope[] };
   }
   /** The paired panels that have a web page, for the Apps page; a withdrawn or ended one is not among them. */

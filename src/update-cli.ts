@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
-import { createInterface } from 'node:readline/promises';
 import { join } from 'node:path';
 import { databasePath } from './config.ts';
 import { clearDrain } from './eva-jobs.ts';
@@ -13,6 +12,7 @@ import { writeUpdaterResult } from './updater-result.ts';
 import { noticeStopped } from './updater-notice.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { readConfig } from './config.ts';
+import { terminalAsk } from './terminal-working.ts';
 import { markUpdaterFailed, markUpdaterRunning } from './updater-status.ts';
 import { updateProgress } from './update-progress.ts';
 
@@ -97,19 +97,7 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       language,
       progress,
       // The step's line is closed first, or it would go on writing over the question.
-      ...(process.stdin.isTTY && process.stdout.isTTY
-        ? {
-            ask: async (question: string) => {
-              progress.done(true);
-              const lines = createInterface({ input: process.stdin, output: process.stdout });
-              try {
-                return await lines.question(question);
-              } finally {
-                lines.close();
-              }
-            },
-          }
-        : {}),
+      ask: terminalAsk(() => progress.done(true)),
       // F-226: the Health page shows the run and its steps.
       onStart: (started) => markUpdaterRunning(home, (run = started)),
     },

@@ -4,7 +4,7 @@
   "parent": "F-011",
   "title": "The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato",
   "goal": "A small screen on the home Wi-Fi can approve and ask, and nothing else of NERV opens on the network",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Off by default: without panel in config.json nothing of NERV listens on the network; the web and the companion listeners stay on 127.0.0.1 in both cases",
     "A panel has its own key with scopes fixed in the owner's invitation (read, decide, ask), withdrawn by the existing revoke; companions stay read-only, and neither kind of key opens the other's listener",
@@ -15,7 +15,8 @@
     "2026-12-24, second review by agy at ccfe6ff3a: CHANGES with 6 findings; fixed: every word of pair --panel is checked, an answer Node already gave is not given twice, a stronger test of who reads the panels list. Not changed: the column added before any release needs no migration, serve already handles the listener's errors, and the notice is already limited to one an hour",
     "2026-12-26, verified on main, kept implemented. Left: The last review said CHANGES and nobody reviewed the fixes in a fresh context.",
     "2026-12-27, read on main by a reader who did not build it, kept implemented. Every other line holds: test/panel-server.test.ts (18 tests, real TLS) and test/panel-process-alone.integration.ts pass. That reader also read the fixes after ccfe6ff3a against the second review's six findings, and found each fixed or answered; no review verdict is posted on #2675, whose last one says CHANGES. Left: a review's verdict on those fixes.",
-    "2026-12-27, a security review of the fixes after ccfe6ff3a, in a fresh context, asked for changes: three checks of the panel link (a card's text, the connections, a withdrawn panel) are repaired with failing tests first (test/panel-server.test.ts). Left: that reviewer's verdict on the repair. Also found, small: `nerv pair --panel` still names the port when the listener did not open."
+    "2026-12-27, a security review of the fixes after ccfe6ff3a, in a fresh context, asked for changes: three checks of the panel link (a card's text, the connections, a withdrawn panel) are repaired with failing tests first (test/panel-server.test.ts). Left: that reviewer's verdict on the repair. Also found, small: `nerv pair --panel` still names the port when the listener did not open.",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): the security review's verdict on the fixes stands on #2675: its findings were repaired in #2833 and it approved the repair at 74a7fbf07, whose src/panel-server.ts is the one on main. test/panel-server.test.ts (22, real TLS) and test/panel-process-alone.integration.ts pass. No real panel was tried and no line asks for it. Left out by that review as not blocking: `nerv pair --panel` names the port also when the listener did not open."
   ],
   "dependsOn": [],
   "resources": [
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -63,6 +64,10 @@
     {
       "pr": 2833,
       "note": "the checks after the 2026-12-27 review, approved by its reviewer at 74a7fbf07"
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ],
   "areas": [

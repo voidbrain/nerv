@@ -9,7 +9,8 @@ const MINUTE = 60_000;
 test('F-011-T09: each state of the printer in one word, and never more than the panel needs', () => {
   const word = (state: string) => panelPrinter({ state }, 0).printerState?.state;
   assert.deepEqual(['OFFLINE', 'IDLE', 'PREPARE', 'SLICING', 'RUNNING', 'PAUSE', 'FINISH', 'FAILED'].map(word), [
-    'off',
+    // Off, or not on the network: NERV cannot know which. A panel of before reads a word it does not know as "no reading".
+    'no-answer',
     'ready',
     'preparing',
     'preparing',
@@ -73,8 +74,8 @@ test('F-011-T09: the printer is asked at most every five minutes, one reading at
   assert.equal(asked, 2);
   answer({ state: 'OFFLINE' });
   await settled();
-  now += MINUTE; // switched off: asked again sooner
-  assert.equal(watch.view().printerState?.state, 'off');
+  now += MINUTE; // it did not answer: asked again sooner
+  assert.equal(watch.view().printerState?.state, 'no-answer');
   assert.equal(asked, 3);
   answer({ state: 'RUNNING', percent: 20, minutesLeft: 80 });
   await settled();
