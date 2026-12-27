@@ -11,6 +11,7 @@ Start here for document ownership. This is the NERV-specific map; the [procedure
 | [Work sources/tasks](work/README.md) | Authored records, bounded tasks, required capabilities and model evidence links | Edit sources; task completion never closes its parent automatically |
 | [Agent procedures](agents/procedures.md), [area rules](agents/areas.md) | Repository workflow authorities and project-specific constraints | Maintained; copied harness files retain release ownership |
 | [Style guide](STYLE-GUIDE.md), `style-guide/entries/` | Voice, tokens, type and spacing; one file per shared component | Maintained; `npm run new -- style-guide` prints the guide with its entries in place |
+| [Look checks](agents/look-checks.md) | How an agent closes a step whose last open point is how it looks | F-247; run in batches from the sorted list |
 | [Verification mapping](verification.md) | NERV commands and selected test groups | Complements the [shared selection procedure](agents/verification.md); these are distinct roles |
 | [Review register](reviews/README.md) | Links, last actual execution, next date/condition, scope and owner | Dated snapshot; future triggers are not completed checks or a background scheduler |
 | [Audits](audits/README.md) | Dated report plus scope manifest | Immutable evidence; scoped reviews refresh only their declared areas |
