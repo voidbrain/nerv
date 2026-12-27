@@ -538,7 +538,7 @@ export class RuntimePlanning {
             console.error(
               `NERV: the adviser ${pilot?.name ?? 'Generic pilot'} gave no advice: ${hideParts(
                 hideSecrets(r.error),
-                followup?.asked && asksForSecret(followup.asked) ? secretParts(message) : [],
+                followup?.asked && asksForSecret(followup.asked, message) ? secretParts(message) : [],
               ).slice(0, 200)}`,
             );
           const durationMs = Math.max(0, Math.round(performance.now() - t0));

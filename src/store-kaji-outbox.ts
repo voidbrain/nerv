@@ -24,6 +24,20 @@ export interface StoreKajiOutboxHost {
 }
 
 /**
+ * B-598-T02: a request that is settled or cancelled is never sent again: it needs its arguments no more, and they can
+ * hold a secret. Gone from the row, and long ones from the pages they leave too (the store's own setting clears what
+ * costs no extra write). Whoever settles or cancels one calls this for it.
+ */
+export function forgetOutboxArgs(db: DatabaseSync, where: string, ...values: string[]): void {
+  db.exec('PRAGMA secure_delete=ON');
+  try {
+    db.prepare(`UPDATE kaji_outbox SET args='{}' WHERE ${where}`).run(...values);
+  } finally {
+    db.exec('PRAGMA secure_delete=FAST');
+  }
+}
+
+/**
  * Kaji outbox queueing, cancellation, spear revocation, legacy reconciliation, and worker-result recording
  * extracted from Store (F-095-T04).
  */
@@ -177,20 +191,7 @@ export class StoreKajiOutbox {
     this.host.db
       .prepare('INSERT OR IGNORE INTO worker_outbox_cancels VALUES(?,?,?)')
       .run(id, reason, new Date().toISOString());
-    this.forgetArgs('id', id);
-  }
-
-  /**
-   * B-598-T02: a request that is never sent again needs its arguments no more, and they can hold a secret: gone from the
-   * row, and long ones from the pages they leave too (the store's own setting clears what costs no extra write).
-   */
-  private forgetArgs(by: 'id' | 'sortie_id', value: string): void {
-    this.host.db.exec('PRAGMA secure_delete=ON');
-    try {
-      this.host.db.prepare(`UPDATE kaji_outbox SET args='{}' WHERE ${by}=?`).run(value);
-    } finally {
-      this.host.db.exec('PRAGMA secure_delete=FAST');
-    }
+    forgetOutboxArgs(this.host.db, 'id=?', id);
   }
 
   cancelledWorkerOutbox(): {
@@ -237,7 +238,7 @@ export class StoreKajiOutbox {
           'INSERT OR IGNORE INTO worker_outbox_cancels SELECT id,?,? FROM kaji_outbox WHERE sortie_id=? AND done IS NULL',
         )
         .run(reason.slice(0, 500), new Date().toISOString(), id);
-      this.forgetArgs('sortie_id', id);
+      forgetOutboxArgs(this.host.db, 'sortie_id=?', id);
       const remotePending = (
         this.host.db.prepare('SELECT count(*) AS n FROM kaji_outbox WHERE sortie_id=? AND done IS NULL').get(id) as {
           n: number;
@@ -371,7 +372,7 @@ export class StoreKajiOutbox {
           (result as { approvalId?: unknown }).approvalId
       )
         return false;
-      if (terminal) this.forgetArgs('id', id);
+      if (terminal) forgetOutboxArgs(this.host.db, 'id=?', id);
       this.host.db
         .prepare('UPDATE kaji_outbox SET done=?,result=? WHERE id=?')
         .run(terminal ? new Date().toISOString() : null, encoded, id);

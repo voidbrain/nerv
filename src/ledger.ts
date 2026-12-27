@@ -840,7 +840,7 @@ export class Ledger {
       if (typeof text !== 'string' || !text.trim() || text.length > 4000) throw new Error('Invalid answer.');
       const payload = { text, questionSequence: q.sequence };
       // B-598-T02: a bare password does not look like one; the question says what it is.
-      if (asksForSecret(q.text)) {
+      if (asksForSecret(q.text, text)) {
         this.answered.set(q.sortieId, [...(this.answered.get(q.sortieId) ?? []), ...secretParts(text)]);
         this.event(q.sortieId, null, 'misato.answered', payload, now, { ...payload, text: '[redacted]' });
       } else this.event(q.sortieId, null, 'misato.answered', payload, now);

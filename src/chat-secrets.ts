@@ -22,16 +22,19 @@ const SAID_OF_ONE = anyCase(
     'wrong|right|correct|incorrect|expired|changed|saved|old|new|weak|strong|required|needed|missing|empty|invalid|valid|safe|always|still|already|' +
     'only|too|very|not|no|a|an|the|in|on|for|from|being|used|stored|kept|hidden|set|ok)',
 );
-/** B-598-T02: how people write a secret in a chat. Not for code or a job's output, where such words are ordinary. */
+/**
+ * B-598-T02: how people write a secret in a chat. Not for code or a job's output, where such words are ordinary. A look
+ * ahead ends after 200 characters: without an end, `key=key=…` takes time with the square of its length.
+ */
 const TYPED_PATTERNS: RegExp[] = [
   `(${PASSWORD}\\s{1,5}${IS}\\s{1,5})(?!${SAID_OF_ONE}(?![\\p{L}\\p{N}]))${VALUE}`,
-  `(${PASSWORD}${OF}\\s{1,5}${IS}\\s{1,5})(?=\\S*[\\d\\p{Lu}@#$%^&*_+=~])${VALUE}`,
-  `(${PASSWORD}\\s{1,5})(?=\\S*\\d)(?=\\S{4})${VALUE}`,
+  `(${PASSWORD}${OF}\\s{1,5}${IS}\\s{1,5})(?=\\S{0,200}[\\d\\p{Lu}@#$%^&*_+=~])${VALUE}`,
+  `(${PASSWORD}\\s{1,5})(?=\\S{0,200}\\d)(?=\\S{4})${VALUE}`,
   `(${anyCase("(?:pwd|passphrase|passcode|parola d['’]ordine|api[ -]key)")}\\s{0,5}[=:]\\s{0,5})${VALUE}`,
-  `(${KEY}(?:${OF})?(?:\\s{0,5}[=:]|\\s{1,5}${IS}\\s)\\s{0,5})(?![A-Z]-\\d{3})(?=\\S*\\d)(?=\\S*[A-Za-z])(?=\\S{8})${VALUE}`,
-  `(${anyCase('api[ -]?key')}\\s{1,5})(?=\\S*\\d)(?=\\S*[A-Za-z])(?=\\S{8})${VALUE}`,
+  `(${KEY}(?:${OF})?(?:\\s{0,5}[=:]|\\s{1,5}${IS}\\s)\\s{0,5})(?![A-Z]-\\d{3})(?=\\S{0,200}\\d)(?=\\S{0,200}[A-Za-z])(?=\\S{8})${VALUE}`,
+  `(${anyCase('api[ -]?key')}\\s{1,5})(?=\\S{0,200}\\d)(?=\\S{0,200}[A-Za-z])(?=\\S{8})${VALUE}`,
   `(${anyCase('pin')}(?:(?:${OF})?\\s{1,5}${IS}|\\s{0,5}[=:])?\\s{0,5})\\d{4,12}(?!\\d)`,
-  `(${CODE}(?:(?:${OF})?\\s{1,5}${IS}|\\s{0,5}[=:])?\\s{1,5})(?=\\S*\\d)(?=\\S{4})${VALUE}`,
+  `(${CODE}(?:(?:${OF})?\\s{1,5}${IS}|\\s{0,5}[=:])?\\s{1,5})(?=\\S{0,200}\\d)(?=\\S{4})${VALUE}`,
 ].map((source) => new RegExp(START_OF_WORD + source, 'gu'));
 
 /** "Token: how many …?": a question after a secret's name, all of it words. */
@@ -73,11 +76,39 @@ export function redactValue<T>(value: T, name = ''): T {
   return hide(value, name) as T;
 }
 
-/** B-598-T02: a question whose answer is a secret, whatever the answer looks like. */
-export const asksForSecret = (question: string): boolean =>
-  /(?<![\p{L}\p{N}])(?:passwords?|passwd|pwd|passphrase|passcode|parol[ae] d['’]ordine|tokens?|secrets?|segret[oaie]|credentials?|credenzial[ei]|api[ _-]?keys?|keys?|chiav[ei]|pin|otp|codes?|codic[ei])(?![\p{L}\p{N}])/iu.test(
-    question,
-  );
+/** A word of these in a question names a secret by itself. */
+const NAMES_SECRET =
+  /(?<![\p{L}\p{N}])(?:passwords?|passwd|pwd|passphrase|passcode|parol[ae] d['’]ordine|secrets?|segret[oaie]|credentials?|credenzial[ei]|api[ _-]?(?:keys?|tokens?|codes?)|pin|otp)(?![\p{L}\p{N}])/iu;
+/** Ordinary words too (code to write, tokens to count, a key to press): a secret when the question says what they open. */
+const OPENER = '(?:codes?|codic[ei]|keys?|chiav[ei]|tokens?)';
+const LOCK =
+  '(?:access|door|gate|alarm|safe|security|verification|unlock|login|entry|private|accesso|porta|portone|cancello|allarme|cassaforte|sicurezza|verifica|sblocco|privat[ao])';
+const NAMES_OPENER = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${LOCK} ${OPENER}|${OPENER} (?:(?:of|for|to|di|per|del|della|dell['’]|al|alla|the|la|il|l['’]|my|your|mi[ao]|tu[ao]) ?){0,3}${LOCK})(?![\\p{L}\\p{N}])`,
+  'iu',
+);
+const HAS_OPENER = new RegExp(`(?<![\\p{L}\\p{N}])${OPENER}(?![\\p{L}\\p{N}])`, 'iu');
+/** A question with such a word that asks for something else: a place, a number, a target, a postal code. */
+const ASKS_ELSE =
+  /(?<![\p{L}\p{N}])(?:how|where|when|who|why|quant[oaie]|dove|quando|chi|perch[eé]|(?:which|what|quale?|quali|che)\s+(?:repositor(?:y|ies)|repos?|projects?|progett[oi]|branch(?:es)?|files?|folders?|cartell[ae]|steps?|tasks?|agents?|agent[ei]|models?|modell[oi]|languages?|lingu[ae]|bases?|bas[ei]|machines?|macchin[ae])|(?:postal|post|zip|area|country|source|qr|bar|colou?r) codes?|codic[ei] (?:postal[ei]|fiscal[ei]|sorgent[ei]|qr|a barre))(?![\p{L}\p{N}])/iu;
+
+const bare = (s: string): string => s.trim().replace(/^["'“«(]+|["'”»).,;:!?]+$/gu, '');
+/** One word that reads like a code or a key, and not like a file, a version, a time or the ID of a step. */
+const looksLikeValue = (word: string): boolean =>
+  word.length >= 4 &&
+  /\d|[@#$%^&*!+=~]/.test(word) &&
+  !/[/\\]|^(?:\w+:)?[A-Z]-\d+|^v?\d+(?:[.:]\d+)+$|\.\p{Ll}{1,5}$/u.test(word);
+
+/**
+ * B-598-T02: whether the answer to a question is a secret: always when the question names one, whatever the answer looks
+ * like; for "Which code opens it?", when the answer reads like one.
+ */
+export const asksForSecret = (question: string, answer: string): boolean =>
+  NAMES_SECRET.test(question) ||
+  NAMES_OPENER.test(question) ||
+  (HAS_OPENER.test(question) &&
+    !ASKS_ELSE.test(question) &&
+    answer.split(/\s+/).some((word) => looksLikeValue(bare(word))));
 
 /** Words of an answer that are never the secret itself, so that hiding them would only make a card unreadable. */
 const COMMON =
@@ -88,7 +119,6 @@ const COMMON =
  * read like a value; with none of those, each word. Shorter than four characters is too short to be looked for.
  */
 export function secretParts(answer: string): string[] {
-  const bare = (s: string) => s.trim().replace(/^["'“«(]+|["'”»).,;:!?]+$/gu, '');
   const after = /(?:^|\s)(?:è|é|e['’]|is|\S*[:=])\s+(\S[^]*)$/iu.exec(answer)?.[1] ?? '';
   const words = answer.split(/\s+/).map(bare);
   const values = words.filter((w) => /\d|[^\p{L}\p{N}'’]|\p{Ll}\p{Lu}/u.test(w));
@@ -100,6 +130,8 @@ export function secretParts(answer: string): string[] {
 /** Fields that NERV writes itself and reads back: a word of an answer there is not the answer. */
 const OWN_FIELD =
   /^(?:id|\w+Ids?|tool|outcome|decision|seat|vote|effect|pattern|stage|sync|blocked|executor|trust|source|kind|status|conversation|base|domain|expires|model|provider)$/;
+/** Fields of an action that name its target, which the card must show: only a value that is all of a secret is hidden. */
+const TARGET_FIELD = /^(?:id|\w+Ids?|repo|repository|branch|base|agent|model|provider)$/;
 const ID_OR_TIME = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z)$/;
 
 /** B-598-T02: hides the given texts wherever they stand in a JSON value, NERV's own fields aside. */
@@ -117,25 +149,33 @@ export function hideParts<T>(value: T, parts: readonly string[]): T {
     })
     .join('|');
   const found = new RegExp(pattern, 'giu');
-  const hide = (v: unknown, given: boolean): unknown =>
-    typeof v === 'string'
-      ? ID_OR_TIME.test(v) && !parts.includes(v)
-        ? v
-        : v.replace(found, '[redacted]')
-      : typeof v === 'number'
-        ? given && parts.includes(String(v))
-          ? '[redacted]'
-          : v
-        : Array.isArray(v)
-          ? v.map((item) => hide(item, given))
-          : v && typeof v === 'object'
-            ? Object.fromEntries(
-                Object.entries(v).map(([k, item]) => [
-                  k,
-                  !given && OWN_FIELD.test(k) ? item : hide(item, given || k === 'args' || k === 'result'),
-                ]),
-              )
-            : v;
+  const hide = (v: unknown, given: boolean, target = false): unknown =>
+    target && !(looksLikeValue(String(v)) && parts.includes(String(v)))
+      ? v
+      : typeof v === 'string'
+        ? ID_OR_TIME.test(v) && !parts.includes(v)
+          ? v
+          : v.replace(found, '[redacted]')
+        : typeof v === 'number'
+          ? given && parts.includes(String(v))
+            ? '[redacted]'
+            : v
+          : Array.isArray(v)
+            ? v.map((item) => hide(item, given))
+            : v && typeof v === 'object'
+              ? Object.fromEntries(
+                  Object.entries(v).map(([k, item]) => [
+                    k,
+                    !given && OWN_FIELD.test(k)
+                      ? item
+                      : hide(
+                          item,
+                          given || k === 'args' || k === 'result',
+                          given && TARGET_FIELD.test(k) && typeof item !== 'object',
+                        ),
+                  ]),
+                )
+              : v;
   return hide(value, false) as T;
 }
 
