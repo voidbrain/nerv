@@ -4,9 +4,10 @@
   "parent": "F-247",
   "title": "List the implemented steps and sort them: agent screenshot check, device, owner, live service",
   "goal": "List the implemented steps and sort them: agent screenshot check, device, owner, live service",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Each checked step closes with a screenshot compared to its acceptance (and approved mock where one exists), or reopens with what differs; device, owner and live-service checks stay out"
+    "Each checked step closes with a screenshot compared to its acceptance (and approved mock where one exists), or reopens with what differs; device, owner and live-service checks stay out",
+    "2026-12-27, implemented on the job branch coding/job-f-247-t01-7b7da368: docs/evaluations/2026-12-27-implemented-steps.md sorts all 98 implemented steps: 15 for an agent screenshot, 11 device, 30 owner, 25 live service, 17 with work left. A script checked that each stands in it once. No view was opened and no step closed or reopened here: that is F-247-T03, with F-247-T02's brief"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,9 +26,11 @@
   "effort": {
     "size": "small",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. List written 2026-12-27; 0 remaining.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
   },
   "category": "research",
   "prs": [
