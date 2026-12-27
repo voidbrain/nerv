@@ -238,17 +238,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const saved = Date.now();
         while (kept.length && Date.now() - saved < 10000) await new Promise((ok) => setTimeout(ok, 50));
         await signIn();
+        await until(`${value('tm-folder')} === 'relay · lane'`, 10000);
         await press('tm-git');
         await shows('Git · relay · lane');
 
         // On a phone, by keyboard: the picker is as wide as the page and picks.
         await size(390, 844);
         await until(`!!document.querySelector('.area-slot.narrow')`, 10000);
-        await pickByTyping(on, 'git-place', 'main', words.primary);
+        await pickByTyping(on, 'git-place', 'checkout', words.primary);
         await until(`${value('git-place')} === ${JSON.stringify(words.primary)}`, 10000);
+        await evaluate(`document.activeElement.blur()`);
         await evaluate(`${at('git-place')}.querySelector('input').focus()`);
         await until(`${at('git-place')}.querySelectorAll('[role="option"]').length === 5`, 10000);
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+        // Also while the window is still reading, and so has little else in it, the list is not cut.
+        assert.ok(
+          (await evaluate(
+            `document.querySelector('.area-slot.narrow nerv-git-window').getBoundingClientRect().height`,
+          )) >= 260,
+        );
         await picture('folders-narrow');
         await evaluate(`document.activeElement.blur()`);
         await evaluate(`${at('tm-plus')}.querySelector('button').click()`);
