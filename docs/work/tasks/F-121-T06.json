@@ -11,7 +11,8 @@
     "Owner 2026-12-17: \"feet / arm / piedino / braccetto, all the same\": foot, feet, arm, arm guard, piede, piedi, piedino, piedini, braccetto, braccetti all name the AOS 5 foot part (aos5-foot-left/right); sx/dx/sinistro/destro pick the side, and a count ('due', 'quattro') sets how many.",
     "Owner 2026-12-18 in chat: \"stampa una coppia di piedini per Smoke\" (also \"un paio di …\") asks for the pair, left and right, as \"stampa i piedini di Smoke\" does; today the phrase parses as one piece of a part named \"coppia di piedini\" (parsePrintPartPhrase in src/print-job.ts: ONE matches \"una\", the part keeps \"coppia di\"). A test for both words, en and it",
     "2026-12-21 (closing sweep #2282): its status was still planned though #1919 and #2049 merged on green CI: marked implemented; left: the real Bambu Studio plate run on the slicing base and the Gauntlet cases in nerv-planner-v1 (#1919's own open items).",
-    "2026-12-26, read on main: the step stays open. Left: When the parts do not fit on one plate, the reply does not offer one plate per part, as the owner asked."
+    "2026-12-26, read on main: the step stays open. Left: When the parts do not fit on one plate, the reply does not offer one plate per part, as the owner asked.",
+    "2026-12-27, parts that do not fit on one plate are offered one plate per part, tests failing first (test/print-one-by-one.test.ts, en and it): the reply names each part with the request that prints it alone, one at a time, and asks which first; also for more pieces than a plate takes. One part with too many copies still gets 'fewer copies'. Left: a real Bambu Studio plate run on the slicing base; the planner's Gauntlet cases are F-120-T21's"
   ],
   "dependsOn": [],
   "resources": [

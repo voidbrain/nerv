@@ -614,7 +614,7 @@ card. Nothing merges: the lander does, after CI and review.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
-  has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
+  has none, **Approve the PR** (`coding.approve_pr`) once it is open; that card names the PR and the commit shown (B-632). Ask for changes runs
   again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
   `coding.stop_job`.
 
@@ -639,7 +639,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
 - **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
   stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
-  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598).
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger keeps the task as the action's arguments and in the conversation's events, a secret hidden in both, also one the owner gave only in answer to a question (B-598). A job in several steps keeps its plan and handoffs the same way; the real texts stay in memory while it runs. What any job says (its output, its actions, its last words, an error) goes once through the same rule before it is kept, sent to the inbox and Telegram, or given to its queue or lane. Nothing resumes a job in several steps by itself: one that was in a step when NERV stopped, or whose next step needs a secret that is gone, is named in the inbox once at the next start, with what to do: start it again, with its secret if it had one (B-598-T03).
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.

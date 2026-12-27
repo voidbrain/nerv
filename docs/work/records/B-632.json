@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-632",
+  "kind": "bug",
+  "title": "The card that approves a job's PR says too little about what it approves",
+  "priority": "P1",
+  "opened": "2026-12-27",
+  "reviewed": "2026-12-27"
+}

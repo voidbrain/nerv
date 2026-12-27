@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-276-T02",
+  "parent": "F-276",
+  "title": "One reading of who worked and who waited: lanes with their times and reasons",
+  "goal": "The view asks once and gets every lane of a stretch of time",
+  "status": "planned",
+  "acceptance": [
+    "A read-only route gives, for a stretch of at most seven days, a lane per queue, per outside agent and per Antigravity job: pieces of work (project, step, agent, model, start, end, result) and waits with the reason NERV recorded",
+    "Every time is one NERV recorded. A stretch it has no record for is \"not known\", never idle and never guessed; a piece of work with no end and no beat is open \"since\", with its last sign of life",
+    "A queue's waits that were not recorded before this step are not reconstructed; from this step on NERV records when a queue's state changes and why, at most one row a change, kept 30 days",
+    "The answer is a pure function over the tables with unit tests: overlapping jobs of one queue, a job over midnight and over the change of clocks, a restart of NERV in between, an empty stretch, the limit of days",
+    "It holds no prompt, no output and no secret; the same sign-in as the job list"
+  ],
+  "dependsOn": [
+    "F-276-T01"
+  ],
+  "resources": [
+    "src/coding-job-history.ts",
+    "src/queue-health.ts",
+    "src/retention.ts",
+    "docs/API.md",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: runs have their times; new are the state changes of a queue and the joined answer. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 4
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2911,
+      "note": "recorded"
+    }
+  ]
+}

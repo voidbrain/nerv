@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import type { DatabaseSync } from 'node:sqlite';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
-  jobBranchCommits,
   jobBranchWork,
   jobWorkState,
   runCodingJobInWorktree,
@@ -15,14 +15,17 @@ import {
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
-import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
+import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
 import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
-import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
+import { codingJobWorktree, type GhRunner } from './coding-job-view.ts';
+import type { ActionLine } from './executors.ts';
+import { approvePr } from './approve-pr.ts';
 import {
   JobOutput,
+  redactOutput,
   outputPart,
   wentOn,
   type CodingJobRetry,
@@ -43,10 +46,10 @@ import {
   type PackageRequest,
 } from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
-import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
+import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepFile } from './step-file.ts';
-import { prCard } from './job-pr.ts';
+import { proposeJobPr } from './job-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
 /**
@@ -144,9 +147,11 @@ export interface PackageCard {
   why: string;
 }
 
+type Hider = <T>(value: T) => T;
+
 export interface CodingJobDeps extends NeighbourDeps {
-  /** B-598-T02: whether a request's text holds a secret, one the owner answered with included: such a task is not kept. */
-  hidesIn?: (sortieId: string, text: string) => boolean;
+  /** B-598-T02: what hides a request's secrets, one the owner answered with included, in what is kept of its job. */
+  hider?: (sortieId: string) => Hider;
   /**
    * The agent's runner. F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets;
    * F-223-T03: `laneId` is the lane that covered the start.
@@ -215,6 +220,13 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
   model TEXT NOT NULL,
   started TEXT NOT NULL)`;
 
+/** B-444-T11: the tables of the jobs that run here and their receipts, made while the Store opens. */
+export function codingJobsSchema(db: DatabaseSync): void {
+  new EvaJobs(db);
+  codingJobStepsSchema(db);
+  db.exec(LEASES_SCHEMA);
+}
+
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
@@ -252,7 +264,10 @@ export class CodingJobs {
   private readonly controllers = new Map<string, AbortController>();
   /** B-614: `JobLaunch.goesOnFrom` of the runs that have not ended; of one that waits, the database has it. */
   private readonly goesOnFrom = new Map<string, readonly string[]>();
-  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
+  private readonly recent = new Map<
+    string,
+    { summary: CodingJobSummary; output: JobOutput; events: JobEvents; hide: Hider }
+  >();
   private readonly deps: CodingJobDeps;
   private readonly packageRestarts = new Map<string, number>();
   /** F-228-T05: finished runs whose unknown package waits for the owner's card, by run id (in memory). */
@@ -466,17 +481,12 @@ export class CodingJobs {
     const jobId = `${(input.stepId ?? 'job').toLowerCase()}-${randomUUID().slice(0, 8)}`;
     if (steps)
       this.plans.plan(
-        {
-          jobId,
-          repoId: repo.id,
-          agent: input.agent,
-          model: input.model ?? null,
-          stepId: input.stepId ?? null,
-          prompt,
-        },
+        { ...input, jobId, model: input.model ?? null, stepId: input.stepId ?? null, prompt },
         steps,
+        this.deps.hider?.(sortieId),
       );
-    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId, stepped: !!steps }, sortieId);
+    const run = { ...input, prompt, repoId: repo.id, jobId, runId: jobId, stepped: !!steps };
+    this.plans.starting(jobId, () => this.launch(run, sortieId));
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
@@ -531,8 +541,7 @@ export class CodingJobs {
     const plan = this.plans.find(jobId);
     if (!plan) throw new Error(`Coding job ${jobId} has no step plan to resume.`);
     if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
-    if (!this.plans.steps(jobId).some((s) => s.state === 'pending' || s.state === 'running'))
-      throw new Error(`Coding job ${jobId} has no step left to run.`);
+    this.plans.mustGoOn(jobId);
     const runId = `${jobId}-r${randomUUID().slice(0, 4)}`;
     this.launch(
       {
@@ -548,6 +557,13 @@ export class CodingJobs {
       sortieId,
     );
     return { jobId, runId, state: 'running' };
+  }
+
+  /** B-598-T03: once, at the service's start: nothing resumes a job in steps by itself, so the owner is told. */
+  tellCutOff(): void {
+    transaction(this.deps.db, () => {
+      for (const line of this.plans.takeCutOff()) this.deps.notify(line);
+    });
   }
 
   /**
@@ -604,11 +620,8 @@ export class CodingJobs {
   }
 
   /** F-090-T12: approves the job's PR with the owner's gh login; merging stays merge-when-green, never a tool here. */
-  approvePr(jobId: string): { jobId: string; approved: string } {
-    const location = findCodingJob(this.deps.allowlist(), jobId);
-    if (!location) throw new Error(`Coding job ${jobId} has no worktree on this base.`);
-    (this.deps.gh ?? defaultGh)(['pr', 'review', location.branch, '--approve'], location.repoPath);
-    return { jobId, approved: location.branch };
+  approvePr(args: Record<string, unknown>, line?: ActionLine): Promise<{ jobId: string; approved: string }> {
+    return approvePr(args, this.deps.allowlist(), this.deps.gh, line);
   }
 
   /** F-128-T04: the route a job is admitted against; a window no source knows refuses the job, naming the setting. */
@@ -656,9 +669,19 @@ export class CodingJobs {
     const freeLease = () => {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
+    // B-598-T03: all the job says goes through this once, before it is kept or told; a later run of the job knows the
+    // secrets of its earlier ones too.
+    const own = this.deps.hider?.(sortieId);
+    const earlier = [...this.recent.values()].findLast((r) => r.summary.worktreeJob === jobId)?.hide;
+    const hide: Hider = (value) => {
+      const kept = earlier ? earlier(value) : value;
+      return own ? own(kept) : kept;
+    };
+    const whyOf = (e: unknown) => hide(e instanceof Error ? e.message : String(e));
     const output = new JobOutput();
+    output.hide = (text) => hide(redactOutput(text));
     const events = new JobEvents();
-    const parser = new JobEventParser(undefined, (event, id) => events.add(event, id));
+    const parser = new JobEventParser(undefined, (event, id) => events.add(hide(event), id));
     const actor = codingJobActor({
       agent: input.agent,
       model: input.model ?? null,
@@ -680,14 +703,14 @@ export class CodingJobs {
       state: 'running',
       actor,
     };
-    this.recent.set(runId, { summary, output, events });
+    this.recent.set(runId, { summary, output, events, hide });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
       this.recent.delete(old);
     const controller = new AbortController();
     this.controllers.set(runId, controller);
     if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
-    const record = this.keepRun(input, sortieId, title, summary, output, events, queue);
+    const record = this.keepRun(input, hide, title, summary, output, events, queue);
     /** From here on nothing of the run can be stopped. */
     const over = () => {
       this.controllers.delete(runId);
@@ -770,7 +793,7 @@ export class CodingJobs {
       // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
       freeLease();
       void closeUsage(undefined, 'failed');
-      const why = e instanceof Error ? e.message : String(e);
+      const why = whyOf(e);
       ended('failed', why, { state: 'failed', result: 'failed', detail: why });
       throw e;
     }
@@ -797,8 +820,18 @@ export class CodingJobs {
               routed,
             );
       })
+      .finally(() => this.plans.letGo(jobId))
       .then(
         async (res) => {
+          // F-228: read before the text is hidden: a hidden word can take the end of the request along.
+          const asked =
+            res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary, hide) : undefined;
+          res = {
+            ...res,
+            ...(res.error === undefined ? {} : { error: hide(res.error) }),
+            // All of it, the report too.
+            testResult: hide(res.testResult),
+          };
           freeLease();
           if (!res.spend.tokensUnknown || res.spend.costUsd)
             summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
@@ -808,8 +841,6 @@ export class CodingJobs {
             res.limit || res.status === 'cancelled' ? 'interrupted' : res.status === 'completed' ? 'done' : 'failed',
           );
           // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
-          const asked =
-            res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
           const pkg = asked && 'error' in asked ? undefined : asked;
           const installed = pkg ? await this.packageFor(input, res, pkg, controller.signal) : undefined;
           // B-383: a run with no result says what it counted and that its reservation stays; nerv eva jobs and the job
@@ -843,7 +874,7 @@ export class CodingJobs {
           const signal = AbortSignal.timeout(this.deps.afterJobMs ?? AFTER_JOB_MS);
           const lacking = completed && stepId ? await this.testFirst(repo, stepId, res.branch, signal) : null;
           // Read before the job's row ends. B-467-T06: a step its job skipped, or one no queue started, is not judged.
-          const saidSkipped = queue !== undefined ? this.skippedStep(queueRow) : null;
+          const saidSkipped = queue !== undefined ? hide(this.skippedStep(queueRow)) : null;
           const judged = queue !== undefined && !saidSkipped;
           const skipped = lacking?.cause === 'fix-missing' ? saidSkipped : null;
           const refusal = skipped ? null : lacking;
@@ -887,7 +918,7 @@ export class CodingJobs {
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
               const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-              proposed = await this.proposePr(repo, jobId, stepId, res, actedBy, jobLine, judged, signal);
+              proposed = await proposeJobPr({ repo, jobId, stepId, res, actedBy, judged, signal }, jobLine, this.deps);
             }
           } finally {
             ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state);
@@ -932,7 +963,7 @@ export class CodingJobs {
             try {
               restartId = this.restartAfterInstall(input, res, pkg, installed.commit, sortieId, true);
             } catch (e) {
-              const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`;
+              const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${whyOf(e)}`;
               this.deps.notify(line, undefined, notice('failed', line));
               end({ result: res });
               return res;
@@ -973,7 +1004,7 @@ export class CodingJobs {
           freeLease();
           over();
           await closeUsage(undefined, 'failed');
-          const why = err instanceof Error ? err.message : String(err);
+          const why = whyOf(err);
           this.jobEnded(queueRow, 'failed', why, thrownEnd(input.agent, err), input.agent);
           ended('failed', why, { state: 'failed', result: 'failed', detail: why });
           this.deps.notify(
@@ -989,7 +1020,7 @@ export class CodingJobs {
       )
       .catch((err: unknown) => {
         // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
-        const why = err instanceof Error ? err.message : String(err);
+        const why = whyOf(err);
         console.error(`Coding job ${runId}: its end handling threw: ${why}`);
         try {
           ended('failed', why, { state: 'failed', result: 'failed', detail: why });
@@ -1197,38 +1228,6 @@ export class CodingJobs {
     }
   }
 
-  /**
-   * F-224: a job that completed, whose agent reports success, with commits of its own proposes its Open PR card. A failed,
-   * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
-   * stopped run (B-383): the owner opens that one from the job view if they want it.
-   */
-  private async proposePr(
-    repo: AllowedCodingRepo,
-    jobId: string,
-    stepId: string | undefined,
-    res: CodingJobResult,
-    actedBy: string,
-    line: CodingJobLine,
-    judged: boolean,
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
-    try {
-      const branch = await jobBranchCommits(repo, res.branch, signal);
-      if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
-      const args = await prCard({ repo, jobId, stepId, res, branch, actedBy, judged, signal });
-      this.deps.proposePr({ jobId, args, line });
-      return true;
-    } catch (e) {
-      this.deps.notify(
-        ...settledLine(line, 'failed', {
-          error: `Its Open PR card could not be proposed (${gitFailure(e, signal).slice(0, 200)}); open it from the job view.`,
-        }),
-      );
-      return true;
-    }
-  }
-
   /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
   private async ownerCheck(
     repo: AllowedCodingRepo,
@@ -1316,7 +1315,7 @@ export class CodingJobs {
   withRetry(run: CodingRun): CodingRun {
     if (run.result !== 'failed' && run.result !== 'stopped') return run;
     const first = this.history.firstOf(run.worktreeJob);
-    if (!first?.prompt) return run;
+    if (!first?.prompt || this.plans.hides(run.worktreeJob)) return run;
     const steps = this.plans.steps(run.worktreeJob).map((s) => s.instruction);
     const retry: CodingJobRetry = {
       repoId: first.repoId,
@@ -1342,19 +1341,20 @@ export class CodingJobs {
   /** F-216-T06, T08: keeps a run's row, and its actions and output as they come; gives what writes its end, once. */
   private keepRun(
     input: CodingJobStart,
-    sortieId: string,
+    hide: Hider,
     title: string | undefined,
     summary: CodingJobSummary,
     output: JobOutput,
     events: JobEvents,
     queue: string | undefined,
   ): (end: CodingRunEnd) => void {
+    const hidden = hide(input.prompt) !== input.prompt;
     this.kept(() =>
       this.history.begin(summary, {
         ...(title ? { title } : {}),
         ...(queue === undefined ? {} : { queue: Number(queue) }),
         ...(input.laneId ? { lane: input.laneId } : {}),
-        ...(this.deps.hidesIn?.(sortieId, input.prompt) ? {} : { prompt: input.prompt }),
+        ...(hidden ? {} : { prompt: input.prompt }),
       }),
     );
     const log = this.history.log(summary.jobId, events, () => output.read(0));

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "F-276-T01",
+  "parent": "F-276",
+  "title": "Agents outside the queues say when they start and end, and NERV keeps the times",
+  "goal": "An agent or an Antigravity job started outside the queues is known to NERV without the owner doing anything",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"ok\" to a view with queues, Claude agents and Antigravity on one time axis",
+    "The commands of B-368-T04 (nerv agent start, beat, end) also take an agent with no step or with several steps one after another: a name and what it does, in a few words. Two agents on one step do not overwrite each other",
+    "When an agent ends, or its beat stops for 30 minutes (B-368-T04), its start, end and how it ended are kept for 30 days, the limit of coding job detail (F-137-T03); a lost beat reads \"not heard from since\", never \"finished\"",
+    "The wrapper that runs Antigravity for this repository and the brief for Claude agents (npm run new -- brief) call start and end by themselves. A failed call never stops the agent's work and says so in one line. The brief is a harness file: project-only or template is decided first, with an independent review",
+    "What an agent says it does is text from outside: shown as text, cut at a length, secrets hidden",
+    "Failing tests first: two agents on one step, no step, a lost beat, the end after a restart of NERV, the 30 days with a fake clock, the table made as the Store opens (test/startup-tables.test.ts)"
+  ],
+  "dependsOn": [
+    "B-368-T04"
+  ],
+  "resources": [
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
+    "src/outside-agents.ts",
+    "src/retention.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: the commands and the table exist; new are agents without a step, the kept times and the two callers. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 4
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-368-T04",
+      "kind": "distinct",
+      "why": "B-368-T04 shows an outside agent while it runs, one per step; this step keeps its times after the end and lets agents without a step register"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2911,
+      "note": "recorded"
+    }
+  ]
+}

@@ -504,6 +504,7 @@ test('B-436-T03: an error in the last check before a PR starts stops that PR onl
       leave: () => {
         throw new Error('disk I/O error');
       },
+      holds: () => true,
       late: () => {},
     };
     await assert.rejects(

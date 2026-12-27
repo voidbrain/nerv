@@ -312,6 +312,7 @@ const EFFECT = {
     'github.rerun_failed': 'rerun the failed checks of this commit',
     'github.land_pr': 'land this PR alone when green',
     'github.train_add': 'add this PR to the next merge train',
+    'coding.approve_pr': 'approve the PR at this commit',
     at: 'at',
   },
   it: {
@@ -319,13 +320,14 @@ const EFFECT = {
     'github.rerun_failed': 'rilancia i controlli falliti di questo commit',
     'github.land_pr': 'unisci questa PR da sola quando è verde',
     'github.train_add': 'aggiungi la PR al prossimo treno di merge',
+    'coding.approve_pr': 'approva la PR a questo commit',
     at: 'su',
   },
 } as const;
 
-/** The card's line for the owner: repo#pr, the short head and the effect in words; null for any other tool. */
+/** The card's line for the owner: repo#pr, the short head and the effect in words; null for any other tool, or a card that lacks one. */
 export function githubCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
-  if (!Object.hasOwn(EFFECT.en, tool) || tool === 'at') return null;
+  if (!Object.hasOwn(EFFECT.en, tool) || tool === 'at' || !args.repo || !args.pr || !args.head) return null;
   const w = EFFECT[language];
   return `${String(args.repo)}#${String(args.pr)} ${w.at} ${String(args.head).slice(0, 8)}: ${w[tool as keyof typeof w]}`;
 }
