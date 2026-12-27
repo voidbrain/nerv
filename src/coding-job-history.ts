@@ -185,6 +185,9 @@ export class CodingJobHistory {
     this.db = db;
     this.limits = limits;
     db.exec(SCHEMA);
+    // B-623: a table made before the prompt was kept; without the column no new run is written.
+    const columns = db.prepare('PRAGMA table_info(coding_runs)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'prompt')) db.exec('ALTER TABLE coding_runs ADD COLUMN prompt TEXT');
     this.addOlder();
   }
 
