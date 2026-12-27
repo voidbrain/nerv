@@ -7,7 +7,7 @@
 // axe clean. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -25,7 +25,8 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Summary',
       turn: 'Your turn',
-      waits: '🧑‍🔧 waits on you: 2 to do 🤔 waits on you: 2 to decide',
+      waits: '🧑‍🔧 2 waits on you: 2 to do 🤔 2 waits on you: 2 to decide',
+      legend: '🧑‍🔧 waits on you: to do · 🤔 waits on you: to decide',
       todo: 'to do',
       decide: 'to decide',
     },
@@ -35,7 +36,8 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Riepilogo',
       turn: 'Tocca a te',
-      waits: '🧑‍🔧 attende te: 2 da fare 🤔 attende te: 2 da decidere',
+      waits: '🧑‍🔧 2 attende te: 2 da fare 🤔 2 attende te: 2 da decidere',
+      legend: '🧑‍🔧 attende te: da fare · 🤔 attende te: da decidere',
       todo: 'da fare',
       decide: 'da decidere',
     },
@@ -131,8 +133,38 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${row}.includes(${JSON.stringify(words.waits)})`, 15000).catch(() => undefined);
         const docs = await evaluate(row);
         assert.ok(docs.includes(words.waits), docs);
+        // On a phone nothing hovers: each mark's number is drawn, and a line under the table says what the marks are.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 300));
+        const legend = `document.querySelector('[data-testid="li-summary-areas-legend"]')`;
+        assert.equal(await evaluate(`${legend}?.innerText.trim()`), words.legend);
+        assert.ok(
+          await evaluate(`${legend}.getBoundingClientRect().right <= innerWidth && ${legend}.offsetHeight > 0`),
+        );
+        assert.ok(await evaluate(`${rows}[0].getBoundingClientRect().height > 20`), 'the table shows on a phone');
+        assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+        if (process.env.NERV_PICTURES)
+          for (const [name, left] of [
+            ['start', 0],
+            ['end', 5000],
+          ]) {
+            await evaluate(`${legend}.scrollIntoView({ block: 'end' });
+              for (let e = ${rows}[0]; e; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1) e.scrollLeft = ${left};`);
+            const { data } = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+              join(process.env.NERV_PICTURES, `areas-390-${name}-${language}.png`),
+              Buffer.from(data, 'base64'),
+            );
+          }
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="li-summary-areas"]')), NO_FINDINGS, 'axe on the areas');
+
+        await page('Emulation.clearDeviceMetricsOverride');
 
         // Your turn: each row draws its step's face, hidden from screen readers, beside its kind in words.
         await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
