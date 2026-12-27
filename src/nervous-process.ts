@@ -281,7 +281,7 @@ process.on('message', (value: unknown) => {
         return true;
       case 'lanes.next':
         // F-223-T06: the lane starter's next starts (expired lanes stop here).
-        return store.laneStarts();
+        return store.prepareLaneStarts().then(() => store.laneStarts());
       case 'lanes.propose':
         // F-223-T05: a pending lane; its card is proposed by the coordinator through the gate.
         return store
@@ -307,7 +307,10 @@ process.on('message', (value: unknown) => {
       case 'coding.actions':
         return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
-        return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+        // F-239-T02: what the jobs of its repository change is read first, off the event loop.
+        return store
+          .prepareJobStart(params.step as string)
+          .then(() => store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams));
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });

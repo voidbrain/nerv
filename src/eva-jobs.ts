@@ -38,13 +38,17 @@ export class EvaReplayError extends Error {
   }
 }
 
-/** The resource is held by a running or uncertain job: nothing else runs on it until that one ends or is reconciled. */
+/**
+ * The resource is held by a running or uncertain job: nothing else runs on it until that one ends or is reconciled.
+ * `why`: the reason in words when several may run on it (F-239-T02).
+ */
 export class EvaLockedError extends Error {
   readonly holder: EvaReceipt;
-  constructor(holder: EvaReceipt) {
+  constructor(holder: EvaReceipt, why?: string) {
     super(
-      `${holder.key} is held by EVA job ${holder.id} (${holder.state}); ` +
-        (holder.state === 'uncertain' ? 'the owner reconciles it first.' : 'it waits for that job to end.'),
+      why ??
+        `${holder.key} is held by EVA job ${holder.id} (${holder.state}); ` +
+          (holder.state === 'uncertain' ? 'the owner reconciles it first.' : 'it waits for that job to end.'),
     );
     this.name = 'EvaLockedError';
     this.holder = holder;
@@ -213,12 +217,13 @@ const toReceipt = (r: Row): EvaReceipt => ({
   detail: r.detail,
 });
 
-/** The job that holds `key` (running or uncertain), read in the caller's transaction. */
-export function lockHolder(db: DatabaseSync, key: string): EvaReceipt | undefined {
-  const row = db
-    .prepare(`SELECT * FROM eva_jobs WHERE lock_key=? AND state IN (${HOLDS_LOCK.map(() => '?').join(',')}) LIMIT 1`)
-    .get(key, ...HOLDS_LOCK) as Row | undefined;
-  return row && toReceipt(row);
+/** The jobs that hold `key` (running or uncertain), oldest first, read in the caller's transaction. */
+export function lockHolders(db: DatabaseSync, key: string): EvaReceipt[] {
+  const states = HOLDS_LOCK.map(() => '?').join(',');
+  const rows = db
+    .prepare(`SELECT * FROM eva_jobs WHERE lock_key=? AND state IN (${states}) ORDER BY started, id`)
+    .all(key, ...HOLDS_LOCK) as unknown as Row[];
+  return rows.map(toReceipt);
 }
 
 export class EvaJobs {
@@ -244,8 +249,16 @@ export class EvaJobs {
     );
   }
 
-  /** Writes the receipt and takes the lock before anything runs; refuses a drain, a replay and a held resource. */
-  begin(job: { id: string; sortieId: string; key: string; hash: string }, now = new Date()): EvaReceipt {
+  /**
+   * Writes the receipt and takes the lock before anything runs; refuses a drain, a replay and a held resource.
+   * F-239-T02: with `beside` several jobs may hold the resource: asked in the same write transaction, null when this one
+   * may too, else why not (undefined: the holder is named).
+   */
+  begin(
+    job: { id: string; sortieId: string; key: string; hash: string },
+    now = new Date(),
+    beside?: () => string | null | undefined,
+  ): EvaReceipt {
     return transaction(this.db, () => {
       // F-226: read in the same write transaction as the insert, so a job either began before the drain (and the
       // updater waits for it) or is refused.
@@ -253,8 +266,9 @@ export class EvaJobs {
       if (drain) throw new EvaDrainingError(drain);
       const seen = this.receipt(job.id);
       if (seen) throw new EvaReplayError(seen);
-      const holder = lockHolder(this.db, job.key);
-      if (holder) throw new EvaLockedError(holder);
+      const holder = lockHolders(this.db, job.key)[0];
+      const why = holder && beside?.();
+      if (holder && why !== null) throw new EvaLockedError(holder, why);
       this.db
         .prepare("INSERT INTO eva_jobs VALUES(?,?,?,?,'running',?,NULL,NULL,?,?)")
         .run(

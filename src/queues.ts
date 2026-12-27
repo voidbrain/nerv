@@ -1,19 +1,13 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
+import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
-
-/** A job running in a repository; docs-only jobs may share a repository with each other. */
-export interface RunningJob {
-  queue: number;
-  step: string;
-  docsOnly: boolean;
-}
 
 /**
  * Why a batch step does not start now: it waits on an open step in another queue, on a parked one, or (B-449-T01) on
@@ -75,13 +69,15 @@ export function prWaitText(
  */
 export interface QueueSkip {
   step: string;
-  kind: 'pr' | 'claim' | 'not-ready' | 'card';
+  kind: 'pr' | 'claim' | 'not-ready' | 'card' | 'job';
   /** The open PR's number (kind 'pr'). */
   pr?: number;
   /** The claim's owner (kind 'claim'), when known. */
   by?: string;
   /** B-516-T03: the finished job's Open PR card (kind 'card'). */
   card?: { approval: string; job: string; opening?: boolean };
+  /** F-239-T02: the jobs that run in its repository (kind 'job'). */
+  wait?: JobWait;
 }
 
 export interface NextInQueue {
@@ -382,7 +378,7 @@ export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentH
 /**
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
  * not parked, has every prerequisite
- * done, and whose repository runs no other job (two docs-only steps may share one). A step whose prerequisite is open
+ * done, and that no job running in its repository holds back (`held`, F-239-T02). A step whose prerequisite is open
  * in another queue's batch, or parked, or (B-449-T01) awaiting verification in no batch, is listed in `waiting` and the
  * queue moves on.
  */
@@ -391,7 +387,7 @@ export function nextInQueue(
   nodes: readonly WorkGraphNode[],
   {
     batches,
-    running,
+    held = () => null,
     parked = new Set(),
     openPrs,
     prLimit = OPEN_PR_LIMIT,
@@ -400,7 +396,8 @@ export function nextInQueue(
     cards = new Map(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
-    running: ReadonlyMap<string, RunningJob>;
+    /** F-239-T02: why a step does not start beside the jobs that run in its repository (src/job-rules.ts). */
+    held?: (n: WorkGraphNode) => JobWait | null;
     parked?: ReadonlySet<string>;
     /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
     openPrs?: ReadonlyMap<string, OpenPrCount>;
@@ -434,8 +431,11 @@ export function nextInQueue(
       if (other !== undefined && other !== queue) waiting.push({ step: id, on: blocker, queue: other });
       continue;
     }
-    const busy = running.get(n.repo);
-    if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    const wait = held(n);
+    if (wait) {
+      skipped.push({ step: id, kind: 'job', wait });
+      continue;
+    }
     const card = cards.get(id);
     if (card) {
       skipped.push({ step: id, kind: 'card', card });
@@ -461,8 +461,8 @@ export function nextInQueue(
         continue;
       }
     }
-    const wait = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (wait) return { step: null, waiting, done: false, prWait: wait, skipped };
+    const prs = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
+    if (prs) return { step: null, waiting, done: false, prWait: prs, skipped };
     return { step: id, waiting, done: false, skipped };
   }
   return { step: null, waiting, done: open.length === 0, skipped };
@@ -506,7 +506,8 @@ export function generatedQueueNote(g: GeneratedQueue, t: GeneratedQueueWords): s
 /**
  * F-164-T63: a new queue filled from the order as a draft: in the committed order, the next ready agent steps not
  * queued or parked, until it holds about the other queues' mean hours ahead (or `size` steps). The queue rules
- * (F-164-T12) hold: a step whose repository another queue holds an open step in is skipped, unless both are docs-only;
+ * (F-164-T12) hold: a step whose repository as many other queues hold an open step in as may run there at once
+ * (`jobsPerRepo`, F-239) is skipped, unless both are docs-only;
  * a step whose open prerequisite is in another queue, or parked, is skipped, not waited on. A locked step joins when its
  * open prerequisites are earlier in the new queue. Owner steps and steps waiting for verification stay out.
  */
@@ -516,7 +517,8 @@ export function generateQueue(
     queues,
     parked = [],
     size = BATCH_SIZE,
-  }: { queues: readonly (readonly string[])[]; parked?: readonly string[]; size?: number },
+    jobsPerRepo = DEFAULT_JOBS_PER_REPO,
+  }: { queues: readonly (readonly string[])[]; parked?: readonly string[]; size?: number; jobsPerRepo?: number },
 ): GeneratedQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const isOpen = (id: string) => byId.has(id) && byId.get(id)!.state !== 'done';
@@ -526,11 +528,19 @@ export function generateQueue(
   const parkedSet = new Set(parked);
   const ahead = queues.map((q) => q.filter(isOpen).reduce((sum, id) => sum + hoursOf(byId.get(id)!), 0));
   const target = ahead.length ? ahead.reduce((a, b) => a + b, 0) / ahead.length : null;
-  /** Each repository's first open step in another queue, which a step of that repository would run beside. */
+  /** Each full repository's first open step in another queue, which a step of that repository would wait for. */
   const held = new Map<string, WorkGraphNode & { queue: number }>();
+  const inRepo = new Map<string, Map<number, WorkGraphNode>>();
   for (const [id, queue] of queueOf) {
     const n = byId.get(id);
-    if (n && n.state !== 'done' && !held.has(n.repo)) held.set(n.repo, { ...n, queue });
+    if (!n || n.state === 'done') continue;
+    const firsts = inRepo.get(n.repo) ?? new Map<number, WorkGraphNode>();
+    if (!firsts.has(queue)) firsts.set(queue, n);
+    inRepo.set(n.repo, firsts);
+  }
+  for (const [repo, firsts] of inRepo) {
+    const [queue, n] = [...firsts][0]!;
+    if (firsts.size >= jobsPerRepo) held.set(repo, { ...n, queue });
   }
   const steps: string[] = [];
   const notes: GeneratedNote[] = [];

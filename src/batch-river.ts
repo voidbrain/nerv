@@ -675,7 +675,7 @@ export function riverPlan(
     while (runs.length < n) {
       const after = nodes.map((x) => (ran.has(x.id) ? { ...x, state: 'done' as const } : x));
       const batches = new Map([[queue, fresh.filter((id) => !ran.has(id))]]);
-      const { step } = nextInQueue(queue, after, { batches, running: new Map(), verify: checks });
+      const { step } = nextInQueue(queue, after, { batches, verify: checks });
       if (!step) break;
       runs.push(step);
       ran.add(step);
@@ -752,10 +752,7 @@ export function riverPlan(
       const unskipped = new Map(
         [...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s) && !doneInStore.has(s))]),
       );
-      const next =
-        round === 1 && queue <= queues
-          ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step
-          : null;
+      const next = round === 1 && queue <= queues ? nextInQueue(queue, nodes, { batches: unskipped }).step : null;
       const own = batch.map((s) => byId.get(s)!);
       const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);

@@ -1644,6 +1644,41 @@ export function branchHead(worktreePath: string, branch: string): string {
   }).trim();
 }
 
+/** F-239-T02: by shared Git config, what it was when the first of the jobs that run now began, and those jobs. */
+const configWatches = new Map<string, { saved: Buffer; jobs: Set<{ changed: boolean }> }>();
+
+const turns = new Map<string, Promise<unknown>>();
+/** F-239-T02: what jobs of one repository do to its shared Git files, one after the other (`what`: which files). */
+function inTurn<T>(what: string, repoPath: string, fn: () => Promise<T>): Promise<T> {
+  const key = `${what}:${repoPath}`;
+  const mine = (turns.get(key) ?? Promise.resolve()).then(fn, fn);
+  const over = mine.then(
+    () => undefined,
+    () => undefined,
+  );
+  turns.set(key, over);
+  void over.then(() => turns.get(key) === over && turns.delete(key));
+  return mine;
+}
+
+/**
+ * F-239-T02: the files a job has changed so far, committed or not, against the commit its branch left the default branch
+ * at; none while its worktree is still being made. Read as NERV's other git about a job's worktree, and written nowhere.
+ */
+export async function jobChangedFiles(repo: AllowedCodingRepo, jobId: string): Promise<string[]> {
+  const repoPath = resolve(repo.localPath);
+  const worktreePath = join(dirname(repoPath), `${basename(repoPath)}.worktrees`, `job-${jobId}`);
+  if (!existsSync(worktreePath)) return [];
+  const start = await jobStartCommit(repoPath, `coding/${jobId}`, repo.defaultBranch);
+  if (!start) throw new Error(`the start commit of ${jobId} cannot be read`);
+  const read = await worktreeGit(worktreePath);
+  const lists = [
+    await read('--no-optional-locks', 'diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', start),
+    await read('ls-files', '--others', '--exclude-standard', '-z'),
+  ];
+  return [...new Set(lists.flatMap((l) => l.split('\0')).filter(Boolean))];
+}
+
 async function summarizeWorktreeDiff(worktreePath: string): Promise<string> {
   try {
     const run = await worktreeGit(worktreePath);
@@ -2039,10 +2074,16 @@ export async function runCodingJobInWorktree(
 
   if (!existsSync(worktreePath)) {
     // B-436-T02: the fetch and the checkout run off the nervous event loop.
-    const startRef = options.startRef ?? (await freshDefaultRef(repoPath, repo.defaultBranch));
-    await execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
-      env: gitCommandEnv(),
-    });
+    // F-239-T02: two fetches would fail on each other's ref locks, two new branches on the config's. A fetch that hangs
+    // holds the next start of its repository for two minutes at most.
+    const startRef =
+      options.startRef ??
+      (await inTurn('fetch', repoPath, () => freshDefaultRef(repoPath, repo.defaultBranch, 2 * 60_000)));
+    await inTurn('config', repoPath, () =>
+      execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
+        env: gitCommandEnv(),
+      }),
+    );
   }
   // B-523-T01: the job's rules and procedure table are read from its start commit, before the agent runs.
   const start = await jobStartCommit(repoPath, branch, repo.defaultBranch);
@@ -2069,7 +2110,6 @@ export async function runCodingJobInWorktree(
     ),
     'config',
   );
-  const savedConfig = readFileSync(sharedConfig);
   // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
   // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
   // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
@@ -2101,7 +2141,7 @@ export async function runCodingJobInWorktree(
   // B-432-T02: three branch keys steer a later plain `git push` or `git pull`, so the job's own write of them is its
   // change: pushRemote on any branch (`git push -u` never writes it), remote and merge on the job's own branch (another
   // process's `git push -u` writes them only for its own branch). Every other branch.* key stays ignored.
-  const isBranchKey = (e: ConfigEntry) => {
+  const isBranchKey = (e: ConfigEntry, own: string | null) => {
     if (!e.key.toLowerCase().startsWith('branch.')) return false;
     const rest = e.key.slice('branch.'.length);
     const dot = rest.lastIndexOf('.');
@@ -2109,34 +2149,58 @@ export async function runCodingJobInWorktree(
     const name = rest.slice(0, dot);
     const variable = rest.slice(dot + 1).toLowerCase();
     if (variable === 'pushremote') return false;
-    if ((variable === 'remote' || variable === 'merge') && name === branch) return false;
+    if ((variable === 'remote' || variable === 'merge') && name === own) return false;
     return true;
   };
-  const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
-  const savedEntries = await configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
-  const configChanged = async () => {
+  // `own`: the job's branch; null: whether anything but branch keys changed.
+  const putBack = async (saved: Buffer, own: string | null) => {
+    const savedEntries = await configEntries(saved);
+    const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e, own)));
     const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
     const now = isFile ? readFileSync(sharedConfig) : undefined;
-    if (now?.equals(savedConfig)) return false;
+    if (now?.equals(saved)) return false;
     const current = now && (await configEntries(now));
     if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
     // Put back the saved config, with the branch keys other processes added meanwhile.
-    const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
-    const added = (current ?? []).filter((e) => isBranchKey(e) && !had.has(JSON.stringify(e)));
+    const had = new Set(savedEntries?.filter((e) => isBranchKey(e, own)).map((e) => JSON.stringify(e)));
+    const added = (current ?? []).filter((e) => isBranchKey(e, own) && !had.has(JSON.stringify(e)));
     replaceAdminFile(
       dirname(sharedConfig),
       'config',
       added.length
-        ? await inScratch(savedConfig, async (file) => {
+        ? await inScratch(saved, async (file) => {
             for (const e of added)
               await execFileAsync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true']);
           })
-        : savedConfig,
+        : saved,
     );
     return true;
   };
-  const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
+  // F-239-T02: beside other jobs a change is not one job's for sure, so each job that ran meanwhile fails. A job that
+  // begins later first has it put back, so that it never saves, and at its end restores, what another one planted.
+  const watched = { changed: false };
+  const savedConfig = await inTurn('config', repoPath, async () => {
+    const watch = configWatches.get(sharedConfig);
+    if (watch && (await putBack(watch.saved, null))) for (const j of watch.jobs) j.changed = true;
+    const saved = readFileSync(sharedConfig);
+    if (watch) watch.jobs.add(watched);
+    else configWatches.set(sharedConfig, { saved, jobs: new Set([watched]) });
+    return saved;
+  });
+  const configChanged = () =>
+    inTurn('config', repoPath, async () => {
+      const watch = configWatches.get(sharedConfig)!;
+      const alone = watch.jobs.size === 1 && !watched.changed;
+      if (await putBack(watch.saved, null)) for (const j of watch.jobs) j.changed = true;
+      // Its own branch's keys are no other job's.
+      const mine = await putBack(savedConfig, branch);
+      if (watched.changed && !alone) configWords = CONFIG_CHANGED_BESIDE;
+      return watched.changed || mine;
+    });
+  const CONFIG_CHANGED_BESIDE =
+    "The repository's shared Git config was changed while this job ran beside another; NERV put it back and failed each job that ran meanwhile.";
+  let configWords = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
 
   // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
   let commitsRefused = false;
@@ -2170,7 +2234,7 @@ export async function runCodingJobInWorktree(
     try {
       out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
-      const first = (await configChanged()) ? withMessage(err, CONFIG_CHANGED) : err;
+      const first = (await configChanged()) ? withMessage(err, configWords) : err;
       const why = await adopted();
       throw why ? withMessage(first, `${first instanceof Error ? first.message : String(first)}${why}`) : first;
     } finally {
@@ -2191,7 +2255,7 @@ export async function runCodingJobInWorktree(
         worktreePath,
         branch,
         diffSummary: await summarizeWorktreeDiff(worktreePath),
-        testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
+        testResult: { passed: false, summary: `${configWords}${await adopted()}` },
         spend,
       };
     // On a line of its own: the agent's last line may be one NERV reads (`NERV-PACKAGE-REQUEST`).
@@ -2278,6 +2342,9 @@ export async function runCodingJobInWorktree(
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
     rmSync(configScratch, { recursive: true, force: true });
+    const watch = configWatches.get(sharedConfig);
+    watch?.jobs.delete(watched);
+    if (!watch?.jobs.size) configWatches.delete(sharedConfig);
   }
 }
 

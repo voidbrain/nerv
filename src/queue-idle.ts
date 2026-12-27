@@ -14,6 +14,10 @@ export type QueueCause =
   // F-260-T01: too many check jobs wait on GitHub.
   | 'github-busy'
   | 'repo-held'
+  // F-239-T02: a job of the same record or area, or one that changes the same file, runs in the repository.
+  | 'same-record'
+  | 'same-area'
+  | 'file-overlap'
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
@@ -104,7 +108,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
     'github-busy': 'starts again by itself once fewer checks wait',
-    'repo-held': "starts once the repository's job or lander ends",
+    'repo-held': 'starts once a job or the lander of the repository ends',
+    'same-record': "starts once the record's running job ends",
+    'same-area': "starts once the area's running job ends",
+    'file-overlap': 'starts once the job that changes the same file ends',
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
@@ -126,7 +133,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   it: {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
     'github-busy': 'riparte da sola quando i controlli in attesa calano',
-    'repo-held': 'avvia quando il job o il lander del repository finisce',
+    'repo-held': 'avvia quando un job o il lander del repository finisce',
+    'same-record': 'avvia quando il job in corso dello stesso record finisce',
+    'same-area': 'avvia quando il job in corso della stessa area finisce',
+    'file-overlap': 'avvia quando il job che cambia lo stesso file finisce',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',

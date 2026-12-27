@@ -105,6 +105,10 @@ export interface Config {
   quickCommands?: QuickCommand[];
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
+  /** F-239-T02: how many coding jobs may run in one repository at once (1 to 8, default 3; 1: one after the other). */
+  codingJobsPerRepo?: number;
+  /** F-239-T02: files that two jobs may both change, since they are only added to (default: src/job-rules.ts). */
+  codingAddOnlyFiles?: string[];
   /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
   /**
@@ -145,6 +149,8 @@ const SETTINGS: Record<keyof Config, true> = {
   kaji: true,
   codingRepos: true,
   codingPackages: true,
+  codingJobsPerRepo: true,
+  codingAddOnlyFiles: true,
   codingContextWindows: true,
   apiCredit: true,
   pilots: true,
@@ -280,6 +286,18 @@ export function readConfig(home: string): Config {
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000)
       throw new Error('The open PR limit is a whole number from 1 to 1000.');
     config.queueOpenPrLimit = limit;
+  }
+  if ('codingJobsPerRepo' in raw) {
+    const jobs = (raw as Record<string, unknown>).codingJobsPerRepo;
+    if (typeof jobs !== 'number' || !Number.isInteger(jobs) || jobs < 1 || jobs > 8)
+      throw new Error('The coding jobs at once in one repository are a whole number from 1 to 8.');
+    config.codingJobsPerRepo = jobs;
+  }
+  if ('codingAddOnlyFiles' in raw) {
+    const files = (raw as Record<string, unknown>).codingAddOnlyFiles;
+    if (!Array.isArray(files) || files.length > 100 || files.some((x) => typeof x !== 'string' || !x || x.length > 200))
+      throw new Error('codingAddOnlyFiles is a list of at most 100 file paths.');
+    config.codingAddOnlyFiles = files as string[];
   }
   if ('queueWaitingChecksLimit' in raw) {
     const limit = (raw as Record<string, unknown>).queueWaitingChecksLimit;

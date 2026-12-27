@@ -20,6 +20,9 @@ import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
+import type { GhRun } from './released-prerequisites.ts';
+import { JobNeighbours } from './job-neighbours.ts';
+import { ADD_ONLY_FILES, jobWaitText } from './job-rules.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import {
@@ -51,9 +54,9 @@ import { stepFile } from './step-file.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
- * this after the owner's approval card. Starting writes an EVA receipt that locks the repository (one job per
- * repository at a time, a job id never runs twice), then the agent runs in the background in a fresh worktree; the
- * outcome closes the receipt and lands in the owner's inbox. Pushing stays `coding.push_pr`.
+ * this after the owner's approval card. Starting writes an EVA receipt that holds a place in the repository (F-239: as
+ * many at once as `jobsPerRepo`, never two of one record, area or file; a job id never runs twice), then the agent runs
+ * in the background in a fresh worktree; the outcome closes the receipt and lands in the owner's inbox. Pushing stays `coding.push_pr`.
  */
 export interface CodingJobStart {
   repoId: string;
@@ -89,6 +92,8 @@ type JobLaunch = CodingJobStart & {
   spentUsd?: number;
   /** B-614: the job's runs that this one goes on from without anyone asking: a Stop of one of them ends this one too. */
   goesOnFrom?: readonly string[];
+  /** F-239-T02: it starts in the moment its last run ended, in the place that one held. */
+  goesOnInPlace?: boolean;
 };
 
 /** B-614: the job cannot go on: its folder is gone, its work was changed meanwhile, its spending limit is used up. */
@@ -155,6 +160,11 @@ export interface CodingJobDeps {
     /** B-614: `resume`: the session it goes on with; `spentUsd`: what the job has used of its limit before. */
     context?: { queue?: number; step?: string; laneId?: string; resume?: string; spentUsd?: number },
   ) => CodingJobAgentRunner;
+  /** F-239-T02: how many jobs may run in one repository at once (absent: 1), and the files two may both change. */
+  jobsPerRepo?: () => number;
+  addOnlyFiles?: () => readonly string[];
+  /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
+  neighbourGh?: GhRun;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
@@ -310,8 +320,21 @@ export class CodingJobs {
       tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
     }
   >();
+  /** F-239-T02: whether a job may start beside the ones that run in its repository. */
+  readonly neighbours: JobNeighbours;
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
+    this.neighbours = new JobNeighbours({
+      db: deps.db,
+      repo: (id) => deps.allowlist().find((r) => r.id === id),
+      limit: () => deps.jobsPerRepo?.() ?? 1,
+      addOnlyFiles: () => deps.addOnlyFiles?.() ?? ADD_ONLY_FILES,
+      areas: (repo, step) => {
+        const { areas } = (stepFile(repo.localPath, step) ?? {}) as { areas?: unknown };
+        return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
+      },
+      ...(deps.neighbourGh ? { gh: deps.neighbourGh } : {}),
+    });
     this.jobs = new EvaJobs(deps.db);
     this.plans = new CodingJobSteps(deps.db);
     this.history = new CodingJobHistory(deps.db);
@@ -670,12 +693,23 @@ export class CodingJobs {
     // The queue's row, whose ID names the job's branch, stays the same when the job goes on (B-614).
     const queueRow = resumes ? jobId : runId;
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId)!;
-    this.jobs.begin({
-      id: `coding-${runId}`,
-      sortieId,
-      key: `coding:${repo.id}`,
-      hash: input.agent + ':' + (input.model ?? ''),
-    });
+    this.jobs.begin(
+      {
+        id: `coding-${runId}`,
+        sortieId,
+        key: `coding:${repo.id}`,
+        hash: input.agent + ':' + (input.model ?? ''),
+      },
+      new Date(),
+      () => {
+        // A restart in the place its run just gave up was compared with every job that began meanwhile.
+        if (input.goesOnInPlace) return null;
+        const wait = this.neighbours.wait(repo.id, { job: jobId, step: input.stepId ?? null }, false);
+        if (!wait) return null;
+        // With one job at a time the receipt's own words name the job that holds the repository.
+        return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
+      },
+    );
     const leased = input.agent === 'opencode' && input.model;
     if (leased)
       this.deps.db
@@ -921,7 +955,7 @@ export class CodingJobs {
             }
             let restartId: string;
             try {
-              restartId = this.restartAfterInstall(input, res, pkg, installed.commit, sortieId);
+              restartId = this.restartAfterInstall(input, res, pkg, installed.commit, sortieId, true);
             } catch (e) {
               const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`;
               this.deps.notify(line, undefined, notice('failed', line));
@@ -1078,6 +1112,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     commit: string,
     sortieId: string,
+    goesOnInPlace = false,
   ): string {
     const basePrompt = input.basePrompt ?? input.prompt;
     const restartId = `${input.jobId}-p${randomUUID().slice(0, 4)}`;
@@ -1092,6 +1127,7 @@ export class CodingJobs {
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +
           'this branch changes package.json and package-lock.json. Run npm ci --offline --ignore-scripts, then continue the step.',
         runId: restartId,
+        goesOnInPlace,
         // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
         ...(input.startRef ? { startRef: commit } : {}),
       },

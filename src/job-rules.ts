@@ -1,0 +1,93 @@
+/**
+ * F-239-T02 (docs/decisions/lane-approval.md, "Per-repository job limit"): when a coding job may start beside the ones
+ * that run in its repository: fewer than the limit run, none is on the same record or area, and none changes a file the
+ * new one is expected to change. Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
+ */
+import type { DateLanguage } from './dates.ts';
+
+/** Owner 2026-12-18: this many coding jobs at once in one repository (config `codingJobsPerRepo`). */
+export const DEFAULT_JOBS_PER_REPO = 3;
+/**
+ * Files that are only added to, which usually merge on their own (config `codingAddOnlyFiles`; `/**` at the end: the
+ * folder). A step's own files in docs/work/ are kept apart by its record already.
+ */
+export const ADD_ONLY_FILES: readonly string[] = ['web/src/i18n.ts', 'docs/BACKLOG.md', 'docs/work/**'];
+/** Why a job does not start beside the ones that run in its repository. `on`: the running step, or its job. */
+export type JobWait =
+  | { cause: 'repo-held'; repo: string; running: number; limit: number }
+  /** The files could not be compared (yet): as strict as one job per repository. */
+  | { cause: 'repo-held'; repo: string; unread: true }
+  | { cause: 'same-record'; repo: string; on: string }
+  | { cause: 'same-area'; repo: string; on: string; area: string }
+  | { cause: 'file-overlap'; repo: string; on: string; file: string };
+
+export interface JobFacts {
+  /** The job's name, that of its worktree: its later runs have the same. */
+  job: string;
+  /** STEP-ID; null for a job of no step. */
+  step: string | null;
+  areas: readonly string[];
+  /** The files it changes or is expected to change; absent: not read. */
+  files?: readonly string[];
+}
+
+/** A step's record. */
+export const recordOf = (step: string) => step.replace(/-T\d+$/, '');
+
+const addOnly = (file: string, list: readonly string[]) =>
+  list.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
+
+/** Why `me` does not start beside `running`, or null. With `me.files` every running job's files must be known too. */
+export function jobWait(
+  repo: string,
+  me: JobFacts,
+  running: readonly JobFacts[],
+  { limit, addOnlyFiles }: { limit: number; addOnlyFiles: readonly string[] },
+): JobWait | null {
+  if (running.length >= limit) return { cause: 'repo-held', repo, running: running.length, limit };
+  const name = (r: JobFacts) => (r.step ? `${repo}:${r.step}` : r.job);
+  // Two runs of one job would share its worktree.
+  const same = running.find((r) => r.job === me.job || (r.step && me.step && recordOf(r.step) === recordOf(me.step)));
+  if (same) return { cause: 'same-record', repo, on: name(same) };
+  for (const r of running) {
+    const area = me.areas.find((a) => r.areas.includes(a));
+    if (area) return { cause: 'same-area', repo, on: name(r), area };
+  }
+  if (!me.files) return null;
+  for (const r of running) {
+    if (!r.files) return { cause: 'repo-held', repo, unread: true };
+    const theirs = new Set(r.files);
+    const file = me.files.find((f) => theirs.has(f) && !addOnly(f, addOnlyFiles));
+    if (file) return { cause: 'file-overlap', repo, on: name(r), file };
+  }
+  return null;
+}
+
+const TEXT = {
+  en: {
+    busy: (repo: string) => `repository ${repo} busy`,
+    full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
+    unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
+    record: (on: string) => `waits for ${on}, a step of the same record`,
+    area: (on: string, area: string) => `waits for ${on}, a step of the same area (${area})`,
+    file: (on: string, file: string) => `waits for ${on}, which changes ${file} too`,
+  },
+  it: {
+    busy: (repo: string) => `repository ${repo} occupato`,
+    full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
+    unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
+    record: (on: string) => `aspetta ${on}, un passo dello stesso record`,
+    area: (on: string, area: string) => `aspetta ${on}, un passo della stessa area (${area})`,
+    file: (on: string, file: string) => `aspetta ${on}, che cambia anche ${file}`,
+  },
+};
+
+/** The wait in the owner's words; with a limit of 1 as before it. */
+export function jobWaitText(w: JobWait, language: DateLanguage): string {
+  const t = TEXT[language];
+  if (w.cause === 'same-record') return t.record(w.on);
+  if (w.cause === 'same-area') return t.area(w.on, w.area);
+  if (w.cause === 'file-overlap') return t.file(w.on, w.file);
+  if ('unread' in w) return t.unread(w.repo);
+  return w.limit === 1 ? t.busy(w.repo) : t.full(w.repo, w.running, w.limit);
+}

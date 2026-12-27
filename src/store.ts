@@ -121,7 +121,10 @@ import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
 import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
 import { codingContextWindow } from './coding-route-window.ts';
-import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
+import { repoJobs } from './job-neighbours.ts';
+import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
+import { laneCardArgs, laneNotice, Lanes, stepSnapshot, type Lane, type LaneStart } from './lanes.ts';
+import type { GhRun } from './released-prerequisites.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
@@ -377,6 +380,8 @@ export class Store {
     model?: string,
     options?: { resume?: string; maxBudgetUsd?: number },
   ) => CodingJobAgentRunner;
+  /** F-239-T02: tests put their own GitHub here, asked which files a step's earlier PRs changed. */
+  codingGh?: GhRun;
   /** B-614: why no job goes on by itself just now, as for a queue; undefined when one may. Tests put their own here. */
   holdResume = (): string | undefined =>
     this.home && freeGB(this.home) < DISK_MIN_FREE_GB
@@ -394,6 +399,9 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
+      jobsPerRepo: () => this.jobsPerRepo(),
+      addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
+      ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
       // F-166-T27: the reader's own store path; the harness tool does the writing.
       ...(recordsWorkUsage() ? { usageStore: () => workUsageStore() } : {}),
       runnerFor: (agent, model, { queue, step, laneId, resume, spentUsd = 0 } = {}) => {
@@ -616,18 +624,53 @@ export class Store {
     );
     return { lane, card: laneCardArgs(lane) };
   }
-  /** F-223-T06: the starts the lane starter proposes now; a repository another job holds waits. */
+  /** F-223-T06: the starts the lane starter proposes now; a step the jobs of its repository hold back waits. */
   laneStarts() {
-    const held = this.db.prepare("SELECT lock_key FROM eva_jobs WHERE state IN ('running','uncertain')");
-    const busy = new Set((held.all() as { lock_key: string }[]).map((r) => r.lock_key));
-    const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
-    const starts = this.lanes.next(
-      new Date(),
-      (repo) => busy.has(`coding:${repo}`),
-      (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
+    const starts = this.laneNext((repo, step) =>
+      this.codingJobs
+        ? !!this.codingJobs.neighbours.wait(repo, { job: '', step }, true)
+        : repoJobs(this.db, repo).length > 0,
     );
     this.deliverLaneNotices();
     return starts;
+  }
+  private laneNext(busy: (repo: string, step: string) => boolean): LaneStart[] {
+    const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
+    return this.lanes.next(
+      new Date(),
+      busy,
+      (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
+      this.jobsPerRepo(),
+      (lane, starting) => this.laneRoom(lane, starting),
+    );
+  }
+  /** F-239-T02: whether a lane's cap and the day's have room for a whole job beside those that run (API credit only). */
+  private laneRoom(lane: Lane, starting: number): boolean {
+    if (lane.maxJobs !== null) return true;
+    const config = this.home ? readConfig(this.home) : undefined;
+    const caps = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
+    const spend = new ApiCreditSpend(this.db);
+    const held = this.db
+      .prepare('SELECT COUNT(*) AS n FROM api_credit_spend WHERE lane_id=? AND settled=0 AND holder IS NOT NULL')
+      .get(lane.id) as { n: number };
+    // A job that has just started has not reserved its money yet.
+    const started = lane.refs.filter((r) => r.state === 'started').length;
+    const coming = (Math.max(0, started - held.n) + starting) * caps.jobUsd;
+    const today = localDay(new Date().toISOString(), config?.timeZone ?? 'UTC');
+    return Math.min(lane.capUsd - spend.laneUsed(lane.id), caps.dayUsd - spend.spentOn(today)) - coming >= caps.jobUsd;
+  }
+  /** F-239-T02: how many coding jobs may run in one repository at once, read from config.json each time. */
+  jobsPerRepo(): number {
+    return (this.home ? readConfig(this.home).codingJobsPerRepo : undefined) ?? DEFAULT_JOBS_PER_REPO;
+  }
+  /** F-239-T02: reads what a start of `step` (repo:STEP-ID) is compared with, before `queueStartStep`. */
+  async prepareJobStart(step: string): Promise<void> {
+    const at = step.indexOf(':');
+    await this.codingJobs?.neighbours.prepare(step.slice(0, at), step.slice(at + 1));
+  }
+  /** F-239-T02: the same for the lanes' next steps, before `laneStarts`. */
+  async prepareLaneStarts(): Promise<void> {
+    await Promise.all(this.laneNext(() => false).map((s) => this.prepareJobStart(`${s.repoId}:${s.stepId}`)));
   }
   laneList() {
     const spend = new ApiCreditSpend(this.db);
@@ -1192,6 +1235,7 @@ export class Store {
       return this.lanes.cover({
         ...input,
         laneUsedUsd: spend.laneUsed(input.laneId),
+        perRepo: this.jobsPerRepo(),
         dayLeftUsd: caps.dayUsd - spend.spentOn(today),
         jobUsd: caps.jobUsd,
       });
@@ -2398,6 +2442,7 @@ export class Store {
         queues: this.queues(),
         count: this.queueCount(),
         start: (input, sortieId) => jobs.start(input, sortieId),
+        wait: (repo, step) => jobs.neighbours.wait(repo, { job: '', step }, true),
         limited: {
           told: (jobId) => this.sessionLimits.told(jobId),
           resume: (jobId, prompt) => jobs.resumeLimited(jobId, Date.now(), prompt),

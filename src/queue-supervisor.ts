@@ -63,7 +63,9 @@ import {
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
-import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+import { receiptJob, repoJobs } from './job-neighbours.ts';
+import { jobWait, jobWaitText, type JobWait } from './job-rules.ts';
+import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import {
   TakenUnread,
@@ -125,6 +127,8 @@ export interface QueueSupervisorDeps {
   /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
   taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
+  /** F-239-T02: how many coding jobs may run in one repository at once (absent: 1). */
+  jobsPerRepo?(): number;
   /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
   waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
@@ -246,7 +250,6 @@ const WORDS = {
     above: 'above the queue count: resumes when it rises',
     done: (batch: number) => `batch ${batch} done: next batch's card`,
     index: 'the live index cannot be read',
-    busy: (repo: string) => `repository ${repo} busy`,
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
@@ -388,7 +391,6 @@ const WORDS = {
     above: 'oltre il numero di code: riprende quando sale',
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
     index: "l'indice live non si legge",
-    busy: (repo: string) => `repository ${repo} occupato`,
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
@@ -878,16 +880,14 @@ export class QueueSupervisor {
     const local = (): { why: string; cause: QueueCause; approval?: string } | null => {
       if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
       const cards = this.jobCards(now);
-      const locks = this.locks();
       for (const { step } of watched) {
         const card = cards.get(step);
         if (card?.opening) return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
         if (card) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
         // A job whose step its name does not tell may be on this one.
         const repo = step.slice(0, step.indexOf(':'));
-        const lock = locks.get(repo);
-        const on = lock && branchStep(`coding/${lock.step.replace(/^coding-/, '')}`);
-        if (lock && (!on || `${repo}:${on}` === step)) return { why: w.busy(repo), cause: 'repo-held' };
+        const on = repoJobs(this.deps.db, repo).find((j) => !j.step || `${repo}:${j.step}` === step);
+        if (on) return { why: this.busyText(repo), cause: 'repo-held' };
       }
       return null;
     };
@@ -2085,14 +2085,14 @@ export class QueueSupervisor {
       else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
       else candidates.push(s.step);
     }
-    let running = this.locks();
+    let running = this.runningBeside(nodes);
     const batches = new Map(this.store.batches());
     batches.set(queue, candidates);
-    // gh runs only for free repositories: nextInQueue skips a held one before it reads its count.
+    // gh runs only for repositories with a free place: nextInQueue skips a held step before it reads its count.
     const openPrs = this.deps.openPrs
       ? new Map(
           [...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))]
-            .filter((r) => !running.has(r))
+            .filter((r) => (running.get(r)?.length ?? 0) < this.jobsPerRepo())
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
@@ -2100,7 +2100,7 @@ export class QueueSupervisor {
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
-        running,
+        held: (n) => this.heldBeside(n, running.get(n.repo) ?? [], ctx.now),
         // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
         verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
         ...(openPrs ? { openPrs } : {}),
@@ -2151,7 +2151,7 @@ export class QueueSupervisor {
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
         // A job may have ended meanwhile: its lock is gone and its Open PR card holds the step (locks first, then cards).
-        running = this.locks();
+        running = this.runningBeside(nodes);
         cards = this.jobCards(ctx.now);
         next = pick(live);
       }
@@ -2185,9 +2185,19 @@ export class QueueSupervisor {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
         st.wait = null;
       } else if (reply.state === 'held') {
-        // B-516-T05: another queue took the repository in the same moment.
-        st.wait = this.words.busy(entry.repo);
-        st.causes = ['repo-held'];
+        // B-516-T05: another queue took the place in the same moment, or (F-239-T02) the files say no: the queue takes
+        // its next step, if one can start.
+        const { wait } = reply;
+        if (wait) {
+          this.heldFiles.set('unread' in wait ? entry.repo : next.step, {
+            wait,
+            jobs: jobsOf(running.get(entry.repo) ?? []),
+            pass: ctx.now,
+          });
+          if (wait.cause === 'file-overlap' || 'unread' in wait) return this.advance(queue, b, g, ctx);
+        }
+        st.wait = wait ? jobWaitText(wait, this.deps.language()) : this.busyText(entry.repo);
+        st.causes = [wait?.cause ?? 'repo-held'];
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
@@ -2232,11 +2242,6 @@ export class QueueSupervisor {
       causes.add('pr-limit');
       this.landOverLimit(queue, next.prWait, ctx.now);
     }
-    const busy = new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))).filter((r) => running.has(r)));
-    for (const r of busy) {
-      waits.push(w.busy(r));
-      causes.add('repo-held');
-    }
     // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
     // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -2249,7 +2254,11 @@ export class QueueSupervisor {
       return true;
     };
     for (const s of next.skipped) {
-      if (s.kind === 'pr') {
+      if (s.kind === 'job') {
+        const text = jobWaitText(s.wait!, this.deps.language());
+        if (!waits.includes(text)) waits.push(text);
+        causes.add(s.wait!.cause);
+      } else if (s.kind === 'pr') {
         waits.push(w.inPrWait(s.step, s.pr!));
         causes.add('in-pr');
       } else if (s.kind === 'claim') {
@@ -2338,13 +2347,57 @@ export class QueueSupervisor {
     return this.keepsApprovals() ? waitingJobCards(this.deps.db, now) : new Map();
   }
 
-  /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */
-  private locks(): Map<string, RunningJob> {
-    const rows = this.deps.db
-      .prepare(
-        "SELECT id, lock_key AS key FROM eva_jobs WHERE state IN ('running', 'uncertain') AND lock_key LIKE 'coding:%'",
-      )
-      .all() as { id: string; key: string }[];
-    return new Map(rows.map((r) => [r.key.slice('coding:'.length), { queue: 0, step: r.id, docsOnly: false }]));
+  private busyText(repo: string): string {
+    return jobWaitText({ cause: 'repo-held', repo, running: 1, limit: 1 }, this.deps.language());
+  }
+
+  private jobsPerRepo(): number {
+    return this.deps.jobsPerRepo?.() ?? 1;
+  }
+
+  /** The coding jobs that hold a place in each repository (running or uncertain, the owner's own included). */
+  private runningBeside(nodes: readonly WorkGraphNode[]): Map<string, RunningBeside[]> {
+    const areas = new Map(nodes.map((n) => [n.id, n.areas ?? []]));
+    return new Map(
+      this.deps
+        .repos()
+        .map((repo) => [
+          repo,
+          repoJobs(this.deps.db, repo).map((j) => ({ ...j, areas: areas.get(`${repo}:${j.step}`) ?? [] })),
+        ]),
+    );
+  }
+
+  /**
+   * F-239-T02: what a start was told of the files, by step, or by repository when they were not read: asked again in the
+   * next pass, a shared file only once the jobs there changed or after HELD_FILES_MS.
+   */
+  private readonly heldFiles = new Map<string, { wait: JobWait; jobs: string; pass: Date }>();
+
+  /** Why a step does not start beside the jobs of its repository, as far as this process knows it. */
+  private heldBeside(n: WorkGraphNode, running: readonly RunningBeside[], now: Date): JobWait | null {
+    const wait = jobWait(n.repo, { job: '', step: n.stepId, areas: n.areas ?? [] }, running, {
+      limit: this.jobsPerRepo(),
+      addOnlyFiles: [],
+    });
+    if (wait || !running.length) return wait;
+    for (const key of [n.id, n.repo]) {
+      const told = this.heldFiles.get(key);
+      if (!told) continue;
+      const age = now.getTime() - told.pass.getTime();
+      const keeps = told.pass === now || (told.wait.cause === 'file-overlap' && age >= 0 && age < HELD_FILES_MS);
+      if (keeps && told.jobs === jobsOf(running)) return told.wait;
+      this.heldFiles.delete(key);
+    }
+    return null;
   }
 }
+
+/** F-239-T02: a coding job beside which a step would start. */
+interface RunningBeside extends ReturnType<typeof receiptJob> {
+  id: string;
+  areas: readonly string[];
+}
+const jobsOf = (running: readonly RunningBeside[]) => running.map((r) => r.id).join();
+/** How long a file that a step shares with a running job holds it without asking again. */
+const HELD_FILES_MS = 5 * 60_000;
