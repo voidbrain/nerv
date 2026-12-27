@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The folder tree of a saved host over SFTP, read-only",
   "goal": "The folder tree of a saved host over SFTP, read-only",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\"; docs/decisions/coding-remote-hosts.md section 4: the system sftp in batch mode, no new package; folders, sizes and dates, and a file up to 2 MB in the viewer of F-174-T13, after a binary check; it starts in the remote home and never follows a link out of the opened folder without saying so; no copy or cache on disk",
     "A failing test first, with a stand-in sftp program; a remote file dropped on a terminal pastes its quoted remote path",
@@ -12,7 +12,8 @@
     "2026-12-27, for the owner to know: sftp cannot hand a file over without writing it to a file, so its bytes pass through a temporary file without a name that is gone when the look ends. No copy stays, but \"never on the disk\" is not literally so. Without it NERV would have to speak SFTP itself over ssh, in place of the sftp program that was approved. The step was `planned`, so the claims registry refused it for that reason alone.",
     "Owner 2026-12-27 in chat: \"accept the temporary file.\" A viewed file may pass through a temporary file without a name that is gone when the look ends; no copy stays.",
     "2026-12-27, after a security review, its failing test first (test/remote-files.test.ts): no file is read in a folder whose listing holds a line that is not a whole row, or a name twice; the page says so in English and Italian",
-    "2026-12-27, joined with main in the fourth group: the row made draggable by hand is taken out of the page, as test/bricks-first.test.ts refuses it and a new interim needs the owner's decision; F-174-T85 brings the drag. The base still answers the quoted path (`readRemotePath`, tested)"
+    "2026-12-27, joined with main in the fourth group: the row made draggable by hand is taken out of the page, as test/bricks-first.test.ts refuses it and a new interim needs the owner's decision; F-174-T85 brings the drag. The base still answers the quoted path (`readRemotePath`, tested)",
+    "2026-12-27, closed by a reader who did not build it, on main 360151ab8 (CI green, run 52107330673): test/remote-files.test.ts passes: folders, sizes and days, a file as text with its secrets hidden, none that is binary or too large, no link followed, no file read from a listing that is not plain, the quoted path. The page in both languages with axe, 1440 and 390 px, is in test/remote-files.browser.mjs, green in that CI run. The drag onto a terminal is F-174-T85 (planned), a real host F-174-T27; the owner accepted the temporary file."
   ],
   "dependsOn": [
     "F-174-T13",
@@ -34,7 +35,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -43,6 +44,10 @@
     {
       "pr": 2864,
       "note": "recorded"
+    },
+    {
+      "pr": 2888,
+      "note": "closed"
     }
   ],
   "areas": [
