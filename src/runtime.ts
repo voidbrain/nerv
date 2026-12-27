@@ -226,8 +226,7 @@ import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
-import type { OpenPrCount } from './queues.ts';
-import type { PrWait } from './queues.ts';
+import type { OpenPrCount, PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
@@ -239,8 +238,8 @@ import { ChangeExplanations, explainChange } from './change-explain.ts';
 import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
-import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
-import { featureHeard } from './kaji-link.ts';
+import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
+import type { BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -585,6 +584,8 @@ export class Runtime implements StoreApi {
         error?: string;
       };
     } finally {
+      if (decision === 'approve' && match?.card.tool === 'queue.change')
+        void this.queuesSaved(true).catch(() => console.error('Queue supervisor tick failed.'));
       // Resume the sorties waiting on this card even when the call timed out or failed.
       this.approvalsController.sweepIfResuming();
     }
@@ -2406,10 +2407,8 @@ export class Runtime implements StoreApi {
       .tick()
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
-  /**
-   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
-   * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
-   */
+  /** F-185-T04: the owner saved the queues: the supervisor ticks at once; a new count, or a save while one is Stuck
+   * (F-221-T01), lets a refused card be asked again. */
   async queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
   }

@@ -56,6 +56,8 @@ import {
   type RunOutcome,
   type Store,
 } from './store.ts';
+import { mayApproveQueue, mayAskQueue, QUEUE_CHANGE } from './queue-approval.ts';
+import { asAsked } from './queue-ask.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
 import { plantedInstruction } from './attack-alerts.ts';
@@ -130,13 +132,6 @@ const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
  */
 const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
 
-/**
- * F-268-T03: the queue's setting is approved only by the owner's own Save, from a page or phone session, which
- * `Store.saveQueueSetting` writes; the queue cards from before it approve nothing any more.
- */
-const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.go_on', 'queue.allow', 'queue.allow_night']);
-const ownerSave = (source: string): boolean => source === 'owner-setting:page' || source === 'owner-setting:phone';
-
 /** B-552: what the owner reads when an action ran and its result was lost. It counts as failed and nothing repeats it. */
 const effectUnknown = (tool: string, language: 'it' | 'en'): string =>
   language === 'it'
@@ -181,6 +176,7 @@ export interface RetriedSortie extends Pick<ActResult, 'sortieId' | 'outcome' | 
 function asProposed(tool: string, args: Record<string, unknown>): Record<string, unknown> {
   if (tool === 'browser.click') return { control: args.control };
   if (tool === 'desktop.replay') return { id: args.id };
+  if (tool === QUEUE_CHANGE) return asAsked(args);
   if (tool === 'coding.start_job' && typeof args.prompt === 'string')
     return { ...args, prompt: args.prompt.split(STEP_NOTE)[0] };
   return args;
@@ -556,10 +552,10 @@ export class StoreSorties {
       )
       .get(id) as { id: string; tool: string; args: string; decision: string | null; expires: string };
     const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
-    if (OWNER_SETTING_ONLY.has(names) && decision !== 'reject' && !ownerSave(source))
+    if (decision !== 'reject' && !mayApproveQueue(names, source))
       throw this.refused(
-        'A queue is approved only by its Save on the page or the phone; here it can only be rejected.',
-        'Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare.',
+        'A queue is approved only on the page or the phone; here it can only be rejected.',
+        'Una coda si approva solo sulla pagina o sul telefono; qui si può solo rifiutare.',
       );
     if (
       decision === 'approve' &&
@@ -690,7 +686,7 @@ export class StoreSorties {
       (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
     )
       throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
-    if (OWNER_SETTING_ONLY.has(actsAs(proposal)))
+    if (!mayAskQueue(actsAs(proposal), !worker && proposal.tool !== 'kaji.run'))
       throw new RpcFault(REFUSED_BEFORE_GATE, 'Only the owner sets a queue, on the page or the phone.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.

@@ -35,6 +35,8 @@ export interface MenuControls extends QueueControls {
   known: boolean;
   /** The queue waits for the owner's approval: the menu opens the card. */
   card: boolean;
+  /** The jobs its limit leaves; null: it has none. */
+  left: number | null;
 }
 
 /**
@@ -98,7 +100,7 @@ export interface MenuControls extends QueueControls {
         (closed)="pickingLength.set(false)"
       >
         <form class="qm-form" (submit)="$event.preventDefault(); saveLength()">
-          <nerv-queue-length [today]="today()" />
+          <nerv-queue-length [today]="today()" [left]="controls()?.left ?? null" />
           <p class="qm-note">{{ t().rvLengthNote }}</p>
           <p class="qm-error" data-testid="rv-length-error" role="alert">{{ error() }}</p>
           <bx-button type="submit" size="sm" data-testid="rv-length-save">{{ t().rvModelSave }}</bx-button>
@@ -139,7 +141,7 @@ export class QueueMenu {
   protected readonly queue = signal('');
   private readonly kind = signal<'later' | 'stacked' | 'folded'>('stacked');
   /** Null for a what-if's preview queue: only Stack or Unstack and Ask Misato. */
-  private readonly controls = signal<MenuControls | null>(null);
+  protected readonly controls = signal<MenuControls | null>(null);
   protected readonly picking = signal(false);
   protected readonly pickingAgent = signal(false);
   protected readonly pickingLength = signal(false);
