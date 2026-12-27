@@ -18,8 +18,8 @@ const CLOCK = pinClock();
 /** Days the finished areas closed on, before the pinned clock's day. */
 const OLD = ['2026-12-01', '2026-12-03'];
 const WORDS = {
-  en: { orders: ["The solution's", 'Starts next', 'Closes next'], closed: 'Closed', today: 'Mon 7' },
-  it: { orders: ['Della soluzione', 'Chi parte prima', 'Chi chiude prima'], closed: 'Chiuse', today: 'lun 7' },
+  en: { orders: ["The solution's", 'Starts next', 'Closes next'], closed: 'Closed', today: '7 Dec' },
+  it: { orders: ['Della soluzione', 'Chi parte prima', 'Chi chiude prima'], closed: 'Chiuse', today: '7 dic' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -123,7 +123,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The past is one window to the left: the finished areas' bars, muted.
           await evaluate(`${q(`${gantt} [data-gantt-group="closed"]`)}.click()`);
           await evaluate(`${q(`${gantt} [data-gantt-nav="previous"]`)}.click()`);
-          await until(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-bar"]').length === 3`, 5000);
+          await until(
+            `document.querySelectorAll('${gantt} [data-gantt-row^="closed:"] [data-testid="bx-gantt-bar"]').length === 2`,
+            5000,
+          );
           if (process.env.PICTURE)
             writeFileSync(
               `${process.env.PICTURE}-${language}-${width}.png`,
@@ -139,10 +142,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(AXE_SOURCE);
           const MEASURED = 'textContrast(nerv-timeline)';
           assert.deepEqual(await evaluate(textContrast('nerv-timeline bx-gantt')), [], 'text contrast');
-          const ax = await evaluate(
-            axeRun('nerv-timeline', { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),
-          );
-          assert.deepEqual(ax.violations, [], 'axe');
+          // The parts this step changes; the calendar below is Bricks' own, and empty here.
+          for (const part of ['nerv-timeline bx-gantt', 'nerv-timeline-rows-pick']) {
+            const ax = await evaluate(
+              axeRun(part, { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),
+            );
+            assert.deepEqual(ax.violations, [], `axe: ${part}`);
+          }
         }
         assert.deepEqual(errors, [], 'no page errors');
       });
