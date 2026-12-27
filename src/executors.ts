@@ -787,12 +787,12 @@ const rawToolDocs: ToolDoc[] = [
       "Replays a local desktop recording 3 s after the owner's approval card; refuses unless display, front app and window match it; stops on owner input or a focus change.",
     args: '{"id": recording name}',
   },
+  // F-191-T09: `existingPrUrl` is left out: only NERV's own card for Send to an agent names it.
   {
     name: 'coding.push_pr',
     effect: 'write-external',
-    about:
-      "Pushes a coding-job branch and opens a PR, or with existingPrUrl pushes onto that PR's branch, after approval.",
-    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA it describes, "remote"?: string, "existingPrUrl"?: URL of the open PR whose branch it is}',
+    about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
+    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
   },
   {
     name: 'solution.reorder_pr',

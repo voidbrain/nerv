@@ -26,7 +26,10 @@ export interface ApprovedPush {
   base: string | null;
 }
 
-/** The pushes that ran after an approval, each with its PR and the heads it left there. */
+/**
+ * The pushes that ran after an approval, each with its PR and the heads it left there. F-191-T09: a push onto an open
+ * PR's own branch counts only when an approved push opened that PR: its card showed the resolution, not the whole PR.
+ */
 export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
   const rows = db
     .prepare(
@@ -36,7 +39,7 @@ export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
        WHERE x.tool = 'coding.push_pr'`,
     )
     .all() as { id: string; source: string | null; payload: string; args: string }[];
-  return rows.flatMap(({ id, source, payload, args }) => {
+  const pushes = rows.flatMap(({ id, source, payload, args }) => {
     if (!byOwner(source)) return [];
     const { result } = JSON.parse(payload) as {
       result?: { prUrl?: string; head?: string; namedHead?: string } | null;
@@ -45,8 +48,15 @@ export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
     // a push made before F-191-T19 recorded no head: it needs Land
     if (!url || !result?.head) return [];
     const heads = [result.head, ...(result.namedHead ? [result.namedHead] : [])];
-    const { baseBranch } = JSON.parse(args) as { baseBranch?: unknown };
+    const { baseBranch, existingPrUrl } = JSON.parse(args) as { baseBranch?: unknown; existingPrUrl?: unknown };
     const base = typeof baseBranch === 'string' ? baseBranch.trim() : null;
-    return [{ approvalId: id, repo: url[1]!, pr: Number(url[2]), heads, base }];
+    const onto = existingPrUrl !== undefined;
+    return [{ onto, push: { approvalId: id, repo: url[1]!, pr: Number(url[2]), heads, base } }];
   });
+  const opened = pushes.filter((p) => !p.onto).map((p) => p.push);
+  return pushes
+    .filter(
+      (p) => !p.onto || opened.some((o) => o.repo === p.push.repo && o.pr === p.push.pr && o.base === p.push.base),
+    )
+    .map((p) => p.push);
 }

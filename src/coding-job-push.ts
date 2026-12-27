@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { gitCommandEnv, repositoryGitEnv } from './coding-job-git-env.ts';
+import { runRemoteGitSync } from './remote-git.ts';
+import { toolDirs } from './tool-path.ts';
+
 export interface CodingJobPushRequest {
   worktreePath: string;
   branch: string;
@@ -55,4 +60,63 @@ export function existingPrUrlOf(url: string, branch: string, baseBranch: string)
   if (branch === baseBranch || branch === 'main' || branch === 'master')
     throw new Error(`${branch} is a base branch: nothing was pushed. Only a PR's own branch takes a push.`);
   return prUrl;
+}
+
+/** `gh pr view` of a PR's URL, as JSON text; the push waits for it at most this long. */
+const PR_READ_TIMEOUT_MS = 20_000;
+export type ExistingPrReader = (prUrl: string, repoPath: string) => string;
+export const readExistingPr: ExistingPrReader = (prUrl, repoPath) =>
+  execFileSync(
+    'gh',
+    [
+      ...['pr', 'view', prUrl, '--json'],
+      'url,state,isDraft,isCrossRepository,headRefName,headRefOid,baseRefName,headRepositoryOwner',
+    ],
+    {
+      cwd: repoPath,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: repositoryGitEnv(repoPath, gitCommandEnv(process.env, toolDirs())),
+      timeout: PR_READ_TIMEOUT_MS,
+    },
+  );
+
+/**
+ * F-191-T09: asks GitHub, just before the push, whether `branch` is the open PR's own branch: the card's URL is only
+ * what was asked for. The PR is open, no draft and not from a fork, goes from `branch` to the card's base, and `remote`
+ * has that branch at the PR's head, so it is the PR's repository; the repository's default branch takes no push,
+ * whatever its name. Without an answer nothing is pushed.
+ */
+export function refuseOtherBranch(
+  pr: { prUrl: string; branch: string; baseBranch: string; remote: string; repoPath: string },
+  read: ExistingPrReader = readExistingPr,
+): void {
+  const { prUrl, branch, baseBranch, remote, repoPath } = pr;
+  const refuse = (why: string): never => {
+    throw new Error(`${prUrl} ${why}: nothing was pushed.`);
+  };
+  let v: Record<string, unknown>;
+  let refs: string;
+  try {
+    v = JSON.parse(read(prUrl, repoPath)) as Record<string, unknown>;
+    refs = runRemoteGitSync(['ls-remote', '--symref', remote, 'HEAD', `refs/heads/${branch}`], {
+      cwd: repoPath,
+      env: repositoryGitEnv(repoPath),
+      timeoutMs: PR_READ_TIMEOUT_MS,
+      encoding: 'utf8',
+    });
+  } catch (e) {
+    return refuse(`could not be checked (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`);
+  }
+  const owner = (v.headRepositoryOwner as { login?: unknown } | null)?.login;
+  if (v.url !== prUrl) refuse('is not the pull request GitHub answered with');
+  if (v.state !== 'OPEN') refuse('is not open');
+  if (v.isDraft !== false) refuse('is a draft');
+  if (v.isCrossRepository !== false || owner !== prUrl.split('/')[3]) refuse("is not from the repository's own branch");
+  if (v.headRefName !== branch) refuse(`is not the pull request of ${branch}`);
+  if (v.baseRefName !== baseBranch) refuse(`does not go to ${baseBranch}`);
+  const defaultBranch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(refs)?.[1];
+  if (!defaultBranch || branch === defaultBranch) refuse(`cannot take a push: ${branch} may be the default branch`);
+  const there = refs.split('\n').find((l) => l.endsWith(`\trefs/heads/${branch}`));
+  if (!there || there.split('\t')[0] !== v.headRefOid) refuse(`has another head than ${branch} on ${remote}`);
 }
