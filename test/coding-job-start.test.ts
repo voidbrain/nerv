@@ -116,7 +116,8 @@ describe('F-090-T08 the service runs coding jobs, never the CLI process', () => 
         ['github.train_add', pr],
         ['coding.approve_pr', { jobId: 'job-1' }],
       ] as const) {
-        const { approvalId } = store.runAction(sortie, { tool, stage: 'production', args });
+        const own = store.ledger.openSortie('owner', `An invented ${tool}`, 'trusted');
+        const { approvalId } = store.runAction(own, { tool, stage: 'production', args });
         await decideApproval(store, approvalId!, 'approve', viaService);
         assert.equal(sent.at(-1), `${approvalId}:approve`, tool);
       }

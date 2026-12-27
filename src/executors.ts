@@ -1192,6 +1192,8 @@ export interface ActionLine {
   wait(ms: number): void;
   /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
   leave(): boolean;
+  /** Between two things it sends: false when it was stopped meanwhile, or NERV is stopping. */
+  holds(): boolean;
   /** What it came to after its time was over and its outcome was called unknown. */
   late(outcome: { result: unknown } | { error: string }): void;
 }

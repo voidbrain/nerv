@@ -9,7 +9,9 @@ import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './executors.ts';
 export interface GithubTurn {
   /** Just before the first change on GitHub. It throws when the action was stopped, or NERV is stopping. */
   start(): void;
-  /** One gh call, given the most it may take. After `start`, one that was cut off leaves its outcome unknown. */
+  /** Before each further change. It throws when the action was stopped meanwhile. */
+  goOn(): void;
+  /** One gh call, given the most it may take. After `start`, no answer of GitHub leaves its outcome unknown. */
   gh(call: (timeoutMs: number) => Promise<string>): Promise<string>;
 }
 
@@ -56,25 +58,46 @@ async function inTime(before: Promise<unknown>, waitMs: number): Promise<void> {
 
 function turnUntil(key: string, line: ActionLine | undefined, end: number): GithubTurn {
   let started = false;
+  const left = () => Math.floor(end - performance.now());
+  const look = `outcome unknown. Look at ${key} on GitHub before you ask again.`;
   const cutOff = () =>
     started
-      ? new OutcomeUnknown(`gh did not answer in time: outcome unknown. Look at ${key} on GitHub before you ask again.`)
+      ? new OutcomeUnknown(`gh did not answer in time: ${look}`)
       : new Error('Not started: GitHub did not answer in time. Nothing was sent; ask again.');
   return {
     start() {
+      if (left() <= 0) throw cutOff();
       if (line && !line.leave())
         throw new Error('Not started: it was stopped before anything was sent to GitHub. Nothing was sent.');
       started = true;
     },
+    goOn() {
+      if (line && !line.holds()) throw new Error('it was stopped, and nothing more was sent.');
+    },
     async gh(call) {
-      const left = Math.floor(end - performance.now());
-      if (left <= 0) throw cutOff();
+      const ms = Math.min(CALL_MS, left());
+      if (ms <= 0) throw cutOff();
       try {
-        return await call(Math.min(CALL_MS, left));
+        return await call(ms);
       } catch (e) {
         const { killed, signal } = e as { killed?: boolean; signal?: string | null };
-        throw killed || signal ? cutOff() : e;
+        if (killed || signal) throw cutOff();
+        if (started && !answered(e)) throw new OutcomeUnknown(`gh failed while it was sent (${saidBy(e)}): ${look}`);
+        throw e;
       }
     },
   };
+}
+
+/** What gh said, one line. */
+export const saidBy = (e: unknown) =>
+  String((e as { stderr?: string }).stderr || (e as Error).message)
+    .split('\n')[0]!
+    .slice(0, 200);
+
+/** GitHub refused it, or gh never ran: nothing took effect. Any other end leaves open whether it arrived. */
+function answered(e: unknown): boolean {
+  const { code, stderr } = e as { code?: unknown; stderr?: string };
+  if (stderr === undefined || typeof code === 'string') return true;
+  return /\(?HTTP 4\d\d\b|^GraphQL: /m.test(stderr);
 }

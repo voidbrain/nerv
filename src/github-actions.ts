@@ -4,11 +4,10 @@
  * solution and the live head when a card is proposed; these executors re-check what the nervous process sees itself:
  * the coding allowlist, the bound head and the PR's state through gh. Plain TypeScript.
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { OutcomeUnknown, type ActionLine } from './executors.ts';
-import { inGithubTurn, type GithubTurn } from './github-turn.ts';
+import { ghCall } from './gh-call.ts';
+import { inGithubTurn, saidBy, type GithubTurn } from './github-turn.ts';
 import type { LandingMode, LandingRow } from './lander.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
@@ -30,9 +29,7 @@ async function gh(args: string[], timeout: number): Promise<string> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
-  const run = promisify(execFile)('gh', args, { encoding: 'utf8', env, timeout, maxBuffer: 64 * 1024 * 1024 });
-  run.child.stdin?.end();
-  return (await run).stdout;
+  return ghCall(args, { env, timeout });
 }
 
 /** The card's arguments: exactly repo, pr and head; the repository must be in the coding allowlist. */
@@ -96,11 +93,6 @@ export function updateBranch(
     return { repo: target.repo, pr: target.pr, head: target.head };
   });
 }
-
-const saidBy = (e: unknown) =>
-  String((e as { stderr?: string }).stderr || (e as Error).message)
-    .split('\n')[0]!
-    .slice(0, 200);
 
 /** The lander takes the PR only when it is open, not a draft or a fork, on the default branch and at the card's head. */
 export function askToLand(
@@ -167,10 +159,12 @@ export function rerunFailed(
     turn.start();
     for (const [done, id] of ids.entries())
       try {
+        if (done) turn.goOn();
         await turn.gh((ms) => gh(['api', '-X', 'POST', `${runs}/${id}/rerun-failed-jobs`], ms));
       } catch (e) {
-        if (!done || e instanceof OutcomeUnknown) throw e;
-        throw new Error(`${done} of ${ids.length} failed runs were started again, then gh failed: ${saidBy(e)}`);
+        if (!done) throw e;
+        const Same = e instanceof OutcomeUnknown ? OutcomeUnknown : Error;
+        throw new Same(`${done} of ${ids.length} failed runs were started again, then: ${saidBy(e)}`);
       }
     return { repo: target.repo, pr: target.pr, reran: ids };
   });

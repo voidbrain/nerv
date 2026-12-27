@@ -12,7 +12,8 @@
     "The grant is still used before the first call, and the check of the PR's head still comes just before the write",
     "2026-12-27, built on what B-436-T03 made for pushes (ActionLine): src/github-turn.ts. The approval is recorded before the first gh call. While gh only reads, the action is in line: its grant is held and unused, a second press does nothing, a stop means it was never sent, and after a restart the owner is told that NERV has no record that it ran. The grant is used just before the first thing that is sent; a restart after that records its outcome as unknown, once, and nothing is sent again",
     "One at a time for each PR or job, as before. Reads and writes together have 90 s and 20 s for each call, a wait for the action before it 100 s, and the store's own bound is above both. A gh cut off before anything was sent is 'Not started', after it 'outcome unknown'. When one of several runs is refused, the answer says how many were started",
-    "github.land_pr and github.train_add read the PR the same way, so they are repaired too. test/github-approved.test.ts: 14 tests, 13 of them failing first"
+    "github.land_pr and github.train_add read the PR the same way, so they are repaired too. test/github-approved.test.ts: 14 tests, 13 of them failing first",
+    "Review 2026-12-27: these cards are decided by the service also from `nerv approve` (SERVICE_RUN), so one process sends them; an action another process started meanwhile says so here and records no failure (src/action-line.ts, for pushes too). A stop between two reruns stops the next. After the action started, only an answer of GitHub (HTTP 4xx, a GraphQL refusal) is a known failure: a cut-off call, also one where gh then ends well, a lost connection and a 5xx are 'outcome unknown'. Nothing starts when its time is over, and a rerun that ends half-way says how many had started"
   ],
   "dependsOn": [
     "B-436-T11"
