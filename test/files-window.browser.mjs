@@ -11,6 +11,7 @@ import { makeServer } from '../src/server.ts';
 import { filesApart } from '../src/files.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
+import { dragWithMouse } from './fixtures/drag.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
@@ -22,6 +23,7 @@ const WORDS = {
     noRead: 'NERV may not read this',
     home: 'Home folder',
     here: 'Open a terminal here',
+    paste: 'Paste its path in the terminal',
     terminal: 'Terminal',
     binary: 'This file is no text.',
     unread:
@@ -36,6 +38,7 @@ const WORDS = {
     noRead: 'NERV non può leggerla',
     home: 'Cartella personale',
     here: 'Apri un terminale qui',
+    paste: 'Incolla il suo percorso nel terminale',
     terminal: 'Terminale',
     binary: 'Questo file non è un testo.',
     unread:
@@ -78,9 +81,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const files = () => ({ home, projects: folders.slice(1), denied: [join(home, '.nerv')] });
     /** @type {string[]} */
     const opened = [];
+    /** @type {string[]} */
+    const order = [];
+    /** What was typed, by terminal. @type {Map<string, string>} */
+    const typed = new Map();
     const terminals = new Terminals({
       folders: () => folders,
-      find: (asked) => /** @type {Promise<string>} */ (filesApart('folder', files(), asked)),
+      find: (asked, what) => /** @type {Promise<string>} */ (filesApart(what, files(), asked)),
       record: { open: async () => 'sortie', close: async () => {} },
       layouts: (() => {
         /** @type {import('../src/terminal-view.ts').SavedWindow[]} */
@@ -94,11 +101,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       env: { SHELL: '/bin/sh', PATH: '/usr/bin:/bin' },
       startHost: (hear) => ({
         send: (m) => {
+          if (m.type === 'input') typed.set(m.id, (typed.get(m.id) ?? '') + String(m.data));
           if (m.type !== 'open') return;
+          order.push(m.id);
           opened.push(m.cwd);
           queueMicrotask(() => {
             hear({ type: 'opened', id: m.id });
-            hear({ type: 'data', id: m.id, data: Buffer.from('ready> ') });
+            hear({ type: 'data', id: m.id, data: Buffer.from('\x1b[?2004hready> ') });
           });
         },
         stop: async () => hear({ type: 'gone' }),
@@ -116,7 +125,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const words = WORDS[language];
     try {
-      await browser(async ({ page, evaluate, until, errors }) => {
+      await browser(async ({ page, on, evaluate, until, errors }) => {
         const picture = async (/** @type {string} */ name) => {
           if (!PICTURES) return;
           const { data } = await page('Page.captureScreenshot', { format: 'png' });
@@ -276,6 +285,44 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await count(6);
         assert.equal(opened.at(-1), join(home, 'Downloads'));
 
+        // F-174-T85: a file of the tree, dragged with the mouse onto a terminal, pastes its path; a folder stays.
+        await press('Desktop');
+        await until(`!!${named('plan.stl')}`, 10000);
+        const path = `\x1b[200~'${join(home, 'Desktop/plan.stl')}' \x1b[201~`;
+        const pasted = async (/** @type {string} */ id, /** @type {string} */ text) => {
+          for (let i = 0; i < 200 && typed.get(id) !== text; i++) await new Promise((done) => setTimeout(done, 50));
+          assert.equal(typed.get(id), text, 'between paste marks, with no Enter');
+        };
+        const last = /** @type {string} */ (order.at(-1));
+        const screen = `document.querySelector('.bx-wl-window[data-window-id="${last}"] [data-testid="tm-screen"]')`;
+        assert.equal(await evaluate(`${named('Desktop')}.hasAttribute('draggable')`), false);
+        await dragWithMouse({ page, on, evaluate }, named('plan.stl'), screen);
+        await pasted(last, path);
+
+        // The same from the file's menu, by the keyboard: in the terminal used last.
+        const fileMenu = `(() => {
+          const row = ${named('plan.stl')};
+          row.focus();
+          row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+        })()`;
+        const first = /** @type {string} */ (order[1]);
+        await evaluate(
+          `document.querySelector('.bx-wl-window[data-window-id="${first}"] .xterm-helper-textarea').focus()`,
+        );
+        await evaluate(fileMenu);
+        await until(`document.activeElement === ${item} && !!${item}`, 10000);
+        assert.equal(await evaluate(`${item}.textContent.trim()`), words.paste);
+        await picture('file-menu');
+        assert.deepEqual(await evaluate(axeRun('nerv-files-window', covered)), { violations: [], undecided: [] });
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`,
+        );
+        await pasted(first, path);
+        await until(
+          `document.activeElement?.closest('.bx-wl-window')?.getAttribute('data-window-id') === '${first}'`,
+          10000,
+        );
+
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
@@ -287,6 +334,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
         await picture('narrow');
+        // On a phone the terminal comes in front and joins anew before it takes the path.
+        await until(`!!${named('plan.stl')}`, 10000);
+        await evaluate(fileMenu);
+        await until(`${item}?.textContent.trim() === ${JSON.stringify(words.paste)}`, 10000);
+        await evaluate(`${item}.click()`);
+        await pasted(first, path + path);
         assert.deepEqual(errors, []);
       });
     } finally {
