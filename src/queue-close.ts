@@ -4,7 +4,7 @@
  * settled, so the freeze gate opens with no session. Pure; the supervisor reads the evidence and writes the result.
  * Plain TypeScript.
  */
-import { queueName } from './queue-runs.ts';
+import { freeSkip, queueName } from './queue-runs.ts';
 import type { QueueJob } from './queue-grants.ts';
 import { REPORT_MAX, type QueueBatch } from './queue-store.ts';
 import { openOwnerQuestions, type StepEvidence, type SweepItem } from './queue-sweep.ts';
@@ -96,7 +96,7 @@ export function closeBatch(
       landed.push(
         `- ${s.step}${prOf(s)} · ${s.pr === null ? 'done, no PR named' : prState(s.step) === 'MERGED' ? 'merged' : 'in review'}`,
       );
-    if (s.state === 'skipped') {
+    if (s.state === 'skipped' && !freeSkip(s, false)) {
       const last = jobs.filter((j) => j.step === s.step).at(-1);
       const line = `- ${s.step} · skipped${s.note ? `: ${s.note}` : ''}`;
       if (s.note && OWNER_NOTE.test(s.note)) waiting.push(line);
@@ -113,8 +113,10 @@ export function closeBatch(
   for (const i of items)
     if (i.verdict === 'keep' && OWNER_NOTE.test(i.reason))
       waiting.push(`- ${i.step}${prOf(i)} · stays implemented: ${i.reason}`);
+  const back = b.steps.filter((s) => freeSkip(s, false)).length;
+  const given = back ? ` ${back} ${back === 1 ? 'step' : 'steps'} given back by a Stop.` : '';
   const report = [
-    `${queueName(b.queue)}, batch ${b.batch}: ${BY_NERV}`,
+    `${queueName(b.queue)}, batch ${b.batch}: ${BY_NERV}${given}`,
     '',
     '## Landed',
     fit(landed),

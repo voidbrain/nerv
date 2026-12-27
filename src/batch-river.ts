@@ -15,7 +15,7 @@ import {
 } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 import { isoDay } from './forecast.ts';
-import { freeSkip, type QueueControlState } from './queue-runs.ts';
+import { freeSkip, realSkip, type QueueControlState } from './queue-runs.ts';
 import type { PrLanding } from './step-landing.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
@@ -155,7 +155,7 @@ export interface ServedLane {
   steps: readonly (KeptStep & { pr: number | null })[];
   closing?: { sweep: string; updated: string | null } | null;
   /** The steps skipped in the batch before and taken again in this one. */
-  carried?: readonly { step: string; from: number }[];
+  carried?: readonly { step: string; from: number; reason?: string | null }[];
 }
 
 /**
@@ -306,9 +306,11 @@ export function servedLanes<T extends ServedLane>(
           steps: b.steps,
           before: [
             ...new Set([
-              ...(b.carried ?? []).filter((c) => c.from === b.batch - 1).map((c) => c.step),
+              ...(b.carried ?? [])
+                .filter((c) => c.from === b.batch - 1 && realSkip({ state: 'skipped', note: c.reason }))
+                .map((c) => c.step),
               ...(past.find((p) => p.queue === b.queue && p.batch === b.batch - 1)?.steps ?? [])
-                .filter((s) => s.state === 'skipped')
+                .filter(realSkip)
                 .map((s) => s.step),
             ]),
           ],
@@ -612,20 +614,16 @@ export function riverPlan(
     if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
     closedSkips.set(queue, {
-      skips: new Set(skips.filter((s) => !freeSkip(s, false)).map((s) => s.step)),
+      skips: new Set(skips.filter(realSkip).map((s) => s.step)),
       before: twice,
     });
     first.set(
       queue,
       skips
+        .filter((s) => !realSkip(s) || !twice.has(s.step))
         .map((s) => byId.get(s.step)!)
         .filter(
-          (n) =>
-            !twice.has(n.id) &&
-            !heldSkips.has(n.id) &&
-            agentCanStart(n) &&
-            !waitsOnPrerequisite(n, byId) &&
-            !awaitsVerification(n),
+          (n) => !heldSkips.has(n.id) && agentCanStart(n) && !waitsOnPrerequisite(n, byId) && !awaitsVerification(n),
         )
         .map((n) => n.id),
     );
@@ -719,7 +717,10 @@ export function riverPlan(
             [
               ...wanted,
               ...(first.get(queue) ?? []).filter((id) => !held.has(id) && !out.has(id)),
-              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1), ...out]) }),
+              // What it takes again first is not fresh as well: a step a Stop released is held by no queue, its own included.
+              ...freezeBatch(nodes, {
+                taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1), ...out, ...(first.get(queue) ?? [])]),
+              }),
             ].slice(0, size))
           : [
               ...wanted,

@@ -13,6 +13,10 @@ export const RELEASED_NOTE = 'released by a Stop';
 export const freeSkip = (s: { state: string; note?: string | null }, stopped: boolean): boolean =>
   s.state === 'skipped' && (stopped || s.note === RELEASED_NOTE);
 
+/** A skip that counts towards two in a row: what a Stop released was never tried. */
+export const realSkip = (s: { state: string; note?: string | null }): boolean =>
+  s.state === 'skipped' && !freeSkip(s, false);
+
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
 export const RUNNERS = ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'] as const;
 export type Runner = (typeof RUNNERS)[number];

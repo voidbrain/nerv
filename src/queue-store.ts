@@ -21,7 +21,7 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { freeSkip, RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { freeSkip, realSkip, RELEASED_NOTE, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { redactOutput } from './coding-job-output.ts';
@@ -1093,7 +1093,7 @@ export class QueueStore {
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
-      const twice = before?.steps.some((b) => b.step === s.step && b.state === 'skipped');
+      const twice = realSkip(s) && before?.steps.some((b) => b.step === s.step && realSkip(b));
       if (s.state === 'skipped' && unchanged.has(s.step))
         notes.push(
           twice
@@ -1422,12 +1422,12 @@ export class QueueStore {
     return (
       this.db
         .prepare(
-          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s ' +
-            'JOIN queue_steps p ON p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step ' +
-            "WHERE s.state = 'skipped' AND p.state = 'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l " +
-            'WHERE l.queue = s.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
+          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s JOIN queue_steps p ON p.queue = s.queue ' +
+            "AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = 'skipped' AND ? NOT " +
+            "IN (ifnull(s.note, ''), ifnull(p.note, '')) AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = " +
+            's.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
         )
-        .all() as { queue: number; batch: number; step: string; reason: string | null }[]
+        .all(RELEASED_NOTE) as { queue: number; batch: number; step: string; reason: string | null }[]
     ).map((r) => ({ ...r, reason: hide(r.reason) }));
   }
 
