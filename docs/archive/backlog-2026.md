@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 12 | 131 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 146 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -21243,6 +21243,582 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-23 |
 | Verification | 2026-12-27, Documentation: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). |
 | Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-326
+
+**The calendars cut their chips ("O.", "19:00 Propo…"), waste width and, on the Timeline, push their controls off screen**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: both steps closed; #1776 merged and test/workshop-river-panels.browser.mjs passing since 2026-12-27; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-11 (~18:40): "calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted". In the 320 px plan column (F-181-T13, Bricks bx-calendar planner look of Bricks:F-033-T10) a week of square day cells about 40 px wide cuts the chip text "Owner session" to "O."; the Planned rows end "Owner session · 11 Dec 19:00 · 30 min · pl..."; the column leaves empty space around them. Owner 2026-12-11, Timeline Calendar in Month view: the grid stops at about half the page width, the Week, Month and Day off buttons run off the right edge, every session chip reads "19:00 Propo…" |
+| **Reproduce** | Workshop, River, wide window, no batch open: the plan column calendar in Week with a proposed owner session: the cell shows "O."; the Planned list rows end in an ellipsis. Workshop, Timeline, Calendar, Month, 1440 px: the grid fills half the width and the view buttons are off screen |
+| **Check** | B-326-T01: a browser test committed failing first at 1440 px: a day cell names its session and night by icon and time (never a cut word), Planned rows show the session, day, time and length in full (two lines if needed), no empty band in the column; adopts the Bricks release with Bricks:B-039; axe; Italian and English. B-326-T02: the Timeline calendar grid fills the width at 1024–1600 px, its controls stay on screen, chips show a short label with the full text as their name |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: both steps closed; #1776 merged and test/workshop-river-panels.browser.mjs passing since 2026-12-27; CI green on main cdce25cb8. 2026-12-16: B-326-T01 skipped (Queue QA9): on Bricks 0.34.0 the planner chips in the 320 px plan column show their icon only (time hidden under 3em), so the check's "icon and time" cannot hold after Bricks:B-044-T02's "b"; owner question in the step. 2026-12-11: B-326-T02 added from the owner's Timeline calendar screenshots (point 12 of the same feedback). 2026-12-11: opened; first step B-326-T01. 2026-12-14: B-326-T02 implemented: the Timeline calendar fills its width with its controls on screen and whole chip words since Bricks B-039-T01; test/timeline-calendar-width.browser.mjs guards it at 1024–1600 px.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-356
+
+**A past train and its PR chips do nothing on a click**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed with the train panel's side-by-side of 2026-12-27; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (e). Checked on Bricks 0.30.0: each PR chip's #N is a link to its pull request (or the failed run) and a click opens it in the same tab, leaving the Workshop; the train head and its checks badge are plain text in bx-river (no output), so a click does nothing. Assumption (no question asked): the #N links open the PR in a new tab; the train head is a button that opens the train's detail beside the river as a batch card opens its group panel: its project and number, checks, merge time, each PR with its link and the batches it carried (F-181-T31). Both need bx-river: recorded as 🧱 Bricks:B-055. |
+| **Reproduce** | Workshop, River, a train landed in the last day: click its head or its checks badge: nothing; click #N: GitHub replaces the Workshop |
+| **Check** | After 🧱 Bricks:B-055 is released: browser test committed failing first: the train head is a button that opens the train panel (its PRs as links in a new tab, checks, merge time, batches), focus back on the head on close; a PR link opens a new tab; en and it; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed with the train panel's side-by-side of 2026-12-27; CI green on main cdce25cb8. 2026-12-13: opened; first step B-356-T01. 2026-12-13: Checked on Bricks 0.30.0 (Queue A batch 55): the #N links open the PR in the same tab; the head and badge have no output. Recorded as 🧱 Bricks:B-055 (bricks#304); B-356-T01 depends on it. 2026-12-15 (Queue W1, branch queue/w1-1215): B-356-T01 skipped: 🧱 Bricks:B-055-T01 is implemented (bricks#377 merged 2026-12-15) but in no release yet (latest v0.33.0, tagged 2026-12-14, before the merge; NERV uses 0.33.0). The step starts once a Bricks release carries B-055 and NERV takes it. 2026-12-15: B-356-T01 skipped by queue NM (branch queue/nm-1215, #1760), stays planned. 🧱 Bricks:B-055-T01 is released in Bricks 0.34.0 (trainOpen, PR links in a new tab with labels.newTab), and NERV#1746 moves NERV to 0.34.0 with newTab in en and it. The train panel still needs a Bricks part that does not exist: bx-group-panel rows are bx-step-card items that emit stepOpen, with no link that opens a new tab, and no Bricks part draws a train's detail (its PRs as links in a new tab, checks, merge time, batches). Bricks need: a train detail panel (or bx-group-panel rows that can be links with target _blank and the newTab words), with Close and Escape emitting closed so the host returns focus to the train head; not built locally (Bricks first). 2026-12-18 (queue 2 batch 20, branch queue/q2-b20): B-356-T01 implemented. Bricks 0.36.0 (NERV's version) carries bx-train-panel (F-033-T37, made for this step) and bx-river's focusTrain, so the Bricks need above is met. river-view.ts draws the panel in the plan column on a head's trainOpen; a batch picked closes it. Browser test (test/workshop-river-landing.browser.mjs) committed first; it and the Angular build run in CI only. Open: the screenshot beside the approved mock for the PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-505
+
+**River completion times count only step estimates: landing trains, the PR limit and repository locks are left out**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its four steps closed, the last with the side-by-side of 2026-12-27; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | src/batch-river.ts: a batch's hoursLeft is the sum of its open steps' remaining estimates, and riverTimes chains those hours from now, one step after another per queue. Nothing adds the time a step's PR takes to land (review, a merge train's CI, about 15-25 min a train), a queue held by the repository's open-PR limit (Q-05 on 2026-12-21: 'nerv has 23 open PRs'), a queue waiting on another queue's lock on the same repository ('repository bricks busy' for Q-02 and Q-03), a drain or a Stuck queue. The Landing zone already shows each train's expected merge time from F-170-T24's measured landing time per repository (F-191-T13), and the forecast counts landing (F-170-T19), but riverTimes uses neither. The owner read the River's 'h left' as including the lander and train zone (2026-12-21); it does not, so the end times are early whenever queues wait. |
+| **Reproduce** | Open the River while a queue waits on the PR limit or a repository lock: its batch's end time still runs from now as if its agent worked through every step back to back. |
+| **Check** | The River's completion time for a batch includes, or shows separately, the landing time of its steps' PRs (measured from recent trains) and the waits it already knows (PR limit, repository lock, drain, Stuck); a failing test first in the batch-river tests. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its four steps closed, the last with the side-by-side of 2026-12-27; CI green on main cdce25cb8. 2026-12-21: opened; first step B-505-T01. 2026-12-21: B-505-T01 narrowed to the landing and the PR-limit and repository-lock waits (review of #2276); drain and Stuck in B-505-T02. 2026-12-22, B-505-T02 implemented. Two queue jobs built it and ran out of their 30 minutes: each had committed this step after 22 to 24 minutes and then went on with the other steps of its batch, which its brief listed (B-467-T06 gives a job a brief for its one step). The first one's commits (coding/b-505-t02-13d59111) are taken; the second (coding/b-505-t02-0825b2fd) leaves the drain out and is not. Both changed only the times the River computes, and the River then showed the forecast's in their place; that is fixed here, with a browser test. 2026-12-22, the review of B-505-T02 found two more made-up days for a Stuck queue, in the batch panel and in the step search; both are fixed in it. Left as steps: B-505-T03 (what-if, and what depends on such a queue) and B-505-T04 (a drained queue's steps drawn in another queue).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-512
+
+**A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: both steps closed; the switch to another runner is F-221-T02, closed; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Queue 5 (runner codex) ran nerv:F-192-T01 five times on 2026-12-21 (08:07, 09:15, 10:12, 10:39, 10:45). Each codex run exited 1 within about 12 s with "You have hit your usage limit" (a free-tier account), and NERV recorded each job as "ended", reason "completed: codex exit 1", then started the same runner again. The step never ran, the queue showed no limit cause, and the header still shows Codex with no reading since 11 Nov. |
+| **Reproduce** | Run a queue on the codex runner with an account over its usage limit: queue_jobs shows state ended, reason "completed: codex exit 1 ..." with the limit message inside. |
+| **Check** | A usage-limit failure is a failed job with cause limit; the queue holds and offers another runner with room (F-221-T02); a failing test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: both steps closed; the switch to another runner is F-221-T02, closed; CI green on main cdce25cb8. 2026-12-21: found from the owner question "codex queue worked?"; first step B-512-T01; records PR #2297. 2026-12-21 (B-512-T01, branch job-b-512-t01, not pushed): a codex run that exits non-zero with a usage-limit `error` or `turn.failed` event now rejects as "codex exit N: usage limit: …", so the job ends failed with cause quota (failing test committed first). Not done: the header's Codex reading taken from that failure (second acceptance line) and the runner switch (F-221-T02); the queue holds as Stuck for a quota with no reset. Related: B-439 (header readings, Codex), F-221-T02 (switch to a runner with room). 2026-12-22 (B-512-T01, found by the sweep #2391): the header's Codex reading now comes from the failure too (test/codex-limit-reading.test.ts, failing first). Review of #2395: the header says in words when the limit was hit and its reset, or "reset unknown", and states no share used, because the failure does not say which window was hit; with no known reset it lets go after 5 hours, Codex's shortest window, or once a later Codex job gets through, from a queue or by hand. The newer of the last reading and the failure counts: "when no other reading exists" in the acceptance let a reading hours old hide a limit hit minutes ago. Limits: a limit hit by a job started by hand is not read (only queue jobs keep their cause), and jobs by hand are known only since the service last started. 2026-12-26 (B-512-T02, branch coding/job-b-512-t02-8287e43e, not pushed): a Codex job started by hand that fails on its usage limit now keeps its end in a table of its own (`hand_codex_ends`, written by the job-end callback when no queue row took the end), and `codexLimitHit` reads the newer of it and the queue jobs; a later Codex job that gets through, by queue or by hand, ends it, also after a restart (test/codex-limit-reading.test.ts, failing first). 0 h remain; the ring was not looked at in a browser.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-514
+
+**Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed with the picture at 390 px in docs/design/B-514; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-21: with the Workshop header narrow, the ⋯ button sits on the left and its panel opens leftwards, so the language select ("English") is cut off at the left edge of the screen. |
+| **Reproduce** | Open /workshop at a narrow width and open the header ⋯ menu. |
+| **Check** | The panel and its controls are fully visible at narrow and wide widths. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed with the picture at 390 px in docs/design/B-514; CI green on main cdce25cb8. 2026-12-21: opened; first step B-514-T01. Records PR #2303. 2026-12-25 (B-514-T01): cause in Bricks (`bx-popover` fixed in bricks:B-133, voidbrain/bricks#673); NERV takes Bricks build `next-a3ca439` and adds `test/workshop-header-menu.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-566
+
+**README names the pages, coding queues, lander, printing and update command that are on main**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; README.md names the pages, read on 2026-12-27; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | README.md calls the project a 0.1 foundation and names neither the Workshop, Coding and Gauntlet pages nor the coding queues, the lander, LAN printing, web push or nerv update. docs/README.md misses docs/style-guide/, INSTALL's topic guides miss updates.md, the owner-jobs case study links the removed docs/ROADMAP.md, and docs/verification.md and AGENTS.md name a roadmap check that package.json no longer has. |
+| **Reproduce** | Read README.md beside the code, npm and the step records on origin/main (2026-12-23); compare its page list with web/src/app.ts. |
+| **Check** | README names every page in web/src/app.ts and each capability above, says which printer commands are not yet confirmed on a real print, and stays under 200 lines; every link this change adds or edits resolves; no changed file names a roadmap check. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; README.md names the pages, read on 2026-12-27; CI green on main cdce25cb8. 2026-12-22: opened; first step B-566-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-568
+
+**On a slow Windows machine tests fail in their setup or at their time limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its three steps closed; #2472 and #2538 merged on green CI; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Tests that join two bases first enrol them with `runtime.kaji.add(records)`, a call to NERV's scheduler process with the service's limit of 5 seconds. On a slow Windows machine this setup alone can take longer, so the test fails before it tests anything, and a merge train stops with it. Seen on 2026-12-22 in train #2460 (run 51191254247, windows-1): test/printer-control.test.ts, "the join: the owner on the main base pauses at once…", "nervous kaji.add timed out after 5000 ms". The same setup met the limit before in test/worker-link-admission.test.ts (B-076-T05), which got a limit of its own there only. The Windows shards are also uneven. test/shared-build.test.mjs (B-127) passed its 120 second limit on windows-1 of #2421 (run 51193051677). It shares that machine with test/gauntlet-ledger.test.mjs, and both run Gauntlet tests again in a child process. In run 51191254247 the three shards held 1,268, 1,447 and 735 seconds of file time. |
+| **Reproduce** | A scheduler process that needs 8 seconds for the call: `runtime.kaji.add(records)` fails with the same words. |
+| **Check** | `test/enrol-fixture.test.ts`: the shared helper enrols where the plain call times out, and no test enrols without it. `test/windows-ci-script.test.ts`, "B-568": the shards keep those files apart and carry about the same time. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its three steps closed; #2472 and #2538 merged on green CI; CI green on main cdce25cb8. 2026-12-23: opened. The service's own limit is not changed: only tests wait longer, and only for this call.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-587
+
+**Your turn counts an owner step before its start date**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; test/workshop-turn.browser.mjs passes; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | The Your turn tab's number and list take every owner step whose graph state is available. A step with a notBefore date still ahead is available too, because only agentReady looks at the date, so a 90-day key reminder counts as ready for the owner as soon as its prerequisite closes. Found 2026-12-23 while checking the tab's 128: no step is miscounted today, because grover:F-100-T03, hobo:F-021-T03 and openbando:F-061-T03 (13 March 2027) still wait on another step. |
+| **Reproduce** | In src/live-index.ts and web/src/live-index-card.ts todoTotal, give an available owner step a notBefore after today: it is counted |
+| **Check** | A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; test/workshop-turn.browser.mjs passes; CI green on main cdce25cb8. 2026-12-23: opened; first step B-587-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-591
+
+**A stopped or timed-out coding agent that ignores SIGTERM runs on**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: both steps closed; test/b591-process-tree.test.ts and test/coding-agents.test.ts pass; what the agent starts on SIGTERM is B-493-T10; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-23 in the security review of the agy route (B-493-T09), there since F-090-T06 for every agent that runs as a program (claude, codex, opencode, agy): a cancel or the time limit sends SIGTERM to the agent's process group once (src/coding-agents.ts). An agent, or a command it started, that ignores the signal runs on, and the job stays running until it ends by itself. |
+| **Reproduce** | Cancel a job whose agent ignores SIGTERM: test/coding-agents.test.ts, "B-591" |
+| **Check** | Five seconds after the stop nothing that NERV can find is left: the agent's process group and the commands it started in groups of their own, found by their parent. The job has ended as cancelled or timed out |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: both steps closed; test/b591-process-tree.test.ts and test/coding-agents.test.ts pass; what the agent starts on SIGTERM is B-493-T10; CI green on main cdce25cb8. 2026-12-23: opened; first step B-591-T01. A process that lost its parent before the stop and is in a group of its own is not found: B-493-T10 finds it for an agy job. Not checked: how Codex and OpenCode start their commands. 2026-12-24, corrected after the review of #2586: something can still be left. Not found is a process in a group of its own that lost its parent before the stop, or that the agent starts on SIGTERM just before it ends. With a `ps` that hangs or cannot be started, a stopped job took 68 s to end. The job's result says none of this yet. All three are in B-493-T10. The tokens of a stopped agent are recorded as 0: B-591-T02. 2026-12-27, built in B-493-T10: what the agent starts on SIGTERM just before it ends is named in the job's result when its environment or working folder ties it to the job, a table that cannot be read is said there too, and a `ps` that hangs holds a stop for seconds only. A process that lost its parent before the stop, in a group of its own, is still not found, except for an agy job.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-618
+
+**Text typed into a terminal while NERV joins again can be dropped without a word**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; test/terminals-rejoin.browser.mjs passes; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Found in the review of #2700 (F-174-T72), 2026-12-25: src/terminal-host-link.ts keeps at most 256 KB of what is typed or pasted while the service joins its terminals again. More than that is dropped whole, on purpose, but nobody is told: the owner believes that the text arrived. |
+| **Reproduce** | Paste more than 256 KB into a terminal while the service is joining the terminal host again |
+| **Check** | The terminal's own window says once that what was typed meanwhile was not sent |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; test/terminals-rejoin.browser.mjs passes; CI green on main cdce25cb8. 2026-12-25: opened; first step B-618-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-25 |
+| Verification | Pending |
+| Reviewed | 2026-12-25 |
+
+</details>
+
+---
+
+### B-602
+
+**A queue added again shows its old batch as done work**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its three steps closed; test/queue-opencode-jobs.test.ts and test/river-added-queue.test.ts pass; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Q-05 was added again with a limit of 1 job. After Resume the River drew its batch from three days before as the current work, five green ticks (three of its steps were skipped) and "no job runs", and ten steps in the next batch. |
+| **Reproduce** | Freeze a batch of five steps, skip three, leave two open in the store and implemented in the work graph, leave its closing sweep open, save a run with until {steps: 1} and open the River. |
+| **Check** | The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its three steps closed; test/queue-opencode-jobs.test.ts and test/river-added-queue.test.ts pass; CI green on main cdce25cb8. 2026-12-23: opened; first step B-602-T01. 2026-12-23, causes: - The two steps the store had open were implemented or closed in the graph, and nothing marks them done in the store, so no pass closed the batch and the River kept it as the running one. The River now puts such a batch in the past once nobody is on it. A verify queue's batch, whose work is implemented steps, stays. - A tick read done before skipped, and a planned step with no hours left counts as awaiting verification, so also a planned skipped step was green. - The plan did not read a run's number of jobs. - "no job runs" was the River's fallback when the queue's health gave no reason. The River now reads the queue's grant: "waits for your approval", or "asks for your approval next" while the card is not made. - A queue just added starts paused by design (F-164-T93): Pause all stores a pause for every queue number, later queues included, and a pause outlives removing the queue. Left to B-602-T02, because #2530, #2546 and #2527 change src/queue-supervisor.ts: the supervisor keeps the old batch as the queue's current one. Tried on its test harness, with the start approved: no job starts, no next batch is frozen and no reason is given, pass after pass. Until then, marking the two open steps done or skipped lets the queue go on. 2026-12-23, review of #2577: the limit sized only batches not frozen yet, and never took off the jobs already started. The service now serves the jobs a queue has left (`QueueGrants.jobLimit`), and the River draws only the steps that will run. The freeze itself still ignores the limit until B-602-T02. 2026-12-23, found while fixing the limit, B-602-T03: a queue on opencode-local does not stop after its N jobs. `QueueSupervisor.underGrant` sends it to a card for each batch (B-447-T06) before it reads the run's limit, and only jobs under a queue's own approval are counted. Each further batch asks with a new card, so nothing starts without the owner; B-602-T02 only keeps each batch at N steps. 2026-12-23, second review of #2577: the steps a frozen batch holds past its queue's limit were listed as free, with a day. They are now drawn nowhere, no other queue plans them, and what needs one of them says that it waits on that queue. The step drawn is the one `nextInQueue` takes, and a queue's named steps come first in its planned batch. A save with more jobs does not give a used-up queue more: until F-268-T03 (#2530) NERV asks again only when the number of queues changes, so the card says to add or remove a queue. With #2530 a Save is the approval and gives the jobs; the test is in B-602-T02. 2026-12-24, B-602-T02, on #2530: the supervisor kept the old batch as the queue's current one: no job started, no next batch was frozen and no reason was given, pass after pass. Now a batch whose every open step was finished elsewhere is closed (its steps marked done with that note) and the next one is frozen; never while a job, an open PR, a claim or an open PR card is on one of its steps, or while that cannot be read: the queue then says what holds it. A freeze takes at most the jobs the queue has left. With none left it freezes nothing and says that its jobs are used up; only the owner's next Save gives more, under a new approval. A queue that starts nothing always gives a reason. 2026-12-24, known limit: the work graph serves a closed step for seven days. An old batch whose step was closed longer ago is not closed by itself: the queue then names the steps and asks to mark each done or skipped.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-624
+
+**A PR with more than 100 files holds every queue of its project**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; test/shipped-work.test.ts passes; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Seen live 2026-12-27 from 04:25: PR #2784 held 321 files. GitHub's PR list gives the first 100, by path; NERV then held each step whose own file sorts later, so queues 1, 2 and 3 started nothing in nerv. |
+| **Reproduce** | An open PR that changes more than 100 files, whose first 100 by path end before docs/work/tasks: every step of the project says it may already be in that PR |
+| **Check** | NERV reads the whole file list of such a PR, page by page; only a step whose own file is in it waits. A list that cannot be read whole in time still holds, as before |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; test/shipped-work.test.ts passes; CI green on main cdce25cb8. 2026-12-27: opened; first step B-624-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-625
+
+**Home: a waiting card whose only field has no name fails axe**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; test/home-page.browser.mjs passes; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-27 while building F-130-T22: on Home a waiting card with one nameless field, such as a single fact to remember, draws a definition list with a value and no term, so a screen reader hears a broken list. Searched the records, steps and open PRs 2026-12-27: none covers it |
+| **Reproduce** | Home with one waiting memory.remember card: axe reports definition-list on the list of web/src/home-needs.ts |
+| **Check** | Such a card shows its value as plain text, looking as before; named fields stay a definition list; axe is clean with both kinds of card |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; test/home-page.browser.mjs passes; CI green on main cdce25cb8. 2026-12-27: opened; first step B-625-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-626
+
+**Terminal windows stand under the header for a frame when it grows after a reload**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; test/terminals-over-page.browser.mjs passes; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | After a reload of the Coding page the header grows (87 to 93 px in the test) when its last parts arrive. The window area learns the new height in the page's next change detection, so one frame is painted with a window's top 6 px under the header. test/terminals-over-page.browser.mjs sometimes measures in that frame and fails with 'reloaded window stays below the header': once in GitHub's run of #2827 and twice on the Mac. |
+| **Reproduce** | Keep a window at the top of the page, reload the Coding page and record each painted frame: header 92.8 px, window 87 px for one frame, then 93 px. Or make the header 40 px taller while a window stands at the top and measure in the same frame. |
+| **Check** | In the frame in which the header grows, the window already starts at or below it; the test fails before the fix every time. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; test/terminals-over-page.browser.mjs passes; CI green on main cdce25cb8. 2026-12-27: opened; first step B-626-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-627
+
+**The Workshop says nothing waits while approval cards do**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its step closed; the words read in both languages, no test for them; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-27: "why mosaico says your turn 3 when i have nothing waiting?" Three coding.push_pr cards waited; the Mosaico and Home count them, the Workshop's Your turn list said "Nothing waits for you in any project." |
+| **Reproduce** | One approval card waits and no step is the owner's: open the Workshop's Your turn. |
+| **Check** | The empty list speaks of steps only and names Home for the cards, in English and Italian. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its step closed; the words read in both languages, no test for them; CI green on main cdce25cb8. 2026-12-27: opened; first step B-627-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### F-221
+
+**Queues that cannot run and queue controls: the parts split from F-164-T92 and F-164-T93**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: its six steps closed; test/queue-buttons.browser.mjs, test/queue-buttons-steps.browser.mjs and test/river-queue-health.browser.mjs pass; CI green on main cdce25cb8.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "ok split T92 T93", accepting the split of F-164-T92 (errors, quotas, limits) and F-164-T93 (Pause, Stop, Resume) proposed 2026-12-14: both were well over their 2 h estimates and wait on F-185-T04 (#1602) and on surfaces not built yet. F-164-T92 keeps part a (queue state and failure causes in src/), F-164-T93 part a (the stored controls the supervisor obeys); the other parts are this record's steps. |
+| **Reproduce** | Start a queue whose runner is signed out, or press Pause on a queue row: today the queue cannot say why it stopped and has no Pause, Stop or Resume |
+| **Check** | Each step's acceptance, with its failing tests first; the queue states and controls agree on every page |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: its six steps closed; test/queue-buttons.browser.mjs, test/queue-buttons-steps.browser.mjs and test/river-queue-health.browser.mjs pass; CI green on main cdce25cb8. 2026-12-27: F-221-T04 implemented (branch river-code-dash), the last open part: Pause, Stop and Resume on every River head and on the step an agent is on. F-221-T03 and F-221-T05 closed with their evidence. Pictures: docs/design/F-221-T04. 2026-12-27: F-221-T03 implemented (#2803, branch feat/queue-buttons): Pause, Stop and Resume on the Timeline's queues and its night lane, Pause all in the header. Its wait on bricks:F-033-T38 was out of date. F-221-T05 is met by F-174-T07's panel in the same pull request and only needs its check. Possible Bricks need, not filed: a place for buttons on a `bx-gantt` group row; until then the queues' rows stand over the chart. 2026-12-18: F-221-T02 implemented (Queue 1, batch 49, branch queue/q1-b49) on the owner's 2026-12-16 answer "Any runner": a limit-held queue offers the first other runner with room on a start card; the owner taps, nothing switches on its own. 2026-12-16: F-221-T02 skipped (Queue QA9): which runners are 'allowed for that queue' is not defined; owner question (A any signed-in runner with room, B a per-queue list) in the step. 2026-12-15: F-221-T01 implemented in #1637 together with F-164-T92, so its queue-health exports are used (check:conventions); next F-221-T02 (the runner switch offer). 2026-12-14: opened; first step F-221-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 

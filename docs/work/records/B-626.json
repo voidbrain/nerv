@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-626",
-  "kind": "bug",
-  "title": "Terminal windows stand under the header for a frame when it grows after a reload",
-  "priority": "P3",
-  "opened": "2026-12-27",
-  "reviewed": "2026-12-27"
-}
