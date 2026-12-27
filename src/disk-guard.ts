@@ -74,7 +74,7 @@ function withoutPaths(text: string, folders: readonly string[]): string {
     });
   }
   return out
-    .replace(/(?:[a-z][\w+.-]*:\/\/|[a-z]:(?=[\\/])|[\w.~-]*)[\\/].*$/i, 'another folder or address')
+    .replace(/(?:[a-z][\w+.-]*:\/\/|\b[a-z]:(?=[\\/])|[\w.~-]*)[\\/].*$/is, 'another folder or address')
     .replace(/\S+@\S+|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[\da-f]*:){2,}[\da-f:.]*/gi, 'another host')
     .replace(/\b(host(?:name)?:?|ENOTFOUND|EAI_AGAIN|ECONNREFUSED)\s+(?!another host)\S+/gi, '$1 another host')
     .replaceAll(slash, '/')
