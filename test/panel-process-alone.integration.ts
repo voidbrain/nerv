@@ -10,6 +10,7 @@ import { request } from 'node:https';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { loadNativeTLS } from '../src/native-auth.ts';
 import { panelAddress } from '../src/panel-server.ts';
 test(
@@ -95,7 +96,13 @@ test(
       );
       assert.equal(pair.status, 0, pair.stderr);
       // A mistyped option never makes a panel that may do more.
-      for (const wrong of [['--readonly'], ['--readonly', '--host'], ['--host', '--read-only']]) {
+      for (const wrong of [
+        ['--readonly'],
+        ['--readonly', '--host'],
+        ['--host', '--read-only'],
+        ['--read-only', '--queues'],
+        ['--resume', '--read-only'],
+      ]) {
         const typo = spawnSync(process.execPath, ['src/cli.ts', 'pair', '--panel', 'Kitchen', ...wrong], {
           env,
           encoding: 'utf8',
@@ -103,6 +110,22 @@ test(
         assert.notEqual(typo.status, 0, wrong.join(' '));
         assert.doesNotMatch(typo.stdout, /nerv1:/);
       }
+      // F-011-T09: what a panel may do with the queues is asked for by name, never given with the rest.
+      const scopes = (options: string[]) => {
+        const made = spawnSync(
+          process.execPath,
+          ['src/cli.ts', 'pair', '--panel', 'Kitchen', ...options, '--host', '192.0.2.2'],
+          { env, encoding: 'utf8' },
+        );
+        assert.equal(made.status, 0, made.stderr);
+        const auth = new DatabaseSync(join(home, 'native-auth.sqlite'), { readOnly: true });
+        const last = auth.prepare('SELECT scopes FROM panel_tickets ORDER BY expires DESC').get();
+        auth.close();
+        return (last as { scopes: string }).scopes;
+      };
+      assert.equal(scopes([]), 'read decide ask');
+      assert.equal(scopes(['--queues']), 'read decide ask queues');
+      assert.equal(scopes(['--queues', '--resume']), 'read decide ask queues resume');
       // The other two still listen on this machine alone. A VPN's tunnel answers on every port: not an address to ask.
       const free = await port();
       for (const { address } of Object.values(networkInterfaces())

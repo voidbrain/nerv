@@ -15,6 +15,18 @@ export interface FoundDatabases {
   /** The search stopped before it saw everything. */
   more: boolean;
 }
+export type PlaceKind = 'checkout' | 'own' | 'worktree' | 'job';
+/** F-174-T86: what a search in all places, or a path, found. */
+export interface FoundAnywhere {
+  files: { place: string; path: string; label?: string; kind?: PlaceKind }[];
+  more: boolean;
+  /** The names of the places that were not searched to the end. */
+  unfinished: string[];
+}
+/** How a SQLite file is named; what it is its first bytes say. */
+export const DATABASE_NAME = /\.(?:db3?|sqlite3?)$/i;
+/** Whether the owner typed where a file is, not a part of its name. */
+export const isPath = (text: string): boolean => /^["']?(?:~?\/|[a-z]:[\\/])/i.test(text.trim());
 export interface DatabaseColumn {
   name: string;
   type: string;

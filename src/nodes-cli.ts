@@ -2,6 +2,7 @@ import { writeUpdaterResult } from './updater-result.ts';
 import { noticeStopped } from './updater-notice.ts';
 import { updateProgress, type UpdateProgress } from './update-progress.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
+import { stopAllowed } from './terminal-working.ts';
 import { applyDrained, drainingLine, drainingStep, lifecycleDrained } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
@@ -185,7 +186,9 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       const action = required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall';
       result = await lifecycleDrained(home, action, () => planService(host, action, values.get('revision')));
     } else if (command === 'lifecycle-apply') {
-      result = await applyDrained(host, planOf(parseNodeInput(file(required('plan'))), host), required('confirm'));
+      result = await applyDrained(host, planOf(parseNodeInput(file(required('plan'))), host), required('confirm'), {
+        agents: stopAllowed(home),
+      });
     } else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
     else if (command === 'lifecycle-recover')
       result = await recoverServiceUpdate(

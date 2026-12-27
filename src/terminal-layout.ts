@@ -7,6 +7,7 @@
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { isConversation } from './terminal-conversation.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
 
@@ -40,7 +41,7 @@ const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, host, show, path, within, state, ...rest } = w as Record<string, unknown>;
+  const { agent, conversation, host, show, path, within, state, ...rest } = w as Record<string, unknown>;
   // F-174-T25: the label of a saved SSH host, shown in the header of a window whose terminal has ended.
   if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
     return false;
@@ -55,6 +56,8 @@ const isWindow = (w: unknown): w is SavedWindow => {
   if ('within' in w && !(typeof within === 'string' && within.length > 0 && within.length <= 4096)) return false;
   if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
   if ('agent' in w && !(typeof agent === 'string' && /^[a-z]{1,20}$/.test(agent))) return false;
+  // Only with an agent that takes one, and in that agent's own form.
+  if ('conversation' in w && !isConversation(String(agent), conversation)) return false;
   if (Object.keys(rest).sort().join() !== KEYS.join()) return false;
   const { id, folder, x, y, width, height } = rest;
   return (
@@ -136,6 +139,8 @@ export interface TerminalNote {
   label: string;
   path: string;
   agent?: string;
+  /** F-174-T51: the ID of the agent's conversation. */
+  conversation?: string;
   /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
   host?: string;
   device: string;
@@ -178,6 +183,7 @@ export function parseNote(text: string): TerminalNote | undefined {
       label: v.label,
       path: v.path,
       ...(v.agent !== undefined ? { agent: v.agent } : {}),
+      ...(isConversation(String(v.agent), v.conversation) && { conversation: v.conversation }),
       ...(v.host !== undefined ? { host: v.host } : {}),
       device: v.device,
       started: v.started,

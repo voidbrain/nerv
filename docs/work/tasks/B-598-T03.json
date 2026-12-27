@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-598-T03",
+  "parent": "B-598",
+  "title": "A coding job in several steps keeps its plan with secrets hidden",
+  "goal": "No secret stays readable in the plan of a coding job",
+  "status": "planned",
+  "acceptance": [
+    "Found while building B-598-T02 (#2861): a coding job given in several steps keeps its task and its steps as given in coding_job_plans and coding_job_steps, and what one step leaves for the next (handoff) as the agent wrote it, because it goes on from there after a restart",
+    "Recommended way, the one of B-598-T01 and no new place for secrets: the tables get the task, the steps and the handoffs with secrets hidden, also one the owner gave in answer to a question (Ledger.hidesIn, B-598-T02); the real text stays in the service's memory while the job runs, and is let go when the job ends",
+    "After a restart, a job whose plan had a secret hidden does not go on by itself and never gets the mark in its place: it says which step is next and that it has to be started again with the secret. A job without one goes on as before",
+    "Rows written before are not changed (the owner question in the record covers them)",
+    "Failing first: a test across the runner and the database, with an invented token and a bare one: no table holds it while the job runs, after its end and after a restart; each step still gets the real text; a plan without a secret resumes after a restart"
+  ],
+  "dependsOn": [
+    "B-598-T02"
+  ],
+  "resources": [
+    "src/coding-job-steps.ts",
+    "src/coding-job-runner.ts",
+    "src/chat-secrets.ts",
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/B-598.md",
+    "test/action-secrets.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

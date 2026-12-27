@@ -4,10 +4,11 @@
   "parent": "B-627",
   "title": "The Workshop says nothing waits while approval cards do",
   "goal": "The Workshop says nothing waits while approval cards do",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The empty list speaks of steps only and names Home for the cards, in English and Italian.",
-    "2026-12-27, implemented: \"No step waits for you. Cards to approve are on Home.\" and its Italian"
+    "2026-12-27, implemented: \"No step waits for you. Cards to approve are on Home.\" and its Italian",
+    "2026-12-27, closed by a reader who did not build it, on main cdce25cb8 (CI green): read, there is no test for it: web/src/i18n.ts liNothing says it in both languages and web/src/work-graph.ts shows it for the empty list."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,7 +27,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
     "agentHours": 0
   },
@@ -34,6 +35,10 @@
   "prs": [
     {
       "pr": 2833
+    },
+    {
+      "pr": 2867,
+      "note": "closed"
     }
   ],
   "areas": [

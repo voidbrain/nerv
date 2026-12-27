@@ -891,7 +891,7 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
   const other = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'qwen' })).body.id;
   b.host.say({ type: 'data', id: other, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 5);
-  assert.equal(typed(b.host)[4], 'qwen', 'another command waits again');
+  assert.match(typed(b.host)[4]!, /^qwen --session-id [a-f0-9-]{36}$/, 'another command waits again');
 });
 
 test('a command changed before Enter, by the arrow for the last one say, does not count as run', async (t) => {

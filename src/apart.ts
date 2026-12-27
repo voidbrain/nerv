@@ -51,8 +51,15 @@ export function askApart<T>(
     child.once('error', fail);
     child.once('exit', () => fail(new Error('The process ended early.')));
   });
-  child.send(request, () => {});
   const end = () => killChild(child, 'SIGKILL');
+  try {
+    child.send(request, () => {});
+  } catch (e) {
+    // It would wait for its question for ever.
+    heard.catch(() => {});
+    end();
+    throw e;
+  }
   if (signal?.aborted) end();
   signal?.addEventListener('abort', end, { once: true });
   void gone.then(() => signal?.removeEventListener('abort', end));

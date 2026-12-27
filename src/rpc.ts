@@ -205,6 +205,7 @@ export const communicationGraph = [
       'misato.ask',
       'misato.answer',
       'misato.claim',
+      'misato.said',
       'memory.recall',
       'kaji.bases',
       'documents.find',

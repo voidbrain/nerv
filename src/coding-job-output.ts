@@ -129,6 +129,11 @@ const SECRET_PATTERNS: RegExp[] = [
   // F-174-T13: a signed web token (JWT), a Google key, and the keys AWS, WireGuard and kubectl keep in their files.
   /(?<![\w-])eyJ[\w-]{10,400}\.eyJ[\w-]{10,}(?:\.[\w-]*)?/g,
   /\bAIza[\w-]{35}/g,
+  // B-598-T02: GitLab, npm, Hugging Face and Stripe say in the first letters whose token it is; a Telegram bot's has its number.
+  /\bglpat-[\w-]{15,}/g,
+  /\b(?:npm|hf)_[A-Za-z0-9]{20,}\b/g,
+  /\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,}\b/g,
+  /(?<![\w:])\d{8,10}:[\w-]{30,}/g,
   /((?:secret_?access_?key|session_?token)["']?\s{0,20}[=:]\s{0,20}["']?)[A-Za-z0-9/+]{40,}={0,2}(?![\w(.])/gi,
   /\b((?:PrivateKey|PresharedKey)\s{0,20}=\s{0,20})[A-Za-z0-9+/]{43}=/g,
   /\b(client-key-data["']?\s{0,20}:\s{0,20}["']?)[A-Za-z0-9+/]{16,}={0,2}/g,
@@ -274,33 +279,41 @@ function hideKeys(text: string): string {
   return out + text.slice(done);
 }
 
-/** Hides tokens, keys and secret values; everything else of the line stays. */
-export function redactOutput(text: string): string {
-  let out = hideKeys(text);
-  for (const pattern of SECRET_PATTERNS)
+/** Hides what a pattern finds, except a match that `keep` takes for ordinary text. */
+export function hideMatches(
+  text: string,
+  patterns: readonly RegExp[],
+  keep?: (m: { value: string; rest: string; match: string; before: string }) => boolean,
+): string {
+  let out = text;
+  for (const pattern of patterns)
     out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
       // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
       const [before, after] = around(match, rest.slice(0, -2));
+      const [at, whole] = rest.slice(-2) as [number, string];
+      const value = match.slice(before.length, match.length - after.length);
+      if (
+        keep?.({
+          value,
+          rest: whole.slice(at + before.length, at + before.length + 200),
+          match,
+          before: whole[at - 1] ?? '',
+        })
+      )
+        return match;
       return `${before}[redacted]${after}`;
     });
   return out;
 }
 
-const SECRET_NAME = /(?:token|secret|password|passwd|api_?key)$/i;
+/** Hides tokens, keys and secret values; everything else of the line stays. */
+export function redactOutput(text: string): string {
+  return redactExcept(text);
+}
 
-/** B-598: `redactOutput` for each text in a JSON value; under a name that says it is a secret, the whole text. */
-export function redactValue<T>(value: T, name = ''): T {
-  const hide = (v: unknown, k: string): unknown =>
-    typeof v === 'string'
-      ? v && SECRET_NAME.test(k)
-        ? '[redacted]'
-        : redactOutput(v)
-      : Array.isArray(v)
-        ? v.map((item) => hide(item, k))
-        : v && typeof v === 'object'
-          ? Object.fromEntries(Object.entries(v).map(([key, item]) => [key, hide(item, key)]))
-          : v;
-  return hide(value, name) as T;
+/** `redactOutput`, except for what `keep` takes for ordinary text. */
+export function redactExcept(text: string, keep?: Parameters<typeof hideMatches>[2]): string {
+  return hideMatches(hideKeys(text), SECRET_PATTERNS, keep);
 }
 
 /** What of a match stays: a secret's name before it, its closing quote after it. */
@@ -461,7 +474,7 @@ function secretSpans(text: string): [from: number, to: number][] {
  * letters, or a value right after its name (a group, which stays). None is how a text of ordinary words ends.
  */
 const CUT_PATTERNS: RegExp[] = [
-  /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza)[\w-]*$/,
+  /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza|glpat-|[sr]k_live_)[\w-]*$/,
   /(?<![\w-])eyJ[\w-]*(?:\.[\w-]*){0,2}$/,
   // `sk-learn` is a word: a key has a digit, or its maker's name.
   /(?<![A-Za-z0-9])sk-(?:ant-|proj-|(?=[\w-]*\d))[\w-]*$/,
