@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Ten steps from F-247-T01's agent list are checked with F-247-T02's brief; each closes with its screenshot or reopens with what differs; the batch report counts both, and the next batches follow from the list",
-    "2026-12-27, done: seven closed, none reopened, three with a question to the owner, on one page: docs/evaluations/2026-12-27-look-checks/README.md"
+    "2026-12-27, done: seven closed, none reopened, three with a question to the owner, on one page: docs/evaluations/2026-12-27-look-checks/README.md",
+    "2026-12-28, the list's other five agent steps: four closed, none reopened, F-174-T82 already closed by another reader: docs/evaluations/2026-12-28-look-checks/README.md"
   ],
   "dependsOn": [
     "F-247-T02"
