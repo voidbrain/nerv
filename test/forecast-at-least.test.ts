@@ -47,7 +47,7 @@ const known = (nodes: readonly WorkGraphNode[], hours: number) =>
       : n,
   );
 const itemsOf = (nodes: readonly WorkGraphNode[], settings: ForecastSettings, plan?: ForecastPlan) =>
-  new Map(forecast(nodes, settings, speed, now, plan).items.map((i) => [i.stepId ?? i.id.slice(6), i]));
+  new Map(forecast(nodes, settings, speed, now, plan).items.map((i) => [i.id.slice('alpha:'.length), i]));
 
 /** The same numbers on every run. */
 function numbers(seed: number) {
