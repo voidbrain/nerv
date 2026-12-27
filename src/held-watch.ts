@@ -67,7 +67,7 @@ export class HeldWatch {
   }
 
   /** Runs `work` and notes how long it held the thread; what it waits for later holds nothing. */
-  run<T>(name: string, work: () => T): T {
+  readonly run = <T>(name: string, work: () => T): T => {
     const from = this.now();
     this.inner.push(0);
     try {
@@ -77,7 +77,7 @@ export class HeldWatch {
       this.parts.set(name, (this.parts.get(name) ?? 0) + took - this.inner.pop()!);
       if (this.inner.length) this.inner[this.inner.length - 1]! += took;
     }
-  }
+  };
 
   /** `dispatchRpc`, each call timed under its method. */
   readonly dispatch = (value: unknown, handler: RpcHandler): ReturnType<typeof dispatchRpc> =>

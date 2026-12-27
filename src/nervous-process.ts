@@ -160,11 +160,10 @@ const schedule = () => {
 };
 await step('first scheduler tick');
 schedule();
-const held = watchThisProcess((line) => console.error(line));
-const { dispatch } = held;
+const { dispatch, run: timed } = watchThisProcess((line) => console.error(line));
 const timer = setInterval(() => {
   try {
-    held.run('the scheduler', schedule);
+    timed('the scheduler', schedule);
   } catch {
     console.error('Nervous scheduler tick failed.');
   }
