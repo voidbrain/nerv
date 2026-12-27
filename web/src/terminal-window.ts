@@ -50,6 +50,11 @@ const REFUSED = [4401, 1013, 1003];
           }}</bx-button>
         }
       </div>
+    } @else if (watching()) {
+      <div class="bar" role="status">
+        <span data-testid="tm-watch">{{ t().tmWatch }}</span>
+        <bx-button size="sm" data-testid="tm-take" (click)="take()">{{ t().tmTake }}</bx-button>
+      </div>
     }
     <p class="said" role="status" data-testid="tm-drop">{{ said() }}</p>
     <p class="said" role="status" data-testid="tm-input-lost">{{ inputLost() ? t().tmInputLost : '' }}</p>
@@ -67,6 +72,7 @@ const REFUSED = [4401, 1013, 1003];
     @for (n of rounds(); track n) {
       <bx-terminal
         data-testid="tm-screen"
+        [class.watching]="watching()"
         [label]="label() + '. ' + t().tmLeave"
         (key)="type($event)"
         (pasted)="type(pasting.text($event))"
@@ -106,6 +112,10 @@ const REFUSED = [4401, 1013, 1003];
       display: block;
       flex: 1;
       min-height: 0;
+    }
+    /* It has the size of the view that types, which may be larger than this one. */
+    bx-terminal.watching {
+      overflow: auto;
     }
     /* One window at a time under tabs: nothing around it gives it a height. */
     @container terminals (max-width: 719.98px) {
@@ -158,7 +168,12 @@ export class TerminalWindow {
   private dropping: Set<string> | undefined;
   protected pasting = new PasteMode();
   private socket: WebSocket | undefined;
+  /** The size this window has room for. */
   private cells: TerminalSize | undefined;
+  /** F-174-T44: another view types; this one shows the terminal in that view's size. */
+  protected readonly watching = signal<TerminalSize | undefined>(undefined);
+  /** The emulator is being set to that size, which it reports as if the window had changed. */
+  private following = false;
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
   private live = false;
   private gone = false;
@@ -208,6 +223,7 @@ export class TerminalWindow {
     this.disconnect();
     this.lost.set(false);
     this.inputLost.set(false);
+    this.watching.set(undefined);
     const turn = ++this.turn;
     const path = `terminals/${this.terminal()}/ticket`;
     const asked = await this.tickets.ask(async (signal) => {
@@ -256,6 +272,8 @@ export class TerminalWindow {
       }
       const said = JSON.parse(data) as
         | { live: true }
+        | { watch: TerminalSize }
+        | { typing: true }
         | { rejoining: boolean }
         | { inputLost: true }
         | { says: AgentSays }
@@ -269,6 +287,19 @@ export class TerminalWindow {
         if (this.socket !== socket) return;
         this.joining.set(said.rejoining ? 'host' : '');
         this.dropped.emit();
+        return;
+      }
+      if ('watch' in said) {
+        if (this.socket !== socket) return;
+        this.watching.set(said.watch);
+        // In its turn: the kept output that follows is drawn in this size.
+        before = before.then(() => this.follow());
+        return;
+      }
+      if ('typing' in said) {
+        if (this.socket !== socket) return;
+        this.watching.set(undefined);
+        before = before.then(() => this.ownSize());
         return;
       }
       if ('inputLost' in said) {
@@ -305,7 +336,7 @@ export class TerminalWindow {
   }
 
   protected type(text: string): void {
-    if (!this.live) return;
+    if (!this.live || this.watching()) return;
     if (!this.joining() && isOwnerTyping(text)) this.inputLost.set(false);
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
@@ -329,6 +360,10 @@ export class TerminalWindow {
       this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
       return;
     }
+    if (this.watching()) {
+      this.said.set(this.t().tmDropWatch);
+      return;
+    }
     const items = all.slice(0, MAX_DROPPED);
     // Read now: they are gone once this event is over.
     const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
@@ -347,7 +382,8 @@ export class TerminalWindow {
       else for (const file of files) line += (await this.find(file, said)) ?? '';
       if (this.gone) return;
       const text = line && this.pasting.path(line);
-      if (text) {
+      if (text && this.watching()) said.add(this.t().tmDropWatch);
+      else if (text) {
         this.type(text);
         this.screen()?.focus();
       } else if (line) said.add(this.t().tmDropNoPaste);
@@ -380,9 +416,37 @@ export class TerminalWindow {
     this.choice.set(undefined);
     return text;
   }
+  protected take(): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ take: true }));
+  }
+  private async follow(): Promise<void> {
+    const size = this.watching();
+    if (!size) return;
+    this.following = true;
+    await this.screen()?.resize(size.cols, size.rows);
+    this.following = false;
+  }
+  /** This view types again: in the size it has room for, which the base has not heard yet. */
+  private async ownSize(): Promise<void> {
+    const { cells } = this;
+    if (cells) {
+      await this.screen()?.resize(cells.cols, cells.rows);
+      this.fit(cells);
+    }
+    this.screen()?.focus();
+  }
   protected fit(size: TerminalSize): void {
+    const shown = this.watching();
+    if (shown && this.following && size.cols === shown.cols && size.rows === shown.rows) {
+      this.cells ??= size;
+      return;
+    }
     this.cells = size;
     this.size.emit(size);
+    if (shown) {
+      void this.follow();
+      return;
+    }
     if (this.socket?.readyState === WebSocket.OPEN)
       this.socket.send(JSON.stringify({ cols: size.cols, rows: size.rows }));
   }

@@ -57,7 +57,10 @@ agent, that agent cannot be asked.
 The server part exists on F-174-T02's branch: a session takes up to 8 viewers and sends each the last 256 KB and then
 the live output. Missing: today every viewer may type, and the last resize wins. So:
 
-- One view types and sets the size, the others watch and have "Type here".
+- One view types and sets the size, the others watch and have "Type here". Built in F-174-T44: a view that joins while no
+  other is there types at once; one that joins others watches. When the typing view goes away nobody types until a view
+  asks, even if only one is left, so a phone that looks never takes the size by itself. The base drops keys and sizes of
+  the others.
 - "Own window" opens the same session in a browser window. Its place in the page says so, with "Bring back".
 - Closing the browser window brings it back. Only the window's close button ends the terminal. A reload finds it again.
 - A blocked popup changes nothing and says how to allow it.

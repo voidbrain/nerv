@@ -131,6 +131,9 @@ interface Entry extends TerminalView {
   bytesIn: number;
   bytesOut: number;
   viewers: Set<WebSocket>;
+  /** F-174-T44: the one view whose keys and size count; none once it went away, until another asks. */
+  typist?: WebSocket;
+  size: { cols: number; rows: number };
   mains: ReadonlyMap<string, string>;
   /** F-174-T72: bytes the host sends again at a join that this service has already shown. */
   again?: number;
@@ -245,6 +248,11 @@ const isSize = (cols: unknown, rows: unknown): boolean =>
   (cols as number) <= 500 &&
   (rows as number) >= 1 &&
   (rows as number) <= 300;
+
+/** F-174-T44: a view asks to be the one that types ("Type here"). */
+const TAKE = JSON.stringify({ take: true });
+/** What a view that only watches hears: the size to show. */
+const watch = ({ size }: Entry): string => JSON.stringify({ watch: size });
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -446,6 +454,7 @@ export class Terminals {
       bytesIn: 0,
       bytesOut: 0,
       viewers: new Set(),
+      size: { cols: cols as number, rows: rows as number },
       mains: new Map(),
     };
     const label = agent ? `${agent.name} · ${place.label}` : place.label;
@@ -563,6 +572,7 @@ export class Terminals {
     client.once('close', () => {
       clearInterval(check);
       entry.viewers.delete(client);
+      if (entry.typist === client) entry.typist = undefined;
     });
     client.on('message', (data, binary) => {
       if (client.readyState !== WebSocket.OPEN || !entry.open) return;
@@ -571,6 +581,8 @@ export class Terminals {
         return;
       }
       if (binary) {
+        // Dropped, not an error: a key may cross with another view that takes over.
+        if (entry.typist !== client) return;
         const bytes = Buffer.isBuffer(data) ? data : Buffer.concat([data].flat() as Buffer[]);
         entry.bytesIn += bytes.length;
         entry.status?.now.typed(bytes, this.now());
@@ -579,12 +591,27 @@ export class Terminals {
         this.host?.send({ type: 'input', id, data: bytes });
         return;
       }
-      const size = readSize(String(data));
-      if (size) {
+      const text = String(data);
+      if (text === TAKE) {
+        const { typist } = entry;
+        entry.typist = client;
+        if (typist && typist !== client) typist.send(watch(entry));
+        client.send(JSON.stringify({ typing: true }));
+        return;
+      }
+      const size = readSize(text);
+      if (!size) client.close(1003, 'Send bytes, or the size.');
+      else if (entry.typist === client) {
+        entry.size = size;
         entry.status?.now.resized(this.now());
         this.host?.send({ type: 'resize', id, ...size });
-      } else client.close(1003, 'Send bytes, or the size.');
+        for (const viewer of entry.viewers) if (viewer !== client) viewer.send(watch(entry));
+      }
     });
+    // The only view types; one that joins others watches, so a phone that looks changes nothing. First of all, so its
+    // emulator has the size before the kept output.
+    if (entry.viewers.size) client.send(watch(entry));
+    else entry.typist = client;
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
     // at its start; a later one after the kept output, whose questions nobody asks any more.
     const live = () => client.send(JSON.stringify({ live: true }));
@@ -893,6 +920,7 @@ export class Terminals {
       bytesIn: t.bytesIn,
       bytesOut: t.bytesOut,
       viewers: new Set(),
+      size: { cols: t.cols, rows: t.rows },
       mains: new Map(Object.entries(known?.mains ?? {})),
     };
   }
