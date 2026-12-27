@@ -432,6 +432,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       devices,
       pairing,
       loginCodes,
+      ownSignIn,
       dropExpired,
       codeTtl,
       sessionTtl,

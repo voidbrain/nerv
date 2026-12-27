@@ -5,6 +5,7 @@ import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseUse } from './database-ledger.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { GitUse, GitUseEnd, GitUseStarted } from './git-ledger.ts';
+import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
 import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
@@ -878,16 +879,12 @@ export class Runtime implements StoreApi {
     await this.nervous.call('terminal.unknown', { ...info });
   }
   /** F-174-T18: one look at a database, for the ledger (src/database-ledger.ts). */
-  recordDatabaseUse(use: DatabaseUse): Promise<string> {
-    return this.nervous.call('database.used', { ...use }) as Promise<string>;
-  }
+  recordDatabaseUse = (use: DatabaseUse) => this.nervous.call('database.used', { ...use }) as Promise<string>;
+  /** F-239-T02: the questions about repositories' Git settings; the process that runs the jobs holds them. */
+  readonly gitSettings: GitSettingsApi = gitSettingsOver((method, params) => this.nervous.call(method, params));
   /** F-174-T16: what the Git window does, through the gate before and written down after. */
-  recordGitStart(use: GitUse): Promise<GitUseStarted> {
-    return this.nervous.call('git.start', { ...use }) as Promise<GitUseStarted>;
-  }
-  async recordGitEnd(use: GitUseEnd): Promise<void> {
-    await this.nervous.call('git.end', { ...use });
-  }
+  recordGitStart = (use: GitUse) => this.nervous.call('git.start', { ...use }) as Promise<GitUseStarted>;
+  recordGitEnd = (use: GitUseEnd) => this.nervous.call('git.end', { ...use }) as Promise<void>;
   /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
   openTerminals(): Promise<OpenTerminalRecord[]> {
     return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;

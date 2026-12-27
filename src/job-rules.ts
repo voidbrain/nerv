@@ -17,6 +17,8 @@ export type JobWait =
   | { cause: 'repo-held'; repo: string; running: number; limit: number }
   /** The files could not be compared (yet): as strict as one job per repository. */
   | { cause: 'repo-held'; repo: string; unread: true }
+  /** The owner has not said yet which shared Git settings stay after a stop (src/git-settings.ts). */
+  | { cause: 'git-settings'; repo: string }
   | { cause: 'same-record'; repo: string; on: string }
   | { cause: 'same-area'; repo: string; on: string; area: string }
   | { cause: 'file-overlap'; repo: string; on: string; file: string }
@@ -75,6 +77,7 @@ const TEXT = {
     busy: (repo: string) => `repository ${repo} busy`,
     full: (repo: string, n: number, limit: number) => `repository ${repo} runs ${n} of ${limit} jobs`,
     unread: (repo: string) => `repository ${repo}: the files its running jobs change are not read yet`,
+    settings: (repo: string) => `waits for your answer about the Git settings of ${repo}`,
     record: (on: string) => `waits for ${on}, a step of the same record`,
     area: (on: string, area: string) => `waits for ${on}, a step of the same area (${area})`,
     file: (on: string, file: string) => `waits for ${on}, which changes ${file} too`,
@@ -84,6 +87,7 @@ const TEXT = {
     busy: (repo: string) => `repository ${repo} occupato`,
     full: (repo: string, n: number, limit: number) => `repository ${repo}: ${n} job in corso su ${limit}`,
     unread: (repo: string) => `repository ${repo}: i file che i job in corso cambiano non sono ancora letti`,
+    settings: (repo: string) => `aspetta la tua risposta sulle impostazioni Git di ${repo}`,
     record: (on: string) => `aspetta ${on}, un passo dello stesso record`,
     area: (on: string, area: string) => `aspetta ${on}, un passo della stessa area (${area})`,
     file: (on: string, file: string) => `aspetta ${on}, che cambia anche ${file}`,
@@ -94,9 +98,13 @@ const TEXT = {
 /** The wait in the owner's words; with a limit of 1 as before it. */
 export function jobWaitText(w: JobWait, language: DateLanguage): string {
   const t = TEXT[language];
+  if (w.cause === 'git-settings') return t.settings(w.repo);
   if (w.cause === 'same-record') return t.record(w.on);
   if (w.cause === 'same-area') return t.area(w.on, w.area);
   if (w.cause === 'file-overlap') return 'many' in w ? t.many(w.on) : t.file(w.on, w.file);
   if ('unread' in w) return t.unread(w.repo);
   return w.limit === 1 ? t.busy(w.repo) : t.full(w.repo, w.running, w.limit);
 }
+
+/** That a job holds the repository, whichever it is. */
+export const busyText = (repo: string, language: DateLanguage): string => TEXT[language].busy(repo);

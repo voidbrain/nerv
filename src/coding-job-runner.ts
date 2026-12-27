@@ -1,4 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
@@ -20,9 +19,8 @@ import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
-import type { GhRun } from './released-prerequisites.ts';
-import { JobNeighbours } from './job-neighbours.ts';
-import { ADD_ONLY_FILES, jobWaitText } from './job-rules.ts';
+import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
+import { jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import {
@@ -38,7 +36,6 @@ import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } fro
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, promptHash, type SessionLimitResumes } from './session-limit-resume.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
 import {
   gatePackage,
@@ -96,8 +93,7 @@ type JobLaunch = CodingJobStart & {
   goesOnInPlace?: boolean;
 };
 
-/** B-614: the job cannot go on: its folder is gone, its work was changed meanwhile, its spending limit is used up. */
-export class NotResumedError extends Error {}
+export { NotResumedError };
 
 /** B-614: a job with less than this left of its spending limit does not go on. */
 export const MIN_LEFT_USD = 0.01;
@@ -147,11 +143,9 @@ export interface PackageCard {
   why: string;
 }
 
-export interface CodingJobDeps {
-  db: DatabaseSync;
+export interface CodingJobDeps extends NeighbourDeps {
   /** B-598-T02: whether a request's text holds a secret, one the owner answered with included: such a task is not kept. */
   hidesIn?: (sortieId: string, text: string) => boolean;
-  allowlist: () => readonly AllowedCodingRepo[];
   /**
    * The agent's runner. F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets;
    * F-223-T03: `laneId` is the lane that covered the start.
@@ -162,11 +156,6 @@ export interface CodingJobDeps {
     /** B-614: `resume`: the session it goes on with; `spentUsd`: what the job has used of its limit before. */
     context?: { queue?: number; step?: string; laneId?: string; resume?: string; spentUsd?: number },
   ) => CodingJobAgentRunner;
-  /** F-239-T02: how many jobs may run in one repository at once (absent: 1), and the files two may both change. */
-  jobsPerRepo?: () => number;
-  addOnlyFiles?: () => readonly string[];
-  /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
-  neighbourGh?: GhRun;
   /** NERV's data folder, for what a job's start keeps there (`runCodingJobInWorktree`). */
   dataDir?: string;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
@@ -248,58 +237,6 @@ const WRITE_EVERY_MS = 5000;
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 const ON_BEHALF_OF = /^(owner|queue \d{1,2})$/;
 
-/**
- * F-221-T01: why a run ended, from the result's own fields: a limit whose session resumes itself (handed off, not a
- * needs-attention), a limit, a stop, or the runner's error; never the agent's summary.
- */
-function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined): JobEnd {
-  if (res.limit) {
-    const resetAt = new Date(res.limit.resetAt).toISOString();
-    return { cause: limited && !limited.startsWith(NEEDS_ATTENTION) ? 'session-resume' : 'quota', resetAt };
-  }
-  if (res.status === 'cancelled') return { cause: 'cancelled' };
-  if (res.reachedLimit) return { cause: 'use-limit' };
-  if (res.dayCredit) return { cause: 'day-credit' };
-  if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
-  return {};
-}
-
-/** F-216-T08: what a run came to, for its row in the history. */
-function jobCameTo(
-  res: CodingJobResult,
-  detail: string,
-  sentBack: string | null,
-  work: Awaited<ReturnType<typeof jobBranchWork>> | undefined,
-  /** The commit the job's run before this one left. */
-  before: string | undefined,
-): CodingRunEnd {
-  const idle = work && (!work.commits || work.head === before) && res.diffSummary === '(no changes)';
-  const result =
-    res.limit || res.status === 'cancelled'
-      ? 'stopped'
-      : res.status !== 'completed' || sentBack || !res.testResult.passed
-        ? 'failed'
-        : idle
-          ? 'no-changes'
-          : 'finished';
-  // The branch does not hold work nobody committed: a job that left some has not changed "0 files".
-  const uncounted =
-    res.diffSummary !== '(no changes)' &&
-    !res.leftover?.startsWith('The work in progress is committed as ') &&
-    (res.status !== 'completed' || !work?.files);
-  const reason = res.leftover ? detail.replace(` ${res.leftover}`, '') : detail;
-  return {
-    state: res.limit ? 'failed' : res.status,
-    result,
-    detail: res.limit ? `Usage limit. ${reason}` : (sentBack ?? reason),
-    leftover: res.leftover,
-    tokens: res.spend.tokens,
-    costUsd: res.spend.costUsd,
-    ...(work ? { pushed: work.pushed, head: work.head } : {}),
-    ...(work && !uncounted ? { filesChanged: work.files, lines: work.lines } : {}),
-  };
-}
-
 export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly plans: CodingJobSteps;
@@ -328,17 +265,7 @@ export class CodingJobs {
   readonly neighbours: JobNeighbours;
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
-    this.neighbours = new JobNeighbours({
-      db: deps.db,
-      repo: (id) => deps.allowlist().find((r) => r.id === id),
-      limit: () => deps.jobsPerRepo?.() ?? 1,
-      addOnlyFiles: () => deps.addOnlyFiles?.() ?? ADD_ONLY_FILES,
-      areas: (repo, step) => {
-        const { areas } = (stepFile(repo.localPath, step) ?? {}) as { areas?: unknown };
-        return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
-      },
-      ...(deps.neighbourGh ? { gh: deps.neighbourGh } : {}),
-    });
+    this.neighbours = neighboursOf(deps);
     this.jobs = new EvaJobs(deps.db);
     this.plans = new CodingJobSteps(deps.db);
     this.history = new CodingJobHistory(deps.db);
@@ -712,14 +639,8 @@ export class CodingJobs {
         hash: input.agent + ':' + (input.model ?? ''),
       },
       new Date(),
-      () => {
-        // A restart in the place its run just gave up was compared with every job that began meanwhile.
-        if (input.goesOnInPlace) return null;
-        const wait = this.neighbours.wait(repo.id, { job: jobId, step: input.stepId ?? null }, false);
-        if (!wait) return null;
-        // With one job at a time the receipt's own words name the job that holds the repository.
-        return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
-      },
+      // A restart in the place its run just gave up was compared with every job that began meanwhile.
+      () => (input.goesOnInPlace ? null : this.neighbours.refusal(repo.id, jobId, input.stepId)),
     );
     const leased = input.agent === 'opencode' && input.model;
     if (leased)
@@ -1025,13 +946,7 @@ export class CodingJobs {
           await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
           record({ state: 'failed', result: 'failed', detail: why });
-          this.jobEnded(
-            queueRow,
-            'failed',
-            why,
-            { cause: err instanceof NotResumedError ? 'not-resumed' : classifyRunFailure(input.agent, why).cause },
-            input.agent,
-          );
+          this.jobEnded(queueRow, 'failed', why, thrownEnd(input.agent, err), input.agent);
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
           this.deps.notify(
             err instanceof NotResumedError

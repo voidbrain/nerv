@@ -9,12 +9,14 @@ import { handleSettingsRoutes } from './server-routes-settings.ts';
 import { handleChatRoutes } from './server-routes-chat.ts';
 import { handleReminderRoutes } from './server-routes-reminders.ts';
 import { handleStatusRoutes } from './server-routes-status.ts';
+import { handleGitSettingsRoutes } from './server-routes-git-settings.ts';
 import type { RouteContext } from './server-route-context.ts';
 
 const AREAS: ReadonlyArray<(c: RouteContext) => Promise<boolean>> = [
   handleActivityRoutes,
   handleLiveIndexRoutes,
   handleQueueRoutes,
+  handleGitSettingsRoutes,
   handleWorkshopRoutes,
   handleListRoutes,
   handleOwnerRoutes,

@@ -32,7 +32,7 @@ import {
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
-import { recordGitEnd, recordGitStart, type GitUse, type GitUseEnd } from './git-ledger.ts';
+import { gitCall } from './git-calls.ts';
 import { recordDatabaseUse, type DatabaseUse } from './database-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
@@ -309,10 +309,7 @@ process.on('message', (value: unknown) => {
       case 'coding.actions':
         return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
-        // F-239-T02: what the jobs of its repository change is read first, off the event loop.
-        return store
-          .prepareJobStart(params.step as string)
-          .then(() => store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams));
+        return store.queueStartPrepared(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
@@ -779,10 +776,10 @@ process.on('message', (value: unknown) => {
       case 'database.used':
         return recordDatabaseUse(store.ledger, params as unknown as DatabaseUse);
       case 'git.start':
-        return recordGitStart(store.ledger, params as unknown as GitUse);
       case 'git.end':
-        recordGitEnd(store.ledger, params as unknown as GitUseEnd);
-        return {};
+      case 'gitSettings.open':
+      case 'gitSettings.answer':
+        return gitCall(store, method, params);
       case 'terminal.openList':
         return listOpenTerminals(store.db);
       case 'terminal.openSave':

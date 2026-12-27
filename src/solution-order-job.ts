@@ -140,7 +140,6 @@ export interface ReorderPrResult {
 
 const FETCH_TIMEOUT_MS = 60_000;
 
-/** `args` begin with `-C` and the folder. */
 const git = (args: ['-C', string, ...string[]]) =>
   execFileSync('git', args, {
     encoding: 'utf8',

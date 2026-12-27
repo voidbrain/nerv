@@ -149,6 +149,9 @@ import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import { OLLAMA_URL } from './model-setup.ts';
 import { setupAtInit } from './model-setup-store.ts';
+
+/** The CLI runs no agent by itself: the job ends saying so. */
+const noRunner = (testSummary: string) => async () => ({ testPassed: false, testSummary, tokens: 0, costUsd: 0 });
 const [command, ...args] = process.argv.slice(2);
 /** --base NERV-02 --name "Tabgha" (both, or neither). */
 function baseFlags(list: string[]): Base | undefined {
@@ -1506,12 +1509,7 @@ try {
                 maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
-            : async () => ({
-                testPassed: false,
-                testSummary: 'No live coding-agent runner bound in CLI (use --agent).',
-                tokens: 0,
-                costUsd: 0,
-              }),
+            : noRunner('No live coding-agent runner bound in CLI (use --agent).'),
           { dataDir: home },
         );
         console.log(JSON.stringify(res, null, 2));
@@ -1525,12 +1523,7 @@ try {
         const res = await runHarnessJobInWorktree(
           { repoId: args[0], jobId: args[1], templateRepo: args[2], templateTag: args[3] },
           allowlist,
-          async () => ({
-            testPassed: false,
-            testSummary: 'No live coding-agent runner bound in CLI.',
-            tokens: 0,
-            costUsd: 0,
-          }),
+          noRunner('No live coding-agent runner bound in CLI.'),
           { dataDir: home },
         );
         const proposal = buildHarnessPushProposal(res, { baseBranch: 'main' });

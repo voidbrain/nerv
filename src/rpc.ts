@@ -188,6 +188,8 @@ export const communicationGraph = [
       'database.used',
       'git.start',
       'git.end',
+      'gitSettings.open',
+      'gitSettings.answer',
       'terminal.openList',
       'terminal.openSave',
       'terminal.openForget',

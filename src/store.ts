@@ -2,7 +2,6 @@ import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLev
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
 import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
-import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunsQuery } from './coding-job-history.ts';
@@ -21,7 +20,6 @@ import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
 import {
   inOtherPr,
-  jobWorktreeGitEnv,
   standingPushRefusal,
   type CodingJobAgentRunner,
   type CodingJobPrOpener,
@@ -74,6 +72,7 @@ import {
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 import { keepsSharedConfigIn } from './shared-git-config.ts';
+import { GitSettings } from './git-settings.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
@@ -95,7 +94,7 @@ import {
   type QueueSetting,
 } from './queue-setting.ts';
 import type { PrinterConnect } from './printer-lan.ts';
-import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { ghPr, Lander } from './lander.ts';
 import { parsePrState } from './pr-state.ts';
@@ -123,9 +122,9 @@ import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
 import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
 import { codingContextWindow } from './coding-route-window.ts';
-import { repoJobs } from './job-neighbours.ts';
 import { ADD_ONLY_FILES, DEFAULT_JOBS_PER_REPO } from './job-rules.ts';
-import { laneCardArgs, laneNotice, Lanes, stepSnapshot, type Lane, type LaneStart } from './lanes.ts';
+import { laneCardArgs, Lanes, stepSnapshot, type LaneStart } from './lanes.ts';
+import { LaneJobs, type LaneInput } from './lane-jobs.ts';
 import type { GhRun } from './released-prerequisites.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -179,7 +178,7 @@ import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { openSessionLimits, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
 import type { PushSubscriptionRecord } from './push.ts';
-import { addDaysToDayKey, localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
+import { type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
@@ -404,6 +403,7 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
+      gitSettings: (repo) => this.gitSettings?.waits(repo) ?? false,
       addOnlyFiles: () => readConfig(home).codingAddOnlyFiles ?? ADD_ONLY_FILES,
       ...(this.codingGh ? { neighbourGh: this.codingGh } : {}),
       // F-166-T27: the reader's own store path; the harness tool does the writing.
@@ -534,149 +534,24 @@ export class Store {
   get lanes(): Lanes {
     return (this.lanesValue ??= new Lanes(this.db));
   }
-  /** F-223-T03: a lane job ended: a success needs completed, the agent's success and a commit on its branch. */
-  laneJobEnded(end: CodingJobEnd): void {
-    if (!end.laneId || !end.stepId) return;
-    const res = end.result;
-    if (res?.status === 'not_started') {
-      this.lanes.refused(end.laneId, end.repoId, end.stepId, res.testResult.summary);
-      this.deliverLaneNotices();
-      return;
-    }
-    let ok = !!res && res.status === 'completed' && res.testResult.passed;
-    let why = end.error ?? res?.testResult.summary ?? 'no result';
-    if (ok && res && end.startRef) {
-      try {
-        const n = execFileSync('git', ['rev-list', '--count', `${end.startRef}..HEAD`], {
-          cwd: res.worktreePath,
-          env: jobWorktreeGitEnv(res.worktreePath),
-          encoding: 'utf8',
-          stdio: 'pipe',
-        }).trim();
-        if (Number(n) === 0) [ok, why] = [false, 'no commit on its branch'];
-      } catch {
-        [ok, why] = [false, 'its commits could not be counted'];
-      }
-    }
-    this.lanes.ended(end.laneId, end.repoId, end.stepId, ok, why);
-    this.deliverLaneNotices();
-  }
-  /**
-   * F-223-T10: one inbox message (and so Telegram) per lane that stopped or finished by itself, in the owner's language;
-   * during the watch quiet hours it waits for the lane starter's first pass after they end.
-   */
-  private deliverLaneNotices(now = new Date()): void {
-    if (this.watchController.watchIsQuiet(now)) return;
-    const language = this.home ? readConfig(this.home).language : 'en';
-    for (const lane of this.lanes.unnoticed())
-      transaction(this.db, () => {
-        if (!this.lanes.claimNotice(lane.id)) return;
-        const id = randomUUID();
-        this.db
-          .prepare(
-            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
-          )
-          .run(id, laneNotice(lane, language), now.toISOString());
-        this.noticeLevels.mark(id, lane.state === 'done' ? 'info' : 'important');
-      });
-  }
-  /**
-   * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
-   * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
-   */
-  async createLane(
-    input: { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
-    now = new Date(),
-  ) {
-    if (!this.home) throw new Error('Lanes need NERV home.');
-    const config = readConfig(this.home);
-    const repos = config.codingRepos ?? [];
-    const parsed = input.refs.map((ref) => {
-      const m = /^([^:\s]+):([A-Z]-\d{3}-T\d{2})$/.exec(ref);
-      if (!m) throw new Error(`"${ref}" is not repo:STEP-ID.`);
-      return { repo: m[1]!, step: m[2]! };
-    });
-    const today = localDay(now.toISOString(), config.timeZone);
-    const dayEnd = (day: string) => localDayTimeToUtc(day, '23:59', config.timeZone);
-    // B-569: in the last minute of the day its 23:59 is past.
-    const until = input.until
-      ? new Date(input.until)
-      : dayEnd(today) > now
-        ? dayEnd(today)
-        : dayEnd(addDaysToDayKey(today, 1));
-    if (Number.isNaN(until.getTime())) throw new Error('until must be a time.');
-    const blobs = new Map<string, Record<string, string | null>>();
-    for (const repo of new Set(parsed.map((r) => r.repo))) {
-      const entry = repos.find((r) => r.id === repo);
-      if (!entry) continue; // propose() names the repository that is not allowlisted
-      const steps = parsed.filter((r) => r.repo === repo).map((r) => r.step);
-      const snap = await stepSnapshot(entry.localPath, entry.defaultBranch, steps, this.home);
-      for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
-    }
-    const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
-    const model =
-      sdk && input.model === 'sonnet' ? SDK_MODELS[0] : sdk && input.model === 'haiku' ? SDK_MODELS[1] : input.model;
-    const lane = this.lanes.propose(
-      {
-        refs: parsed.map((r) => ({ ...r, blobs: blobs.get(`${r.repo}:${r.step}`) ?? {} })),
-        ...(input.runner !== undefined ? { runner: input.runner } : {}),
-        model,
-        ...(input.capUsd !== undefined ? { capUsd: input.capUsd } : {}),
-        ...(input.jobs !== undefined ? { jobs: input.jobs } : {}),
-        until,
-      },
-      { allowlist: repos.map((r) => r.id), dayUsd: (config.apiCredit ?? DEFAULT_API_CREDIT_CAPS).dayUsd },
-      now,
-    );
-    return { lane, card: laneCardArgs(lane) };
-  }
-  /** F-223-T06: the starts the lane starter proposes now; a step the jobs of its repository hold back waits. */
-  laneStarts() {
-    const starts = this.laneNext((repo, step) =>
-      this.codingJobs
-        ? !!this.codingJobs.neighbours.wait(repo, { job: '', step }, true)
-        : repoJobs(this.db, repo).length > 0,
-    );
-    this.deliverLaneNotices();
-    return starts;
-  }
-  private laneNext(busy: (repo: string, step: string) => boolean): LaneStart[] {
-    const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
-    return this.lanes.next(
-      new Date(),
-      busy,
-      (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
-      this.jobsPerRepo(),
-      (lane, starting) => this.laneRoom(lane, starting),
-    );
-  }
-  /** F-239-T02: whether a lane's cap and the day's have room for a whole job beside those that run (API credit only). */
-  private laneRoom(lane: Lane, starting: number): boolean {
-    if (lane.maxJobs !== null) return true;
-    const config = this.home ? readConfig(this.home) : undefined;
-    const caps = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
-    const spend = new ApiCreditSpend(this.db);
-    const held = this.db
-      .prepare('SELECT COUNT(*) AS n FROM api_credit_spend WHERE lane_id=? AND settled=0 AND holder IS NOT NULL')
-      .get(lane.id) as { n: number };
-    // A job that has just started has not reserved its money yet.
-    const started = lane.refs.filter((r) => r.state === 'started').length;
-    const coming = (Math.max(0, started - held.n) + starting) * caps.jobUsd;
-    const today = localDay(new Date().toISOString(), config?.timeZone ?? 'UTC');
-    return Math.min(lane.capUsd - spend.laneUsed(lane.id), caps.dayUsd - spend.spentOn(today)) - coming >= caps.jobUsd;
-  }
+  /** F-223-T03: a lane's jobs: their starts, their ends and what the owner reads of them (src/lane-jobs.ts). */
+  private readonly laneJobs = new LaneJobs({
+    db: () => this.db,
+    home: () => this.home,
+    lanes: () => this.lanes,
+    neighbours: () => this.codingJobs?.neighbours,
+    jobsPerRepo: () => this.jobsPerRepo(),
+    quiet: (now) => this.watchController.watchIsQuiet(now),
+    mark: (id, level) => this.noticeLevels.mark(id, level),
+  });
+  laneJobEnded = (end: CodingJobEnd): void => this.laneJobs.ended(end);
+  createLane = (input: LaneInput, now?: Date) => this.laneJobs.create(input, now);
+  laneStarts = (): LaneStart[] => this.laneJobs.starts();
+  prepareLaneStarts = (): Promise<void> => this.laneJobs.prepareStarts();
+  prepareJobStart = (step: string): Promise<void> => this.laneJobs.prepareStart(step);
   /** F-239-T02: how many coding jobs may run in one repository at once, read from config.json each time. */
   jobsPerRepo(): number {
     return (this.home ? readConfig(this.home).codingJobsPerRepo : undefined) ?? DEFAULT_JOBS_PER_REPO;
-  }
-  /** F-239-T02: reads what a start of `step` (repo:STEP-ID) is compared with, before `queueStartStep`. */
-  async prepareJobStart(step: string): Promise<void> {
-    const at = step.indexOf(':');
-    await this.codingJobs?.neighbours.prepare(step.slice(0, at), step.slice(at + 1));
-  }
-  /** F-239-T02: the same for the lanes' next steps, before `laneStarts`. */
-  async prepareLaneStarts(): Promise<void> {
-    await Promise.all(this.laneNext(() => false).map((s) => this.prepareJobStart(`${s.repoId}:${s.stepId}`)));
   }
   laneList() {
     const spend = new ApiCreditSpend(this.db);
@@ -1023,6 +898,20 @@ export class Store {
   set codingJobs(value: CodingJobs | undefined) {
     this.codingJobsValue = value;
   }
+  private gitSettingsValue?: GitSettings;
+  /** F-239-T02: what the owner is asked about a repository's Git settings after a stop (src/git-settings.ts). */
+  get gitSettings(): GitSettings | undefined {
+    if (!this.home) return undefined;
+    const home = this.home;
+    return (this.gitSettingsValue ??= new GitSettings({
+      repos: () => readConfig(home).codingRepos ?? [],
+      dataDir: home,
+      language: () => (readConfig(home).language === 'it' ? 'it' : 'en'),
+      notify: (message) => this.addBrief(message, new Date(), undefined, { level: 'important' }),
+      ledger: this.ledger,
+      answered: (repo) => this.lander?.again(repo),
+    }));
+  }
   private landerValue?: Lander;
   /** F-191-T07: NERV's lander over config.json codingRepos; every exit reaches the inbox. Tests may assign one. */
   get lander(): Lander | undefined {
@@ -1033,6 +922,7 @@ export class Store {
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       dataDir: home,
+      undecided: (repo) => void this.gitSettings?.waits(repo),
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
       autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),
@@ -2466,6 +2356,9 @@ export class Store {
       return { approvalId };
     });
   }
+  /** F-239-T02: `queueStartStep` once what the jobs of its repository change is read, off the event loop. */
+  queueStartPrepared = (params: StartStepParams): Promise<StartStepReply> =>
+    this.prepareJobStart(params.step).then(() => this.queueStartStep(params));
   /** F-185-T04: the nervous RPC queue.startStep: one step of an approved batch, started through this store's jobs. */
   queueStartStep(params: StartStepParams): StartStepReply {
     const jobs = this.codingJobs;

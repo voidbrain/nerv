@@ -7,8 +7,35 @@ import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
 import { lockHolders } from './eva-jobs.ts';
-import { jobWait, recordOf, type JobWait } from './job-rules.ts';
+import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
+import { stepFile } from './step-file.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
+
+/** What `neighboursOf` is made from: the jobs' own dependencies (src/coding-job-runner.ts). */
+export interface NeighbourDeps {
+  db: DatabaseSync;
+  allowlist: () => readonly AllowedCodingRepo[];
+  /** F-239-T02: how many jobs may run in one repository at once (absent: 1), and the files two may both change. */
+  jobsPerRepo?: () => number;
+  addOnlyFiles?: () => readonly string[];
+  /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
+  gitSettings?: (repo: string) => boolean;
+  /** GitHub, asked which files a step's earlier PRs changed; tests pass a stand-in. */
+  neighbourGh?: GhRun;
+}
+export const neighboursOf = (deps: NeighbourDeps): JobNeighbours =>
+  new JobNeighbours({
+    db: deps.db,
+    repo: (id) => deps.allowlist().find((r) => r.id === id),
+    limit: () => deps.jobsPerRepo?.() ?? 1,
+    addOnlyFiles: () => deps.addOnlyFiles?.() ?? ADD_ONLY_FILES,
+    areas: (repo, step) => {
+      const { areas } = (stepFile(repo.localPath, step) ?? {}) as { areas?: unknown };
+      return Array.isArray(areas) ? areas.filter((a) => typeof a === 'string') : [];
+    },
+    ...(deps.gitSettings ? { asks: deps.gitSettings } : {}),
+    ...(deps.neighbourGh ? { gh: deps.neighbourGh } : {}),
+  });
 
 /** A PR with more files than this is a train or a sweep: it says nothing about one step's files. */
 const MAX_PR_FILES = 100;
@@ -53,6 +80,8 @@ export class JobNeighbours {
     repo: (id: string) => AllowedCodingRepo | undefined;
     limit: () => number;
     addOnlyFiles: () => readonly string[];
+    /** Whether the repository waits for the owner's answer about its Git settings (src/git-settings.ts). */
+    asks?: (repo: string) => boolean;
     /** A step's areas in the repository's own checkout, for a start nobody prepared. */
     areas: (repo: AllowedCodingRepo, step: string) => readonly string[];
     gh?: GhRun;
@@ -94,6 +123,7 @@ export class JobNeighbours {
    * prepared (a queue's, a lane's); the owner's own start compares the record and the area, and files when they are known.
    */
   wait(repo: string, me: { job: string; step: string | null }, strict: boolean): JobWait | null {
+    if (this.deps.asks?.(repo)) return { cause: 'git-settings', repo };
     const allowed = this.deps.repo(repo);
     const known = me.step ? this.prepared.get(`${repo}:${me.step}`) : undefined;
     const ready = known && Math.abs(Date.now() - known.at) < FRESH_MS ? known : undefined;
@@ -108,6 +138,13 @@ export class JobNeighbours {
       limit: this.deps.limit(),
       addOnlyFiles: this.deps.addOnlyFiles(),
     });
+  }
+
+  /** Why the owner's own start does not begin; undefined where the receipt's own words name the job that holds the place. */
+  refusal(repo: string, job: string, step: string | undefined): string | null | undefined {
+    const wait = this.wait(repo, { job, step: step ?? null }, false);
+    if (!wait) return null;
+    return 'limit' in wait && wait.limit === 1 ? undefined : `Not started: ${jobWaitText(wait, 'en')}.`;
   }
 
   private async read(repo: string, step: string, running: ReturnType<typeof repoJobs>): Promise<void> {

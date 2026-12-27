@@ -126,7 +126,7 @@ before the first of them began: a change is put back before the next start and a
 meanwhile fails, since NERV cannot tell whose it was. Where the branch of a running job pulls from (`remote`, `merge`)
 counts too; other branches' keys do not.
 
-**Which config NERV's git reads for a job** (`src/shared-git-config.ts`, `withOwnGitFolder`). A check and git's own read of
+**Which config NERV's git reads for a job** (`src/shared-git-config.ts`, `withOwnGitFolder` in `src/coding-job-git-env.ts`). A check and git's own read of
 the file are two moments, so NERV's git for a job never reads the shared file while jobs run: it runs in a Git folder of
 NERV's own, `<repo>/.git/nerv-runs/git-<process>-<random>`, which has the good copy of the config and links to the rest of the
 repository's folder (objects, refs, `info`, what a filter keeps there), and goes after the call (what a killed NERV left of one goes at the next job). This holds for the fetch
@@ -136,17 +136,33 @@ and credential helpers too. What no longer happens: a `post-checkout` or `refere
 calls, git's automatic `gc` follows a start's fetch, and a job's new branch has an upstream. The list of changed files runs no filter, so a file kept by one can count as changed when it was only touched.
 The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends.
 
-**After a stop that interrupted a job (`undecidedConfig`).** When the config is still the one of before the job (other
-branches' keys aside), all goes on. When it is another one, NERV cannot tell whether the job or the owner changed it. It
-undoes nothing and goes by neither for a write: it starts no job, pushes and lands nothing in that repository, its Git
-window says why, and each refusal names both files. The owner deletes the copy to keep the config of now, or copies the
-one of before over it. NERV's reads (what a job changed, a fetch for a check) go by the copy meanwhile. Chosen over going
-on with the config of now, which could run a program that a job left there, and over putting the old one back, which
-undid the owner's change without a word. NERV knows a stop by the process that kept the copy being gone; when another
-program has taken its number, a push still goes by the copy, and the next job asks.
+**After a stop that interrupted a job (`src/git-settings.ts`).** When the config is still the one of before the job, all
+goes on; other branches' keys, another order of keys where git gives it no meaning, and three keys that run nothing and
+lead nowhere else (gh's `base` mark on a remote, `lfs.repositoryformatversion`, `maintenance.auto`) do not count. When it
+is another one, NERV cannot tell whether the job or the owner changed it. It undoes nothing and goes by neither for a
+write, and asks the owner which settings stay: those of now, or those of before. NERV's reads (what a job changed, a fetch
+for a check) go by the copy meanwhile.
+
+- **One question for each repository**, however many queues, jobs and landings meet it, also after a restart: a notice in
+  the inbox and two buttons above every page. It names the keys that differ; a value only when it is on or off, since any
+  other could hold a secret, and an address inside a key is left out. The two answers come first in the text, so no
+  channel's cut removes them. An answer counts only for the settings it was asked about.
+- **Only the owner's own sign-in answers** (`/api/git-settings`: the dashboard or a paired device), through his rules and
+  into the ledger (`git.settings`); not the admin token, a program, a model or a queue.
+- **Work waits and goes on by itself.** A start is held with its own cause, `git-settings`, before a job exists, so no
+  try is used up; lanes and landings wait too (a waiting landing starts with the answer). An approved push is refused
+  with the question and is approved again after the answer.
+- **By hand** it works too: deleting the copy keeps the settings of now, copying the one of before over the file goes back.
+  When NERV's copy is damaged the question names the file; with the plain copy beside it gone as well, only the settings
+  of now can stay. Settings that git cannot read can only go back.
+
+Chosen over going on with the config of now, which could run a program that a job left there, and over putting the old one
+back, which undid the owner's change without a word. The first version only named the two files, which stopped all of a
+repository's queues until the owner repaired it in a terminal. NERV's other processes know a stop by the process that kept
+the copy being gone; when another program has taken its number, a push still goes by the copy, and the next job asks.
 
 A folder that git or a filter made in a Git folder of NERV's own comes back to the repository (a log, a filter's store),
-also out of a leftover one: never `hooks`, `worktrees`, `modules`, `info`, `remotes` or `branches`.
+also out of a leftover one: never `hooks`, `worktrees`, `modules`, `info`, `remotes` or `branches`, in any case of letters.
 
 **NERV's other git in the repository (`goodGitFolder`).** What NERV does in the checkout itself goes by the same copy, from
 the start of the first job to the end of the last one, and for reads after a stop too: the push of an approved

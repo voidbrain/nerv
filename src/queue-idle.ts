@@ -18,6 +18,8 @@ export type QueueCause =
   | 'same-record'
   | 'same-area'
   | 'file-overlap'
+  // F-239-T02: the owner has not said yet which shared Git settings of the repository stay after a stop.
+  | 'git-settings'
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
@@ -112,6 +114,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'same-record': "starts once the record's running job ends",
     'same-area': "starts once the area's running job ends",
     'file-overlap': 'starts once the job that changes the same file ends',
+    'git-settings': 'goes on by itself after your answer, at the top of the page',
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
@@ -137,6 +140,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'same-record': 'avvia quando il job in corso dello stesso record finisce',
     'same-area': 'avvia quando il job in corso della stessa area finisce',
     'file-overlap': 'avvia quando il job che cambia lo stesso file finisce',
+    'git-settings': 'riparte da sola dopo la tua risposta, in cima alla pagina',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
@@ -159,7 +163,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
  * no job. F-260-T01, F-268-T07: one that waits while GitHub is busy, or for its subscription's window to renew, waits
- * as it should, however long.
+ * as it should, however long; F-239-T02: so does one that waits for an answer the owner is asked once per repository.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
@@ -168,6 +172,7 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.batch !== null &&
   !s.job &&
   !s.causes.includes('github-busy') &&
+  !s.causes.includes('git-settings') &&
   !s.causes.includes('window');
 
 /**
@@ -275,7 +280,14 @@ export interface QueueHealthWords {
 }
 
 /** The causes that end only when the owner acts: a decision or step, a card, a Save, a reconcile. */
-const OWNERS: ReadonlySet<QueueCause> = new Set(['owner', 'card', 'needs-save', 'approval-limit', 'update-uncertain']);
+const OWNERS: ReadonlySet<QueueCause> = new Set([
+  'owner',
+  'card',
+  'needs-save',
+  'approval-limit',
+  'update-uncertain',
+  'git-settings',
+]);
 const needsOwner = (h: QueueHealth): boolean =>
   (h.state === 'waiting' || h.state === 'idle') && h.causes.some((c) => OWNERS.has(c));
 

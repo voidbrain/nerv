@@ -6,9 +6,8 @@ import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
 import type { QueueHealth } from './queue-idle.ts';
-import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
-import type { HealthMetricsSnapshot, HealthThresholds } from './health-samples.ts';
+import type { HealthMetricsSnapshot, HealthSampleStore, HealthThresholds } from './health-samples.ts';
 import type { EvaInstancesSnapshot } from './eva-pool.ts';
 import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.ts';
 import type { BaseEntry } from './kaji.ts';
@@ -302,6 +301,7 @@ export interface StoreApi {
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
   /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
   sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
+  gitSettings?: import('./git-settings.ts').GitSettingsApi | undefined;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */

@@ -21,8 +21,18 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
+import {
+  configEntries,
+  counted,
+  differing,
+  entriesOf,
+  isBranchKey,
+  readEntries,
+  type ConfigEntry,
+} from './git-config-entries.ts';
+import { gitSettingsText, type GitSettingsAnswer, type GitSettingsQuestion } from './git-settings-text.ts';
 
 const run = promisify(execFile);
 
@@ -74,19 +84,20 @@ export const sharedConfigHomes = (): string[] => [...homes];
 function keptFiles(common: string, dataDir: string | undefined) {
   const dir = join(dataDir ?? join(common, 'nerv-runs'), 'shared-git-config');
   const id = createHash('sha256').update(common).digest('hex').slice(0, 16);
-  return { dir, saved: `${id}.json`, before: `${id}.before`, folder: join(dir, `${id}.git`) };
+  return { dir, saved: `${id}.json`, before: `${id}.before`, asked: `${id}.asked`, folder: join(dir, `${id}.git`) };
 }
 
 interface Kept {
-  saved: Buffer;
+  /** Absent: the copy is damaged and there is no plain one. */
+  saved: Buffer | undefined;
   branches: string[];
-  /** The process whose jobs these are. */
-  pid: number;
+  /** The process whose jobs these are; absent in a damaged copy, which is one that a stop left. */
+  pid?: number;
   dataDir: string | undefined;
 }
 function readKept(common: string, dataDir?: string): Kept | undefined {
   for (const home of dataDir !== undefined ? [dataDir] : homes.size ? homes : [undefined]) {
-    const { dir, saved } = keptFiles(common, home);
+    const { dir, saved, before } = keptFiles(common, home);
     let text: string;
     try {
       text = readFileSync(join(dir, saved), 'utf8');
@@ -95,10 +106,35 @@ function readKept(common: string, dataDir?: string): Kept | undefined {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
       throw e;
     }
-    const kept = JSON.parse(text) as { config: string; branches: string[]; pid: number };
-    return { saved: Buffer.from(kept.config, 'base64'), branches: kept.branches, pid: kept.pid, dataDir: home };
+    const kept = keptData(text);
+    if (kept) return { ...kept, dataDir: home };
+    const plain = plainFile(join(dir, before));
+    return {
+      saved: plain && /\[core\]/i.test(plain.toString('latin1')) ? plain : undefined,
+      branches: [],
+      dataDir: home,
+    };
   }
   return undefined;
+}
+function keptData(text: string): { saved: Buffer; branches: string[]; pid: number } | undefined {
+  let kept: { config?: unknown; branches?: unknown; pid?: unknown } | null;
+  try {
+    kept = JSON.parse(text) as typeof kept;
+  } catch {
+    return undefined;
+  }
+  const { config, branches, pid } = kept ?? {};
+  if (typeof config !== 'string' || !Array.isArray(branches) || typeof pid !== 'number') return undefined;
+  return { saved: Buffer.from(config, 'base64'), branches: branches as string[], pid };
+}
+/** The file's bytes; undefined for none, or a link. */
+const plainFile = (path: string): Buffer | undefined =>
+  lstatSync(path, { throwIfNoEntry: false })?.isFile() ? readFileSync(path) : undefined;
+/** The config to go by; without one, NERV's git runs in the repository only after the owner's answer. */
+function savedOf(common: string, kept: Kept): Buffer {
+  if (!kept.saved) throw new GitSettingsUndecided(gitSettingsQuestion(common, kept)!, kept.dataDir);
+  return kept.saved;
 }
 
 function keep(common: string, dataDir: string | undefined, watch: Watch): void {
@@ -112,7 +148,10 @@ function keep(common: string, dataDir: string | undefined, watch: Watch): void {
 
 /** The shared config that NERV's git for a job goes by: as it was before the jobs that run, or that a stop interrupted. */
 export function goodSharedConfig(common: string, dataDir?: string): Buffer {
-  return watches.get(common)?.saved ?? readKept(common, dataDir)?.saved ?? readFileSync(join(common, 'config'));
+  const watch = watches.get(common);
+  if (watch) return watch.saved;
+  const kept = readKept(common, dataDir);
+  return kept ? savedOf(common, kept) : readFileSync(join(common, 'config'));
 }
 
 /** `config` as git reads it in another folder than `common`: a file it takes in is named from the config's own folder. */
@@ -133,7 +172,7 @@ export function movedConfig(config: Buffer, common: string, scratch: string): Bu
 }
 
 /** What a Git folder of NERV's own has for itself, or git must not follow from the repository's. */
-const ITS_OWN = /^(?:config|config\.worktree|commondir|gitdir|nerv-runs|[A-Z_]*HEAD|.*\.lock|.*\.nerv-.*)$/;
+const ITS_OWN = /^(?:config|config\.worktree|commondir|gitdir|nerv-runs|[A-Z_]*HEAD|.*\.lock|.*\.nerv-.*)$/i;
 
 /** Links all of the repository's Git folder in `own` but what `ITS_OWN` and `but` name, as `git-new-workdir` did. */
 export function linkGitFolder(common: string, own: string, but?: RegExp): void {
@@ -147,8 +186,8 @@ export function linkGitFolder(common: string, own: string, but?: RegExp): void {
   }
 }
 
-/** What holds programs, settings or another repository: a job could have left it there. */
-const NEVER = /^(?:hooks|info|modules|worktrees|branches|remotes)$/;
+/** What holds programs, settings or another repository: a job could have left it there. A Mac's disk knows no case. */
+const NEVER = /^(?:hooks|info|modules|worktrees|branches|remotes)$/i;
 
 /** A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. */
 export function giveFolders(own: string, common: string): void {
@@ -218,6 +257,7 @@ export function goodGitFolder(gitDir: string, lasting?: { dataDir: string | unde
     readKept(common, lasting?.dataDir) ??
     (lasting && { saved: readFileSync(join(common, 'config')), dataDir: lasting.dataDir });
   if (!kept) return undefined;
+  const saved = 'branches' in kept ? savedOf(common, kept) : kept.saved;
   const { folder } = keptFiles(common, kept.dataDir);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   // Git makes a worktree's data through the link, so there must be a folder at its end.
@@ -232,94 +272,106 @@ export function goodGitFolder(gitDir: string, lasting?: { dataDir: string | unde
     }
   };
   for (const [name, data] of [
-    ['config', movedConfig(kept.saved, common, folder)],
+    ['config', movedConfig(saved, common, folder)],
     ['HEAD', readFileSync(join(common, 'HEAD'))],
   ] as const)
     if (!now(name)?.equals(data)) replaceAdminFile(folder, name, data, 0o600);
   return folder;
 }
 
-export interface ConfigEntry {
-  key: string;
-  value: string | undefined;
+/** At most this many keys are named. */
+const MAX_KEYS = 12;
+/** What the owner is asked when the config is not the one of `kept`, that of before jobs which a stop interrupted. */
+function gitSettingsQuestion(common: string, kept: Kept): GitSettingsQuestion | undefined {
+  const file = join(common, 'config');
+  const now = plainFile(file);
+  if (kept.saved && now?.equals(kept.saved)) return undefined;
+  const [was, is] = [kept.saved, now].map((config) => config && readEntries(config));
+  const [before, after] = [was, is].map((list) => list && counted(list, kept.branches));
+  if (before && after && JSON.stringify(before) === JSON.stringify(after)) return undefined;
+  const { dir, saved, before: plain } = keptFiles(common, kept.dataDir);
+  const keys = before && after ? differing(before, after) : [];
+  const id = createHash('sha256');
+  for (const config of [kept.saved, now]) id.update(config ? `${config.length}:` : '-').update(config ?? '');
+  return {
+    repo: basename(dirname(common)),
+    id: id.digest('hex').slice(0, 32),
+    answers: [...(is ? (['keep'] as const) : []), ...(was ? (['restore'] as const) : [])],
+    keys: keys.slice(0, MAX_KEYS),
+    more: Math.max(0, keys.length - MAX_KEYS),
+    files: { now: file, before: join(dir, plain), copy: join(dir, saved) },
+    damaged: kept.pid === undefined,
+  };
 }
 
-/** What git itself reads in a config file (two headers can share a line), never a parse of the lines. */
-export async function configEntries(file: string): Promise<ConfigEntry[]> {
-  const { stdout } = await run('git', ['config', '--file', file, '--no-includes', '--list', '--null'], {
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-  });
-  return entriesOf(stdout);
+/** NERV waits for the owner's answer about the repository's Git settings; the message is the question. */
+export class GitSettingsUndecided extends Error {
+  constructor(question: GitSettingsQuestion, dataDir: string | undefined) {
+    super(gitSettingsText(question, ownersLanguage(dataDir)));
+    this.name = 'GitSettingsUndecided';
+  }
 }
-const entriesOf = (list: string): ConfigEntry[] =>
-  list
-    .split('\0')
-    .filter(Boolean)
-    .map((entry) => {
-      const at = entry.indexOf('\n');
-      return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
-    });
+/** As config.json says it; that module's own reader needs this one. */
+function ownersLanguage(dataDir: string | undefined): 'en' | 'it' {
+  try {
+    const { language } = JSON.parse(readFileSync(join(dataDir ?? '', 'config.json'), 'utf8')) as { language?: unknown };
+    return language === 'it' ? 'it' : 'en';
+  } catch {
+    return 'en';
+  }
+}
 
 /**
- * B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
- * repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
- * B-432-T02: three branch keys steer a later plain `git push` or `git pull`, so a write of them is a change: pushRemote on
- * any branch (`git push -u` never writes it), remote and merge on the branch of a job that runs (`running`; another
- * process's `git push -u` writes them only for its own branch).
+ * Throws when NERV writes nothing from the repository now: a stop interrupted its jobs and the config is another one
+ * since. It may be the owner's change or a job's, so NERV neither undoes it nor goes by it, and the owner decides. Not
+ * while a job runs, whose end settles it. NERV's reads go by the copy meanwhile.
  */
-function isBranchKey(e: ConfigEntry, running: readonly string[]): boolean {
-  if (!e.key.toLowerCase().startsWith('branch.')) return false;
-  const rest = e.key.slice('branch.'.length);
-  const dot = rest.lastIndexOf('.');
-  if (dot < 0) return true;
-  const variable = rest.slice(dot + 1).toLowerCase();
-  if (variable === 'pushremote') return false;
-  return !((variable === 'remote' || variable === 'merge') && running.includes(rest.slice(0, dot)));
+export function mustBeDecided(gitDir: string): void {
+  const common = realpathSync.native(gitDir);
+  if (watches.has(common)) return;
+  const kept = readKept(common);
+  if (!kept || (kept.pid !== undefined && alive(kept.pid))) return;
+  const question = gitSettingsQuestion(common, kept);
+  if (question) throw new GitSettingsUndecided(question, kept.dataDir);
+}
+
+/** The question about a repository's config, for the process whose jobs these are: no job of its runs there. */
+export function openGitSettings(common: string, dataDir: string): GitSettingsQuestion | undefined {
+  if (watches.has(common)) return undefined;
+  const kept = readKept(common, dataDir);
+  return kept && gitSettingsQuestion(common, kept);
+}
+/** Whether the owner was told of the question; `tell` tells him, once until it is answered or gone. */
+export function askGitSettings(common: string, dataDir: string, tell: () => void): void {
+  const { dir, asked } = keptFiles(common, dataDir);
+  if (existsSync(join(dir, asked))) return;
+  tell();
+  writeFileSync(join(dir, asked), '', { mode: 0o600 });
+}
+function forgetKept(common: string, dataDir: string | undefined): void {
+  const { dir, saved, before, asked } = keptFiles(common, dataDir);
+  for (const name of [saved, before, asked]) rmSync(join(dir, name), { force: true });
+}
+/** Does what the owner answered to the question `id`; false when that is not the question any more. */
+export function answerGitSettings(
+  common: string,
+  dataDir: string,
+  { id, answer }: { id: string; answer: GitSettingsAnswer },
+): Promise<boolean> {
+  return inTurn('config', common, async () => {
+    const question = openGitSettings(common, dataDir);
+    if (question?.id !== id || !question.answers.includes(answer)) return false;
+    if (answer === 'restore') {
+      const kept = readKept(common, dataDir)!;
+      await putBack(common, kept.saved!, kept.branches);
+    }
+    forgetKept(common, dataDir);
+    return true;
+  });
 }
 
 const others = (list: ConfigEntry[], running: readonly string[]) =>
   JSON.stringify(list.filter((e) => !isBranchKey(e, running)));
-
-/** The words for the owner when the config is not the one of `kept`, that of before jobs which a stop interrupted. */
-function changedSince(common: string, kept: Kept): string | undefined {
-  const file = join(common, 'config');
-  const isFile = lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
-  if (isFile && readFileSync(file).equals(kept.saved)) return undefined;
-  const { dir, saved, before } = keptFiles(common, kept.dataDir);
-  try {
-    const [was, is] = [join(dir, before), file].map((path) =>
-      others(
-        entriesOf(
-          execFileSync('git', ['config', '--file', path, '--no-includes', '--list', '--null'], {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'pipe'],
-          }),
-        ),
-        kept.branches,
-      ),
-    );
-    if (isFile && was === is) return undefined;
-  } catch {
-    // A config git cannot read is a change.
-  }
-  return (
-    `The shared Git config of ${dirname(common)} is not the one of before a coding job that a stop interrupted. NERV cannot tell who changed it, so it starts no job, pushes and lands nothing there. ` +
-    `Compare "${join(dir, before)}" (before) with "${file}" (now). To keep the one of now, delete "${join(dir, saved)}"; to go back, copy the first over the second.`
-  );
-}
-
-/**
- * Why NERV writes nothing from the repository now: a stop interrupted its jobs and the config is another one since. It
- * may be the owner's change or a job's, so NERV neither undoes it nor goes by it, and the owner decides. Undefined when
- * a job runs, whose end settles it. NERV's reads go by the copy meanwhile.
- */
-export function undecidedConfig(gitDir: string): string | undefined {
-  const common = realpathSync.native(gitDir);
-  if (watches.has(common)) return undefined;
-  const kept = readKept(common);
-  return kept && !alive(kept.pid) ? changedSince(common, kept) : undefined;
-}
 
 /**
  * Puts `saved` back when anything but branch keys changed, with the branch keys other processes added meanwhile. Returns
@@ -375,7 +427,7 @@ export interface SharedConfigJob {
 
 /**
  * A job of `branch` joins those that run in the repository; it has the config put back first, so it saves no change. After
- * a stop it joins only when the config is the one of before it (`undecidedConfig`).
+ * a stop it joins only when the config is the one of before it, or the owner answered (`answerGitSettings`).
  */
 export function joinSharedConfig(common: string, branch: string, dataDir?: string): Promise<SharedConfigJob> {
   const me = { branch, changed: false };
@@ -395,8 +447,9 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
     if (watch) watch.saved = await settle(watch);
     else {
       const kept = readKept(common, dataDir);
-      const undecided = kept && changedSince(common, kept);
-      if (undecided) throw new Error(undecided);
+      const question = kept && gitSettingsQuestion(common, kept);
+      if (question) throw new GitSettingsUndecided(question, kept.dataDir);
+      forgetKept(common, dataDir);
       const config = readFileSync(join(common, 'config'));
       watch = { saved: config, dataDir, jobs: new Set() };
     }
@@ -438,8 +491,7 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
             if (mine.jobs.size) keep(common, dataDir, mine);
             else {
               watches.delete(common);
-              const { dir, saved, before } = keptFiles(common, dataDir);
-              for (const name of [saved, before]) rmSync(join(dir, name), { force: true });
+              forgetKept(common, dataDir);
             }
           }
         }),
