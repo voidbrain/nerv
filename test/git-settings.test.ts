@@ -144,6 +144,24 @@ describe('F-239-T02: the question about a repository’s Git settings', { skip: 
     }
   });
 
+  it('a new question after a repair by hand is said again', async () => {
+    const s = setUp();
+    try {
+      const settings = s.make();
+      writeFileSync(s.config, `${s.before}[invented]\n\ta = b\n`);
+      assert.equal(settings.waits('alpha'), true);
+      await said();
+      writeFileSync(s.config, s.before);
+      assert.equal(settings.waits('alpha'), false);
+      writeFileSync(s.config, `${s.before}[invented]\n\ta = c\n`);
+      assert.equal(settings.waits('alpha'), true);
+      await said();
+      assert.equal(s.notices.length, 2, s.notices.join('\n'));
+    } finally {
+      s.done();
+    }
+  });
+
   for (const answer of ['keep', 'restore'] as const)
     it(`${answer}: the next job starts, from the settings the owner chose`, async () => {
       const s = setUp();
