@@ -608,8 +608,9 @@ export const messages = {
     gitBusy: 'Git sta già lavorando in questo progetto. Riprova tra poco.',
     gitStale: 'Intanto qui è cambiato qualcosa. Riguarda l’elenco.',
     gitNoOrigin: 'Questo progetto non ha un origin.',
-    gitProgram:
-      'Le impostazioni di questo repository avviano un programma per raggiungere origin, e NERV non lo esegue. Usa un terminale.',
+    gitSettings:
+      'Le impostazioni Git di questo progetto ne contengono una che NERV non sa se è innocua. Usa un terminale.',
+    gitAddress: 'NERV non chiede a un indirizzo di questo tipo. Usa un terminale.',
     gitFilter: 'Questi file sono gestiti da Git LFS o da un altro filtro, che NERV non esegue. Usa un terminale.',
     gitSubmodules: 'Qui dentro c’è un altro repository (un submodule), e NERV non ci lavora. Usa un terminale.',
     gitPartial: 'Questo è un clone parziale: alcuni file sono solo su origin. Usa un terminale.',
@@ -2834,8 +2835,8 @@ export const messages = {
     gitBusy: 'Git is already at work in this project. Try again in a moment.',
     gitStale: 'Something changed here meanwhile. Look at the list again.',
     gitNoOrigin: 'This project has no origin.',
-    gitProgram:
-      'The settings of this repository start a program to reach the origin, and NERV does not run it. Use a terminal.',
+    gitSettings: 'The Git settings of this project hold one that NERV does not know to be harmless. Use a terminal.',
+    gitAddress: 'NERV does not ask an address of this kind. Use a terminal.',
     gitFilter: 'These files are kept with Git LFS or another filter, which NERV does not run. Use a terminal.',
     gitSubmodules:
       'There is another repository inside this one (a submodule), where NERV does not work. Use a terminal.',

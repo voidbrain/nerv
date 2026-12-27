@@ -6,7 +6,7 @@
  *   list or a new name of plain letters;
  * - git gets its arguments as a list, its folders by name (B-376, B-390) and no setting that starts a program: no hook,
  *   filter, fsmonitor, signing or submodule. Only a push runs the checkout's own hooks, the push guard among them;
- * - a project whose own settings name a program for the way to its origin is refused there.
+ * - a project whose own settings hold anything but the plain ones of `PLAIN` is refused.
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -57,7 +57,8 @@ const WHY = {
   diverged: [409, 'Both this branch and the one at the origin have commits of their own.'],
   'no-remote': [409, 'This branch is not at the origin.'],
   'no-origin': [409, 'This project has no origin to ask.'],
-  program: [409, "The project's Git settings name a program, which NERV does not run."],
+  settings: [409, "The project's own Git settings hold one that NERV does not know to be harmless."],
+  address: [409, 'NERV does not ask an address of this kind.'],
   filter: [409, 'Files here are kept with Git LFS or another filter, which NERV does not run.'],
   partial: [409, 'This is a partial clone: some of its files are only at the origin.'],
   submodules: [409, 'There is a repository inside this one (a submodule), where NERV does not work.'],
@@ -228,16 +229,46 @@ const QUIET = {
   'worktree.useRelativePaths': 'false',
 };
 
-/** Settings of a repository that name a program which a fetch or a push would run. */
-function namesProgram(key: string): boolean {
-  const name = key.toLowerCase();
-  const [first, last] = [name.split('.')[0], name.split('.').at(-1)!];
-  if (['core.sshcommand', 'core.gitproxy', 'core.askpass', 'core.alternaterefscommand'].includes(name)) return true;
-  if (first === 'credential') return last === 'helper';
-  if (first === 'remote') return ['uploadpack', 'receivepack', 'vcs'].includes(last);
-  if (first === 'protocol') return last === 'allow';
-  // Git 2.54 and newer run these beside the hooks folder.
-  return first === 'hook';
+/**
+ * The settings a project may have of its own; with any other it is refused. An agent may have written them, git knows
+ * hundreds and gets new ones, and many of them start a program, take in another file or change what a command does.
+ */
+const PLAIN = new Set([
+  ...['repositoryformatversion', 'filemode', 'bare', 'logallrefupdates', 'ignorecase', 'precomposeunicode'].map(
+    (name) => `core.${name}`,
+  ),
+  ...['symlinks', 'autocrlf', 'eol', 'safecrlf', 'quotepath', 'longpaths', 'protecthfs', 'protectntfs'].map(
+    (name) => `core.${name}`,
+  ),
+  // Only a push runs hooks, and those are the checkout's own; elsewhere this one is replaced.
+  'core.hookspath',
+  'extensions.objectformat',
+  // A partial clone; `canWrite` and GIT_NO_LAZY_FETCH are for it.
+  'extensions.partialclone',
+  'remote.*.promisor',
+  'remote.*.partialclonefilter',
+  'user.name',
+  'user.email',
+  'pull.rebase',
+  'pull.ff',
+  'push.default',
+  'push.autosetupremote',
+  'fetch.prune',
+  'merge.conflictstyle',
+  'remote.pushdefault',
+  ...['url', 'pushurl', 'fetch', 'prune', 'gh-resolved'].map((name) => `remote.*.${name}`),
+  ...['remote', 'merge', 'pushremote', 'rebase', 'description'].map((name) => `branch.*.${name}`),
+  // Notes of editors and of GitHub's own program, which git does not read.
+  ...['vscode-merge-base', 'gh-merge-base', 'github-pr-owner-number'].map((name) => `branch.*.${name}`),
+  'submodule.active',
+  'submodule.*.url',
+  'submodule.*.active',
+  'lfs.repositoryformatversion',
+]);
+/** `<section>.<middle>.<name>` with `middle` in the place of what a person or an address wrote there. */
+function named(key: string, middle: string): string {
+  const [first, last] = [key.indexOf('.'), key.lastIndexOf('.')];
+  return first === last ? key : `${key.slice(0, first)}.${middle}${key.slice(last)}`;
 }
 
 interface Repository {
@@ -254,8 +285,6 @@ interface Repository {
   filters: boolean;
   /** A partial clone: some of its files are only at the origin. */
   partial: boolean;
-  /** Names of settings of the project itself that would run a program on the way to its origin. */
-  programs: string[];
 }
 
 /** Exit code 1 of a question is an answer: none. */
@@ -274,20 +303,29 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
   } catch (e) {
     throw new GitRefused('failed', shown((e as Error).message));
   }
-  const listed = (
-    await git(['config', '--show-scope', '--name-only', '-z', '--list'], { cwd: primary, env: base })
-  ).split('\0');
-  const settings: { scope: string; key: string }[] = [];
-  for (let i = 0; i + 1 < listed.length; i += 2) settings.push({ scope: listed[i]!, key: listed[i + 1]! });
-  const keys = settings.map((s) => s.key);
+  const common = realpathSync.native(join(primary, '.git'));
+  const admin = folder.kind === 'primary' ? common : await adminOf(folder, common);
+  const at = (env: NodeJS.ProcessEnv) => ({ ...env, GIT_DIR: admin, GIT_WORK_TREE: folder.path });
+  // Read for the folder too: the owner's own file may take in another one for it alone.
+  const list = ['config', '--show-scope', '--name-only', '-z', '--list'];
+  const read = await Promise.all([
+    git(list, { cwd: primary, env: base }),
+    git(list, { cwd: folder.path, env: at(base) }),
+  ]);
+  const keys: string[] = [];
+  for (const fields of read.map((text) => text.split('\0')))
+    for (let i = 0; i + 1 < fields.length; i += 2) {
+      const [scope, key] = [fields[i]!, fields[i + 1]!];
+      if (!['system', 'global', 'command'].includes(scope) && !PLAIN.has(named(key, '*')))
+        throw new GitRefused('settings', named(key, '…').slice(0, MAX_DETAIL));
+      keys.push(key);
+    }
   const filters = filtersOff(keys.filter((k) => k.startsWith('filter.')));
   const hooks = keys
     .filter((k) => k.startsWith('hook.'))
     .map((k) => [`${k.slice(0, k.lastIndexOf('.'))}.enabled`, 'false']);
   const env = withGitConfig(base, { 'core.hooksPath': '/dev/null', ...filters, ...Object.fromEntries(hooks) });
-  const common = realpathSync.native(join(primary, '.git'));
-  const admin = folder.kind === 'primary' ? common : await adminOf(folder, common);
-  const inFolder = { ...env, GIT_DIR: admin, GIT_WORK_TREE: folder.path };
+  const inFolder = at(env);
   return {
     folder,
     own: (args, more) => git(args, { cwd: primary, env, ...more }),
@@ -297,7 +335,6 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
     common,
     filters: Object.keys(filters).length > 0,
     partial: keys.some((k) => k === 'extensions.partialclone' || (k.startsWith('remote.') && k.endsWith('.promisor'))),
-    programs: settings.filter((s) => ['local', 'worktree'].includes(s.scope) && namesProgram(s.key)).map((s) => s.key),
   };
 }
 
@@ -534,13 +571,12 @@ async function fetchOrigin(r: Repository): Promise<void> {
     { ms: FETCH_MS },
   );
 }
-/** The origin's addresses, once nothing of the project's own settings runs a program on the way there. */
+/** The origin's addresses, as git reads them in the end. */
 async function origin(r: Repository, way: 'fetch' | 'push'): Promise<string[]> {
-  if (r.programs.length) throw new GitRefused('program', r.programs.map(redactOutput).join(', ').slice(0, MAX_DETAIL));
   const args = ['remote', 'get-url', ...(way === 'push' ? ['--push'] : []), '--all', 'origin'];
   const urls = (await r.own(args).catch(() => '')).split('\n').filter(Boolean);
   // `<helper>::<address>` starts the program `git-remote-<helper>`.
-  if (urls.some((url) => url.startsWith('-') || url.split('/')[0]!.includes('::'))) throw new GitRefused('program');
+  if (urls.some((url) => url.startsWith('-') || url.split('/')[0]!.includes('::'))) throw new GitRefused('address');
   return urls;
 }
 

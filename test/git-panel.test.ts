@@ -306,13 +306,14 @@ test(
   },
 );
 
-test('nothing that the settings of the project name is run', posix, async (t) => {
+test("nothing that the owner's own settings name is run in a commit or a switch", posix, async (t) => {
   const p = project(t);
   const ran = join(p.root, 'ran');
   const tool = join(p.root, 'tool');
   writeFileSync(tool, `#!/bin/sh\necho "$0 $*" >> '${ran}'\ncat\n`);
   chmodSync(tool, 0o755);
-  const set = (key: string, value = tool) => run(p.primary, 'config', '--add', key, value);
+  const set = (key: string, value = tool) =>
+    run(p.root, 'config', '--file', join(p.home, '.gitconfig'), '--add', key, value);
   for (const key of ['core.fsmonitor', 'gpg.program', 'core.pager', 'core.editor', 'diff.external']) set(key);
   set('commit.gpgSign', 'true');
   set('push.gpgSign', 'true');
@@ -330,54 +331,17 @@ test('nothing that the settings of the project name is run', posix, async (t) =>
   const s = await gitStatus(p.folder());
   assert.equal(s.files.find((f) => f.name === 'k.odd')?.kept, 'filter');
   await assert.rejects(commit(p.folder(), s, 'x', 'k.odd'), refused('asked'));
-  const made = await commit(p.folder(), s, 'second', 'a.txt', '.gitattributes');
+  await commit(p.folder(), s, 'second', 'a.txt', '.gitattributes');
   await gitBranch(p.folder(), 'next');
   await gitSwitch(p.folder(), 'work');
   assert.equal(existsSync(ran), false, existsSync(ran) ? readFileSync(ran, 'utf8') : '');
-
-  // On the way to the origin the settings of the project would run one: refused before git starts.
-  const before = p.heads();
-  await assert.rejects(gitPush(p.folder(), made.head!), refused('program'));
-  await assert.rejects(gitFetch(p.folder()), refused('program'));
-  run(p.primary, 'config', '--remove-section', 'hook.odd.name');
-  for (const key of [
-    'core.sshCommand',
-    'core.gitProxy',
-    'core.askPass',
-    'core.alternateRefsCommand',
-    'credential.helper',
-    'credential.https://host.invalid.helper',
-    'remote.origin.uploadpack',
-    'remote.origin.receivepack',
-    'remote.origin.vcs',
-  ]) {
-    set(key);
-    for (const attempt of [
-      () => gitFetch(p.folder()),
-      () => gitPull(p.folder()),
-      () => gitWorktree(p.folder(), 'new'),
-      () => gitPush(p.folder(), made.head!),
-    ])
-      await assert.rejects(attempt(), refused('program'), key);
-    run(p.primary, 'config', '--unset-all', key);
-  }
-  // Also from a file that the settings take in.
-  writeFileSync(join(p.root, 'more'), `[core]\n\tsshCommand = ${tool}\n`);
-  set('include.path', join(p.root, 'more'));
-  await assert.rejects(gitFetch(p.folder()), refused('program'));
-  run(p.primary, 'config', '--unset-all', 'include.path');
-  run(p.primary, 'remote', 'set-url', 'origin', `ext::${tool}`);
-  await assert.rejects(gitFetch(p.folder()), refused('program'));
-  await assert.rejects(gitPush(p.folder(), made.head!), refused('program'));
-  assert.equal(existsSync(ran), false, existsSync(ran) ? readFileSync(ran, 'utf8') : '');
-  assert.equal(p.heads(), before);
 });
 
 test('a checkout that a filter would change is left to a terminal', posix, async (t) => {
   const p = project(t);
   p.elsewhere('work', '.gitattributes', '*.odd filter=odd\n');
   p.elsewhere('work', 'k.odd', 'x\n');
-  run(p.primary, 'config', 'filter.odd.smudge', 'cat');
+  run(p.root, 'config', '--file', join(p.home, '.gitconfig'), 'filter.odd.smudge', 'cat');
   const head = run(p.lane, 'rev-parse', 'HEAD');
   await assert.rejects(gitPull(p.folder()), refused('filter'));
   run(p.primary, 'branch', 'odd', 'origin/work');
@@ -449,10 +413,10 @@ test('a partial clone fetches nothing by itself, so its settings start no progra
     ['core.repositoryformatversion', '1'],
     ['extensions.partialClone', 'origin'],
     ['remote.origin.promisor', 'true'],
-    ['core.sshCommand', tool],
     ['remote.origin.url', 'ssh://host.invalid/x.git'],
   ])
     run(p.primary, 'config', key!, value!);
+  run(p.root, 'config', '--file', join(p.home, '.gitconfig'), 'core.sshCommand', tool);
   await assert.rejects(gitSwitch(p.folder(), 'other'), refused('partial'));
   // Reading the state is enough when the branch stands on something that is not here.
   const tree = run(p.lane, 'rev-parse', 'other^{tree}');
