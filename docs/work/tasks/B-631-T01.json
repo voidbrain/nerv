@@ -8,6 +8,7 @@
   "acceptance": [
     "Failing test first with invented folders (test/test-chrome.test.ts): CHROME_BIN first; on a Mac then the newest chrome-headless-shell in ~/Library/Caches/ms-playwright; only then Google Chrome, with one line on stderr that the owner's Chrome cannot be opened meanwhile. Elsewhere as before. Nothing is downloaded",
     "One place for the choice (tools/test-chrome.mjs), used by test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs, test/diyfpv-read.browser.mjs and tools/render-icons.mjs; the test finds a file that names Google Chrome by itself",
+    "2026-12-27, on this Mac without CHROME_BIN: browser-click, diyfpv-read, angular and open-database pass on the headless shell, and no Google Chrome was started. tools/render-icons.mjs was not run",
     "Left to B-559-T03: how a test ends its browser, and what a Mac without the headless shell does"
   ],
   "dependsOn": [],
@@ -39,7 +40,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2900,
+      "note": "built"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
