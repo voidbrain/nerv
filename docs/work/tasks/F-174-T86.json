@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T86",
+  "parent": "F-174",
+  "title": "Database window: open a database by its name or its path, from any place",
+  "goal": "The owner opens a database without knowing where it is",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-27, on the live Coding page: \"why db is readonly? i see it per job, but can say 'open this xxx db?'\"",
+    "One field, Open a database, in the Database window: part of a name shows the matching databases of all places, the projects' own checkouts first, coding jobs' worktrees last and marked so; the one picked opens. The search runs only when the field is used, ends after a set time and number, says when it stopped early, and never holds the service",
+    "A path pasted in the field opens when the rules of the Files window show it; otherwise the field says why in plain words",
+    "In the Files window a SQLite file offers Open as database",
+    "Still read-only, with today's limits (writes are F-174-T82). A window on any of these places passes the real check of saved layouts. Failing tests first; browser test in English and Italian with axe, light and dark, 1440 and 390 px",
+    "2026-12-27, implemented: the field and the path (src/database.ts, web/src/database-window.ts), the button on a SQLite file (src/files.ts, web/src/file-window.ts). Tests: test/database.test.ts (order, words, number, time, paths opened and refused), test/files.test.ts, test/terminal-layout-rpc.test.ts (the real check of saved layouts), test/open-database.browser.mjs in English and Italian. Pictures: docs/design/F-174-T86. Also in the menu of a file in the tree (web/src/files-window.ts), after #2864 gave the tree one",
+    "2026-12-27, after the coordinator's review: of NERV's own data only nerv.sqlite and coordinator-standby.sqlite are shown; native-auth.sqlite and any other file there is not listed, found or opened, also by a path, a link, a second name or other capitals (test/database.test.ts). The search goes on until its time is over and names the projects it did not finish",
+    "2026-12-27, the coordinator's second request: columns of NERV's own data with a key or a sign-in are listed and never read (CLOSED_COLUMNS in src/database.ts), also through a view, a join, SELECT * or a subquery; a test compares the list with the tables in the code. USING and NATURAL are refused there, since SQLite's authorizer does not see what they read"
+  ],
+  "dependsOn": [
+    "F-174-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2871,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
