@@ -62,10 +62,43 @@ const NAMED = /\.(?:db3?|sqlite3?)$/i;
  * closed, since it may hold sign-ins or keys, as native-auth.sqlite does; a new one is closed until it is named here.
  */
 const OWN_SHOWN: readonly string[] = ['nerv.sqlite', 'coordinator-standby.sqlite'];
+/**
+ * Columns of NERV's own data that hold a key, a sign-in or an address that is one: listed with their table, never read.
+ * A test compares this with the tables that the code makes; the last six are in files that are not shown at all.
+ */
+export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
+  'push_vapid.private_key',
+  'push_subscriptions.endpoint',
+  'push_subscriptions.p256dh',
+  'push_subscriptions.auth',
+  'worker_sessions.session',
+  'worker_sessions.worker_key',
+  'worker_sessions.owner_key',
+  'worker_jobs.session',
+  'worker_jobs.worker_key',
+  'worker_jobs.owner_key',
+  'worker_approvals.lease',
+  'peer_approvals_used.token',
+  'root_migrations.nonce',
+  'root_migration_resource.nonce',
+  'resource.nonce',
+  'bootstrap_resource.nonce',
+  'clients.hash',
+  'tickets.hash',
+  'panels.hash',
+  'panel_tickets.hash',
+]);
+/**
+ * A join by equal names reads a column without telling the authorizer: with a FULL JOIN … USING it showed a closed one
+ * (tried 2026-12-27, SQLite 3.54.0). The words are refused wherever they stand, in a text or a comment too.
+ */
+const JOINS_BY_NAME = /\b(?:using|natural)\b/i;
 
 const WHY = {
   'not-shown': [403, 'NERV does not show this.'],
   off: [403, 'Databases open only from the dashboard or a paired phone, while terminals are on.'],
+  closed: [403, 'This reads a key or a sign-in of NERV, which is never shown. Name the other columns.'],
+  using: [403, "On NERV's own data write ON for a join, not USING or NATURAL."],
   write: [403, 'This window only reads: the statement was not run.'],
   gone: [404, 'It is not there.'],
   'no-database': [400, 'This is no SQLite database.'],
@@ -237,13 +270,17 @@ const allowed = (action: number, what: string | null): number =>
   READS.includes(action) || (action === constants.SQLITE_PRAGMA && READING_PRAGMAS.test(what ?? ''))
     ? constants.SQLITE_OK
     : constants.SQLITE_DENY;
+const allowedOfOwn = (action: number, what: string | null, column: string | null): number =>
+  action === constants.SQLITE_READ && CLOSED_COLUMNS.has(`${what}.${column}`.toLowerCase())
+    ? constants.SQLITE_DENY
+    : allowed(action, what);
 
 /**
  * SQLite makes two files beside a database in WAL mode as soon as anyone reads it, and leaves them when that one may not
  * write. A program that has it open has made them already; where they are missing nobody writes, and `immutable` reads
  * without them.
  */
-async function openReading(path: string): Promise<DatabaseSync> {
+async function openReading(path: string, own: boolean): Promise<DatabaseSync> {
   const head = await header(path);
   if (!head) throw new DatabaseRefused('no-database');
   const still = head[18] === 2 && !existsSync(`${path}-wal`);
@@ -252,7 +289,7 @@ async function openReading(path: string): Promise<DatabaseSync> {
     readBigInts: true,
     timeout: 2000,
   });
-  db.setAuthorizer(allowed);
+  db.setAuthorizer(own ? allowedOfOwn : allowed);
   return db;
 }
 
@@ -340,7 +377,11 @@ function rowsOf(db: DatabaseSync, { table, offset, sort, down }: Asked): QueryRe
     throw new DatabaseRefused('gone');
   const order = sort === undefined ? '' : `ORDER BY ${quoted(sort)} ${down ? 'DESC' : 'ASC'}`;
   // Not LIMIT 100: whether more rows follow shows only by asking for one more.
-  return resultOf(db.prepare(`SELECT * FROM ${quoted(table!)} ${order} LIMIT -1 OFFSET ?`), PAGE_ROWS, offset!);
+  try {
+    return resultOf(db.prepare(`SELECT * FROM ${quoted(table!)} ${order} LIMIT -1 OFFSET ?`), PAGE_ROWS, offset!);
+  } catch (e) {
+    throw mistake(e);
+  }
 }
 
 /** Whether only spaces, semicolons and comments follow the one statement. Piece by piece, so no text is read twice. */
@@ -366,6 +407,7 @@ function answerOf(db: DatabaseSync, sql: string): QueryResult {
 }
 function mistake(e: unknown): DatabaseRefused {
   const said = (e as Error).message;
+  if (/^access to .* is prohibited/.test(said)) return new DatabaseRefused('closed');
   if (/^not authorized|^authorization denied|readonly database/.test(said)) return new DatabaseRefused('write');
   return new DatabaseRefused('sql', said.slice(0, 500));
 }
@@ -447,7 +489,9 @@ export async function databaseApart(
 async function answered(what: What, roots: DatabaseRoots, a: Asked): Promise<object> {
   if (what === 'files') return databasesIn(roots, a.place);
   if (what === 'find') return isPath(a.text!) ? findPath(roots, a.text!) : findAnywhere(roots, a.text!, a.ms!);
-  const db = await openReading(await located(roots, a.place, a.path!));
+  const own = a.place === OWN_DATA;
+  if (own && what === 'query' && JOINS_BY_NAME.test(a.sql!)) throw new DatabaseRefused('using');
+  const db = await openReading(await located(roots, a.place, a.path!), own);
   try {
     if (what === 'tables') return { tables: tablesOf(db) };
     return what === 'rows' ? rowsOf(db, a) : answerOf(db, a.sql!);
