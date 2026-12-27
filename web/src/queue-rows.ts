@@ -114,6 +114,7 @@ export function queueActionLabel(
       --bx-list-row-detail: var(--muted);
       --bx-dialog-bg: var(--panel);
       --bx-dialog-fg: var(--text);
+      --bx-alert-fg: var(--text);
       --bx-dialog-border: var(--border);
     }
     ul {

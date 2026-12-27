@@ -155,6 +155,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await until(
             `${text(`document.querySelector('nerv-timeline [data-testid="queue-failed"]')`)}.includes(${JSON.stringify(w.refused)})`,
           );
+          assert.deepEqual(
+            await evaluate(textContrast('nerv-timeline [data-testid="queue-failed"]')),
+            [],
+            'the failure reads',
+          );
           assert.ok((await evaluate(text(row(1)))).includes(w.paused));
           state.refuse = false;
 

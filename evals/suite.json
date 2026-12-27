@@ -680,21 +680,23 @@
       "files": [
         "test/job-changes-explain.browser.mjs",
         "test/double-press-old.browser.mjs",
-        "test/push-panel.browser.mjs"
+        "test/push-panel.browser.mjs",
+        "test/queue-buttons.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 5
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-t",
       "files": [
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
-        "test/workshop-river-batch-landing.browser.mjs"
+        "test/workshop-river-batch-landing.browser.mjs",
+        "test/agents-panel.browser.mjs"
       ],
       "families": [
         "coding-jobs",
@@ -702,7 +704,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 7
+      "minimumTests": 9
     },
     {
       "id": "browser-workshop-u",
