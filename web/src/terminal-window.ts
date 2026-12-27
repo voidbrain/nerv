@@ -352,8 +352,9 @@ export class TerminalWindow {
         return;
       }
       this.joining.set('');
+      if (status === 401) this.session.end();
       // NERV started again meanwhile: the yes of before is over.
-      if (this.unguarded() && status === 409) this.locked.set(true);
+      else if (this.unguarded() && status === 409) this.locked.set(true);
       else if (status !== 404) this.lost.set(true);
       this.dropped.emit();
       return;
@@ -450,7 +451,8 @@ export class TerminalWindow {
       this.live.set(false);
       this.joining.set('');
       if (!this.ended()) {
-        if (REFUSED.includes(code)) this.lost.set(true);
+        if (code === 4401) this.session.end();
+        else if (REFUSED.includes(code)) this.lost.set(true);
         else this.joinAgain();
       }
       this.dropped.emit();

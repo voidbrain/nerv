@@ -13,6 +13,8 @@ import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { HeldKey } from './held-key.ts';
 import { LiveFeed } from './live-feed.ts';
+import { parseOwnWindowId } from './own-window.ts';
+import { OwnWindowHost } from './own-window-host.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -54,6 +56,16 @@ export const routes: Routes = [
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
     data: { gauntlet: true },
     title: 'NERV · Gauntlet',
+  },
+  {
+    // F-174-T45: one Coding page window in its own browser window (/coding?window=<id>), full size.
+    path: 'coding',
+    canMatch: [
+      () => parseOwnWindowId(inject(Router).currentNavigation()?.extractedUrl.queryParamMap.get('window')) !== null,
+    ],
+    loadComponent: () => import('./own-window-page.ts').then((m) => m.OwnWindowPage),
+    canDeactivate: [asksForUnsavedText],
+    title: 'NERV · Coding',
   },
   {
     // F-174-T11: the Coding page, the coding jobs and their job view, in the same signed-in shell.
@@ -106,6 +118,8 @@ export class App {
     inject(ThemeService);
     // B-607: a key held down is one press, on every page.
     inject(HeldKey);
+    // F-174-T45: keeps sign-out and Coding standalone windows in sync across same-origin windows.
+    inject(OwnWindowHost);
     const session = inject(Session);
     const router = inject(Router);
     // B-436-T06: another page: what the one before was waiting for is no longer said.

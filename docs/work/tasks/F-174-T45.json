@@ -11,7 +11,8 @@
     "\"Own window\" on a terminal, agent, file, Changes or compare window opens it in a browser window. Its place in the page says so, with \"Bring back\" and \"Show it\". It is the same live session: a test counts one process before, during and after",
     "Bring back, or closing the browser window, puts it back in its place and never ends the terminal; only its close button does. After a reload of either window they find each other again; if the page is closed, the own window goes on",
     "A popup the browser blocks leaves the window in the page and says how to allow it. An editor with unsaved text takes the text along or stays",
-    "Sign-in: the own window gets a session without a token in its address; signing out closes both. Tried in Chrome and in the installed app; what the installed app does is written down"
+    "Sign-in: the own window gets a session without a token in its address; signing out closes both. Tried in Chrome and in the installed app; what the installed app does is written down",
+    "Open: what the installed app (PWA) does with window.open could not be tried here; automated tests, build and side-by-side comparison with coding-second-screen-1440.png remain to run"
   ],
   "dependsOn": [
     "F-174-T44",
@@ -21,7 +22,16 @@
   "resources": [
     "src/**",
     "test/**",
-    "web/src/**"
+    "web/src/**",
+    "web/src/own-window.ts",
+    "web/src/own-window-host.ts",
+    "web/src/own-window-page.ts",
+    "web/src/own-window-words.ts",
+    "web/src/away-window.ts",
+    "web/src/window-title.ts",
+    "test/own-window.test.ts",
+    "test/own-window.browser.mjs",
+    "docs/style-guide/entries/own-window.md"
   ],
   "capabilities": [
     "typescript",

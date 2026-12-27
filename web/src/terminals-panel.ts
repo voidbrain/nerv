@@ -22,7 +22,6 @@ import {
   BxWindow,
   BxWindowLayout,
   WINDOW_PRESETS,
-  presetLayout,
   type WindowLayoutLabels,
   type WindowPreset,
   type WindowRect,
@@ -45,15 +44,18 @@ import {
   withAway,
 } from '../../src/terminal-windows.ts';
 import { AgentSaysLine, AgentState } from './agent-says.ts';
+import { AwayWindow } from './away-window.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
 import { GitWindow, NO_PROJECT } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
-import { FilesWindow, hostOf, type FileAt } from './files-window.ts';
+import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
 import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
+import { COMPARE_WINDOW_ID, windowHoldsText } from './own-window.ts';
+import { OwnWindowHost } from './own-window-host.ts';
 import { RequestError, Session } from './session.ts';
 import { readRecent, saveRecent } from './recent-folders.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -62,6 +64,16 @@ import { macQuestion } from './terminal-ticket.ts';
 import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
+import {
+  HOME_PLACES,
+  folderLabel,
+  isRemoteWindow,
+  pastAgent,
+  terminalStateWord,
+  tiled,
+  windowFolder,
+  windowTitle,
+} from './window-title.ts';
 import {
   HIDE_WINDOWS_KEY,
   NARROW_WINDOWS_PX,
@@ -83,8 +95,6 @@ import {
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
-/** The places of the Files window that are folders of the home folder; their names are the Mac's own. */
-const HOME_PLACES: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -116,6 +126,7 @@ interface Opens {
     BxCombobox,
     AgentSaysLine,
     AgentState,
+    AwayWindow,
     TerminalUnguard,
     BxWindow,
     BxWindowLayout,
@@ -314,6 +325,15 @@ interface Opens {
                   }
                 </ng-template>
                 <ng-template #actions>
+                  @if (!narrow() && !own.isAway(w.id)) {
+                    <bx-icon-button
+                      icon="arrow"
+                      size="sm"
+                      data-testid="tm-own-window"
+                      [label]="t().owOpen + ' · ' + title(w)"
+                      (pressed)="popOut(w)"
+                    />
+                  }
                   <bx-icon-button
                     icon="close"
                     size="sm"
@@ -329,7 +349,9 @@ interface Opens {
                   [bxWindowBadge]="badge"
                   [bxWindowActions]="actions"
                 >
-                  @if (w.show === 'files') {
+                  @if (own.isAway(w.id)) {
+                    <nerv-away-window (show)="own.showIt(w.id)" (back)="own.bringBack(w.id)" />
+                  } @else if (w.show === 'files') {
                     <nerv-files-window
                       [shown]="shownFile(w.id)"
                       [folder]="folderOf(w)"
@@ -507,6 +529,7 @@ export class TerminalsPanel {
   protected readonly t = this.language.t;
   private readonly lang = this.language.lang;
   private readonly session = inject(Session);
+  protected readonly own = inject(OwnWindowHost);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly hideKey = HIDE_WINDOWS_KEY;
@@ -678,6 +701,23 @@ export class TerminalsPanel {
       });
     });
     opener.mounted.set(true);
+    this.own.announcePage();
+    effect(() => {
+      const closed = this.own.closedWindow();
+      if (!closed) return;
+      untracked(() => {
+        if (this.windows().some((w) => w.id === closed.id))
+          this.change(this.windows().filter((w) => w.id !== closed.id));
+        void this.refresh();
+      });
+    });
+    effect(() => {
+      const n = this.own.notice();
+      const t = this.t();
+      if (n?.id === COMPARE_WINDOW_ID) return;
+      const text = !n ? '' : n.kind === 'unsaved' ? t.owSaveFirst : t.owPopupBlocked;
+      if (text || ([t.owSaveFirst, t.owPopupBlocked] as string[]).includes(untracked(this.note))) this.note.set(text);
+    });
     effect(() => {
       opener.jobs();
       if (this.session.token()) untracked(() => void this.load());
@@ -795,35 +835,16 @@ export class TerminalsPanel {
   }
 
   protected name(folder: string): string {
-    return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
+    return folderLabel(folder, this.list(), this.t());
   }
-  /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". Files windows count on. */
   protected title(w: SavedWindow): string {
-    if (w.show === 'files') {
-      const n = FILES_IDS.indexOf(w.id) + 1;
-      const folder = this.folderOf(w);
-      const names = folder ? [folder.path.split('/').at(-1), hostOf(folder.place)].filter(Boolean) : [];
-      if (folder && !names.length) names.push(this.place(folder.place));
-      return [`${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}`, ...names].join(' · ');
-    }
-    if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
-    if (w.show === 'git')
-      return [this.t().gitTitle, w.folder !== NO_PROJECT && this.name(w.folder)].filter(Boolean).join(' · ');
-    if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
-    const same = this.windows().filter(
-      (x) => x.folder === w.folder && x.within === w.within && x.agent === w.agent && x.host === w.host,
-    );
-    const n = same.findIndex((x) => x.id === w.id) + 1;
-    const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
-    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}${w.within ? `/${w.within}` : ''}`;
+    return windowTitle(w, this.windows(), this.list(), this.t());
   }
-  /** Whether a window shows another computer: its terminal, its folder or its file. */
-  protected isThere(w: SavedWindow): boolean {
-    return !!w.host || (!!w.show && hostOf(w.folder) !== undefined);
-  }
-  /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
-  private place(id: string): string {
-    return HOME_PLACES[id] ?? hostOf(id) ?? this.name(id.replace(/^project:/, ''));
+  protected isThere = isRemoteWindow;
+  protected folderOf = windowFolder;
+  protected popOut(w: SavedWindow): void {
+    if (this.saving) void this.save();
+    if (this.own.popOut(w.id, this.holdsText(w.id))) this.note.set('');
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
@@ -845,9 +866,7 @@ export class TerminalsPanel {
   }
 
   protected stateWord(id: string): string {
-    const terminal = this.list()?.terminals.find((x) => x.id === id);
-    if (!terminal) return this.t().tmStateClosed;
-    return terminal.connecting ? this.t().tmStateConnecting : this.t().tmStateOpen;
+    return terminalStateWord(id, this.list(), this.t());
   }
   protected hostKey(id: string): HostKeyTrouble | undefined {
     return this.list()?.hostKeys?.find((k) => k.id === id);
@@ -917,6 +936,8 @@ export class TerminalsPanel {
   }
   private failed(e: unknown): void {
     const status = e instanceof RequestError ? e.status : 0;
+    // Session.request leaves 401 to callers; ending here signs out and closes own windows before LiveFeed polls.
+    if (status === 401) return this.session.end();
     // Only the admin token gets a 403 here; the refusal of an action carries the server's own words.
     this.note.set(status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message);
   }
@@ -937,17 +958,8 @@ export class TerminalsPanel {
     this.unguarding.set(false);
     return this.open({ folder: 'home', host });
   }
-  /** F-174-T51: what the window of an agent offers once its terminal ended, or its conversation was not found. */
-  protected past(w: SavedWindow): { agent: string; again?: 'says' | 'silent'; gone?: true } | undefined {
-    const list = this.list();
-    const agent = list?.agents.find((a) => a.id === w.agent);
-    if (!list || !agent) return undefined;
-    const gone = list.terminals.find((x) => x.id === w.id)?.gone;
-    return {
-      agent: agent.name,
-      ...(w.conversation && agent.continues && { again: agent.continues }),
-      ...(gone && { gone }),
-    };
+  protected past(w: SavedWindow) {
+    return pastAgent(w, this.list());
   }
   /**
    * Opens a terminal again in the window of an ended one; F-174-T51: with `conversation` its agent continues that one.
@@ -977,7 +989,7 @@ export class TerminalsPanel {
   /** F-174-T85: the terminal the owner was in last, or the newest one: the menu of a file pastes there. */
   private readonly stood = signal('');
   protected readonly pastesIn = computed(() => {
-    const open = this.windows().filter((w) => !w.show && this.runs(w.id));
+    const open = this.windows().filter((w) => !w.show && this.runs(w.id) && !this.own.isAway(w.id));
     return (open.find((w) => w.id === this.stood()) ?? open.at(-1))?.id;
   });
   /** The file on its way to a terminal, which may have to connect first. */
@@ -1086,10 +1098,6 @@ export class TerminalsPanel {
     this.put({ id, show: 'files', folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) });
     this.bring(id);
   }
-  /** The folder opened last in a Files window. */
-  protected folderOf(w: SavedWindow): FileAt | null {
-    return w.folder === NO_FOLDER ? null : { place: w.folder, path: w.path ?? '' };
-  }
   protected opensFolder(id: string, at: FileAt | null): void {
     this.change(
       this.windows().map((w) => {
@@ -1169,7 +1177,8 @@ export class TerminalsPanel {
     else then();
   }
   private holdsText(id: string): boolean {
-    return this.editors().some((f) => f.window() === id && f.unsaved());
+    const fileUnsaved = this.editors().some((f) => f.window() === id && f.unsaved());
+    return windowHoldsText(id, { fileUnsaved, commitMessage: this.commitMessage(), sql: this.sql() });
   }
   protected closes(id: string): void {
     this.leaves(id, () => void this.close(id));
@@ -1192,6 +1201,8 @@ export class TerminalsPanel {
   }
   protected async close(id: string): Promise<void> {
     if (this.runs(id) && !(await this.end(id))) return;
+    this.own.closeAway(id);
+    this.own.clearNotice(id);
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));
     await this.refresh();
@@ -1291,12 +1302,3 @@ export class TerminalsPanel {
     }
   }
 }
-
-const tiled = (windows: SavedWindow[], preset: WindowPreset, band: PlacementBand = FULL_BAND): SavedWindow[] =>
-  placed(
-    windows,
-    presetLayout(
-      preset,
-      windows.map((w) => w.id),
-    ).map((place) => inBand(place, band)),
-  );
