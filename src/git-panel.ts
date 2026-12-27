@@ -396,9 +396,29 @@ async function noLinks(r: Repository): Promise<void> {
   if (r.admin !== r.common) await walk(r.admin, 100);
 }
 
+/** Text without what an address may carry: a name and a password before its host, a path and a query after it. */
+const hostsOnly = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) =>
+      line
+        .split(' ')
+        .map((word) => {
+          const start = word.indexOf('://') + 3;
+          if (start < 3) return word.includes('?') ? `${word.slice(0, word.indexOf('?'))}?…` : word;
+          const slash = word.indexOf('/', start);
+          const cut = ['?', '#'].map((mark) => word.indexOf(mark, start)).filter((at) => at >= 0);
+          const end = Math.min(word.length, ...(slash < 0 ? [] : [slash]), ...cut);
+          const host = word.slice(start, end);
+          return `${word.slice(0, start)}${host.slice(host.lastIndexOf('@') + 1)}/…`;
+        })
+        .join(' '),
+    )
+    .join('\n');
+
 /** Git's words for the page: the end of them, where the reason stands, with secrets hidden. */
 function shown(said: string): string {
-  const lines = redactOutput(said)
+  const lines = redactOutput(hostsOnly(said))
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('hint:'));
