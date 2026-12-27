@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cloudAllows, cloudCategoriesReport, cloudStepInput, CLOUD_CATEGORIES } from '../src/cloud-privacy.ts';
+import {
+  cloudAllows,
+  cloudCategoriesReport,
+  cloudRefusal,
+  cloudStepInput,
+  CLOUD_CATEGORIES,
+} from '../src/cloud-privacy.ts';
 import { casperAsk } from '../src/casper.ts';
 import { misatoAsk, type StepInput } from '../src/misato.ts';
 import { selectRoute, validateModels, type CloudRoute } from '../src/model.ts';
@@ -20,6 +26,7 @@ const input: StepInput = {
   ],
 };
 test('the categories default to deny, except the owner question', () => {
+  // F-216-T18 adds the `code` category, denied by default.
   assert.deepEqual(
     [...CLOUD_CATEGORIES],
     [
@@ -31,6 +38,7 @@ test('the categories default to deny, except the owner question', () => {
       'memory-summaries',
       'grover',
       'reminders',
+      'code',
     ],
   );
   assert.deepEqual(
@@ -38,6 +46,8 @@ test('the categories default to deny, except the owner question', () => {
     ['question'],
   );
   assert.equal(cloudAllows(undefined, 'memory-facts'), false);
+  assert.equal(cloudAllows(undefined, 'code'), false);
+  assert.equal(cloudAllows(base, 'code'), false);
   assert.equal(cloudAllows({ ...base, categories: { question: 'deny' } }, 'question'), false);
 });
 test('a denied category is removed from the cloud request; an allowed one is kept', () => {
@@ -168,4 +178,69 @@ test('a reminder action and its arguments follow the reminders category; other a
   };
   assert.throws(() => cloudStepInput(other, base), /tool results may not be sent/);
   assert.doesNotThrow(() => cloudStepInput(other, { ...base, categories: { 'tool-results': 'allow' } }));
+});
+
+// F-216-T18: code is its own cloud privacy category, denied unless the owner allows it. Invented data only.
+test('code is denied by default and even when every other kind is allowed; report names changes, goal and hidden secrets', () => {
+  const withoutCode = Object.fromEntries(CLOUD_CATEGORIES.filter((c) => c !== 'code').map((c) => [c, 'allow']));
+  const cloudWithoutCode: CloudRoute = { ...base, categories: withoutCode as CloudRoute['categories'] };
+  assert.equal(cloudAllows(cloudWithoutCode, 'code'), false);
+  assert.match(cloudRefusal(cloudWithoutCode, 'code') ?? '', /code may not be sent to the cloud/);
+  assert.equal(cloudRefusal({ ...base, categories: { code: 'allow' } }, 'code'), undefined);
+  const report = cloudCategoriesReport(base);
+  assert.match(report, /code: deny \(a job's changes and its step's goal go to the cloud provider, secrets hidden\)/);
+  const saved = planModels({ cloud: base }, { cloud: { enabled: true, categories: { code: 'allow' } } });
+  assert.equal(saved.cloud?.categories?.code, 'allow');
+  assert.match(cloudCategoriesReport(saved.cloud), /code: allow \(/);
+  const deniedAgain = planModels(saved, { cloud: { enabled: true, categories: { code: 'deny' } } });
+  assert.equal(deniedAgain.cloud?.categories?.code, 'deny');
+});
+
+test('across config and the brain: model.complete with category code is refused before any request unless allowed', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { ProcessClient } = await import('../src/process-client.ts');
+  const home = mkdtempSync(join(tmpdir(), 'nerv-privacy-code-'));
+  const config = (categories: object) =>
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: { cloud: { provider: 'anthropic', enabled: true, model: 'cloud-model', categories } },
+      }),
+    );
+  const withoutCode = Object.fromEntries(CLOUD_CATEGORIES.filter((c) => c !== 'code').map((c) => [c, 'allow']));
+  config(withoutCode);
+  writeFileSync(join(home, 'anthropic-key'), 'sk-ant-' + 'x'.repeat(40) + '\n', { mode: 0o600 });
+  const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 10000);
+  const askCode = () =>
+    brain.call('model.complete', {
+      prompt: 'invented diff',
+      privacy: 'any',
+      route: 'cloud',
+      category: 'code',
+      cloudSpend: {},
+    }) as Promise<{ failure?: string }>;
+  try {
+    assert.match((await askCode()).failure!, /code may not be sent to the cloud/);
+    config({ code: 'allow' });
+    await brain.call('models.reload');
+    // Allowed now, so the budget check runs next: still refused before any network request as no limit is set.
+    assert.match((await askCode()).failure!, /no monthly limit/);
+    // F-216-T18 review: model.complete without a category still defaults to question (allowed by default, denied if question is denied).
+    const askDefault = () =>
+      brain.call('model.complete', {
+        prompt: 'invented question',
+        privacy: 'any',
+        route: 'cloud',
+        cloudSpend: {},
+      }) as Promise<{ failure?: string }>;
+    assert.match((await askDefault()).failure!, /no monthly limit/);
+    config({ question: 'deny', code: 'allow' });
+    await brain.call('models.reload');
+    assert.match((await askDefault()).failure!, /the owner's question may not be sent to the cloud/);
+  } finally {
+    await brain.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });

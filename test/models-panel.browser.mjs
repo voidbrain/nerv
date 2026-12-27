@@ -473,6 +473,51 @@ test(
         );
         assert.equal(readConfig(home).models.cloud?.enabled, false);
 
+        // F-216-T18: only the `code` cloud privacy switch is on the settings page; it starts denied, describes
+        // changes + goal + hidden secrets, keeps cloud.enabled off when toggled, and saves cleanly to config.json.
+        assert.equal(
+          await evaluate(`document.querySelectorAll('${setting('cloud-categories', '[data-cloud-category]')}').length`),
+          1,
+        );
+        const codeRow = setting('cloud-categories', '[data-cloud-category="code"]');
+        const codeBtn = `${codeRow} [role="switch"]`;
+        assert.equal(await evaluate(`document.querySelector('${codeBtn}')?.getAttribute('aria-checked')`), 'false');
+        assert.match(
+          await evaluate(`document.querySelector('${codeRow}')?.textContent.replace(/\\s+/g, ' ').trim()`),
+          /A job's changes and its step's goal go to the cloud provider, secrets hidden\./,
+        );
+        await evaluate(`document.querySelector('${codeBtn}').click()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && document.querySelector('${codeBtn}')?.getAttribute('aria-checked') === 'true'`,
+          10000,
+        );
+        assert.equal(readConfig(home).models.cloud?.categories?.code, 'allow');
+        assert.equal(readConfig(home).models.cloud?.enabled, false, 'toggling code does not turn cloud on');
+        await evaluate(`document.querySelector('${codeBtn}').click()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && document.querySelector('${codeBtn}')?.getAttribute('aria-checked') === 'false'`,
+          10000,
+        );
+        assert.equal(readConfig(home).models.cloud?.categories?.code, 'deny');
+        assert.equal(readConfig(home).models.cloud?.enabled, false);
+        // A change that could not be saved leaves the switch as it is saved: never "allowed" when it is not.
+        await evaluate(`(() => {
+          const real = window.fetch;
+          window.__saves = [];
+          window.fetch = (url, init) => {
+            if (init?.method !== 'PUT' || String(url) !== '/api/models') return real(url, init);
+            window.__saves.push(JSON.parse(init.body).cloud.categories.code);
+            return Promise.resolve(new Response('{"error":"invented failure"}', { status: 500 }));
+          };
+          document.querySelector('${codeBtn}').click();
+        })()`);
+        await until(`document.querySelector('nerv-models-panel')?.textContent.includes('invented failure')`, 10000);
+        await until(`!document.querySelector('${codeBtn}')?.disabled`, 10000);
+        assert.equal(await evaluate(`document.querySelector('${codeBtn}')?.getAttribute('aria-checked')`), 'false');
+        assert.equal(readConfig(home).models.cloud?.categories?.code, 'deny');
+
+        assert.deepEqual(await evaluate('window.__saves'), ['allow'], 'one press asks for one change');
+
         // Axe in all 4 Theme x Mode combinations (with combobox open too) + Italian + 320px phone width
         await evaluate(AXE_SOURCE);
         for (const theme of ['simple', 'eva']) {
@@ -502,6 +547,10 @@ test(
         );
         assert.match(await textOf('keep-loaded'), /Tieni in memoria/);
         assert.match(await textOf('cloud'), /Via cloud: spenta · chiave mancante/);
+        assert.match(
+          await evaluate(`document.querySelector('${codeRow}')?.textContent.replace(/\\s+/g, ' ').trim()`),
+          /Le modifiche di un lavoro e lo scopo del passo vanno al fornitore cloud, con i segreti nascosti\./,
+        );
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
           `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Spento')`,
