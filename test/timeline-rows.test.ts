@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { overNumberText } from '../src/batch-river.ts';
-import { AREA_SORT_VALUES, forecast, sortAreas, type ForecastSettings } from '../src/forecast.ts';
+import { sortAreas } from '../src/area-sort.ts';
+import { AREA_SORT_VALUES, forecast, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
   localInstant,

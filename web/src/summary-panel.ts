@@ -85,6 +85,7 @@ import {
   type AreaForecast,
 } from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { sortAreas } from '../../src/area-sort.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { coarseWhen, formatDate, type FormattedDate } from '../../src/dates.ts';
 import {
@@ -1226,109 +1227,109 @@ export class SummaryPanel {
       { id: 'open', label: t.smAreaActions },
     ];
   });
-  /** F-198-T05: the table's sort, so Done, %, Hours left and Forecast end sort by value inside their macro-area. */
+  /** F-198-T05: the table's sort: the rows below are put in its order by value, not by the cells' words. */
   protected readonly areaSort = signal<TableSort | null>(null);
-  /** F-198-T04: each macro-area's subtotal row, then its areas in the Workshop order. */
+  /** F-198-T04: each macro-area's subtotal row, then its areas; F-198-T09: sorted by a value or a name, one list. */
   protected readonly areaRows = computed((): TableRow[] => {
     const v = this.areaView();
     if (v?.state !== 'ready') return [];
     const t = this.t();
     const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
     // F-166-T39: the farther a day is, the less precisely it is said (src/dates.ts coarseWhen).
-    const when = (low: number, high: number) => coarseWhen(low, high, this.now, this.language.lang()).short;
+    const when = (low: number, high: number) => coarseWhen(low, high, this.now, this.language.lang());
     const macroOf = new Map<string, string>();
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
     const colours = areaTokens(this.nodes());
-    // F-178-T10 (owner 2026-12-11): an end that waits on the owner says on what, by kind, as BACKLOG.md marks it:
-    // "waits on you: 🧑‍🔧 1 to do, 🤔 1 to decide"; the old words when its owner steps name no kind.
+    // F-166-T41: an end that waits on the owner is a mark beside the date. F-178-T10 (owner 2026-12-11): one for each
+    // kind, as BACKLOG.md marks it ("waits on you: 1 to do"); the old words when its owner steps name no kind.
     const waits = (refs: readonly string[]) => {
-      const c = refs.map((r) => ownerKindCounts(this.nodes(), r));
-      const todo = c.reduce((n, x) => n + x.todo, 0);
-      const decide = c.reduce((n, x) => n + x.decide, 0);
+      const count = (of: 'todo' | 'decide') => refs.reduce((n, r) => n + ownerKindCounts(this.nodes(), r)[of], 0);
+      const mark = (kind: string, n: number, word: string) =>
+        n ? [{ glyph: ownerFace(kind), name: `${t.smAreaWaits} ${n} ${word}` }] : [];
       const kinds = [
-        ...(todo ? [`${ownerFace('procedure')} ${todo} ${t.ownerTodo}`] : []),
-        ...(decide ? [`${ownerFace('decision')} ${decide} ${t.ownerDecide}`] : []),
+        ...mark('procedure', count('todo'), t.ownerTodo),
+        ...mark('decision', count('decide'), t.ownerDecide),
       ];
-      return kinds.length ? `${t.smAreaWaits} ${kinds.join(', ')}` : t.smAreaOwner;
+      return kinds.length ? kinds : [{ glyph: ownerFace(null), name: t.smAreaOwner }];
     };
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[]) => {
-      let end = '–';
-      if (a.end !== null && a.endHigh !== null)
-        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${when(a.end, a.endHigh)}${a.owner ? ` · ${waits(refs)}` : ''}`;
+      const from = a.start === null ? null : when(a.start, a.start);
+      const to = a.end === null || a.endHigh === null ? null : when(a.end, a.endHigh);
+      const least = a.atLeast ? t.wgAtLeast + ' ' : '';
       return {
         // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
         done: `${a.done + a.implemented} / ${a.total}${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
         percent: `${a.percent}%`,
         hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
-        start: a.start === null ? '–' : when(a.start, a.start),
-        end,
+        // F-166-T41: the dates alone; the whole ones on hover and for screen readers.
+        start: from ? { kind: 'text' as const, label: from.short, hint: from.full } : '–',
+        end: to
+          ? {
+              kind: 'text' as const,
+              label: least + to.short,
+              hint: least + to.full,
+              ...(a.owner ? { marks: waits(refs) } : {}),
+            }
+          : '–',
       };
     };
     const shown = areasToShow(areaForecast(v.areas, f), this.views().showDone);
-    // F-198-T05: a value column sorts each macro-area's areas by number or day under their subtotal row: the table
-    // sorts by each row's place in that order (negated going down, so the table's own descending sort keeps it).
-    // B-337-T01: the macro-areas follow their subtotal too.
+    const groups = macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped');
+    const fixed = groups.flatMap((g) => g.areas);
+    // B-340-T01: each area's place in the fixed order, the Order column.
+    const rank = new Map(fixed.map((a, i) => [a.ref, String(i + 1)]));
+    const refsOf = (areas: readonly AreaForecast[]) => areas.map((a) => a.ref);
+    const projectOf = (a: AreaForecast) => repoMark(this.repos(), a.repo).name;
+    const macroWord = (key: string) => words[key as MacroAreaKey] ?? key;
+    const areaRow = (a: AreaForecast): TableRow => ({
+      id: a.ref,
+      cells: {
+        order: rank.get(a.ref) ?? '',
+        macro: macroWord(macroOf.get(a.ref) ?? 'unmapped'),
+        project: projectOf(a),
+        // F-166-T30: the name as plain text after a square in the area's own colour (B-213); Open ends the row.
+        area: {
+          kind: 'area' as const,
+          label: a.title,
+          colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
+        },
+        ...cells(a, [a.ref]),
+        // F-166-T40: the button's name says which area it opens (Bricks TableActionItem.name).
+        open: {
+          kind: 'actions' as const,
+          actions: [{ id: 'open', label: t.smAreaOpen, name: t.smAreaOpenNamed.replace('{area}', a.title) }],
+        },
+      },
+    });
     const by = this.areaSort();
     const down = by?.direction === 'descending';
-    const value = by && (by.column === 'order' || AREA_SORT_VALUES[by.column]);
-    const sorted = sortAreaGroups(
-      macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped'),
-      by?.column ?? null,
-      down,
-    );
-    let place = 0;
-    const sort = () => (value ? { [by.column]: down ? -place++ : place++ } : undefined);
-    // B-340-T01: each area's place in the fixed order, the Order column.
-    const rank = new Map(
-      sortAreaGroups(
-        macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped'),
-        null,
-        false,
-      )
-        .flatMap((g) => g.areas)
-        .map((a, i) => [a.ref, String(i + 1)]),
-    );
-    return sorted.flatMap((g) => {
-      const macro = words[g.macro as MacroAreaKey] ?? g.macro;
-      return [
-        {
-          id: 'macro:' + g.macro,
-          sort: sort(),
-          cells: {
-            order: '',
-            macro,
-            project: '',
-            area: t.smMacroAll,
-            ...cells(
-              g.total,
-              g.areas.map((a) => a.ref),
-            ),
-          },
-        },
-        ...g.areas.map((a) => ({
-          sort: sort(),
-          id: a.ref,
-          cells: {
-            order: rank.get(a.ref) ?? '',
-            macro,
-            project: repoMark(this.repos(), a.repo).name,
-            // F-166-T30: the name as plain text after a square in the area's own colour (B-213); Open ends the row.
-            area: {
-              kind: 'area' as const,
-              label: a.title,
-              colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
-            },
-            ...cells(a, [a.ref]),
-            // F-166-T40: the button's name says which area it opens (Bricks TableActionItem.name).
-            open: {
-              kind: 'actions' as const,
-              actions: [{ id: 'open', label: t.smAreaOpen, name: t.smAreaOpenNamed.replace('{area}', a.title) }],
+    const values: Record<string, (a: AreaForecast) => number | string | null> = {
+      ...AREA_SORT_VALUES,
+      project: projectOf,
+      area: (a) => a.title,
+    };
+    const value = by ? values[by.column] : undefined;
+    const rows = value
+      ? sortAreas(fixed, value, down).map(areaRow)
+      : sortAreaGroups(groups, by?.column ?? null, down).flatMap((g) => [
+          {
+            id: 'macro:' + g.macro,
+            cells: {
+              order: '',
+              macro: macroWord(g.macro),
+              project: '',
+              area: t.smMacroAll,
+              ...cells(g.total, refsOf(g.areas)),
             },
           },
-        })),
-      ];
-    });
+          ...g.areas.map(areaRow),
+        ]);
+    // The table sorts by each row's place in this order (negated going down, so its own descending sort keeps it); the
+    // Macro-area column it sorts by its words, each subtotal before its areas.
+    return by && (value || by.column === 'order')
+      ? rows.map((r, i) => ({ ...r, sort: { [by.column]: down ? -i : i } }))
+      : rows;
   });
   /** The macro-areas in words (the charts' breakdown and the areas table): the shared macroAreaWords (F-198-T06). */
   private readonly macroWords = computed((): Record<MacroAreaKey, string> => {

@@ -1,4 +1,5 @@
 // F-170-T02: the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B). Invented steps only.
+import { sortAreas } from '../src/area-sort.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,7 +8,6 @@ import {
   macroAreaForecast,
   AREA_SORT_VALUES,
   sortAreaGroups,
-  sortAreas,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
