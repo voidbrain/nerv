@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-272-T14",
+  "parent": "F-272",
+  "title": "Owner: review docs/decisions/session-limits.md",
+  "goal": "Owner: review docs/decisions/session-limits.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/session-limits.md, written by F-272-T02 on branch coding/f-272-t02-6892b7d9, and answers ok, changes or no in chat; the answer and its date go in F-272's Notes."
+  ],
+  "dependsOn": [
+    "F-272-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2798,
+      "train": 2810,
+      "commit": "b51d41a65dfa34e314e6992b3b13214351f57306"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2798,
+      "note": "opened by NERV"
+    }
+  ],
+  "ownerLink": "docs/decisions/session-limits.md"
+}

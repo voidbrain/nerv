@@ -5,6 +5,7 @@
 // failure is said and the menu goes back; a control changed elsewhere is read again; and a queue that needs a card says
 // it waits for the owner's approval, its menu opening the card. On the mock suite's live-shaped fixture
 // (test/fixtures/river-mock.mjs), Italian and English. In Chrome (run `npm run build` first). Neutral invented data.
+// Changed with F-181-T62: a paused queue's head says Paused in a badge, which a phone shows under the queue tabs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
@@ -47,6 +48,10 @@ const HOLD = `(() => {
   const limit = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(window.__controls.mode.startsWith('silent') ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
+  // B-369-T05: the River's 30 s timer, run at once instead of waited for (as GATE in fixtures/river-mock.mjs does).
+  const timer = window.setInterval.bind(window), every = [];
+  window.setInterval = (f, ms, ...a) => { if (ms === 30000) every.push(f); return timer(f, ms, ...a); };
+  window.__refresh = () => { every.forEach((f) => f()); return every.length; };
   window.fetch = (url, init) => {
     const c = window.__controls;
     // The first reads of the controls fail when the test asks for it.
@@ -163,7 +168,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate('window.__controls.held.length'), 1, 'Pause waits for Resume');
           await mode('pass');
           await evaluate('window.__controls.held.forEach((go) => go())');
-          await until(`/paus/.test(${head}) && !/(pausing|va in pausa)/.test(${head})`, 5000);
+          await until(`/paus/i.test(${head}) && !/(pausing|va in pausa)/.test(${head})`, 5000);
           assert.equal(store?.queues().control(1), 'paused');
         });
 
@@ -249,9 +254,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await menu()).includes(w.pause));
           store?.queues().setControl(1, 'stopped');
           await evaluate('void (window.__controls.slow = 400)');
-          // The River reads its live state every 30 s.
-          await new Promise((done) => setTimeout(done, 32000));
-          const now = await menu();
+          // The River reads its live state every 30 s: that timer runs now.
+          assert.ok((await evaluate('window.__refresh()')) > 0, 'a 30 s timer on the page');
+          let now = await menu();
+          for (let i = 0; i < 50 && !now.includes(w.resume); i++) {
+            await new Promise((done) => setTimeout(done, 100));
+            now = await menu();
+          }
           assert.ok(now.includes(w.resume), JSON.stringify(now));
         });
 
@@ -263,7 +272,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${w.approval}.test(${notes})`), false, 'no card repeats the head');
           await page('Emulation.setDeviceMetricsOverride', PHONE);
           try {
-            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await until(`!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)')`, 5000);
             const seen = (/** @type {RegExp} */ words) => until(`(${shown})(${words})`, 5000);
             await seen(w.approval);
             // Q-03 has no running batch: its first waiting one says it, and only that one.
@@ -281,7 +290,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await mode('hold');
             await choose(w.resume);
             await page('Emulation.setDeviceMetricsOverride', PHONE);
-            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await until(`!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)')`, 5000);
             await seen(w.resuming);
           } finally {
             await page('Emulation.clearDeviceMetricsOverride');
@@ -378,7 +387,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const { evaluate, until, page, errors } = b;
           const said = () => evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`);
           const headHas = (/** @type {string} */ q, /** @type {string} */ text) =>
-            `${heads}.some((h) => h.includes(${JSON.stringify(q)}) && h.includes(${JSON.stringify(text)}))`;
+            `${heads}.some((h) => h.includes(${JSON.stringify(q)}) && h.toLowerCase().includes(${JSON.stringify(text)}))`;
           const noOverflow = async (/** @type {string} */ label) => {
             await until(`document.documentElement.scrollWidth <= innerWidth + 1`, 5000);
             assert.ok(await evaluate(`${line}.scrollWidth <= ${line}.clientWidth + 1`), `${label}: line fits`);
@@ -402,7 +411,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(await evaluate(`!!${line}`), false, 'wide windows show no phone line');
 
             await page('Emulation.setDeviceMetricsOverride', PHONE);
-            await until(`!${river}.querySelector('.bx-rv-head') && !!${line} && ${line}.checkVisibility()`, 5000);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
             const plural = `Q-04, Q-05: ${w.pausedMany} · Q-06, Q-07: ${w.stoppedMany}`;
             assert.equal(await said(), plural);
             await noOverflow('plural');
@@ -428,7 +440,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             store?.queues().setControl(5, null);
             store?.queues().setControl(7, null);
             await fixture.open(b);
-            await until(`!${river}.querySelector('.bx-rv-head') && !!${line} && ${line}.checkVisibility()`, 5000);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
             assert.equal(await said(), `Q-04: ${w.paused} · Q-06: ${w.stopped}`);
             await noOverflow('singular');
 
@@ -437,7 +452,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             store?.queues().setControl(6, null);
             cardQueue = 7;
             await fixture.open(b);
-            await until(`!${river}.querySelector('.bx-rv-head') && !!${line} && ${line}.checkVisibility()`, 5000);
+            await until(
+              `!${river}.querySelector('.bx-rv-head:not(.bx-rv-head-phone)') && !!${line} && ${line}.checkVisibility()`,
+              5000,
+            );
             assert.equal(await said(), `Q-07: ${w.approval}`);
             await noOverflow('no paused or stopped');
             assert.deepEqual(errors, [], 'no page errors');
