@@ -229,19 +229,21 @@ describe('B-467-T06 the job’s words in a public PR', () => {
   });
 
   it('the Mac’s user name is hidden wherever it stands, in any spelling; a word that holds it stays', () => {
-    const home = process.env.HOME;
-    process.env.HOME = '/invented/zelda.quill';
+    // Windows keeps the home folder in a name of its own.
+    const key = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+    const home = process.env[key];
+    process.env[key] = '/invented/zelda.quill';
     try {
       const report = 'Signed in as zelda.quill (Zelda Quill, @zelda-quill). The zelda.quillery stays.';
       const body = prBody({ ...facts, report });
       assert.doesNotMatch(body, /zelda.quill\b/i);
       assert.match(body, /The zelda\.quillery stays/);
       assert.doesNotMatch(prTitle(STEP, 'For zelda.quill', 'j'), /zelda/);
-      process.env.HOME = '/home/runner';
+      process.env[key] = '/home/runner';
       assert.match(prBody({ ...facts, report: 'The test runner passes.' }), /The test runner passes/);
     } finally {
-      if (home === undefined) delete process.env.HOME;
-      else process.env.HOME = home;
+      if (home === undefined) delete process.env[key];
+      else process.env[key] = home;
     }
   });
 
