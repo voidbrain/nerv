@@ -4,14 +4,15 @@
   "parent": "F-216",
   "title": "The River's running step opens its job; the Dashboard card becomes a summary",
   "goal": "Reach a job from where the owner sees it running",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "A running step in the River shows the compact tick strip (bricks:F-058-T02) and opens its job panel on /coding on click; a step whose job NERV did not start shows no strip",
     "The Dashboard's coding jobs card shrinks to a summary (\"3 jobs running\", with waiting and failed counts in words) linking to /coding, as docs/decisions/web-terminals.md section 1 says; the full card's code, state and tests are removed, not left behind",
     "Coordinated with F-185-T21 (the views while agents run): this step lands after it and keeps its queue count views",
     "A browser test across the River, the Dashboard and /coding committed failing first; Italian and English; axe; 390 px",
-    "2026-12-22: no longer waits for F-185-T21. Read against main, what is left of that step is not used here: this step needs only the job's actions (F-216-T02) and the ticks (bricks:F-058-T02)"
+    "2026-12-22: no longer waits for F-185-T21. Read against main, what is left of that step is not used here: this step needs only the job's actions (F-216-T02) and the ticks (bricks:F-058-T02)",
+    "2026-12-27, closed: in a running batch's panel the step whose job NERV runs has the job's actions as small ticks on its row (🧱 Bricks:F-058-T02 on F-045-T03's `rowContent`), one link named \"Open the job of …\" to the job's own page, /coding/jobs/<id>, which holds the job panel; a step an outside agent works on, or whose job ended, has none (web/src/step-job.ts; the stream is read by web/src/job-stream.ts, shared with the job panel). The full card had left the Dashboard with F-174-T11; its lines now have \"3 jobs running · 1 waiting · 1 failed in the last day\" above them, a link to /coding (src/running-agents.ts jobCounts). \"In the last day\" is an assumption, cheap to undo: the list keeps older failures. Failing first: test/workshop-river-job.browser.mjs, test/coding-page.browser.mjs, test/running-agents.test.ts (en, it, axe, 390 px). No drawing shows the strip on a River row or the summary: side-by-side docs/design/F-216/side-by-side-2026-12-27-step-job-en-dark-1440.png and -390.png beside docs/design/F-216/job-panel-v2-1440.png and job-panel-v2-390.png, and docs/design/F-216/side-by-side-2026-12-27-dashboard-summary-en-dark-1440.png and -390.png beside docs/design/F-216/jobs-list-1440.png and jobs-list-390.png."
   ],
   "dependsOn": [
     "F-216-T03",
@@ -32,16 +33,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed: a link and strip on the River step, a smaller card and removal of the old one. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed: a link and strip on the River step, a smaller card and removal of the old one. Not a measurement. Closed 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1601,
       "note": "recorded"
+    },
+    {
+      "pr": 2831,
+      "note": "closed"
     }
   ],
   "areas": [

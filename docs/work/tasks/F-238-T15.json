@@ -4,11 +4,12 @@
   "parent": "F-238",
   "title": "The pool's head stays in view while the River scrolls sideways",
   "goal": "The pool's head stays in view while the River scrolls sideways",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "2026-12-27, measured on main: with six or eight queues, or with the plan widened, the River scrolls sideways and the head of the steps in no batch is as wide as all the queues, so its Group by and its Flow and List switch are out of view (at 1440 px with eight queues by up to 1159 px); nothing shows that more lies to the side, as scrollbars are drawn only under the pointer. The cause is in 🧱 Bricks: F-033-T69 there keeps the head in the width in view and fades the side with more, with the scrollbar drawn",
     "NERV pins the published 🧱 Bricks next build that has it; a browser test with six and eight queues at 1440 and 1920 px, the plan open and widened, finds the whole head in view at both ends of the scroll; axe, Italian and English",
-    "NERV's own gap rule for every line goes if 🧱 Bricks B-106-T06 (room for the lines where the river scrolls sideways) is in the same build; four queues at 1440 px still fit"
+    "NERV's own gap rule for every line goes if 🧱 Bricks B-106-T06 (room for the lines where the river scrolls sideways) is in the same build; four queues at 1440 px still fit",
+    "2026-12-27, closed: NERV pins next-34f6e7f (bricks#710), the 🧱 Bricks build with F-033-T69. The whole head of the steps in no batch, its Group by and its Flow or List switch are in view at both ends and in the middle of the scroll, and the side where more lies says so: test/workshop-river-sideways.browser.mjs, six queues in English and eight in Italian, at 1440 and 1920 px, the plan open and widened, axe; it fails on the build before (the head not in view, nothing shown at the side; eight queues at 1440 px scroll by 884 px). Four queues at 1440 px still fit (test/workshop-river-four-queues.browser.mjs). NERV's own gap rule stays: 🧱 Bricks:B-106-T06 is not in this build. Picture: side-by-side docs/design/river-v2/side-by-side-2026-12-27-eight-queues-en-dark-1440.png beside docs/design/river-v2/matrix-1440.png, scrolled 440 px."
   ],
   "dependsOn": [
     "bricks:F-033-T69"
@@ -28,16 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-27.",
     "reviewed": "2026-12-27",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2812,
       "note": "recorded"
+    },
+    {
+      "pr": 2831,
+      "note": "closed"
     }
   ],
   "areas": [
