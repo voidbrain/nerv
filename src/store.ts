@@ -118,6 +118,7 @@ import {
   type PackageCard,
   MIN_LEFT_USD,
   NotResumedError,
+  codingJobsSchema,
 } from './coding-job-runner.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
@@ -400,7 +401,7 @@ export class Store {
     const home = this.home;
     this.codingJobsValue = new CodingJobs({
       db: this.db,
-      hidesIn: (sortieId, text) => this.ledger.hidesIn(sortieId, text),
+      hider: (sortieId) => this.ledger.hider(sortieId),
       allowlist: () => readConfig(home).codingRepos ?? [],
       dataDir: home,
       jobsPerRepo: () => this.jobsPerRepo(),
@@ -1203,11 +1204,10 @@ export class Store {
         return jobs;
       });
       this.wholeJobHandoffs = new WholeJobHandoffStore(this.db);
-      // B-444-T11: the nervous child uses these as soon as it starts, so their tables are created here, before the
-      // connection waits for the disk on every commit again: created on first use, each cost a disk flush there.
+      // B-444-T11: the nervous child uses these as soon as it starts: made later, each table costs a disk flush there.
       // One write transaction: a second process opening the same database cannot add a column between look and ALTER.
       transaction(this.db, () => {
-        new EvaJobs(this.db);
+        codingJobsSchema(this.db);
         this.queues();
         // F-216-T06: after the receipts and queues it reads the older runs from.
         this.codingHistory = new CodingJobHistory(this.db);
@@ -2477,10 +2477,9 @@ export class Store {
     return { jobId: job.jobId };
   }
   /**
-   * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
-   * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
-   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
+   * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone is
+   * uncertain (locked until `nerv eva reconcile`), running queue jobs and approved grants are interrupted. B-415: one
+   * transaction: 17 commits waited for the disk 10 s on a loaded Windows runner.
    */
   recoverQueues(now = new Date()): void {
     transaction(this.db, () => {
@@ -2498,6 +2497,7 @@ export class Store {
           });
       grants.recover(now);
     });
+    this.codingJobs?.tellCutOff();
   }
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
