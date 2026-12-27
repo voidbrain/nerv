@@ -296,6 +296,10 @@ export function applyReplicationBatch(
     }
     return pk;
   };
+  // F-137-T03: a delete names one row by its whole primary key, as the main sends it, and never more than that.
+  for (const m of batch.changes)
+    if (m.op === 'delete' && Object.keys(m.where).sort().join() !== [...primaryKeyOf(m.table)].sort().join())
+      return { ok: false, reason: 'invalid_batch', expectedSeq: 0 };
   let touchedFacts = false;
   let touchedEpisodes = false;
   standbyDb.exec('PRAGMA foreign_keys = OFF');

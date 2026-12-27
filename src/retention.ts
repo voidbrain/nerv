@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { withoutGuards } from './append-only.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
-import { LOW_DISK_BYTES, takeSnapshot } from './snapshots.ts';
+import { LOW_DISK_BYTES, snapshotDates, takeSnapshot } from './snapshots.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -372,7 +372,13 @@ export async function nightlyPrune(
   path: string,
   home: string,
   date: string,
-  o: { now?: Date; log?: (line: string) => void; stopped?: () => boolean } = {},
+  o: {
+    now?: Date;
+    log?: (line: string) => void;
+    stopped?: () => boolean;
+    /** A line in the owner's inbox. */
+    notice?: (line: string) => Promise<void>;
+  } = {},
 ): Promise<void> {
   const now = o.now ?? new Date();
   const log = o.log ?? ((line: string) => console.error(line));
@@ -384,10 +390,17 @@ export async function nightlyPrune(
     const marker = join(home, FIRST_PRUNE_FILE);
     const first = !existsSync(marker);
     if (first) {
-      const disk = statfsSync(home);
-      if (disk.bavail * disk.bsize < statSync(path).size + LOW_DISK_BYTES)
-        throw Object.assign(new Error('No room for the copy before the first prune.'), { code: 'ENOSPC' });
-      await takeSnapshot(path, join(home, FIRST_PRUNE_DIR), date);
+      const dir = join(home, FIRST_PRUNE_DIR);
+      // One that is there already is the copy from before the first prune: it is never written over.
+      if (!snapshotDates(dir).length) {
+        const disk = statfsSync(home);
+        if (disk.bavail * disk.bsize < statSync(path).size + LOW_DISK_BYTES)
+          throw Object.assign(new Error('No room for the copy before the first prune.'), { code: 'ENOSPC' });
+        await takeSnapshot(path, dir, date);
+      }
+      await o.notice?.(
+        `NERV starts to delete what is past the limits you chose. A copy of its database from before that is in ${dir}. NERV never removes it: only you do, when you no longer need it.`,
+      );
       writeFileSync(marker, JSON.stringify({ date, due: Object.fromEntries(due) }) + '\n', { mode: 0o600 });
     }
     const counts = due.map(([table, n]) => `${table} ${n}`).join(', ');

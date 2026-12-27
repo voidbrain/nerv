@@ -855,7 +855,11 @@ try {
               ),
           undefined,
           // F-137-T03: what is past its limit goes once the night's snapshot is there.
-          (date, stopped) => nightlyPrune(databasePath(home), home, date, { stopped }),
+          (date, stopped) =>
+            nightlyPrune(databasePath(home), home, date, {
+              stopped,
+              notice: (message) => runtime.notice(message, { inboxOnly: true }),
+            }),
         );
         runtime.startInstrumentality(() => {
           const c = live();
