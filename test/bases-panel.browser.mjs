@@ -135,7 +135,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         );
       await pick(1, 'eva');
       await until(`${panel}.querySelector('h2').textContent.trim() === 'NERV bases · Kaji line'`, 5000);
-      assert.match(await evaluate(text('[data-base="NERV-02"]')), /10\.0\.0\.2 · version 1\.401 · key/i);
+      assert.match(await evaluate(text('[data-base="NERV-02"]')), /192\.0\.2\.2 · version 1\.401 · key/i);
       await pick(0, 'it');
       await until(`/versione 1\\.482/i.test(${text('[data-base="NERV-01"]')})`, 10000);
       await evaluate(`${panel}.scrollIntoView()`);

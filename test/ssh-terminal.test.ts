@@ -50,6 +50,9 @@ const strict = (calls: string[]) => {
   }
 };
 
+/** The stand-in is a shell script. */
+const script = { skip: process.platform === 'win32' && 'no shell scripts on Windows' };
+
 const connects = async (t: TestContext, startHost?: StartHost) => {
   const b = base(t, startHost);
   const id = await b.open('Lab');
@@ -73,8 +76,11 @@ const connects = async (t: TestContext, startHost?: StartHost) => {
   strict(b.ssh.calls());
 };
 
-test('F-174-T25: connecting until the other side answers; a dropped link ends it, and nothing reconnects', (t) =>
-  connects(t));
+test(
+  'F-174-T25: connecting until the other side answers; a dropped link ends it, and nothing reconnects',
+  script,
+  (t) => connects(t),
+);
 
 test(
   'F-174-T25: the same in a real terminal',
@@ -82,36 +88,44 @@ test(
   (t) => connects(t, startTerminalHost),
 );
 
-test('F-174-T25: an unknown host key stops the connection, with its fingerprint, until the owner trusted it', async (t) => {
-  const b = base(t);
-  const id = await b.open('New box');
-  await b.ended(id);
-  assert.deepEqual((await b.terminals.list()).hostKeys, [
-    { id, label: 'New box', alias: 'new.invalid', state: 'unknown', type: 'ED25519', fingerprint: FINGERPRINT },
-  ]);
-  const calls = b.ssh.calls();
-  assert.equal(calls.length, 2, 'the terminal, and one look at the key');
-  assert.match(calls[1]!, /PreferredAuthentications=none/, 'the look signs in nowhere');
-  strict(calls);
-  assert.equal(b.guarded.length, 2, 'the look runs behind the same guard');
-  assert.equal(b.ends.length, 1);
-  // Trusted by the owner, in a terminal of theirs: the next one connects.
-  b.ssh.set('trusted');
-  b.ssh.set('up');
-  const again = await b.open('New box');
-  await b.until(async () => (await b.terminals.list()).terminals[0]?.connecting === undefined, 'connected');
-  assert.ok((await b.terminals.list()).terminals.some((x) => x.id === again));
-});
+test(
+  'F-174-T25: an unknown host key stops the connection, with its fingerprint, until the owner trusted it',
+  script,
+  async (t) => {
+    const b = base(t);
+    const id = await b.open('New box');
+    await b.ended(id);
+    assert.deepEqual((await b.terminals.list()).hostKeys, [
+      { id, label: 'New box', alias: 'new.invalid', state: 'unknown', type: 'ED25519', fingerprint: FINGERPRINT },
+    ]);
+    const calls = b.ssh.calls();
+    assert.equal(calls.length, 2, 'the terminal, and one look at the key');
+    assert.match(calls[1]!, /PreferredAuthentications=none/, 'the look signs in nowhere');
+    strict(calls);
+    assert.equal(b.guarded.length, 2, 'the look runs behind the same guard');
+    assert.equal(b.ends.length, 1);
+    // Trusted by the owner, in a terminal of theirs: the next one connects.
+    b.ssh.set('trusted');
+    b.ssh.set('up');
+    const again = await b.open('New box');
+    await b.until(async () => (await b.terminals.list()).terminals[0]?.connecting === undefined, 'connected');
+    assert.ok((await b.terminals.list()).terminals.some((x) => x.id === again));
+  },
+);
 
-test('F-174-T25: a changed host key is told as changed, without a look and without a fingerprint to trust', async (t) => {
-  const b = base(t);
-  const id = await b.open('Old box');
-  await b.ended(id);
-  assert.deepEqual((await b.terminals.list()).hostKeys, [
-    { id, label: 'Old box', alias: 'changed.invalid', state: 'changed' },
-  ]);
-  assert.equal(b.ssh.calls().length, 1);
-});
+test(
+  'F-174-T25: a changed host key is told as changed, without a look and without a fingerprint to trust',
+  script,
+  async (t) => {
+    const b = base(t);
+    const id = await b.open('Old box');
+    await b.ended(id);
+    assert.deepEqual((await b.terminals.list()).hostKeys, [
+      { id, label: 'Old box', alias: 'changed.invalid', state: 'changed' },
+    ]);
+    assert.equal(b.ssh.calls().length, 1);
+  },
+);
 
 test('F-174-T25: which words of ssh are about a host key', () => {
   assert.equal(hostKeyTrouble('Host key verification failed.\r\n'), 'unknown');
