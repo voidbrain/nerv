@@ -161,7 +161,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press(`${tab}:nth-child(3)`);
         await until(`${text(`${li} [data-testid="cj-pr"]`)} === ${JSON.stringify(W.pr)}`, 10000);
         assert.deepEqual(await evaluate(texts(`${li} .checks li`)), W.checks);
-        assert.match(await evaluate(text(`${li} .comment`)), /^reviewer · COMMENTED: Is a reminder/);
+        // F-216-T17: a review's state in words, not GitHub's COMMENTED.
+        assert.match(
+          await evaluate(text(`${li} .comment`)),
+          new RegExp(`^reviewer · ${language === 'it' ? 'commento' : 'comment'}: Is a reminder`),
+        );
         assert.equal(await evaluate(text(`${li} [data-testid="cj-approve"]`)), W.approve);
         assert.equal(await evaluate(`!!document.querySelector('${li} [data-testid="cj-ask-changes"]')`), true);
         // F-191-T08: the PR's own buttons are in this tab too; one makes the owner's card, bound to the PR's head.
