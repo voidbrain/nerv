@@ -221,7 +221,7 @@ test(
   'taking a question back is no judgement of the pilot who advised on it; an ordinary stop still is',
   { timeout: 60_000 },
   async (t) => {
-    const { runtime, home, waiting, say } = await thinking(t);
+    const { runtime, home, waiting } = await thinking(t);
     const p = await link(t, runtime as unknown as StoreApi);
     const token = await p.pair(['ask'], 'Panel');
     const coder = { id: 'coder', name: 'Coder', domain: 'code', keywords: ['code'], model: 'm', parent: 'generic' };
