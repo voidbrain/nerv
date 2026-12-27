@@ -6,10 +6,11 @@
   "goal": "Owner: review docs/decisions/coding-jobs.md",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/decisions/coding-jobs.md, written by B-493-T10 on branch coding/b-493-t10-ba902b0d, and answers ok, changes or no in chat; the answer and its date go in B-493's Notes."
+    "The owner reads docs/decisions/coding-jobs.md, written by B-493-T10 on branch coding/b-493-t10-ba902b0d and by B-493-T14 on branch coding/b-493-t14-3d91e539, and answers ok, changes or no in chat; the answer and its date go in B-493's Notes."
   ],
   "dependsOn": [
-    "B-493-T10"
+    "B-493-T10",
+    "B-493-T14"
   ],
   "resources": [
     "AGENTS.md"
@@ -38,6 +39,10 @@
     {
       "pr": 2833,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2841,
+      "note": "same review, joined"
     }
   ],
   "ownerLink": "docs/decisions/coding-jobs.md"
