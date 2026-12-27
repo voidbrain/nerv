@@ -528,6 +528,88 @@ test('the page may type at once in a new terminal, and after the kept output whe
   assert.deepEqual(await order(), ['question', live]);
 });
 
+/** What reached the shell since the terminal opened: typed text and sizes, in order. */
+const reached = (host: FakeHost) =>
+  host.asked.flatMap((m) =>
+    m.type === 'input' ? [String(m.data)] : m.type === 'resize' ? [`${m.cols}x${m.rows}`] : [],
+  );
+const TAKE = '{"take":true}';
+
+test('F-174-T44: one view types and sets the size, the others watch until one asks', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const first = await joined(b, id);
+  first.client.send('{"cols":100,"rows":30}');
+  await until(() => reached(b.host).length === 1);
+  const second = await joined(b, id);
+  await until(() => second.text.includes('{"watch":{"cols":100,"rows":30}}'));
+
+  // Refused, and the view stays: a key pressed while another view takes over is no mistake.
+  second.client.send(Buffer.from('no'));
+  second.client.send('{"cols":40,"rows":20}');
+  second.client.send(TAKE);
+  await until(() => second.text.includes('{"typing":true}'));
+  assert.deepEqual(reached(b.host), ['100x30'], 'nothing of the watching view reached the shell');
+  await until(() => first.text.includes('{"watch":{"cols":100,"rows":30}}'));
+
+  first.client.send(Buffer.from('late'));
+  first.client.send('{"cols":101,"rows":31}');
+  second.client.send('{"cols":40,"rows":20}');
+  await until(() => first.text.includes('{"watch":{"cols":40,"rows":20}}'));
+  second.client.send(Buffer.from('yes'));
+  await until(() => first.out() === 'yes' && second.out() === 'yes');
+  assert.deepEqual(reached(b.host), ['100x30', '40x20', 'yes']);
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'the program is never started again');
+});
+
+test('F-174-T44: when the typing view goes away, the next one that asks gets it', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const typing = await joined(b, id);
+  const watching = await joined(b, id);
+  await until(() => watching.text.some((x) => x.includes('watch')));
+  typing.client.close();
+  await once(typing.client, 'close');
+  const third = await joined(b, id);
+  await until(() => third.text.some((x) => x.includes('watch')));
+  watching.client.send(Buffer.from('no'));
+  third.client.send(Buffer.from('no'));
+  third.client.send(TAKE);
+  await until(() => third.text.includes('{"typing":true}'));
+  third.client.send(Buffer.from('yes'));
+  await until(() => watching.out() === 'yes');
+  assert.deepEqual(reached(b.host), ['yes']);
+
+  for (const { client } of [watching, third]) {
+    client.close();
+    await once(client, 'close');
+  }
+  const alone = await joined(b, id);
+  alone.client.send(Buffer.from('alone'));
+  await until(() => alone.out().endsWith('alone'));
+  assert.ok(!alone.text.some((x) => x.includes('watch')), 'the only view types without asking');
+});
+
+test("F-174-T44: a paired phone that looks does not type or change the Mac's size until it asks", async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const mac = await joined(b, id);
+  mac.client.send('{"cols":120,"rows":40}');
+  await until(() => reached(b.host).length === 1);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const device = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  const { ticket } = (await b.call('POST', `/api/terminals/${id}/ticket`, device)).body;
+  const phone = await b.connect('?ticket=' + ticket);
+  assert.ok('client' in phone);
+  phone.client.send('{"cols":40,"rows":20}');
+  phone.client.send(Buffer.from('no'));
+  phone.client.send(TAKE);
+  await until(() => phone.text.includes('{"typing":true}'));
+  assert.deepEqual(reached(b.host), ['120x40']);
+  phone.client.send(Buffer.from('ls'));
+  await until(() => mac.out() === 'ls');
+});
+
 test('the RPC socket still refuses a browser, and /terminal is unknown without terminals', async (t) => {
   const store = new Store(':memory:');
   const server = makeServer(store, TOKEN, {});

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { WebSocket } from 'ws';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
@@ -33,6 +34,7 @@ const WORDS = {
     jobTitle: 'Terminal · relay · job-t02',
     count: '2 of 24 terminals',
     open: 'open',
+    watch: 'Another view types here and sets the size.',
     closed: 'closed',
   },
   it: {
@@ -53,6 +55,7 @@ const WORDS = {
     jobTitle: 'Terminale · relay · job-t02',
     count: '2 di 24 terminali',
     open: 'aperto',
+    watch: 'Un’altra vista scrive qui e decide la dimensione.',
     closed: 'chiuso',
   },
 };
@@ -250,6 +253,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           '.xterm-rows': 'measured with textContrast below',
           '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
           '.bx-wl-title': 'measured with textContrast below',
+          // Under the window's transparent frame (bx-wl-frame), as the title is.
+          '[data-testid="tm-watch"], [data-testid="tm-take"]': 'measured with textContrast below',
         };
         assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe');
         assert.deepEqual(
@@ -257,6 +262,52 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           [],
           'terminal text contrast',
         );
+
+        // F-174-T44: another view of it takes the typing and its size: this one shows that size and watches, until
+        // "Type here" gives it the typing and its own size again.
+        {
+          const post = async (path, bearer, body) =>
+            (
+              await fetch(origin + path, {
+                method: 'POST',
+                headers: { 'authorization': 'Bearer ' + bearer, 'content-type': 'application/json' },
+                body: body && JSON.stringify(body),
+              })
+            ).json();
+          const { code } = await post('/api/session/codes', token);
+          const { token: session } = await post('/api/session/exchange', '', { code });
+          const [{ id }] = (await terminals.list()).terminals;
+          const { ticket } = await post(`/api/terminals/${id}/ticket`, session);
+          const other = new WebSocket(`${origin.replace('http', 'ws')}/terminal?ticket=${ticket}`, {
+            headers: { origin },
+          });
+          await new Promise((done) => other.once('open', done));
+          other.send('{"take":true}');
+          other.send('{"cols":300,"rows":10}');
+          const rows = `document.querySelectorAll('[data-testid="tm-screen"] .xterm-rows > div').length`;
+          await until(`!!document.querySelector('[data-testid="tm-take"]') && ${rows} === 10`, 10000);
+          assert.equal(await evaluate(text('tm-watch')), words.watch);
+          assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, watching');
+          assert.deepEqual(
+            await evaluate(textContrast('[data-testid="tm-watch"], [data-testid="tm-take"]')),
+            [],
+            'contrast, watching',
+          );
+          const at = asked.length;
+          await press('tm-take');
+          await until(`!document.querySelector('[data-testid="tm-watch"]') && ${rows} !== 10`, 10000);
+          await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', text: 'k' });
+          for (let i = 0; i < 100 && !asked.slice(at).some((m) => m.type === 'input'); i++)
+            await new Promise((done) => setTimeout(done, 50));
+          assert.ok(
+            asked.slice(at).some((m) => m.type === 'input' && String(m.data) === 'k'),
+            'this view types again',
+          );
+          const last = asked.filter((m) => m.type === 'resize').at(-1);
+          assert.ok(last?.type === 'resize' && last.cols !== 300 && last.rows !== 10, 'and sets its size again');
+          other.close();
+        }
 
         // A second one: both side by side, and the new window is the marked one that gets the typing.
         const windows = `[...document.querySelectorAll('.bx-wl-window')]`;
