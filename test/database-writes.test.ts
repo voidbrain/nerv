@@ -345,7 +345,9 @@ test('the ledger has each write with the database, the time and the count, never
   const all = b.store.ledger.sorties(10) as { id: string; title: string }[];
   const [sortie] = all.filter((s) => s.title.startsWith('Database: '));
   const events = b.store.ledger.events(sortie!.id);
-  const writes = events.filter((e) => e.kind === 'db.write').map((e) => e.payload as Record<string, unknown>);
+  const writes = events
+    .filter((e) => e.kind === 'db.write')
+    .map((e) => e.payload as { label: string; rows: number; ok: boolean });
   assert.deepEqual(
     writes.map(({ label, rows, ok }) => [label, rows, ok]),
     [

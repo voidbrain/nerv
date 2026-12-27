@@ -24,7 +24,6 @@ import {
   OWN_DATA,
   PAGE_ROWS,
   quoted,
-  type DatabaseCell,
   type DatabaseColumn,
   type DatabasePlace,
   type DatabaseTable,
@@ -380,6 +379,8 @@ function asked(what: What, input: Record<string, unknown>): Asked {
   if (what === 'files') return { place };
   if (typeof path !== 'string' || !path) throw new DatabaseRefused('gone');
   if (what === 'tables' || what === 'settle') return { place, path };
+  // Some versions of Node 24 make a statement of nothing and fail at its first use.
+  if (typeof sql === 'string' && sql.length <= MAX_SQL && nothingIn(sql)) throw new DatabaseRefused('sql');
   if (what === 'plan' || what === 'write') {
     if (typeof sql !== 'string' || sql.length > MAX_SQL) throw new DatabaseRefused('sql');
     const { file, rows, tried } = input as Partial<Asked>;

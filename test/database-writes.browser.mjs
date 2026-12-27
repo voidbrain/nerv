@@ -223,7 +223,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Another text in the editor takes the card away.
         await write('SELECT 1');
         await until(`!${at('db-card')}`, 5000);
+        // For good: the same text again has no card until Run makes a new one.
         await write(DELETE);
+        assert.equal(await evaluate(`!!${at('db-card')}`), false);
         await press('db-run');
         await until(`!!${at('db-card')}`, 15000);
         await button(at0);

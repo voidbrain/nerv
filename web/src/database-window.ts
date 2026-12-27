@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -324,7 +325,8 @@ export class DatabaseWindow {
   protected readonly writes = signal(false);
   /** What the base gave for the switch: for this database, this sign-in and this window. */
   protected readonly grant = signal('');
-  private readonly card = signal<WriteCard | null>(null);
+  /** Gone for good with the text it was made for: the same text again needs a new one. */
+  private readonly card = linkedSignal<string, WriteCard | null>({ source: () => this.sql(), computation: () => null });
   /** Another text in the editor is another statement. */
   protected readonly shownCard = computed(() => (this.card()?.sql === this.sql() ? this.card() : null));
   protected readonly anywhere = computed<ComboboxOption[]>(() => {
@@ -559,6 +561,7 @@ export class DatabaseWindow {
     if (!this.sql().trim() || this.busy()) return;
     this.busy.set(true);
     this.result.set(null);
+    this.card.set(null);
     this.said.set(this.t().dbRunning);
     const { signal } = this.asking;
     try {
@@ -614,6 +617,8 @@ export class DatabaseWindow {
     try {
       const card = (await this.send('plan', { grant: this.grant(), sql }, signal)) as WriteCard;
       if (signal.aborted) return;
+      // Another text was typed while the base looked at this one.
+      if (sql !== this.sql()) return void this.said.set('');
       this.card.set(card);
       this.said.set(this.t().dbCardWaits);
     } catch (e) {

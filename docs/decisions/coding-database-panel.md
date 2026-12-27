@@ -2,7 +2,8 @@
 
 Status: **approved** (owner 2026-12-19, "ok" to every recommended answer: [F-174-T17](../design/F-174-T17.md)). Built:
 SQLite, read-only until "Allow writes" (F-174-T18 and F-174-T82, 2026-12-27; "As built" below). Owner in chat,
-2026-12-15, on the Coding page: "db connect, query, view tables, visual (tables, lines)". "Visual" is the schema diagram: tables as boxes, foreign keys as lines.
+2026-12-15, on the Coding page: "db connect, query, view tables, visual (tables, lines)". "Visual" is the schema diagram:
+tables as boxes, foreign keys as lines.
 Query results are a table; no charts.
 
 **As built** (F-174-T18: `src/database.ts`, `web/src/database-window.ts`): one Database window; two pickers name a place
@@ -41,7 +42,8 @@ they are, NERV's own too, on every signed-in device that may open a terminal, a 
 connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81)
 and the diagram (F-174-T19).
 
-**Writes** (F-174-T82: `src/database-write.ts`, `web/src/database-write-card.ts`), for any database but NERV's own and copies of them:
+**Writes** (F-174-T82: `src/database-write.ts`, `web/src/database-write-card.ts`), for any database but NERV's own and
+copies of them, where a rename or a DROP would open what is closed (`isOwn`, asked again inside the write's transaction):
 
 - "Allow writes" is off in each new window. The base gives the switch to one sign-in for one database, keeps it in memory,
   and ends it when the window closes or shows another database, when the sign-in ends, after 30 minutes without use, and
@@ -50,7 +52,8 @@ and the diagram (F-174-T19).
   keys included) and how many rows would change. For that the statement is tried on a copy in memory, so the file is not
   touched; above 64 MB, or when that takes over 10 seconds, the card says that the rows are not known;
 - the click runs the statement that the base kept with the card, once. A newer card, another statement, another file under
-  the same name or another number of rows ends the card, and nothing is written;
+  the same name or another number of rows ends the card, and nothing is written. In the page a card is gone for good once
+  the text changes;
 - PRAGMA, ATTACH, VACUUM, transactions, temporary and new virtual tables never run here. SQLite has no TRUNCATE; DROP and
   ALTER are named on the card in red;
 - a write has 30 seconds and goes on when the window closes. One that is ended is undone at once. The ledger has

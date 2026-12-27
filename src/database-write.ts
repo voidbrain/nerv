@@ -172,6 +172,9 @@ const fileOf = async (path: string): Promise<string> => {
   return `${dev}:${ino}`;
 };
 
+/** Both are in Node since a later 24, and not yet in its types; without them the card has no number of rows. */
+type Copied = DatabaseSync & { serialize?: () => Uint8Array; deserialize?: (bytes: Uint8Array) => void };
+
 /** What the card says. `db` is open for reading only; the statement is tried on a copy of it in memory. */
 export async function planned(db: DatabaseSync, path: string, sql: string, tried: boolean): Promise<Planned> {
   const file = await fileOf(path);
@@ -184,11 +187,11 @@ export async function planned(db: DatabaseSync, path: string, sql: string, tried
     heavy: acts.some((a) => HEAVY.test(a.act)),
     file,
   });
-  if (!tried || size > MAX_COPY) return said(prepared(db, sql).acts);
-  const copy = new DatabaseSync(':memory:');
+  const copy = new DatabaseSync(':memory:') as Copied;
   try {
+    if (!tried || size > MAX_COPY || !copy.deserialize) return said(prepared(db, sql).acts);
     if (size) {
-      const bytes = db.serialize();
+      const bytes = (db as Copied).serialize!();
       // A database in WAL mode cannot live in memory; the copy is an ordinary one.
       bytes[18] = bytes[19] = 1;
       copy.deserialize(bytes);
