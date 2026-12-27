@@ -798,7 +798,6 @@ export class TimelineView {
     source: this.foldKey,
     computation: (key) => new Set(key ? key.split('\n') : []),
   });
-  /** F-205-T01: every group, also when one was opened or folded alone since the last press. */
   readonly foldAll = (fold: boolean): void => this.collapsed.set(new Set(fold ? this.groupKeys() : []));
 
   /** F-170-T09: the goal as a marker at its forecast landing. */
