@@ -26,7 +26,6 @@ import {
 import {
   NOT_KEPT_REASON,
   offersJobActions,
-  readOutputEvents,
   type CodingJobSummary,
   type OutputRead,
 } from '../../src/coding-job-output.ts';
@@ -45,9 +44,10 @@ import { projectName } from '../../src/running-agents.ts';
 import { resultOf, retryText, type jobOffers } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
 import { JobPresser } from './job-press.ts';
+import { followJob } from './job-stream.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
-import { SW_BYPASS, Session } from './session.ts';
+import { Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 
 /** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
@@ -66,9 +66,6 @@ interface JobView {
   files: string[];
   docs: { path: string; html: string }[];
 }
-
-/** A running job's stream that broke off is opened again after this long. */
-const AGAIN_MS = 3000;
 
 /**
  * F-216-T03 (docs/design/F-216/job-panel-v2-1440.png): one coding job: its header, a tick per action, and tabs with the
@@ -648,35 +645,10 @@ export class JobPanel {
     this.truncated.set(false);
     this.actions.set([]);
     void this.readView(signal);
-    while (!signal.aborted && !this.ended()) {
-      try {
-        await this.readStream(jobId, signal);
-      } catch {
-        if (!signal.aborted) this.refused.set(true);
-      }
-      if (!signal.aborted && !this.ended()) await new Promise((done) => setTimeout(done, AGAIN_MS));
-    }
-    if (!signal.aborted) void this.readView(signal);
-  }
-
-  private async readStream(jobId: string, signal: AbortSignal): Promise<void> {
-    const response = await fetch(`/api/coding/jobs/${encodeURIComponent(jobId)}/output?after=${this.offset}`, {
-      headers: { Authorization: 'Bearer ' + this.session.token(), ...SW_BYPASS },
-      signal,
-    });
-    // A job the service no longer keeps has nothing more to say.
-    if (response.status === 404) this.ended.set(true);
-    this.refused.set(!response.ok && response.status !== 404);
-    if (!response.ok || !response.body) return;
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let pending = '';
-    for (;;) {
-      const next = await reader.read();
-      if (next.done || signal.aborted) return;
-      const read = readOutputEvents(pending, decoder.decode(next.value, { stream: true }));
-      pending = read.pending;
-      for (const e of read.events) {
+    await followJob(this.session, jobId, signal, {
+      offset: () => this.offset,
+      refused: (on) => this.refused.set(on),
+      event: (e) => {
         if (e.event === 'output') {
           const out = e.data as OutputRead;
           this.text.update((s) => s + out.text);
@@ -684,8 +656,11 @@ export class JobPanel {
           if (out.truncated) this.truncated.set(true);
         } else if (e.event === 'actions') this.onActions(e.data as JobActionsRead);
         else if (e.event === 'end') this.ended.set(true);
-      }
-    }
+      },
+    });
+    if (signal.aborted) return;
+    this.ended.set(true);
+    void this.readView(signal);
   }
 
   private onActions(read: JobActionsRead): void {

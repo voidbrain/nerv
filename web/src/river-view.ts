@@ -88,6 +88,7 @@ import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
   failedWhy,
+  joinNote,
   landerReasons,
   needReasons,
   startReason,
@@ -558,6 +559,7 @@ interface ServedBatch extends ServedLane {
             [nodes]="nodes()"
             [working]="working()"
             [active]="activeStep().get(g.id) ?? null"
+            [jobs]="stepJobs()"
             (stepOpen)="stepOpen.emit($event)"
             (closed)="closePanel()"
           />
@@ -935,6 +937,15 @@ export class RiverView {
    * picked, focused or under the pointer.
    */
   readonly dependencyLines = model(false);
+  /** F-216-T05: the job that NERV runs on a step now, by step; an agent outside NERV has none to open. */
+  protected readonly stepJobs = computed(
+    () =>
+      new Map(
+        this.jobs()
+          .filter((j) => j.state === 'running' && !j.external && j.stepId)
+          .map((j) => [`${j.repoId}:${j.stepId}`, j] as const),
+      ),
+  );
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -1201,12 +1212,16 @@ export class RiverView {
       .then((r) => {
         const view = r as LandingZoneView;
         this.unread.set(view.state !== 'ready');
-        if (view.state !== 'ready') return;
+        if (view.state !== 'ready') return this.trainsRead.update((s) => (s === 'read' ? s : 'failed'));
+        this.trainsRead.set('read');
         this.zone.set(view);
         this.landing.set(view.trains);
         this.landersReadAt.set(Date.now());
       })
-      .catch(() => this.unread.set(true))
+      .catch(() => {
+        this.unread.set(true);
+        this.trainsRead.update((s) => (s === 'read' ? s : 'failed'));
+      })
       .finally(() => {
         clearTimeout(slow);
         this.opened.set(true);
@@ -1223,6 +1238,8 @@ export class RiverView {
   /** F-238-T04: whether the last landing read failed or is late, and when one last answered. */
   private readonly unread = signal(false);
   private readonly landersReadAt = signal<number | null>(null);
+  /** B-528: whether the trains were ever read; until they are, a past batch is not "in no train", it is not known. */
+  private readonly trainsRead = signal<'pending' | 'read' | 'failed'>('pending');
   protected readonly unreadWords = computed(() => {
     const at = this.landersReadAt();
     if (!this.unread()) return '';
@@ -1354,10 +1371,13 @@ export class RiverView {
     };
     return { line, train };
   }
-  /** F-238-T02: the band's note: "Steps finished" while a PR waits, then the landing line and its train. */
-  private landingNote(l: BatchLanding): string {
+  /** F-238-T02: "Steps finished" on a line of its own while a PR waits, then the landing line and its train. */
+  private landingNote(l: BatchLanding, state: string | null = null): { noteLead?: string; note: string } {
     const { line, train } = this.landingLine(l);
-    return [...(l.finished ? [] : [this.t().rvStepsFinished]), line, ...(train ? [train.label] : [])].join(' · ');
+    return {
+      ...(l.finished ? {} : { noteLead: this.t().rvStepsFinished }),
+      note: [...(state ? [state] : []), line, ...(train ? [train.label] : [])].join(' · '),
+    };
   }
   protected readonly pickedLanding = computed(() => {
     const id = this.selected();
@@ -1901,11 +1921,11 @@ export class RiverView {
     times: ReadonlyMap<string, RiverStepTime>,
     through: ReturnType<typeof waitsThrough> | null,
     count: number,
-  ): { note?: string } {
+  ): { noteLead?: string; note?: string } {
     const t = this.t();
     const land = this.landings().get(b.id);
     const state = this.phoneState(b, plan, count);
-    if (land) return { note: [...(state ? [state] : []), this.landingNote(land)].join(' · ') };
+    if (land) return this.landingNote(land, state);
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
@@ -1943,7 +1963,8 @@ export class RiverView {
           ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
           : []),
       ];
-      return parts.length ? { note: parts.join(' · ') } : {};
+      // B-529-T01: the health's wait and the batch note can say the same words; they read once.
+      return parts.length ? { note: joinNote(parts) } : {};
     }
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.
@@ -2029,7 +2050,7 @@ export class RiverView {
       hoursLeft: 0,
       // F-238-T02: a past batch whose PRs wait says so, as a running one does.
       status: landings.get(b.id)?.finished === false ? ('waiting' as const) : ('done' as const),
-      ...(landings.has(b.id) ? { note: this.landingNote(landings.get(b.id)!) } : {}),
+      ...(landings.has(b.id) ? this.landingNote(landings.get(b.id)!) : {}),
       day: dayLabel(isoDay(b.ended), this.language()),
       start: b.ended,
       ...(b.train ? { train: b.train } : {}),
@@ -2962,6 +2983,8 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
+      // B-528: "Not in a train" only after the trains were read.
+      pastLoose: { pending: t.rvTrainsReading, failed: t.rvTrainsUnread, read: t.rvNotInTrain }[this.trainsRead()],
       // B-535: over the whole past, how many trains landed (🧱 Bricks:B-096-T02 fills `{count}` in).
       pastCount: t.rvPastLanded.split('|')[this.landing().filter((x) => x.landed).length === 1 ? 0 : 1]!,
       // F-238-T08: the return lines in words, on the batches they join.

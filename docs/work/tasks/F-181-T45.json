@@ -14,7 +14,8 @@
     "2026-12-21 (from F-181-T41's side-by-sides, #2287): also the waiting band's head on one line as the mock (\"07:30 waiting · 10 steps · 18 h\", then \"waits on A·14\"; built: \"18:00 · 0/10 done\" with \"10 steps · 10 h\" on a second line) and the running band's head whole at 1440 px (built \"3/10 done · 7…\", cut). Bricks first where bx-batch-band draws it.",
     "2026-12-23, Implemented. On main already, with F-238-T04 and F-238-T07 and the Bricks builds since: two-line cards, the area's colour at the edge, the running card's outline, short finish times, a Stack button on each band, one now line, band heads on one line and whole, the bar kept on a folded band. Built here: the owner's face on an owner step's card (test/workshop-river-mock.browser.mjs, committed failing first, en and it, axe). side-by-side docs/design/river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png (built left). Differences left, named: a card's hours are not on its second line; an opened waiting band has its count and hours on a second line; its heads and landing area follow the later matrix-1440.png; the Italian fold is B-522.",
     "2026-12-26, verified on main, kept implemented. Left: A card's second line lacks its hours, and a waiting band's head is not on one line as asked on 2026-12-21; the record names both as differences left.",
-    "2026-12-27, kept implemented: of the two differences left on 2026-12-26, a card's hours on its second line are superseded: the later drawings (matrix-1440.png, river-phone.png) put the step's state left and its finish right on that line, as built. Left: a waiting band says \"0/10 · 10 h\" where compact-1440.png and river-phone.png say \"14:00 · 6 steps · 9 h\": 🧱 Bricks:F-033-T70 changes it, and it shows here once NERV pins a build with it."
+    "2026-12-27, kept implemented: of the two differences left on 2026-12-26, a card's hours on its second line are superseded: the later drawings (matrix-1440.png, river-phone.png) put the step's state left and its finish right on that line, as built. Left: a waiting band says \"0/10 · 10 h\" where compact-1440.png and river-phone.png say \"14:00 · 6 steps · 9 h\": 🧱 Bricks:F-033-T70 changes it, and it shows here once NERV pins a build with it.",
+    "2026-12-27, kept implemented: with the 🧱 Bricks build of F-033-T70 a waiting band with nothing done says \"10 steps · 10 h\", on a phone \"11:00 · 10 steps · 10 h left\" (test/workshop-river.browser.mjs, en, it; docs/design/river-v2/side-by-side-2026-12-27-note-lead-en-dark-1440.png and -390.png). Left: in a narrow column, measured with four queues at 1440 px (bands of 232 px, the drawing's own case) and with six (208 px), the band still draws its short count \"0/10\": bx-batch-band's short form (`data-short`) does not say the steps. 🧱 Bricks first."
   ],
   "dependsOn": [
     "F-181-T41"
@@ -43,7 +44,7 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h agent here; the Bricks pin remains",
+    "estimate": "0 h agent here; the short count in 🧱 Bricks and its pin remain",
     "basis": "Built 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-27",
     "agentHours": 0
@@ -65,6 +66,10 @@
     {
       "pr": 2820,
       "note": "kept: what is left is named"
+    },
+    {
+      "pr": 2833,
+      "note": "recorded"
     }
   ],
   "areas": [

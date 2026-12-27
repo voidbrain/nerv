@@ -20,6 +20,15 @@ const WORDS = {
     link: 'Link · NERV-02',
     chat: /^Doctor: .* · details in Health\.$/,
     refused: /telegram refused on 1 Jan 2030.*Replace the refused credential/,
+    details: 'All the details',
+    sections: [
+      'Last Instrumentality run',
+      'Prompt sizes (last day)',
+      'Silent usage sources',
+      'Desktop control',
+      'MCP servers',
+      'Coordinator epoch and fence',
+    ],
   },
   it: {
     db: 'Central Dogma (SQLite)',
@@ -27,6 +36,15 @@ const WORDS = {
     link: 'Collegamento · NERV-02',
     chat: /^Doctor: .* · dettagli in Salute\.$/,
     refused: /telegram rifiutata il 1 gen 2030.*Sostituisci la credenziale rifiutata/,
+    details: 'Tutti i dettagli',
+    sections: [
+      "Ultima esecuzione dell'Instrumentality",
+      'Dimensioni dei prompt (ultimo giorno)',
+      "Fonti d'uso silenziose",
+      'Controllo del desktop',
+      'Server MCP',
+      'Epoca e fence del Coordinator',
+    ],
   },
 };
 
@@ -87,6 +105,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(
             await evaluate(`${panel}.querySelector('[data-testid="hl-chat-line"]').textContent.trim()`),
             w.chat,
+          );
+          // F-130-T47: "All the details" is folded until opened, then names each thing the other parts do not show.
+          const details = `${panel}.querySelector('[data-testid="hl-details"] details')`;
+          assert.equal(await evaluate(`${details}.open`), false, 'folded at first');
+          assert.equal(await evaluate(`${details}.querySelector('summary').textContent.trim()`), w.details);
+          await evaluate(`${details}.querySelector('summary').click()`);
+          await until(`${details}.open`, 5000);
+          assert.deepEqual(
+            await evaluate(`[...${details}.querySelectorAll('[data-detail] h3')].map((h) => h.textContent.trim())`),
+            w.sections,
+          );
+          assert.ok(
+            (await evaluate(`${details}.querySelector('[data-detail="instrumentality"] pre').textContent.trim()`))
+              .length > 0,
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-health-panel')), { violations: [], undecided: [] }, 'axe');

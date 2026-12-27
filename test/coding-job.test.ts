@@ -2281,6 +2281,8 @@ describe('B-467-T04 NERV names the PR it opens in the implemented step it carrie
     );
     const tip = git('-C', remotePath, 'rev-parse', 'refs/heads/job');
     assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    // F-191-T11: the PR's head is now NERV's own commit; automatic landing binds to it.
+    assert.equal(pushed.namedHead, tip);
     assert.equal(git('-C', repoPath, 'rev-parse', 'refs/heads/job'), tip);
     assert.equal(git('-C', repoPath, 'status', '--porcelain'), '');
   });

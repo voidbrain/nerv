@@ -182,6 +182,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(ssh.calls().length, starts, 'nothing connects again by itself');
 
         // Another key than the known one: a warning, with no word of trusting it.
+        // `ssh` ends at once, here before the page has asked what is open: its window comes all the same.
+        await evaluate(`(() => {
+          const ask = window.fetch;
+          window.fetch = async (url, init) => {
+            if (String(url?.url ?? url).endsWith('/api/terminals') && (init?.method ?? 'GET') === 'GET')
+              await new Promise((done) => setTimeout(done, 1000));
+            return ask(url, init);
+          };
+        })()`);
         await click('[data-host="Old box"]');
         await until(`!!${key}`, 20000);
         const warned = await evaluate(`${key}.textContent.replace(/\\s+/g, ' ')`);

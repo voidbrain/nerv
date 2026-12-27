@@ -4,6 +4,7 @@
  * Dashboard's one line per running job. No framework, no I/O.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
+import { jobResultOf } from './job-panel.ts';
 
 export interface RunningAgent {
   jobId: string;
@@ -69,6 +70,20 @@ export function runningAgents(jobs: readonly CodingJobSummary[]): RunningAgent[]
       ...(j.what ? { what: j.what } : {}),
       ...(j.pr ? { pr: j.pr } : {}),
     }));
+}
+
+const DAY_MS = 86_400_000;
+/** F-216-T05: how many jobs run, wait for their usage limit to go on, and failed in the last day. */
+export function jobCounts(
+  jobs: readonly CodingJobSummary[],
+  now: number,
+): { running: number; waiting: number; failed: number } {
+  const count = (test: (j: CodingJobSummary) => boolean) => jobs.filter(test).length;
+  return {
+    running: count((j) => j.state === 'running'),
+    waiting: count((j) => !!j.goesOn),
+    failed: count((j) => !j.goesOn && jobResultOf(j) === 'failed' && Date.parse(j.ended ?? j.started) > now - DAY_MS),
+  };
 }
 
 /** One agent as the header strip names it: project and step, then what an outside agent is doing and its PR. */

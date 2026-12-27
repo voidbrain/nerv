@@ -1,5 +1,5 @@
 import { queueName } from '../../src/queue-runs.ts';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild, type TemplateRef } from '@angular/core';
 import {
   BxCopyBlock,
   BxDisclosure,
@@ -8,6 +8,7 @@ import {
   type MenuItem,
   type StepCardItem,
 } from '@voidbrain/bricks/components';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { formatDate } from '../../src/dates.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { parkedPrerequisite } from '../../src/queues.ts';
@@ -17,6 +18,7 @@ import type { StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
 import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Language } from './language.ts';
+import { StepJob } from './step-job.ts';
 import { workingShort } from './working-words.ts';
 
 /**
@@ -26,7 +28,7 @@ import { workingShort } from './working-words.ts';
  */
 @Component({
   selector: 'nerv-group-panel',
-  imports: [BxCopyBlock, BxDisclosure, BxGroupPanel],
+  imports: [BxCopyBlock, BxDisclosure, BxGroupPanel, StepJob],
   template: `
     <bx-group-panel
       class="gp-panel"
@@ -39,11 +41,17 @@ import { workingShort } from './working-words.ts';
       [actions]="actions()"
       [labels]="{ close: t().gpClose, itemActions: t().gpItemActions }"
       [itemActions]="itemActions()"
+      [rowContent]="rowContent()"
       (stepOpen)="open($event)"
       (itemAction)="onItemAction($event)"
       (action)="closed.emit()"
       (closed)="closed.emit()"
     />
+    <ng-template #stepJob let-step>
+      @if (shownJobs().get(step.id); as job) {
+        <nerv-step-job [job]="job" [step]="step.id" />
+      }
+    </ng-template>
     @for (p of pasteSteps(); track p.id) {
       <!-- An owner step's text to paste stays with its step: one code block per text, with a copy button. -->
       <bx-disclosure class="gp-paste" data-testid="gp-paste" [summary]="p.shown + ' · ' + p.title + ' · ' + t().agPaste">
@@ -90,6 +98,8 @@ export class GroupPanel {
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   /** F-207-T01: each owner step's text to paste, by step ID; a step with some shows it in its own "To paste" section. */
   readonly paste = input<ReadonlyMap<string, readonly string[]>>(new Map());
+  /** F-216-T05: the job that runs a step, by step ID: its ticks stand on the step's row and open it. */
+  readonly jobs = input<ReadonlyMap<string, CodingJobSummary>>(new Map());
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
@@ -205,6 +215,22 @@ export class GroupPanel {
         tone: active ? 'accent' : undefined,
       };
     });
+  });
+
+  /** By the ID that the row shows. */
+  protected readonly shownJobs = computed(
+    () =>
+      new Map(
+        this.group().steps.flatMap((s) => {
+          const job = this.jobs().get(s.id);
+          return job ? [[refName(this.repos(), s.id), job] as const] : [];
+        }),
+      ),
+  );
+  private readonly stepJob = viewChild<TemplateRef<{ $implicit: StepCardItem }>>('stepJob');
+  protected readonly rowContent = computed(() => {
+    const content = this.stepJob();
+    return content ? Object.fromEntries([...this.shownJobs().keys()].map((id) => [id, content])) : {};
   });
 
   protected readonly pasteSteps = computed(() =>

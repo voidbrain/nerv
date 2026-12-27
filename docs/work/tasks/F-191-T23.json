@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-191-T23",
+  "parent": "F-191",
+  "title": "Automatic landing says where the owner reads it that it gave up on a PR, and its setting says what it does not stop",
+  "goal": "The owner learns that a PR needs his Land",
+  "status": "implemented",
+  "acceptance": [
+    "Read in #2758 at e0a77c5c2: Store.autoLand drops the result of landGreenPrs, so 'did not land in 3 tries … press Land to try again' and the other reasons in its failing list are shown nowhere",
+    "A failing test first: after the third try the owner gets one notice for that PR and head, in Italian and English, with the reason and that Land tries again; the same PR and head are not told again at every pass, nor after a restart",
+    "The comment of autoLand in src/config.ts says 'false: only by Land'. That is too much: a queue at its limit of open PRs still asks the lander for green PRs (Store.queueLandGreen). The comment says so, or the switch stops that too, if the owner wants it",
+    "2026-12-27, implemented: one notice per PR and head, in Italian or English, with the reason and Land, also after a restart; also for a PR its landing sent back once. The comment in src/config.ts says that a queue at its limit of open PRs still lands (test/auto-land-tries.test.ts)"
+  ],
+  "dependsOn": [
+    "F-191-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Reviewed 2026-12-27 after implementing; was 0.5 h agent. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2829,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

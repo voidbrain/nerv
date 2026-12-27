@@ -777,6 +777,9 @@ export class TerminalsPanel {
       this.fresh.set(id);
       this.showWindows(false);
       await this.refresh(instead && { from: instead.id, to: id });
+      // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
+      if (!this.windows().some((w) => w.id === id) && !this.runs(id))
+        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);

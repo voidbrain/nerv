@@ -11,6 +11,7 @@ import { HomeNeeds } from './home-needs.ts';
 import { InboxPanel } from './inbox-panel.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { PairCode } from './pair-code.ts';
 import { pageFeed } from './page-feed.ts';
 import { PushSwitch } from './push-switch.ts';
 import { RemindersPanel } from './reminders-panel.ts';
@@ -33,6 +34,7 @@ import { UpdatePrompt } from './update-prompt';
     HomeChat,
     HomeNeeds,
     InboxPanel,
+    PairCode,
     RemindersPanel,
     RouterLink,
     SignIn,
@@ -56,6 +58,7 @@ import { UpdatePrompt } from './update-prompt';
     <main>
       <nerv-update-prompt [t]="t()" />
       <h1 class="bx-sr-only">NERV {{ t().hmBrand }}</h1>
+      <nerv-pair-code />
       @if (!session.token()) {
         <nerv-sign-in />
       } @else {

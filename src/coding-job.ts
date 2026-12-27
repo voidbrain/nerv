@@ -168,6 +168,8 @@ export interface CodingJobPushResult {
   prUrl: string;
   /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
   head: string;
+  /** F-191-T11: NERV's own commit on top of `head` that names the PR in its record: the PR's head from then on. */
+  namedHead?: string;
   /** B-438-T02: the PR is open but its step's record does not name it yet; NERV keeps it and tries again. */
   unnamed?: { naming: PrNaming; error: string };
 }
@@ -1263,6 +1265,7 @@ export function pushBranchAndOpenPr(
     // B-467-T04: the PR is open; naming it in the step's record never undoes it. B-438-T02: one try here, no waits; a
     // naming that fails comes back with the PR, and the PR poller tries again (nameOpenedPrAsync).
     const naming: PrNaming = { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl };
+    let namedHead: string | undefined;
     try {
       const prepared = preparePrNaming(naming);
       if (prepared) {
@@ -1277,14 +1280,14 @@ export function pushBranchAndOpenPr(
         } catch (e) {
           throw timedOut('git push', pushTimeoutMs, e);
         }
-        prepared.finish();
+        namedHead = prepared.finish();
       }
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       console.error(`PR not named in its step's record: ${error}`);
       return { branch, remote, prUrl, head, unnamed: { naming, error } };
     }
-    return { branch, remote, prUrl, head };
+    return { branch, remote, prUrl, head, ...(namedHead ? { namedHead } : {}) };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
     // the repository's own checkout, like the push.
