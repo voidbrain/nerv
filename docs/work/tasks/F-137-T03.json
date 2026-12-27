@@ -4,12 +4,12 @@
   "parent": "F-137",
   "title": "Prune each table to its agreed limit",
   "goal": "A daily prune keeps each table within its limit, with a test per table",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A failing-first test per table with a fake clock",
     "A verified snapshot comes first, then the prune, every night (changed 2026-12-27, see the record: it was \"the prune runs before the nightly snapshot\")",
     "Rows a running job still needs are kept until the job ends",
-    "2026-12-27, implemented on branch coding/f-137-t03-14e92c0b: src/retention.ts prunes the 20 rules of option A (test/retention.test.ts, fake clock, one test per table group); startSnapshots runs it before the snapshot (test/snapshots.test.ts). Not done, left open for a later step: worker_jobs and session_limit_targets (no end time to age them by), the log, recordings and print files (home folder files, not tables)",
+    "2026-12-27, implemented on branch coding/f-137-t03-14e92c0b: src/retention.ts prunes the 20 rules of option A (test/retention.test.ts, fake clock, one test per table group); startSnapshots runs it after the snapshot (test/snapshots.test.ts). Not done, left open for a later step: worker_jobs and session_limit_targets (no end time to age them by), the log, recordings and print files (home folder files, not tables)",
     "2026-12-27, reviewed with changes (#2882): every table that names a pruned row is handled and a test reads the schema for it; uncertain and running jobs and blocked runs stay; text from outside stays outside after blanking; a failed request without its values is not sent again; the Chronicle keeps its first entries; the first prune has its own snapshot and logs its counts; a standby base follows without a new seed; no hold of the service over about a second"
   ],
   "dependsOn": [
@@ -18,12 +18,16 @@
   "resources": [
     "docs/design/personal-content-inventory.md",
     "docs/work/records/F-137.md",
+    "src/append-only.ts",
     "src/cli.ts",
+    "src/coordinator-replication.ts",
+    "src/ledger.ts",
     "src/retention.ts",
     "src/snapshots.ts",
     "src/store-sorties.ts",
-    "test/retention.test.ts",
+    "test/coordinator-shipping.test.ts",
     "test/retention-effects.test.ts",
+    "test/retention.test.ts",
     "test/snapshots.test.ts"
   ],
   "capabilities": [

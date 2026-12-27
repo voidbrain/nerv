@@ -1,4 +1,10 @@
+import { existsSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { withoutGuards } from './append-only.ts';
+import { DOCUMENTS_IN } from './outside-text.ts';
+import { LOW_DISK_BYTES, takeSnapshot } from './snapshots.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -25,155 +31,353 @@ export const RETENTION = {
 } as const;
 
 type Db = DatabaseSync;
-const run = (db: Db, sql: string, ...args: string[]) => Number(db.prepare(sql).run(...args).changes);
 
 /**
- * Changes rows of an append-only table: its guard trigger is dropped for the one statement and put back in the same
- * transaction. Only the prune does this; the guard still refuses every other writer.
+ * At most this many rows go in one night; the next nights take the rest. A standby base hears of each row, and the main
+ * keeps 1,000 batches of 200 notes for one that was away (an update makes two notes): a prune never costs it a new seed.
  */
-function guarded(db: Db, table: string, kind: 'update' | 'delete', message: string, work: () => number): number {
-  const name = `${table}_no_${kind}`;
-  db.exec(`DROP TRIGGER IF EXISTS ${name}`);
-  try {
-    return work();
-  } finally {
-    db.exec(
-      `CREATE TRIGGER IF NOT EXISTS ${name} BEFORE ${kind.toUpperCase()} ON ${table} BEGIN SELECT RAISE(ABORT,'${message}'); END`,
-    );
-  }
+export const NIGHT_ROWS = 20_000;
+/** One transaction takes about this long at most, then the service has its turn. */
+const HOLD_MS = 50;
+const CHUNK = 200;
+
+/**
+ * The rows that go with a deleted one, per table: they name it (`column`), by a foreign key or by its id alone.
+ * `keep`: the row stays and forgets the one it named. A test compares this with the schema's foreign keys.
+ */
+export const DELETED_WITH: Readonly<Record<string, readonly { table: string; column: string; keep?: true }[]>> = {
+  episodes: [{ table: 'episodes_fts', column: 'episode_id' }],
+  reminders: [
+    { table: 'deliveries', column: 'reminder_id', keep: true },
+    { table: 'reminder_done', column: 'reminder_id' },
+    { table: 'reminder_times', column: 'reminder_id' },
+  ],
+  watch_runs: [{ table: 'watch_notices', column: 'sortie_id' }],
+  deliveries: [
+    { table: 'delivery_channels', column: 'delivery_id' },
+    { table: 'delivery_levels', column: 'delivery_id' },
+    { table: 'delivery_actors', column: 'delivery_id' },
+    { table: 'delivery_coding_jobs', column: 'delivery_id' },
+    { table: 'approval_deliveries', column: 'delivery_id' },
+    { table: 'watch_notices', column: 'delivery_id' },
+    { table: 'daily_briefs', column: 'delivery_id' },
+    { table: 'inbox_surfaces', column: 'delivery_id' },
+  ],
+  kaji_outbox: [
+    { table: 'kaji_outbox_pilots', column: 'id' },
+    { table: 'kaji_outbox_approvals', column: 'id' },
+  ],
+  orchestration_runs: [
+    { table: 'orchestration_handoffs', column: 'run_id' },
+    { table: 'orchestration_chunks', column: 'run_id' },
+    { table: 'orchestration_piece_sorties', column: 'run_id' },
+  ],
+};
+
+/** A job that runs, or whose effect the owner has not settled: its row is the lock (src/eva-jobs.ts). */
+const HELD_JOB = "state IN ('running','uncertain')";
+/** The Chronicle's first action on each base (src/chronicle.ts). */
+const FIRST_REMOTE =
+  "SELECT id FROM (SELECT id,MIN(done) FROM kaji_outbox WHERE done IS NOT NULL AND json_valid(result) AND json_extract(result,'$.outcome')='grant' AND json_type(result,'$.error') IS NULL GROUP BY base)";
+const NEWEST_DOWN =
+  "SELECT MAX(id) FROM milestones WHERE kind IN ('base.down','base.back','route.down','route.back') GROUP BY subject";
+
+/** What is deleted: `due` takes the limit's date. Rows still needed are named here, never left to chance. */
+const RULES: readonly { table: string; key: string; days: number; due: string }[] = [
+  {
+    table: 'episodes',
+    key: 'id',
+    days: RETENTION.episodeDays,
+    due: 'created < ? AND id <> (SELECT id FROM episodes ORDER BY until DESC LIMIT 1)',
+  },
+  {
+    table: 'fact_history',
+    key: 'rowid',
+    days: RETENTION.forgottenHistoryDays,
+    due: "fact_id IN (SELECT id FROM facts WHERE status='forgotten' AND updated < ?)",
+  },
+  {
+    table: 'saved_document_history',
+    key: 'rowid',
+    days: RETENTION.forgottenHistoryDays,
+    due: "document_id IN (SELECT id FROM saved_documents WHERE status<>'active' AND updated < ?)",
+  },
+  { table: 'chronicle_eva_entries', key: 'rowid', days: RETENTION.diaryDays, due: 'written_at < ?' },
+  { table: 'reminders', key: 'id', days: RETENTION.reminderDays, due: 'COALESCE(delivered, cancelled) < ?' },
+  { table: 'watch_runs', key: 'sortie_id', days: RETENTION.watchDays, due: 'finished < ?' },
+  { table: 'deliveries', key: 'id', days: RETENTION.inboxDays, due: 'read_at < ?' },
+  {
+    table: 'kaji_outbox',
+    key: 'id',
+    days: RETENTION.workDays,
+    // A result nobody is sure of waits for the owner, as a job's does.
+    due: `done < ? AND id NOT IN (${FIRST_REMOTE}) AND NOT (json_valid(result) AND COALESCE(json_extract(result,'$.outcome'),'')='uncertain')`,
+  },
+  {
+    table: 'orchestration_runs',
+    key: 'id',
+    days: RETENTION.workDays,
+    due: "status IN ('completed','failed','cancelled') AND updated_at < ? AND sortie_id NOT IN (SELECT id FROM sorties WHERE closed IS NULL)",
+  },
+  { table: 'eva_jobs', key: 'id', days: RETENTION.workDays, due: `ended < ? AND NOT ${HELD_JOB}` },
+  { table: 'list_items', key: 'id', days: RETENTION.workDays, due: 'updated < ? AND done=1' },
+  { table: 'pantry_purchases', key: 'id', days: RETENTION.pantryDays, due: 'purchased_at < ?' },
+  {
+    table: 'milestones',
+    key: 'id',
+    days: RETENTION.milestoneDays,
+    due: `at < ? AND kind<>'base.online' AND id NOT IN (${NEWEST_DOWN})`,
+  },
+  { table: 'drone_crashes', key: 'id', days: RETENTION.crashDays, due: 'crashed_at < ?' },
+  ...(['battery_usage_records', 'battery_resistance_records'] as const).map((table) => ({
+    table,
+    key: 'id',
+    days: RETENTION.retiredBatteryDays,
+    due: 'battery_id IN (SELECT id FROM batteries WHERE retired_at < ?)',
+  })),
+];
+
+/** What stands where a text was. */
+const GONE = '…';
+/** Words of NERV's own that say what a record is, never what somebody wrote; anything not named here goes. */
+const OWN_WORDS = new Set(
+  'kind type outcome effect pattern vote seat role stage trust expires sortieId actionId approvalId approvalIds jobId of press'.split(
+    ' ',
+  ),
+);
+
+/** The same value without its texts: its shape stays, so whoever reads an old record still can. */
+function withoutText(value: unknown, keep: ReadonlySet<string> = new Set(), key = ''): unknown {
+  if (typeof value === 'string') return keep.has(key) ? value : GONE;
+  if (Array.isArray(value)) return value.map((v) => withoutText(v, keep, key));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutText(v, keep, k)]));
 }
 
-/** The nightly prune on the database file, on its own short connection (the service keeps its own open). */
-export function pruneDatabase(path: string, now: Date = new Date()): Record<string, number> {
+/** An action's values: which document an edit was for (Ledger.savedDocument) and a pilot's name for the Chronicle stay. */
+function argsWithoutText(tool: string, args: unknown): unknown {
+  const keep = tool === 'docs.edit' ? ['id'] : tool === 'pilots.create' ? ['id', 'name', 'domain'] : [];
+  // `expired`: never the same values as a new action's, whatever those are (Ledger.sentAgain).
+  return { ...(withoutText(args, new Set(keep)) as object), expired: true };
+}
+
+/** An event's record: where a text came from, how far it was trusted and which documents it was in stay. */
+function eventWithoutText(kind: string, payload: Record<string, unknown>): unknown {
+  const { args, result, ...rest } = payload;
+  const own =
+    kind === 'sortie.opened' || kind === 'context.intake' ? ['source'] : /^action\./.test(kind) ? ['tool'] : [];
+  const tool = String(payload.tool);
+  return {
+    ...(withoutText(rest, new Set([...OWN_WORDS, ...own])) as object),
+    ...(args === undefined ? {} : { args: withoutText(args) }),
+    ...(result === undefined
+      ? {}
+      : { result: withoutText(result, new Set(kind === 'action.done' && tool in DOCUMENTS_IN ? ['id'] : [])) }),
+  };
+}
+
+const tablesOf = (db: Db) =>
+  new Set(
+    (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name),
+  );
+
+/** Closed requests past the limit that nothing still waits for; an empty title says that one's texts are gone. */
+function dueRequests(tables: ReadonlySet<string>): string {
+  return `closed < ? AND title<>'' AND id NOT IN (SELECT sortie_id FROM orchestration_runs WHERE status IN ('planned','running','blocked'))
+    AND id NOT IN (SELECT sortie_id FROM kaji_outbox WHERE done IS NULL)
+    AND id NOT IN (SELECT x.sortie_id FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.decision IS NULL)
+    ${tables.has('eva_jobs') ? `AND id NOT IN (SELECT sortie_id FROM eva_jobs WHERE ${HELD_JOB})` : ''}`;
+}
+
+/** Blanks one request's texts and returns how many rows that changed. */
+function blankRequest(db: Db, id: string): number {
+  let rows = 1;
+  const rewrite = (
+    table: string,
+    key: string,
+    column: string,
+    more: string,
+    where: string,
+    text: (row: never) => unknown,
+  ) => {
+    const update = db.prepare(`UPDATE ${table} SET ${column}=? WHERE ${key}=?`);
+    for (const row of db.prepare(`SELECT ${key} AS k,${column} AS v${more} FROM ${table} WHERE ${where}`).all(id) as {
+      k: string | number;
+      v: string;
+    }[]) {
+      const next = JSON.stringify(text(row as never));
+      if (next !== row.v) rows += Number(update.run(next, row.k).changes);
+    }
+  };
+  rewrite('events', 'sequence', 'payload', ',kind', 'sortie_id=?', (r: { v: string; kind: string }) =>
+    eventWithoutText(r.kind, JSON.parse(r.v) as Record<string, unknown>),
+  );
+  rewrite(
+    'approvals',
+    'id',
+    'card',
+    '',
+    'action_id IN (SELECT id FROM actions WHERE sortie_id=?)',
+    (r: { v: string }) => {
+      const { args, ...card } = JSON.parse(r.v) as Record<string, unknown>;
+      return {
+        ...(withoutText(card, new Set([...OWN_WORDS, 'tool'])) as object),
+        ...(args === undefined ? {} : { args: withoutText(args) }),
+      };
+    },
+  );
+  rewrite('actions', 'id', 'args', ',tool', 'sortie_id=?', (r: { v: string; tool: string }) =>
+    argsWithoutText(r.tool, JSON.parse(r.v)),
+  );
+  db.prepare("UPDATE sorties SET title='' WHERE id=?").run(id);
+  return rows;
+}
+
+/** How many rows each rule would take now; nothing is changed. A request counts once, whatever it holds. */
+export function pruneDue(db: Db, now: Date = new Date()): Record<string, number> {
+  const tables = tablesOf(db);
+  const count = (table: string, due: string, days: number) =>
+    (db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${due}`).get(cut(now, days)) as { n: number }).n;
+  const due: Record<string, number> = { sorties: count('sorties', dueRequests(tables), RETENTION.ledgerDays) };
+  for (const r of RULES) if (tables.has(r.table)) due[r.table] = count(r.table, r.due, r.days);
+  return due;
+}
+
+const cut = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+
+/**
+ * Prunes every table to its limit, NIGHT_ROWS at most, and returns the rows deleted, or for `sorties` the requests
+ * blanked, per table (nothing on a repeat run). In short transactions with a pause after each, so that the service goes
+ * on meanwhile; one that fails changes nothing, and the next night goes on from there.
+ */
+export async function pruneRetention(
+  db: Db,
+  now: Date = new Date(),
+  stopped: () => boolean = () => false,
+): Promise<Record<string, number>> {
+  const tables = tablesOf(db);
+  const done: Record<string, number> = {};
+  let left = NIGHT_ROWS;
+  /** Takes the due rows of one table, a few at a time, until none is left or the night's share is used. */
+  const take = async (
+    table: string,
+    select: string,
+    days: number,
+    guards: string[],
+    work: (ids: string[]) => number,
+  ) => {
+    while (left > 0 && !stopped()) {
+      const size = Math.min(CHUNK, left);
+      const ids = db
+        .prepare(`${select} LIMIT ${size}`)
+        .all(cut(now, days))
+        .map((r) => String(r.k));
+      if (!ids.length) return;
+      let gone = 0;
+      transaction(db, () => withoutGuards(db, guards, () => void (gone = work(ids))));
+      done[table] = (done[table] ?? 0) + gone;
+      await sleep(5);
+    }
+  };
+
+  await take(
+    'sorties',
+    `SELECT id AS k FROM sorties WHERE ${dueRequests(tables)}`,
+    RETENTION.ledgerDays,
+    ['events'],
+    (ids) => {
+      const until = performance.now() + HOLD_MS;
+      let requests = 0;
+      for (const id of ids) {
+        left -= blankRequest(db, id);
+        requests++;
+        if (left <= 0 || performance.now() > until) break;
+      }
+      return requests;
+    },
+  );
+  for (const r of RULES) {
+    if (!tables.has(r.table)) continue;
+    const named = (DELETED_WITH[r.table] ?? []).filter((d) => tables.has(d.table));
+    const plans = r.table === 'orchestration_runs';
+    await take(
+      r.table,
+      `SELECT ${r.key} AS k FROM ${r.table} WHERE ${r.due}`,
+      r.days,
+      [r.table, ...named.map((d) => d.table), ...(plans ? ['orchestration_plan_calls'] : [])],
+      (ids) => {
+        const list = JSON.stringify(ids);
+        const these = 'IN (SELECT value FROM json_each(?))';
+        const run = (sql: string) => {
+          const rows = Number(db.prepare(sql).run(list).changes);
+          left -= rows;
+          return rows;
+        };
+        // A request's count of calls goes with its last run.
+        if (plans)
+          run(
+            `DELETE FROM orchestration_plan_calls WHERE sortie_id IN (SELECT sortie_id FROM orchestration_runs GROUP BY sortie_id HAVING min(id ${these}))`,
+          );
+        for (const d of named)
+          run(
+            d.keep
+              ? `UPDATE ${d.table} SET ${d.column}=NULL WHERE ${d.column} ${these}`
+              : `DELETE FROM ${d.table} WHERE ${d.column} ${these}`,
+          );
+        return run(`DELETE FROM ${r.table} WHERE CAST(${r.key} AS TEXT) ${these}`);
+      },
+    );
+  }
+  // The first action on each base stays for the Chronicle, without what it said.
+  if (!stopped())
+    transaction(db, () =>
+      db
+        .prepare(
+          `UPDATE kaji_outbox SET args='{}',request='',result='{"outcome":"grant"}' WHERE done < ? AND request<>'' AND id IN (${FIRST_REMOTE})`,
+        )
+        .run(cut(now, RETENTION.workDays)),
+    );
+  return done;
+}
+
+/** The copy taken before the first prune ever, beside the nightly ones and never replaced: the owner removes it. */
+export const FIRST_PRUNE_DIR = 'snapshot-before-first-prune';
+const FIRST_PRUNE_FILE = 'first-prune.json';
+
+/**
+ * The night's prune, after the night's snapshot, on its own connection. It says how many rows are due before it takes
+ * any. Before the first one ever it keeps a verified copy of its own; without that copy nothing is deleted.
+ */
+export async function nightlyPrune(
+  path: string,
+  home: string,
+  date: string,
+  o: { now?: Date; log?: (line: string) => void; stopped?: () => boolean } = {},
+): Promise<void> {
+  const now = o.now ?? new Date();
+  const log = o.log ?? ((line: string) => console.error(line));
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA busy_timeout = 5000');
-    return pruneRetention(db, now);
+    const due = Object.entries(pruneDue(db, now)).filter(([, n]) => n > 0);
+    if (!due.length) return;
+    const marker = join(home, FIRST_PRUNE_FILE);
+    const first = !existsSync(marker);
+    if (first) {
+      const disk = statfsSync(home);
+      if (disk.bavail * disk.bsize < statSync(path).size + LOW_DISK_BYTES)
+        throw Object.assign(new Error('No room for the copy before the first prune.'), { code: 'ENOSPC' });
+      await takeSnapshot(path, join(home, FIRST_PRUNE_DIR), date);
+      writeFileSync(marker, JSON.stringify({ date, due: Object.fromEntries(due) }) + '\n', { mode: 0o600 });
+    }
+    const counts = due.map(([table, n]) => `${table} ${n}`).join(', ');
+    log(
+      first
+        ? `First prune, ${date}: a copy from before it is in ${FIRST_PRUNE_DIR}. Past their limit: ${counts}.`
+        : `Prune ${date}: past their limit: ${counts}.`,
+    );
+    await pruneRetention(db, now, o.stopped);
   } finally {
     db.close();
   }
-}
-
-/**
- * Prunes every table to its limit and returns the rows touched per rule (all zero on a repeat run). A row a running job
- * still needs is never touched: ledger rows wait for their sortie to close, runs and jobs for their end. Runs in one
- * transaction, so a failure leaves the database as it was.
- */
-export function pruneRetention(db: Db, now: Date = new Date()): Record<string, number> {
-  const cut = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
-  const ledger = cut(RETENTION.ledgerDays),
-    work = cut(RETENTION.workDays),
-    forgotten = cut(RETENTION.forgottenHistoryDays);
-  const closed = 'sortie_id IN (SELECT id FROM sorties WHERE closed IS NOT NULL AND closed < ?)';
-  const done: Record<string, number> = {};
-  transaction(db, () => {
-    done.events = guarded(db, 'events', 'update', 'events are append-only', () =>
-      run(db, `UPDATE events SET payload='{}' WHERE payload<>'{}' AND ${closed}`, ledger),
-    );
-    done.sorties = run(db, "UPDATE sorties SET title='' WHERE title<>'' AND closed IS NOT NULL AND closed < ?", ledger);
-    done.actions = run(db, `UPDATE actions SET args='{}' WHERE args<>'{}' AND ${closed}`, ledger);
-    done.approvals = run(
-      db,
-      `UPDATE approvals SET card='{}' WHERE card<>'{}' AND action_id IN (SELECT id FROM actions WHERE ${closed})`,
-      ledger,
-    );
-
-    const oldEpisode = `created < ? AND id <> (SELECT id FROM episodes ORDER BY until DESC LIMIT 1)`;
-    const episodeCut = cut(RETENTION.episodeDays);
-    run(db, `DELETE FROM episodes_fts WHERE episode_id IN (SELECT id FROM episodes WHERE ${oldEpisode})`, episodeCut);
-    done.episodes = run(db, `DELETE FROM episodes WHERE ${oldEpisode}`, episodeCut);
-
-    done.fact_history = guarded(db, 'fact_history', 'delete', 'fact history is append-only', () =>
-      run(
-        db,
-        "DELETE FROM fact_history WHERE fact_id IN (SELECT id FROM facts WHERE status='forgotten' AND updated < ?)",
-        forgotten,
-      ),
-    );
-    done.saved_document_history = guarded(
-      db,
-      'saved_document_history',
-      'delete',
-      'saved document history is append-only',
-      () =>
-        run(
-          db,
-          "DELETE FROM saved_document_history WHERE document_id IN (SELECT id FROM saved_documents WHERE status<>'active' AND updated < ?)",
-          forgotten,
-        ),
-    );
-
-    done.chronicle_eva_entries = run(
-      db,
-      'DELETE FROM chronicle_eva_entries WHERE written_at < ?',
-      cut(RETENTION.diaryDays),
-    );
-
-    const staleReminder = 'COALESCE(delivered, cancelled) < ?';
-    const reminderCut = cut(RETENTION.reminderDays);
-    run(
-      db,
-      `UPDATE deliveries SET reminder_id=NULL WHERE reminder_id IN (SELECT id FROM reminders WHERE ${staleReminder})`,
-      reminderCut,
-    );
-    run(
-      db,
-      `DELETE FROM reminder_done WHERE reminder_id IN (SELECT id FROM reminders WHERE ${staleReminder})`,
-      reminderCut,
-    );
-    done.reminders = run(db, `DELETE FROM reminders WHERE ${staleReminder}`, reminderCut);
-
-    const finishedWatch = 'sortie_id IN (SELECT sortie_id FROM watch_runs WHERE finished < ?)';
-    const watchCut = cut(RETENTION.watchDays);
-    run(db, `DELETE FROM watch_notices WHERE ${finishedWatch}`, watchCut);
-    done.watch_runs = run(db, 'DELETE FROM watch_runs WHERE finished < ?', watchCut);
-
-    const readInbox = 'SELECT id FROM deliveries WHERE read_at < ?';
-    const inboxCut = cut(RETENTION.inboxDays);
-    run(db, `DELETE FROM delivery_channels WHERE delivery_id IN (${readInbox})`, inboxCut);
-    run(db, `DELETE FROM approval_deliveries WHERE delivery_id IN (${readInbox})`, inboxCut);
-    run(db, `DELETE FROM watch_notices WHERE delivery_id IN (${readInbox})`, inboxCut);
-    done.deliveries = run(db, 'DELETE FROM deliveries WHERE read_at < ?', inboxCut);
-
-    run(db, 'DELETE FROM kaji_outbox_pilots WHERE id IN (SELECT id FROM kaji_outbox WHERE done < ?)', work);
-    done.kaji_outbox = run(db, 'DELETE FROM kaji_outbox WHERE done < ?', work);
-
-    const endedRun =
-      "SELECT id FROM orchestration_runs WHERE status IN ('completed','failed','blocked','cancelled') AND updated_at < ?";
-    guarded(db, 'orchestration_handoffs', 'delete', 'handoffs are append-only', () =>
-      run(db, `DELETE FROM orchestration_handoffs WHERE run_id IN (${endedRun})`, work),
-    );
-    run(db, `DELETE FROM orchestration_chunks WHERE run_id IN (${endedRun})`, work);
-    run(db, `DELETE FROM orchestration_piece_sorties WHERE run_id IN (${endedRun})`, work);
-    guarded(db, 'orchestration_plan_calls', 'delete', 'the count only grows', () =>
-      run(
-        db,
-        `DELETE FROM orchestration_plan_calls WHERE sortie_id IN (SELECT sortie_id FROM orchestration_runs WHERE id IN (${endedRun}))`,
-        work,
-      ),
-    );
-    done.orchestration_runs = run(db, `DELETE FROM orchestration_runs WHERE id IN (${endedRun})`, work);
-
-    done.eva_jobs = run(db, 'DELETE FROM eva_jobs WHERE ended < ?', work);
-    done.list_items = run(db, 'DELETE FROM list_items WHERE done=1 AND updated < ?', work);
-    done.pantry_purchases = run(db, 'DELETE FROM pantry_purchases WHERE purchased_at < ?', cut(RETENTION.pantryDays));
-    done.milestones = guarded(db, 'milestones', 'delete', 'milestones are append-only', () =>
-      run(db, 'DELETE FROM milestones WHERE at < ?', cut(RETENTION.milestoneDays)),
-    );
-    done.drone_crashes = run(db, 'DELETE FROM drone_crashes WHERE crashed_at < ?', cut(RETENTION.crashDays));
-
-    const retired = 'SELECT id FROM batteries WHERE retired_at IS NOT NULL AND retired_at < ?';
-    const retiredCut = cut(RETENTION.retiredBatteryDays);
-    done.battery_usage_records = run(
-      db,
-      `DELETE FROM battery_usage_records WHERE battery_id IN (${retired})`,
-      retiredCut,
-    );
-    done.battery_resistance_records = run(
-      db,
-      `DELETE FROM battery_resistance_records WHERE battery_id IN (${retired})`,
-      retiredCut,
-    );
-  });
-  return done;
 }

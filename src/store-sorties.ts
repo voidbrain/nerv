@@ -1382,6 +1382,8 @@ export class StoreSorties {
     if (sortie.source !== OWNER_SOURCE && sortie.source !== MISATO_SOURCE)
       throw new Error('Only your own requests can be sent again; NERV tries its own work again by itself.');
     if (sortie.status !== 'failed') throw new Error('Only a failed sortie can be sent again.');
+    // F-137-T03: only the prune leaves a request without its title, and then its values are gone too.
+    if (!sortie.title) throw new Error('What this request said is no longer kept: ask for it again.');
     const last = db
       .prepare(
         `SELECT e.kind,x.id,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id

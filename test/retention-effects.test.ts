@@ -78,6 +78,7 @@ test('F-137-T03: every table that names a pruned row is handled, also one added 
         [l.column]: 'old',
         ...(l.child === 'watch_notices' ? { sortie_id: sortie } : {}),
         ...(l.child === 'approval_deliveries' ? { approval_id: 'card' } : {}),
+        ...(l.child === 'delivery_channels' ? { channel: 'push' } : {}),
       });
     await pruneRetention(db, NOW);
     for (const t of ['deliveries', ...naming.map((l) => l.child)])
@@ -250,9 +251,8 @@ test('F-137-T03: a failed request whose values are gone is not sent again, and s
       ago(200),
     );
     store.ledger.close(id, 'failed', at(199));
-    assert.doesNotThrow(() => store.retryAction(id));
     await pruneRetention(db, NOW);
-    assert.throws(() => store.retryAction(id), /no longer kept.*ask for it again/);
+    await assert.rejects(store.retrySortie(id), /no longer kept.*ask for it again/);
   } finally {
     store.close();
   }

@@ -15,7 +15,7 @@ import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
-import { pruneDatabase } from './retention.ts';
+import { nightlyPrune } from './retention.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
@@ -849,8 +849,8 @@ try {
                 console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
               ),
           undefined,
-          // F-137-T03: expired rows go before the snapshot is taken.
-          () => void pruneDatabase(databasePath(home)),
+          // F-137-T03: what is past its limit goes once the night's snapshot is there.
+          (date, stopped) => nightlyPrune(databasePath(home), home, date, { stopped }),
         );
         runtime.startInstrumentality(() => {
           const c = live();
