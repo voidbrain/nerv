@@ -227,3 +227,16 @@ test('git itself is told the known kinds of address too', posix, async (t) => {
   await assert.rejects(gitFetch(p.folder()), GitRefused);
   assert.equal(p.ran(), '');
 });
+
+test('a pull is a plain step forward, whatever the settings add to a merge', posix, async (t) => {
+  const p = project(t);
+  run(p.lane, 'push', '-q', 'origin', 'work');
+  p.elsewhere('work', 'c.txt', 'x\n');
+  p.owners('merge.verifySignatures', 'true');
+  p.owners('gpg.program', p.tool);
+  p.owners('branch.work.mergeOptions', '--squash --autostash --verify-signatures');
+  const s = await gitPull(p.folder());
+  assert.equal(p.ran(), '');
+  assert.equal(s.head, run(p.origin, 'rev-parse', 'work'));
+  assert.equal(s.total, 0);
+});
