@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Stop one sortie (the Spear) from its plan on /full",
   "goal": "The owner can stop a running or waiting sortie from the full dashboard",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan of a sortie that is active or waits has Spear this sortie; it asks once, in words that say what stays done, then POST /api/sorties/:id/spear; no button once the sortie has ended",
@@ -12,7 +12,8 @@
     "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px",
     "2026-12-23, implemented on branch feat/f-130-t37-spear: test/sortie-spear.browser.mjs (English and Italian, axe in Simple and Eva, dark and light, 390 px), test/sorties-view.test.ts",
     "Review of #2544, 2026-12-23: a stop of a sortie that has ended writes no event and lowers no pilot's trust, in the page, Telegram and the command line, and says so; only a card or a grant it left live is withdrawn, and its requests for another base are still cancelled; the answer tells apart what is done, still runs and failed, and names requests for another base, whose cancellation the service already asks for (it may still happen there); a question left open is asked again",
-    "2026-12-26, 2026-12-26: a second Confirm in Telegram says that the sortie had already ended and stops nothing: test/telegram.test.ts"
+    "2026-12-26, 2026-12-26: a second Confirm in Telegram says that the sortie had already ended and stops nothing: test/telegram.test.ts",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/sortie-spear.browser.mjs passes (en and it, axe in every theme and mode, 390 px): Cancel, a refusal, a stop, a sortie that ended meanwhile, a request for another base. Words: test/sorties-view.test.ts; a second Confirm in Telegram: test/telegram.test.ts (#2764)."
   ],
   "dependsOn": [
     "F-130-T06"
@@ -59,10 +60,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Sorties on /full: where it came from, when, who thinks and the reply",
   "goal": "A row says as much as on the old page",
-  "status": "implemented",
+  "status": "closed",
   "history": [
     {
       "date": "2026-12-26",
@@ -22,7 +22,8 @@
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "A row shows its origin (Telegram, the brief, another base), when it started, the pattern of each action, who thinks now and the last line of the reply; the words searched for are marked",
     "An empty filter offers Show all; the search also filters Comms and Lilith, or the owner's list says that it no longer does",
-    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/sorties-view.test.ts (origin, last line of the reply, who thinks, marked words, across the service) and test/sorties-panel.browser.mjs (the row, the pattern, Show all, the search in Comms and Lilith; en and it, axe in every theme and mode, 390 px) pass (#2763)."
   ],
   "dependsOn": [
     "F-130-T06"
@@ -47,10 +48,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Notifications on /full say why they cannot be turned on",
   "goal": "A blocked or broken push says what to do",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "Blocked in the device's settings, not allowed, a browser that cannot, a broken worker and the check in progress each have their own line, as on the old page; Turn on shows only when it can work",
-    "Failing first: a browser test per state; Italian and English"
+    "Failing first: a browser test per state; Italian and English",
+    "2026-12-27, verified on main by a reader who did not build it, closed: test/push-panel.browser.mjs passes: blocked, not allowed, a browser that cannot, a broken worker and the check in progress each have their line in English and Italian, and Turn on shows only where it can work (#2732)."
   ],
   "dependsOn": [
     "F-130-T04"
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
