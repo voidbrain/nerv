@@ -624,7 +624,7 @@ test("one of NERV's own tables is enough: a copy that was changed is not written
 test('the folder the service runs from is not written, listed or not; a worktree inside it is', async (t) => {
   const b = await base(t);
   const running = join(b.home, 'code/nerv');
-  const inner = join(running, '.trees/fix');
+  const inner = join(running, 'trees/fix');
   b.roots.installs = [running];
   b.roots.projects = [...b.roots.projects, { id: 'nerv/fix', label: 'nerv · fix', path: inner }];
   b.make(join(running, 'p.db'));
@@ -634,7 +634,7 @@ test('the folder the service runs from is not written, listed or not; a worktree
   assert.deepEqual([body.readOnly, body.why], [true, 'primary']);
   assert.equal((await b.ask('plan', { ...at, grant: await b.allow(at), sql: DELETE })).body.code, 'primary');
   await assert.rejects(databaseApart('write', b.roots, { ...at, sql: DELETE }), { code: 'primary' });
-  const tree = { place: 'home', path: 'code/nerv/.trees/fix/p.db' };
+  const tree = { place: 'project:nerv/fix', path: 'p.db' };
   await b.plan(await b.allow(tree), DELETE, tree);
 });
 

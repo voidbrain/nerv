@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
+import { forgetRecent } from './recent-folders.ts';
 
 /**
  * F-130-T01: one sign-in for both workspace layouts, Home and the full dashboard, with the rules
@@ -362,6 +363,7 @@ export class Session {
   end(): void {
     const device = this.paired();
     if (device) forgetDevice(this.deps.appStorage());
+    forgetRecent(this.deps.appStorage());
     this.clearKept();
     this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);

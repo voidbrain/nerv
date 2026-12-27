@@ -44,6 +44,8 @@ export { DatabaseRefused };
 export interface DatabaseRoots extends FileRoots {
   /** NERV's data folder; the Files window shows nothing of it. */
   data: string;
+  /** The folders NERV is installed in or runs from: as closed to writes as a main checkout. */
+  installs?: readonly string[];
 }
 type What = 'files' | 'find' | 'tables' | 'rows' | 'query' | 'plan' | 'write' | 'settle';
 
@@ -243,9 +245,10 @@ async function located(roots: DatabaseRoots, place: string, path: string): Promi
 /** Whether the innermost project around a real path is a main checkout, by whatever place it was reached. */
 async function inPrimary(roots: DatabaseRoots, at: string): Promise<boolean> {
   let inner: { path: string; readOnly: boolean } | undefined;
-  for (const { path, readOnly } of roots.projects) {
+  const installs = (roots.installs ?? []).map((path) => ({ path, readOnly: true }));
+  for (const { path, readOnly } of [...roots.projects, ...installs]) {
     const real = await realpath(path).catch(() => path);
-    if (at.startsWith(real + sep) && real.length > (inner?.path.length ?? 0))
+    if (at.startsWith(real + sep) && real.length >= (inner?.path.length ?? 0))
       inner = { path: real, readOnly: !!readOnly };
   }
   return inner?.readOnly === true;
@@ -628,7 +631,10 @@ export async function handleDatabaseRoute(
       await note(true, rows.length);
       reply(200, what === 'tables' && phone ? { ...done, readOnly: true, why: 'phone' } : done);
     } catch (e) {
-      if (e instanceof DatabaseRefused && e.code !== 'unnoted') await note(false, 0);
+      if (e instanceof DatabaseRefused && e.code !== 'unnoted')
+        await note(false, 0).catch((failed: unknown) =>
+          console.error('The ledger does not take a refusal of the Database window:', failed),
+        );
       throw e;
     }
   } catch (e) {

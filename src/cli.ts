@@ -954,7 +954,7 @@ try {
             files: fileRoots,
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: {
-              roots: () => ({ ...fileRoots(), data: home }),
+              roots: () => ({ ...fileRoots(), data: home, installs }),
               record: (use) => runtime.recordDatabaseUse(use),
             },
             // F-174-T16: git in the projects and their worktrees; never in an install.

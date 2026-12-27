@@ -54,6 +54,7 @@ import { HeldTerminals, held } from './held-terminals.ts';
 import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { readRecent, saveRecent } from './recent-folders.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
 import { TerminalWindow } from './terminal-window.ts';
@@ -685,6 +686,7 @@ export class TerminalsPanel {
     effect(() => {
       opener.jobs();
       if (this.session.token()) untracked(() => void this.load());
+      else this.recent.set([]);
     });
     effect(() => {
       const off = this.on() === null || this.shut();
@@ -1250,23 +1252,6 @@ export class TerminalsPanel {
     } catch (e) {
       this.failed(e);
     }
-  }
-}
-
-const RECENT_KEY = 'nerv.coding.folders';
-function readRecent(): string[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(kept) ? kept.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-function saveRecent(recent: readonly string[]): void {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
-  } catch {
-    // The browser keeps nothing: the page still knows while it is open.
   }
 }
 
