@@ -1,7 +1,7 @@
 import type { Actor } from './actor.ts';
 import type { CodingRunResult } from './coding-job-history.ts';
 import { hideKeys, KEY_FULL, KEY_MARKER, KEY_UNDECIDED, keyRegions, keySpans, privateKeySpans } from './key-secrets.ts';
-import { hideYamlBlocks, NOT_YAML_BLOCK, yamlBlockSpans } from './yaml-secrets.ts';
+import { hideYamlBlocks, NOT_YAML_BLOCK, opensSecretBlock, yamlBlockSpans } from './yaml-secrets.ts';
 /**
  * F-090-T10: a coding job's live output (docs/decisions/coding-jobs.md, Stage 2): read-only, bounded to the newest
  * OUTPUT_BOUND characters, with tokens and secrets redacted before anything is kept. Text is kept by whole lines so a
@@ -438,10 +438,12 @@ export function redactDiff(diff: string): { text: string; hidden: number } {
     }
     const hunk = lines.slice(start, at + 1);
     const found = hunk.map((): [number, number][] => []);
+    // A YAML block's key can be there too, with the hunk's lines inside its value.
+    const opener = opensSecretBlock(above) ? `${above}\n` : '';
     for (const side of ['-', '+']) {
       const own = hunk.flatMap((line, i) => ([side, ' ', undefined].includes(line[0]) ? [i] : []));
-      const spans = secretSpans(own.map((i) => hunk[i]!.slice(1)).join('\n'));
-      let from = 0;
+      const spans = secretSpans(opener + own.map((i) => hunk[i]!.slice(1)).join('\n'));
+      let from = opener.length;
       let first = 0;
       for (const i of own) {
         const size = hunk[i]!.slice(1).length;

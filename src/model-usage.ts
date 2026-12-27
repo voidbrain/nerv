@@ -44,7 +44,17 @@ const NEVER_SENT = new Set([
   'EHOSTDOWN',
   'ENETUNREACH',
   'UND_ERR_CONNECT_TIMEOUT',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_UNTRUSTED',
+  'CERT_REJECTED',
+  'CERT_REVOKED',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
 ]);
+/** The same for a TLS handshake or a certificate that failed. */
+const NO_TLS = /^(?:ERR_TLS_|ERR_SSL_|UNABLE_TO_(?:VERIFY|GET)_)/;
+const BEFORE_TLS = /before secure TLS connection was established/;
 /** The error with its causes and, for several addresses tried, each one's error. */
 function causes(error: unknown, depth = 0): Error[] {
   if (depth > 5 || !(error instanceof Error)) return [];
@@ -59,9 +69,17 @@ const codeOf = (e: Error): string => String((e as { code?: unknown }).code);
 export function isEstimatedCloudError(error: unknown, stopped: boolean, connection: boolean): boolean {
   const all = causes(error);
   const connecting = (e: Error) => codeOf(e) === 'ETIMEDOUT' && (e as { syscall?: unknown }).syscall === 'connect';
-  if (all.some((e) => NEVER_SENT.has(codeOf(e)) || connecting(e))) return false;
+  const noTls = (e: Error) => NO_TLS.test(codeOf(e)) || BEFORE_TLS.test(e.message);
+  if (all.some((e) => NEVER_SENT.has(codeOf(e)) || connecting(e) || noTls(e))) return false;
   if (stopped || connection) return true;
-  return all.some((e) => e.name === 'AbortError' || e.name === 'TimeoutError' || codeOf(e).startsWith('UND_ERR_'));
+  // An answer that is cut off, so its text cannot be read, may be billed too.
+  return all.some(
+    (e) =>
+      e instanceof SyntaxError ||
+      e.name === 'AbortError' ||
+      e.name === 'TimeoutError' ||
+      codeOf(e).startsWith('UND_ERR_'),
+  );
 }
 /** Builds a usage observation from an Anthropic message reply, falling back to an estimate when token counts are missing. */
 export function cloudMessageObservation(
