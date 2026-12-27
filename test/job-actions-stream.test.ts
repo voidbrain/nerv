@@ -84,6 +84,8 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
     assert.deepEqual(out, {
       testPassed: true,
       testSummary: 'Done: 2 tests pass',
+      // B-467-T06 (requirement changed: the whole last message is kept, for the PR's text).
+      report: 'Done: 2 tests pass',
       tokens: 125,
       costUsd: 0.42,
       usage: [{ inputTokens: 105, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: 0, reasoningTokens: null }],
@@ -549,6 +551,7 @@ describe('F-216-T07: a secret split over two text messages', posix, () => {
     fake.go();
     const out = await run(fake.bin, { messages: [], output: '' });
     assert.equal(out.testSummary, '[redacted] is it');
+    assert.equal(out.report, '[redacted] is it', 'B-467-T06: the report goes in a PR');
   });
 
   it('ordinary words stay, whatever the message before ends with', async () => {

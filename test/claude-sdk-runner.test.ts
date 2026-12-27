@@ -128,6 +128,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.deepEqual(out, {
       testPassed: true,
       testSummary: 'Committed the change.',
+      // B-467-T06 (requirement changed: the whole last message is kept, for the PR's text).
+      report: 'Committed the change.',
       tokens: 1160,
       costUsd: 0.12,
     });
@@ -669,6 +671,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       new AbortController().signal,
     );
     assert.equal(out.testSummary, '[redacted] is it');
+    assert.equal(out.report, '[redacted] is it', 'B-467-T06: the report goes in a PR');
   });
 
   it('the key never reaches the live output or the summary, even when the agent prints it', async () => {
