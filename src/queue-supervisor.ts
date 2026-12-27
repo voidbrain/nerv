@@ -741,6 +741,9 @@ export class QueueSupervisor {
           ? [this.words.pausedAbove, this.words.stoppedAbove]
           : [this.words.paused, this.words.stopped];
         st.wait = st.control === 'stopped' ? stopped : running ? this.words.pausing : paused;
+        // B-622: it completes the steps already finished, so it holds only work still to do; the pass that follows
+        // closes a batch with none left.
+        if (!running && (await this.settleOld(queue, b, graph, now, true)) === 'settled') this.again = true;
         continue;
       }
       if (st.drains) {
@@ -832,12 +835,15 @@ export class QueueSupervisor {
    * verify-and-close step only once closed) has nothing to start and would never end. Its steps are marked done and its
    * own approval ends, so it closes as any finished batch. Never while a job, an open PR or a claim is on one of its
    * steps, or while that cannot be read: `why` says what holds it. Null: the batch has work, or its jobs are not settled.
+   * B-622: a paused or stopped queue (`controlled`) also completes the finished steps of a batch with work left, which
+   * keeps its approval; only what is on those steps holds them.
    */
   private async settleOld(
     queue: number,
     b: QueueBatch,
     graph: () => Promise<readonly WorkGraphNode[] | null>,
     now: Date,
+    controlled = false,
   ): Promise<'settled' | { why: string; cause: QueueCause; approval?: string } | null> {
     const open = b.steps.filter((s) => s.state === 'open');
     const nodes = open.length ? await graph() : null;
@@ -848,8 +854,11 @@ export class QueueSupervisor {
       if (n?.state === 'done') return 'closed';
       return n && toVerify(n) && !s.brief?.startsWith('verify and close') ? 'implemented' : null;
     };
-    const finished = open.map((s) => ({ step: s.step, how: how(s) }));
-    if (finished.some((f) => !f.how)) return null;
+    const finished = open.map((s) => ({ step: s.step, how: how(s) })).filter((f) => f.how);
+    const all = finished.length === open.length;
+    if (!finished.length || (!all && !controlled)) return null;
+    /** The steps something may be on: the batch's, or only the finished ones when it goes on. */
+    const watched = all ? b.steps : b.steps.filter((s) => finished.some((f) => f.step === s.step));
     // A job of this batch that has not been told as ended, or whose own session goes on after a limit, is settled first.
     const jobs = this.store.grants.jobs(queue, b.batch);
     for (const s of open) {
@@ -861,7 +870,7 @@ export class QueueSupervisor {
       if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
       const cards = this.jobCards(now);
       const locks = this.locks();
-      for (const { step } of b.steps) {
+      for (const { step } of watched) {
         const card = cards.get(step);
         if (card?.opening) return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
         if (card) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
@@ -880,7 +889,7 @@ export class QueueSupervisor {
     };
     const before = local();
     if (before) return before;
-    const steps = b.steps.map(
+    const steps = watched.map(
       (s) => byId.get(s.step) ?? ({ id: s.step, prs: [], claim: null } as never as WorkGraphNode),
     );
     for (const n of steps) {
@@ -910,7 +919,7 @@ export class QueueSupervisor {
     const done = transaction(this.deps.db, () => {
       const agent = this.store.agent(queue, b.batch);
       if (
-        this.store.control(queue) ||
+        (!controlled && this.store.control(queue)) ||
         this.store.grants.running(queue) ||
         (agent && !agent.ended) ||
         !isDeepStrictEqual(this.store.current(queue), b)
@@ -920,6 +929,7 @@ export class QueueSupervisor {
       if (after) return after;
       for (const f of finished)
         this.store.progress(queue, f.step, { state: 'done', note: w.finishedOutside(f.how!) }, now);
+      if (!all) return { card: null };
       const g = this.store.grants.get(queue, b.batch);
       this.store.grants.end(queue, b.batch, w.done(b.batch));
       this.store.grants.refuse(queue, b.batch, w.done(b.batch), now);

@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "Changes and PR tabs in the job panel",
   "goal": "The job's changes and its PR beside its actions",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "Tabs Changes (diff, changed files, rendered changed docs, worktree file tree) and PR (state, checks, review comments, the Open PR action) from CodingJobView (src/coding-job-view.ts) and CodingJobSummary (src/coding-job-output.ts), moving the F-090-T12 job view parts rather than copying them; F-191-T08's PR buttons land in this PR tab when built",
@@ -31,7 +31,8 @@
     "The Italian test of the job panel failed once for the reviewer, after 69 s on a busy Mac, and passed twice after that; its error was not kept",
     "2026-12-23, third review: a command with an argument shows too, whatever its first word looks like. A file that repeats a key's first line took 13.5 s to read at 256 KB; each line is read once now, and the test of time has this shape for a file and for a diff",
     "2026-12-23, found by CI on Linux: Monaco dims the number of an empty last line there (contrast 1.56). job-changes.ts gives it the colour of the other line numbers until 🧱 Bricks' code view does; to record in Bricks with NERV's next Bricks change",
-    "2026-12-26, verified on main, kept implemented. Left: No test shows F-191-T08's PR buttons (nerv-pr-buttons) in the job panel's PR tab; everything else is met."
+    "2026-12-26, verified on main, kept implemented. Left: No test shows F-191-T08's PR buttons (nerv-pr-buttons) in the job panel's PR tab; everything else is met.",
+    "2026-12-27, verified on main by a reader who did not build it, closed: the one gap is filled: test/job-changes.browser.mjs now reads the PR's own buttons in the PR tab (Update from main, Rerun failed check and the failed check's name) and presses one, which makes the owner's card bound to the PR's head; English and Italian, axe, 1440 and 390 px. Seen failing with nerv-pr-buttons taken out of web/src/job-panel.ts. The rest was read as met on 2026-12-26."
   ],
   "dependsOn": [
     "F-216-T03",
@@ -66,6 +67,13 @@
       "pr": 2514,
       "train": 2558,
       "commit": "2aedfc3c0ecfa1d0656e365e7ab7091a0e58861a"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Landed in a merge train",
+      "pr": 2802,
+      "train": 2807,
+      "commit": "4631e064c6590d6e461262ca4d0136d9828b753f"
     }
   ],
   "validation": [
@@ -76,10 +84,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed: 2 h for the tabs as before, plus the per-file read with its limits and redaction, Monaco in the build and the diff view. Not a measurement. The view bar adds 0.5 h.",
-    "reviewed": "2026-12-22",
-    "agentHours": 5.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed: 2 h for the tabs as before, plus the per-file read with its limits and redaction, Monaco in the build and the diff view. Not a measurement. The view bar adds 0.5 h. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -90,6 +98,10 @@
     {
       "pr": 2514,
       "note": "recorded"
+    },
+    {
+      "pr": 2802,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [
