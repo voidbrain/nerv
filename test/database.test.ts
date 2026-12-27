@@ -17,7 +17,8 @@ import type { AddressInfo } from 'node:net';
 import { constants, DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CLOSED_COLUMNS, databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
+import { CLOSED_COLUMNS } from '../src/closed-columns.ts';
+import { databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
 import { STANDBY_DB_FILE } from '../src/coordinator-relocation.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import {
