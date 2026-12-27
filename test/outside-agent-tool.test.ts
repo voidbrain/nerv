@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
+import { allowHelper } from '../src/terminal-pty.ts';
 
 const WORK = "console.log('work done'); process.exitCode = Number(process.argv[1] ?? 0)";
 const start = (args: string[], env: Record<string, string>) => {
@@ -78,6 +79,25 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
       assert.equal(refusing.calls().length, 1, 'no end for a start that was refused');
     }));
 
+  it('tries the end after a start reaches its time limit', () =>
+    temp(async (dir) => {
+      const nerv = fake(
+        dir,
+        "if (process.argv[3] === 'start') { console.error('Still starting.'); setTimeout(() => {}, 20_000); }",
+      );
+      const r = await start([...NAMED, '--', process.execPath, '-e', WORK], {
+        NERV_COMMAND: nerv.bin,
+        // Long enough for the fake nerv to start on a busy Mac: it writes its call down first.
+        NERV_AGENT_CALL_MS: '3000',
+      }).ended;
+      assert.deepEqual([r.status, r.stdout], [0, 'work done\n']);
+      assert.deepEqual(nerv.calls(), [
+        `agent start ${NAMED.join(' ')}`,
+        'agent end --name Helper 1 --step beta:F-002-T01 --result finished',
+      ]);
+      assert.equal(r.stderr, 'NERV did not record this agent (start): Still starting.\n');
+    }));
+
   it('it says that the agent still runs while it does', () =>
     temp(async (dir) => {
       const nerv = fake(dir);
@@ -143,6 +163,8 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
   // node-pty ships no Linux program and NERV compiles none.
   it('Ctrl-C in a terminal reaches the agent once', { skip: process.platform !== 'darwin' }, () =>
     temp(async (dir) => {
+      // As the terminal host does first: a fresh install has node-pty's helper without the permission to run.
+      allowHelper('node_modules/node-pty');
       const { spawn: terminal } = await import('node-pty');
       const nerv = fake(dir);
       const log = join(dir, 'signals');

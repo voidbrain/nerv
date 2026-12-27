@@ -1139,6 +1139,7 @@
         "web/",
         "test/database-diagram.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
+        "test/file-upload.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

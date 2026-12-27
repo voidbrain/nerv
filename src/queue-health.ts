@@ -3,6 +3,7 @@
  * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
+import { saysLimit } from './headless-resume.ts';
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
 import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
@@ -50,14 +51,14 @@ const LOG_TAIL_LINES = 10;
 
 const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login' };
 
-const KINDS: readonly { cause: RunFailureCause; test: RegExp }[] = [
+const KINDS: readonly { cause: RunFailureCause; test: Pick<RegExp, 'test'> }[] = [
   { cause: 'runner-missing', test: /is not installed or not on PATH|ENOENT/i },
   {
     cause: 'signed-out',
     test: /not logged in|please run \/login|invalid api key|authentication_error|unauthori[sz]ed|\b401\b|codex login/i,
   },
   { cause: 'rate-limit', test: /rate.?limit|\b429\b|too many requests|overloaded/i },
-  { cause: 'quota', test: /usage limit|session limit|quota|credit balance/i },
+  { cause: 'quota', test: { test: (text) => saysLimit(text) || /quota|credit balance/i.test(text) } },
   { cause: 'timeout', test: /timed out after/i },
   {
     cause: 'bad-config',
@@ -70,8 +71,13 @@ function texts(
   runner: string,
   resetAt: string | null,
 ): { en: RunFailureText; it: RunFailureText } {
-  const at = resetAt ?? 'its reset';
-  const atIt = resetAt ?? 'il ripristino';
+  // F-272-T13: without a known reset the queue is Stuck, and nothing resumes by itself.
+  const wait = resetAt
+    ? `Nothing to do: the queue resumes at ${resetAt}.`
+    : 'NERV does not know when it resets: once it has, press Pause, then Resume, on the queue in the River.';
+  const waitIt = resetAt
+    ? `Niente da fare: la coda riparte a ${resetAt}.`
+    : 'NERV non sa quando si ripristina: dopo il ripristino premi Metti in pausa e poi Riprendi sulla coda nel River.';
   switch (cause) {
     case 'runner-missing':
       return {
@@ -110,21 +116,21 @@ function texts(
       };
     case 'quota':
       return {
-        en: { reason: `${runner} reached its usage limit.`, fix: `Nothing to do: the queue resumes at ${at}.` },
+        en: { reason: `${runner} reached its usage limit.`, fix: wait },
         it: {
           reason: `${runner} ha raggiunto il limite di utilizzo.`,
-          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+          fix: waitIt,
         },
       };
     case 'rate-limit':
       return {
         en: {
           reason: `${runner} is asked to slow down by its provider.`,
-          fix: `Nothing to do: the queue resumes at ${at}.`,
+          fix: wait,
         },
         it: {
           reason: `Il fornitore chiede a ${runner} di rallentare.`,
-          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+          fix: waitIt,
         },
       };
     case 'timeout':

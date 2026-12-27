@@ -2,6 +2,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   inject,
   Injector,
   input,
@@ -11,6 +12,7 @@ import {
 } from '@angular/core';
 import {
   BxButton,
+  BxFileButton,
   BxFileTree,
   BxMenu,
   type FileTreeDrag,
@@ -22,6 +24,7 @@ import {
 import { formatDate } from '../../src/dates.ts';
 import { DATABASE_NAME } from '../../src/database-view.ts';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
+import { droppedUploadFiles, isExternalFileDrag, runFileUploads, type UploadTarget } from './files-upload.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 
@@ -30,6 +33,9 @@ export interface FileAt {
   place: string;
   path: string;
 }
+
+/** F-174-T67: a folder row in the Files tree that can be targeted for upload or a terminal. */
+type FolderTarget = UploadTarget & { readOnly: boolean };
 
 /** The headings over the repositories and the other computers; their names are in the page's language. */
 const PROJECTS = 'projects';
@@ -52,9 +58,15 @@ const MAX_ROW = 72;
  */
 @Component({
   selector: 'nerv-files-window',
-  imports: [BxButton, BxFileTree, BxMenu],
+  imports: [BxButton, BxFileButton, BxFileTree, BxMenu],
   template: `
-    <div class="tree" (focusin)="stand($event)">
+    <div
+      class="tree"
+      (focusin)="stand($event)"
+      (dragover)="dragOver($event)"
+      (dragleave)="dragLeave($event)"
+      (drop)="dropFiles($event)"
+    >
       <bx-file-tree
         data-testid="fw-tree"
         [label]="t().fwTitle"
@@ -69,10 +81,25 @@ const MAX_ROW = 72;
         (menuRequest)="showMenu($event)"
       />
     </div>
+    @if (dragHint(); as hint) {
+      <p class="note drop-hint" [class.readonly]="dragTarget()?.readOnly" role="status" data-testid="fw-drop-hint">
+        {{ hint }}
+      </p>
+    }
+    @if (replace(); as ask) {
+      <p class="note" role="alert" data-testid="fw-replace">{{ ask.question }}</p>
+      <div class="bar">
+        <bx-button size="sm" variant="primary" data-testid="fw-replace-yes" (pressed)="ask.decide(true)">{{ t().fuReplaceYes }}</bx-button>
+        <bx-button size="sm" variant="secondary" data-testid="fw-replace-no" (pressed)="ask.decide(false)">{{ t().fuReplaceNo }}</bx-button>
+      </div>
+    }
     <p class="note" role="status" data-testid="fw-note">{{ note() }}</p>
     <div class="foot">
       <bx-button size="sm" data-testid="fw-here" [disabled]="shut() || !here()" (click)="openHere()"
         >{{ t().fwHere }}{{ here() ? ' · ' + here()!.name : '' }}</bx-button
+      >
+      <bx-file-button size="sm" data-testid="fw-upload" [multiple]="true" [disabled]="!canUploadHere()" (filesChosen)="chooseFiles($event)"
+        >{{ t().fuUpload }}{{ canUploadHere() ? ' · ' + here()!.name : '' }}</bx-file-button
       >
     </div>
     <bx-menu
@@ -107,13 +134,40 @@ const MAX_ROW = 72;
     .tree ::ng-deep [data-path$='/'] bx-icon {
       visibility: hidden;
     }
+    .tree ::ng-deep [data-drop-target='upload'] {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+    .tree ::ng-deep [data-drop-target='readonly'] {
+      outline: 2px dashed var(--warn);
+      outline-offset: -2px;
+    }
     .note {
       margin: 0;
       padding: 4px 8px;
       font-size: 12px;
       color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .drop-hint {
+      border-inline-start: 3px solid var(--accent);
+      color: var(--text);
+    }
+    .drop-hint.readonly {
+      border-inline-start-color: var(--warn);
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
     }
     .foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       padding: 4px 8px 8px;
     }
     .note:empty {
@@ -144,8 +198,19 @@ export class FilesWindow {
   /** F-174-T31: the folder opened last in this window, open again when it comes back. */
   readonly folder = input<FileAt | null>(null);
   readonly folderChange = output<FileAt | null>();
-  /** The folder the owner was on last: the button and the menu are for it. */
-  protected readonly here = signal<(FileAt & { name: string }) | null>(null);
+  /** The folder the owner was on last: the buttons and the menu are for it. */
+  protected readonly here = signal<FolderTarget | null>(null);
+  protected readonly uploading = signal(false);
+  protected readonly canUploadHere = computed(() => !!this.here() && !this.here()!.readOnly && !this.uploading());
+  protected readonly dragTarget = signal<FolderTarget | null>(null);
+  protected readonly dragHint = computed(() => {
+    const target = this.dragTarget();
+    if (!target) return '';
+    return (target.readOnly ? this.t().fuReadOnlyDrag : this.t().fuInto).replace('{name}', () => target.name);
+  });
+  protected readonly replace = signal<{ question: string; decide: (yes: boolean) => void } | null>(null);
+  private markedRow: HTMLElement | null = null;
+  private gone = false;
   protected readonly menu = signal(false);
   protected readonly menuOf = signal('');
   /** The file the menu is for, as `TREE_FILE` says it; none for a folder. */
@@ -212,6 +277,11 @@ export class FilesWindow {
   private picking = '';
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.replace()?.decide(false);
+      this.clearDrag();
+    });
     void this.start();
   }
 
@@ -240,8 +310,11 @@ export class FilesWindow {
     this.expanded.set(next);
     const opened = next.find((p) => !before.includes(p));
     const closed = before.find((p) => !next.includes(p));
-    if (opened) this.folderChange.emit(this.at(opened) ?? null);
-    else if (closed) {
+    if (opened) {
+      const folder = this.folderAt(opened);
+      if (folder) this.here.set(folder);
+      this.folderChange.emit(this.at(opened) ?? null);
+    } else if (closed) {
       const now = this.folder();
       const place = this.places().find((p) => p.id === now?.place);
       const path = place && now ? [top(place), now.path].filter(Boolean).join('/') : '';
@@ -317,14 +390,18 @@ export class FilesWindow {
     this.listed.update((all) => ({ ...all, [path]: read }));
   }
 
-  /**
-   * The folder at a path of the tree that a terminal can open in; a file, a line that is no entry, a heading and what is
-   * on another computer are none.
-   */
-  private folderAt(path: string): (FileAt & { name: string }) | null {
+  /** Any folder row in the tree, with whether uploads into it are refused. */
+  private dropFolderAt(path: string): FolderTarget | null {
     const at = this.at(path);
     const entry = this.entryAt(path);
-    return at && !hostOf(at.place) && entry?.kind === 'folder' ? { ...at, name: entry.name } : null;
+    if (!at || entry?.kind !== 'folder') return null;
+    const place = this.places().find((p) => p.id === at.place);
+    return { ...at, pathInTree: path, name: entry.name, readOnly: !!hostOf(at.place) || !!place?.readOnly };
+  }
+  /** The folder at a path of the tree that a terminal can open in (not files, headings or SSH hosts). */
+  private folderAt(path: string): FolderTarget | null {
+    const folder = this.dropFolderAt(path);
+    return folder && !hostOf(folder.place) ? folder : null;
   }
   /** The place of a file of the tree that is named as a SQLite file and is on this Mac. */
   private databaseAt(path: string): FileAt | null {
@@ -361,6 +438,85 @@ export class FilesWindow {
   protected openHere(): void {
     const here = this.here();
     if (here) this.terminal.emit({ place: here.place, path: here.path });
+  }
+  private markRow(row: HTMLElement | null, kind: 'upload' | 'readonly' | null): void {
+    if (this.markedRow && this.markedRow !== row) this.markedRow.removeAttribute('data-drop-target');
+    this.markedRow = kind ? row : null;
+    if (row && kind) row.setAttribute('data-drop-target', kind);
+    else row?.removeAttribute('data-drop-target');
+  }
+  private clearDrag(): void {
+    this.dragTarget.set(null);
+    this.markRow(null, null);
+  }
+  private rowFrom(event: DragEvent): { row: HTMLElement | null; target: FolderTarget | null } {
+    const row = (event.target as Element | null)?.closest<HTMLElement>('[data-path]') ?? null;
+    return { row, target: row?.dataset.path === undefined ? null : this.dropFolderAt(row.dataset.path) };
+  }
+  protected dragOver(event: DragEvent): void {
+    if (!isExternalFileDrag(event.dataTransfer, TREE_FILE)) return;
+    event.preventDefault();
+    const { row, target } = this.rowFrom(event);
+    if (!target) {
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+      this.clearDrag();
+      return;
+    }
+    if (event.dataTransfer) event.dataTransfer.dropEffect = target.readOnly ? 'none' : 'copy';
+    this.dragTarget.set(target);
+    this.markRow(row, target.readOnly ? 'readonly' : 'upload');
+  }
+  protected dragLeave(event: DragEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (!to || !(event.currentTarget as HTMLElement).contains(to)) this.clearDrag();
+  }
+  protected dropFiles(event: DragEvent): void {
+    if (!isExternalFileDrag(event.dataTransfer, TREE_FILE)) return;
+    event.preventDefault();
+    const target = this.rowFrom(event).target ?? this.dragTarget();
+    this.clearDrag();
+    if (!target) return;
+    if (target.readOnly) {
+      this.note.set(this.t().fuReadOnlyDrag.replace('{name}', () => target.name));
+      return;
+    }
+    const { files, folders } = droppedUploadFiles(event.dataTransfer);
+    void this.uploadFiles(target, files, folders);
+  }
+  protected chooseFiles(files: File[]): void {
+    const target = this.here();
+    if (!target || target.readOnly || !files.length) return;
+    void this.uploadFiles(target, files, false);
+  }
+  private async uploadFiles(target: UploadTarget, files: File[], hadFolders: boolean): Promise<void> {
+    if (this.uploading()) {
+      this.note.set(this.t().fuBusy);
+      return;
+    }
+    if (!files.length) {
+      if (hadFolders) this.note.set(this.t().fuFolderRefused);
+      return;
+    }
+    this.uploading.set(true);
+    try {
+      await runFileUploads(this.session, target, files, hadFolders, {
+        t: () => this.t(),
+        gone: () => this.gone,
+        note: (text) => this.note.set(text),
+        askReplace: async (question) => {
+          const yes = await new Promise<boolean>((decide) => this.replace.set({ question, decide }));
+          this.replace.set(null);
+          return yes;
+        },
+        refresh: async () => {
+          if (!this.expanded().includes(target.pathInTree)) this.expanded.update((all) => [...all, target.pathInTree]);
+          await this.read(target.pathInTree);
+        },
+      });
+    } finally {
+      this.uploading.set(false);
+      this.replace.set(null);
+    }
   }
   /** Once the menu is closed a press on the same row must count again. */
   protected menuTurns(open: boolean): void {

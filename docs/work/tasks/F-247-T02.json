@@ -4,17 +4,19 @@
   "parent": "F-247",
   "title": "Screenshot check brief: build the app, capture each step's view at 1440 and 1600 px, compare to acceptance and mock",
   "goal": "Screenshot check brief: build the app, capture each step's view at 1440 and 1600 px, compare to acceptance and mock",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "One brief for a queue job: build the app from main, open the step's view with invented or copied data, capture at 1440 and 1600 px (and the step's own width when it names one), compare with its acceptance and the approved mock where one exists; close the step with the screenshot as evidence, or reopen it with what differs",
     "Device, owner, live-service and hardware checks are refused by the brief and stay with their owners",
-    "2026-12-27, found by F-247-T01: a NERV coding job has no browser in its sandbox, so the brief says where the pictures come from (a CI run's artifacts, or a session outside a job)"
+    "2026-12-27, found by F-247-T01: a NERV coding job has no browser in its sandbox, so the brief says where the pictures come from (a CI run's artifacts, or a session outside a job)",
+    "2026-12-27, written: docs/agents/look-checks.md, used for F-247-T03"
   ],
   "dependsOn": [
     "F-247-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/agents/look-checks.md",
+    "docs/README.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,8 +32,8 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [],
