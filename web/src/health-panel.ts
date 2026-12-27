@@ -297,6 +297,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
     }
     .details {
       display: block;
+      --bx-disclosure-fg: var(--text);
       margin-top: 8px;
     }
     .detail h3 {
