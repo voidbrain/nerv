@@ -569,9 +569,16 @@ export class Lander {
       );
       return;
     }
+    let gitEnv: NodeJS.ProcessEnv;
+    try {
+      gitEnv = landerGitEnv(cwd, env, this.deps.dataDir);
+    } catch (e) {
+      this.fail(repo, ids, e instanceof Error ? e.message : String(e));
+      return;
+    }
     const child = spawn(process.execPath, args, {
       cwd,
-      env: landerGitEnv(cwd, env, this.deps.dataDir),
+      env: gitEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.children.set(repo, child);

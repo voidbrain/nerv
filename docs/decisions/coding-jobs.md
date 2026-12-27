@@ -134,12 +134,22 @@ before a start, the new worktree's files, taking the job's commits, the summary 
 the list of its changed files. The owner's own Git file and what the repository's config held before the jobs work as ever, filters
 and credential helpers too. What no longer happens: a `post-checkout` or `reference-transaction` hook of the owner runs at these
 calls, git's automatic `gc` follows a start's fetch, and a job's new branch has an upstream. The list of changed files runs no filter, so a file kept by one can count as changed when it was only touched.
-The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends: after a restart the
-next job of the repository goes by it, puts it back and says so in its output, and the config it replaced is kept beside
-it, since the owner may have changed it in between.
+The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends.
+
+**After a stop that interrupted a job (`undecidedConfig`).** When the config is still the one of before the job (other
+branches' keys aside), all goes on. When it is another one, NERV cannot tell whether the job or the owner changed it. It
+undoes nothing and goes by neither for a write: it starts no job, pushes and lands nothing in that repository, its Git
+window says why, and each refusal names both files. The owner deletes the copy to keep the config of now, or copies the
+one of before over it. NERV's reads (what a job changed, a fetch for a check) go by the copy meanwhile. Chosen over going
+on with the config of now, which could run a program that a job left there, and over putting the old one back, which
+undid the owner's change without a word. NERV knows a stop by the process that kept the copy being gone; when another
+program has taken its number, a push still goes by the copy, and the next job asks.
+
+Out of a leftover Git folder of NERV's own only what git makes there comes back to the repository (`logs`, `lfs`,
+`rr-cache`). During NERV's own call a filter's new store comes back too, but never hooks, `info`, submodules or worktrees.
 
 **NERV's other git in the repository (`goodGitFolder`).** What NERV does in the checkout itself goes by the same copy, from
-the start of the first job to the end of the last one and after a stop until the next job: the push of an approved
+the start of the first job to the end of the last one, and for reads after a stop too: the push of an approved
 commit, its `gh pr create` and `gh` reads, the commit that names the PR, taking a branch back, `git worktree add`, the
 solution order's PRs, the packages another repository uses, the Git window and the compare window. The choice is made
 where the environment is (`repositoryGitEnv`, `besideJobsGitEnv`), so how git is then started does not matter. The folder

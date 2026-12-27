@@ -15,6 +15,7 @@ import {
   replaceAdminFile,
   runScratch,
   type SharedConfigJob,
+  undecidedConfig,
 } from './shared-git-config.ts';
 import { promisify } from 'node:util';
 import {
@@ -489,6 +490,8 @@ export function besideJobsGitEnv(dir: string, base: NodeJS.ProcessEnv = gitComma
 export function landerGitEnv(checkout: string, base: NodeJS.ProcessEnv, dataDir?: string): NodeJS.ProcessEnv {
   const gitDir = join(resolve(checkout), '.git');
   if (!lstatSync(gitDir, { throwIfNoEntry: false })?.isDirectory()) return base;
+  const undecided = undecidedConfig(gitDir);
+  if (undecided) throw new Error(undecided);
   const good = goodGitFolder(gitDir, { dataDir });
   if (!good) return base;
   return withGitConfig({ ...base, GIT_COMMON_DIR: good }, { 'core.fsmonitor': 'false', ...NO_UPKEEP });
@@ -502,23 +505,25 @@ export function landerGitEnv(checkout: string, base: NodeJS.ProcessEnv, dataDir?
  */
 export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = repositoryGitEnv(repoPath, base);
-  noCommondir(repoPath);
+  mayWriteRefs(repoPath);
   return env;
 }
 
 /** B-436-T05: `refWriteGitEnv` without waiting for git's config reads on the event loop. */
 export async function refWriteGitEnvAsync(repoPath: string, base?: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
   const env = await repositoryGitEnvAsync(repoPath, base);
-  noCommondir(repoPath);
+  mayWriteRefs(repoPath);
   return env;
 }
 
-function noCommondir(repoPath: string): void {
+function mayWriteRefs(repoPath: string): void {
   const gitDir = repositoryOwnGitDir(repoPath);
   if (lstatSync(join(gitDir, 'commondir'), { throwIfNoEntry: false }))
     throw new Error(
       `${gitDir} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
     );
+  const undecided = undecidedConfig(gitDir);
+  if (undecided) throw new Error(undecided);
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
@@ -1174,7 +1179,7 @@ async function takeJobCommits(worktreePath: string, gitEnv: NodeJS.ProcessEnv): 
   }
   if (!folder.isDirectory()) throw new Error(`${runDir} is not a folder: NERV takes nothing from it.`);
   const own = join(runDir, 'objects');
-  noCommondir(repoPath);
+  mayWriteRefs(repoPath);
   const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = gitEnv;
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
@@ -2270,10 +2275,6 @@ export async function runCodingJobInWorktree(
   let start: string | undefined;
   let agentsMd: string | null;
   try {
-    if (shared.putBack) {
-      console.error(shared.putBack);
-      options.onOutput?.(`${shared.putBack}\n`);
-    }
     if (!existsSync(worktreePath)) {
       // B-436-T02: the fetch and the checkout run off the nervous event loop.
       // F-239-T02: two fetches would fail on each other's ref locks. A fetch that hangs holds the next start of its

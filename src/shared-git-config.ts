@@ -74,12 +74,14 @@ export const sharedConfigHomes = (): string[] => [...homes];
 function keptFiles(common: string, dataDir: string | undefined) {
   const dir = join(dataDir ?? join(common, 'nerv-runs'), 'shared-git-config');
   const id = createHash('sha256').update(common).digest('hex').slice(0, 16);
-  return { dir, saved: `${id}.json`, replaced: `${id}.replaced`, folder: join(dir, `${id}.git`) };
+  return { dir, saved: `${id}.json`, before: `${id}.before`, folder: join(dir, `${id}.git`) };
 }
 
 interface Kept {
   saved: Buffer;
   branches: string[];
+  /** The process whose jobs these are. */
+  pid: number;
   dataDir: string | undefined;
 }
 function readKept(common: string, dataDir?: string): Kept | undefined {
@@ -93,17 +95,19 @@ function readKept(common: string, dataDir?: string): Kept | undefined {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
       throw e;
     }
-    const kept = JSON.parse(text) as { config: string; branches: string[] };
-    return { saved: Buffer.from(kept.config, 'base64'), branches: kept.branches, dataDir: home };
+    const kept = JSON.parse(text) as { config: string; branches: string[]; pid: number };
+    return { saved: Buffer.from(kept.config, 'base64'), branches: kept.branches, pid: kept.pid, dataDir: home };
   }
   return undefined;
 }
 
 function keep(common: string, dataDir: string | undefined, watch: Watch): void {
-  const { dir, saved } = keptFiles(common, dataDir);
+  const { dir, saved, before } = keptFiles(common, dataDir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const branches = [...watch.jobs].map((j) => j.branch);
-  replaceAdminFile(dir, saved, JSON.stringify({ config: watch.saved.toString('base64'), branches }), 0o600);
+  replaceAdminFile(dir, before, watch.saved, 0o600);
+  const kept = { config: watch.saved.toString('base64'), branches, pid: process.pid };
+  replaceAdminFile(dir, saved, JSON.stringify(kept), 0o600);
 }
 
 /** The shared config that NERV's git for a job goes by: as it was before the jobs that run, or that a stop interrupted. */
@@ -143,10 +147,19 @@ export function linkGitFolder(common: string, own: string, but?: RegExp): void {
   }
 }
 
-/** A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. */
-export function giveFolders(own: string, common: string): void {
+/** What git or git-lfs makes in a Git folder when there is none yet. */
+const MADE = /^(?:logs|lfs|rr-cache)$/;
+/** What holds programs, settings or another repository: a job could have left it there. */
+const NEVER = /^(?:hooks|info|modules|worktrees|branches|remotes)$/;
+
+/**
+ * A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. Out of a
+ * leftover, which lay open for longer, comes only what git itself makes.
+ */
+export function giveFolders(own: string, common: string, leftover = false): void {
+  const taken = (name: string) => (leftover ? MADE.test(name) : !ITS_OWN.test(name) && !NEVER.test(name));
   for (const entry of readdirSync(own, { withFileTypes: true }))
-    if (entry.isDirectory() && !ITS_OWN.test(entry.name) && !existsSync(join(common, entry.name))) {
+    if (entry.isDirectory() && taken(entry.name) && !existsSync(join(common, entry.name))) {
       const [from, to] = [join(own, entry.name), join(common, entry.name)];
       try {
         renameSync(from, to);
@@ -174,7 +187,7 @@ function clearLeftovers(common: string): void {
       const [, what, pid] = /^(git|config)-(\d+)-/.exec(name) ?? [];
       if (!what || alive(Number(pid))) continue;
       const left = join(common, 'nerv-runs', name);
-      if (what === 'git' && lstatSync(left).isDirectory()) giveFolders(left, common);
+      if (what === 'git' && lstatSync(left).isDirectory()) giveFolders(left, common, true);
       rmSync(left, { recursive: true, force: true });
     }
   } catch (e) {
@@ -267,6 +280,49 @@ function isBranchKey(e: ConfigEntry, running: readonly string[]): boolean {
   return !((variable === 'remote' || variable === 'merge') && running.includes(rest.slice(0, dot)));
 }
 
+const others = (list: ConfigEntry[], running: readonly string[]) =>
+  JSON.stringify(list.filter((e) => !isBranchKey(e, running)));
+
+/** The words for the owner when the config is not the one of `kept`, that of before jobs which a stop interrupted. */
+function changedSince(common: string, kept: Kept): string | undefined {
+  const file = join(common, 'config');
+  const isFile = lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  if (isFile && readFileSync(file).equals(kept.saved)) return undefined;
+  const { dir, saved, before } = keptFiles(common, kept.dataDir);
+  try {
+    const [was, is] = [join(dir, before), file].map((path) =>
+      others(
+        entriesOf(
+          execFileSync('git', ['config', '--file', path, '--no-includes', '--list', '--null'], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }),
+        ),
+        kept.branches,
+      ),
+    );
+    if (isFile && was === is) return undefined;
+  } catch {
+    // A config git cannot read is a change.
+  }
+  return (
+    `The shared Git config of ${dirname(common)} is not the one of before a coding job that a stop interrupted. NERV cannot tell who changed it, so it starts no job, pushes and lands nothing there. ` +
+    `Compare "${join(dir, before)}" (before) with "${file}" (now). To keep the one of now, delete "${join(dir, saved)}"; to go back, copy the first over the second.`
+  );
+}
+
+/**
+ * Why NERV writes nothing from the repository now: a stop interrupted its jobs and the config is another one since. It
+ * may be the owner's change or a job's, so NERV neither undoes it nor goes by it, and the owner decides. Undefined when
+ * a job runs, whose end settles it. NERV's reads go by the copy meanwhile.
+ */
+export function undecidedConfig(gitDir: string): string | undefined {
+  const common = realpathSync.native(gitDir);
+  if (watches.has(common)) return undefined;
+  const kept = readKept(common);
+  return kept && !alive(kept.pid) ? changedSince(common, kept) : undefined;
+}
+
 /**
  * Puts `saved` back when anything but branch keys changed, with the branch keys other processes added meanwhile. Returns
  * the config as compared or written, never read a second time, and what it replaced.
@@ -290,8 +346,7 @@ async function putBack(
     };
     const savedEntries = await entries(saved);
     const current = now && (await entries(now));
-    const others = (list: ConfigEntry[]) => JSON.stringify(list.filter((e) => !isBranchKey(e, running)));
-    if (current && savedEntries && others(current) === others(savedEntries)) return { config: now };
+    if (current && savedEntries && others(current, running) === others(savedEntries, running)) return { config: now };
     const had = new Set(savedEntries?.filter((e) => isBranchKey(e, running)).map((e) => JSON.stringify(e)));
     const added = (current ?? []).filter((e) => isBranchKey(e, running) && !had.has(JSON.stringify(e)));
     writeFileSync(own, saved);
@@ -310,8 +365,6 @@ const CHANGED_BESIDE =
 
 /** One job's part in the shared config, from before its fetch to its end. */
 export interface SharedConfigJob {
-  /** What a run that a stop interrupted had changed, put back when this job joined: the words for the owner. */
-  putBack?: string;
   /** Runs `fn` right after the config is put back, while no other job of NERV's touches it. */
   inTurn<T>(fn: () => Promise<T>): Promise<T>;
   /** The agent starts now: what changed before is not this job's. */
@@ -322,7 +375,10 @@ export interface SharedConfigJob {
   leave(): Promise<void>;
 }
 
-/** A job of `branch` joins those that run in the repository; it has the config put back first, so it saves no change. */
+/**
+ * A job of `branch` joins those that run in the repository; it has the config put back first, so it saves no change. After
+ * a stop it joins only when the config is the one of before it (`undecidedConfig`).
+ */
 export function joinSharedConfig(common: string, branch: string, dataDir?: string): Promise<SharedConfigJob> {
   const me = { branch, changed: false };
   /** Beside other jobs a change is not one job's for sure, so each job that runs meanwhile fails. */
@@ -338,21 +394,12 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
   return inTurn('config', common, async () => {
     clearLeftovers(common);
     let watch = watches.get(common);
-    let words: string | undefined;
     if (watch) watch.saved = await settle(watch);
     else {
       const kept = readKept(common, dataDir);
-      const { config, replaced } = kept
-        ? await putBack(common, kept.saved, kept.branches)
-        : { config: readFileSync(join(common, 'config')) };
-      if (replaced !== undefined) {
-        words = `The shared Git config of ${dirname(common)} was changed since a job there was interrupted; NERV put back the one of before that job.`;
-        if (replaced) {
-          const files = keptFiles(common, dataDir);
-          replaceAdminFile(files.dir, files.replaced, replaced, 0o600);
-          words += ` The one it replaced is kept in ${join(files.dir, files.replaced)}.`;
-        }
-      }
+      const undecided = kept && changedSince(common, kept);
+      if (undecided) throw new Error(undecided);
+      const config = readFileSync(join(common, 'config'));
       watch = { saved: config, dataDir, jobs: new Set() };
     }
     watch.jobs.add(me);
@@ -365,7 +412,6 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
     watches.set(common, watch);
     const mine = watch;
     return {
-      ...(words ? { putBack: words } : {}),
       inTurn: (fn) =>
         inTurn('config', common, async () => {
           await settle(mine);
@@ -394,8 +440,8 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
             if (mine.jobs.size) keep(common, dataDir, mine);
             else {
               watches.delete(common);
-              const { dir, saved } = keptFiles(common, dataDir);
-              rmSync(join(dir, saved), { force: true });
+              const { dir, saved, before } = keptFiles(common, dataDir);
+              for (const name of [saved, before]) rmSync(join(dir, name), { force: true });
             }
           }
         }),
