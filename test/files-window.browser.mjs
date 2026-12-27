@@ -248,7 +248,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Input.dispatchMouseEvent', { type, ...box, button: 'right', clickCount: 1 });
         await until(`${item}?.textContent.trim() === ${JSON.stringify(words.here)}`, 10000);
         await picture('menu');
-        assert.deepEqual(await evaluate(axeRun('nerv-files-window')), { violations: [], undecided: [] });
+        const covered = { 'bx-file-tree': 'under the layer of the open menu; its text was measured above' };
+        assert.deepEqual(await evaluate(axeRun('nerv-files-window', covered)), { violations: [], undecided: [] });
         await evaluate(`${item}.click()`);
         await count(4);
         assert.equal(opened.at(-1), join(home, 'Desktop'));
