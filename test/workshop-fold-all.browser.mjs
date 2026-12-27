@@ -158,7 +158,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         await press('wg-view-backlog');
         const RECORD = '[data-testid="bl-record"] details[open]';
-        await until(`${count('[data-testid="bl-record"]')} === 12 && ${count(RECORD)} === 0`, 5000);
+        // Twelve open records, and the done one inside its closed section.
+        await until(`${count('[data-testid="bl-record"]')} === 13 && ${count(RECORD)} === 0`, 5000);
         await press('wg-expand-all');
         await until(`${count(RECORD)} >= 12`, 5000);
         await press('wg-collapse-all');
