@@ -11,7 +11,8 @@ import {
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { withContext, wordsIfLong } from './comms-view.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
-import type { SortieEvent } from './events.ts';
+import { cutText } from './chat-secrets.ts';
+import { hides, type SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { CHAT_PAGE_FEATURE, type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
@@ -181,7 +182,7 @@ export class RuntimeChat {
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
       conversation: key,
-      title: message.slice(0, 500),
+      title: cutText(message, 500),
       ...(options?.signal ? { signal: options.signal } : {}),
       ...(options?.onQueued ? { onQueued: options.onQueued } : {}),
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
@@ -261,7 +262,7 @@ export class RuntimeChat {
   }
 
   private open(message: string): Promise<string> {
-    const call = this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' });
+    const call = this.host.nervous.call('sorties.open', { title: cutText(message, 500), source: 'misato' });
     return this.first(message, call as Promise<string>, 'opens');
   }
 
@@ -511,6 +512,7 @@ export class RuntimeChat {
         skillRequest: history.original,
         said: history.said,
         asked: question.text,
+        ...(history.secretGone ? { secretGone: true } : {}),
         ...(await this.alone()),
       });
     }
@@ -532,14 +534,20 @@ export class RuntimeChat {
     // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
     let context: Turn[] = [];
     let contextError: string | undefined;
+    let secretGone = false;
     if (conversation) {
       try {
         const turns = (await this.host.nervous.call('misato.context', { conversation })) as (Turn & {
           about?: string;
+          secretGone?: true;
         })[];
-        context = turns.map(({ about, ...t }) => ({ ...t, request: withContext(t.request, about ?? '') }));
+        secretGone = turns.some((t) => t.secretGone);
+        context = turns.map(({ about, secretGone: _, ...t }) => ({
+          ...t,
+          request: withContext(t.request, about ?? ''),
+        }));
       } catch (err) {
-        contextError = (err instanceof Error ? err.message : String(err)).slice(0, 500) || 'misato.context failed';
+        contextError = cutText(err instanceof Error ? err.message : String(err), 500) || 'misato.context failed';
         console.error(`misato.context failed for conversation ${conversation}: ${contextError}`);
       }
     }
@@ -653,6 +661,7 @@ export class RuntimeChat {
       consult: true,
       conversation: key,
       ...(about ? { about } : {}),
+      ...(secretGone ? { secretGone } : {}),
       ...alone,
     });
   }
@@ -668,12 +677,15 @@ export class RuntimeChat {
     return { alone: name ? `${main} (${name})` : main };
   }
 
-  /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
+  /**
+   * Restore through bounded event pages, keeping the original request and the latest clarification context: with its
+   * secrets, which only the nervous process's memory has, or `secretGone` when they are lost (B-598-T02).
+   */
   async clarificationHistory(sortieId: string) {
     const events: SortieEvent[] = [];
     let after = 0;
     for (;;) {
-      const page = (await this.host.nervous.call('events.page', { sortieId, after, limit: 50 })) as SortieEvent[];
+      const page = (await this.host.nervous.call('misato.said', { sortieId, after })) as SortieEvent[];
       if (!page.length) break;
       events.push(...page);
       after = page.at(-1)!.sequence;
@@ -695,6 +707,7 @@ export class RuntimeChat {
     const answer = events.filter((e) => e.kind === 'misato.answered').at(-1);
     return {
       answer: answer?.kind === 'misato.answered' ? answer.payload.text : undefined,
+      secretGone: events.some((e) => e.kind.startsWith('misato.') && e.kind !== 'misato.reply' && hides(e.payload)),
       steps: events.flatMap((e) => (e.kind === 'misato.step' ? [e.payload.step] : [])),
       context: earlier.map((t) => ({
         request: (t.request === original ? withContext(original, about) : t.request).slice(0, 1000),

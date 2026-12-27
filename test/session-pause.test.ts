@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { readScrolls } from '../src/config.ts';
-import { pauseSession, WAKE_AFTER_RESET_MS, type HandoffNote } from '../src/session-pause.ts';
+import { noteProblems, pauseSession, WAKE_AFTER_RESET_MS, type HandoffNote } from '../src/session-pause.ts';
 import type { SessionLimit } from '../src/window-hold.ts';
 import { Store } from '../src/store.ts';
 
@@ -91,6 +91,17 @@ describe('F-272-T03 pause at the five-hour limit', () => {
     } finally {
       store.close();
     }
+  });
+
+  it('refuses a note that holds a secret as people write one', () => {
+    for (const said of ['The router password is Zebra-7731', 'la password è zebra', 'PIN 482913'])
+      assert.match(noteProblems(note({ limits: [said] })).join(' '), /looks like a secret/, said);
+    for (const said of [
+      'The password page is broken',
+      'token: how many are left?',
+      'lease 4f1c2d3e-0000-4000-8000-0123456789ab',
+    ])
+      assert.deepEqual(noteProblems(note({ limits: [said] })), [], said);
   });
 
   it('refuses without a reading to take the reset from', () => {
