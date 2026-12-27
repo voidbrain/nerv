@@ -2,10 +2,14 @@
 // with a bare one as their origin.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -314,4 +318,62 @@ test('a branch that only stands for another one is not offered and not switched 
   run(p.primary, 'branch', '-m', 'main', 'real');
   run(p.primary, 'symbolic-ref', 'refs/heads/main', 'refs/heads/real');
   assert.deepEqual((await gitStatus(p.folder())).branches, ['free']);
+});
+
+test("a project's own folder of hooks is one in its checkout, never in a worktree", posix, async (t) => {
+  const p = project(t);
+  const inside = join(p.primary, 'nested-tree');
+  run(p.primary, 'worktree', 'add', '-q', '--detach', inside, 'main');
+  symlinkSync(p.lane, join(p.primary, 'to-lane'));
+  for (const path of [p.lane, join(p.lane, 'hooks'), '../relay.worktrees/lane', inside, 'to-lane/hooks', p.root, '~']) {
+    run(p.primary, 'config', 'core.hooksPath', path);
+    await assert.rejects(
+      gitStatus(p.folder()),
+      (e: unknown) => refused('settings')(e) && (e as GitRefused).detail === 'core.hookspath',
+      path,
+    );
+  }
+  for (const path of ['.husky/_', join(p.primary, 'hooks'), '.git/hooks']) {
+    run(p.primary, 'config', 'core.hooksPath', path);
+    await gitStatus(p.folder());
+  }
+});
+
+test("a project does not take git's care of names off", async (t) => {
+  const p = project(t);
+  for (const key of ['core.protectHFS', 'core.protectNTFS']) {
+    p.own(key, 'false');
+    await assert.rejects(gitStatus(p.folder()), refused('settings'), key);
+    run(p.primary, 'config', '--unset-all', key);
+  }
+});
+
+test('a branch of the origin that is no plain file holds nothing up', posix, async (t) => {
+  const p = project(t);
+  const pipe = join(p.primary, '.git/refs/remotes/origin/odd');
+  mkdirSync(join(pipe, '..'), { recursive: true });
+  execFileSync('mkfifo', [pipe]);
+  // Lets go of whoever waits at it, so that a failure here is one and no test run without an end.
+  const release = setTimeout(() => {
+    closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+    unlinkSync(pipe);
+  }, 5000);
+  await assert.rejects(gitFetch(p.folder()), refused('failed'));
+  clearTimeout(release);
+  unlinkSync(pipe);
+  await gitFetch(p.folder());
+});
+
+test('an origin that is a folder in a worktree is not asked', posix, async (t) => {
+  const p = project(t);
+  const local = join(p.lane, 'own.git');
+  run(p.root, 'clone', '-q', '--bare', p.origin, local);
+  symlinkSync(local, join(p.root, 'linked.git'));
+  for (const url of [local, `file://${local}`, '../relay.worktrees/lane/own.git', join(p.root, 'linked.git')]) {
+    run(p.primary, 'config', 'remote.origin.url', url);
+    await assert.rejects(gitFetch(p.folder()), refused('address'), url);
+    await assert.rejects(gitPush(p.folder(), run(p.lane, 'rev-parse', 'HEAD')), GitRefused, url);
+  }
+  run(p.primary, 'config', 'remote.origin.url', `file://${p.origin}`);
+  await gitFetch(p.folder());
 });
