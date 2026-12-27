@@ -155,7 +155,7 @@ function withoutText(value: unknown, keep: ReadonlySet<string> = new Set(), key 
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutText(v, keep, k)]));
 }
 
-/** An action's values: which document an edit was for (Ledger.savedDocument) and a pilot's name for the Chronicle stay. */
+/** An action's values: which document an edit was for (savedDocument in src/outside-records.ts) and a pilot's name for the Chronicle stay. */
 function argsWithoutText(tool: string, args: unknown): unknown {
   const keep = tool === 'docs.edit' ? ['id'] : tool === 'pilots.create' ? ['id', 'name', 'domain'] : [];
   // `expired`: never the same values as a new action's, whatever those are (Ledger.sentAgain).
