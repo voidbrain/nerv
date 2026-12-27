@@ -54,7 +54,16 @@
     "agentHours": 0
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2874,
+      "note": "built"
+    },
+    {
+      "pr": 2884,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
