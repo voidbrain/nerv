@@ -65,6 +65,15 @@ const PER_ADDRESS = 4;
 /** Only this machine and the private IPv4 ranges: a router that forwards the port opens nothing. */
 export const panelAddress = (address = ''): boolean => address.startsWith('127.') || privateIpv4(address);
 
+/**
+ * Any character but those that surely show and read left to right: Latin letters, the usual signs, emoji (U+FE0F right
+ * after one only makes it a picture), one space or line break. A list of what hides would never be complete.
+ */
+const UNSURE =
+  /(?![\n -~\u00a1-\u00ac\u00ae-\u00ff\u2010-\u2027\u2030-\u205e\u20ac\u2122\u2190-\u21ff\u2212\u2248\u2260\u2264\u2265]|\p{Script=Latin}|(?=\P{C})\p{Extended_Pictographic}|(?<=\p{Extended_Pictographic})\ufe0f)[^]/u;
+/** Space the panel would shorten: more than one, but for an empty line. */
+const SPACES = /[^\S\n]\s|\n[^\S\n]|\n{3}/u;
+
 /** One line of plain text within `max`; `whole` is false when the owner would not see all of it as it is. */
 function line(text: string, max: number, home: string): { text: string; whole: boolean } {
   const shown = redactOutput(text);
@@ -83,12 +92,9 @@ function line(text: string, max: number, home: string): { text: string; whole: b
       else break;
     cut += '…';
   }
-  // What the owner cannot judge: a hidden secret, NERV's own data, a character that shows nothing or turns the text around.
-  // U+FE0F right after an emoji only makes it a picture.
-  const odd = /[^\P{C}\t\n\r]|\p{Default_Ignorable_Code_Point}|\u2800/u.test(
-    text.replace(/(?<=\p{Extended_Pictographic})\ufe0f/gu, ''),
-  );
-  return { text: cut, whole: fits && shown === text && !odd && !text.includes(home) };
+  // What the owner cannot judge: a hidden secret, NERV's own data, space that is shortened, a character that may not show.
+  const all = text.length <= max && !SPACES.test(text) && !UNSURE.test(text);
+  return { text: cut, whole: fits && all && shown === text && !text.includes(home) };
 }
 
 /** The strongest class, what removes or cannot be undone, what outside text asked for, and any tool not NERV's own. */
