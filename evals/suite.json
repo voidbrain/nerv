@@ -612,6 +612,7 @@
     {
       "id": "browser-workshop-y",
       "files": [
+        "test/older-messages.browser.mjs",
         "test/update-banner.browser.mjs",
         "test/workshop-river-added-queue.browser.mjs",
         "test/workshop-river-what-if.browser.mjs",
@@ -699,7 +700,6 @@
       "files": [
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
-        "test/older-messages.browser.mjs",
         "test/sortie-follow.browser.mjs",
         "test/workshop-river-batch-landing.browser.mjs"
       ],
