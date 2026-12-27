@@ -241,7 +241,6 @@ interface Opens {
             [style.--area-top.px]="narrow() ? null : areaTop()"
             [style.width.px]="windowsHidden() ? frozenWidth() : null"
             [attr.inert]="windowsHidden() ? '' : null"
-            (focusin)="stands($event)"
           >
             <bx-window-layout
               [label]="t().tmTitle"
@@ -311,8 +310,6 @@ interface Opens {
                       [shut]="shut()"
                       (open)="file($event, w.id)"
                       (terminal)="openAt($event)"
-                      [pastes]="!!pastesIn()"
-                      (paste)="pasteFile($event)"
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
@@ -329,8 +326,6 @@ interface Opens {
                       [fresh]="fresh() === w.id"
                       [busy]="shut()"
                       [hostKey]="hostKey(w.id)"
-                      [file]="given()?.id === w.id ? given()!.file : ''"
-                      (filed)="given.set(null)"
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
@@ -974,24 +969,6 @@ export class TerminalsPanel {
     const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
     const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
     return this.open({ folder, within });
-  }
-  /** F-174-T85: the terminal the owner was in last, or the newest one: the menu of a file pastes there. */
-  private readonly stood = signal('');
-  protected readonly pastesIn = computed(() => {
-    const open = this.windows().filter((w) => !w.show && this.runs(w.id));
-    return (open.find((w) => w.id === this.stood()) ?? open.at(-1))?.id;
-  });
-  /** The file on its way to a terminal, which may have to connect first. */
-  protected readonly given = signal<{ id: string; file: string } | null>(null);
-  protected stands(event: Event): void {
-    const frame = (event.target as Element).closest('nerv-terminal-window')?.closest('[data-window-id]');
-    if (frame) this.stood.set(frame.getAttribute('data-window-id')!);
-  }
-  protected pasteFile(file: string): void {
-    const id = this.pastesIn();
-    if (!id) return;
-    this.given.set({ id, file });
-    this.bring(id);
   }
   /**
    * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`

@@ -191,7 +191,8 @@ A browser never gives a page the absolute path of a file dropped from Finder: it
 So, by source:
 
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
-  it quoted. No question. The file's menu does the same without a mouse, in the terminal used last (F-174-T85).
+  it quoted. No question. No file can be dragged out of the tree yet: 🧱 Bricks' `bx-file-tree` has no
+  drag, so this comes with F-174-T85.
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
   Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
