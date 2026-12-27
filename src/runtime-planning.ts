@@ -1,3 +1,4 @@
+import { stoppedReply, type ChatStop, type LoopOptions } from './chat-options.ts';
 import type { ResumeAsked } from './store-sorties.ts';
 import { ownerLanguage, readConfig, readScrolls } from './config.ts';
 import { toolDocs } from './executors.ts';
@@ -116,7 +117,7 @@ export interface RuntimePlanningHost {
   remotePilots(): Promise<{ base: string; name: string; pilots: PilotOffer[] }[]>;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
   spear(id: string, reason: string): Promise<unknown>;
-  chatOnce(message: string, conversation?: string): Promise<ChatReply>;
+  chatOnce(message: string, conversation?: string, about?: string, stop?: ChatStop): Promise<ChatReply>;
   gate(sortieId: string, action: OwnerAction, askCasper?: boolean, worker?: WorkerLease): Promise<ActReply>;
   toolsProcess(): ProcessClient;
   /** F-087-T16: the owner's card for his own "riprendi la stampa", or why there is none. */
@@ -160,27 +161,11 @@ export class RuntimePlanning {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      /** B-497-T08: all the owner wrote in this sortie before this answer, the oldest first; the whole question he answers. */
-      said?: string[];
-      asked?: string;
-      /** F-250-T01: the page the owner writes from: for the models that plan, advise and judge, beside his words. */
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-      /** B-598-T02: a secret in what is given here is hidden and gone: a tool never gets the mark in its place. */
-      secretGone?: boolean;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     const waiting: ChatReply['waiting'] = [];
+    // F-011-T18: its sortie is speared already: nothing more is asked, done or recorded.
+    const stopped = () => stoppedReply(followup?.stop, sortieId, steps, waiting);
     const proactive = followup?.watch;
     const alone = followup?.alone;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
@@ -247,6 +232,8 @@ export class RuntimePlanning {
       error?: string,
       durationMs?: number,
     ): Promise<ChatReply> => {
+      const end = stopped();
+      if (end) return end;
       // The service names the skill and version under the planner's reply; the model never writes this line.
       if (skill && status === 'done' && reply && !waiting.length) {
         const line = `Skill: ${skill.title} (${skill.id} ${skill.version})`;
@@ -683,6 +670,8 @@ export class RuntimePlanning {
     };
     // F-113-T02: reading a subject's tool docs costs no action step, up to MAX_FREE_SUBJECT_READS per request.
     for (let turn = 0; turn < MAX_STEPS + freeReadTurns(steps); turn++) {
+      const before = stopped();
+      if (before) return before;
       if (proactive && !(await this.host.nervous.call('watch.plan', { sortieId }).catch(() => false))) break;
       const remote = proactive?.readOnly || skill ? [] : await this.host.remoteOffers();
       const ext = proactive?.readOnly
@@ -722,6 +711,8 @@ export class RuntimePlanning {
         error?: string;
         model?: string;
       };
+      const late = stopped();
+      if (late) return late;
       pendingCloud = false;
       const stepDurationMs = Math.max(0, Math.round(performance.now() - stepT0));
       stepModel = typeof out.model === 'string' ? out.model : undefined;
@@ -768,7 +759,7 @@ export class RuntimePlanning {
           continue;
         }
         await this.host.spear(sortieId, 'Owner changed topic; the pending clarification is cancelled.');
-        return this.host.chatOnce(message, followup.conversation);
+        return this.host.chatOnce(message, followup.conversation, undefined, followup.stop);
       }
       if ('ask' in out.plan && proactive) {
         const prefix =

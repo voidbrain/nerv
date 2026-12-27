@@ -1,3 +1,4 @@
+import type { ChatOptions, LoopOptions } from './chat-options.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
@@ -918,18 +919,7 @@ export class Runtime implements StoreApi {
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
-  chat(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      quoted?: boolean;
-      about?: string;
-    },
-  ): Promise<ChatReply> {
+  chat(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
   }
   handsFree(message: string, conversation?: string): boolean {
@@ -991,7 +981,8 @@ export class Runtime implements StoreApi {
       remotePilots: () => this.remotePilots(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       spear: (id, reason) => this.spear(id, reason),
-      chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
+      chatOnce: (message, conversation, about, stop) =>
+        this.chatController.chatOnce(message, conversation, about, stop),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
       resumePrinter: (sortieId) =>
         this.approvalsController.resumePrinter(sortieId, async (base) =>
@@ -1005,21 +996,7 @@ export class Runtime implements StoreApi {
     message: string,
     steps: Step[],
     context: Turn[] = [],
-    followup?: {
-      consult: boolean;
-      advice?: string;
-      conversation?: string;
-      answering?: boolean;
-      watch?: WatchWork;
-      askBoth?: boolean;
-      /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
-      skillRequest?: string;
-      said?: string[];
-      asked?: string;
-      about?: string;
-      /** B-537: the main base's name, when this base answers without it: reads only. */
-      alone?: string;
-    },
+    followup?: LoopOptions,
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
   }

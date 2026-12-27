@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-011-T18",
+  "parent": "F-011",
+  "title": "A panel takes back its own open question",
+  "goal": "The owner says it again when the Mosaico misheard him, and nothing of the first words is applied",
+  "status": "implemented",
+  "acceptance": [
+    "POST /api/panel/stop with {} stops the question this panel asked and that is still open, with the right to ask from its invitation; no sortie can be named, another panel's question, an answered one and a card are never touched, and a failed stop says so and changes nothing",
+    "A model still thinking when its sortie is speared is not asked again: its action does not run, its reply is neither shown nor recorded, and the panel's next question starts at once (test/panel-stop-question.test.ts, a real Runtime with a stand-in model)",
+    "A question that waits for its turn never starts",
+    "The Mosaico asks for this when its owner takes a question back (its own repository)"
+  ],
+  "dependsOn": [
+    "F-011-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "Reading and the device",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

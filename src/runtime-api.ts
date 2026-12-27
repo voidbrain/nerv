@@ -1,3 +1,4 @@
+import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
@@ -510,20 +511,7 @@ export interface StoreApi {
     jobs?: number;
     until?: string;
   }): Promise<ActReply>;
-  chat?(
-    message: string,
-    conversation?: string,
-    options?: {
-      requestId?: string;
-      signal?: AbortSignal;
-      onQueued?: (ahead: number, id: string) => void;
-      onPositionChange?: (ahead: number) => void;
-      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
-      quoted?: boolean;
-      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
-      about?: string;
-    },
-  ): Promise<ChatReply>;
+  chat?(message: string, conversation?: string, options?: ChatOptions): Promise<ChatReply>;
   /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
   handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
