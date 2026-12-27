@@ -315,9 +315,11 @@ describe('B-559-T02 the report of the worktree sweep', () => {
     const shut = join(w.root, 'alpha.worktrees', 'shut');
     w.tool('alpha', unread(shut, 2));
     await w.night();
+    /** Windows writes the path with its own separator. */
+    const said = (text: string) => text.replaceAll('\\', '/');
     const why =
       "whether alpha.worktrees/shut links to it cannot be read (EACCES: permission denied, scandir 'alpha.worktrees/shut')";
-    assert.deepEqual(w.log, [`Worktree sweep done. alpha: 2 worktrees kept, not judged: ${why}`]);
+    assert.deepEqual(w.log.map(said), [`Worktree sweep done. alpha: 2 worktrees kept, not judged: ${why}`]);
     await w.night();
     assert.equal(w.notes.length, 0);
     // One night that judges them all starts the count again; a restart does not.
@@ -330,7 +332,10 @@ describe('B-559-T02 the report of the worktree sweep', () => {
     assert.equal(w.notes.length, 0);
     await w.night();
     assert.equal(w.notes.length, 1);
-    assert.match(w.notes[0]!.message, /alpha: for 3 nights in a row .*could not be judged.*alpha\.worktrees\/shut/);
+    assert.match(
+      said(w.notes[0]!.message),
+      /alpha: for 3 nights in a row .*could not be judged.*alpha\.worktrees\/shut/,
+    );
     await w.night();
     assert.equal(w.notes.length, 1, 'said once');
   });
