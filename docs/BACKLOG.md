@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 13 | 126 | 155 |
+| **This week** | 22 | 13 | 126 | 155 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 133 | 141 |
+| **Open** | 134 | 141 |
 | **Require Human 🧑** | 27 | 7 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1015 h agent + 31.5 h owner across 730 open steps of 133 features and 139 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1024 h agent + 31.5 h owner across 732 open steps of 134 features and 139 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3634,6 +3634,56 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="f-205"></a>[✨ F-205](#top)
+
+**Expand all and Collapse all act on groups in every view**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | `bricks:F-017-T28` | [F-275-T01](#f-275-t01) | ⏳ | — | — |
+
+💻 **→** Next: F-205-T01 — Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 in chat: Collapse all hides results ('+ 1357 more' in the Graph) instead of folding groups; the owner wants groups folded and opened, the same in every view, disabled where it makes no sense |
+| **Reproduce** | Workshop, Graph, Collapse all: a window of 10 steps and a '+ N more' block; Timeline: area rows do not fold |
+| **Check** | Collapse all and Expand all fold and open the groups of every view; no result is hidden; disabled in place where a view has no groups |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-205-t01"></a>F-205-T01 — Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups | — | 0 h | 3 h | Planned | `bricks:F-017-T28` | [F-205-T02](#f-205-t02) | workshop-and-planning | [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded; [PR #1768](https://github.com/voidbrain/nerv/pull/1768) recorded |
+| 🟡 Medium | <a id="f-205-t02"></a>F-205-T02 — Pages of 50 steps loaded as you scroll, both ways, in every view; no 10-or-all | — | 0 h | 3 h | Planned | [F-205-T01](#f-205-t01) | [F-275-T01](#f-275-t01) | workshop-and-planning | [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 1 of 3 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-205-t03"></a>F-205-T03 — Graph zoom: a Fit button, pinch or Ctrl-scroll and the + − 0 keys; the percent buttons go, and views without zoom show no zoom control | — | 0 h | Completed | [PR #1496](https://github.com/voidbrain/nerv/pull/1496) owner: zoom; [PR #1498](https://github.com/voidbrain/nerv/pull/1498) Queue B batch 7; [PR #1500](https://github.com/voidbrain/nerv/pull/1500) Queue B batch 8; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-205.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-205-T01: [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded; [PR #1768](https://github.com/voidbrain/nerv/pull/1768) recorded · F-205-T02: [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded · F-205-T03: [PR #1496](https://github.com/voidbrain/nerv/pull/1496) owner: zoom; [PR #1498](https://github.com/voidbrain/nerv/pull/1498) Queue B batch 7; [PR #1500](https://github.com/voidbrain/nerv/pull/1500) Queue B batch 8; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
@@ -8462,56 +8512,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-205"></a>[✨ F-205](#top)
-
-**Expand all and Collapse all act on groups in every view**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | `bricks:F-017-T28` | — | ⏳ | — | — |
-
-💻 **→** Next: F-205-T01 — Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-11 in chat: Collapse all hides results ('+ 1357 more' in the Graph) instead of folding groups; the owner wants groups folded and opened, the same in every view, disabled where it makes no sense |
-| **Reproduce** | Workshop, Graph, Collapse all: a window of 10 steps and a '+ N more' block; Timeline: area rows do not fold |
-| **Check** | Collapse all and Expand all fold and open the groups of every view; no result is hidden; disabled in place where a view has no groups |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-205-t01"></a>F-205-T01 — Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups | — | 0 h | 3 h | Planned | `bricks:F-017-T28` | [F-205-T02](#f-205-t02) | workshop-and-planning | [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded; [PR #1768](https://github.com/voidbrain/nerv/pull/1768) recorded |
-| 🟡 Medium | <a id="f-205-t02"></a>F-205-T02 — Pages of 50 steps loaded as you scroll, both ways, in every view; no 10-or-all | — | 0 h | 3 h | Planned | [F-205-T01](#f-205-t01) | — | workshop-and-planning | [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 1 of 3 completed | | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-205-t03"></a>F-205-T03 — Graph zoom: a Fit button, pinch or Ctrl-scroll and the + − 0 keys; the percent buttons go, and views without zoom show no zoom control | — | 0 h | Completed | [PR #1496](https://github.com/voidbrain/nerv/pull/1496) owner: zoom; [PR #1498](https://github.com/voidbrain/nerv/pull/1498) Queue B batch 7; [PR #1500](https://github.com/voidbrain/nerv/pull/1500) Queue B batch 8; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-205.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-205-T01: [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded; [PR #1768](https://github.com/voidbrain/nerv/pull/1768) recorded · F-205-T02: [PR #1476](https://github.com/voidbrain/nerv/pull/1476) recorded · F-205-T03: [PR #1496](https://github.com/voidbrain/nerv/pull/1496) owner: zoom; [PR #1498](https://github.com/voidbrain/nerv/pull/1498) Queue B batch 7; [PR #1500](https://github.com/voidbrain/nerv/pull/1500) Queue B batch 8; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-10 |
-| Verification | Pending |
-| Reviewed | 2026-12-10 |
-
-</details>
-
----
-
 ### <a id="f-220"></a>[✨ F-220](#top)
 
 **F-164 continued: deciding proposals in the Workshop panel (Accept, Decline, Postpone, Re-evaluate)**
@@ -9601,6 +9601,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-23 |
 | Verification | Pending |
 | Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### <a id="f-275"></a>[✨ F-275](#top)
+
+**The Workshop says what a picked step holds up, and which closing dates move when it is late**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 9 h | [F-205-T02](#f-205-t02) | — | ⏳ | — | — |
+
+💻 **→** Next: F-275-T01 — The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about a site whose graph lights only what a change touches, then after a clickable preview of the same idea for the Workshop: "ok plan". The Workshop lights a step's chain on hover and shows each step's slack, but does not say in words what a step holds up, which areas cannot close without it, or what moves when it is late. |
+| **Reproduce** | Workshop, Graph: point at a step. Its chain lights up; the areas that wait for it and their closing dates are not named, and the light goes when the pointer leaves. |
+| **Check** | Pick a step: a sentence names how many steps wait for it and which areas, with the dates the Summary shows; make it longer: the dates that move are shown with how much, and nothing is saved. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🔴 Large | <a id="f-275-t01"></a>F-275-T01 — The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates | — | 0 h | 5 h | Planned | [F-205-T02](#f-205-t02) | [F-275-T02](#f-275-t02) | workshop-and-planning | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded |
+| 🟡 Medium | <a id="f-275-t02"></a>F-275-T02 — What if this step takes longer: a slider that shows which closing dates move | — | 0 h | 4 h | Planned | [F-275-T01](#f-275-t01) | — | workshop-and-planning | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 2 steps recorded) | 9 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-275.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-275-T01: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded · F-275-T02: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
 
 </details>
 
