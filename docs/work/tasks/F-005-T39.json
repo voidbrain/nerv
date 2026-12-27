@@ -10,7 +10,8 @@
     "CI runs rehearseUpgrade, the update's own trial, on a database made from that file; it fails when this version loses one of them, in seconds",
     "It goes red with what F-276-T01 did in #2920, and when a column or an index goes",
     "A change that adds a table or a column fails until the file has it too, so the file is never behind",
-    "2026-12-27, implemented: test/released-tables.test.ts. On main as merged with #2920 it failed with the live update's own words, \"Table outside_agents is missing after the reader ran.\"; with the repair it passes, in 2 s. The file began from the live base's table definitions, no rows, because 26 tables and indexes are made only when first used. Not covered: rows that a change deletes, since the file has none (the trial before the real update sees those); a table made only when first used, until `--from DATABASE` adds it; and on Windows only the check that the file is complete runs"
+    "2026-12-27, implemented: test/released-tables.test.ts. On main as merged with #2920 it failed with the live update's own words, \"Table outside_agents is missing after the reader ran.\"; with the repair it passes, in 2 s. The file began from the live base's table definitions, no rows, because 26 tables and indexes are made only when first used. Not covered: rows that a change deletes, since the file has none (the trial before the real update sees those); a table made only when first used, until `--from DATABASE` adds it; and on Windows only the check that the file is complete runs",
+    "2026-12-28, repaired after CI: tools/released-tables.mjs did nothing when it was started through a linked path; it has the start check of the other tools now (test/tools-symlink.test.mjs)"
   ],
   "dependsOn": [],
   "resources": [
