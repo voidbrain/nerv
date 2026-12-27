@@ -4,7 +4,7 @@
 // wires it over RPC, a bare origin, a stand-in gh and a fake PR opener. Invented steps and repositories; no GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -497,6 +497,37 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     await two.pass();
     assert.equal(two.opened.length, 1);
     assert.doesNotMatch(two.q.closing(1, 1)!.note! + two.q.closing(1, 2)!.note!, /left open/);
+  });
+
+  it('builds and checks on the remote’s main itself, whatever the repository’s own Git folder says of it', async () => {
+    for (const how of ['replace', 'ref'] as const) {
+      const w = world({ tasks: { [A]: task(A) } });
+      const g = (...a: string[]) => git(w.repo, ...a).trim();
+      const base = g('rev-parse', 'main');
+      g('checkout', '-q', '-b', 'aside');
+      mkdirSync(join(w.repo, '.github/workflows'), { recursive: true });
+      writeFileSync(join(w.repo, '.github/workflows/ci.yml'), 'other\n');
+      g('add', '.');
+      g('commit', '-qm', 'aside');
+      const other = g('rev-parse', 'aside');
+      g('checkout', '-q', 'main');
+      if (how === 'replace') g('replace', base, other);
+      else {
+        // Another writer, just after the fetch has written origin/main.
+        const ref = '"$GIT_COMMON_DIR/refs/remotes/origin/main"';
+        const hook = join(w.repo, '.git/hooks/reference-transaction');
+        mkdirSync(join(w.repo, '.git/hooks'), { recursive: true });
+        writeFileSync(hook, `#!/bin/sh\n[ "$1" = committed ] && [ -f ${ref} ] && echo ${other} > ${ref}\nexit 0\n`);
+        chmodSync(hook, 0o755);
+      }
+      w.finish({ [A]: 7 });
+      await w.pass();
+      assert.equal(w.opened.length, 1, how);
+      if (how === 'replace') g('replace', '-d', base);
+      else assert.equal(g('rev-parse', 'refs/remotes/origin/main'), other, 'the other writer was there');
+      const [branch] = w.branches();
+      assert.deepEqual(w.changed(branch!), [file(A)], how);
+    }
   });
 
   it('twenty-five steps do not hold the process: every wait for git is off its thread', async () => {
