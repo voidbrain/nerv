@@ -301,7 +301,9 @@ const OLDER_EVERY_MS = 10_000;
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w, w.host)"
+                      [past]="past(w)"
+                      (reopen)="reopen(w)"
+                      (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
                     >
                       @if (told(w.id); as s) {
@@ -795,7 +797,7 @@ export class TerminalsPanel {
    * Reads what is open; a terminal without a window here, opened on another device say, gets one. `swap` puts a new
    * terminal in the window of one that ended.
    */
-  protected async refresh(swap?: { from: string; to: string }): Promise<void> {
+  protected async refresh(swap?: { from: string; to: string; conversation?: string }): Promise<void> {
     try {
       const list = (await this.session.request('terminals')) as TerminalList;
       // The base may not have heard from its terminals yet: what was here is not ended.
@@ -807,7 +809,14 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
-      if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
+      if (swap)
+        this.change(
+          this.windows().map((w) => {
+            if (w.id !== swap.from) return w;
+            const { conversation: _before, ...rest } = w;
+            return { ...rest, id: swap.to, ...(swap.conversation && { conversation: swap.conversation }) };
+          }),
+        );
       // One that cannot be shown has no window, also not the one it had before an update.
       const windowless = new Set(terminals.filter(held).map((x) => x.id));
       if (this.windows().some((w) => windowless.has(w.id)))
@@ -833,23 +842,64 @@ export class TerminalsPanel {
     this.plus.set(false);
     return this.open('home', undefined, undefined, host);
   }
+  /** F-174-T51: what the window of an agent offers once its terminal ended, or its conversation was not found. */
+  protected past(w: SavedWindow): { agent: string; again?: 'says' | 'silent'; gone?: true } | undefined {
+    const list = this.list();
+    const agent = list?.agents.find((a) => a.id === w.agent);
+    if (!list || !agent) return undefined;
+    const gone = list.terminals.find((x) => x.id === w.id)?.gone;
+    return {
+      agent: agent.name,
+      ...(w.conversation && agent.continues && { again: agent.continues }),
+      ...(gone && { gone }),
+    };
+  }
+  /**
+   * Opens a terminal again in the window of an ended one; F-174-T51: with `conversation` its agent continues that one.
+   * A terminal whose program did not find the conversation still runs, and ends first.
+   */
+  protected async reopen(w: SavedWindow, conversation?: string): Promise<void> {
+    if (this.shut()) return;
+    this.busy.set(true);
+    if (this.runs(w.id) && !(await this.end(w.id))) {
+      this.busy.set(false);
+      return;
+    }
+    await this.refresh();
+    if (!w.host && this.list() && !this.list()!.folders.some((f) => f.id === w.folder)) {
+      this.note.set(this.t().tmFolderGone.replace('{folder}', w.folder));
+      this.busy.set(false);
+      return;
+    }
+    await this.open(w.folder, w.agent, w, w.host, conversation);
+  }
   /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
-  protected async open(folder: string, agent?: string, instead?: SavedWindow, host?: string): Promise<void> {
+  protected async open(
+    folder: string,
+    agent?: string,
+    instead?: SavedWindow,
+    host?: string,
+    again?: string,
+  ): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
-      const { id, waits } = (await this.session.request('terminals', {
+      const { id, waits, conversation } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
-        body: JSON.stringify(host ? { host, ...this.size } : { folder, ...(agent && { agent }), ...this.size }),
-      })) as { id: string; waits: boolean };
+        body: JSON.stringify(
+          host
+            ? { host, ...this.size }
+            : { folder, ...(agent && { agent }), ...(again && { conversation: again }), ...this.size },
+        ),
+      })) as { id: string; waits: boolean; conversation?: string };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.showWindows(false);
-      await this.refresh(instead && { from: instead.id, to: id });
+      await this.refresh(instead && { from: instead.id, to: id, conversation });
       // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
       if (!this.windows().some((w) => w.id === id) && !this.runs(id))
-        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+        this.put({ id, folder, ...(agent && { agent }), ...(conversation && { conversation }), ...(host && { host }) });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
@@ -920,20 +970,23 @@ export class TerminalsPanel {
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
   }
 
-  protected async close(id: string): Promise<void> {
-    if (this.runs(id)) {
-      this.closing.add(id);
-      try {
-        await this.session.request(`terminals/${id}`, { method: 'DELETE' });
-      } catch (e) {
-        // Gone already is what was asked; anything else leaves the window as it is.
-        if (!(e instanceof RequestError && e.status === 404)) {
-          this.closing.delete(id);
-          this.failed(e);
-          return;
-        }
+  /** Ends a terminal; false when the base did not. */
+  private async end(id: string): Promise<boolean> {
+    this.closing.add(id);
+    try {
+      await this.session.request(`terminals/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      // Gone already is what was asked; anything else leaves the window as it is.
+      if (!(e instanceof RequestError && e.status === 404)) {
+        this.closing.delete(id);
+        this.failed(e);
+        return false;
       }
     }
+    return true;
+  }
+  protected async close(id: string): Promise<void> {
+    if (this.runs(id) && !(await this.end(id))) return;
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));
     await this.refresh();
@@ -951,11 +1004,14 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, agent, host }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
+  private add({ id, folder, agent, conversation, host }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(agent && { agent }), ...(conversation && { conversation }), ...(host && { host }) });
   }
   /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
-  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>, from?: string): void {
+  private put(
+    w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'conversation' | 'host' | 'show' | 'path'>,
+    from?: string,
+  ): void {
     let all = this.windows();
     if (all.length >= MAX_WINDOWS) {
       const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);

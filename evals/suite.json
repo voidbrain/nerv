@@ -778,7 +778,8 @@
         "test/push-panel.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
         "test/workshop-card-menu.browser.mjs",
-        "test/terminals-ssh.browser.mjs"
+        "test/terminals-ssh.browser.mjs",
+        "test/terminals-continue.browser.mjs"
       ],
       "families": [
         "workshop-graph",
