@@ -93,6 +93,39 @@ test('hover lights the connected lines: needed and waits, tagged in words', { ti
       await evaluate(`${card('alpha:F-001-T03')}.focus()`);
       await until(`${tag('alpha:F-001-T01')} === 'needed'`, 5000);
       assert.equal(await evaluate(tag('alpha:F-001-T02')), 'needed');
+
+      // B-634: a tag covers no word of its own card or of another one, in each view of cards, on the Mac and the phone.
+      const covered = `(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const words = [...document.querySelectorAll('.wg-node-box')].flatMap((c) =>
+          [...c.querySelectorAll('.wg-node-meta, .wg-node-id, .wg-node-title, .wg-rank, .wg-node-time')].filter((e) => box(e).width));
+        return [...document.querySelectorAll('.wg-node-box [data-testid="wg-role"]')].flatMap((tag) => {
+          const t = box(tag);
+          return words
+            .filter((w) => { const r = box(w); return r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top; })
+            .map((w) => tag.closest('[data-node-id]').dataset.nodeId + ' over ' + w.className + ' of ' + w.closest('[data-node-id]').dataset.nodeId);
+        });
+      })()`;
+      const hidden = `[...document.querySelectorAll('.wg-node-box [data-testid="wg-role"]')].filter((tag) => {
+        tag.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = tag.getBoundingClientRect();
+        return [[r.left + 4, r.top + 2], [r.right - 4, r.top + 2], [r.left + 4, r.bottom - 2], [r.right - 4, r.bottom - 2]]
+          .some(([x, y]) => document.elementFromPoint(x, y) !== tag);
+      }).map((tag) => tag.closest('[data-node-id]').dataset.nodeId)`;
+      for (const [width, height] of [
+        [1440, 1000],
+        [390, 844],
+      ]) {
+        await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+        for (const view of ['wg-view-graph', 'wg-layout-matrix', 'wg-layout-list']) {
+          await evaluate(`document.querySelector('[data-testid="${view}"] button').click()`);
+          await until(`!!${card('alpha:F-001-T02')}`, 10000);
+          await evaluate(`${card('alpha:F-001-T02')}.focus()`);
+          await until(`(${tag('alpha:F-001-T01')}) === 'needed' && (${tag('alpha:F-001-T03')}) === 'waits'`, 5000);
+          assert.deepEqual(await evaluate(covered), [], `${view} at ${width} px`);
+          assert.deepEqual(await evaluate(hidden), [], `every tag shows whole: ${view} at ${width} px`);
+        }
+      }
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {
