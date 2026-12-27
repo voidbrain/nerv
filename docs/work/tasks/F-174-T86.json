@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T86",
+  "parent": "F-174",
+  "title": "Database window: open a database by its name or its path, from any place",
+  "goal": "The owner opens a database without knowing where it is",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27, on the live Coding page: \"why db is readonly? i see it per job, but can say 'open this xxx db?'\"",
+    "One field, Open a database, in the Database window: part of a name shows the matching databases of all places, the projects' own checkouts first, coding jobs' worktrees last and marked so; the one picked opens. The search runs only when the field is used, ends after a set time and number, says when it stopped early, and never holds the service",
+    "A path pasted in the field opens when the rules of the Files window show it; otherwise the field says why in plain words",
+    "In the Files window a SQLite file offers Open as database",
+    "Still read-only, with today's limits (writes are F-174-T82). A window on any of these places passes the real check of saved layouts. Failing tests first; browser test in English and Italian with axe, light and dark, 1440 and 390 px"
+  ],
+  "dependsOn": [
+    "F-174-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

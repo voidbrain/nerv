@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,7 +19,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
-import { suggestions, type DatabaseTable, type FoundDatabases, type QueryResult } from '../src/database-view.ts';
+import {
+  suggestions,
+  type DatabaseTable,
+  type FoundAnywhere,
+  type FoundDatabases,
+  type QueryResult,
+} from '../src/database-view.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
@@ -238,7 +245,6 @@ test('only a listed database opens: no way out of the place, no link, no other f
     [PLACE, join(m.home, 'outside.db'), 'not-shown'],
     [PLACE, 'gone.db', 'gone'],
     [PLACE, 'notes.db', 'no-database'],
-    ['home', 'outside.db', 'gone'],
     ['nerv', '../outside.db', 'not-shown'],
     ['nerv', 'link.sqlite', 'not-shown'],
     ['nerv', 'token', 'not-shown'],
@@ -246,6 +252,124 @@ test('only a listed database opens: no way out of the place, no link, no other f
   ] as const)
     await assert.rejects(open(place, path), refused(code), `${place} ${path}`);
   await assert.rejects(open(PLACE, 'link.db'));
+});
+
+/** Three more places of the repository: a worktree of the owner and one of a coding job, and a second repository. */
+function manyPlaces(t: TestContext) {
+  const m = mac(t);
+  const make = (at: string) => m.make(join(m.home, 'code', at), 'CREATE TABLE a(b)');
+  make('relay.worktrees/job-1a2b/data/parts.db');
+  make('relay.worktrees/fix/data/parts.db');
+  make('atlas/maps.sqlite');
+  const project = (id: string, path: string) => ({
+    id,
+    label: id.replace('/', ' · '),
+    path: join(m.home, 'code', path),
+  });
+  const roots: DatabaseRoots = {
+    ...m.roots,
+    projects: [
+      project('relay/fix', 'relay.worktrees/fix'),
+      project('relay/job-1a2b', 'relay.worktrees/job-1a2b'),
+      project('relay', 'relay'),
+      project('atlas', 'atlas'),
+    ],
+  };
+  const find = (text: string, options = {}) =>
+    databaseApart('find', roots, { text }, options) as Promise<FoundAnywhere>;
+  return { ...m, make, roots, find };
+}
+
+test("F-174-T86: one search finds the databases of all places, checkouts first and coding jobs' worktrees last", async (t) => {
+  const m = manyPlaces(t);
+  writeFileSync(join(m.relay, 'notes.db'), 'only text');
+  symlinkSync(m.parts, join(m.relay, 'link.db'));
+  assert.deepEqual(await m.find(''), {
+    files: [
+      { place: 'project:relay', path: 'data/parts.db', label: 'relay', kind: 'checkout' },
+      { place: 'project:atlas', path: 'maps.sqlite', label: 'atlas', kind: 'checkout' },
+      { place: 'nerv', path: 'nerv.sqlite', kind: 'own' },
+      { place: 'project:relay/fix', path: 'data/parts.db', label: 'relay · fix', kind: 'worktree' },
+      { place: 'project:relay/job-1a2b', path: 'data/parts.db', label: 'relay · job-1a2b', kind: 'job' },
+    ],
+    more: false,
+  });
+  const places = async (text: string) => (await m.find(text)).files.map((f) => f.place);
+  assert.deepEqual(await places(' MAPS '), ['project:atlas']);
+  assert.deepEqual(await places('job-1a'), ['project:relay/job-1a2b'], 'the name of the place counts too');
+  assert.deepEqual(await places('no such name'), []);
+});
+
+test('F-174-T86: the search ends after a number and a time, says so, and a name typed reaches past the number', async (t) => {
+  const m = manyPlaces(t);
+  for (let i = 0; i < 100; i++) writeFileSync(join(m.relay, `a${i}.db`), readFileSync(m.parts));
+  const all = await m.find('');
+  assert.equal(all.more, true);
+  assert.ok(all.files.length <= 300);
+  assert.deepEqual(
+    (await m.find('parts.db')).files.map((f) => f.place),
+    ['project:relay', 'project:relay/fix', 'project:relay/job-1a2b'],
+  );
+  assert.deepEqual(await m.find('', { findMs: 0 }), { files: [], more: true });
+});
+
+test('F-174-T86: searches wait for each other and take no place from the databases that are read', async (t) => {
+  const m = manyPlaces(t);
+  const asked = await Promise.all([m.find('maps'), m.find('maps'), m.query('SELECT 1'), m.query('SELECT 2')]);
+  assert.deepEqual(
+    asked.slice(0, 2).map((f) => (f as FoundAnywhere).files.length),
+    [1, 1],
+  );
+});
+
+test('F-174-T86: a path opens where the Files window shows it, and nowhere else', async (t) => {
+  const m = manyPlaces(t);
+  const own = join(m.data, 'nerv.sqlite');
+  m.make(join(m.home, 'Documents/club.db'), 'CREATE TABLE member(name TEXT)');
+  m.make(join(m.home, 'list'), 'CREATE TABLE a(b)');
+  for (const [path, place, at] of [
+    [m.parts, 'project:relay', 'data/parts.db'],
+    [` '${m.parts}' `, 'project:relay', 'data/parts.db'],
+    [join(m.home, 'code/relay.worktrees/job-1a2b/data/parts.db'), 'project:relay/job-1a2b', 'data/parts.db'],
+    ['~/Documents/club.db', 'home', 'Documents/club.db'],
+    ['~/list', 'home', 'list'],
+    [own, 'nerv', 'nerv.sqlite'],
+  ] as const) {
+    const { files } = await m.find(path);
+    assert.deepEqual(
+      files.map((f) => [f.place, f.path]),
+      [[place, at]],
+      path,
+    );
+    const tables = await databaseApart('tables', m.roots, { place, path: at });
+    assert.ok((tables as { tables: unknown[] }).tables.length, path);
+  }
+
+  const copies = [join(m.home, 'Documents/linked.db'), join(m.home, 'Documents/hard.db')] as const;
+  symlinkSync(m.parts, copies[0]);
+  linkSync(own, copies[1]);
+  m.make(join(m.home, 'Library/x.db'), 'CREATE TABLE a(b)');
+  m.make(join(m.home, '.keys/x.db'), 'CREATE TABLE a(b)');
+  m.make(join(m.root, 'other/x.db'), 'CREATE TABLE a(b)');
+  writeFileSync(join(m.relay, 'notes.db'), 'only text');
+  for (const [path, code] of [
+    ...copies.map((c) => [c, 'not-shown'] as const),
+    ['~/Library/x.db', 'not-shown'],
+    ['~/.keys/x.db', 'not-shown'],
+    ['~/.nerv/token', 'not-shown'],
+    ['~/../other/x.db', 'not-shown'],
+    [join(m.root, 'other/x.db'), 'not-shown'],
+    [join(m.root, 'other/none.db'), 'not-shown'],
+    [join(m.relay, 'none.db'), 'gone'],
+    [join(m.relay, 'notes.db'), 'no-database'],
+    [join(m.relay, 'data'), 'no-database'],
+  ] as const)
+    await assert.rejects(m.find(path), refused(code), path);
+  await assert.rejects(
+    databaseApart('tables', m.roots, { place: 'home', path: 'Documents/hard.db' }),
+    refused('not-shown'),
+  );
+  await assert.rejects(databaseApart('files', m.roots, { place: 'home' }), refused('gone'), 'home is not searched');
 });
 
 test('only the signed-in owner reads databases, and the ledger never holds a statement or a row', async (t) => {
@@ -286,13 +410,14 @@ test('only the signed-in owner reads databases, and the ledger never holds a sta
   const seen = async (bearer: string) => [
     (await call('databases', bearer)).status,
     (await call('databases/files', bearer, { place: PLACE })).status,
+    (await call('databases/find', bearer, { text: 'parts' })).status,
     (await call('databases/tables', bearer, at)).status,
     (await call('databases/rows', bearer, { ...at, table: 'maker', offset: 0 })).status,
     (await call('databases/query', bearer, { ...at, sql })).status,
   ];
-  assert.deepEqual(await seen(session), [200, 200, 200, 200, 200]);
-  assert.deepEqual(await seen(token), [403, 403, 403, 403, 403]);
-  assert.deepEqual(await seen(''), [401, 401, 401, 401, 401]);
+  assert.deepEqual(await seen(session), [200, 200, 200, 200, 200, 200]);
+  assert.deepEqual(await seen(token), [403, 403, 403, 403, 403, 403]);
+  assert.deepEqual(await seen(''), [401, 401, 401, 401, 401, 401]);
   const write = await call('databases/query', session, { ...at, sql: 'DELETE FROM maker' });
   assert.deepEqual([write.status, write.body.code], [403, 'write']);
 
@@ -312,7 +437,7 @@ test('only the signed-in owner reads databases, and the ledger never holds a sta
   const kept = JSON.stringify(store.ledger.events(sorties[0]!.id));
   assert.doesNotMatch(kept, /SELECT|DELETE|private words|Invented Works/);
   installed = false;
-  assert.deepEqual(await seen(session), [403, 403, 403, 403, 403]);
+  assert.deepEqual(await seen(session), [403, 403, 403, 403, 403, 403]);
 });
 
 const TABLES: DatabaseTable[] = [
