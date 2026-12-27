@@ -1060,6 +1060,7 @@ export const messages = {
     tlCalendar: 'Sessioni e notti',
     tlCalendarLabel: 'Le tue sessioni, le corse notturne e gli atterraggi',
     // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandings: 'Atterraggi',
     tlLandTrain: 'Treno',
     tlLandPr: 'PR',
     tlLandPrs: 'PR',
@@ -3191,6 +3192,7 @@ export const messages = {
     tlCalendar: 'Sessions and nights',
     tlCalendarLabel: 'Your sessions, the night runs and the landings',
     // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandings: 'Landings',
     tlLandTrain: 'Train',
     tlLandPr: 'PR',
     tlLandPrs: 'PRs',

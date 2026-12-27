@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { modelLabel } from './model-label.ts';
 import {
   afterNextRender,
@@ -40,7 +41,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
-import { queueOverNumber } from '../../src/batch-river.ts';
+import { idleOverQueues, queueOverNumber, riverPast, servedLanes } from '../../src/batch-river.ts';
 import { batchBudgetText, prWaitText } from '../../src/queues.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
@@ -50,9 +51,9 @@ import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
-import { calendarLandings } from '../../src/calendar-landings.ts';
+import { calendarLandings, landingBars, LANDINGS } from '../../src/calendar-landings.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
-import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
+import { pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
@@ -107,6 +108,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     BxDisclosure,
     FastestOrderPanel,
     GroupPanel,
+    NgTemplateOutlet,
     QueueForm,
     QueueRows,
   ],
@@ -258,7 +260,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           [navLabels]="navLabels()"
           [zoom]="zoom()"
           (zoomChange)="onZoom($event)"
-          (itemSelect)="stepOpen.emit($event)"
+          (itemSelect)="openBar($event)"
         >
           <nerv-fastest-order
             bx-gantt-actions
@@ -268,6 +270,9 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             [goal]="goal()"
           />
         </bx-gantt>
+        @if (landingOnGantt()) {
+          <ng-container [ngTemplateOutlet]="landingPanel" />
+        }
       </details>
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
@@ -379,16 +384,22 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           (closed)="groupId.set(null)"
         />
       }
-      @if (trainPanel(); as tp) {
-        <bx-train-panel
-          class="tl-group"
-          data-testid="tl-landing"
-          [train]="tp.train"
-          [project]="tp.project"
-          [labels]="trainLabels()"
-          (closed)="closeLanding()"
-        />
+      @if (!landingOnGantt()) {
+        <ng-container [ngTemplateOutlet]="landingPanel" />
       }
+      <ng-template #landingPanel>
+        @if (trainPanel(); as tp) {
+          <bx-train-panel
+            class="tl-group"
+            data-testid="tl-landing"
+            [train]="tp.train"
+            [project]="tp.project"
+            [batches]="tp.batches"
+            [labels]="trainLabels()"
+            (closed)="closeLanding()"
+          />
+        }
+      </ng-template>
       <p class="meta" data-testid="tl-cal-hint">{{ t().tlMoveHint }}</p>
       <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
       </details>
@@ -704,7 +715,7 @@ export class TimelineView {
   protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
 
   /** F-170-T11: the bars: project icon and step ID on the left, the title on the bar, the rest in its details. */
-  protected readonly items = computed<GanttItem[]>(() => {
+  private readonly stepBars = computed<GanttItem[]>(() => {
     const t = this.t();
     const lang = this.lang.lang() === 'it' ? 'it' : 'en';
     const areas = this.areas();
@@ -742,6 +753,27 @@ export class TimelineView {
       },
     });
   });
+  /** F-191-T20: the landings first, each train or single PR named with its PRs and their checks in words. */
+  private readonly landingItems = computed<GanttItem[]>(() => {
+    const t = this.t();
+    return landingBars(this.trains(), this.landingHoursOf(), {
+      group: t.tlLandings,
+      icon: (repo) => this.repos().find((r) => r.id === repo)?.emoji ?? null,
+      text: (x) => {
+        const train = this.drawnTrain(x);
+        const checks = trainPanelLabels(t).states!;
+        return {
+          label: [train.label, ...train.prs.map((p) => p.label)].join(' · '),
+          detail: [
+            train.label,
+            ...train.prs.map((p) => `${p.label} ${checks[p.state]}`),
+            ...(train.expectedMerge ? [train.expectedMerge] : []),
+          ].join(' · '),
+        };
+      },
+    });
+  });
+  protected readonly items = computed(() => [...this.landingItems(), ...this.stepBars()]);
   /** F-170-T11: the work graph's area order, so bars and rows take their area's colour and pattern. */
   protected readonly areaOrder = computed(() => areaOrder(this.allNodes()));
   /** F-170-T36: each area's colour as the cards and the areas legend draw it (B-213); bx-gantt keeps the pattern. */
@@ -758,7 +790,10 @@ export class TimelineView {
    * Workshop's Expand all and Collapse all open and close them all, and an area's arrow opens it alone.
    */
   private readonly foldKey = computed(() =>
-    this.rowsBy() === 'area' && !this.expanded() ? [...new Set(this.items().map((i) => i.group))].join('\n') : '',
+    // F-191-T20: the landings always, so a train that comes or goes never folds the areas the owner opened.
+    this.rowsBy() === 'area' && !this.expanded()
+      ? [...new Set([LANDINGS, ...this.stepBars().map((i) => i.group)])].join('\n')
+      : '',
   );
   protected readonly collapsed = linkedSignal<string, ReadonlySet<string>>({
     source: this.foldKey,
@@ -880,10 +915,33 @@ export class TimelineView {
   /** F-191-T04: the Landing zone's trains, from the same read as the river's. */
   private readonly trains = signal<readonly LandingTrainView[]>([]);
   /** F-191-T04: each train or single PR at its expected merge time (F-170-T24's measured landing time). */
-  protected readonly calLandings = computed<CalendarLanding[]>(() => {
+  protected readonly calLandings = computed<CalendarLanding[]>(() =>
+    calendarLandings(this.trains(), this.landingHoursOf()),
+  );
+  private readonly landingHoursOf = computed(() => {
     const repos = this.store.landingRepos();
     const hours = this.store.landingHours();
-    return calendarLandings(this.trains(), (repo) => repos?.[repo] ?? (typeof hours === 'number' ? hours : null));
+    return (repo: string) => repos?.[repo] ?? (typeof hours === 'number' ? hours : null);
+  });
+  /** A train as the River draws it; in the train panel its project stands over it. */
+  private drawnTrain(x: LandingTrainView, panel = false) {
+    return riverTrain(x, {
+      t: this.t(),
+      lang: this.lang.lang() === 'it' ? 'it' : 'en',
+      repos: this.repos(),
+      hours: this.landingHoursOf()(x.repo),
+      now: this.now,
+      several: panel,
+      panel,
+    });
+  }
+  /** F-191-T20: the last day's batches, each with the train that carried its PRs, as the River places them. */
+  private readonly pastBatches = computed(() => {
+    const served = this.store.batches();
+    const past = this.store.pastBatches();
+    const over = idleOverQueues(served, this.allNodes(), this.working(), this.jobs());
+    // Every queue's: a queue the owner took off the River still had its batch carried.
+    return riverPast([...past, ...servedLanes(served, past, over).past], this.trains(), Infinity);
   });
   protected readonly landingLabels = computed(() => {
     const t = this.t();
@@ -899,20 +957,26 @@ export class TimelineView {
   });
   /** F-191-T04: the landing picked on the calendar opens the river's train panel (🧱 Bricks bx-train-panel) under it. */
   protected readonly landingId = signal<string | null>(null);
+  /** F-191-T20: the landing was picked on the Gantt: its panel opens under it, not under the calendar. */
+  protected readonly landingOnGantt = signal(false);
+  /** What had the focus then: the Gantt's table marks no row with its landing. */
+  private landingOpener: Element | null = null;
+  /** F-191-T20: a bar's press opens its train's panel, or its step's. */
+  protected openBar(id: string): void {
+    if (this.trains().some((x) => trainId(x) === id)) this.openLanding(id, true);
+    else this.stepOpen.emit(id);
+  }
   protected readonly trainPanel = computed(() => {
     const x = this.trains().find((l) => trainId(l) === this.landingId());
     if (!x) return null;
     const { mark, name } = repoMark(this.repos(), x.repo);
-    const train = riverTrain(x, {
-      t: this.t(),
-      lang: this.lang.lang() === 'it' ? 'it' : 'en',
-      repos: this.repos(),
-      hours: this.store.landingRepos()?.[x.repo] ?? this.store.landingHours(),
-      now: this.now,
-      several: true,
-      panel: true,
-    });
-    return { train, project: mark === name ? name : `${mark} ${name}` };
+    return {
+      train: this.drawnTrain(x, true),
+      project: mark === name ? name : `${mark} ${name}`,
+      batches: this.pastBatches()
+        .filter((b) => b.train === trainId(x))
+        .map((b) => pastBand(b, this.t())),
+    };
   });
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -921,8 +985,10 @@ export class TimelineView {
    * F-191-T04 (review of #2288): a landing opens its panel and gives it the focus, on its heading (tabindex -1), as the
    * River does (B-356-T01), so Escape closes it from the keyboard.
    */
-  protected openLanding(id: string): void {
+  protected openLanding(id: string, onGantt = false): void {
     this.groupId.set(null);
+    this.landingOnGantt.set(onGantt);
+    this.landingOpener = document.activeElement;
     this.landingId.set(id);
     afterNextRender(
       () => {
@@ -934,11 +1000,15 @@ export class TimelineView {
       { injector: this.injector },
     );
   }
-  /** F-191-T04: Close and Escape hide the train panel and give the focus back to its landing on the calendar. */
+  /** F-191-T04: Close and Escape hide the train panel and give the focus back to its landing on the calendar or the Gantt. */
   protected closeLanding(): void {
     const id = this.landingId();
     this.landingId.set(null);
-    if (id) this.host.nativeElement.querySelector<HTMLElement>(`[data-cal-landing="${CSS.escape(id)}"]`)?.focus();
+    if (!id) return;
+    const at = this.landingOnGantt()
+      ? `[data-gantt-row="${CSS.escape(id)}"] [data-testid="bx-gantt-bar"]`
+      : `[data-cal-landing="${CSS.escape(id)}"]`;
+    (this.host.nativeElement.querySelector<HTMLElement>(at) ?? (this.landingOpener as HTMLElement | null))?.focus();
   }
   /** F-181-T10: the session or night picked on the calendar, by the calendar's id; its group panel opens under it. */
   protected readonly groupId = signal<string | null>(null);

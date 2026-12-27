@@ -55,8 +55,8 @@ import {
   heldSkipSteps,
   noEndSteps,
   laneStatus,
+  idleOverQueues,
   laneRuns,
-  overQueues,
   heldSteps,
   landingPrs,
   overNumberText,
@@ -143,7 +143,7 @@ import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
-import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
+import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -963,15 +963,7 @@ export class RiverView {
   /** F-181-T07: each queue's latest batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly served = signal<readonly ServedBatch[]>([]);
   /** B-602: the queues whose batch has nothing left to do and nobody on it, though its sweep has not closed it. */
-  private readonly over = computed(() => {
-    const working = this.working();
-    const jobs = this.jobs();
-    const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
-    return overQueues(this.served(), new Map(this.nodes().map((n) => [n.id, n])), (b) => {
-      const steps = b.steps.map((s) => s.step);
-      return laneRuns(steps, { active: steps.find(active), agent: b.agent, jobs });
-    });
-  });
+  private readonly over = computed(() => idleOverQueues(this.served(), this.nodes(), this.working(), this.jobs()));
   /** B-435-T02: each queue's batch number; a batch that is closed or over leaves its lane for the past. */
   private readonly split = computed(() => servedLanes(this.served(), this.pastKept(), this.over()));
   /** What each open batch has of `pick`, by queue. */
@@ -1764,7 +1756,7 @@ export class RiverView {
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
-    return this.t().rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
+    return laneName(queue, this.t());
   }
   /**
    * Each queue's runner, from the Run block's first row (src/queue-runs.ts), the queues in parallel; B-368: a running
@@ -2040,19 +2032,12 @@ export class RiverView {
     const landings = this.landings();
     const details = this.tickDetails();
     return this.pastList().map((b) => ({
-      id: b.id,
-      label: `${queueName(b.queue)}·${b.batch}`,
-      queue: this.queueName(b.queue),
-      zone: 'past' as const,
-      done: b.done,
-      total: b.total,
-      hoursLeft: 0,
+      ...pastBand(b, this.t()),
       // F-238-T02: a past batch whose PRs wait says so, as a running one does.
-      status: landings.get(b.id)?.finished === false ? ('waiting' as const) : ('done' as const),
+      ...(landings.get(b.id)?.finished === false ? { status: 'waiting' as const } : {}),
       ...(landings.has(b.id) ? this.landingNote(landings.get(b.id)!) : {}),
       day: dayLabel(isoDay(b.ended), this.language()),
       start: b.ended,
-      ...(b.train ? { train: b.train } : {}),
       steps: b.steps.map((s) => {
         const n = byId.get(s.id);
         // F-185-T19: a skipped step says why (↷), and where it went when its queue's next batch took it.

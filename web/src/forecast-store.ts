@@ -14,7 +14,8 @@ import {
   type LandingReason,
   type Speed,
 } from '../../src/forecast.ts';
-import { forecastPlan, type HeldBatchInput } from '../../src/forecast-plan.ts';
+import type { PastBatchInput, ServedLane } from '../../src/batch-river.ts';
+import { forecastPlan } from '../../src/forecast-plan.ts';
 import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
@@ -37,7 +38,7 @@ function legacy(): Partial<ForecastSettings> {
   }
 }
 
-interface StoredQueueBatch extends HeldBatchInput {
+interface StoredQueueBatch extends ServedLane {
   agent?: { ended: string | null } | null;
   prWait?: PrWait | null;
   budget?: BatchBudget;
@@ -98,6 +99,8 @@ export class ForecastStore {
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-612-T04: each queue's latest store batch, for queues above the saved number, PR waits and budgets. */
   readonly batches = signal<readonly StoredQueueBatch[]>([]);
+  /** F-191-T20: the batches before them that ended in the last day (F-181-T31), from the same read. */
+  readonly pastBatches = signal<readonly PastBatchInput[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
   readonly controlsRead = signal<boolean | null>(null);
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
@@ -298,8 +301,12 @@ export class ForecastStore {
   /** B-612-T04: each queue's latest store batch as the service holds it now. */
   async readBatches(): Promise<void> {
     try {
-      const r = (await this.session.request('live-index/queue-batches')) as { batches?: StoredQueueBatch[] };
+      const r = (await this.session.request('live-index/queue-batches')) as {
+        batches?: StoredQueueBatch[];
+        past?: PastBatchInput[];
+      };
       this.batches.set(r.batches ?? []);
+      this.pastBatches.set(r.past ?? []);
     } catch {
       /* not read: the forecast and queue rows use no stored batches */
     }
