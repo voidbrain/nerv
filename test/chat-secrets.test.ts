@@ -3,7 +3,7 @@
 // and the coding agent are stand-ins. Invented data.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -101,7 +101,9 @@ async function world(t: TestContext, script: object[]) {
     holding: (start = START) =>
       (readdirSync(home, { recursive: true }) as string[]).filter((file) => {
         const path = join(home, file);
-        return path !== agentLog && statSync(path).isFile() && readFileSync(path).includes(start);
+        // Links are not followed: NERV's own Git folder in its data links to the repository's `packed-refs`, which may not
+        // be there, and what a link leads to is not in the home, or is read there as itself.
+        return path !== agentLog && lstatSync(path).isFile() && readFileSync(path).includes(start);
       }),
   };
 }
