@@ -28,7 +28,7 @@ test('the limits are the owner’s option A', () => {
   assert.equal(RETENTION.episodeDays, 365);
 });
 
-test('events: the payload of a sortie closed over 90 days ago is dropped, kind and time kept; an open sortie keeps all', () => {
+test('events: the payload of a sortie closed over 90 days ago is dropped, kind and time kept; an open sortie keeps all', async () => {
   const f = fixture();
   f.sortie('old', ago(100));
   f.sortie('recent', ago(10));
@@ -39,20 +39,20 @@ test('events: the payload of a sortie closed over 90 days ago is dropped, kind a
         'INSERT INTO events(sortie_id,kind,payload,created) VALUES(?,\'action.done\',\'{"result":"mail text"}\',?)',
       )
       .run(id, ago(100));
-  f.prune();
+  await f.prune();
   const rows = f.db.prepare('SELECT sortie_id AS id, kind, payload, created FROM events ORDER BY sequence').all();
-  assert.deepEqual({ ...rows[0] }, { id: 'old', kind: 'action.done', payload: '{}', created: ago(100) });
+  assert.deepEqual({ ...rows[0] }, { id: 'old', kind: 'action.done', payload: '{"result":"…"}', created: ago(100) });
   assert.equal(rows[1]!.payload, '{"result":"mail text"}');
   assert.equal(rows[2]!.payload, '{"result":"mail text"}');
   assert.throws(() => f.db.prepare("UPDATE events SET payload='x'").run(), /append-only/, 'events stay append-only');
 });
 
-test('sorties: the title of a sortie closed over 90 days ago is blanked', () => {
+test('sorties: the title of a sortie closed over 90 days ago is blanked', async () => {
   const f = fixture();
   f.sortie('old', ago(100));
   f.sortie('recent', ago(10));
   f.sortie('running', null);
-  f.prune();
+  await f.prune();
   const title = (id: string) =>
     (f.db.prepare('SELECT title FROM sorties WHERE id=?').get(id) as { title: string }).title;
   assert.equal(title('old'), '');
@@ -60,7 +60,7 @@ test('sorties: the title of a sortie closed over 90 days ago is blanked', () => 
   assert.equal(title('running'), 'Buy flour');
 });
 
-test('actions and approvals: tool arguments and card text of a sortie closed over 90 days ago are dropped', () => {
+test('actions and approvals: tool arguments and card text of a sortie closed over 90 days ago are dropped', async () => {
   const f = fixture();
   f.sortie('old', ago(100));
   f.sortie('running', null);
@@ -71,18 +71,20 @@ test('actions and approvals: tool arguments and card text of a sortie closed ove
       )
       .run('a-' + id, id, ago(100));
     f.db
-      .prepare("INSERT INTO approvals(id,action_id,card,expires,decision) VALUES(?,?,'Card text',?,NULL)")
+      .prepare(
+        'INSERT INTO approvals(id,action_id,card,expires,decision) VALUES(?,?,\'{"reason":"Card text"}\',?,\'approve\')',
+      )
       .run('p-' + id, 'a-' + id, ago(99));
   }
-  f.prune();
+  await f.prune();
   const one = (sql: string, id: string) => Object.values(f.db.prepare(sql).get(id) as object)[0];
-  assert.equal(one('SELECT args FROM actions WHERE id=?', 'a-old'), '{}');
+  assert.equal(one('SELECT args FROM actions WHERE id=?', 'a-old'), '{"q":"…","expired":true}');
   assert.equal(one('SELECT args FROM actions WHERE id=?', 'a-running'), '{"q":"x"}');
-  assert.equal(one('SELECT card FROM approvals WHERE id=?', 'p-old'), '{}');
-  assert.equal(one('SELECT card FROM approvals WHERE id=?', 'p-running'), 'Card text');
+  assert.equal(one('SELECT card FROM approvals WHERE id=?', 'p-old'), '{"reason":"…"}');
+  assert.equal(one('SELECT card FROM approvals WHERE id=?', 'p-running'), '{"reason":"Card text"}');
 });
 
-test('episodes: summaries over a year old go with their search entry; the newest one stays as the consolidation cursor', () => {
+test('episodes: summaries over a year old go with their search entry; the newest one stays as the consolidation cursor', async () => {
   const f = fixture();
   const add = (id: string, days: number) => {
     f.db
@@ -95,7 +97,7 @@ test('episodes: summaries over a year old go with their search entry; the newest
   add('ancient', 500);
   add('old', 400);
   add('fresh', 10);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM episodes ORDER BY until')
@@ -108,11 +110,11 @@ test('episodes: summaries over a year old go with their search entry; the newest
   lone.db
     .prepare("INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created) VALUES('only',?,?,'x',1,0,?)")
     .run(ago(401), ago(400), ago(400));
-  lone.prune();
+  await lone.prune();
   assert.equal(lone.count('episodes'), 1);
 });
 
-test('fact history: the history of a fact forgotten over 30 days ago goes; active facts keep theirs', () => {
+test('fact history: the history of a fact forgotten over 30 days ago goes; active facts keep theirs', async () => {
   const f = fixture();
   const fact = (id: string, status: string, updated: string) => {
     f.db
@@ -125,7 +127,7 @@ test('fact history: the history of a fact forgotten over 30 days ago goes; activ
   fact('gone-old', 'forgotten', ago(40));
   fact('gone-new', 'forgotten', ago(10));
   fact('live', 'active', ago(40));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT DISTINCT fact_id AS id FROM fact_history ORDER BY id')
@@ -136,14 +138,14 @@ test('fact history: the history of a fact forgotten over 30 days ago goes; activ
   assert.equal(f.count('facts'), 3);
 });
 
-test('the diary: entries over a year old go', () => {
+test('the diary: entries over a year old go', async () => {
   const f = fixture();
   for (const [day, at] of [
     ['2029-01-01', ago(500)],
     ['2031-06-01', ago(14)],
   ] as const)
     f.db.prepare("INSERT INTO chronicle_eva_entries VALUES(?,'en','A quiet day','m',1,0,?)").run(day, at);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT day FROM chronicle_eva_entries')
@@ -153,7 +155,7 @@ test('the diary: entries over a year old go', () => {
   );
 });
 
-test('reminders: done or cancelled over 180 days ago go; one still waiting stays however old', () => {
+test('reminders: done or cancelled over 180 days ago go; one still waiting stays however old', async () => {
   const f = fixture();
   const add = (id: string, delivered: string | null, cancelled: string | null) =>
     f.db
@@ -167,7 +169,7 @@ test('reminders: done or cancelled over 180 days ago go; one still waiting stays
   f.db
     .prepare("INSERT INTO deliveries(id,reminder_id,message,created,read_at) VALUES('d1','done-old','Call mum',?,NULL)")
     .run(ago(200));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM reminders ORDER BY id')
@@ -178,7 +180,7 @@ test('reminders: done or cancelled over 180 days ago go; one still waiting stays
   assert.equal(f.count('reminder_done'), 0);
 });
 
-test('the inbox: messages read over 90 days ago go with their channel rows; unread ones stay', () => {
+test('the inbox: messages read over 90 days ago go with their channel rows; unread ones stay', async () => {
   const f = fixture();
   const add = (id: string, readAt: string | null) => {
     f.db.prepare("INSERT INTO deliveries(id,message,created,read_at) VALUES(?,'Hello',?,?)").run(id, ago(200), readAt);
@@ -187,7 +189,7 @@ test('the inbox: messages read over 90 days ago go with their channel rows; unre
   add('read-old', ago(100));
   add('read-new', ago(10));
   add('unread-old', null);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM deliveries ORDER BY id')
@@ -198,7 +200,7 @@ test('the inbox: messages read over 90 days ago go with their channel rows; unre
   assert.equal(f.count('delivery_channels'), 2);
 });
 
-test('watches: a run finished over 90 days ago goes with its notices; an unfinished one stays', () => {
+test('watches: a run finished over 90 days ago goes with its notices; an unfinished one stays', async () => {
   const f = fixture();
   const add = (trigger: string, finished: string | null) => {
     f.sortie('s-' + trigger, finished);
@@ -211,7 +213,7 @@ test('watches: a run finished over 90 days ago goes with its notices; an unfinis
   };
   add('old', ago(100));
   add('running', null);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT trigger_id AS t FROM watch_runs')
@@ -228,7 +230,7 @@ test('watches: a run finished over 90 days ago goes with its notices; an unfinis
   );
 });
 
-test('work sent to another base: done over 30 days ago goes; unfinished stays', () => {
+test('work sent to another base: done over 30 days ago goes; unfinished stays', async () => {
   const f = fixture();
   const add = (id: string, done: string | null) => {
     f.db
@@ -241,7 +243,7 @@ test('work sent to another base: done over 30 days ago goes; unfinished stays', 
   add('done-old', ago(40));
   add('done-new', ago(5));
   add('pending', null);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM kaji_outbox ORDER BY id')
@@ -252,7 +254,7 @@ test('work sent to another base: done over 30 days ago goes; unfinished stays', 
   assert.equal(f.count('kaji_outbox_pilots'), 2);
 });
 
-test('orchestration: a run that ended over 30 days ago goes with its pieces; a running one stays', () => {
+test('orchestration: a run that ended over 30 days ago goes with its pieces; a running one stays', async () => {
   const f = fixture();
   const add = (id: string, status: string, updated: string) => {
     f.db
@@ -272,7 +274,7 @@ test('orchestration: a run that ended over 30 days ago goes with its pieces; a r
   add('ended-old', 'completed', ago(40));
   add('ended-new', 'failed', ago(5));
   add('running-old', 'running', ago(40));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM orchestration_runs ORDER BY id')
@@ -289,7 +291,7 @@ test('orchestration: a run that ended over 30 days ago goes with its pieces; a r
     assert.equal(f.count(t), 2, t);
 });
 
-test('coding job detail: a job that ended over 30 days ago goes; a running one stays', () => {
+test('coding job detail: a job that ended over 30 days ago goes; a running one stays', async () => {
   const f = fixture();
   const add = (id: string, ended: string | null) =>
     f.db
@@ -300,7 +302,7 @@ test('coding job detail: a job that ended over 30 days ago goes; a running one s
   add('old', ago(40));
   add('new', ago(5));
   add('running', null);
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM eva_jobs ORDER BY id')
@@ -310,7 +312,7 @@ test('coding job detail: a job that ended over 30 days ago goes; a running one s
   );
 });
 
-test('lists: ticked items over 30 days old go; unticked ones stay', () => {
+test('lists: ticked items over 30 days old go; unticked ones stay', async () => {
   const f = fixture();
   f.db.prepare("INSERT INTO lists VALUES('l','Shopping','shopping',?,?)").run(ago(300), ago(300));
   const item = (id: string, done: number, updated: string) =>
@@ -318,7 +320,7 @@ test('lists: ticked items over 30 days old go; unticked ones stay', () => {
   item('ticked-old', 1, ago(40));
   item('ticked-new', 1, ago(5));
   item('open-old', 0, ago(40));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM list_items ORDER BY id')
@@ -328,7 +330,7 @@ test('lists: ticked items over 30 days old go; unticked ones stay', () => {
   );
 });
 
-test('saved documents: the history of a document removed over 30 days ago goes; the document itself and live ones keep theirs', () => {
+test('saved documents: the history of a document removed over 30 days ago goes; the document itself and live ones keep theirs', async () => {
   const f = fixture();
   const add = (id: string, status: string, updated: string) => {
     f.db
@@ -345,7 +347,7 @@ test('saved documents: the history of a document removed over 30 days ago goes; 
   add('gone-old', 'removed', ago(40));
   add('gone-new', 'removed', ago(10));
   add('live', 'active', ago(40));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT DISTINCT document_id AS id FROM saved_document_history ORDER BY id')
@@ -355,7 +357,7 @@ test('saved documents: the history of a document removed over 30 days ago goes; 
   );
 });
 
-test('pantry purchases over a year old go', () => {
+test('pantry purchases over a year old go', async () => {
   const f = fixture();
   f.db.prepare("INSERT INTO pantry_items VALUES('i','Rice','rice',NULL,0,?)").run(ago(500));
   for (const [id, days] of [
@@ -363,7 +365,7 @@ test('pantry purchases over a year old go', () => {
     ['new', 30],
   ] as const)
     f.db.prepare("INSERT INTO pantry_purchases VALUES(?,'i',?,'owner',?)").run(id, ago(days), ago(days));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM pantry_purchases')
@@ -373,15 +375,15 @@ test('pantry purchases over a year old go', () => {
   );
 });
 
-test('milestones over a year old go', () => {
+test('milestones over a year old go', async () => {
   const f = fixture();
   for (const days of [400, 30])
     f.db.prepare("INSERT INTO milestones(at,kind,subject) VALUES(?,'k','s')").run(ago(days));
-  f.prune();
+  await f.prune();
   assert.equal(f.count('milestones'), 1);
 });
 
-test('drone crashes over two years old go', () => {
+test('drone crashes over two years old go', async () => {
   const f = fixture();
   f.db.prepare("INSERT INTO drones VALUES('d','Quad',NULL,NULL,?)").run(ago(900));
   for (const [id, days] of [
@@ -393,7 +395,7 @@ test('drone crashes over two years old go', () => {
         "INSERT INTO drone_crashes(id,drone_id,category,position,damage,crashed_at) VALUES(?,'d','frame','front','bent',?)",
       )
       .run(id, ago(days));
-  f.prune();
+  await f.prune();
   assert.deepEqual(
     f.db
       .prepare('SELECT id FROM drone_crashes')
@@ -403,7 +405,7 @@ test('drone crashes over two years old go', () => {
   );
 });
 
-test('battery records of a pack retired over a year ago go; the pack and a live pack’s records stay', () => {
+test('battery records of a pack retired over a year ago go; the pack and a live pack’s records stay', async () => {
   const f = fixture();
   let pack = 0;
   const add = (id: string, retired: string | null) => {
@@ -418,7 +420,7 @@ test('battery records of a pack retired over a year ago go; the pack and a live 
   add('retired-old', ago(400));
   add('retired-new', ago(30));
   add('live', null);
-  f.prune();
+  await f.prune();
   assert.equal(f.count('batteries'), 3);
   assert.deepEqual(
     f.db
@@ -430,10 +432,10 @@ test('battery records of a pack retired over a year ago go; the pack and a live 
   assert.equal(f.count('battery_resistance_records'), 2);
 });
 
-test('a second prune the same day changes nothing', () => {
+test('a second prune the same day changes nothing', async () => {
   const f = fixture();
   f.sortie('old', ago(100));
   f.db.prepare("INSERT INTO milestones(at,kind,subject) VALUES(?,'k','s')").run(ago(400));
-  assert.ok(Object.values(f.prune()).some((n) => n > 0));
-  assert.ok(Object.values(f.prune()).every((n) => n === 0));
+  assert.ok(Object.values(await f.prune()).some((n) => n > 0));
+  assert.ok(Object.values(await f.prune()).every((n) => n === 0));
 });
