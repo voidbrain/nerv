@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxButton, BxDialog } from '@voidbrain/bricks/components';
+import { BxButton, BxDialog, BxDisclosure } from '@voidbrain/bricks/components';
 import {
   baseUpdateQuestion,
   degradedBanner,
@@ -30,7 +30,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
  */
 @Component({
   selector: 'nerv-health-panel',
-  imports: [BxButton, BxDialog, Panel],
+  imports: [BxButton, BxDialog, BxDisclosure, Panel],
   template: `
     <nerv-panel [heading]="t().hlTitle" headingId="dash-health" id="health">
       <button panel-meta type="button" class="open" data-testid="hl-run-doctor" [disabled]="running()" (click)="runDoctor()">
@@ -135,15 +135,14 @@ const RESTART_WAIT_MS = 16 * 60_000;
         @if (attempt(); as a) {
           <p [class]="a.tone" data-testid="hl-last-attempt">{{ a.text }}</p>
         }
-        <details class="details" data-testid="hl-details">
-          <summary>{{ t().hlAllDetails }}</summary>
+        <bx-disclosure class="details" data-testid="hl-details" [summary]="t().hlAllDetails">
           @for (s of details(); track s.id) {
             <section class="detail" [attr.data-detail]="s.id">
               <h3>{{ s.title }}</h3>
               <pre>{{ s.text }}</pre>
             </section>
           }
-        </details>
+        </bx-disclosure>
       }
     </nerv-panel>
     <bx-dialog [dismissible]="true" [open]="!!asked()" [heading]="asked()?.heading ?? ''" (closed)="asked.set(null)">
@@ -297,10 +296,8 @@ const RESTART_WAIT_MS = 16 * 60_000;
       overflow-wrap: anywhere;
     }
     .details {
+      display: block;
       margin-top: 8px;
-    }
-    .details summary {
-      cursor: pointer;
     }
     .detail h3 {
       font-size: 11px;

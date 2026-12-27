@@ -107,7 +107,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.chat,
           );
           // F-130-T47: "All the details" is folded until opened, then names each thing the other parts do not show.
-          const details = `${panel}.querySelector('[data-testid="hl-details"]')`;
+          const details = `${panel}.querySelector('[data-testid="hl-details"] details')`;
           assert.equal(await evaluate(`${details}.open`), false, 'folded at first');
           assert.equal(await evaluate(`${details}.querySelector('summary').textContent.trim()`), w.details);
           await evaluate(`${details}.querySelector('summary').click()`);
