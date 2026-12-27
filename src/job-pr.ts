@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { homedir, hostname, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
+import { besideJobsGitEnv, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
 
@@ -197,7 +197,7 @@ export function stepFit(
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore'],
-      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
+      env: besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' }),
     });
   const task = (ref: string): TaskFile | undefined => {
     try {
