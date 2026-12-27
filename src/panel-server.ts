@@ -94,7 +94,9 @@ const dashboardOnly = (card: Card): boolean => {
     card.tool === 'kaji.run' ||
     card.pattern === 'blue' ||
     !['read', 'write-local', 'write-external'].includes(card.effect) ||
-    card.outside !== undefined
+    card.outside !== undefined ||
+    // B-598: the card's secret was hidden when it was kept, so the text alone does not say that one is there.
+    JSON.stringify(card.args).includes('[redacted]')
   );
 };
 

@@ -548,13 +548,25 @@ export class StoreSorties {
         'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
       );
     const settingCard = this.host.db
-      .prepare('SELECT x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?')
-      .get(id) as { tool: string; args: string };
+      .prepare(
+        'SELECT x.id, x.tool, x.args, a.decision, a.expires FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+      )
+      .get(id) as { id: string; tool: string; args: string; decision: string | null; expires: string };
     const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
     if (OWNER_SETTING_ONLY.has(names) && decision !== 'reject' && !ownerSave(source))
       throw this.refused(
         'A queue is approved only by its Save on the page or the phone; here it can only be rejected.',
         'Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare.',
+      );
+    if (
+      decision === 'approve' &&
+      !settingCard.decision &&
+      settingCard.expires > new Date().toISOString() &&
+      this.host.ledger.secretLost(settingCard.id)
+    )
+      throw this.refused(
+        'Nothing was started: this card hides a secret, which NERV never saves, and NERV restarted since. Reject the card and ask for it again.',
+        'Non è partito nulla: questa card nasconde un segreto, che NERV non salva mai, e NERV nel frattempo è ripartito. Rifiuta la card e chiedilo di nuovo.',
       );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
@@ -565,15 +577,19 @@ export class StoreSorties {
           )
           .get(id) as { decision: string | null; action_id: string; tool: string; args: string } | undefined;
         if (row && !row.decision && row.tool === 'memory.remember') {
-          const parsed = JSON.parse(row.args) as { text?: unknown; suggestedText?: unknown };
+          const parsed = this.host.ledger.argsOf(row.action_id, row.args) as {
+            text?: unknown;
+            suggestedText?: unknown;
+          };
           if (
             typeof parsed.suggestedText === 'string' &&
             parsed.suggestedText.trim() &&
             parsed.suggestedText !== parsed.text
           ) {
-            this.host.db
-              .prepare('UPDATE actions SET args=? WHERE id=?')
-              .run(JSON.stringify({ text: parsed.suggestedText.trim(), originalText: parsed.text }), row.action_id);
+            this.host.ledger.replaceArgs(row.action_id, {
+              text: parsed.suggestedText.trim(),
+              originalText: parsed.text,
+            });
           }
         }
       }
@@ -1367,11 +1383,13 @@ export class StoreSorties {
     if (sortie.status !== 'failed') throw new Error('Only a failed sortie can be sent again.');
     const last = db
       .prepare(
-        `SELECT e.kind,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id
+        `SELECT e.kind,x.id,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id
          WHERE e.sortie_id=? AND e.kind IN ('action.done','action.failed') ORDER BY e.sequence DESC LIMIT 1`,
       )
-      .get(sortieId) as { kind: string; tool: string; args: string } | undefined;
+      .get(sortieId) as { kind: string; id: string; tool: string; args: string } | undefined;
     if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
+    if (this.host.ledger.hidesSecret(last.id))
+      throw new Error('This action held a secret, which NERV does not keep: ask for it again.');
     // The coordinator makes these calls itself: nothing would run after the new card's approval.
     if (!hasExecutor(last.tool)) throw new Error(`${last.tool} runs outside NERV: ask for it again in chat.`);
     // A retry counts while it waits, once it ran, and while its approval can still run it (NERV stopped in between);
@@ -1542,7 +1560,7 @@ export class StoreSorties {
       )
       .get(actionId, sortieId) as { grant_id: string; tool: string; args: string } | undefined;
     if (!row || hasExecutor(row.tool)) throw new Error('No approved MCP action with that ID.');
-    const args = JSON.parse(row.args) as Record<string, unknown>;
+    const args = this.host.ledger.argsOf(actionId, row.args);
     this.host.ledger.authorize(row.grant_id, row.tool, args);
     this.host.ledger.intake(sortieId, 'mcp:' + row.tool, 'tainted');
     return { tool: row.tool, args };

@@ -22,6 +22,7 @@ import {
   type Trust,
   type Verdict,
 } from './policy.ts';
+import { redactOutput, redactValue } from './coding-job-output.ts';
 import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
 import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
@@ -157,7 +158,7 @@ const MAX_REASON_CHARS = 500;
 /** Payload bytes per event page, so a page fits one IPC frame (rpc.ts MAX_FRAME_BYTES) with room for the envelope. */
 const EVENT_PAGE_BYTES = 32_768;
 const clampVerdict = (v: Verdict | undefined) =>
-  v && typeof v.reason === 'string' ? { ...v, reason: v.reason.slice(0, MAX_REASON_CHARS) } : v;
+  v && typeof v.reason === 'string' ? { ...v, reason: redactOutput(v.reason).slice(0, MAX_REASON_CHARS) } : v;
 /** Key order never changes the hash, so a grant binds the exact arguments that were reviewed. */
 const canonical = (v: unknown): string =>
   Array.isArray(v)
@@ -184,6 +185,36 @@ export class Ledger {
   mayStart?: (tool: string) => void;
   /** Granted MCP tools (F-021), refreshed from config by the scheduler before each preview and action. */
   private external = new Map<string, Tool>();
+  /** B-598: the arguments of open actions that hold a secret, as they were proposed: only here, never in the database. */
+  private readonly unkept = new Map<string, Record<string, unknown>>();
+  /** The arguments an action runs with; `kept` is what the database has of them. */
+  argsOf(actionId: string, kept: string): Record<string, unknown> {
+    return this.unkept.get(actionId) ?? (JSON.parse(kept) as Record<string, unknown>);
+  }
+  /** The owner's corrected arguments for an action that still waits: what the database may keep of them. */
+  replaceArgs(actionId: string, args: Record<string, unknown>): void {
+    const kept = JSON.stringify(redactValue(args));
+    if (this.unkept.has(actionId)) this.unkept.set(actionId, args);
+    this.db.prepare('UPDATE actions SET args=? WHERE id=?').run(kept, actionId);
+  }
+  hidesSecret(actionId: string): boolean {
+    const row = this.db.prepare('SELECT ballot FROM actions WHERE id=?').get(actionId) as
+      { ballot: string } | undefined;
+    return !!row && (JSON.parse(row.ballot) as Ballot).hidden === true;
+  }
+  /** NERV restarted, or this base took over: the hidden value is gone, so the action can no longer run as approved. */
+  secretLost(actionId: string): boolean {
+    return !this.unkept.has(actionId) && this.hidesSecret(actionId);
+  }
+  /** Lets go of the arguments of actions that ended or can no longer run. */
+  private forgetEnded(): void {
+    const open = this.db.prepare(
+      `SELECT 1 FROM actions x LEFT JOIN approvals a ON a.action_id=x.id LEFT JOIN grants g ON g.action_id=x.id
+       WHERE x.id=? AND ((a.id IS NOT NULL AND a.decision IS NULL) OR (g.id IS NOT NULL AND g.revoked IS NULL))
+       AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+    );
+    for (const id of this.unkept.keys()) if (!open.get(id)) this.unkept.delete(id);
+  }
   setExternal(tools: Tool[]): void {
     this.external = new Map(tools.map((t) => [t.name, t]));
   }
@@ -254,6 +285,7 @@ export class Ledger {
       (trust !== 'trusted' && trust !== 'tainted')
     )
       throw new Error('Invalid sortie.');
+    title = redactOutput(title.trim());
     // Avoid four-character short-ID collisions with existing sorties when possible (B-061).
     let id = randomUUID();
     const exists = this.db.prepare('SELECT 1 FROM sorties WHERE id LIKE ? LIMIT 1');
@@ -261,8 +293,8 @@ export class Ledger {
     return this.tx(() => {
       this.db
         .prepare('INSERT INTO sorties(id,source,title,trust,status,created) VALUES(?,?,?,?,?,?)')
-        .run(id, source, title.trim(), trust, 'open', iso(now));
-      this.event(id, null, 'sortie.opened', { source, title: title.trim(), trust }, now);
+        .run(id, source, title, trust, 'open', iso(now));
+      this.event(id, null, 'sortie.opened', { source, title, trust }, now);
       return id;
     });
   }
@@ -559,13 +591,22 @@ export class Ledger {
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
       if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      const keptArgs = redactValue(p.args);
+      const kept = JSON.stringify(keptArgs);
+      if (kept !== JSON.stringify(p.args)) {
+        result.hidden = true;
+        if (result.outcome === 'approval')
+          result.reason = `A secret is hidden on this card; the action runs with it. ${result.reason}`;
+      }
       // B-585: on every card of such a request, first: also the ones that asked before.
       const source = outside.length && result.outcome === 'approval' ? outsideSentence(outside) : undefined;
       if (source) result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
+      if (result.hidden) this.unkept.set(actionId, p.args);
+      result.reason = redactOutput(result.reason);
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')
-        .run(actionId, sortieId, p.tool, JSON.stringify(p.args), JSON.stringify(result), iso(now));
+        .run(actionId, sortieId, p.tool, kept, JSON.stringify(result), iso(now));
       this.event(sortieId, actionId, 'ballot', result, now);
       if (result.outcome === 'reject') {
         this.db.prepare('UPDATE sorties SET rejects=rejects+1 WHERE id=?').run(sortieId);
@@ -579,7 +620,7 @@ export class Ledger {
         sortieId,
         actionId,
         tool: p.tool,
-        args: p.args,
+        args: keptArgs,
         effect: result.effect,
         pattern: result.pattern,
         sync: result.sync,
@@ -637,7 +678,7 @@ export class Ledger {
         sortieId: row.sortie_id,
         actionId: row.id,
         tool: row.tool,
-        args: JSON.parse(row.args) as Record<string, unknown>,
+        args: this.argsOf(row.id, row.args),
         used: row.used !== null || this.approvals.waits(row.id),
       }
     );
@@ -1049,7 +1090,8 @@ export class Ledger {
           'action.failed',
           {
             tool,
-            error: outcome.error.slice(0, 500),
+            // B-598: hidden before the cut, which could leave a part of a secret that no longer looks like one.
+            error: redactOutput(outcome.error).slice(0, 500),
             ...(outcome.unknown ? { unknown: true as const } : {}),
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...(evaInstance ? { evaInstance } : {}),
@@ -1082,6 +1124,8 @@ export class Ledger {
       tx: (fn) => this.tx(fn),
       event: (sortieId, actionId, kind, payload, now) => this.event(sortieId, actionId, kind, payload, now),
       issue: (actionId, tool, args, sortieId, now) => this.issue(actionId, tool, args, sortieId, now),
+      argsOf: (actionId, kept) => this.argsOf(actionId, kept),
+      secretLost: (actionId) => this.secretLost(actionId),
     }));
   }
   pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
@@ -1115,7 +1159,9 @@ export class Ledger {
     return this.approvals.expiredSince(since, limit);
   }
   expire(now = new Date()): number {
-    return this.approvals.expire(now);
+    const expired = this.approvals.expire(now);
+    this.forgetEnded();
+    return expired;
   }
   authorize(grantId: string, tool: string, args: Record<string, unknown>, now = new Date()): void {
     return this.approvals.authorize(grantId, tool, args, now);
@@ -1166,7 +1212,8 @@ export class Ledger {
             .prepare("UPDATE sorties SET status=?,closed=? WHERE id=? AND status='open'")
             .run(status, iso(now), sortieId).changes,
         ) > 0;
-      if (changed && status === 'failed') this.event(sortieId, null, 'sortie.failed', reason ? { reason } : {}, now);
+      if (changed && status === 'failed')
+        this.event(sortieId, null, 'sortie.failed', reason ? { reason: redactOutput(reason) } : {}, now);
       else if (changed) this.event(sortieId, null, 'sortie.done', {}, now);
       return changed;
     });

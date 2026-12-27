@@ -278,6 +278,23 @@ export function redactOutput(text: string): string {
   return out;
 }
 
+const SECRET_NAME = /(?:token|secret|password|passwd|api_?key)$/i;
+
+/** B-598: `redactOutput` for each text in a JSON value; under a name that says it is a secret, the whole text. */
+export function redactValue<T>(value: T, name = ''): T {
+  const hide = (v: unknown, k: string): unknown =>
+    typeof v === 'string'
+      ? v && SECRET_NAME.test(k)
+        ? '[redacted]'
+        : redactOutput(v)
+      : Array.isArray(v)
+        ? v.map((item) => hide(item, k))
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([key, item]) => [key, hide(item, key)]))
+          : v;
+  return hide(value, name) as T;
+}
+
 /** What of a match stays: a secret's name before it, its closing quote after it. */
 function around(match: string, groups: readonly unknown[]): [before: string, after: string] {
   const [name, end] = groups.filter((g): g is string => typeof g === 'string');
