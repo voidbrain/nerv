@@ -105,5 +105,6 @@ describe('F-276-T01 the wrapper for an outside agent', () => {
       run.child.kill('SIGTERM');
       assert.equal((await run.ended).status, 143);
       assert.match(nerv.calls().at(-1)!, /^agent end .* --result stopped$/);
-    }));
+    }),
+  );
 });
