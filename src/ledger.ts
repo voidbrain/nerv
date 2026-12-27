@@ -522,10 +522,11 @@ export class Ledger {
    * B-585-T05: a recalled summary and the requests it was written from; undefined for a fact. One stored without them (an
    * older version) goes by the requests of its period; when some are gone, by one nobody can find, which counts as outside.
    */
-  private summarized(id: string): { until: string; requests: string[] } | undefined {
+  private summarized(id: string): { until?: string; requests: string[] } | undefined {
     const e = this.db.prepare('SELECT since,until,exchanges,requests FROM episodes WHERE id=?').get(id) as
       { since: string; until: string; exchanges: number; requests: string | null } | undefined;
-    if (!e) return undefined;
+    // F-137-T03 deletes old summaries, never a fact: what is neither was a summary, and nobody can say of what.
+    if (!e) return this.db.prepare('SELECT 1 FROM facts WHERE id=?').get(id) ? undefined : { requests: [''] };
     const requests = e.requests
       ? (JSON.parse(e.requests) as string[])
       : this.requestsBetween(e.since, e.until).map((r) => r.sortie_id);

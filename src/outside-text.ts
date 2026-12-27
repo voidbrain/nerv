@@ -46,8 +46,8 @@ export const outsideSentence = (sources: readonly string[], night = false): stri
   `${night ? 'This comes from a conversation with text from outside' : 'Text from outside is in this conversation'}: ${firstOf(sources, 3, '; ')}.`;
 
 /** B-585-T05: a recalled summary on a card: when it was written, and the mails, page or server its text came from. */
-export const namedSummary = (until: string, sources: readonly string[]): string =>
-  `the summary written on ${until.slice(0, 10)}, which holds text from ${firstOf(sources, 2, ' and ')}`;
+export const namedSummary = (until: string | undefined, sources: readonly string[]): string =>
+  `${until ? `the summary written on ${until.slice(0, 10)}` : 'a summary that is no longer kept'}, which holds text from ${firstOf(sources, 2, ' and ')}`;
 
 /** The mails, the page or the saved FPV notes in a tool's result, for a card; empty when it holds none. */
 export function namedSources(value: unknown): string[] {
