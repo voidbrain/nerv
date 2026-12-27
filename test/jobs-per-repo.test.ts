@@ -644,7 +644,7 @@ describe(
       }
     });
 
-    it('after a restart: the next job and the state of the last one go by the config of before it', async () => {
+    it('after a restart: the state of the last job goes by the config of before it, and the next one asks', async () => {
       const s = setUp();
       try {
         const script = join(s.root, 'first.ts');
@@ -662,23 +662,17 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${J
         assert.throws(() => execFileSync(process.execPath, [script], { stdio: 'pipe' }), { status: 9 });
         const kept = join(s.data, 'shared-git-config');
         for (const file of readdirSync(kept))
-          if (file.endsWith('.json')) assert.equal(statSync(join(kept, file)).mode & 0o777, 0o600);
+          if (!file.endsWith('.git')) assert.equal(statSync(join(kept, file)).mode & 0o777, 0o600);
         await jobWorkState(join(s.root, 'alpha.worktrees', 'job-one'), s.data);
-        let told = '';
-        const second = await runCodingJobInWorktree(
+        const second = runCodingJobInWorktree(
           { repoId: 'alpha', jobId: 'two', prompt: 'x' },
           s.allow,
-          async () => OK,
-          { dataDir: s.data, onOutput: (chunk) => void (told += chunk) },
+          async () => assert.fail('no job runs'),
+          { dataDir: s.data },
         );
+        await assert.rejects(second, /cannot tell who changed it/);
         assert.deepEqual(s.marks(), []);
-        assert.equal(second.status, 'completed');
-        assert.equal(readFileSync(s.config, 'utf8'), s.before);
-        assert.match(told, /put back/);
-        const [replaced, ...more] = readdirSync(kept).filter((name) => !name.endsWith('.git'));
-        assert.deepEqual(more, [], 'the copy goes with the last job; what it replaced stays for the owner');
-        assert.equal(readFileSync(join(kept, replaced!), 'utf8'), s.changed);
-        assert.equal(statSync(join(kept, replaced!)).mode & 0o777, 0o600);
+        assert.equal(readFileSync(s.config, 'utf8'), s.changed, 'nothing is put back without a word');
       } finally {
         s.done();
       }

@@ -4,12 +4,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -25,6 +28,7 @@ import {
   testFirstRefusal,
 } from '../src/coding-job.ts';
 import { checkCoordinatorLiveness } from '../src/coordinator-liveness.ts';
+import { Lander } from '../src/lander.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { readKnownPackages } from '../src/package-request.ts';
 import { openPr } from '../src/pr-worker.ts';
@@ -157,15 +161,15 @@ function setUp() {
       assert.equal(other.status, 'failed');
       assert.equal(readFileSync(config, 'utf8'), before);
     },
-    /** A job whose NERV stopped in the middle, after a change of the config. */
-    interrupted: () => {
+    /** A job whose NERV stopped in the middle; the config is then as `after`. */
+    interrupted: (after: string) => {
       const script = join(root, 'first.ts');
       writeFileSync(
         script,
         `import { writeFileSync } from 'node:fs';
 import { runCodingJobInWorktree } from ${JSON.stringify(new URL('../src/coding-job.ts', import.meta.url).href)};
 await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'cut', prompt: 'x' }, ${JSON.stringify(allow)}, async () => {
-  writeFileSync(${JSON.stringify(config)}, ${JSON.stringify(changed)});
+  writeFileSync(${JSON.stringify(config)}, ${JSON.stringify(after)});
   process.exit(9);
 }, { dataDir: ${JSON.stringify(data)} });
 `,
@@ -227,23 +231,82 @@ describe(
       }
     });
 
-    it('after a stop, on the thread that opens PRs, until the next job has put the config back', async () => {
+    it('after a stop, on the thread that opens PRs, with a config that nobody changed', async () => {
       const s = setUp();
       const store = new Store(':memory:', undefined, { home: s.data });
       try {
         const request = await s.finished('b-900-t01-0123abcd');
-        s.interrupted();
+        s.interrupted(`${s.before}[branch "other"]\n\tremote = origin\n`);
         s.forget();
         const pushed = await openPr('coding.push_pr', request, undefined, undefined, (r) => r.pushed);
         assert.equal(pushed.prUrl, PR);
         assert.ok(pushed.namedHead, JSON.stringify(pushed.unnamed));
         assert.deepEqual(s.marks(), ['gh', 'guard']);
-        assert.equal(readFileSync(s.config, 'utf8'), s.changed, 'a push puts nothing back');
+        assert.equal((await s.job('next', async () => {})).status, 'completed');
+        assert.match(readFileSync(s.config, 'utf8'), /branch "other"/);
       } finally {
         store.close();
         s.done();
       }
     });
+
+    // After a stop NERV cannot tell a job's change from the owner's: it undoes neither, runs neither and asks.
+    for (const keeps of [true, false])
+      it(`a config that is not the one of before a stop: NERV asks, and the owner ${keeps ? 'keeps his' : 'goes back'}`, async () => {
+        const s = setUp();
+        const store = new Store(':memory:', undefined, { home: s.data });
+        try {
+          const request = await s.finished('b-900-t01-0123abcd');
+          s.interrupted(s.before);
+          const own = s.before.replace(s.origin, s.elsewhere);
+          writeFileSync(s.config, own);
+          let words = '';
+          const asked = (e: Error) => {
+            words = e.message;
+            return e.message.includes(s.config);
+          };
+          assert.throws(() => pushBranchAndOpenPr(request), asked);
+          await assert.rejects(
+            s.job('next', async () => assert.fail('no job runs')),
+            asked,
+          );
+          const notices: string[] = [];
+          const lander = new Lander({
+            db: store.db,
+            checkout: () => s.repo,
+            notify: (m) => void notices.push(m),
+            tool: join(s.root, 'none.mjs'),
+            dataDir: s.data,
+          });
+          lander.request({ repo: 'alpha', pr: 7, head: 'a'.repeat(40) }, 'one');
+          await lander.settled('alpha');
+          assert.equal(lander.rows()[0]!.state, 'failed');
+          assert.ok(notices.join().includes(s.config), notices.join());
+          assert.equal(readFileSync(s.config, 'utf8'), own, 'nothing is undone');
+          for (const remote of [s.origin, s.elsewhere]) assert.equal(git(remote, 'branch', '--list', 'coding/*'), '');
+
+          const [before, copy] = ['before', 'json'].map((end) => new RegExp(`"([^"]+\\.${end})"`).exec(words)![1]!);
+          assert.equal(readFileSync(before!, 'utf8'), s.before);
+          assert.equal(statSync(before!).mode & 0o777, 0o600);
+          if (keeps) rmSync(copy!);
+          else copyFileSync(before!, s.config);
+          pushBranchAndOpenPr(request, () => PR);
+          assert.notEqual(git(keeps ? s.elsewhere : s.origin, 'branch', '--list', request.branch), '');
+          assert.equal(git(keeps ? s.origin : s.elsewhere, 'branch', '--list', request.branch), '');
+          const next = s.job('next', async () => {});
+          if (keeps)
+            await next.catch(() => {}); // The other remote has no main to start from.
+          else assert.equal((await next).status, 'completed');
+          assert.equal(readFileSync(s.config, 'utf8'), keeps ? own : s.before);
+          assert.deepEqual(
+            readdirSync(join(s.data, 'shared-git-config')).filter((name) => !name.endsWith('.git')),
+            [],
+          );
+        } finally {
+          store.close();
+          s.done();
+        }
+      });
 
     it('a PR of the solution order, from its fetch to the end of its worktree', async () => {
       const s = setUp();
@@ -302,12 +365,21 @@ describe(
         const runs = join(s.repo, '.git', 'nerv-runs');
         // No process has the first number; this one runs.
         const [left, used] = [join(runs, 'git-99999999-a'), join(runs, `git-${process.pid}-a`)];
-        for (const dir of [left, used]) mkdirSync(join(dir, 'store'), { recursive: true });
+        for (const dir of [left, used])
+          for (const made of ['lfs', 'logs']) mkdirSync(join(dir, made), { recursive: true });
+        // Programs, and what NERV does not know, never come from there.
+        const never = ['hooks', 'modules', 'store'];
+        rmSync(join(s.repo, '.git', 'hooks'), { recursive: true });
+        for (const name of never) {
+          mkdirSync(join(left, name));
+          writeFileSync(join(left, name, 'pre-commit'), 'x');
+        }
         symlinkSync(join(s.repo, '.git', 'objects'), join(left, 'objects'));
         assert.equal((await s.job('one', async () => {})).status, 'completed');
         assert.ok(!existsSync(left));
         assert.ok(existsSync(used));
-        assert.ok(existsSync(join(s.repo, '.git', 'store')));
+        assert.ok(existsSync(join(s.repo, '.git', 'lfs')));
+        for (const name of never) assert.ok(!existsSync(join(s.repo, '.git', name)), name);
         assert.equal(git(s.repo, 'fsck'), '');
       } finally {
         s.done();
