@@ -250,6 +250,8 @@ import { LaneStarter } from './lane-starter.ts';
 import { Lanes, type LaneStart } from './lanes.ts';
 import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
+import { saidIn, type SaidPage } from './older-messages.ts';
+import type { TraceEvent } from './trace-event.ts';
 /** B-586-T04: growing pauses before trying the tools process again after a failed start (5 retries, then give up). */
 const TOOLS_RETRY_PAUSES_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
 
@@ -947,6 +949,18 @@ export class Runtime implements StoreApi {
       ...(reply ? { reply } : {}),
       ...(source ? { sortieId: source } : {}),
     }));
+  }
+  /** F-250-T03: a page of what was said with Misato, before `before`; the newest page also says what she still sees. */
+  async chatOlder(conversation: string, before?: number): Promise<SaidPage> {
+    const page = (await this.nervous.call('misato.said', before ? { before } : {})) as {
+      events: (TraceEvent & { conversation: string | null })[];
+      next: number | null;
+    };
+    return {
+      events: page.events.map(({ conversation: of, ...e }) => ({ ...e, channel: saidIn(of, conversation) })),
+      next: page.next,
+      ...(before ? {} : { remembers: (await this.chatHistory(conversation)).flatMap((e) => e.sortieId ?? []) }),
+    };
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {

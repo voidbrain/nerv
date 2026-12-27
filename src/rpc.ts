@@ -201,6 +201,7 @@ export const communicationGraph = [
       'misato.interrupted',
       'misato.closeInterrupted',
       'misato.context',
+      'misato.said',
       'misato.question',
       'misato.ask',
       'misato.answer',
