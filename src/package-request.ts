@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { gitCommandEnv } from './coding-job.ts';
+import { besideJobsGitEnv } from './coding-job.ts';
 
 /**
  * F-228-T03: a coding job that needs an npm package stops with a structured request instead of installing it (a job
@@ -125,7 +125,7 @@ const gitOut = (repo: string, args: string[], input?: Buffer) =>
   execFileSync('git', [...GIT_GUARD, '-C', repo, ...args], {
     stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'],
     maxBuffer: MAX,
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(repo),
     ...(input ? { input } : {}),
   });
 
@@ -186,7 +186,7 @@ export function readKnownPackages(
     try {
       execFileSync('git', [...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
         stdio: 'ignore',
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(r.localPath),
         timeout: FETCH_TIMEOUT_MS,
       });
     } catch {

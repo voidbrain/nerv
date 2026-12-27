@@ -1,22 +1,27 @@
 /**
  * B-389, F-239-T02: the config in a repository's shared Git folder while coding jobs run there. An agent that is not
  * sandboxed could write a program into it that NERV's git then runs, so it is compared with what it was before the first
- * of the jobs that run, put back when one changed it, and NERV's git for a job reads that copy (`goodSharedConfig`), never
- * the file as it stands. The copy is also kept in NERV's data until the last job ends, for a restart. Plain TypeScript.
+ * of the jobs that run, put back when one changed it, and NERV's git in the repository reads that copy
+ * (`goodSharedConfig`, `goodGitFolder`), never the file as it stands. The copy is also kept in NERV's data until the last
+ * job ends, for a restart and for NERV's other processes and threads. Plain TypeScript.
  */
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -54,23 +59,44 @@ export function inTurn<T>(what: string, repo: string, fn: () => Promise<T>): Pro
 interface Watch {
   /** The config as it was when the first of the jobs that run now began, with the branch keys written since. */
   saved: Buffer;
+  dataDir: string | undefined;
   jobs: Set<{ branch: string; changed: boolean }>;
 }
 /** By the repository's Git folder. */
 const watches = new Map<string, Watch>();
 
+/** NERV's data folders that this process or thread knows of; a copy that another one keeps is looked for there. */
+const homes = new Set<string>();
+export const keepsSharedConfigIn = (dataDir: string): void => void homes.add(dataDir);
+export const sharedConfigHomes = (): string[] => [...homes];
+
 /** Where the copy is kept; `dataDir` is NERV's data folder, outside every job's reach. */
 function keptFiles(common: string, dataDir: string | undefined) {
   const dir = join(dataDir ?? join(common, 'nerv-runs'), 'shared-git-config');
   const id = createHash('sha256').update(common).digest('hex').slice(0, 16);
-  return { dir, saved: `${id}.json`, replaced: `${id}.replaced` };
+  return { dir, saved: `${id}.json`, replaced: `${id}.replaced`, folder: join(dir, `${id}.git`) };
 }
 
-function readKept(common: string, dataDir: string | undefined): { saved: Buffer; branches: string[] } | undefined {
-  const { dir, saved } = keptFiles(common, dataDir);
-  if (!existsSync(join(dir, saved))) return undefined;
-  const kept = JSON.parse(readFileSync(join(dir, saved), 'utf8')) as { config: string; branches: string[] };
-  return { saved: Buffer.from(kept.config, 'base64'), branches: kept.branches };
+interface Kept {
+  saved: Buffer;
+  branches: string[];
+  dataDir: string | undefined;
+}
+function readKept(common: string, dataDir?: string): Kept | undefined {
+  for (const home of dataDir !== undefined ? [dataDir] : homes.size ? homes : [undefined]) {
+    const { dir, saved } = keptFiles(common, home);
+    let text: string;
+    try {
+      text = readFileSync(join(dir, saved), 'utf8');
+    } catch (e) {
+      // Also when the last job has just ended in another process.
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw e;
+    }
+    const kept = JSON.parse(text) as { config: string; branches: string[] };
+    return { saved: Buffer.from(kept.config, 'base64'), branches: kept.branches, dataDir: home };
+  }
+  return undefined;
 }
 
 function keep(common: string, dataDir: string | undefined, watch: Watch): void {
@@ -85,6 +111,119 @@ export function goodSharedConfig(common: string, dataDir?: string): Buffer {
   return watches.get(common)?.saved ?? readKept(common, dataDir)?.saved ?? readFileSync(join(common, 'config'));
 }
 
+/** `config` as git reads it in another folder than `common`: a file it takes in is named from the config's own folder. */
+export function movedConfig(config: Buffer, common: string, scratch: string): Buffer {
+  if (!/include/i.test(config.toString('latin1'))) return config;
+  const own = join(scratch, `include.nerv-${randomBytes(8).toString('hex')}`);
+  writeFileSync(own, config, { flag: 'wx', mode: 0o600 });
+  const git = (...args: string[]) =>
+    execFileSync('git', ['config', '--file', own, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    for (const { key, value } of entriesOf(git('--no-includes', '--list', '--null')))
+      if (/^include(?:if\..*)?\.path$/is.test(key) && value && !isAbsolute(value) && !value.startsWith('~'))
+        git('--fixed-value', '--replace-all', key, join(common, value), value);
+    return readFileSync(own);
+  } finally {
+    rmSync(own, { force: true });
+  }
+}
+
+/** What a Git folder of NERV's own has for itself, or git must not follow from the repository's. */
+const ITS_OWN = /^(?:config|config\.worktree|commondir|gitdir|nerv-runs|[A-Z_]*HEAD|.*\.lock|.*\.nerv-.*)$/;
+
+/** Links all of the repository's Git folder in `own` but what `ITS_OWN` and `but` name, as `git-new-workdir` did. */
+export function linkGitFolder(common: string, own: string, but?: RegExp): void {
+  for (const name of new Set([...readdirSync(common), 'packed-refs'])) {
+    if (ITS_OWN.test(name) || but?.test(name)) continue;
+    try {
+      symlinkSync(join(common, name), join(own, name));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+  }
+}
+
+/** A folder that git or a filter made in `own` for the first time (a log, a store) belongs to the repository. */
+export function giveFolders(own: string, common: string): void {
+  for (const entry of readdirSync(own, { withFileTypes: true }))
+    if (entry.isDirectory() && !ITS_OWN.test(entry.name) && !existsSync(join(common, entry.name))) {
+      const [from, to] = [join(own, entry.name), join(common, entry.name)];
+      try {
+        renameSync(from, to);
+      } catch (e) {
+        // NERV's data may be on another disk than the repository.
+        if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+        cpSync(from, to, { recursive: true });
+        rmSync(from, { recursive: true, force: true });
+      }
+    }
+}
+
+/** A short-lived folder of NERV's in `<common>/nerv-runs`, named with this process, so that a later one knows a leftover. */
+export function runScratch(common: string, what: 'git' | 'config'): string {
+  const runs = join(common, 'nerv-runs');
+  mkdirSync(runs, { recursive: true });
+  if (!lstatSync(runs).isDirectory()) throw new Error(`${runs} is not a folder.`);
+  return mkdtempSync(join(runs, `${what}-${process.pid}-`));
+}
+
+/** Clears what a process that is gone left of `runScratch`; a trouble there never stops a job. */
+function clearLeftovers(common: string): void {
+  try {
+    for (const name of readdirSync(join(common, 'nerv-runs'))) {
+      const [, what, pid] = /^(git|config)-(\d+)-/.exec(name) ?? [];
+      if (!what || alive(Number(pid))) continue;
+      const left = join(common, 'nerv-runs', name);
+      if (what === 'git' && lstatSync(left).isDirectory()) giveFolders(left, common);
+      rmSync(left, { recursive: true, force: true });
+    }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
+      console.error(`${common}/nerv-runs was not cleared: ${e instanceof Error ? e.message : e}`);
+  }
+}
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+/**
+ * The Git folder for NERV's own git and gh in the repository's checkout (its push, the solution order, a fetch) while a
+ * copy of the config is kept: a folder in NERV's data with that config and the checkout's `HEAD`, the rest linked from
+ * the repository's, its index, worktrees and hooks (the push guard) too. Undefined when no job runs or was interrupted:
+ * git then reads the repository's own folder. It stays when the jobs have ended, for a git that still runs in it.
+ */
+export function goodGitFolder(gitDir: string): string | undefined {
+  // No coding agent runs on Windows, and links need a right there that the owner may not have.
+  if (process.platform === 'win32') return undefined;
+  const common = realpathSync.native(gitDir);
+  const kept = watches.get(common) ?? readKept(common);
+  if (!kept) return undefined;
+  const { folder } = keptFiles(common, kept.dataDir);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  // Git makes a worktree's data through the link, so there must be a folder at its end.
+  mkdirSync(join(common, 'worktrees'), { recursive: true });
+  giveFolders(folder, common);
+  linkGitFolder(common, folder);
+  const now = (name: string) => {
+    try {
+      return readFileSync(join(folder, name));
+    } catch {
+      return undefined;
+    }
+  };
+  for (const [name, data] of [
+    ['config', movedConfig(kept.saved, common, folder)],
+    ['HEAD', readFileSync(join(common, 'HEAD'))],
+  ] as const)
+    if (!now(name)?.equals(data)) replaceAdminFile(folder, name, data, 0o600);
+  return folder;
+}
+
 export interface ConfigEntry {
   key: string;
   value: string | undefined;
@@ -96,14 +235,16 @@ export async function configEntries(file: string): Promise<ConfigEntry[]> {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
-  return stdout
+  return entriesOf(stdout);
+}
+const entriesOf = (list: string): ConfigEntry[] =>
+  list
     .split('\0')
     .filter(Boolean)
     .map((entry) => {
       const at = entry.indexOf('\n');
       return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
     });
-}
 
 /**
  * B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
@@ -136,8 +277,7 @@ async function putBack(
   const isFile = lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
   const now = isFile ? readFileSync(file) : null;
   if (now?.equals(saved)) return { config: saved };
-  mkdirSync(join(common, 'nerv-runs'), { recursive: true });
-  const scratch = mkdtempSync(join(common, 'nerv-runs', 'config-'));
+  const scratch = runScratch(common, 'config');
   const own = join(scratch, 'config');
   try {
     const entries = async (config: Buffer) => {
@@ -192,6 +332,7 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
     return config;
   };
   return inTurn('config', common, async () => {
+    clearLeftovers(common);
     let watch = watches.get(common);
     let words: string | undefined;
     if (watch) watch.saved = await settle(watch);
@@ -208,7 +349,7 @@ export function joinSharedConfig(common: string, branch: string, dataDir?: strin
           words += ` The one it replaced is kept in ${join(files.dir, files.replaced)}.`;
         }
       }
-      watch = { saved: config, jobs: new Set() };
+      watch = { saved: config, dataDir, jobs: new Set() };
     }
     watch.jobs.add(me);
     try {

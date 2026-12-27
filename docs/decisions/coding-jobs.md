@@ -128,16 +128,28 @@ counts too; other branches' keys do not.
 
 **Which config NERV's git reads for a job** (`src/shared-git-config.ts`, `withOwnGitFolder`). A check and git's own read of
 the file are two moments, so NERV's git for a job never reads the shared file while jobs run: it runs in a Git folder of
-NERV's own, `<repo>/.git/nerv-runs/git-<random>`, which has the good copy of the config and links to the rest of the
-repository's folder (objects, refs, `info`, what a filter keeps there), and goes after the call. This holds for the fetch
+NERV's own, `<repo>/.git/nerv-runs/git-<process>-<random>`, which has the good copy of the config and links to the rest of the
+repository's folder (objects, refs, `info`, what a filter keeps there), and goes after the call (what a killed NERV left of one goes at the next job). This holds for the fetch
 before a start, the new worktree's files, taking the job's commits, the summary of its changes, NERV's own commit and
-the list of its changed files. `git worktree add` itself runs in the repository right after the config is put back, with
-no hook and no files. The owner's own Git file and what the repository's config held before the jobs work as ever, filters
+the list of its changed files. The owner's own Git file and what the repository's config held before the jobs work as ever, filters
 and credential helpers too. What no longer happens: a `post-checkout` or `reference-transaction` hook of the owner runs at these
 calls, git's automatic `gc` follows a start's fetch, and a job's new branch has an upstream. The list of changed files runs no filter, so a file kept by one can count as changed when it was only touched.
 The copy is also in NERV's data, `shared-git-config/` (files of mode 0600), until the last job ends: after a restart the
 next job of the repository goes by it, puts it back and says so in its output, and the config it replaced is kept beside
 it, since the owner may have changed it in between.
+
+**NERV's other git in the repository (`goodGitFolder`).** What NERV does in the checkout itself goes by the same copy, from
+the start of the first job to the end of the last one and after a stop until the next job: the push of an approved
+commit, its `gh pr create` and `gh` reads, the commit that names the PR, taking a branch back, `git worktree add`, the
+solution order's PRs, the packages another repository uses, the Git window and the compare window. The choice is made
+where the environment is (`repositoryGitEnv`, `besideJobsGitEnv`), so how git is then started does not matter. The folder
+is one for each repository, `shared-git-config/<id>.git` in NERV's data, with the good config and the checkout's `HEAD`;
+the index, the worktrees and the hooks are the repository's, so the checkout's own pre-push guard runs as ever. The PRs are
+opened on a thread of their own, which is told where the copy is. With no job, git reads the repository's own folder.
+
+**Known limit.** All this is about the repository's shared config. An agent started without a sandbox has the owner's
+rights, so it could change the owner's own Git settings (`~/.gitconfig`), or NERV's data, as well; nothing here contains
+that. Only the sandbox does.
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,

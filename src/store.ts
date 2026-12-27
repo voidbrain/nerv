@@ -72,6 +72,7 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
+import { keepsSharedConfigIn } from './shared-git-config.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
@@ -1072,6 +1073,7 @@ export class Store {
   ) {
     const step = (name: string) => options.onStep?.(`database: ${name}`, this.db as DatabaseSync | undefined);
     if (options.home) this.home = options.home;
+    if (options.home) keepsSharedConfigIn(options.home);
     step('open the file');
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     // B-126: wait for a briefly held lock from the first statement; busy_timeout below came too late for the reads.

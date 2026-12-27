@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { branchHead, gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { besideJobsGitEnv, branchHead, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
 import {
   isStaleOrderMessage,
   readOrderProposeAnswer,
@@ -137,12 +137,13 @@ export interface ReorderPrResult {
   base: string;
 }
 
-const git = (args: string[]) =>
+/** `args` begin with `-C` and the folder. */
+const git = (args: ['-C', string, ...string[]]) =>
   execFileSync('git', args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 60_000,
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(args[1]),
   });
 
 /**
@@ -380,7 +381,7 @@ function extractFromOrigin(src: string, branch: string, paths: string[], dir: st
       tar = execFileSync('git', ['-C', src, 'archive', `origin/${branch}`, path], {
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(src),
       });
     } catch {
       continue; // not on origin: the job reports what it misses

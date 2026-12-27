@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { commitOnJobTip, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
+import {
+  besideJobsGitEnv,
+  commitOnJobTip,
+  jobBranchCommits,
+  type AllowedCodingRepo,
+  type CodingJobResult,
+} from './coding-job.ts';
 
 /**
  * B-464: a job that writes a design document leaves an owner-check step for it, so the owner's review is tracked and the
@@ -82,7 +88,7 @@ export async function leaveOwnerCheck(
 ): Promise<string | undefined> {
   const branch = jobBranchCommits(repo, res.branch);
   if (branch.count < 1) return undefined;
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const env = besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' });
   const changed = execFileSync(
     'git',
     ['-C', resolve(repo.localPath), 'diff', '--name-only', '--diff-filter=AM', '-z', `${branch.base}...${branch.head}`],

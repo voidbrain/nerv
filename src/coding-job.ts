@@ -5,11 +5,15 @@ import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
 import { killChild } from './kill-child.ts';
 import {
-  configEntries,
+  giveFolders,
+  goodGitFolder,
   goodSharedConfig,
   inTurn,
   joinSharedConfig,
+  linkGitFolder,
+  movedConfig,
   replaceAdminFile,
+  runScratch,
   type SharedConfigJob,
 } from './shared-git-config.ts';
 import { promisify } from 'node:util';
@@ -30,12 +34,11 @@ import {
   renameSync,
   rmSync,
   statSync,
-  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -354,16 +357,19 @@ export function jobRepoPath(worktreePath: string): string {
  * common Git folder except its config and hooks, so git never runs in the worktree: it runs in the repository's own
  * checkout with its Git folder named outright (a `commondir` planted there is ignored), its hooks and push guard are
  * the checkout's, and no fsmonitor runs. A repository that reads per-worktree config, which the job could write, is
- * refused.
+ * refused. F-239-T02: while coding jobs run there, or after a stop interrupted one, the Git folder is one of NERV's own
+ * with the shared config of before them (`goodGitFolder`).
  */
 export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
   const gitDir = repositoryOwnGitDir(repoPath);
+  const used = goodGitFolder(gitDir) ?? gitDir;
   const config = (key: string, fallback: string, ...type: string[]) =>
-    execFileSync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8', stdio: 'pipe' }).trim();
+    execFileSync('git', repositoryConfigArgs(used, key, fallback, type), { encoding: 'utf8', stdio: 'pipe' }).trim();
   return repositoryEnvFrom(
     repoPath,
     base,
     gitDir,
+    used,
     config('extensions.worktreeConfig', 'false', '--type=bool'),
     config('extensions.refStorage', 'files'),
   );
@@ -378,13 +384,14 @@ export async function repositoryGitEnvAsync(
   base: NodeJS.ProcessEnv = gitCommandEnv(),
 ): Promise<NodeJS.ProcessEnv> {
   const gitDir = repositoryOwnGitDir(repoPath);
+  const used = goodGitFolder(gitDir) ?? gitDir;
   const config = async (key: string, fallback: string, ...type: string[]) =>
-    (await execFileAsync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8' })).stdout.trim();
+    (await execFileAsync('git', repositoryConfigArgs(used, key, fallback, type), { encoding: 'utf8' })).stdout.trim();
   const [worktreeConfig, refStorage] = await Promise.all([
     config('extensions.worktreeConfig', 'false', '--type=bool'),
     config('extensions.refStorage', 'files'),
   ]);
-  return repositoryEnvFrom(repoPath, base, gitDir, worktreeConfig, refStorage);
+  return repositoryEnvFrom(repoPath, base, gitDir, used, worktreeConfig, refStorage);
 }
 
 function repositoryOwnGitDir(repoPath: string): string {
@@ -417,6 +424,7 @@ function repositoryEnvFrom(
   repoPath: string,
   base: NodeJS.ProcessEnv,
   gitDir: string,
+  used: string,
   worktreeConfig: string,
   refStorage: string,
 ): NodeJS.ProcessEnv {
@@ -439,12 +447,38 @@ function repositoryEnvFrom(
   return withGitConfig(
     {
       ...base,
-      GIT_DIR: gitDir,
-      GIT_COMMON_DIR: gitDir,
+      GIT_DIR: used,
+      GIT_COMMON_DIR: used,
       GIT_WORK_TREE: resolve(repoPath),
       ...(planted ? { GIT_QUARANTINE_PATH: join(gitDir, 'objects') } : {}),
     },
-    { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
+    { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all', ...(used === gitDir ? {} : NO_UPKEEP) },
+  );
+}
+
+/** Git clears and packs a repository only in its own Git folder. */
+const NO_UPKEEP = { 'gc.auto': '0', 'maintenance.auto': 'false' };
+
+/**
+ * F-239-T02: `base` for NERV's git in a checkout, or in a worktree NERV made of one, that asks for no more than a read or
+ * a temporary branch: unchanged when no coding job runs there or was interrupted, else with the good shared config.
+ */
+export function besideJobsGitEnv(dir: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+  const dotGit = join(resolve(dir), '.git');
+  const stat = lstatSync(dotGit, { throwIfNoEntry: false });
+  let common = dotGit;
+  let admin: string | undefined;
+  if (stat?.isFile()) {
+    const named = /^gitdir: (.+)$/m.exec(readFileSync(dotGit, 'utf8'))?.[1];
+    admin = named && resolve(dir, named.trim());
+    if (!admin || basename(dirname(admin)) !== 'worktrees' || !existsSync(admin)) return base;
+    common = dirname(dirname(admin));
+  } else if (!stat?.isDirectory()) return base;
+  const good = goodGitFolder(common);
+  if (!good) return base;
+  return withGitConfig(
+    { ...base, GIT_DIR: admin ?? good, GIT_COMMON_DIR: good, GIT_WORK_TREE: resolve(dir) },
+    { 'core.fsmonitor': 'false', ...NO_UPKEEP },
   );
 }
 
@@ -553,9 +587,8 @@ function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.Pr
   );
 }
 
-/** What a Git folder of NERV's own (`withOwnGitFolder`) has for itself, or git must not follow from the shared one. */
-const NOT_LINKED =
-  /^(?:config|config\.worktree|commondir|gitdir|index|hooks|worktrees|nerv-runs|[A-Z_]*HEAD|.*\.lock|.*\.nerv-.*)$/;
+/** What the short-lived Git folder of a job (`withOwnGitFolder`) leaves out, beside what each has for itself. */
+const NOT_FOR_A_JOB = /^(?:index|hooks|worktrees)$/;
 
 /**
  * F-239-T02: runs git for a job in a Git folder of NERV's own whose config is the good one (`goodSharedConfig`): another
@@ -573,30 +606,16 @@ async function withOwnGitFolder<T>(
   // No coding agent runs on Windows, and links need a right there that the owner may not have.
   if (process.platform === 'win32') return use(options.worktree ? jobEnvFrom(options.worktree, repoEnv) : repoEnv);
   const common = realpathSync.native(join(repoPath, '.git'));
-  const runs = join(common, 'nerv-runs');
-  mkdirSync(runs, { recursive: true });
-  if (!lstatSync(runs).isDirectory()) throw new Error(`${runs} is not a folder.`);
-  const own = mkdtempSync(join(runs, 'git-'));
+  const own = runScratch(common, 'git');
   try {
-    for (const name of readdirSync(common))
-      if (!NOT_LINKED.test(name)) symlinkSync(join(common, name), join(own, name));
-    const config = goodSharedConfig(common, options.dataDir);
-    writeFileSync(join(own, 'config'), config);
-    // An included file is named from the config's own folder.
-    if (/include/i.test(config.toString('latin1')))
-      for (const { key, value } of await configEntries(join(own, 'config')))
-        if (/^include(?:if\..*)?\.path$/is.test(key) && value && !isAbsolute(value) && !value.startsWith('~'))
-          await execFileAsync('git', [
-            ...['config', '--file', join(own, 'config'), '--fixed-value', '--replace-all'],
-            ...[key, join(common, value), value],
-          ]);
+    linkGitFolder(common, own, NOT_FOR_A_JOB);
+    writeFileSync(join(own, 'config'), movedConfig(goodSharedConfig(common, options.dataDir), common, own));
     writeFileSync(join(own, 'HEAD'), 'ref: refs/heads/nerv-none\n');
     let env: NodeJS.ProcessEnv = withGitConfig(
       { ...repoEnv, GIT_DIR: own },
       {
         'core.hooksPath': '/dev/null',
-        'gc.auto': '0',
-        'maintenance.auto': 'false',
+        ...NO_UPKEEP,
         'submodule.recurse': 'false',
         'fetch.recurseSubmodules': 'false',
       },
@@ -635,10 +654,7 @@ async function withOwnGitFolder<T>(
     }
     return await use(env);
   } finally {
-    // What git or a filter made here for the first time (a log, a store) belongs to the repository.
-    for (const entry of readdirSync(own, { withFileTypes: true }))
-      if (entry.isDirectory() && !NOT_LINKED.test(entry.name) && !existsSync(join(common, entry.name)))
-        renameSync(join(own, entry.name), join(common, entry.name));
+    giveFolders(own, common);
     rmSync(own, { recursive: true, force: true });
   }
 }
@@ -1484,7 +1500,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
   const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
-  const env = refWriteGitEnv(repoPath);
+  let env = refWriteGitEnv(repoPath);
   const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
     execFileSync('git', args, {
       cwd: repoPath,
@@ -1539,6 +1555,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     rmSync(scratch, { recursive: true, force: true });
   }
   const finish = (): string => {
+    env = refWriteGitEnv(repoPath); // a job may have begun during the push
     // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
     // nothing moved, when a local change touches the step's file), then the branch moves.
     let checkedOut = '';
@@ -1734,7 +1751,7 @@ export function branchHead(worktreePath: string, branch: string): string {
   return execFileSync('git', ['-C', worktreePath, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`], {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
-    env: gitCommandEnv(),
+    env: besideJobsGitEnv(worktreePath),
   }).trim();
 }
 
@@ -2156,7 +2173,7 @@ export async function commitOnJobTip(
 
 /**
  * A job's new worktree on its own new branch, which pulls from nowhere: no key for it goes into the shared config. Git
- * makes it empty, with no hook; its files come through `withOwnGitFolder`, so only the owner's own filters run on them.
+ * makes it empty, with no hook and the good config; its files come through `withOwnGitFolder`.
  */
 async function addJobWorktree(
   repoPath: string,
@@ -2547,7 +2564,7 @@ export interface JobBranchCommits {
  */
 export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBranchCommits {
   const repoPath = resolve(repo.localPath);
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const env = besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' });
   const run = (args: string[]) =>
     execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
   let base = repo.defaultBranch;
@@ -2588,7 +2605,7 @@ export async function jobBranchWork(
   lines: { added: number; removed: number };
   pushed: boolean;
 }> {
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const env = besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' });
   const run = async (...args: string[]) =>
     (
       await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env, signal })
@@ -2640,7 +2657,7 @@ export function testFirstRefusal(
   testOnly = false,
 ): { cause: 'test-first' | 'fix-missing'; reason: string } | null {
   const { base, head } = jobBranchCommits(repo, branch);
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const env = besideJobsGitEnv(repo.localPath, { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' });
   const run = (args: string[]) =>
     execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
       encoding: 'utf8',

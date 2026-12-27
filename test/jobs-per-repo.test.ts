@@ -661,7 +661,8 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${J
         );
         assert.throws(() => execFileSync(process.execPath, [script], { stdio: 'pipe' }), { status: 9 });
         const kept = join(s.data, 'shared-git-config');
-        for (const file of readdirSync(kept)) assert.equal(statSync(join(kept, file)).mode & 0o777, 0o600);
+        for (const file of readdirSync(kept))
+          if (file.endsWith('.json')) assert.equal(statSync(join(kept, file)).mode & 0o777, 0o600);
         await jobWorkState(join(s.root, 'alpha.worktrees', 'job-one'), s.data);
         let told = '';
         const second = await runCodingJobInWorktree(
@@ -674,7 +675,7 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${J
         assert.equal(second.status, 'completed');
         assert.equal(readFileSync(s.config, 'utf8'), s.before);
         assert.match(told, /put back/);
-        const [replaced, ...more] = readdirSync(kept);
+        const [replaced, ...more] = readdirSync(kept).filter((name) => !name.endsWith('.git'));
         assert.deepEqual(more, [], 'the copy goes with the last job; what it replaced stays for the owner');
         assert.equal(readFileSync(join(kept, replaced!), 'utf8'), s.changed);
         assert.equal(statSync(join(kept, replaced!)).mode & 0o777, 0o600);
