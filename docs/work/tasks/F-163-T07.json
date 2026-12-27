@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "Each base has its own default dashboard colour (NERV-01 orange, NERV-02 Tabgha ochre, NERV-03 Calvary green)",
   "goal": "The owner sees at a glance which base's dashboard is open",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner request 2026-12-21 (chat): \"each base dashboard has a default color / style, orange for 01, ocre for tabgha, green for calvary\"",
     "Today: the Colour selector already has orange, ochre and green accents (docs/STYLE-GUIDE.md, \"Dashboard theme system\"; palette() in web/public/dashboard/dashboard.js; src/dashboard-theme.ts for /full); the choice is kept per browser and each base is its own origin (docs/decisions/base-addresses.md §3), so a browser already keeps a separate choice per base",
@@ -13,7 +13,8 @@
     "A committed failing test first: two invented bases with different defaults; no choice gives the base default, an explicit choice is kept",
     "No new colour literal: the existing accent tokens only; docs/STYLE-GUIDE.md updated in the same change",
     "The defaults apply now to the three enrolled bases: NERV-01 (Neo Tokyo-3) orange, NERV-02 (Tabgha) ochre, NERV-03 (Calvary) green (owner, 2026-12-21)",
-    "2026-12-27, built and tested (test/base-accent.test.ts, test/base-accent.browser.mjs, test/base-offer.browser.mjs, failing first): the config's `base.accent` and the three defaults by id, said in the signed heartbeat's health, listed by GET /api/bases, used by /full and the old dashboard until a colour is chosen, and marked in the fallback offer. LEFT: the switcher's entries in their colours"
+    "2026-12-27, built and tested (test/base-accent.test.ts, test/base-accent.browser.mjs, test/base-offer.browser.mjs, failing first): the config's `base.accent` and the three defaults by id, said in the signed heartbeat's health, listed by GET /api/bases, used by /full and the old dashboard until a colour is chosen, and marked in the fallback offer. LEFT: the switcher's entries in their colours",
+    "2026-12-27, implemented: with 🧱 Bricks:F-094-T08 (bricks#716, next-7fc220c) each base in the switcher has its colour before its name, in the theme and mode of the page (ThemeService.colourOf, now the fallback offer's too). test/base-switcher.browser.mjs, committed failing first; axe. The claim tool refused the step only because it was planned; the coordinator's note allows going on"
   ],
   "dependsOn": [
     "F-163-T01"
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed: a config field, two dashboards and the switcher. Not a measurement. Target 2026-12-23, after F-163-T01 (the switcher uses it). 2026-12-27: only the switcher is left, after bricks:F-094-T08.",
+    "estimate": "0 h agent; verification remains",
+    "basis": "Estimated 2026-12-21 at agent speed: a config field, two dashboards and the switcher. Not a measurement. Target 2026-12-23, after F-163-T01 (the switcher uses it). 2026-12-27: only the switcher is left, after bricks:F-094-T08. Built 2026-12-27.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
@@ -77,6 +78,10 @@
     },
     {
       "pr": 2835,
+      "note": "recorded"
+    },
+    {
+      "pr": 2851,
       "note": "recorded"
     }
   ]
