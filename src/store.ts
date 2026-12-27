@@ -21,6 +21,7 @@ import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
 import {
   inOtherPr,
+  jobWorktreeGitEnv,
   standingPushRefusal,
   type CodingJobAgentRunner,
   type CodingJobPrOpener,
@@ -545,7 +546,9 @@ export class Store {
     let why = end.error ?? res?.testResult.summary ?? 'no result';
     if (ok && res && end.startRef) {
       try {
-        const n = execFileSync('git', ['-C', res.worktreePath, 'rev-list', '--count', `${end.startRef}..HEAD`], {
+        const n = execFileSync('git', ['rev-list', '--count', `${end.startRef}..HEAD`], {
+          cwd: res.worktreePath,
+          env: jobWorktreeGitEnv(res.worktreePath),
           encoding: 'utf8',
           stdio: 'pipe',
         }).trim();
@@ -1028,6 +1031,7 @@ export class Store {
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
+      dataDir: home,
       quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
       autoRefusal: (repo, pr, head) => this.autoLandRefusal(repo, pr, head),

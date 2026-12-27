@@ -147,6 +147,12 @@ is one for each repository, `shared-git-config/<id>.git` in NERV's data, with th
 the index, the worktrees and the hooks are the repository's, so the checkout's own pre-push guard runs as ever. The PRs are
 opened on a thread of their own, which is told where the copy is. With no job, git reads the repository's own folder.
 
+NERV's lander runs for hours in the checkout, so a job may begin while it lands. It goes by the config of when it started,
+job or not (`landerGitEnv`): only the shared folder is named, since its git also works in worktrees that it makes itself.
+A branch it deletes leaves its `branch.<name>` lines in the repository's config, where they do nothing. Outside this are
+git in folders where no job runs (NERV's install folder, a clone NERV made itself), the owner's own terminals, and `gh`
+with its repository named, which asks git nothing.
+
 **Known limit.** All this is about the repository's shared config. An agent started without a sandbox has the owner's
 rights, so it could change the owner's own Git settings (`~/.gitconfig`), or NERV's data, as well; nothing here contains
 that. Only the sandbox does.

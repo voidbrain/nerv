@@ -196,12 +196,16 @@ function alive(pid: number): boolean {
  * copy of the config is kept: a folder in NERV's data with that config and the checkout's `HEAD`, the rest linked from
  * the repository's, its index, worktrees and hooks (the push guard) too. Undefined when no job runs or was interrupted:
  * git then reads the repository's own folder. It stays when the jobs have ended, for a git that still runs in it.
+ * `lasting`: for a program that runs so long that a job may begin meanwhile: with no job, the config as it is now.
  */
-export function goodGitFolder(gitDir: string): string | undefined {
+export function goodGitFolder(gitDir: string, lasting?: { dataDir: string | undefined }): string | undefined {
   // No coding agent runs on Windows, and links need a right there that the owner may not have.
   if (process.platform === 'win32') return undefined;
   const common = realpathSync.native(gitDir);
-  const kept = watches.get(common) ?? readKept(common);
+  const kept =
+    watches.get(common) ??
+    readKept(common, lasting?.dataDir) ??
+    (lasting && { saved: readFileSync(join(common, 'config')), dataDir: lasting.dataDir });
   if (!kept) return undefined;
   const { folder } = keptFiles(common, kept.dataDir);
   mkdirSync(folder, { recursive: true, mode: 0o700 });

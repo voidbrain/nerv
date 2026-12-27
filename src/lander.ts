@@ -15,7 +15,7 @@ import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { gitCommandEnv } from './coding-job.ts';
+import { gitCommandEnv, landerGitEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
 import { killChild } from './kill-child.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
@@ -166,6 +166,8 @@ export interface LanderDeps {
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
   notify(message: string, level: NoticeLevel): void;
+  /** NERV's data folder, where the shared Git config that a lander goes by is kept (`landerGitEnv`). */
+  dataDir?: string;
   /** B-538-T02: NERV's quiet hours now: a message is held, not dropped, and looked at again every `quietEveryMs`. */
   quiet?(): boolean;
   quietEveryMs?: number;
@@ -567,7 +569,11 @@ export class Lander {
       );
       return;
     }
-    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, args, {
+      cwd,
+      env: landerGitEnv(cwd, env, this.deps.dataDir),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     this.children.set(repo, child);
     let tail = '';
     const keep = (b: Buffer) => (tail = (tail + b.toString('utf8')).slice(-4000));

@@ -483,6 +483,18 @@ export function besideJobsGitEnv(dir: string, base: NodeJS.ProcessEnv = gitComma
 }
 
 /**
+ * F-239-T02: `base` for the lander, whose git works in the checkout and in worktrees it makes itself, for hours: only
+ * where the shared config is read is named, so git still finds the folder it stands in.
+ */
+export function landerGitEnv(checkout: string, base: NodeJS.ProcessEnv, dataDir?: string): NodeJS.ProcessEnv {
+  const gitDir = join(resolve(checkout), '.git');
+  if (!lstatSync(gitDir, { throwIfNoEntry: false })?.isDirectory()) return base;
+  const good = goodGitFolder(gitDir, { dataDir });
+  if (!good) return base;
+  return withGitConfig({ ...base, GIT_COMMON_DIR: good }, { 'core.fsmonitor': 'false', ...NO_UPKEEP });
+}
+
+/**
  * B-409: the environment for git commands that write refs (the push's remote-tracking refs, the job branch's move).
  * Git's ref store follows a `commondir` file inside GIT_DIR even when GIT_COMMON_DIR is set, so a repository's own Git
  * folder holding one, which only a job could have written, is refused before git starts: the push reaches no remote.

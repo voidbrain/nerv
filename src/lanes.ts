@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { codingJobArgs } from './coding-job-start.ts';
-import { freshDefaultRef, gitCommandEnv, NO_CODING_ON_WINDOWS } from './coding-job.ts';
+import { besideJobsGitEnv, freshDefaultRef, NO_CODING_ON_WINDOWS } from './coding-job.ts';
 import { isLocalModel } from './coding-agents.ts';
 import { recordOf } from './job-rules.ts';
 import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
@@ -95,7 +95,7 @@ export async function stepSnapshot(
     (
       await promisify(execFile)('git', ['-C', repoPath, ...a], {
         encoding: 'utf8',
-        env: gitCommandEnv(),
+        env: besideJobsGitEnv(repoPath),
         timeout: GIT_TIMEOUT_MS,
       })
     ).stdout.trim();
