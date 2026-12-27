@@ -11,7 +11,8 @@
     "The area of the windows is the whole visible page below NERV's header; a window never goes under the header or out of reach. Snap, resize, keyboard moves and the saved layout work as today, and a layout saved before the change opens with every window on the page",
     "Below 720 px nothing changes. What Bricks' window layout lacks is built there first",
     "English and Italian, browser test with axe, a failing test first",
-    "2026-12-26, read on main: the step stays open. Left: The drawing for the owner's look, asked for first, is not in the repository and no answer from the owner is recorded."
+    "2026-12-26, read on main: the step stays open. Left: The drawing for the owner's look, asked for first, is not in the repository and no answer from the owner is recorded.",
+    "2026-12-27, kept implemented: the page as built, docs/design/F-174-T75/built-side-1440.png and built-dragged-1440.png, a window over the launch buttons. Left: the owner looks at them; the drawing he was to see first was never made."
   ],
   "dependsOn": [
     "F-174-T03"
@@ -61,6 +62,10 @@
     {
       "pr": 2706,
       "note": "implemented"
+    },
+    {
+      "pr": 2817,
+      "note": "recorded"
     }
   ],
   "areas": [
