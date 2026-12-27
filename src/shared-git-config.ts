@@ -339,7 +339,10 @@ export function mustBeDecided(gitDir: string): void {
 export function openGitSettings(common: string, dataDir: string): GitSettingsQuestion | undefined {
   if (watches.has(common)) return undefined;
   const kept = readKept(common, dataDir);
-  return kept && gitSettingsQuestion(common, kept);
+  const question = kept && gitSettingsQuestion(common, kept);
+  // Gone with a repair by hand: the next one is said again.
+  if (!question) forgetAsked(common, dataDir);
+  return question;
 }
 /** Whether the owner was told of the question; `tell` tells him, once until it is answered or gone. */
 export function askGitSettings(common: string, dataDir: string, tell: () => void): void {
@@ -347,6 +350,10 @@ export function askGitSettings(common: string, dataDir: string, tell: () => void
   if (existsSync(join(dir, asked))) return;
   tell();
   writeFileSync(join(dir, asked), '', { mode: 0o600 });
+}
+function forgetAsked(common: string, dataDir: string): void {
+  const { dir, asked } = keptFiles(common, dataDir);
+  rmSync(join(dir, asked), { force: true });
 }
 function forgetKept(common: string, dataDir: string | undefined): void {
   const { dir, saved, before, asked } = keptFiles(common, dataDir);
