@@ -34,9 +34,14 @@ async function choose(evaluate, index, value) {
   await new Promise((done) => setTimeout(done, 100));
 }
 
-/** Where an element sits in the document (scroll-independent), rounded to whole pixels. */
-const rect = (sel) =>
-  `(() => { const r = document.querySelector('${sel}')?.getBoundingClientRect(); return r ? { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`;
+/** Where an element sits in its page, whatever scrolls there (the window or a part of it), rounded to whole pixels. */
+const rect = (sel) => `(() => {
+  const el = document.querySelector('${sel}'), r = el?.getBoundingClientRect();
+  if (!r) return null;
+  let x = r.x, y = r.y;
+  for (let up = el.parentElement; up; up = up.parentElement) (x += up.scrollLeft), (y += up.scrollTop);
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(r.width), height: Math.round(r.height) };
+})()`;
 const BELOW = [
   'nerv-models-panel [data-role="casper"]',
   'nerv-models-panel [data-role="consultant"]',

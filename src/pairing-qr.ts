@@ -4,9 +4,9 @@ import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 
 export { isLoopbackBase, pairingBase };
 
-// F-118-T05 (owner 2026-11-24): pairing as a QR code. The QR holds the dashboard's address with the pairing code in the
+// F-118-T05 (owner 2026-11-24): pairing as a QR code. The QR holds the page's address with the pairing code in the
 // URL fragment (#pair=XXXX-XXXX&until=<ms>): a browser never sends a fragment to the server, so the code is not logged
-// and never reaches a referrer. Scanned, Safari opens the dashboard, which shows the code and how to install the app; it
+// and never reaches a referrer. Scanned, Safari opens the new page (F-130-T45), which shows the code and how to install the app; it
 // never pairs. The owner types the code in the installed app, which pairs.
 
 /** A QR encoder: the text in, the module matrix out (true = dark), without a quiet zone. */
@@ -15,11 +15,11 @@ export type QrEncoder = (text: string) => boolean[][];
 /** The vendored encoder (uqr 0.1.3, vendor/uqr.json; owner approved 2026-11-24): medium error correction, no border. */
 export const qrEncoder: QrEncoder = (text) => encode(text, { ecc: 'M', border: 0 }).data;
 
-/** The dashboard link a QR carries: the code and its expiry only in the fragment. */
+/** The link a QR carries (F-130-T45: the new page, `/`): the code and its expiry only in the fragment. */
 export function pairingLink(base: string, code: string, expiresAt: number): string {
   const origin = pairingBase(base);
   if (!origin) throw new Error('The pairing address must be an http(s) address.');
-  return `${origin}/dashboard/#pair=${encodeURIComponent(code)}&until=${Math.floor(expiresAt)}`;
+  return `${origin}/#pair=${encodeURIComponent(code)}&until=${Math.floor(expiresAt)}`;
 }
 
 /** The matrix as rows of "1" (dark) and "0" (light), the shape the API sends to Settings. */

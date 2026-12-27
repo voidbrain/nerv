@@ -31,6 +31,9 @@ const WORDS = {
     running: 'running',
     refused: 'This job cannot be read now. NERV keeps trying.',
     gone: 'NERV no longer keeps what this job did step by step.',
+    sending: 'Sending…',
+    waits: 'Waits for your approval card.',
+    notTaken: 'Not sent:',
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
@@ -44,6 +47,9 @@ const WORDS = {
     running: 'in corso',
     refused: 'Questo lavoro non si legge ora. NERV continua a provare.',
     gone: 'NERV non conserva più i singoli passi di questo lavoro.',
+    sending: 'Invio…',
+    waits: 'Aspetta la tua scheda di approvazione.',
+    notTaken: 'Non inviato:',
   },
 };
 
@@ -335,36 +341,57 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`${text(li(running) + ' [data-testid="cj-output"]')}.split('invented words').length`),
               2,
             );
+          }
 
-            // What an action answered goes when the panel is hidden.
-            // The answer is held until the panel was hidden and opened again: a late one says nothing there.
+          // An action's answer that arrives after the panel was hidden: one that was taken says nothing any more (the
+          // card is on the dashboard), a refusal is there when the panel is opened again, and goes at the next press.
+          const note = `${li(running)} [data-testid="cj-act-note"]`;
+          const toggle = async (/** @type {boolean} */ open) => {
+            await evaluate(`document.querySelector('${li(running)} .toggle button').click()`);
+            await until(`document.querySelector('${li(running)} .toggle button').ariaExpanded === '${open}'`, 5000);
+          };
+          const pressStop = async (/** @type {object} */ answer) => {
             await evaluate(`{
               const ask = window.fetch;
+              window.letAnswer = null;
               window.fetch = async (...a) => {
-                const answer = await ask(...a);
-                if (String(a[0]?.url ?? a[0]).endsWith('/api/actions')) {
-                  window.fetch = ask;
-                  await new Promise((done) => (window.letAnswer = done));
-                }
-                return answer;
+                if (!String(a[0]?.url ?? a[0]).endsWith('/api/actions')) return ask(...a);
+                window.fetch = ask;
+                await new Promise((done) => (window.letAnswer = done));
+                return new Response(${JSON.stringify(JSON.stringify(answer))}, { status: 200, headers: { 'content-type': 'application/json' } });
               };
             }`);
             await evaluate(`document.querySelector('${li(running)} [data-testid="cj-stop"] button').click()`);
-            await until(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`, 10000);
-            for (const open of ['false', 'true']) {
-              await evaluate(`document.querySelector('${li(running)} .toggle button').click()`);
-              await until(`document.querySelector('${li(running)} .toggle button').ariaExpanded === '${open}'`, 5000);
-            }
             await until(`!!window.letAnswer`, 10000);
+          };
+          const answered = async () => {
             await evaluate(`window.letAnswer()`);
             // Stop can be pressed again once the answer is in.
             await until(`!document.querySelector('${li(running)} [data-testid="cj-stop"] button').disabled`, 10000);
             await new Promise((done) => setTimeout(done, 300));
-            assert.equal(
-              await evaluate(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`),
-              false,
-            );
-          }
+          };
+          await pressStop({ outcome: 'approval' });
+          assert.equal(await evaluate(text(note)), W.sending);
+          await toggle(false);
+          await toggle(true);
+          await answered();
+          assert.equal(await evaluate(`!!document.querySelector('${note}')`), false, 'taken: nothing to say here');
+          const why = 'An invented reason.';
+          await pressStop({ outcome: 'deny', reason: why });
+          await toggle(false);
+          await evaluate(`window.letAnswer()`);
+          await new Promise((done) => setTimeout(done, 300));
+          await toggle(true);
+          await until(`${text(note)} === ${JSON.stringify(`${W.notTaken} ${why}`)}`, 5000);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun(note)), NO_FINDINGS, `axe at ${width} px`);
+          await toggle(false);
+          await toggle(true);
+          assert.equal(await evaluate(text(note)), `${W.notTaken} ${why}`, 'until the next press');
+          await pressStop({ outcome: 'approval' });
+          assert.equal(await evaluate(text(note)), W.sending);
+          await answered();
+          assert.equal(await evaluate(text(note)), W.waits);
         }
         assert.deepEqual(errors, []);
       });

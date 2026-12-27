@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { BxButton } from '@voidbrain/bricks/components';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { controlRows } from '../../src/queue-rows.ts';
-import { agentLabel, runningAgents } from '../../src/running-agents.ts';
+import { agentLabel, jobCounts, runningAgents } from '../../src/running-agents.ts';
 import { AgentsPanel } from './agents-panel.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -20,7 +20,8 @@ const EVERY_MS = 30_000;
  * F-164-T53 · Harness F-119-T12"); a press opens the agents panel (F-174-T07), and a stuck queue marks it. With none running it
  * reads "Agents", the way to the queues, or shows nothing where NERV has none.
  * With `lines`, the Dashboard's Coding panel (F-174-T11, web-terminals.md section 1): one line per running job
- * (project and step, agent, state), each a link to /coding, where the job list and the job view are.
+ * (project and step, agent, state), each a link to /coding, where the job list and the job view are; over them, how many
+ * run, wait and failed (F-216-T05).
  */
 @Component({
   selector: 'nerv-running-agents',
@@ -28,6 +29,9 @@ const EVERY_MS = 30_000;
   template: `
     @if (lines()) {
       <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-lines">
+        @if (summary(); as words) {
+          <p class="summary"><a routerLink="/coding" data-testid="cj-summary">{{ words }}</a></p>
+        }
         <ul class="lines">
           @for (a of agents(); track a.jobId) {
             <li>
@@ -67,9 +71,6 @@ const EVERY_MS = 30_000;
       font-size: 12px;
       min-width: 0;
       overflow-wrap: anywhere;
-      --bx-text: var(--bar-fg, var(--text));
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
     }
     /* On its own ground, so it reads on Eva's band too. */
     .stuck {
@@ -97,6 +98,11 @@ const EVERY_MS = 30_000;
       gap: 4px;
       font-size: 14px;
     }
+    .summary {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    .summary a,
     .lines a {
       color: var(--accent);
       overflow-wrap: anywhere;
@@ -125,6 +131,19 @@ export class RunningAgents {
     const rows = controlRows(this.store.saved(), this.store.controls(), this.reading.health());
     const n = rows.filter((r) => r.state === 'stuck').length;
     return n && (n === 1 ? this.t().raStuckOne : this.t().raStuckMany).replace('{n}', String(n));
+  });
+  /** "2 jobs running · 1 waiting · 1 failed in the last day"; a count of none is not said. */
+  protected readonly summary = computed(() => {
+    const t = this.t();
+    const { running, waiting, failed } = jobCounts(this.jobs(), Date.now());
+    return [
+      [running, t.cjCountRunning] as const,
+      [waiting, t.cjCountWaiting] as const,
+      [failed, t.cjCountFailed] as const,
+    ]
+      .filter(([n]) => n)
+      .map(([n, words]) => words.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n)))
+      .join(' · ');
   });
   protected readonly text = computed(() => {
     const a = this.agents();

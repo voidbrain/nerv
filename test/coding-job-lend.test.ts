@@ -606,9 +606,8 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
 
       assert.throws(() => t.giveBack(), new RegExp(`${rel.replaceAll('/', '\\/')}.*more than one link`), rel);
       assert.equal(readFileSync(outside, 'utf8'), expected);
-      const taken = join(t.run, 'objects', 'ab', OBJECT);
-      if (rel !== 'index') assert.equal(existsSync(taken), false);
-      else assert.notEqual(readFileSync(taken, 'utf8'), SECRET);
+      // B-493-T14: a refused index leaves no objects either.
+      assert.deepEqual(readdirSync(join(t.run, 'objects')), [], rel);
       assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
       assert.deepEqual(readFileSync(join(t.run, 'index')), startIndex);
       assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
@@ -772,5 +771,65 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
     const repo = join(t.worktree, '..', '..', 'sample');
     assert.equal(execFileSync('git', ['-C', repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim(), commit);
     assert.equal(execFileSync('git', ['-C', repo, 'show', 'coding/b493:b.txt'], { encoding: 'utf8' }), 'new file\n');
+  });
+});
+
+describe('B-493-T14: a refused index leaves no objects, and a leftover temporary file of git refuses nothing', () => {
+  const unixOnly = {
+    skip: process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false,
+  };
+
+  /** A lent folder with one real commit of the job; `object` is that commit's file. */
+  const committed = async () => {
+    const t = await lend();
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
+    const jobGit = lentGit(t.worktree, t.gitDir);
+    writeFileSync(join(t.worktree, 'a.txt'), 'two\n');
+    jobGit('add', 'a.txt');
+    jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'two');
+    const commit = jobGit('rev-parse', 'HEAD');
+    const folder = join(t.gitDir, 'objects', commit.slice(0, 2));
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', join(t.worktree, '..', '..', 'sample'), ...args], { encoding: 'utf8', stdio: 'pipe' });
+    return { ...t, commit, folder, object: join(folder, commit.slice(2)), git };
+  };
+
+  it('an index over the limit is refused before any object reaches the repository', unixOnly, async () => {
+    const t = await committed();
+    truncateSync(join(t.gitDir, 'index'), 64 * 1024 * 1024 + 1);
+    assert.throws(() => t.giveBack(), /index is larger than/);
+    assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
+    await adoptJobCommits(t.worktree);
+    assert.throws(() => t.git('cat-file', '-e', t.commit), 'the repository has no object of the refused job');
+    assert.equal(t.git('rev-parse', 'coding/b493').trim(), t.start);
+  });
+
+  it('takes an object whose second name is a temporary file git left', unixOnly, async () => {
+    // Git writes the temporary file beside the object, or in objects/ for a large one it streams.
+    for (const beside of [true, false]) {
+      const t = await committed();
+      linkSync(t.object, join(beside ? t.folder : join(t.gitDir, 'objects'), 'tmp_obj_Ab12Cd'));
+      t.giveBack();
+      assert.equal(await adoptJobCommits(t.worktree), '');
+      assert.equal(t.git('rev-parse', 'coding/b493').trim(), t.commit);
+    }
+  });
+
+  it('refuses any other second name, also beside a temporary file', unixOnly, async () => {
+    for (const [where, leftover] of [
+      ['outside', false],
+      ['outside', true],
+      ['inside', false],
+      ['inside', true],
+    ] as const) {
+      const t = await committed();
+      // A name like git's own counts only in the lent folder.
+      const second = where === 'outside' ? join(t.other, 'tmp_obj_Zz99Zz') : join(t.folder, 'copy');
+      linkSync(t.object, second);
+      if (leftover) linkSync(t.object, join(t.folder, 'tmp_obj_Ab12Cd'));
+      assert.throws(() => t.giveBack(), /more than one link/, `${where} ${leftover}`);
+      assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
+      if (where === 'outside') assert.ok(existsSync(second), 'nothing deleted outside');
+    }
   });
 });

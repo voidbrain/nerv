@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-191-T26",
+  "parent": "F-191",
+  "title": "The lander asks for the verdicts just before it merges, and closes its own train when it is stopped",
+  "goal": "No merge after a CHANGES, and the other PRs of the train still land",
+  "status": "planned",
+  "acceptance": [
+    "Left by F-191-T24. NERV stops tools/merge-when-green.mjs from outside, at most 30 s after a CHANGES; the tool finishes the round it is in, so a verdict in that time can still be too late",
+    "Left by F-191-T24. A stopped tool leaves its train PR and branch on GitHub, so the next run of a PR of that train ends with exit 9 until the owner deletes the branch; a restart of NERV during a train does the same today",
+    "In Project Harness first, the tool's home, with failing tests: just before each merge it asks a check its caller names, for every PR it would merge, and a no or no answer keeps that PR out with exit 6; when it is stopped it closes the train it opened itself, and no other. Then NERV takes the release and gives its own check"
+  ],
+  "dependsOn": [
+    "F-191-T24"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2829,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

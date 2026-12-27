@@ -479,6 +479,33 @@ describe('B-562: the approved PRs the queue asks for land in one run', () => {
       assert.equal(lander.rows().find((r) => r.pr === 13)!.state, 'not-ready');
     });
 
+  // Review of #2758: a row may wait for hours behind another lander; what was true when it was asked for is read again.
+  for (const [what, autoRefusal, state] of [
+    ['automatic landing is off', async () => 'automatic landing is off', 'not-ready'],
+    [
+      'it cannot be read',
+      async () => {
+        throw new Error('invented');
+      },
+      'not-ready',
+    ],
+    ['nothing answers it', undefined, 'not-ready'],
+  ] as [string, (() => Promise<string | null>) | undefined, string][])
+    it(`F-191-T11 a PR asked for by itself does not land when ${what}; the owner's request does not ask it`, async () => {
+      const log = join(dir, 'runs-auto');
+      rmSync(log, { force: true });
+      const { lander } = setup(['13', '14'], logTool(log), {
+        readVerdict: async (_repo, n) => ({ verdict: 'APPROVE', head: n === 13 ? D : F }),
+        ...(autoRefusal ? { autoRefusal } : {}),
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one', 'auto');
+      lander.request({ repo: 'alpha', pr: 14, head: F }, 'one', 'owner');
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      assert.deepEqual(runs(log), [['--no-join', '14', '--expect', `14=${F}`, '--every', '1']]);
+      assert.equal(lander.rows().find((r) => r.pr === 13)!.state, state);
+    });
+
   it('a failed PR is named, and the others of the run land', { skip, timeout: 60_000 }, async () => {
     const { lander, notices } = setup(['11', '13', '14']);
     for (const n of ['11', '13', '14'])

@@ -10,6 +10,8 @@ export const MACOS_NODE_TESTS = [
   'test/api-credit-proxy.test.ts',
   'test/apps-job-ports.test.ts',
   'test/b493-agy-leftovers.test.ts',
+  // B-493-T10: what macOS shows of a program that ties it to a job.
+  'test/b591-process-tree.test.ts',
   'test/desktop-macos-driver.test.ts',
   'test/egress-proxy.test.ts',
   'test/eva-classes-runner.test.ts',

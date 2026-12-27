@@ -1,4 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -21,14 +23,28 @@ import {
   BxWindowLayout,
   WINDOW_PRESETS,
   presetLayout,
+  type WindowLayoutLabels,
   type WindowPreset,
   type WindowRect,
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import { TREE_PLACE, besideTree, placeBesideTree, placed } from '../../src/terminal-windows.ts';
+import {
+  DATABASE_ID,
+  FILES_IDS,
+  MAX_FILES,
+  NO_FOLDER,
+  TREE_PLACE,
+  besideTree,
+  fileWindowOf,
+  onScreen,
+  placeBesideTree,
+  placed,
+  withAway,
+} from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
+import { DatabaseWindow, NO_PLACE } from './database-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -59,9 +75,6 @@ import {
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
-/** The two windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
-const FILES_ID = '00000000-0000-4000-8000-000000000001';
-const FILE_ID = '00000000-0000-4000-8000-000000000002';
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -84,9 +97,11 @@ const OLDER_EVERY_MS = 10_000;
     BxWindow,
     BxWindowLayout,
     CompareButton,
+    DatabaseWindow,
     FileWindow,
     FilesWindow,
     HeldTerminals,
+    NgTemplateOutlet,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()', '(document:keydown)': 'onKey($event)' },
@@ -137,6 +152,7 @@ const OLDER_EVERY_MS = 10_000;
                 >
               }
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
+              <bx-button size="sm" data-testid="tm-database" (click)="database()">{{ t().dbTitle }}</bx-button>
             </div>
           }
           <nerv-compare-button />
@@ -207,10 +223,16 @@ const OLDER_EVERY_MS = 10_000;
               [label]="t().tmTitle"
               [layout]="windows()"
               [overPage]="!narrow()"
+              [windowButtons]="true"
+              [labels]="buttonWords()"
+              [maximized]="maximized()"
+              [minimized]="minimized()"
               (layoutChange)="move($event)"
+              (maximizedChange)="maximize($event)"
+              (minimizedChange)="minimize($event)"
             >
               @for (w of windows(); track w.id) {
-                <ng-template #state>
+                <ng-template #badge>
                   @if (told(w.id); as s) {
                     @if (s.state === 'quiet') {
                       <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
@@ -226,6 +248,9 @@ const OLDER_EVERY_MS = 10_000;
                       stateWord(w.id)
                     }}</bx-badge>
                   }
+                </ng-template>
+                <ng-template #state>
+                  <ng-container [ngTemplateOutlet]="badge" />
                   @if (w.host) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
                       ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
@@ -251,12 +276,20 @@ const OLDER_EVERY_MS = 10_000;
                   [bxWindow]="w.id"
                   [bxWindowTitle]="title(w)"
                   [bxWindowState]="state"
+                  [bxWindowBadge]="badge"
                   [bxWindowActions]="actions"
                 >
                   @if (w.show === 'files') {
-                    <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
+                    <nerv-files-window
+                      [shown]="shownFile(w.id)"
+                      [folder]="folderOf(w)"
+                      (folderChange)="opensFolder(w.id, $event)"
+                      (open)="file($event, w.id)"
+                    />
                   } @else if (w.show === 'file') {
                     <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                  } @else if (w.show === 'database') {
+                    <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
@@ -305,27 +338,6 @@ const OLDER_EVERY_MS = 10_000;
     :host {
       display: block;
       min-width: 0;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--panel);
-      --bx-control-bg: var(--panel2);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-focus: var(--accent);
-      --bx-warn: var(--warn);
-      --bx-terminal-bg: var(--bg);
-      --bx-terminal-fg: var(--text);
-      --bx-terminal-cursor: var(--accent);
-      --bx-terminal-blue: var(--accent);
-      --bx-terminal-cyan: var(--muted);
-      --bx-terminal-red: var(--danger);
-      --bx-terminal-green: var(--ok);
-      --bx-terminal-yellow: var(--warn);
     }
     section {
       position: relative;
@@ -412,6 +424,10 @@ const OLDER_EVERY_MS = 10_000;
       z-index: 5;
       pointer-events: none;
     }
+    /* The chat button stands over the end of the bar of minimized windows. */
+    .area-slot.over ::ng-deep .bx-wl-bar {
+      padding-inline-end: 80px;
+    }
     .area-slot.over.hidden,
     .area-slot.over.hidden .area {
       visibility: hidden;
@@ -458,10 +474,27 @@ export class TerminalsPanel {
     side: this.t().tmPresetSide,
     grid: this.t().tmPresetGrid,
   }));
+  protected readonly buttonWords = computed<WindowLayoutLabels>(() => {
+    const t = this.t();
+    return {
+      maximize: t.tmMaximize,
+      minimize: t.tmMinimize,
+      restore: t.tmRestore,
+      minimizedWindows: t.tmMinimizedBar,
+      minimized: t.tmMinimized,
+      restored: t.tmRestored,
+    };
+  });
   protected readonly list = signal<TerminalList | null>(null);
   /** Set while terminals can be opened here: the page then gives them the wide column. */
   protected readonly on = computed(() => (this.list()?.off === null ? '' : null));
   protected readonly windows = signal<SavedWindow[]>([]);
+  protected readonly maximized = computed(() => this.windows().find((w) => w.state === 'maximized')?.id ?? null);
+  protected readonly minimized = computed(() =>
+    this.windows()
+      .filter((w) => w.state === 'minimized')
+      .map((w) => w.id),
+  );
   /** F-174-T05: what each agent's terminal says, and its provider's use as the header read it. */
   protected readonly says = signal<Record<string, AgentSays>>({});
   private readonly reading = inject(UsageReading).view;
@@ -541,15 +574,25 @@ export class TerminalsPanel {
       this.areaTop.set(head ? Math.max(0, Math.ceil(head.getBoundingClientRect().bottom + window.scrollY)) : 0);
     };
     const updateWidth = () => {
-      updateHeader();
       const width = this.host.clientWidth;
       if (width <= 0) return;
       const narrow = width < NARROW_WINDOWS_PX;
       if (narrow) this.frozenWidth.set(null);
       this.narrow.set(narrow);
     };
-    afterNextRender(updateWidth);
-    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(updateWidth) : undefined;
+    afterNextRender(() => {
+      updateHeader();
+      updateWidth();
+    });
+    const changes = inject(ChangeDetectorRef);
+    const follow = () => {
+      const top = this.areaTop();
+      updateHeader();
+      // B-626: in the same frame, or a header that grew is painted over the windows once.
+      if (this.areaTop() !== top) changes.detectChanges();
+      updateWidth();
+    };
+    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(follow) : undefined;
     sized?.observe(this.host);
     const compare = inject(CompareOpener);
     effect(() => {
@@ -672,9 +715,15 @@ export class TerminalsPanel {
   protected name(folder: string): string {
     return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
   }
-  /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". */
+  /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". Files windows count on. */
   protected title(w: SavedWindow): string {
-    if (w.show === 'files') return this.t().fwTitle;
+    if (w.show === 'files') {
+      const n = FILES_IDS.indexOf(w.id) + 1;
+      const folder = this.folderOf(w);
+      const name = folder && (folder.path.split('/').at(-1) || this.place(folder.place));
+      return `${this.t().fwTitle}${n > 1 ? ` ${n}` : ''}${name ? ` · ${name}` : ''}`;
+    }
+    if (w.show === 'database') return [this.t().dbTitle, w.path?.split('/').at(-1)].filter(Boolean).join(' · ');
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
     const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
     const n = same.findIndex((x) => x.id === w.id) + 1;
@@ -809,24 +858,62 @@ export class TerminalsPanel {
     }
   }
 
-  /** Shows the Files window, a new one or the one that is there. */
+  /** F-174-T31: opens one more Files window. */
   protected files(): void {
     this.plus.set(false);
     this.showWindows(false);
-    if (!this.windows().some((w) => w.id === FILES_ID)) this.put({ id: FILES_ID, show: 'files', folder: 'files' });
-    this.bring(FILES_ID);
+    const id = FILES_IDS.find((x) => !this.windows().some((w) => w.id === x));
+    this.note.set(id ? '' : this.t().fwFull.replace('{n}', String(MAX_FILES)));
+    if (!id) return;
+    this.put({ id, show: 'files', folder: NO_FOLDER });
+    this.bring(id);
   }
-  protected readonly shownFile = computed<FileAt | null>(() => {
-    const w = this.windows().find((x) => x.id === FILE_ID);
+  /** The folder opened last in a Files window. */
+  protected folderOf(w: SavedWindow): FileAt | null {
+    return w.folder === NO_FOLDER ? null : { place: w.folder, path: w.path ?? '' };
+  }
+  protected opensFolder(id: string, at: FileAt | null): void {
+    this.change(
+      this.windows().map((w) => {
+        if (w.id !== id) return w;
+        const { path: _before, ...rest } = w;
+        return { ...rest, folder: at?.place ?? NO_FOLDER, ...(at?.path && { path: at.path }) };
+      }),
+    );
+  }
+  /** The file picked in the Files window `tree`, while its window is there. */
+  protected shownFile(tree: string): FileAt | null {
+    const w = this.windows().find((x) => x.id === fileWindowOf(tree));
     return w?.path ? { place: w.folder, path: w.path } : null;
-  });
-  /** Shows a file of the tree in the one file window. */
-  protected file({ place, path }: FileAt): void {
+  }
+  /** Shows a file in the file window of the Files window it was picked in. */
+  protected file({ place, path }: FileAt, tree: string): void {
     this.showWindows(false);
-    if (this.windows().some((w) => w.id === FILE_ID))
-      this.change(this.windows().map((w) => (w.id === FILE_ID ? { ...w, folder: place, path } : w)));
-    else this.put({ id: FILE_ID, show: 'file', folder: place, path });
-    this.bring(FILE_ID);
+    const id = fileWindowOf(tree);
+    if (this.windows().some((w) => w.id === id))
+      this.change(this.windows().map((w) => (w.id === id ? { ...w, folder: place, path } : w)));
+    else this.put({ id, show: 'file', folder: place, path }, tree);
+    this.bring(id);
+  }
+  /** F-174-T18: shows the Database window, a new one or the one that is there. */
+  protected database(): void {
+    this.plus.set(false);
+    this.showWindows(false);
+    if (!this.windows().some((w) => w.id === DATABASE_ID))
+      this.put({ id: DATABASE_ID, show: 'database', folder: NO_PLACE });
+    this.bring(DATABASE_ID);
+  }
+  /** The query typed there, while the page is open. */
+  protected readonly sql = signal('');
+  /** Keeps what the owner picked in it, for the next visit. */
+  protected picksDatabase({ place, path }: FileAt): void {
+    this.change(
+      this.windows().map((w) => {
+        if (w.id !== DATABASE_ID) return w;
+        const { path: _before, ...rest } = w;
+        return { ...rest, folder: place, ...(path && { path }) };
+      }),
+    );
   }
   /** A window that was only just added is drawn first. */
   private bring(id: string): void {
@@ -867,20 +954,23 @@ export class TerminalsPanel {
   private add({ id, folder, agent, host }: TerminalList['terminals'][number]): void {
     this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
   }
-  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>): void {
-    let windows = this.windows();
-    if (windows.length >= MAX_WINDOWS) {
-      const closed = windows.find((x) => !x.show && !this.runs(x.id)) ?? windows.find((x) => x.show);
-      windows = windows.filter((x) => x !== closed);
+  /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
+  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'host' | 'show' | 'path'>, from?: string): void {
+    let all = this.windows();
+    if (all.length >= MAX_WINDOWS) {
+      const closed = all.find((x) => !x.show && !this.runs(x.id)) ?? all.find((x) => x.show);
+      all = all.filter((x) => x !== closed);
     }
+    const windows = onScreen(all);
     const band = this.band(1);
-    if (w.show === 'files') {
-      this.change([...besideTree(windows), { ...w, ...inBand(TREE_PLACE, band) }]);
+    const trees = windows.filter((x) => x.show === 'files');
+    if (w.show === 'files' && !trees.length) {
+      this.change(withAway(all, [...besideTree(windows), { ...w, ...inBand(TREE_PLACE, band) }]));
       return;
     }
-    const tree = windows.some((x) => x.id === FILES_ID);
+    const tree = (trees.find((x) => x.id === from) ?? trees[0])?.id;
     const cell = tree && windows.length === 1 ? undefined : freeCellInBand(windows, band);
-    const beside = tree && !cell ? placeBesideTree(windows, FILES_ID) : undefined;
+    const beside = tree && !cell ? placeBesideTree(windows, tree) : undefined;
     const place = beside ? (windows.length === 1 ? inBand(beside.place, band) : beside.place) : cell;
     const kept = beside
       ? windows.length === 1 && beside.windows[0] !== windows[0]
@@ -888,11 +978,27 @@ export class TerminalsPanel {
         : beside.windows
       : windows;
     const next = [...kept, { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
-    this.change(place ? next : tiled(next, 'grid', this.band(presetRows('grid', next.length))));
+    this.change(withAway(all, place ? next : tiled(next, 'grid', this.band(presetRows('grid', next.length)))));
   }
   protected arrange(preset: WindowPreset): void {
-    const windows = this.windows();
-    this.change(tiled(windows, preset, this.band(presetRows(preset, windows.length))));
+    this.maximize(null);
+    const windows = onScreen(this.windows());
+    this.change(withAway(this.windows(), tiled(windows, preset, this.band(presetRows(preset, windows.length)))));
+  }
+  protected maximize(id: string | null): void {
+    this.restate((w) => (w.id === id ? 'maximized' : w.state === 'maximized' ? undefined : w.state));
+  }
+  protected minimize(ids: readonly string[]): void {
+    this.restate((w) => (ids.includes(w.id) ? 'minimized' : w.state === 'minimized' ? undefined : w.state));
+  }
+  private restate(of: (w: SavedWindow) => SavedWindow['state']): void {
+    this.change(
+      this.windows().map((w) => {
+        const { state: _before, ...rest } = w;
+        const state = of(w);
+        return state ? { ...rest, state } : rest;
+      }),
+    );
   }
   protected move(places: readonly WindowRect[]): void {
     this.change(placed(this.windows(), places));

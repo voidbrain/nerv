@@ -165,6 +165,13 @@ const KEYS = [
   'logins.csv',
   'lastpass_export.csv',
   'deploy_accessKeys.csv',
+  '.vault-token',
+  '.vault-token~',
+  '.dockercfg',
+  '.dockercfg.bak',
+  '.my.cnf',
+  '.my.cnf.old',
+  '.my.cnf copy',
 ];
 const OPEN = [
   'credentials.ts',
@@ -180,6 +187,8 @@ const OPEN = [
   'prod.env.ts',
   'plugins.json',
   'keys.json',
+  'my.cnf',
+  'vault-token.ts',
   '.gitignore',
   '.github/ci.yml',
   '.docker/Dockerfile',

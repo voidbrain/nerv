@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -633,6 +633,115 @@ setTimeout(() => {}, 12000);
       assert.ok(Date.now() - from < 6000, 'not when that program ends');
     },
   );
+
+  it(
+    "B-493-T10: another program's orphan that came as the agent ended is not named, nor ended",
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-other-'));
+      dirs.push(dir);
+      const [bin, psPath, over] = [join(dir, 'agent'), join(dir, 'ps'), join(dir, 'over')];
+      // It ends by itself after 20 s. In the table it comes with the agent's end, its own parent gone.
+      const other = spawn('/bin/sleep', ['20'], { detached: true, stdio: 'ignore' });
+      const pid = other.pid!;
+      writeFileSync(bin, `#!/bin/sh\ntrap ": > '${over}'; exit" TERM\n: > up\nwhile :; do sleep 0.1; done\n`, {
+        mode: 0o755,
+      });
+      writeFileSync(
+        psPath,
+        `#!/bin/sh\n[ -e '${over}' ] && row='s/^( *${pid} +)[0-9]+/\\11/' || row='/^ *${pid} /d'\n/bin/ps "$@" | sed -E "$row"\n`,
+        { mode: 0o755 },
+      );
+      try {
+        const stop = new AbortController();
+        const options = { bin, psPath, timeoutMs: 60_000, stopGraceMs: 2000 };
+        const p = createAgentRunner('claude', options)(dir, 'p', stop.signal);
+        while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+        stop.abort();
+        const said = await p.then(
+          () => assert.fail('it was stopped'),
+          (e: Error) => e.message,
+        );
+        assert.doesNotMatch(said, /still run/);
+        assert.equal(other.exitCode ?? other.signalCode, null, 'still running');
+      } finally {
+        other.kill('SIGKILL');
+      }
+    },
+  );
+
+  it(
+    'B-493-T10: what the agent starts on SIGTERM as it ends, in a group of its own, is ended or named in the result',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-late-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // It ends by itself after 8 s.
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+process.on('SIGTERM', () => {
+  const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { detached: true, stdio: 'ignore' });
+  require('node:fs').writeFileSync('child', String(child.pid));
+  process.exit();
+});
+require('node:fs').writeFileSync('up', '');
+setTimeout(() => {}, 12000);
+`,
+      );
+      chmodSync(bin, 0o755);
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+      stop.abort();
+      const said = await p.then(
+        () => assert.fail('it was stopped'),
+        (e: Error) => e.message,
+      );
+      const pid = Number(readFileSync(join(dir, 'child'), 'utf8'));
+      let runs = true;
+      try {
+        process.kill(pid, 0);
+      } catch {
+        runs = false;
+      }
+      assert.match(said, /^claude cancelled/);
+      if (runs) assert.match(said, new RegExp(`something it started may still run: pid .*\\b${pid}\\b`));
+      else assert.doesNotMatch(said, /still run/);
+    },
+  );
+
+  for (const [what, script] of [
+    ['hangs', "#!/bin/sh\ntrap '' TERM\nwhile :; do sleep 1; done\n"],
+    ['cannot be started', undefined],
+  ] as const)
+    for (const limited of [false, true])
+      it(
+        `B-493-T10: with a ps that ${what}, a job that is ${limited ? 'at its limit' : 'cancelled'} settles in seconds and says that it could not check`,
+        { skip: !unix && 'process groups are POSIX-only', timeout: 40_000 },
+        async () => {
+          const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-no-ps-'));
+          dirs.push(dir);
+          const bin = join(dir, 'agent');
+          // Below a file: as for one that may not be started (EPERM), Node throws instead of telling it later.
+          const psPath = script ? join(dir, 'ps') : join(bin, 'ps');
+          writeFileSync(bin, '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+          if (script) writeFileSync(psPath, script, { mode: 0o755 });
+          const stop = new AbortController();
+          const options = { bin, psPath, stopGraceMs: 300, timeoutMs: limited ? 300 : 60_000 };
+          const from = Date.now();
+          const p = createAgentRunner('codex', options)(dir, 'p', stop.signal);
+          if (!limited) stop.abort();
+          const said = await p.then(
+            (out) => out.testSummary,
+            (e: Error) => e.message,
+          );
+          assert.ok(Date.now() - from < 15_000, `${Date.now() - from} ms`);
+          assert.match(said, limited ? /^Stopped: it reached its limit/ : /^codex cancelled/);
+          assert.match(said, /could not check whether something it started still runs/);
+        },
+      );
 
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(

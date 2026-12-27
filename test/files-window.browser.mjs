@@ -160,7 +160,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const colours = `new Set([...document.querySelectorAll('.view-line span span')].map((x) => getComputedStyle(x).color)).size`;
         await until(`${colours} >= 4`, 20000);
         const titles = `[...document.querySelectorAll('.bx-wl-title .bx-wl-name')].map((x) => x.textContent.trim())`;
-        assert.deepEqual(await evaluate(titles), [words.files, 'due.ts · relay']);
+        assert.deepEqual(await evaluate(titles), [`${words.files} · src`, 'due.ts · relay']);
         assert.equal(
           await evaluate(`document.querySelector('nerv-file-window bx-badge').textContent.trim()`),
           words.readOnly,
@@ -221,7 +221,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Page.reload');
         await until(`${titles}.length === 3`, 30000);
         await until(`${text}.includes('Relay')`, 20000);
-        await until(`${rows}.length === 7`, 10000);
+        await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
@@ -231,7 +231,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
         await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
-        await until(`${rows}.length === 7`, 10000);
+        await until(`${rows}.length > 7`, 10000); // F-174-T31: the folder opened last is open again.
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
         await picture('narrow');
         assert.deepEqual(errors, []);

@@ -703,7 +703,9 @@ export class Ledger {
       | 'owner.press'
       | 'owner.press_refused'
       | 'terminal.closed'
-      | 'terminal.unknown',
+      | 'terminal.unknown'
+      | 'db.connect'
+      | 'db.query',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }

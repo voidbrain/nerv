@@ -3,9 +3,11 @@
  * renderSorties, sortiesEmpty, matchesSearch and renderDetail; live.js liveOlder and liveSearch) so both filter, page
  * and explain a sortie the same way. Plain TypeScript, no framework; Italian and English.
  */
-import { shortId, type SortieRow, type SortieStatus } from './dashboard-view.ts';
+import { mapStatus, shortId, type SortieRow, type SortieStatus } from './dashboard-view.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
+import type { SortieStory } from './sortie-story.ts';
 import type { Speared } from './speared.ts';
+import { formatDurationMs, formatSortieTimings, type ModelRound, type SortieTiming } from './timing.ts';
 import { SYNC_THRESHOLD, seatLabel, syncFormula } from './needs-view.ts';
 
 export const SORTIE_FILTERS = ['all', 'active', 'waiting', 'done', 'problem'] as const;
@@ -53,6 +55,47 @@ const WORDS = {
         `${n} ${n === 1 ? 'request for another base is' : 'requests for another base are'} being cancelled; ${n === 1 ? 'it' : 'they'} may still happen there.`,
       failed: 'Not stopped:',
     },
+    /** F-130-T41: the request an ended sortie left for another base. */
+    recall: {
+      button: (n: number) => (n === 1 ? 'Cancel that request' : 'Cancel those requests'),
+      yes: 'Cancel it',
+      no: 'Keep it',
+      ask: (n: number) =>
+        n === 1
+          ? 'Cancel the request for another base? It may still happen there.'
+          : 'Cancel the requests for another base? They may still happen there.',
+      waiting: (n: number) =>
+        `${n} ${n === 1 ? 'request for another base has' : 'requests for another base have'} no answer yet.`,
+    },
+    story: {
+      who: { misato: 'Misato, from a chat', hyuga: 'the brief', owner: 'you, as a direct action' },
+      started: (who: string, status: string) => `Started by ${who} · ${status}`,
+      status: {
+        waiting: 'waiting for you',
+        active: 'running',
+        done: 'done',
+        failed: 'failed',
+        'stood-down': 'stopped',
+      },
+      generic: 'Generic pilot',
+      advice: (who: string) => `Advised by ${who} before Misato planned (advice only, no vote)`,
+      timings: 'Timings:',
+      round: { consultant: 'Consultant thinking', misato: 'Misato thinking' },
+      reply: 'Reply:',
+      empty: {
+        waiting: 'Misato is planning. No actions yet.',
+        active: 'Misato is planning. No actions yet.',
+        failed: 'The sortie failed before any action ran.',
+        'stood-down': 'The sortie stopped before any action ran.',
+        done: 'No actions: Misato answered without using a tool.',
+      },
+      far: (base: string, status: SortieStatus) =>
+        `${status === 'failed' ? 'No answer received from' : status === 'active' || status === 'waiting' ? 'Waiting for' : 'Answered on'} ${base}. No actions ran on this base.`,
+      inspect: (base: string) => `Inspect on ${base}`,
+      again: (base: string) => `Read again from ${base}`,
+      failed: (base: string) => `Could not inspect on ${base}:`,
+      none: (base: string) => `No tool actions ran on ${base}.`,
+    },
   },
   it: {
     filters: { all: 'Tutte', active: 'Attive', waiting: 'In attesa', done: 'Fatte', problem: 'Problemi' },
@@ -93,6 +136,40 @@ const WORDS = {
           ? '1 richiesta per un’altra base è in annullamento; può ancora avvenire lì.'
           : `${n} richieste per un’altra base sono in annullamento; possono ancora avvenire lì.`,
       failed: 'Non fermata:',
+    },
+    recall: {
+      button: (n: number) => (n === 1 ? 'Annulla quella richiesta' : 'Annulla quelle richieste'),
+      yes: 'Annullala',
+      no: 'Lasciala',
+      ask: (n: number) =>
+        n === 1
+          ? 'Annullare la richiesta per un’altra base? Può ancora avvenire lì.'
+          : 'Annullare le richieste per un’altra base? Possono ancora avvenire lì.',
+      waiting: (n: number) =>
+        `${n} ${n === 1 ? 'richiesta per un’altra base non ha' : 'richieste per un’altra base non hanno'} ancora risposta.`,
+    },
+    story: {
+      who: { misato: 'Misato, da una chat', hyuga: 'il brief', owner: 'te, come azione diretta' },
+      started: (who: string, status: string) => `Avviata da ${who} · ${status}`,
+      status: { waiting: 'aspetta te', active: 'in corso', done: 'fatta', failed: 'fallita', 'stood-down': 'fermata' },
+      generic: 'Pilota generico',
+      advice: (who: string) => `Consigliata da ${who} prima del piano di Misato (solo un consiglio, nessun voto)`,
+      timings: 'Tempi:',
+      round: { consultant: 'Il consulente pensa', misato: 'Misato pensa' },
+      reply: 'Risposta:',
+      empty: {
+        waiting: 'Misato fa il piano. Ancora nessuna azione.',
+        active: 'Misato fa il piano. Ancora nessuna azione.',
+        failed: 'La sortita è fallita prima di ogni azione.',
+        'stood-down': 'La sortita è stata fermata prima di ogni azione.',
+        done: 'Nessuna azione: Misato ha risposto senza usare strumenti.',
+      },
+      far: (base: string, status: SortieStatus) =>
+        `${status === 'failed' ? `Nessuna risposta da ${base}` : status === 'active' || status === 'waiting' ? `Aspetta ${base}` : `Ha risposto ${base}`}. Nessuna azione su questa base.`,
+      inspect: (base: string) => `Guarda su ${base}`,
+      again: (base: string) => `Rileggi da ${base}`,
+      failed: (base: string) => `Non letta su ${base}:`,
+      none: (base: string) => `Nessuno strumento usato su ${base}.`,
     },
   },
 } satisfies Record<DateLanguage, unknown>;
@@ -191,6 +268,12 @@ export interface FeedSortieDetail {
   title: string;
   source: string;
   status: string;
+  waiting?: number;
+  question?: { text: string; expires: string };
+  why?: string;
+  timings?: SortieTiming[];
+  rounds?: ModelRound[];
+  story?: SortieStory;
   detail: {
     id: string;
     tool: string;
@@ -210,7 +293,7 @@ export interface FeedSortieDetail {
 }
 
 export interface PlanView {
-  actions: { id: string; n: number; tool: string; args: string; status: string }[];
+  actions: { id: string; n: number; tool: string; args: string; status: string; took: string }[];
   current: {
     tool: string;
     effect: string;
@@ -225,6 +308,9 @@ export interface PlanView {
   } | null;
 }
 
+const voteText = (v: { seat: string; reason: string; shadow?: boolean }, language: DateLanguage, eva: boolean) =>
+  `${seatLabel(v.seat, language, eva)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`;
+
 /** dashboard.js renderDetail: the plan (one action at a time) and the current action's ballot. */
 export function planView(d: FeedSortieDetail, language: DateLanguage, eva = false): PlanView {
   const actions = d.detail.map((a, i) => ({
@@ -233,6 +319,7 @@ export function planView(d: FeedSortieDetail, language: DateLanguage, eva = fals
     tool: a.tool,
     args: JSON.stringify(a.args),
     status: a.status.toUpperCase(),
+    took: a.durationMs === undefined ? '' : formatDurationMs(a.durationMs),
   }));
   const a = d.detail[d.detail.length - 1];
   if (!a) return { actions, current: null };
@@ -254,9 +341,91 @@ export function planView(d: FeedSortieDetail, language: DateLanguage, eva = fals
       verdicts: (b.verdicts ?? []).map((v) => ({
         seat: v.seat,
         vote: v.vote,
-        text: `${seatLabel(v.seat, language, eva)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`,
+        text: voteText(v, language, eva),
       })),
     },
+  };
+}
+
+/** F-130-T41: what the plan tells beside its actions, as live.js renderDetail and dashboard.js withRounds did. */
+export interface PlanStory {
+  who: string;
+  advice: string;
+  timings: string;
+  /** Why it has no actions; empty when it has some. */
+  empty: string;
+  reply: string;
+  /** The rows of the plan in order: a model round, or the action with that id. */
+  rows: { action?: string; round?: string }[];
+  /** The base that has the rest, with its sortie once it answered. */
+  forwarded: { id: string; name: string; sortieId: string } | null;
+}
+
+export function planStory(d: FeedSortieDetail, language: DateLanguage): PlanStory {
+  const w = WORDS[language].story;
+  const { advisor, forwarded, reply } = d.story ?? {};
+  const status = mapStatus({ status: d.status, waiting: d.waiting ?? 0, question: d.question });
+  const who = d.source === 'misato' || d.source === 'hyuga' ? d.source : 'owner';
+  const rounds = (d.rounds ?? []).map((r) => ({
+    of: r.actionId,
+    round: [w.round[r.role], r.model, formatDurationMs(r.durationMs)].filter(Boolean).join(' · '),
+  }));
+  // A round is written when its step is, after the action it proposed: a round that names its action goes before it.
+  const rows: PlanStory['rows'] = [];
+  for (const a of d.detail) {
+    const own = rounds.findIndex((r) => r.of === a.id);
+    if (own >= 0) rows.push(...rounds.splice(0, own + 1).map(({ round }) => ({ round })));
+    rows.push({ action: a.id });
+  }
+  rows.push(...rounds.map(({ round }) => ({ round })));
+  return {
+    who: w.started(w.who[who], w.status[status]),
+    advice: advisor ? w.advice([advisor.name ?? w.generic, advisor.model].filter(Boolean).join(' · ')) : '',
+    timings: d.timings?.length ? `${w.timings} ${formatSortieTimings(d.timings, language)}` : '',
+    empty: d.detail.length ? '' : forwarded ? w.far(forwarded.base.name, status) : w.empty[status],
+    reply: reply ? `${w.reply} ${reply}` : '',
+    rows,
+    forwarded: forwarded?.sortieId ? { ...forwarded.base, sortieId: forwarded.sortieId } : null,
+  };
+}
+
+/** The words of stopping a sortie, or of cancelling what an ended one left at another base; null: nothing to stop. */
+export function stopWords(d: FeedSortieDetail, language: DateLanguage) {
+  const { spear, recall } = WORDS[language];
+  if (d.status === 'open') return { button: spear.button, yes: spear.yes, no: spear.no, ask: spear.ask(shortId(d.id)) };
+  const n = d.story?.far?.waiting ?? 0;
+  return n ? { button: recall.button(n), yes: recall.yes, no: recall.no, ask: recall.ask(n) } : null;
+}
+
+/** What an ended sortie still has at another base. */
+export function farText(d: FeedSortieDetail, language: DateLanguage): string {
+  const { waiting = 0, cancelling = 0 } = (d.status === 'open' ? undefined : d.story?.far) ?? {};
+  const { spear, recall } = WORDS[language];
+  return [waiting ? recall.waiting(waiting) : '', cancelling ? spear.remote(cancelling) : ''].filter(Boolean).join(' ');
+}
+
+/** GET /api/bases/:id/sorties/:id: the sortie as the base that ran it tells it. */
+export interface FarSortie {
+  base: { id: string; name: string };
+  sortie: FeedSortieDetail;
+}
+
+export function farWords(base: string, language: DateLanguage) {
+  const w = WORDS[language].story;
+  return { inspect: w.inspect(base), again: w.again(base), failed: w.failed(base), none: w.none(base) };
+}
+
+export function farView(f: FarSortie, language: DateLanguage, eva = false) {
+  const { sortie } = f;
+  const status = mapStatus({ status: sortie.status, waiting: sortie.waiting ?? 0, question: sortie.question });
+  return {
+    line: [WORDS[language].story.status[status], sortie.why].filter(Boolean).join(' · '),
+    actions: sortie.detail.map((a) => ({
+      id: a.id,
+      tool: a.tool,
+      ballot: `${a.ballot.pattern} · ${a.ballot.outcome} (${a.ballot.executor})`,
+      votes: (a.ballot.verdicts ?? []).map((v) => ({ seat: v.seat, vote: v.vote, text: voteText(v, language, eva) })),
+    })),
   };
 }
 

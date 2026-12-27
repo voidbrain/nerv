@@ -20,7 +20,8 @@ FPVBuddy and Grover get no page: chat cards link to each project's own app (coor
 | Agent status, last report line and the usage bar on each agent window (F-174-T05, F-170-T06) | herdr's pane header |
 | Later: folder tree and code viewer, git graph, language servers (F-174-T07 to T09) | the owner's 2026-12-04 editor choice |
 
-The Dashboard keeps one line per running job (agent, step, state) that links to `/coding`; the full card moves.
+The Dashboard keeps how many jobs run, wait and failed (F-216-T05) and one line per running job (agent, step, state), all
+links to `/coding`; the full card moves.
 
 Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job view moved, and the Dashboard's lines.
 

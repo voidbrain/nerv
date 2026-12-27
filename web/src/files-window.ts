@@ -27,7 +27,8 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
         data-testid="fw-tree"
         [label]="t().fwTitle"
         [entries]="tree()"
-        [(expanded)]="expanded"
+        [expanded]="expanded()"
+        (expandedChange)="expand($event)"
         [selected]="picked()"
         (selectedChange)="pick($event)"
         (opened)="read($event)"
@@ -42,7 +43,6 @@ const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.la
       height: 100%;
       min-height: 0;
       background: var(--panel);
-      --bx-listbox-active: var(--accent);
     }
     .tree {
       flex: 1;
@@ -75,6 +75,9 @@ export class FilesWindow {
   /** A file the owner picked, to be shown. */
   readonly open = output<FileAt>();
   readonly shown = input<FileAt | null>(null);
+  /** F-174-T31: the folder opened last in this window, open again when it comes back. */
+  readonly folder = input<FileAt | null>(null);
+  readonly folderChange = output<FileAt | null>();
   protected readonly expanded = signal<readonly string[]>([]);
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
@@ -85,7 +88,7 @@ export class FilesWindow {
     const [projects, rest] = [true, false].map((grouped) =>
       this.places()
         .filter((p) => !!p.group === grouped)
-        .map((p) => this.folder(top(p), p.id === 'home' ? this.t().tmHome : p.label)),
+        .map((p) => this.entry(top(p), p.id === 'home' ? this.t().tmHome : p.label)),
     ) as [FileTreeEntry[], FileTreeEntry[]];
     const heading = { path: PROJECTS, name: this.t().fwProjects, kind: 'folder' as const, children: projects };
     return [...(projects.length ? [heading] : []), ...rest];
@@ -104,13 +107,39 @@ export class FilesWindow {
   private async start(): Promise<void> {
     try {
       this.places.set(((await this.session.request('files')) as { places: FilePlace[] }).places);
-      this.expanded.set([PROJECTS]);
+      this.comeBack();
     } catch (e) {
       this.note.set(filesProblem(e, this.t(), this.t().fwTitle));
     }
   }
 
-  private folder(path: string, name: string): FileTreeEntry {
+  /** Opens the way to the folder the window had; what is gone meanwhile says so in its line. */
+  private comeBack(): void {
+    const at = this.folder();
+    const place = this.places().find((p) => p.id === at?.place);
+    const way = place ? [top(place)] : [];
+    for (const name of place && at?.path ? at.path.split('/') : []) way.push(`${way.at(-1)}/${name}`);
+    this.expanded.set([PROJECTS, ...way]);
+    for (const path of way) void this.read(path);
+  }
+
+  /** The window's folder is the one opened last; closing it, or one around it, goes up to the folder it is in. */
+  protected expand(next: readonly string[]): void {
+    const before = this.expanded();
+    this.expanded.set(next);
+    const opened = next.find((p) => !before.includes(p));
+    const closed = before.find((p) => !next.includes(p));
+    if (opened) this.folderChange.emit(this.at(opened) ?? null);
+    else if (closed) {
+      const now = this.folder();
+      const place = this.places().find((p) => p.id === now?.place);
+      const path = place && now ? [top(place), now.path].filter(Boolean).join('/') : '';
+      if (path === closed || path.startsWith(`${closed}/`))
+        this.folderChange.emit(this.at(closed.slice(0, closed.lastIndexOf('/'))) ?? null);
+    }
+  }
+
+  private entry(path: string, name: string): FileTreeEntry {
     const read = this.listed()[path];
     if (!read) return { path, name, kind: 'folder' };
     const entries = 'failed' in read ? [] : read.entries;
@@ -122,7 +151,7 @@ export class FilesWindow {
       children: [
         ...entries.map((e) =>
           e.kind === 'folder'
-            ? this.folder(`${path}/${e.name}`, e.name)
+            ? this.entry(`${path}/${e.name}`, e.name)
             : { path: `${path}/${e.name}`, name: e.name, kind: 'file' as const },
         ),
         // No file has a path that ends so.

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-087-T28",
+  "parent": "F-087",
+  "title": "Print Master's instructions improve by measured edits: small changes kept only when they score better",
+  "goal": "The adviser's text gets better on measured print questions, on the local model, with the owner's yes before use",
+  "status": "planned",
+  "acceptance": [
+    "A set of 20 to 30 print questions (supports or not, which way up, material, loose pieces), answers confirmed by the owner, without private data; about a third is kept apart for the final check",
+    "A loop on the local model proposes one bounded edit of the pack's text at a time, scores it with and without on the working set (evals/skill-evaluation-run.mjs as the base), and keeps it only when the score rises and no case gets worse",
+    "The kept-apart questions are scored once at the end; both scores and the diff are shown, and nothing is used before the owner approves it",
+    "The idea comes from Microsoft's SkillOpt (read 2026-12-27, https://github.com/microsoft/SkillOpt, MIT); the package itself is not installed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 6
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

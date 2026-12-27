@@ -2,11 +2,21 @@
 // script that prints a file, `process.kill` only notes what it is asked, so nothing on this machine is signalled.
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
-import { endAgent, isRunning, listProcesses } from '../src/process-tree.ts';
+import { endAgent, isRunning, listProcesses, tiedToJob } from '../src/process-tree.ts';
 
 const AGENT = 5_000_001;
 const [STARTED, OTHER, FOREIGN] = [5_000_002, 5_000_003, 5_000_004];
@@ -246,6 +256,108 @@ describe(
       assert.ok(!m.sent.some(([pid]) => pid === OTHER));
     });
 
+    it('B-493-T10: what came in a group of its own as the agent ended is named with a tie to the job only, never signalled', async () => {
+      const now = () => new Date().toUTCString().slice(5, 25);
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [FOREIGN, 1, FOREIGN, EARLY],
+      ]);
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        endedAt = Date.now();
+        m.table([
+          [STARTED, 1, STARTED, now()],
+          // There before, and another program's orphan of the same moment.
+          [FOREIGN, 1, FOREIGN, EARLY],
+          [OTHER, 1, OTHER, now()],
+        ]);
+      });
+      const asked: number[][] = [];
+      const end = await endAgent(
+        m.child,
+        300,
+        m.ps,
+        () => endedAt,
+        undefined,
+        async (pids) => {
+          asked.push(pids);
+          return new Set([STARTED, FOREIGN]);
+        },
+      );
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+      assert.deepEqual(asked, [[STARTED, OTHER]]);
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-493-T10: what began after the agent had ended is not named', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[FOREIGN, 1, FOREIGN, LATE]]);
+      });
+      const endedAt = () => (m.agent.exitCode === null ? undefined : at(EARLY));
+      const end = await endAgent(m.child, 300, m.ps, endedAt, undefined, async (pids) => new Set(pids));
+      assert.deepEqual(end, { left: [], maybe: [], known: true });
+    });
+
+    it('B-493-T10: with a process table that cannot be read, what is left is unknown', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.table(null);
+      m.onFirstSignal(() => (m.agent.exitCode = 0));
+      assert.deepEqual(await endAgent(m.child, 300, m.ps), { left: [], maybe: [], known: false });
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-493-T10: a table printed before the agent ended, but read after, does not hide what came at its end', async () => {
+      // Once `slow` is there, it prints the table, says so and only then ends.
+      const m = machine(
+        [[AGENT, 1, AGENT, EARLY]],
+        `d=$(dirname "$0"); if [ -e "$d/slow" ]; then cat "$d/table"; : > "$d/asked"; sleep 0.5; exit; fi`,
+      );
+      const [slow, asked] = ['slow', 'asked'].map((name) => join(dirs.at(-1)!, name)) as [string, string];
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        writeFileSync(slow, '');
+        const wait = setInterval(() => {
+          if (!existsSync(asked)) return;
+          clearInterval(wait);
+          rmSync(slow);
+          m.table([[STARTED, 1, STARTED, new Date().toUTCString().slice(5, 25)]]);
+          m.agent.exitCode = 0;
+          endedAt = Date.now();
+        }, 5);
+      });
+      const end = await endAgent(
+        m.child,
+        5000,
+        m.ps,
+        () => endedAt,
+        undefined,
+        async (pids) => new Set(pids),
+      );
+      assert.deepEqual(end, { left: [], maybe: [STARTED], known: true });
+    });
+
+    it('B-493-T10: when nothing tells whose it is because it could not be asked, that is unknown', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      let endedAt: number | undefined;
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        endedAt = Date.now();
+        m.table([[STARTED, 1, STARTED, new Date().toUTCString().slice(5, 25)]]);
+      });
+      const end = await endAgent(
+        m.child,
+        300,
+        m.ps,
+        () => endedAt,
+        undefined,
+        async () => null,
+      );
+      assert.deepEqual(end, { left: [], maybe: [], known: false });
+    });
+
     it('an agent that never started is not signalled', async () => {
       const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
@@ -293,6 +405,61 @@ describe('B-614: a stop with real stand-in processes', { skip: process.platform 
     } finally {
       if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
       if (pid() > 0 && alive(pid())) process.kill(pid(), 'SIGKILL');
+    }
+  });
+});
+
+describe('B-493-T10: what ties a program to a job', { skip: process.platform === 'win32' }, () => {
+  const mark = 'invented-mark-of-this-job';
+  const folder = () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-invented-tie-')));
+    dirs.push(dir);
+    return dir;
+  };
+
+  it('on Linux: the mark in its environment or a folder of the job, both from /proc', async () => {
+    const [proc, job] = [folder(), folder()];
+    const listed = (pid: number, env: string, cwd: string) => {
+      mkdirSync(join(proc, String(pid)));
+      writeFileSync(join(proc, String(pid), 'environ'), env);
+      symlinkSync(cwd, join(proc, String(pid), 'cwd'));
+    };
+    listed(11, `HOME=/home/x\0NERV_JOB_RUN=${mark}\0`, '/');
+    listed(12, 'HOME=/home/x\0', join(job, 'src'));
+    listed(13, 'HOME=/home/x\0NERV_JOB_RUN=another\0', `${job}-2`);
+    // 14 has ended.
+    const tied = await tiedToJob([11, 12, 13, 14], { mark, folder: job }, '/nonexistent/ps', { proc });
+    assert.deepEqual(tied, new Set([11, 12]));
+  });
+
+  it('on a Mac: the mark that ps shows, or the folder that lsof shows; unknown when one cannot be asked', async () => {
+    const [bin, job] = [folder(), folder()];
+    const [ps, lsof] = [join(bin, 'ps'), join(bin, 'lsof')];
+    const env = `echo '   11 node x HOME=/home/x NERV_JOB_RUN=${mark}'; echo '   12 /bin/sleep 9'; echo '   13 node NERV_JOB_RUN=another'`;
+    writeFileSync(ps, `#!/bin/sh\n${env}\nexit 1\n`, { mode: 0o755 });
+    const row = (pid: number, cwd: string) => `p${pid}\\nfcwd\\nn${cwd}\\n`;
+    const rows = row(11, '/') + row(12, job) + row(13, `${job}-2`);
+    writeFileSync(lsof, `#!/bin/sh\nprintf '${rows}'\nexit 1\n`, { mode: 0o755 });
+    assert.deepEqual(await tiedToJob([11, 12, 13, 14], { mark, folder: job }, ps, { lsof }), new Set([11, 12]));
+    assert.equal(await tiedToJob([11], { mark, folder: job }, ps, { lsof: '/nonexistent/lsof' }), null);
+  });
+
+  it('on this machine: real programs, one with the mark elsewhere, one in the folder without it, one with neither', async () => {
+    const [job, other] = [folder(), folder()];
+    const start = (file: string, args: string[], cwd: string, env = {}) =>
+      spawn(file, args, { cwd, env: { PATH: process.env.PATH, ...env }, stdio: 'ignore', detached: true });
+    const wait = ['-e', 'setTimeout(() => {}, 20000)'];
+    const programs = [
+      start(process.execPath, wait, other, { NERV_JOB_RUN: mark }),
+      start('/bin/sleep', ['20'], job),
+      start('/bin/sleep', ['20'], other),
+    ];
+    try {
+      await Promise.all(programs.map((p) => new Promise((ready) => p.once('spawn', ready))));
+      const pids = programs.map((p) => p.pid!);
+      assert.deepEqual(await tiedToJob(pids, { mark, folder: job }), new Set(pids.slice(0, 2)));
+    } finally {
+      for (const p of programs) p.kill('SIGKILL');
     }
   });
 });

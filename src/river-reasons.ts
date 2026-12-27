@@ -242,6 +242,11 @@ export function waitsNote(
   return note;
 }
 
+/** B-529-T01: the parts of a band's note joined with " · ", a text said twice (the queue health's wait and the batch note) once. */
+export function joinNote(parts: readonly string[]): string {
+  return parts.filter((p, i) => parts.indexOf(p) === i).join(' · ');
+}
+
 /** The characters one line of a card holds in a wide font. */
 const CARD_LINE = 26;
 

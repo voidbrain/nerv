@@ -16,10 +16,11 @@ import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { timeLeft } from '../../src/dates.ts';
 import type { ServedQueueAgent } from '../../src/queue-agents.ts';
-import { agentLabel, projectName, runningAgents } from '../../src/running-agents.ts';
+import { agentLabel, runningAgents, stepName } from '../../src/running-agents.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueRows } from './queue-rows.ts';
+import { onQueuesMoved } from './queue-health.ts';
 import { Session } from './session.ts';
 import { UsageReading } from './usage-reading.ts';
 
@@ -59,19 +60,6 @@ const EVERY_MS = 15_000;
   styles: `
     :host {
       display: contents;
-      --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-surface-raised: var(--panel2);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-list-row-bg: var(--panel2);
-      --bx-list-row-border: var(--border);
-      --bx-list-row-detail: var(--muted);
     }
     .head {
       display: flex;
@@ -134,12 +122,8 @@ export class AgentsPanel {
     for (const n of this.store.saved().nights ?? []) lines.set(n.queue, `${n.runner} · ${n.model}`);
     for (const a of this.agents() ?? []) {
       const agent = `${a.runner} · ${a.model ?? t.qaModelUnknown}`;
-      const step = a.step?.split(':');
-      const facts = step
-        ? [
-            [`${projectName(step[0]!)} ${step.slice(1).join(':')}`, ...this.since(a.started)].join(' · '),
-            a.line ? `“${a.line}”` : t.qaNoLine,
-          ]
+      const facts = a.step
+        ? [[stepName(a.step), ...this.since(a.started)].join(' · '), a.line ? `“${a.line}”` : t.qaNoLine]
         : [];
       lines.set(a.queue, [agent, ...facts, this.use(a.runner)].join('\n'));
     }
@@ -170,6 +154,7 @@ export class AgentsPanel {
       const timer = setInterval(() => void this.read(), EVERY_MS);
       cleanup(() => clearInterval(timer));
     });
+    onQueuesMoved(() => this.open() && void this.read());
     inject(DestroyRef).onDestroy(() => this.open.set(false));
   }
 

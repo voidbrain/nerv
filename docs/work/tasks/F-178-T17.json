@@ -4,11 +4,13 @@
   "parent": "F-178",
   "title": "Step cards, part e: the river, calendar, Gantt and search draw bx-step-card inside",
   "goal": "Step cards, part e: the river, calendar, Gantt and search draw bx-step-card inside",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-178-T07 (part e, 2026-12-14): the river (its small mark is size box, owner 2026-12-11 \"drop gene\"), the calendar (block), the Gantt (bar) and the search results (row) draw every step through bx-step-card, as Bricks parts; NERV passes StepCardItem data only",
     "Each place that still draws its own step markup in NERV moves; one already drawn by a Bricks part that uses bx-step-card is checked and named in the evidence",
-    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)",
+    "2026-12-27, checked against the pinned 🧱 Bricks (0.41.0, next-f3e4f10): the river (bx-river's pool and parked rows, bx-batch-band), the calendar (bx-calendar, block), the Gantt (bx-gantt, bar) and the group panel (bx-group-panel, row) already draw their steps through bx-step-card, and web/src/river-view.ts and web/src/timeline-view.ts pass data only. Left: the search results. bx-search-popover draws them with bx-listbox, not bx-step-card; NERV only passes the results. Bricks need (no open step or PR in Bricks covers it, searched 2026-12-27): a step's result as a step card row inside a listbox option, where a button may not stand in an option",
+    "2026-12-27, implemented with 🧱 Bricks:F-100-T01 and F-017-T36 (bricks#717, next-7fc220c): a step among the search results is a bx-step-card row in the popover, and in the list of what the loaded graph lacks, each with project, state in words and hours, the typed words marked. The river, calendar, Gantt and group panel already drew theirs through bx-step-card (checked above). Changed on purpose: several typed words are marked where they stand together, not each apart. test/workshop-search-popover.browser.mjs (en, it) and test/workshop-search.browser.mjs, committed failing first; axe"
   ],
   "dependsOn": [
     "F-178-T07"
@@ -28,15 +30,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "0 h agent; verification remains",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Built 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1772,
+      "note": "recorded"
+    },
+    {
+      "pr": 2851,
       "note": "recorded"
     }
   ],

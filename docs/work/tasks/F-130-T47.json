@@ -4,7 +4,13 @@
   "parent": "F-130",
   "title": "Health on /full: a folded \"All the details\" with what the service reports",
   "goal": "Nothing the old diagnostics showed is lost",
-  "status": "planned",
+  "status": "implemented",
+  "history": [
+    {
+      "date": "2026-12-27",
+      "text": "Implemented on coding/f-130-t47-9bb16632, 0 h remain: the folded \"All the details\" in Health (last Instrumentality run, prompt sizes, silent usage sources, desktop control, MCP servers, coordinator epoch and fence), the Degraded hint, and the blanking of secrets at any depth, lists included (a number or a flag keeps its value). The unit test failed first (own commit). The browser test (opens the block, both languages, axe, 390 px) and the picture run in the PR's CI, not in the job."
+    }
+  ],
   "acceptance": [
     "The simple page's Doctor view printed the whole answer of GET /api/doctor. Found in the second review of Home (F-130-T33, 2026-12-24), agreed with the coordinator the same day: a block in Health, folded until it is opened, that shows it",
     "It shows each thing the new pages do not show yet: the last Instrumentality run, the prompt sizes, the silent usage sources, desktop control, the MCP server list (only its errors show today, under Degraded), and the coordinator's epoch and fence. The first-reply times and the local models have F-130-T40",
@@ -36,13 +42,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2823,
+      "note": "opened by NERV"
+    }
   ]
 }
