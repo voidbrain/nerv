@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-276-T03",
+  "parent": "F-276",
+  "title": "The lanes: queues, Claude agents and Antigravity on one time axis, with now at the right edge",
+  "goal": "The owner sees at a glance who works, who waits and for how long",
+  "status": "planned",
+  "acceptance": [
+    "In the agents panel the header strip opens, and wide on the Coding page: one lane a queue and an outside agent, work as bars, waits hatched with their reason in words, now at the right edge; the last 2, 8 or 24 hours. The place and look are shown to the owner as a picture before it is built",
+    "A bar names its step and says its result with a sign and a word, not by colour alone; a press opens the job's view that exists. \"Not known\" and \"not heard from\" have their own look and word",
+    "First ask whether a 🧱 Bricks part draws it (BxGantt counts in days; BxTimeline): if none fits, its own demand and step in Bricks come first; NERV builds no chart of its own",
+    "At 390 px the lanes are a list with the same facts; a table for screen readers; keyboard only; no motion with prefers-reduced-motion",
+    "Closed lanes of agents that ended leave after the chosen hours; more than 12 lanes scroll inside the panel, not the page",
+    "Browser tests committed failing first, in en and it, at 1440 and 390 px, light and dark, Eva and Simple, axe"
+  ],
+  "dependsOn": [
+    "F-276-T02"
+  ],
+  "resources": [
+    "web/src/agents-panel.ts",
+    "web/src/running-agents.ts",
+    "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed: the panel and the job views exist; new are the lanes and perhaps a Bricks part, which is not counted here. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 6
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2911,
+      "note": "recorded"
+    }
+  ]
+}
