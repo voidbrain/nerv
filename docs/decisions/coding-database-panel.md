@@ -17,8 +17,9 @@ and 10 seconds for a query. Nothing writes, with no switch for it:
 
 A question runs in a process of its own, which is ended at the limit or when the window closes. The rows are shown as they
 are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
-`db.connect` and `db.query`, one sortie for each database and device. Not built: PostgreSQL, MySQL, the Keychain, SSH and
-writes (sections 2 and 3), and the diagram (F-174-T19).
+`db.connect` and `db.query`, one sortie for each database and device. Not built: saved
+connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81), writes (F-174-T82)
+and the diagram (F-174-T19).
 
 ## 1. What the panel does
 
