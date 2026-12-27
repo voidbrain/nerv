@@ -896,7 +896,7 @@ try {
           });
           terminals = new Terminals({
             folders,
-            find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
+            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
             ...terminalCalls(runtime),
             sshHosts: () => runtime.sshHosts().list(),
             // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
