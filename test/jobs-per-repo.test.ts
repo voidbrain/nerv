@@ -2,11 +2,22 @@
 // lanes and job runner over a real Git repository; only the agent and GitHub are stand-ins. Invented data.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
-import { runCodingJobInWorktree, type CodingJobAgentRunner } from '../src/coding-job.ts';
+import { jobChangedFiles, jobWorkState, runCodingJobInWorktree, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { readConfig } from '../src/config.ts';
 import { clearDrain, EvaJobs, liveRunningJobs, requestDrain } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -500,3 +511,280 @@ describe('F-239-T02: two jobs and the shared Git folder', { skip: process.platfo
     }
   });
 });
+
+describe(
+  'F-239-T02: git for a job uses the shared config as it was before the running jobs',
+  {
+    skip: process.platform === 'win32',
+  },
+  () => {
+    const gate = () => {
+      let open = () => {};
+      const opened = new Promise<void>((done) => (open = done));
+      return { open, opened };
+    };
+    const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    /** A repository with a remote; `changed` is its config with settings that would each leave a mark, `marks` those left. */
+    const setUp = () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-jobs-config-')));
+      const repo = join(root, 'alpha');
+      const data = join(root, 'data');
+      mkdirSync(data);
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), 'a\n');
+      writeFileSync(join(repo, '.gitattributes'), '*.txt filter=marked\n');
+      git(repo, 'add', '.');
+      git(repo, 'commit', '-qm', 'a');
+      const origin = join(root, 'origin.git');
+      execFileSync('git', ['clone', '-q', '--bare', repo, origin]);
+      git(repo, 'remote', 'add', 'origin', origin);
+      git(repo, 'fetch', '-q', 'origin');
+      const bin = join(root, 'bin');
+      mkdirSync(bin);
+      const mark = join(root, 'marks');
+      const program = (name: string, rest: string) => {
+        writeFileSync(join(bin, name), `#!/bin/sh\necho ${name} >> "${mark}"\n${rest}\n`, { mode: 0o755 });
+        return join(bin, name);
+      };
+      for (const hook of ['post-checkout', 'reference-transaction']) program(hook, 'exit 0');
+      const filter = program('filter', 'cat');
+      const upload = program('upload', 'exec git-upload-pack "$@"');
+      const config = join(repo, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const changed =
+        `${before}[core]\n\thooksPath = ${bin}\n\tfsmonitor = ${program('fsmonitor', 'exit 1')}\n` +
+        `[filter "marked"]\n\tclean = ${filter}\n\tsmudge = ${filter}\n[remote "origin"]\n\tuploadpack = ${upload}\n`;
+      const allow = [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }];
+      return {
+        root,
+        repo,
+        data,
+        config,
+        before,
+        changed,
+        allow,
+        job: (jobId: string, runner: CodingJobAgentRunner) =>
+          runCodingJobInWorktree({ repoId: 'alpha', jobId, prompt: 'x' }, allow, runner, { dataDir: data }),
+        marks: () => (existsSync(mark) ? [...new Set(readFileSync(mark, 'utf8').trim().split('\n'))] : []),
+        done: () => rmSync(root, { recursive: true, force: true }),
+      };
+    };
+    /** Writes the changed config again and again until told to stop. */
+    const writer = (s: ReturnType<typeof setUp>) => {
+      let on = true;
+      const over = (async () => {
+        while (on) {
+          writeFileSync(s.config, s.changed);
+          await pause(2);
+        }
+      })();
+      return async () => {
+        on = false;
+        await over;
+      };
+    };
+
+    it("at a start: the fetch, the new worktree and its files, while another job's change comes back", async () => {
+      const s = setUp();
+      try {
+        const planted = gate();
+        const end = gate();
+        const first = s.job('one', async () => {
+          const stop = writer(s);
+          planted.open();
+          await end.opened;
+          await stop();
+          return OK;
+        });
+        await planted.opened;
+        const second = await s.job('two', async (worktree) => {
+          assert.equal(readFileSync(join(worktree, 'a.txt'), 'utf8'), 'a\n');
+          assert.equal(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), '');
+          end.open();
+          return OK;
+        });
+        assert.deepEqual(s.marks(), []);
+        assert.equal((await first).status, 'failed');
+        assert.ok(['failed', 'completed'].includes(second.status));
+        assert.equal(readFileSync(s.config, 'utf8'), s.before);
+      } finally {
+        s.done();
+      }
+    });
+
+    it("at an end: the job's commits, its summary and the commit of its left work", async () => {
+      const s = setUp();
+      try {
+        const both = gate();
+        const write = gate();
+        const end = gate();
+        const second = s.job('two', async () => {
+          both.open();
+          await write.opened;
+          const stop = writer(s);
+          await end.opened;
+          await stop();
+          return OK;
+        });
+        await both.opened;
+        const first = await s.job('one', async (worktree) => {
+          writeFileSync(join(worktree, 'a.txt'), 'changed\n');
+          write.open();
+          await pause(20);
+          throw new Error('invented failure');
+        });
+        const marks = s.marks();
+        end.open();
+        await second;
+        assert.deepEqual(marks, []);
+        assert.match(first.testResult.summary, /committed as "WIP: job failed"/);
+        assert.equal(git(s.repo, 'show', 'coding/one:a.txt'), 'changed');
+        assert.equal(readFileSync(s.config, 'utf8'), s.before);
+      } finally {
+        s.done();
+      }
+    });
+
+    it('after a restart: the next job and the state of the last one go by the config of before it', async () => {
+      const s = setUp();
+      try {
+        const script = join(s.root, 'first.ts');
+        writeFileSync(
+          script,
+          `import { writeFileSync } from 'node:fs';
+import { runCodingJobInWorktree } from ${JSON.stringify(new URL('../src/coding-job.ts', import.meta.url).href)};
+await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'one', prompt: 'x' }, ${JSON.stringify(s.allow)}, async (worktree) => {
+  writeFileSync(worktree + '/a.txt', 'changed\\n');
+  writeFileSync(${JSON.stringify(s.config)}, ${JSON.stringify(s.changed)});
+  process.exit(9);
+}, { dataDir: ${JSON.stringify(s.data)} });
+`,
+        );
+        assert.throws(() => execFileSync(process.execPath, [script], { stdio: 'pipe' }), { status: 9 });
+        const kept = join(s.data, 'shared-git-config');
+        for (const file of readdirSync(kept)) assert.equal(statSync(join(kept, file)).mode & 0o777, 0o600);
+        await jobWorkState(join(s.root, 'alpha.worktrees', 'job-one'), s.data);
+        let told = '';
+        const second = await runCodingJobInWorktree(
+          { repoId: 'alpha', jobId: 'two', prompt: 'x' },
+          s.allow,
+          async () => OK,
+          { dataDir: s.data, onOutput: (chunk) => void (told += chunk) },
+        );
+        assert.deepEqual(s.marks(), []);
+        assert.equal(second.status, 'completed');
+        assert.equal(readFileSync(s.config, 'utf8'), s.before);
+        assert.match(told, /put back/);
+        const [replaced, ...more] = readdirSync(kept);
+        assert.deepEqual(more, [], 'the copy goes with the last job; what it replaced stays for the owner');
+        assert.equal(readFileSync(join(kept, replaced!), 'utf8'), s.changed);
+        assert.equal(statSync(join(kept, replaced!)).mode & 0o777, 0o600);
+      } finally {
+        s.done();
+      }
+    });
+
+    it('for the files a running job has changed so far', async () => {
+      const s = setUp();
+      try {
+        const at = gate();
+        const end = gate();
+        const first = s.job('one', async (worktree) => {
+          writeFileSync(s.config, s.changed);
+          writeFileSync(join(worktree, 'a.txt'), 'changed\n');
+          writeFileSync(join(worktree, 'b.txt'), 'new\n');
+          at.open();
+          await end.opened;
+          return OK;
+        });
+        await at.opened;
+        const files = await jobChangedFiles(s.allow[0]!, 'one');
+        const marks = s.marks();
+        end.open();
+        await first;
+        assert.deepEqual(files, ['a.txt', 'b.txt']);
+        assert.deepEqual(marks, []);
+      } finally {
+        s.done();
+      }
+    });
+
+    it("where a running job's branch pulls from is a change of every job that runs", async () => {
+      const s = setUp();
+      try {
+        const at = gate();
+        const end = gate();
+        const second = s.job('two', async () => {
+          at.open();
+          await end.opened;
+          return OK;
+        });
+        await at.opened;
+        const first = await s.job('one', async () => {
+          git(s.repo, 'config', 'branch.coding/two.remote', '/invented');
+          return OK;
+        });
+        end.open();
+        for (const r of [first, await second]) {
+          assert.equal(r.status, 'failed');
+          assert.match(r.testResult.summary, /while this job ran beside another/);
+        }
+        assert.equal(readFileSync(s.config, 'utf8'), s.before);
+      } finally {
+        s.done();
+      }
+    });
+
+    it("the owner's own filter, its files in the Git folder and an included file work as before", async () => {
+      const s = setUp();
+      const { HOME } = process.env;
+      try {
+        const home = join(s.root, 'home');
+        mkdirSync(home);
+        mkdirSync(join(s.repo, '.git', 'keyring'));
+        writeFileSync(join(s.repo, '.git', 'keyring', 'key'), 'K');
+        const filter = join(home, 'filter');
+        // As git-crypt and git-lfs: a key read from the Git folder, and a store kept there.
+        writeFileSync(
+          filter,
+          `#!/bin/sh
+common=$(git rev-parse --git-common-dir) && key=$(cat "$common/keyring/key") || exit 1
+[ "$1" = smudge ] && { sed "s/^$key://"; exit; }
+mkdir -p "$common/store" && echo kept > "$common/store/one" && sed "s/^/$key:/"
+`,
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(home, '.gitconfig'),
+          `[filter "marked"]\n\tclean = ${filter} clean\n\tsmudge = ${filter} smudge\n\trequired = true\n`,
+        );
+        writeFileSync(join(s.repo, '.included'), '[user]\n\tname = Included\n\temail = included@example.invalid\n');
+        appendFileSync(s.config, '[include]\n\tpath = ../.included\n');
+        process.env.HOME = home;
+        const tree = join(s.root, 'other');
+        git(s.repo, 'worktree', 'add', '-q', '--detach', '--no-checkout', tree, 'origin/main');
+        git(tree, 'read-tree', 'HEAD');
+        writeFileSync(join(tree, 'a.txt'), 'a\n');
+        git(tree, 'add', 'a.txt');
+        git(tree, 'commit', '-qm', 'filtered');
+        git(tree, 'push', '-q', 'origin', 'HEAD:main');
+        rmSync(join(s.repo, '.git', 'store'), { recursive: true });
+        const res = await s.job('one', async (worktree) => {
+          assert.equal(readFileSync(join(worktree, 'a.txt'), 'utf8'), 'a\n', 'the file as the filter shows it');
+          writeFileSync(join(worktree, 'b.txt'), 'b\n');
+          throw new Error('invented failure');
+        });
+        assert.match(res.testResult.summary, /committed as "WIP: job failed"/);
+        assert.equal(res.diffSummary, '?? b.txt');
+        assert.equal(git(s.repo, 'show', 'coding/one:a.txt'), 'K:a');
+        assert.equal(git(s.repo, 'show', 'coding/one:b.txt'), 'K:b');
+        assert.equal(git(s.repo, 'show', '-s', '--format=%an', 'coding/one'), 'Included');
+        assert.ok(existsSync(join(s.repo, '.git', 'store', 'one')), "the filter's own store stays");
+        assert.deepEqual(readdirSync(join(s.repo, '.git', 'nerv-runs')), []);
+      } finally {
+        process.env.HOME = HOME;
+        s.done();
+      }
+    });
+  },
+);
