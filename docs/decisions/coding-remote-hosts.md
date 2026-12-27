@@ -116,6 +116,17 @@ approved.
 4. Agent buttons: type the command and wait for Enter the first time (recommended), or always run at once?
 5. SFTP client: the system `sftp` in batch mode (no new package, recommended) or a small npm package (the npm gate)?
 
+## Question for the owner: NERV's installed folder
+
+Moved here on 2026-12-27 from F-174-T13; the answer is the step F-174-T83. As it was asked on 2026-12-24:
+
+> Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through "Open folder"
+
+May the Files window also show NERV's installed folder (`~/.nerv-app`)?
+
+- Yes, as proposed: its own read-only place, never reached through "Open folder".
+- No: it stays not shown, as now.
+
 ## Owner answers
 
 2026-12-19 in chat: "ok" to all. The design is approved and every recommended answer is taken.
