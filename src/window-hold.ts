@@ -4,6 +4,7 @@
  * Misato's keeper jobs (F-192-T01). Plain TypeScript, no framework.
  */
 // Types only: the page reads this file too, and usage-allowance.ts reads files.
+import type { DatabaseSync } from 'node:sqlite';
 import type { AGY_OTHERS, AllowanceSnapshot } from './usage-allowance.ts';
 
 export const WINDOW_HOLD_PERCENT = 90;
@@ -96,6 +97,64 @@ export function sessionLimits(snapshots: readonly AllowanceSnapshot[], now: numb
       return { ...of, say, percent: last.percent, resetsAt: last.until };
     });
   });
+}
+
+/** F-272-T05: the owner is told once, per subscription and week, when the week reaches 80%. */
+export interface WeekNotice {
+  /** The subscription and the week's end (a day), so a week that renews and fills again is a new one. */
+  key: string;
+  message: string;
+}
+const WEEK_WORDS = {
+  en: (name: string, percent: number, day: string) =>
+    `${name} has used ${percent}% of its weekly window. It renews on ${day}. At ${WINDOW_HOLD_PERCENT}% the running step finishes, the work is saved and one card asks you how to go on.`,
+  it: (name: string, percent: number, day: string) =>
+    `${name} ha usato il ${percent}% della finestra settimanale. Si rinnova ${day}. Al ${WINDOW_HOLD_PERCENT}% lo step in corso finisce, il lavoro viene salvato e una scheda ti chiede come proseguire.`,
+};
+
+/** F-272-T05: the subscriptions whose week is at 80% or more at `now` (ms); a reading that is unknown, old or without a reset says nothing. */
+function weekNotices(
+  snapshots: readonly AllowanceSnapshot[],
+  now: number,
+  language: 'en' | 'it',
+  timeZone: string,
+): WeekNotice[] {
+  const minutes = SESSION_WINDOWS.find((w) => w.window === 'week')!.minutes;
+  return SESSION_PROVIDERS.flatMap(({ provider, name }) => {
+    const last = lastWindow(provider, minutes, snapshots, now);
+    // No reset named: the end is only a guess from the reading's date, and the notice needs the day.
+    if (!last || last.renewed || last.percent < WINDOW_SLOW_PERCENT) return [];
+    const end = Date.parse(last.until);
+    if (end === Date.parse(last.read) + minutes * 60_000) return [];
+    const day = new Intl.DateTimeFormat(language, { weekday: 'long', timeZone }).format(end);
+    return [
+      {
+        key: `${provider}:${last.until.slice(0, 10)}`,
+        message: WEEK_WORDS[language](name, Math.floor(last.percent), day),
+      },
+    ];
+  });
+}
+
+/** F-272-T05: which weekly notices were said, kept in the database so a restart repeats none. */
+export class WeekNotices {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec('CREATE TABLE IF NOT EXISTS week_notices(week_key TEXT PRIMARY KEY, said TEXT NOT NULL)');
+  }
+
+  /** The notices not said yet, each marked said now; `unsay` takes a mark back when the inbox did not take the notice. */
+  due(snapshots: readonly AllowanceSnapshot[], now: number, language: 'en' | 'it', timeZone: string): WeekNotice[] {
+    const mark = this.db.prepare('INSERT OR IGNORE INTO week_notices(week_key, said) VALUES(?, ?)');
+    return weekNotices(snapshots, now, language, timeZone).filter(
+      (n) => Number(mark.run(n.key, new Date(now).toISOString()).changes) > 0,
+    );
+  }
+
+  unsay(key: string): void {
+    this.db.prepare('DELETE FROM week_notices WHERE week_key=?').run(key);
+  }
 }
 
 const ageText = (minutes: number): string =>
