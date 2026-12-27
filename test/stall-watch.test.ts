@@ -492,6 +492,23 @@ describe('stalls falling due close together are said in one message (B-454-T02)'
     }
   });
 
+  it('B-441-T19: a said idle stall that clears, returns inside the window and clears again tells moving again once', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const none = { stalls: [], unread: [] };
+      await check(store, ledger, idle, at(0));
+      assert.deepEqual(await check(store, ledger, idle, at(60)), ['idle']);
+      await check(store, ledger, none, at(65));
+      assert.equal(briefs(store).length, 2, 'the stall notice and one moving-again notice');
+      await check(store, ledger, idle, at(70));
+      await check(store, ledger, none, at(80));
+      assert.equal(briefs(store).length, 2, 'no second moving-again without a stall notice of its own');
+    } finally {
+      store.close();
+    }
+  });
+
   it("a night queue's cover keeps today's behaviour: said at the first check it is due, one by one", async () => {
     const store = new Store(':memory:');
     try {
