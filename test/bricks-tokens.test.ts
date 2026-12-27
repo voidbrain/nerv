@@ -6,8 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const BRICKS = 'node_modules/@voidbrain/bricks/styles/';
 const MAP = 'web/src/styles.css';
-/** The two stylesheets of the whole page: the map with its exceptions, and the old Eva look (B-405). */
-const GLOBAL = [MAP, 'web/src/eva-dashboard.css'];
+/** The stylesheets of the whole page: the map with its exceptions, and the old Eva look (B-405). */
+const GLOBAL = [MAP, 'web/src/eva-dashboard.css', 'web/src/eva-comms.css'];
 
 const bare = (css: string) => css.replace(/\/\*[^]*?\*\//g, '');
 /** Each `--bx-…: value` a text declares; a value may hold var() and color-mix(). */

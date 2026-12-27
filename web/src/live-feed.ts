@@ -78,6 +78,8 @@ export class LiveFeed {
   readonly firstToken = signal<unknown>(null, { equal: sameValue });
   /** The last read failed; the values shown are the last good ones. A 401 instead ends the session. */
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
+  /** B-405-T03: when a read last left no page behind, in ms. */
+  readonly readAt = signal<number | null>(null);
   /** F-130-T26: the loaded sortie events (Comms trace, the away debrief); a new array only when events arrived. */
   readonly trace = signal<readonly TraceEvent[]>([]);
 
@@ -253,6 +255,7 @@ export class LiveFeed {
       for (const p of parts) this.stale.delete(p);
       if (!this.stale.size) {
         this.problem.set(null);
+        this.readAt.set(Date.now());
         this.readFailures = 0;
       }
       // As live.js: the first read of the sorties page loads the five newest sorties' traces, so Comms is not empty;

@@ -12,6 +12,7 @@ import {
   matchesSearch,
   mergeSorties,
   originLabel,
+  sortieCost,
   planView,
   searchNote,
   spearText,
@@ -138,7 +139,11 @@ test('F-130-T42 join: a row says where its sortie came from and the last line of
     const phone = open('misato', 'Neutral phone request', `telegram:${chat}`);
     const base = open('misato', 'Neutral base request', 'kaji:base-02-7f');
     const brief = open('hyuga', 'Neutral brief');
-    const page = open('misato', 'Neutral page request', 'dashboard');
+    const page = open('misato', 'Neutral page request', 'dashboard:7f');
+    const shell = open('misato', 'Neutral terminal request', 'cli');
+    const errand = open('owner', 'Neutral errand');
+    const desk = open('misato', 'Neutral panel request', `panel:${'7f'.repeat(15)}`);
+    store.db.prepare('UPDATE sorties SET spent=0.0125 WHERE id=?').run(phone);
     // Only Misato's own turn writes a reply: the test records one as that turn does.
     const reply = 'misato.reply' as 'misato.request';
     store.ledger.note(phone, reply, { text: 'An earlier reply' });
@@ -150,9 +155,23 @@ test('F-130-T42 join: a row says where its sortie came from and the last line of
     assert.ok(!body.includes(chat), 'the chat id stays in the service');
     const rows = new Map((JSON.parse(body) as FeedSortie[]).map((s) => [s.id, toSortie(s)]));
     const origins = (language: 'en' | 'it', eva: boolean) =>
-      [phone, base, brief, page].map((id) => originLabel(rows.get(id)!.origin, language, eva));
-    assert.deepEqual(origins('en', false), ['Telegram', 'from base-02', 'the brief', '']);
-    assert.deepEqual(origins('it', true), ['Telegram', 'da base-02', 'Hyuga', '']);
+      [phone, base, brief, page, shell, errand, desk].map((id) => originLabel(rows.get(id)!.origin, language, eva));
+    assert.deepEqual(origins('en', false), ['Telegram', 'from base-02', 'the brief', '', '', '', '']);
+    assert.equal(rows.get(desk)!.origin, 'panel', 'a desk panel is not the page');
+    assert.deepEqual(origins('it', true), [
+      'Telegram',
+      'da base-02',
+      'Hyuga',
+      'dashboard',
+      'terminale',
+      '',
+      'pannello',
+    ]);
+    // B-405-T03: under Eva a row says its cost where the ledger has one.
+    assert.deepEqual(
+      [phone, page].map((id) => sortieCost(rows.get(id)!.spent)),
+      ['$0.013', ''],
+    );
     assert.equal(rows.get(phone)!.reply, 'The kite is packed.');
     assert.equal(rows.get(page)!.reply, undefined);
     assert.ok(matchesSearch(rows.get(phone)!, 'packed'), 'the search reads the reply too');

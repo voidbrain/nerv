@@ -700,6 +700,7 @@
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
         "test/older-messages.browser.mjs",
+        "test/sortie-follow.browser.mjs",
         "test/workshop-river-batch-landing.browser.mjs"
       ],
       "families": [

@@ -1,3 +1,4 @@
+import type { SortieSource } from './sortie-origin.ts';
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
@@ -114,8 +115,7 @@ export interface Approval {
   /** B-405: the tool that undoes the action, or null when nothing does. */
   undo?: string | null;
 }
-export type SortieOrigin = 'telegram' | 'brief' | `base:${string}`;
-export interface SortieSummary {
+export interface SortieSummary extends SortieSource {
   id: string;
   source: string;
   title: string;
@@ -127,8 +127,6 @@ export interface SortieSummary {
   waiting: number;
   patterns: string[];
   why: string;
-  /** F-130-T42: where the request came from, when it is not this base's own chat; never the chat's id. */
-  origin?: SortieOrigin;
   /** F-130-T42: the last line of Misato's latest reply. */
   reply?: string;
   question?: { text: string; expires: string };

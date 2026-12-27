@@ -66,6 +66,15 @@
     background: var(--panel);
     font-size: 11px;
   }
+  & .eva-live .live {
+    flex: 1 1 24em;
+    min-width: 0;
+    margin: 0;
+    font-size: 11px;
+  }
+  & .eva-live .live b {
+    color: var(--text);
+  }
   & .eva-live nav {
     flex-wrap: wrap;
     margin: 0 0 0 auto;
@@ -536,17 +545,6 @@
   }
   & .aw-summary [data-tone='warn'] {
     color: var(--warn);
-  }
-
-  /* Comms: the log on a darker ground. */
-  & nerv-comms-panel bx-message-log {
-    --bx-log-padding: 8px;
-    --bx-log-bg: var(--panel2);
-    font-size: 10px;
-    line-height: 1.5;
-  }
-  & nerv-comms-panel bx-message-log bx-message :is(div, p, span, time, strong, b) {
-    font-size: 10px;
   }
 }
 
