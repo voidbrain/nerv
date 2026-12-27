@@ -22,6 +22,11 @@ export const CLOSED_COLUMNS: ReadonlySet<string> = new Set([
   // The session's ID again: the note's file name, and the session that took the pause.
   'session_pauses.note_path',
   'session_pauses.taken_by',
+  // And in the resumes that wait: what they are for, what they may do and what they came to.
+  'resume_intents.target_id',
+  'resume_intents.target_fingerprint',
+  'resume_intents.permission_scope',
+  'resume_intents.outcome_json',
   'root_migrations.nonce',
   'root_migration_resource.nonce',
   'resource.nonce',

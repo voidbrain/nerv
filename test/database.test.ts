@@ -31,6 +31,7 @@ import {
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { Terminals } from '../src/terminals.ts';
+import { RESUME_INTENT_SCHEMA } from '../src/resume-intent.ts';
 
 const PLACE = 'project:relay';
 
@@ -468,6 +469,25 @@ test('F-174-T86: an approval that waits to be sent, and the session of a coding 
     'SELECT session_id FROM session_limit_targets',
   ])
     await assert.rejects(own(sql), refused('closed'), sql);
+});
+
+test('F-174-T95: a waiting resume is shown without the session it is for', async (t) => {
+  const m = mac(t);
+  const ID = 'invented-session';
+  m.make(
+    join(m.data, 'nerv.sqlite'),
+    `${OWN_TABLES} ${RESUME_INTENT_SCHEMA}
+     INSERT INTO resume_intents(id, target_kind, target_id, target_fingerprint, permission_scope, reset_at, expires_at,
+       max_attempts, next_attempt_at, status, outcome_json, created_at, updated_at)
+     VALUES ('r', 'cli-job', '${ID}', '${ID}:/work/example', '{"targetId":"${ID}"}', 1, 2, 1, 1, 'resumed',
+       '{"sessionId":"${ID}"}', 1, 1);`,
+  );
+  const own = (sql: string) => m.query(sql, 'nerv', 'nerv.sqlite');
+  assert.deepEqual((await own('SELECT id, target_kind, status FROM resume_intents')).rows, [
+    ['r', 'cli-job', 'resumed'],
+  ]);
+  for (const column of ['target_id', 'target_fingerprint', 'permission_scope', 'outcome_json', '*'])
+    await assert.rejects(own(`SELECT ${column} FROM resume_intents`), refused('closed'), column);
 });
 
 test("F-174-T86: a copy of NERV's own databases keeps the same columns closed, wherever it is", async (t) => {
