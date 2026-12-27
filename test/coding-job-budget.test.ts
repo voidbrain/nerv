@@ -167,6 +167,12 @@ describe('F-090-T14 session-limit hand-off', () => {
         (await run('codex', JSON.stringify({ type: 'error', message: 'You have hit your weekly limit.' }), 1)).end,
         quota,
       );
+      // Killed in the middle of a line: the agent's own text, or a file it was reading, says nothing of the run's limit.
+      const half = '{"type":"assistant","message":{"content":[{"type":"text","text":"I now write the weekly limit ca';
+      const crashed = { state: 'ended', cause: undefined, resetAt: undefined };
+      assert.deepEqual((await run('claude', half, 1)).end, crashed);
+      assert.deepEqual((await run('claude', half, 1, 'Killed')).end, crashed);
+      assert.deepEqual((await run('claude', half, 1, 'You have hit your weekly limit')).end, quota);
       const about = await run('claude', result('The weekly limit card is done.', false), 0);
       assert.deepEqual(about.end, { state: 'ended', cause: undefined, resetAt: undefined });
       assert.equal(store.sessionLimits.list().length, 0);

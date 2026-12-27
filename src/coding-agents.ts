@@ -796,7 +796,9 @@ export function createAgentRunner(
                   .map((part) => kept(part, 300))
                   .join('\n') || kept(read.cut)
               : kept((stdout || said).trim());
-          const words = kind === 'claude' && !read?.result ? claudeLimit(why, shown, code) : undefined;
+          // Never from a line cut in the middle: it is the agent's text or a file it read, not claude's own words.
+          const own = read && !read.result && (read.other.trim() || said);
+          const words = own ? claudeLimit(why, shown, code) : undefined;
           if (words) throw words;
           return {
             testPassed: false,
