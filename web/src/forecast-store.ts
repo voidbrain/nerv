@@ -23,6 +23,7 @@ import { MAX_QUEUES, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
 const LEGACY_KEY = 'nerv.workshop.forecast';
@@ -89,7 +90,7 @@ export class ForecastStore {
   readonly usage = linkedSignal<UsageView | null, readonly UsageProvider[]>({
     source: inject(UsageReading).view,
     computation: (view, last) => (view?.state === 'ready' ? view.providers : (last?.value ?? [])),
-    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    equal: sameValue,
   }).asReadonly();
   /**
    * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
