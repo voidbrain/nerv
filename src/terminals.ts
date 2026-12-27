@@ -13,7 +13,7 @@ import { scrubAgentEnv } from './coding-agents.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
-import { agentCommand, continues, conversationOf, isConversation, readsAsGone } from './terminal-conversation.ts';
+import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
 import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
@@ -176,8 +176,8 @@ interface Entry extends TerminalView {
   status?: { now: AgentStatus; told: string; quiet?: NodeJS.Timeout; hold?: NodeJS.Timeout };
   /** The button whose command is typed and waits for the owner's Enter. */
   waits?: string;
-  /** F-174-T51: what a program that was asked to continue has written, until it is clear whether it found it. */
-  seeks?: string;
+  /** F-174-T51: looks for the words of a program that does not find its conversation, in the first `left` bytes. */
+  seeks?: { look: (data: Buffer) => boolean; left: number };
   /** F-174-T25: until the other side answers: what `ssh` said, and how to look at a key it refused. */
   ssh?: {
     start: SshStart;
@@ -482,6 +482,7 @@ export class Terminals {
     if (again && !(agent && isConversation(agent.id, input.conversation)))
       throw new TerminalRefused(400, 'That is no conversation this agent can continue.');
     const conversation = again ? (input.conversation as string) : agent && conversationOf(agent.id);
+    const look = again && agent ? lookForGone(agent.id, input.conversation as string) : undefined;
     if (again && [...this.entries.values()].some((e) => e.conversation === conversation))
       throw new TerminalRefused(409, 'This conversation is open in another terminal.');
     if (agent && !this.has(agent)) throw new TerminalRefused(409, `${agent.name} is not installed: ${agent.install}`);
@@ -518,7 +519,7 @@ export class Terminals {
       ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
       ...(conversation && { conversation }),
-      ...(again && { seeks: '' }),
+      ...(look && { seeks: { look, left: MAX_SEEK } }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -1120,13 +1121,13 @@ export class Terminals {
 
   /** F-174-T51: tells the pages when the program does not find the conversation it was asked to continue. */
   private seeking(entry: Entry, data: Buffer): void {
-    const { agent, conversation } = entry;
-    if (entry.seeks === undefined || !agent || !conversation) return;
-    entry.seeks += data.toString();
-    if (readsAsGone(agent, conversation, entry.seeks)) {
+    const { seeks } = entry;
+    if (!seeks) return;
+    seeks.left -= data.length;
+    if (seeks.look(data)) {
       entry.gone = true;
       for (const client of entry.viewers) client.send(JSON.stringify({ gone: true }));
-    } else if (entry.seeks.length < MAX_SEEK) return;
+    } else if (seeks.left > 0) return;
     entry.seeks = undefined;
   }
 
