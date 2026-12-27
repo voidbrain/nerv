@@ -10,10 +10,17 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, readFileSync, readSync, realpathSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { gitCommandEnv, refWriteGitEnvAsync, withGitConfig, type AllowedCodingRepo } from './coding-job.ts';
+import { fileURLToPath } from 'node:url';
+import {
+  gitCommandEnv,
+  openNoLinks,
+  refWriteGitEnvAsync,
+  withGitConfig,
+  type AllowedCodingRepo,
+} from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { closedByName } from './files.ts';
 import {
@@ -189,6 +196,33 @@ function knownAddress(url: string): boolean {
   return !url.startsWith('-') && !url.split('/')[0]!.includes('::');
 }
 
+/** A path as it is on the disk, its links followed as far as it is there. */
+function real(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    const up = dirname(path);
+    return up === path ? path : join(real(up), basename(path));
+  }
+}
+const inside = (path: string, folder: string) => path === folder || path.startsWith(folder + sep);
+/** Whether a real path lies in a worktree, where an agent writes: by the folders they are in, else by its `.git` file. */
+function inWorktree(path: string): boolean {
+  if (path.split(sep).some((part) => part.endsWith('.worktrees'))) return true;
+  if (path.includes(join(sep, '.claude', 'worktrees'))) return true;
+  for (let at = path; ; at = dirname(at)) {
+    if (lstatSync(join(at, '.git'), { throwIfNoEntry: false })?.isFile()) return true;
+    if (at === dirname(at)) return false;
+  }
+}
+/** The folder an address names on this computer; undefined for one elsewhere. */
+function localFolder(url: string, from: string): string | undefined {
+  if (url.startsWith('file://')) return fileURLToPath(url);
+  const [colon, slash] = [url.indexOf(':'), url.indexOf('/')];
+  if (colon > 1 && (slash < 0 || colon < slash)) return undefined;
+  return resolve(from, url);
+}
+
 /** What git and `ssh` need of the service's environment. Nothing else of it, NERV's secrets say, reaches them or a hook. */
 const KEPT_ENV = [
   'HOME',
@@ -248,10 +282,8 @@ const PLAIN = new Set([
   ...['repositoryformatversion', 'filemode', 'bare', 'logallrefupdates', 'ignorecase', 'precomposeunicode'].map(
     (name) => `core.${name}`,
   ),
-  ...['symlinks', 'autocrlf', 'eol', 'safecrlf', 'quotepath', 'longpaths', 'protecthfs', 'protectntfs'].map(
-    (name) => `core.${name}`,
-  ),
-  // Only a push runs hooks, and those are the checkout's own; elsewhere this one is replaced.
+  ...['symlinks', 'autocrlf', 'eol', 'safecrlf', 'quotepath', 'longpaths'].map((name) => `core.${name}`),
+  // Only a push runs hooks, and only from a folder in the project's own checkout (`ownHooks`); elsewhere none runs.
   'core.hookspath',
   'extensions.objectformat',
   // A partial clone; `canWrite` and GIT_NO_LAZY_FETCH are for it.
@@ -332,6 +364,16 @@ async function openRepository(folder: GitFolder): Promise<Repository> {
         throw new GitRefused('settings', named(key, '…').slice(0, MAX_DETAIL));
       keys.push(key);
     }
+  // Those of a worktree would be an agent's, run by the next push.
+  if (keys.includes('core.hookspath')) {
+    const own = await ask(
+      git(['config', '--local', '--type=path', '-z', '--get-all', 'core.hooksPath'], { cwd: primary, env: base }),
+    );
+    for (const path of (own ?? '').split('\0').filter(Boolean)) {
+      const at = real(resolve(primary, path));
+      if (!inside(at, real(primary)) || inWorktree(at)) throw new GitRefused('settings', 'core.hookspath');
+    }
+  }
   const filters = filtersOff(keys.filter((k) => k.startsWith('filter.')));
   const hooks = keys
     .filter((k) => k.startsWith('hook.'))
@@ -371,9 +413,21 @@ const entries = (path: string) =>
     if (e.code === 'ENOENT') return [];
     throw e;
   });
+/** Whether a branch's file names another branch; opened without a wait and without following a link. */
+function standsForAnother(path: string): boolean {
+  const file = openNoLinks(path);
+  try {
+    const start = Buffer.alloc(4);
+    return fstatSync(file).isFile() && readSync(file, start, 0, 4, 0) === 4 && start.toString() === 'ref:';
+  } finally {
+    closeSync(file);
+  }
+}
+
 /**
  * Git writes through a link, to wherever it leads, and through a ref that stands for another one. None may be anywhere
- * in what it writes: its folders for the project and the worktree, the folders of objects, every branch and its log.
+ * in what it writes: its folders for the project and the worktree, the folders of objects, every branch and its log. A
+ * branch is a plain file: git waits at a pipe for ever.
  */
 async function noLinks(r: Repository): Promise<void> {
   const walk = async (path: string, deep: number): Promise<void> => {
@@ -384,8 +438,10 @@ async function noLinks(r: Repository): Promise<void> {
       if (entry.isSymbolicLink() && at !== join(r.common, 'hooks'))
         throw new GitRefused('failed', `${redactOutput(entry.name)} is a link in Git's own folder.`);
       if (entry.isDirectory()) folders.push(at);
-      else if (at.startsWith(join(r.common, 'refs/remotes/origin') + sep) && entry.name !== 'HEAD')
-        if ((await readFile(at, 'utf8')).startsWith('ref:'))
+      else if (inside(at, join(r.common, 'refs')) && !entry.isFile())
+        throw new GitRefused('failed', `${redactOutput(entry.name)} is no plain file in Git's own folder.`);
+      else if (inside(at, join(r.common, 'refs/remotes/origin')) && entry.name !== 'HEAD')
+        if (standsForAnother(at))
           throw new GitRefused('failed', `${redactOutput(entry.name)} stands for another branch in Git's own folder.`);
     }
     if (deep) for (const folder of folders) await walk(folder, deep - 1);
@@ -627,6 +683,16 @@ async function origin(r: Repository, way: 'fetch' | 'push'): Promise<string[]> {
   const args = ['remote', 'get-url', ...(way === 'push' ? ['--push'] : []), '--all', 'origin'];
   const urls = (await r.own(args).catch(() => '')).split('\n').filter(Boolean);
   if (!urls.every(knownAddress)) throw new GitRefused('address');
+  // A repository in a worktree is an agent's, and git runs what that one's own hooks say.
+  for (const url of urls) {
+    let at: string | undefined;
+    try {
+      at = localFolder(url, r.folder.repo.localPath);
+    } catch {
+      throw new GitRefused('address');
+    }
+    if (at !== undefined && inWorktree(real(at))) throw new GitRefused('address');
+  }
   return urls;
 }
 
