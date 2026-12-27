@@ -1206,8 +1206,11 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     await h.supervisor.tick();
     h.approve(0);
     const nodes = h.deps.nodes;
+    let pressed = false;
     h.deps.nodes = async () => {
-      void h.supervisor.control(1, 'stop');
+      // B-622 (changed on purpose): a stopped queue reads the graph too, so the Stop is pressed once.
+      if (!pressed) void h.supervisor.control(1, 'stop');
+      pressed = true;
       return nodes();
     };
     await h.supervisor.tick();
