@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
+import { constants, DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CLOSED_COLUMNS, databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
@@ -448,6 +448,122 @@ function columnsInCode(): Set<string> {
   return found;
 }
 
+/** NERV's own tables with an invented value in each column that is closed. */
+const OWN_TABLES = `CREATE TABLE registry(id TEXT PRIMARY KEY, body TEXT);
+  CREATE TABLE push_vapid(id TEXT PRIMARY KEY, public_key TEXT, private_key TEXT);
+  INSERT INTO push_vapid VALUES ('v', 'open', 'invented-key');
+  CREATE TABLE kaji_outbox_approvals(id TEXT PRIMARY KEY, approval TEXT NOT NULL);
+  INSERT INTO kaji_outbox_approvals VALUES ('a', '{"token":"invented-token"}');
+  CREATE TABLE session_limit_targets(agent TEXT, session_id TEXT);`;
+
+test('F-174-T86: an approval that waits to be sent, and the session of a coding agent, are closed', async (t) => {
+  const m = mac(t);
+  m.make(join(m.data, 'nerv.sqlite'), OWN_TABLES);
+  const own = (sql: string) => m.query(sql, 'nerv', 'nerv.sqlite');
+  assert.deepEqual((await own('SELECT id FROM kaji_outbox_approvals')).rows, [['a']]);
+  for (const sql of [
+    'SELECT approval FROM kaji_outbox_approvals',
+    "SELECT json_extract(approval, '$.token') FROM kaji_outbox_approvals",
+    'SELECT session_id FROM session_limit_targets',
+  ])
+    await assert.rejects(own(sql), refused('closed'), sql);
+});
+
+test("F-174-T86: a copy of NERV's own databases keeps the same columns closed, wherever it is", async (t) => {
+  const m = mac(t);
+  const SIGN_INS = `CREATE TABLE identity(id TEXT); CREATE TABLE tickets(hash TEXT, label TEXT);
+    CREATE TABLE clients(id TEXT, hash TEXT); INSERT INTO clients VALUES ('c', 'invented-hash');`;
+  for (const [place, path, at] of [
+    [PLACE, 'copy.db', join(m.relay, 'copy.db')],
+    ['home', 'Documents/copy.db', join(m.home, 'Documents/copy.db')],
+    ['documents', 'other.db', join(m.home, 'Documents/other.db')],
+  ] as const) {
+    m.make(at, OWN_TABLES);
+    assert.deepEqual((await m.query('SELECT id, public_key FROM push_vapid', place, path)).rows, [['v', 'open']]);
+    await assert.rejects(m.query('SELECT * FROM push_vapid', place, path), refused('closed'), path);
+    await assert.rejects(m.ask('rows', { place, path, table: 'push_vapid', offset: 0 }), refused('closed'), path);
+    const joined = 'SELECT private_key FROM push_vapid FULL JOIN (SELECT 1 AS private_key) USING(private_key)';
+    await assert.rejects(m.query(joined, place, path), refused('using'), path);
+    m.make(at, `CREATE VIEW v AS ${joined}`);
+    await assert.rejects(m.query('SELECT * FROM v', place, path), refused('using'), 'a view that was added to it');
+    await assert.rejects(m.ask('rows', { place, path, table: 'v', offset: 0 }), refused('using'), 'and its rows');
+  }
+  m.make(join(m.relay, 'signins.db'), SIGN_INS);
+  assert.deepEqual((await m.query('SELECT id FROM clients', PLACE, 'signins.db')).rows, [['c']]);
+  await assert.rejects(m.query('SELECT * FROM clients', PLACE, 'signins.db'), refused('closed'));
+  m.make(
+    join(m.relay, 'shop.db'),
+    "CREATE TABLE clients(id TEXT, hash TEXT); INSERT INTO clients VALUES ('c', 'mine')",
+  );
+  assert.deepEqual((await m.query('SELECT hash FROM clients', PLACE, 'shop.db')).rows, [['mine']], 'no copy of it');
+});
+
+/**
+ * SQLite's authorizer hears of a column where its name is read, and not in a join by equal names. Checked here without
+ * NERV's own refusal of those words, so that another version of SQLite is looked at again: when this fails, see whether
+ * the refusal is still needed, or whether it has to grow.
+ */
+test('F-174-T86: what SQLite tells its authorizer about a column, and where it is silent', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE k(id TEXT, secret TEXT); INSERT INTO k VALUES ('a', 'invented');
+    CREATE TABLE o(secret TEXT); INSERT INTO o VALUES ('invented'); CREATE VIEW v AS SELECT id, secret AS s FROM k;`);
+  let asked = false;
+  db.setAuthorizer((action, table, column) => {
+    if (action !== constants.SQLITE_READ || table !== 'k' || column !== 'secret') return constants.SQLITE_OK;
+    asked = true;
+    return constants.SQLITE_DENY;
+  });
+  const told = (sql: string) => {
+    asked = false;
+    try {
+      return { rows: JSON.stringify(db.prepare(sql).all()), asked };
+    } catch {
+      return { rows: '', asked };
+    }
+  };
+  for (const sql of [
+    'SELECT * FROM k',
+    'SELECT id FROM v',
+    'SELECT count(*) FROM v',
+    'SELECT id FROM k ORDER BY secret',
+    "SELECT id FROM k GROUP BY 1 HAVING max(secret) > ''",
+    'SELECT count(*) OVER (ORDER BY secret) FROM k',
+    'SELECT json_group_array(k.secret) FROM k',
+    'SELECT 1 FROM k JOIN o ON k.secret = o.secret',
+    "SELECT id FROM k WHERE (id, 'x') IN k",
+    'SELECT 1, 2 EXCEPT SELECT * FROM k',
+  ])
+    assert.deepEqual(told(sql), { rows: '', asked: true }, sql);
+  for (const sql of [
+    'SELECT secret FROM k FULL JOIN (SELECT 1 AS secret) USING(secret)',
+    'SELECT secret FROM k RIGHT JOIN o USING(secret)',
+    'SELECT * FROM k FULL JOIN (SELECT 1 AS secret) USING(secret)',
+    'SELECT secret FROM k NATURAL FULL JOIN (SELECT 1 AS secret)',
+  ]) {
+    const { rows, asked: heard } = told(sql);
+    assert.ok(!heard && rows.includes('invented'), `SQLite ${process.versions.sqlite} is silent here: ${sql}`);
+  }
+  db.close();
+});
+
+test('F-174-T86: a question that cannot be sent gives its place back and leaves no process', async (t) => {
+  const m = manyPlaces(t);
+  const bad = { ...m.roots, big: 1n } as unknown as DatabaseRoots;
+  const at = { place: PLACE, path: 'data/parts.db' };
+  await assert.rejects(databaseApart('find', bad, { text: 'maps' }));
+  for (let i = 0; i < 3; i++) await assert.rejects(databaseApart('tables', bad, at), /BigInt/);
+  assert.equal((await m.find('maps')).files.length, 1);
+  assert.equal((await m.ask<{ tables: unknown[] }>('tables', at)).tables.length, 3);
+  const running = () => process.getActiveResourcesInfo().filter((r) => r === 'ProcessWrap').length;
+  for (let i = 0; i < 100 && running(); i++) await new Promise((done) => setTimeout(done, 50));
+  assert.equal(running(), 0);
+});
+
+/**
+ * Only names that sound like a key are found here. A new column with an ordinary name that holds one, as
+ * `kaji_outbox_approvals.approval` and `worker_approvals.lease` do, has to be closed by hand; and free text, such as
+ * events.payload, actions.args and the logs of runs, is shown as it is.
+ */
 test('F-174-T86: each column whose name sounds like a key or a sign-in is closed, or named here as harmless', () => {
   /** What they hold instead: a name to look things up by, a count, a check sum, a public signature. */
   const HARMLESS = [
@@ -469,7 +585,6 @@ test('F-174-T86: each column whose name sounds like a key or a sign-in is closed
     'push_vapid.public_key',
     'registry.signature',
     'root_migrations.backupHash',
-    'session_limit_targets.session_id',
     'settings_override.key',
     'stall_notices.key',
     'thread_messages.author_kind',
