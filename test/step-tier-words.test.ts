@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunSettings } from '../src/queue-runs.ts';
-import { tierTitle, tierWords, withTier } from '../web/src/step-tier-words.ts';
+import { cardWords, tierTitle, withTier } from '../web/src/step-tier-words.ts';
 
 const settings = (runner: string, model = 'default') =>
   ({ queues: 1, runs: [{ runner, model, start: 'now' }] }) as unknown as RunSettings;
@@ -11,10 +11,10 @@ const lead = (tier: 'small' | 'middle' | 'strong' | null, s: RunSettings, langua
 
 describe('F-185-T25 the words of a model tier', () => {
   it('a step says its tier, and nothing when it has none', () => {
-    assert.deepEqual(tierWords('strong', 'en'), ['strong tier']);
-    assert.deepEqual(tierWords('small', 'it'), ['livello piccolo']);
-    assert.deepEqual(tierWords(null, 'en'), []);
-    assert.deepEqual(tierWords(undefined, 'en'), []);
+    assert.equal(cardWords('strong', 'en', ['code', 'to do']), 'code · to do · strong tier');
+    assert.equal(cardWords('small', 'it', []), 'livello piccolo');
+    assert.equal(cardWords(null, 'en', ['code', 'to do']), 'code · to do');
+    assert.equal(cardWords(undefined, 'en', []), '');
     assert.equal(tierTitle('middle', 'en'), 'Model tier: middle');
     assert.equal(tierTitle('middle', 'it'), 'Livello del modello: medio');
   });

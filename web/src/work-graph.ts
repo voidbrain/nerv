@@ -154,6 +154,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
+import { StepTierMark } from './step-tier-mark.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
@@ -325,6 +326,7 @@ function readRiverLines(): boolean {
   host: { '[class.fill]': 'fill()' },
   imports: [
     StepNote,
+    StepTierMark,
     MockCompare,
     BxCopyBlock,
     BxDialog,
@@ -830,7 +832,7 @@ function readRiverLines(): boolean {
                     }
                     @if (r.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }
+                    }<nerv-step-tier [tier]="r.node.tier" />
                     <span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">@for (part of titleParts(r.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                     @if (roleOf(r.node.id); as role) {
@@ -1328,7 +1330,7 @@ function readRiverLines(): boolean {
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
                     @if (p.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }
+                    }<nerv-step-tier [tier]="p.node.tier" />
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
                       @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
@@ -1428,7 +1430,7 @@ function readRiverLines(): boolean {
                     copiedId() === sel.id ? t().wgCopied : ''
                   }}</span>
                 </span>
-                · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+                <nerv-step-tier [tier]="sel.tier" /> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
                 @if (working().get(sel.id); as w) {
                   · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
                 }

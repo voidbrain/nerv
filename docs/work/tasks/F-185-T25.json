@@ -19,7 +19,9 @@
     "2026-12-27, service side built, tests committed failing first (test/step-tier.test.ts, test/step-tier-join.test.ts); not finished. src/step-tier.ts is the one table from tier to each agent's model. A queue on its agent's default gives each step that has a tier the model of the batch's highest tier (skipped steps left out); a step without a tier, and a queue whose model the owner chose, run exactly as before. A name that is retired or no longer listed, or a tier the agent has no model for, runs the agent's default, and the queue's health and an owner's start card say so (tierNote). A batch takes steps of one tier. The River's plan gives each step's tier and each batch's. No queue's setting changes.",
     "Stopped at the template: the field cannot stand in a step's file yet. tools/work-items.mjs is copied from the Harness and refuses a field it does not know, so the field (`tier`: small, middle or strong), its check, the new.mjs prompt and the record docs are a Harness step; the coordinator's index must then pass `tier` on (its work_graph answer). NERV reads it from there (src/live-index.ts); until both are there no step has a tier and nothing changes.",
     "Assumptions, cheap to change: the owner's Save of a queue on its agent's default also covers that agent's models in the table, and no other name (coversModel), so he should know it before the first steps carry a tier, since a strong tier may cost more than the default. Claude's strong is the Opus he chose (DEFAULT_OPUS); codex has no small, claude-sdk no strong, opencode-local none (docs/design/F-248.md).",
-    "Left here: the bars on the cards and the batch head (web/src), the tier changed from the card menu, the step up once after a failure, the tiers of the open steps, and the pay order (F-273-T15 and F-274-T03 build on this table). The effort level stays the owner's open question above: no effort is chosen."
+    "2026-12-27, the page, tests committed failing first (test/step-tier-words.test.ts, test/workshop-step-tier.browser.mjs): three bars with the words \"Model tier: strong\" on the cards of the graph and the tree and in the step's panel (web/src/step-tier-mark.ts); on the River a step's card says its tier in words, and a batch says its tier and the model its queue runs it on (the owner's own model where he chose one). A step without a tier shows nothing new.",
+    "Needs a step in 🧱 Bricks: bx-step-card and bx-batch-band have no place for a level, so the River's cards and heads say the tier in words and the treemap's tiles, the pool's chips and the past batches do not show it. With a place there, those bars replace the words.",
+    "Left here: that place in Bricks, the tier changed from the card menu, the step up once after a failure, the tiers of the open steps, and the pay order (F-273-T15 and F-274-T03 build on this table). The effort level stays the owner's open question above: no effort is chosen."
   ],
   "dependsOn": [
     "F-185-T24"
@@ -37,7 +39,13 @@
     "src/queues.ts",
     "src/step-tier.ts",
     "test/step-tier.test.ts",
-    "test/step-tier-join.test.ts"
+    "test/step-tier-join.test.ts",
+    "test/step-tier-words.test.ts",
+    "test/workshop-step-tier.browser.mjs",
+    "web/src/river-view.ts",
+    "web/src/step-tier-mark.ts",
+    "web/src/step-tier-words.ts",
+    "web/src/work-graph.ts"
   ],
   "capabilities": [
     "bounded-edit"

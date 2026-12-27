@@ -138,6 +138,7 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts';
+import { cardWords, withTier } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -2143,7 +2144,7 @@ export class RiverView {
               ...(b.zone === 'running' || noEnd.has(b.queue) ? {} : { time: this.clock(start) }),
               ...(noEnd.has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
-        ...this.note(b, plan, times.steps, through, count),
+        ...withTier(this.note(b, plan, times.steps, through, count), b, this.store.saved(), this.now, this.language()),
         queue: this.queueName(b.queue),
         zone: b.zone,
         done: b.done,
@@ -2175,7 +2176,7 @@ export class RiverView {
           const carried = from(s.id);
           // F-166-T37: a done card says done in place of its waits and finish, as the group panel; B-435-T02: a
           // skipped one says skipped and why.
-          const words = [
+          const words = cardWords(s.tier, this.language(), [
             ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
             ...(carried
               ? [
@@ -2191,7 +2192,7 @@ export class RiverView {
                     active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
                     ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
                   ]),
-          ].join(' · ');
+          ]);
           const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
           // F-185-T07: the step's brief from the freeze, on the running batch's card.
           const brief = b.zone === 'running' && !s.done && !s.skipped ? this.briefs().get(s.id) : undefined;

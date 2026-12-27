@@ -78,7 +78,7 @@ export function batchModels(
   return (step) => (top && tiers.get(step) ? { runner, model: tierModel(runner, top), tier: top } : { runner, model });
 }
 
-const TIER_WORDS = {
+export const TIER_WORDS = {
   en: { small: 'small', middle: 'middle', strong: 'strong' },
   it: { small: 'piccolo', middle: 'medio', strong: 'forte' },
 } as const;
