@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { DatabaseConnections } from '../src/database-connections.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -82,6 +83,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         installed: () => true,
         startHost: () => ({ send: () => {}, stop: async () => {} }),
       });
+      /** A Keychain of the test's own, in memory. @type {Map<string, string>} */
+      const passwords = new Map();
+      const connections = new DatabaseConnections(store.db, {
+        save: async (label, password) => void passwords.set(label, password),
+        read: async (label) => passwords.get(label),
+        remove: async (label) => void passwords.delete(label),
+      });
       const token = 'k'.repeat(32);
       const roots = { home, projects, denied: [data] };
       const server = makeServer(store, token, {
@@ -90,6 +98,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         timeZone: 'Europe/Rome',
         terminals,
         files: () => roots,
+        connections: () => connections,
         databases: {
           roots: () => ({ ...roots, data }),
           record: async (use) => recordDatabaseUse(store.ledger, use),
@@ -207,6 +216,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             kept.map((w) => [w.folder, w.path]),
             [['home', 'Documents/club.db']],
           );
+
+          // F-174-T79: saved connections; the password is nowhere in the page once it is sent.
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          const fill = async (/** @type {string} */ id, /** @type {string} */ value) => {
+            await evaluate(`${at(id)}.querySelector('input').focus()`);
+            await page('Input.insertText', { text: value });
+          };
+          const rows = `[...${at('dc-saved')}.querySelectorAll('bx-list-row')].length`;
+          await fill('dc-name', 'Parts');
+          await fill('dc-address', 'postgres://reader:Invented-9@db.example.test/parts');
+          await press('dc-save');
+          await until(`${rows} === 1`, 10000);
+          assert.equal(passwords.get('Parts'), 'Invented-9');
+          const shown = `document.body.innerText + [...document.querySelectorAll('input')].map((x) => x.value).join()`;
+          assert.ok(!(await evaluate(shown)).includes('Invented-9'));
+          await fill('dc-name', 'Relay');
+          await fill('dc-address', join(home, 'code/relay/data/parts.db'));
+          await press('dc-save');
+          await until(`${rows} === 2`, 10000);
+          await picture('database-connections');
+          await clean('saved connections');
+          await press('dc-open');
+          await until(`${tables} === 'part'`, 10000);
+          await press('dc-remove');
+          await until(`${rows} === 1`, 10000);
+          assert.equal(passwords.size, 0);
+          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
 
           // From the Files window.
           await press('tm-files');

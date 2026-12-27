@@ -4,18 +4,28 @@
   "parent": "F-174",
   "title": "Database window: saved connections, with their passwords in the macOS Keychain only",
   "goal": "Database window: saved connections, with their passwords in the macOS Keychain only",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: NERV keeps label, kind, host, port, database, user, path and host alias of a connection; the password lives in the Keychain only (the system security program, service nerv-db, account the label), is read when the connection opens and held in memory only",
     "The password is never in NERV's database, a log, the ledger, an error, the page after it was typed, or the arguments of a process: how the security program takes it without an argument is tried first and written down",
     "A pasted connection address is split: its password goes to the Keychain, the rest is saved; removing a connection removes its Keychain entry",
-    "A failing test first, with a stand-in security program and invented passwords: no test reads or writes the owner's Keychain"
+    "A failing test first, with a stand-in security program and invented passwords: no test reads or writes the owner's Keychain",
+    "2026-12-27, implemented on branch coding/f-174-t79-5be1f8af (PR #2837 only recorded this step; nothing of it was on main): the table database_connections (src/database-connections.ts), the split of an address (src/database-address.ts), the Keychain (src/database-keychain.ts) and Saved connections in the Database window (web/src/database-connections.ts). test/database-connections.test.ts was committed first, with a stand-in security program. An address whose password may have moved into another part is refused, not half saved",
+    "2026-12-27, tried first: with security -i the program takes add-generic-password and its password from its input, so its arguments are only -i; written down in src/database-keychain.ts and in docs/decisions/coding-database-panel.md",
+    "Open, for the owner on the Mac: a real save, read and removal in the Keychain. The job's sandbox refuses every Keychain, so only the stand-in kept a password; one Save and one Remove in the window show it. The browser test and the pictures of the window run in CI, not in the job",
+    "The password is read when a server's connection opens: read() is built and tested here, and F-174-T80, which opens the servers, calls it. The field for an SSH host comes with F-174-T81; the host's name is already kept"
   ],
   "dependsOn": [
     "F-174-T18"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/database-address.ts",
+    "src/database-connections.ts",
+    "src/database-keychain.ts",
+    "web/src/database-connections.ts",
+    "web/src/database-window.ts",
+    "test/database-connections.test.ts",
+    "test/open-database.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

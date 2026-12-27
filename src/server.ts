@@ -18,6 +18,7 @@ import { readUpdaterStatus } from './updater-status.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
 import { LastLines } from './last-lines.ts';
 import { RpcFault } from './rpc.ts';
+import { handleConnectionRoute } from './database-connections.ts';
 import { handleDatabaseRoute } from './database.ts';
 import { handleFilesRoute } from './files.ts';
 import { workUsageStore } from './usage-allowance.ts';
@@ -467,6 +468,9 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
         const may = () => ownSignIn() !== undefined && terminalsOn();
         await handleFilesRoute(options.files(), req, path, may, body, reply, options.terminals?.remote);
+      } else if (!options.native && options.connections && path === '/api/databases/connections') {
+        const may = () => ownSignIn() !== undefined && terminalsOn();
+        await handleConnectionRoute(options.connections(), req, may, body, reply);
       } else if (!options.native && options.databases && /^\/api\/databases(\/|$)/.test(path)) {
         const who = () => (terminalsOn() ? ownSignIn() : undefined);
         await handleDatabaseRoute(options.databases, req, res, path, who, body, reply);

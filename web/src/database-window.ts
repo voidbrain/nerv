@@ -44,6 +44,7 @@ import {
 } from '../../src/database-view.ts';
 import { CODE_THEME } from './code-theme.ts';
 import './code-worker.ts';
+import { DatabaseConnectionsList } from './database-connections.ts';
 import type { FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -59,7 +60,17 @@ type View = 'tables' | 'query';
  */
 @Component({
   selector: 'nerv-database-window',
-  imports: [BxBadge, BxButton, BxCodeView, BxCombobox, BxDataTable, BxDisclosure, BxSelect, BxTabs],
+  imports: [
+    BxBadge,
+    BxButton,
+    BxCodeView,
+    BxCombobox,
+    BxDataTable,
+    BxDisclosure,
+    BxSelect,
+    BxTabs,
+    DatabaseConnectionsList,
+  ],
   template: `
     <div class="open">
       <p class="meta">
@@ -81,6 +92,7 @@ type View = 'tables' | 'query';
         (touch)="leave()"
       />
     </div>
+    <nerv-database-connections (open)="openSaved($event)" />
     <div class="bar">
       <bx-select
         data-testid="db-place"
@@ -461,6 +473,12 @@ export class DatabaseWindow {
     this.pick(place, path);
   }
 
+  /** F-174-T79: a saved file opens by its path, under the rules of the field. */
+  protected async openSaved(path: string): Promise<void> {
+    const got = await this.read<FoundAnywhere>('databases/find', { text: path }, path);
+    if (got?.files[0]) this.pick(got.files[0].place, got.files[0].path);
+  }
+
   private async look(place: string): Promise<void> {
     this.found.set(null);
     this.note.set('');
@@ -541,7 +559,7 @@ export class DatabaseWindow {
   }
 
   /** Undefined when it could not be read: the note says why. */
-  private async read<T>(path: string, asked?: object): Promise<T | undefined> {
+  private async read<T>(path: string, asked?: object, name?: string): Promise<T | undefined> {
     const { signal } = this.asking;
     try {
       const init = asked && { method: 'POST', body: JSON.stringify(asked), signal };
@@ -549,7 +567,7 @@ export class DatabaseWindow {
       if (path !== 'databases') this.note.set('');
       return got;
     } catch (e) {
-      if (!signal.aborted) this.note.set(this.problem(e));
+      if (!signal.aborted) this.note.set(this.problem(e, name));
       return undefined;
     }
   }

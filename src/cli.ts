@@ -945,6 +945,7 @@ try {
               roots: () => ({ ...fileRoots(), data: home }),
               record: (use) => runtime.recordDatabaseUse(use),
             },
+            connections: () => runtime.databaseConnections(),
             // F-174-T16: git in the projects and their worktrees; never in an install.
             git: {
               folders: () => gitFolders({ home: homedir(), repos: repos(), installs }),
