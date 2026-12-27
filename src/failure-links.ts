@@ -7,7 +7,7 @@ import { isAbsolute, join, relative, sep } from 'node:path';
 import { redactOutput } from './coding-job-output.ts';
 import { MAX_FAILURE_PATH_LENGTH, MAX_FAILURE_PATHS, type FailureLinkTarget } from './failure-places.ts';
 import { readChangedFiles, repositoryGit, type RunGit } from './file-texts.ts';
-import { closedByName } from './files.ts';
+import { closedByName } from './file-names.ts';
 
 const FULL_COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const REGULAR_MODES = new Set(['100644', '100755']);

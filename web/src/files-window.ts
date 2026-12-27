@@ -1,4 +1,14 @@
-import { afterNextRender, Component, computed, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import {
   BxButton,
   BxFileTree,
