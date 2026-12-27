@@ -1001,12 +1001,12 @@ describe(
   { skip: process.platform === 'win32' && 'process groups are POSIX-only' },
   () => {
     type UsageRow = { coverage?: string; outcome?: string };
-    const fakeBin = (stdout: string, sleepMs = 30_000) => {
+    const fakeBin = (stdout: string, sleepMs = 30_000, startMs = 0) => {
       const dir = mkdtempSync(join(root, 'fake-bin-'));
       const bin = join(dir, 'agent');
       writeFileSync(
         bin,
-        `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(stdout)});\nsetTimeout(() => process.exit(0), ${sleepMs});\n`,
+        `#!/usr/bin/env node\n${startMs ? `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${startMs});` : ''}\nprocess.stdout.write(${JSON.stringify(stdout)});\nsetTimeout(() => process.exit(0), ${sleepMs});\n`,
       );
       chmodSync(bin, 0o755);
       return bin;
@@ -1118,6 +1118,9 @@ describe(
     it('keeps codex turns on timeout and keeps completed claude jobs unchanged', async () => {
       const codexBin = fakeBin(
         JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 120, output_tokens: 30 } }) + '\n',
+        30_000,
+        // As on a busy Mac: the agent is slow to start.
+        600,
       );
       const claudeBin = fakeBin(
         JSON.stringify({
