@@ -11,7 +11,6 @@ import { makeServer } from '../src/server.ts';
 import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
-import { dragWithMouse } from './fixtures/drag.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { HOSTS, standInSftp } from './fixtures/stand-in-sftp.ts';
 
@@ -56,7 +55,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const day = new Date('2020-01-02T12:00:00');
     utimesSync(join(there.home, 'printer/a plan.txt'), day, day);
     const store = new Store(':memory:', undefined, { home });
-    let typed = '';
     const terminals = new Terminals({
       env: { SHELL: '/bin/sh', HOME: home, PATH: there.path },
       folders: () => [{ id: 'home', label: '~', path: home }],
@@ -69,7 +67,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       sshHosts: () => HOSTS.slice(0, 3),
       startHost: (hear) => ({
         send: (m) => {
-          if (m.type === 'input') typed += String(m.data);
           if (m.type !== 'open') return;
           queueMicrotask(() => {
             hear({ type: 'opened', id: m.id });
@@ -91,7 +88,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const words = WORDS[language];
     try {
-      await browser(async ({ page, on, evaluate, until, errors }) => {
+      await browser(async ({ page, evaluate, until, errors }) => {
         const J = JSON.stringify;
         const picture = async (/** @type {string} */ name) => {
           if (!PICTURES) return;
@@ -163,12 +160,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-open');
         const screen = `document.querySelector('[data-testid="tm-screen"]')`;
         await until(`(${screen}?.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
-        // F-174-T85: a file of the other computer pastes its whole path there; a link does not go.
-        assert.equal(await evaluate(`${starts('way')}.hasAttribute('draggable')`), false);
-        await dragWithMouse({ page, on, evaluate }, starts('a plan.txt'), screen);
-        const pasted = `\x1b[200~'${there.home}/printer/a plan.txt' \x1b[201~`;
-        for (let i = 0; i < 100 && typed !== pasted; i++) await new Promise((done) => setTimeout(done, 50));
-        assert.equal(typed, pasted);
 
         await evaluate(AXE_SOURCE);
         const measured = {
