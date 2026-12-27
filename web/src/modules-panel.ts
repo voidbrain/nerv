@@ -1,4 +1,5 @@
 import { Component, computed, inject, Injectable, signal } from '@angular/core';
+import { BxToggle } from '@voidbrain/bricks/components';
 import type { ModuleRow } from '../../src/module-row.ts';
 import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
@@ -65,7 +66,7 @@ export class Modules {
 /** F-159: the Modules panel in Settings: one switch per module, with whether it answers and how many tools it gives. */
 @Component({
   selector: 'nerv-modules-panel',
-  imports: [Panel],
+  imports: [BxToggle, Panel],
   template: `
     <nerv-panel [heading]="eva() ? t().modTitleEva : t().modTitle" headingId="dash-modules">
       <p class="meta">{{ t().modHint }}</p>
@@ -75,15 +76,12 @@ export class Modules {
       <ul class="rows">
         @for (m of modules.rows(); track m.id) {
           <li [attr.data-key]="m.id">
-            <label
-              ><input
-                type="checkbox"
-                role="switch"
-                [checked]="m.on"
-                [disabled]="modules.busy() === m.id"
-                (click)="$event.preventDefault(); modules.set(m.id, !m.on)"
-              />
-              <span class="name">{{ name(m) }}</span></label
+            <bx-toggle
+              #sw
+              [checked]="m.on"
+              [disabled]="modules.busy() === m.id"
+              (checkedChange)="flip(m.id, $event, sw)"
+              ><span class="name">{{ name(m) }}</span></bx-toggle
             >
             <span class="state" [attr.data-on]="m.on">{{ state(m.on) }}</span>
             <span class="reach">{{ reach(m) }}</span>
@@ -121,22 +119,6 @@ export class Modules {
       border-top: 1px solid var(--border);
       font-size: 14px;
     }
-    label {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      min-width: 0;
-    }
-    input {
-      accent-color: var(--accent);
-      width: 18px;
-      height: 18px;
-      margin: 0;
-    }
-    input:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
     .name {
       overflow-wrap: anywhere;
     }
@@ -163,6 +145,12 @@ export class ModulesPanel {
 
   constructor() {
     void this.modules.load();
+  }
+
+  /** bx-toggle flips at once: it goes back to the module's saved state when the change failed. */
+  protected async flip(id: string, on: boolean, sw: BxToggle): Promise<void> {
+    await this.modules.set(id, on);
+    sw.checked.set(this.modules.rows().find((r) => r.id === id)?.on ?? !on);
   }
 
   protected name(m: ModuleRow): string {

@@ -652,12 +652,12 @@ function readRiverLines(): boolean {
                 }
                 @if (turnPaste().get(n.id); as paste) {
                   <!-- The step's text to paste stays on its row: one code block per text, with a copy button. -->
-                  <details class="wg-turn-paste" data-testid="wg-turn-paste">
-                    <summary>{{ t().agPaste }}<span class="bx-sr-only"> {{ n.stepId }}</span></summary>
+                  <bx-disclosure class="wg-turn-paste" data-testid="wg-turn-paste">
+                    <span bx-disclosure-summary>{{ t().agPaste }}<span class="bx-sr-only"> {{ n.stepId }}</span></span>
                     @for (c of paste; track c) {
                       <bx-copy-block [text]="c" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
                     }
-                  </details>
+                  </bx-disclosure>
                 }
           </ng-template>
           <!-- A step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->

@@ -7,8 +7,10 @@ import {
   BxFilterChip,
   BxSkeleton,
   BxSortableList,
+  BxTabs,
   type SortableItem,
   type SortableLabels,
+  type TabItem,
 } from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
@@ -133,6 +135,7 @@ function readSideHidden(): boolean {
     BxSortableList,
     BxDisclosure,
     BxFilterChip,
+    BxTabs,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
@@ -140,52 +143,13 @@ function readSideHidden(): boolean {
         <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. The owner
              (2026-12-14, over the mock's head): they stay while the River shows, its toolbar row beside them. -->
         <div panel-meta class="view-tabs-wrap" [class.river-head]="riverShown()">
-          <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
-            <button
-              type="button"
-              role="tab"
-              class="tab-btn"
-              [class.active]="tab() === 'graph'"
-              [attr.aria-selected]="tab() === 'graph'"
-              data-testid="li-tab-graph"
-              (click)="switchTab('graph')"
-            >
-              {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab-btn"
-              [class.active]="tab() === 'todo'"
-              [attr.aria-selected]="tab() === 'todo'"
-              data-testid="li-tab-todo"
-              (click)="switchTab('todo')"
-            >
-              {{ t().liTabTodo }} ({{ todoTotal() }})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab-btn"
-              [class.active]="tab() === 'order'"
-              [attr.aria-selected]="tab() === 'order'"
-              data-testid="li-tab-order"
-              (click)="switchTab('order')"
-            >
-              {{ t().liTabOrder }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab-btn"
-              [class.active]="tab() === 'summary'"
-              [attr.aria-selected]="tab() === 'summary'"
-              data-testid="li-tab-summary"
-              (click)="switchTab('summary')"
-            >
-              {{ t().liTabSummary }}
-            </button>
-          </div>
+          <bx-tabs
+            [tablistOnly]="true"
+            [label]="t().liTitle"
+            [tabs]="tabs()"
+            [selected]="tab()"
+            (selectedChange)="switchTab($any($event))"
+          />
           @if (tab() === 'graph' && graphRepos().length) {
             <!-- The one project filter, shown on every Workshop view; the search popover's toggles write the same reposOff. -->
             <bx-filter-chip
@@ -439,19 +403,15 @@ function readSideHidden(): boolean {
         </div>
         @if (orderReady()) {
           @if (unranked().length) {
-            <div class="unranked" data-testid="li-order-unranked">
-              <button
-                type="button"
-                class="stack"
-                data-testid="li-order-unranked-toggle"
-                [attr.aria-expanded]="unrankedOpen()"
-                aria-controls="li-order-unranked-list"
-                (click)="unrankedOpen.set(!unrankedOpen())"
-              >
-                {{ unrankedOpen() ? '▾' : '▸' }} {{ unrankedSummary() }}
-              </button>
+            <bx-disclosure
+              class="unranked"
+              data-testid="li-order-unranked"
+              [summary]="unrankedSummary()"
+              [open]="unrankedOpen()"
+              (openChange)="unrankedOpen.set($event)"
+            >
               @if (unrankedOpen()) {
-                <ul class="rows" id="li-order-unranked-list">
+                <ul class="rows">
                   @for (r of unranked(); track r.ref) {
                     <li [attr.data-ref]="r.ref">
                       <span class="title">{{ refName(graphRepos(), r.ref) }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
@@ -462,7 +422,7 @@ function readSideHidden(): boolean {
                   }
                 </ul>
               }
-            </div>
+            </bx-disclosure>
           }
           <bx-sortable-list
             [items]="orderItems()"
@@ -702,20 +662,9 @@ function readSideHidden(): boolean {
     .li-head nerv-live-index-search {
       flex: 1 1 32rem;
     }
-    .view-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--bx-space-1);
-    }
-    .tab-btn {
-      padding: 4px 10px;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--accent);
-      color: var(--brand-fg);
-      border-color: var(--accent);
-      font-weight: 600;
+    bx-tabs {
+      --bx-tabs-gap: var(--bx-space-1);
+      --bx-tabs-tab-padding: 4px 10px;
     }
     .order-actions {
       display: flex;
@@ -814,12 +763,6 @@ function readSideHidden(): boolean {
     }
     .unranked {
       margin: 8px 0;
-    }
-    .stack {
-      width: 100%;
-      text-align: left;
-      padding: 6px 8px;
-      font-size: 13px;
     }
     .rows,
     .blocks {
@@ -1428,6 +1371,16 @@ export class LiveIndexCard implements OnInit {
     if (!this.mergedView()) void this.readMerged();
     this.status.refresh = () => void this.refresh();
   }
+
+  protected readonly tabs = computed<TabItem[]>(() => {
+    const t = this.t();
+    return [
+      { id: 'graph', label: this.eva() ? t.wgTabGraphEva : t.wgTabGraph, testId: 'li-tab-graph' },
+      { id: 'todo', label: `${t.liTabTodo} (${this.todoTotal()})`, testId: 'li-tab-todo' },
+      { id: 'order', label: t.liTabOrder, testId: 'li-tab-order' },
+      { id: 'summary', label: t.liTabSummary, testId: 'li-tab-summary' },
+    ];
+  });
 
   protected switchTab(next: 'graph' | 'todo' | 'order' | 'summary'): void {
     this.tab.set(next);

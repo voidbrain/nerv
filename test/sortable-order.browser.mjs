@@ -319,7 +319,7 @@ test(
         // B-197: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
         // a record is ranked into the draft (B-197-T02: Commit order sends it as added, checked in Italian below).
         assert.match(
-          await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
+          await evaluate(text('[data-testid="li-order-unranked"] summary')),
           /Not ranked · 1 records · 2 steps/,
         );
         assert.equal(await evaluate(`document.querySelectorAll('[data-testid="li-order-unranked"] li').length`), 0);
@@ -329,7 +329,7 @@ test(
           ),
           4,
         );
-        await evaluate(click('[data-testid="li-order-unranked-toggle"]'));
+        await evaluate(click('[data-testid="li-order-unranked"] summary'));
         await until(`document.querySelectorAll('[data-testid="li-order-unranked"] li').length === 1`, 5000);
         assert.equal(
           await evaluate(`!!document.querySelector('[data-testid="li-order-unranked"] li[data-ref="alpha:F-010"]')`),
@@ -355,12 +355,12 @@ test(
         // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
         // Commit order gives, and (B-197-T02) the approval card a newly ranked record now goes to.
         assert.match(
-          await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
+          await evaluate(text('[data-testid="li-order-unranked"] summary')),
           /Non in ordine · 1 schede · 2 passi · \d+ h/,
         );
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /^Niente da confermare/);
         await evaluate(
-          `(() => { const b = document.querySelector('[data-testid="li-order-unranked-toggle"]'); if (b.getAttribute('aria-expanded') === 'false') b.click(); })()`,
+          `(() => { const d = document.querySelector('[data-testid="li-order-unranked"] details'); if (!d.open) d.querySelector('summary').click(); })()`,
         );
         await until(`!!document.querySelector('[data-testid="li-order-unranked"] li .rank')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-unranked"] li .rank')), /^Aggiungi in fondo/);
