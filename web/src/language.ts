@@ -11,16 +11,23 @@ const KEY = 'nerv.language';
  */
 @Service()
 export class Language {
-  /** B-601: the language this device had last, so that a page opened again shows no English words before NERV answers. */
+  /**
+   * B-601, B-633: no English words before NERV's status answers: the language this device had last, else the one the
+   * page came with (its answer's Server-Timing header, src/server.ts).
+   */
   readonly lang = signal<Lang>('en');
   readonly t = computed(() => messages[this.lang()]);
 
   constructor() {
+    let kept: string | null = null;
     try {
-      this.set(localStorage.getItem(KEY) ?? '');
+      kept = localStorage.getItem(KEY);
     } catch {
-      /* storage blocked: English until NERV answers */
+      /* storage blocked: the page's own */
     }
+    const [page] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    this.set(page?.serverTiming?.find((s) => s.name === 'language')?.description ?? '');
+    this.set(kept ?? '');
   }
 
   set(value: string): void {

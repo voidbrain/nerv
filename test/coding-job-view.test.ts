@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { openPr } from './fixtures/open-pr.ts';
 import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
@@ -524,7 +525,7 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     assert.deepEqual(ran(root), []);
   });
 
-  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, () => {
+  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, async () => {
     const { root, repoPath, jobId } = makeJob();
     const cwds: string[] = [];
     view(repoPath, jobId, (_args, cwd) => (cwds.push(cwd), '{}'));
@@ -533,10 +534,10 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
       allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
       runnerFor: () => async () => ({ testPassed: true, testSummary: '', tokens: 0, costUsd: 0 }),
       notify: () => {},
-      gh: (args, cwd) => (cwds.push(cwd), ''),
+      gh: (args, cwd) => (cwds.push(cwd), openPr(args, jobId)),
     });
-    jobs.approvePr(jobId);
-    assert.deepEqual(cwds, [repoPath, repoPath]);
+    await jobs.approvePr({ jobId, repo: 'sample', pr: 7, head: 'c'.repeat(40) });
+    assert.deepEqual(cwds, [repoPath, repoPath, repoPath]);
     assert.ok(root);
   });
 

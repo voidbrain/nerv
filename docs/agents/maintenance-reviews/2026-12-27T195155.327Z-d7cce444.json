@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-27T19:51:55.327Z",
+  "inputs": {
+    "AGENTS.md": "03bf4566208c6bc13b2f497fd3978673034818dd750accdfb917da24a50a5358",
+    "docs/agents/parallel-work.md": "4ed0ce3755ed7b914973ad2b8e30fadbae604bf27e67ec4939156488bead416c"
+  },
+  "measurements": {
+    "samples": 29,
+    "latestAt": "2026-12-22T17:03:31.313Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 29,
+        "durationMs": {
+          "observed": 29,
+          "missing": 0,
+          "median": 286950
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 14,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 21,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 21,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/parallel-work.md",
+      "evidence": "F-278-T01: Harness 14.15.0 to 14.16.0. Read against the text before: AGENTS.md changes two lines of the safety block, and its 5 project lines stay. The ask-first rule on deleting names a second bounded exception, for the sweep alone: old, unused leftovers on its fixed list; no such entry is turned on here. The rule on stopping processes is shorter with the same duty. parallel-work.md: a worktree that another one links to stays, and every kept worktree has a reason; history and repeated words went; one install per worktree stays a rule in parallel-work-landing.md. This reconcile was not timed; the measurements are of earlier ones."
+    }
+  ]
+}

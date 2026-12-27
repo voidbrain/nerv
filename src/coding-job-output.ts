@@ -506,6 +506,8 @@ export function outputPart(read: OutputRead): OutputRead {
 }
 
 export class JobOutput {
+  /** B-598-T03: a job of the runner hides the secrets of its request here too. */
+  hide: (text: string) => string = redactOutput;
   private kept = '';
   /** Offset of the first kept character in the job's whole (redacted) output. */
   private start = 0;
@@ -547,12 +549,9 @@ export class JobOutput {
   }
 
   private keep(text: string): void {
-    this.kept += redactOutput(text);
-    if (this.kept.length > OUTPUT_BOUND) {
-      const drop = this.kept.length - OUTPUT_BOUND;
-      this.kept = this.kept.slice(drop);
-      this.start += drop;
-    }
+    const all = this.kept + this.hide(text);
+    this.kept = all.slice(-OUTPUT_BOUND);
+    this.start += all.length - this.kept.length;
   }
 }
 
