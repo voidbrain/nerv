@@ -555,6 +555,11 @@ export function makeServer(
           await options.terminals.end();
           reply(200, { ok: true });
         }
+      } else if (options.terminals && !options.native && path === '/api/terminals/working') {
+        // F-174-T51: what `nerv update` and `nerv service stop` name before they end a working agent.
+        if (!root) reply(403, { error: 'Only the CLI (with the admin token) asks which agents work.' });
+        else if (req.method !== 'GET') reply(404, { error: 'Unknown operation.' });
+        else reply(200, { working: await options.terminals.working() });
       } else if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
       } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesHosts(ownSignIn())) {

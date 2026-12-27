@@ -89,6 +89,7 @@ export function outsideUpdaterDeps(
   deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
+  const allowed = new Set<string>();
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
     drain: (stopped) =>
@@ -105,7 +106,14 @@ export function outsideUpdaterDeps(
     shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
     terminals: (revision) =>
       terminalsAllow(
-        { home: deps.host.context.home, source, git: deps.git, language: deps.language ?? 'en', ask: deps.ask },
+        {
+          home: deps.host.context.home,
+          source,
+          git: deps.git,
+          language: deps.language ?? 'en',
+          ask: deps.ask,
+          allowed,
+        },
         revision,
       ),
     // The lifecycle admits only a commit the install folder can read.

@@ -127,6 +127,8 @@ export interface DrainOptions {
   stopped?: () => Promise<boolean>;
   /** The language of a refusal because of an action. */
   language?: 'en' | 'it';
+  /** F-174-T51: why working agents in terminals keep it from going on, or nothing; asked before the wait and after it. */
+  agents?: () => Promise<string[]>;
 }
 
 export async function drainForUpdate(options: {
@@ -316,7 +318,21 @@ async function actionsEnded(
 export async function drainLive(home: string, reason: DrainReason, options: DrainOptions = {}): Promise<Drained> {
   const path = databasePath(home);
   if (!existsSync(path)) return { ok: true, release: () => {} };
-  return drainForUpdate({ open: () => liveDatabase(path, false), reason, ...options });
+  const { agents, ...rest } = options;
+  const first = (await agents?.()) ?? [];
+  if (first.length) return { ok: false, reasons: first.slice(0, 1), recovery: first.slice(1) };
+  const drain = await drainForUpdate({ open: () => liveDatabase(path, false), reason, ...rest });
+  if (!drain.ok || !agents) return drain;
+  let late: string[];
+  try {
+    late = await agents();
+  } catch (error) {
+    drain.release();
+    throw error;
+  }
+  if (!late.length) return drain;
+  drain.release();
+  return { ok: false, reasons: late.slice(0, 1), recovery: late.slice(1) };
 }
 
 /**

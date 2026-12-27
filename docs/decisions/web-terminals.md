@@ -33,13 +33,24 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   or a crash of NERV ([Terminals that go on through an update](terminal-host-job.md), F-174-T72). Elsewhere, and with
   another data folder, it is a child of the service (`src/terminal-host.ts`) on a private pipe and ends with it.
   `nerv service stop` and uninstall end every terminal and what runs on it, also programs that ignore the hang-up; so do
-  Close and the shell's own exit. A small shell script stays behind each shell as the
+  Close and the shell's own exit. Before that they name the terminals with a working agent and ask (section 2, "Before a
+  working agent ends"). A small shell script stays behind each shell as the
   terminal's first process, because macOS takes the terminal's name away from what is left once that one ends. Limit: a
   program that left the terminal by itself (`setsid`, a daemon) goes on.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
 - **After a restart of NERV** each window joins its terminal again by itself. After a restart of the Mac the terminals
   have ended; the saved layout shows them closed, with a Reopen button for the same folder (section 4, F-174-T03).
   Continuing an agent's conversation there is F-174-T51.
+- **Before a working agent ends** (F-174-T51). `nerv service stop`, `uninstall`, an owner's `nodes lifecycle-apply` of
+  either and `kaji promote` ask the running service in which terminals an agent works, name them and go on only after a
+  yes typed in that terminal; so do `nerv update`, `nerv service restart` and `nerv service move` where the terminals end
+  with the service (another data folder than the default one). On the owner's Mac those three leave the terminals running
+  and ask nothing; an update that could no longer show them asks as [decided there](terminal-host-job.md) ("Protocol").
+  Quiet counts as working, since it does not say which; an agent that waits for its owner, or has ended, does not. A
+  terminal has no time limit, so nothing waits for one. When coding jobs were waited for in between, agents that began
+  meanwhile are asked about too. Where nobody can answer (Update now, the update of the night, `--background`, a script)
+  it is a no: nothing is stopped, and the inbox or the command says which agents. The same goes for a service that does
+  not answer: then every open agent terminal counts.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |

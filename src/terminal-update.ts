@@ -9,6 +9,7 @@ import { liveDatabase } from './node-lifecycle-execution.ts';
 import { AUTH_TIMEOUT_MS, MAX_AUTH_LINE } from './terminal-channel.ts';
 import { hostSocketPath, usesHostJob } from './terminal-launchd.ts';
 import { listOpenTerminals } from './terminal-layout.ts';
+import { agentsAllow, isYes } from './terminal-working.ts';
 import type { UpdateGitRunner } from './update-availability.ts';
 
 const WORDS = {
@@ -48,7 +49,11 @@ export function runningHostProtocol(socketPath: string): Promise<number | undefi
   });
 }
 
-/** Whether the update may go on; else why not, in the owner's words. An update nobody can answer waits. */
+/**
+ * Whether the update may go on; else why not, in the owner's words. An update nobody can answer waits. F-174-T51: where
+ * the terminals end with the service it asks about those with a working agent. Asked again with the same `allowed`, it
+ * asks only about names that are new.
+ */
 export async function terminalsAllow(
   o: {
     home: string;
@@ -59,16 +64,19 @@ export async function terminalsAllow(
     ask?: (question: string) => Promise<string>;
     userHome?: string;
     platform?: NodeJS.Platform;
+    /** The names he said yes to. */
+    allowed?: Set<string>;
   },
   revision: string,
 ): Promise<string[]> {
-  if (!usesHostJob(o.home, o) || !existsSync(databasePath(o.home))) return [];
+  if (!existsSync(databasePath(o.home))) return [];
+  if (!usesHostJob(o.home, o)) return agentsAllow({ ...o, what: 'update' })();
   const running = await runningHostProtocol(hostSocketPath(o.home));
   if (running === undefined) return [];
   const db = liveDatabase(databasePath(o.home));
   let names: string[];
   try {
-    names = listOpenTerminals(db).flatMap((t) => (t.ended ? [] : [t.label]));
+    names = listOpenTerminals(db).flatMap((t) => (t.ended || o.allowed?.has(t.label) ? [] : [t.label]));
   } finally {
     db.close();
   }
@@ -80,5 +88,7 @@ export async function terminalsAllow(
   const w = WORDS[o.language];
   const cut = w.cut(names.join(', '));
   const answer = await o.ask?.(`${cut}\n${w.ask}`);
-  return /^\s*(y|yes|s|si|sì)\s*$/i.test(answer ?? '') ? [] : [cut, w.later];
+  if (!isYes(answer)) return [cut, w.later];
+  for (const name of names) o.allowed?.add(name);
+  return [];
 }

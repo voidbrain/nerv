@@ -421,6 +421,28 @@ export class Terminals {
     };
   }
 
+  /**
+   * F-174-T51: the terminals whose agent works or may work: quiet does not say which, and of one NERV did not open (an
+   * empty name) nothing is known.
+   */
+  async working(): Promise<string[]> {
+    await this.ready();
+    await Promise.all(this.closing);
+    const held = [...this.entries.values()].flatMap(({ open, agent, label, status, unknown }) => {
+      if (open && unknown) return [''];
+      const name = TERMINAL_AGENTS.find((a) => a.id === agent)?.name;
+      const state = status?.now.read(this.now()).state;
+      return open && name && state !== 'waiting' && state !== 'ended' ? [`${name} · ${label}`] : [];
+    });
+    // Not joined again yet: what the database has as open may work.
+    const away = this.rejoining
+      ? [...this.knownOpen.values()].filter(
+          (x) => !x.ended && !this.entries.has(x.id) && TERMINAL_AGENTS.some((a) => x.label.startsWith(`${a.name} · `)),
+        )
+      : [];
+    return [...held, ...away.map((x) => x.label)];
+  }
+
   /** F-174-T03: `device` is a paired device's id, or `dashboard`. */
   async layout(device: string): Promise<{ windows: SavedWindow[] }> {
     return { windows: (await this.deps.layouts?.read(device)) ?? [] };

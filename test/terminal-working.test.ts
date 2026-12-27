@@ -15,11 +15,12 @@ import { Store } from '../src/store.ts';
 import { activeDrain } from '../src/eva-jobs.ts';
 import { startHostServer } from '../src/terminal-host-server.ts';
 import { hostSecretPath, hostSocketPath } from '../src/terminal-launchd.ts';
-import { saveOpenTerminal } from '../src/terminal-layout.ts';
+import { endOpenTerminal, saveOpenTerminal } from '../src/terminal-layout.ts';
 import { terminalsAllow } from '../src/terminal-update.ts';
 import { agentsAllow, workingAgents } from '../src/terminal-working.ts';
 import { Terminals, type HostEvent, type HostRequest } from '../src/terminals.ts';
 import { drainLive } from '../src/update-drain.ts';
+import { openStore } from './fixtures/open-terminals.ts';
 
 const TOKEN = 't'.repeat(32);
 const REVISION = 'b'.repeat(40);
@@ -35,7 +36,8 @@ async function base(t: TestContext) {
   let now = Date.parse('2026-12-27T10:00:00Z');
   const terminals = new Terminals({
     folders: () => [{ id: 'home', label: '~', path: home }],
-    record: { open: async () => 'sortie', close: async () => {} },
+    record: { open: async () => 'sortie', close: async (x) => endOpenTerminal(store.db, x.id) },
+    open: openStore(store.db),
     guard: (command) => command,
     hasProgram: () => true,
     clock: () => now,

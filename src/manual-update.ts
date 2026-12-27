@@ -230,18 +230,8 @@ async function updateOnce(
         };
       }
     }
-    const terminals = (await deps.terminals?.(targetRevision)) ?? [];
-    if (terminals.length)
-      return {
-        outcome: 'refused',
-        channel,
-        revision: targetRevision,
-        reasons: terminals.slice(0, 1),
-        recovery: [
-          ...terminals.slice(1),
-          NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
-        ],
-      };
+    const terminals = await terminalsRefuse(deps, host, channel, targetRevision);
+    if (terminals) return terminals;
     // Refuse before stopping anything when the update would be refused for any other reason than the running service.
     let preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     // F-226: running coding jobs are waited for, not refused. The drain is taken even when none runs, so none starts
@@ -263,6 +253,9 @@ async function updateOnce(
       drained(drain.release);
       serviceStopped = drain.stopped;
       beforeStop = drain.beforeStop;
+      // F-174-T51: the wait may have been long, and another agent may work by now.
+      const late = await terminalsRefuse(deps, host, channel, targetRevision);
+      if (late) return late;
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
     const full = deps.shortOfSpace?.();
@@ -297,6 +290,27 @@ async function updateOnce(
   if (!stoppedHere || result.outcome === 'completed') return result;
   if (result.outcome === 'refused') return startAgain(deps, host, result);
   return sayStopped(host, result);
+}
+
+/** F-174-T72, F-174-T51: the open terminals keep the update from going on. */
+async function terminalsRefuse(
+  deps: ManualUpdateDeps,
+  host: ServiceHost,
+  channel: UpdateChannel,
+  revision: string,
+): Promise<ManualUpdateResult | undefined> {
+  const why = (await deps.terminals?.(revision)) ?? [];
+  if (!why.length) return undefined;
+  return {
+    outcome: 'refused',
+    channel,
+    revision,
+    reasons: why.slice(0, 1),
+    recovery: [
+      ...why.slice(1),
+      NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
+    ],
+  };
 }
 
 /**
