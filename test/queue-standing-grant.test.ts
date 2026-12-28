@@ -1033,7 +1033,7 @@ describe(
       assert.equal(opened.length, 0, 'nothing pushed on an ended grant');
       assert.equal(told(), 1, 'told once');
       const args = push.args as unknown as CodingPrProposal['args'];
-      const again = restarted.proposeCodingPr({ jobId: String(args.branch).slice('coding/'.length), args });
+      const again = await restarted.proposeCodingPr({ jobId: String(args.branch).slice('coding/'.length), args });
       assert.ok(again, 'the branch gets a new card');
       const card = restarted.db.prepare('SELECT decision FROM approvals WHERE id = ?').get(again) as {
         decision: string | null;

@@ -133,7 +133,7 @@ describe('F-228-T03 the gate', () => {
     assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'owner');
   });
 
-  it("reads the other repositories' lockfiles from their default branch, never the job's own repository", () => {
+  it("reads the other repositories' lockfiles from their default branch, never the job's own repository", async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-known-'));
     dirs.push(root);
     const mk = (id: string, text: string | undefined, dirty?: string) => {
@@ -184,7 +184,7 @@ describe('F-228-T03 the gate', () => {
       '-qam',
       'm',
     ]);
-    const k = readKnownPackages(repos, 'job');
+    const k = await readKnownPackages(repos, 'job');
     assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'pre-approved');
     assert.equal(gatePackage({ name: 'tiny-date', version: '7.7.7' }, k, []).decision, 'pre-approved');
     assert.equal(gatePackage({ name: 'tiny-date', version: '9.9.9' }, k, []).decision, 'owner');
@@ -192,7 +192,7 @@ describe('F-228-T03 the gate', () => {
     assert.equal(gatePackage({ name: 'tiny-date', version: '6.6.6' }, k, []).decision, 'owner');
   });
 
-  it('fetches origin first, so a stale checkout still counts; a failed fetch counts nothing (owner 2026-12-14: "fetch first")', () => {
+  it('fetches origin first, so a stale checkout still counts; a failed fetch counts nothing (owner 2026-12-14: "fetch first")', async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-known-fetch-'));
     dirs.push(root);
     const g = (repo: string, ...a: string[]) =>
@@ -219,18 +219,18 @@ describe('F-228-T03 the gate', () => {
     g(pusher, 'push', '-q', 'origin', 'main');
     const repos = [{ id: 'other', localPath: checkout, defaultBranch: 'main' }];
     assert.equal(
-      gatePackage({ name: 'tiny-date', version: '1.2.3' }, readKnownPackages(repos, 'job'), []).decision,
+      gatePackage({ name: 'tiny-date', version: '1.2.3' }, await readKnownPackages(repos, 'job'), []).decision,
       'pre-approved',
     );
     // An origin that cannot be fetched: nothing known from it, so the owner decides.
     const broken = join(root, 'broken');
     execFileSync('git', ['clone', '-q', bare, broken]);
     g(broken, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
-    const k = readKnownPackages([{ id: 'broken', localPath: broken, defaultBranch: 'main' }], 'job');
+    const k = await readKnownPackages([{ id: 'broken', localPath: broken, defaultBranch: 'main' }], 'job');
     assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'owner');
   });
 
-  it('reads nothing from a landed file whose object does not match its name', () => {
+  it('reads nothing from a landed file whose object does not match its name', async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-known-swap-'));
     dirs.push(root);
     const repo = join(root, 'r');
@@ -246,7 +246,7 @@ describe('F-228-T03 the gate', () => {
     execFileSync('git', ['init', '-q', '--bare', bare]);
     g('remote', 'add', 'origin', bare);
     g('push', '-q', 'origin', 'main');
-    assert.equal(landedFile(repo, 'main', 'package-lock.json'), lock({}));
+    assert.equal(await landedFile(repo, 'main', 'package-lock.json'), lock({}));
     // Swap the loose blob's file for another object's (what a job with write access to objects/ could do).
     const blob = g('rev-parse', 'main:package-lock.json');
     writeFileSync(join(repo, 'evil.json'), lock({ 'node_modules/evil': { version: '1.0.0' } }));
@@ -254,7 +254,7 @@ describe('F-228-T03 the gate', () => {
     const path = (h: string) => join(repo, '.git', 'objects', h.slice(0, 2), h.slice(2));
     rmSync(path(blob), { force: true });
     writeFileSync(path(blob), readFileSync(path(evil)));
-    assert.equal(landedFile(repo, 'main', 'package-lock.json'), undefined);
+    assert.equal(await landedFile(repo, 'main', 'package-lock.json'), undefined);
   });
 });
 

@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -145,17 +145,18 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const registry = (input.registry ?? PUBLIC_REGISTRY).replace(/\/+$/, '');
   const id = `${req.name}@${req.version}`;
   const repoPath = resolve(input.repoPath);
-  const show = (file: string) =>
-    execFileSync('git', [...GIT_GUARD, '-C', repoPath, 'cat-file', 'blob', `refs/heads/${input.branch}:${file}`], {
-      encoding: 'utf8',
-      env: besideJobsGitEnv(repoPath, process.env),
-      stdio: ['ignore', 'pipe', 'ignore'],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+  const show = async (file: string) =>
+    (
+      await run('git', [...GIT_GUARD, '-C', repoPath, 'cat-file', 'blob', `refs/heads/${input.branch}:${file}`], {
+        encoding: 'utf8',
+        env: besideJobsGitEnv(repoPath, process.env),
+        maxBuffer: 64 * 1024 * 1024,
+      })
+    ).stdout;
   let before: Record<string, string>;
   let pkg: Record<string, unknown>;
   try {
-    before = { 'package.json': show('package.json'), 'package-lock.json': show('package-lock.json') };
+    before = { 'package.json': await show('package.json'), 'package-lock.json': await show('package-lock.json') };
     pkg = JSON.parse(before['package.json']!);
     lockEntries(before['package-lock.json']!);
   } catch {
@@ -176,7 +177,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       if (!safeWorkspacePath(dir) || !patterns.some((re) => re.test(dir)))
         return { ok: false, why: `the lockfile has a workspace ${dir} that package.json does not name` };
       try {
-        members[`${dir}/package.json`] = show(`${dir}/package.json`);
+        members[`${dir}/package.json`] = await show(`${dir}/package.json`);
         const bad = foreignSpec(JSON.parse(members[`${dir}/package.json`]!));
         if (bad)
           return { ok: false, why: `${dir}/package.json names ${bad}: only a registry version or range is allowed` };
@@ -187,7 +188,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   }
   let base = new Map<string, unknown>();
   try {
-    const landed = landedFile(repoPath, input.baseBranch, 'package-lock.json');
+    const landed = await landedFile(repoPath, input.baseBranch, 'package-lock.json', undefined, input.signal);
     if (landed) base = new Map(Object.entries((JSON.parse(landed) as { packages?: object }).packages ?? {}));
   } catch {
     // An unreadable base: every entry of the branch goes through the gate.
