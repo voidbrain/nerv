@@ -345,7 +345,7 @@ interface Opens {
                   [bxWindowActions]="actions"
                 >
                   @if (own.isAway(w.id)) {
-                    <nerv-away-window (show)="own.showIt(w.id)" (back)="own.bringBack(w.id)" />
+                    <nerv-away-window [name]="title(w)" (show)="own.showIt(w.id)" (back)="own.bringBack(w.id)" />
                   } @else if (w.show === 'files') {
                     <nerv-files-window
                       [shown]="shownFile(w.id)"
