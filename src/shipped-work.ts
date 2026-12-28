@@ -53,6 +53,18 @@ function stepFiles({ files, changedFiles = 0 }: MergedPr): { ids: string[]; read
   };
 }
 
+/**
+ * B-467-T08: a merged PR's body (its commit lines) without the lines that only record: a docs or records commit, or one
+ * that says it names a PR. Such a line is no work of the step it names, so it never makes the step a check.
+ */
+const RECORD_LINE = /^\s*(?:[-*]\s*)?(?:(?:docs|records)(?:\([^)]*\))?!?:|.*\bnames?\s+PR\s*#?\d+)/i;
+function workLines(body: string): string {
+  return body
+    .split('\n')
+    .filter((line) => !RECORD_LINE.test(line))
+    .join('\n');
+}
+
 /** B-516-T06: the first open PR whose cut file list may leave out the own file of `step` (repo:ID). */
 export function filesUnread(step: string, sources: readonly ShippedWork[]): ShippedWork | undefined {
   const [repo, id] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
@@ -174,7 +186,7 @@ export class ShippedReader {
           )
           .map((pr) => {
             const ref = `PR #${pr.number}`;
-            if (state === 'merged') return { repo, ref, text: `${pr.title}\n${pr.headRefName}\n${pr.body}` };
+            if (state === 'merged') return { repo, ref, text: `${pr.title}\n${pr.headRefName}\n${workLines(pr.body)}` };
             const { ids, readTo } = stepFiles(pr);
             const text = [pr.title, pr.headRefName.toUpperCase(), ...ids].join('\n');
             return { repo, ref, text, ...(readTo === undefined ? {} : { readTo }) };
