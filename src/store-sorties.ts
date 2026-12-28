@@ -1,5 +1,5 @@
 import { firstOf, oneLine } from './outside-text.ts';
-import { checkSendAgain, sendableAgain } from './sortie-retry.ts';
+import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -1379,11 +1379,12 @@ export class StoreSorties {
     checkSendAgain(sortie, [OWNER_SOURCE, MISATO_SOURCE]);
     const last = db
       .prepare(
-        `SELECT e.kind,x.id,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id
+        `SELECT e.kind,x.id,x.tool,x.args,(SELECT source FROM approvals WHERE action_id=x.id) AS source FROM events e JOIN actions x ON x.id=e.action_id
          WHERE e.sortie_id=? AND e.kind IN ('action.done','action.failed') ORDER BY e.sequence DESC LIMIT 1`,
       )
-      .get(sortieId) as { kind: string; id: string; tool: string; args: string } | undefined;
+      .get(sortieId) as { kind: string; id: string; tool: string; args: string; source: string | null } | undefined;
     if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
+    checkActionAgain(last.source, OWNER_SETTING_ONLY.has(last.tool));
     if (this.host.ledger.hidesSecret(last.id))
       throw new Error('This action held a secret, which NERV does not keep: ask for it again.');
     // The coordinator makes these calls itself: nothing would run after the new card's approval.

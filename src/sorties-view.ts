@@ -462,7 +462,7 @@ export function rowWhen(started: number, now: number, language: DateLanguage): s
   return `${at.toDateString() === yesterday.toDateString() ? (language === 'it' ? 'ieri' : 'yesterday') : short} ${time}`;
 }
 
-/** F-130-T37: the words of stopping one sortie (live.js liveSpear). */
+/** F-257-T02: the words of sending a failed sortie again. */
 export function againWords(language: DateLanguage) {
   return WORDS[language].again;
 }
@@ -481,6 +481,7 @@ export function againText(r: SentAgain, language: DateLanguage): string {
   return `${w.sent(shortId(r.sortieId), r.attempt)} ${r.outcome === 'approval' ? w.waits : `${w.not} ${r.reason}`}`;
 }
 
+/** F-130-T37: the words of stopping one sortie (live.js liveSpear). */
 export function spearWords(language: DateLanguage) {
   return WORDS[language].spear;
 }
