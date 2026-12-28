@@ -138,6 +138,59 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     for (const id of ['T02', 'T03', 'T04', 'T05']) assert.doesNotMatch(sources[0]!.text, new RegExp(`B-001-${id}`));
   });
 
+  describe('B-467-T08: the two merged PRs of grover that sent F-020-T03 out as a check, as they were', () => {
+    const files = [{ path: 'apps/hub/src/a.ts' }, { path: 'docs/work/tasks/F-020-T03.json' }];
+    const skipped = {
+      number: 176,
+      title: 'feat(F-104-T06,F-026-T04,F-023-T01,F-027-T03,F-028-T04,B-025-T01): GRV queue 2026-12-15',
+      headRefName: 'queue/grv-2026-12-15',
+      body: '| F-104-T06 | implemented | 7fbb7622 |\n| F-020-T03 | skipped | 6924e279 (note) | Needs a bricks proposal first |',
+      commits: [
+        'F-104-T06: hub alerts and refusals reach the client as codes, worded in Italian',
+        'F-020-T03: record why the step waits on a bricks proposal',
+        'Name PR #176 in its records; mark F-104-T06 and F-026-T04 implemented',
+      ],
+      files,
+    };
+    const named = {
+      number: 235,
+      title: 'chore: the client moves to Bricks 0.41.0 (F-020-T10)',
+      headRefName: 'chore/bricks-0.41',
+      body: 'Moves the client. F-020-T03 waits for its number and empty fields.\n\nF-020-T03 now records that the part is published.',
+      commits: [
+        'chore(F-020-T10): the client moves to @voidbrain/bricks 0.41.0',
+        'docs(F-020-T10, F-020-T03): name PR #235',
+      ],
+      files,
+    };
+    const read = async (pr: object) =>
+      (await new ShippedReader(async () => JSON.stringify([pr])).read(['alpha'])).sources.map((s) => s.text).join('\n');
+
+    it('neither names the step it only recorded; each still names the step it built', async () => {
+      for (const [pr, built] of [
+        [{ ...skipped, commitCount: 3 }, /F-104-T06/],
+        [{ ...named, commitCount: 2 }, /F-020-T10/],
+      ] as const) {
+        const text = await read(pr);
+        assert.doesNotMatch(text, /F-020-T03/);
+        assert.match(text, built);
+      }
+    });
+    it('a commit that built the step still makes it a check', async () => {
+      const commits = [...named.commits, 'fix(F-020-T03): the fields take numbers'];
+      assert.match(await read({ ...named, commits, commitCount: 3 }), /F-020-T03/);
+    });
+    it('a PR with more commits than are read is read by its body too', async () => {
+      assert.match(await read({ ...named, commitCount: 150 }), /F-020-T03/);
+    });
+    it('the commits come in the one call for the merged list', async () => {
+      const calls: string[][] = [];
+      await new ShippedReader(async (args) => (calls.push(args), '[]')).read(['alpha']);
+      assert.equal(calls.length, 1);
+      assert.match(calls[0]!.join(' '), /messageHeadline/);
+    });
+  });
+
   it('keeps a failed read for a while, then reads again', async () => {
     let calls = 0;
     let now = 1_000_000;
