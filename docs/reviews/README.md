@@ -15,10 +15,19 @@ NERV evidence snapshot reviewed 8 November 2026 against main `2943aad`. Times be
 | Review | Last actual evidence | Next run / trigger | Owner and limits |
 |---|---|---|---|
 | Full deterministic verification | [main run 43461834506](https://github.com/voidbrain/nerv/actions/runs/43461834506) on `ee11385`, dispatched by the 2026-11-13 full audit; all five jobs passed | By 2026-11-20 or ten first-parent integrations, whichever comes first; sooner for risk, unknown coverage or explicit request | [NERV mapping](../verification.md) / [shared policy](../agents/verification.md); no stress/model/physical acceptance implied |
-| Architecture reassessment | [2026-12-21 review and outside comparison](architecture/2026-12-21.md) (B-506, B-508); [2026-11-16 outside comparison](architecture/2026-11-16.md); [2026-11-13 scoped report](../audits/2026-11-13-architecture-reassessment.md); [2026-11-08](../audits/2026-11-08-architecture-reassessment.md) | Significant boundary/hardware/trust change, recurring design failure or owner request; no calendar appointment | [Procedure](../agents/architecture-review.md), affected backlog owners |
+| Architecture reassessment | [2026-12-21 review and outside comparison](architecture/2026-12-21.md) (B-506, B-508); [2026-11-16 outside comparison](architecture/2026-11-16.md); [2026-11-13 scoped report](../audits/2026-11-13-architecture-reassessment.md); [2026-11-08](../audits/2026-11-08-architecture-reassessment.md) | Significant boundary/hardware/trust change, recurring design failure or owner request; no calendar appointment | [Procedure](../agents/architecture-review.md) ([worked example of its moved-duty question](#a-moved-duty-the-worked-example)), affected backlog owners |
 | Token review | [2026-12-21](token/2026-12-21.md) (B-506, B-507, one open proposal); [2026-11-16](token/2026-11-16.md) | `reviews.token.days` (30): next by 2027-01-20 | [Rule review](../agents/rule-review.md), "Periodic token review"; rule changes only through rule review |
 | Expensive stress / real-model campaigns | Reports below; latest run depends on suite and selection | On request, concrete changed risk or named acceptance, with explicit scope and budget; no periodic rerun date | [Evaluation procedure](../decisions/evaluation-and-improvement.md); no automatic model qualification |
 | Human / real-device acceptance | Per report and current record | When required device, signing identity, service host or human observation is available; not scheduled | F-005/F-009/F-011/F-015 and other owning records |
+
+### A moved duty: the worked example
+
+The [architecture review](../agents/architecture-review.md) asks whether a change moves a duty to another actor, and which closed steps and design notes name the old one. NERV's case is F-185-T04 (B-460):
+
+- **The move:** one agent session ran a whole batch; F-185-T04 made the supervisor run one coding job per step, so no job was the batch's agent any more.
+- **What named the old actor:** the closed step F-185-T05 and its [design note](../design/F-185-T05.md): "NERV adds the closing sweep to every batch it freezes: the agent does it after its steps."
+- **What the missed check cost:** F-185-T05 stayed closed while nothing wrote the sweep and the report, so every queue waited for a session at each batch end.
+- **What the check gives:** F-185-T05 fails against the new actor, so its duty gets a step in the same change. Here that step came only afterwards: F-185-T37, where NERV closes the batch itself.
 
 ### Audit coverage by area
 

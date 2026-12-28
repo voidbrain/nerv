@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 987 h agent + 33.25 h owner across 770 open steps of 136 features and 146 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 986 h agent + 33.25 h owner across 770 open steps of 136 features and 146 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5596,9 +5596,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-460-T01 — Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first) (Planned).
+💻 **→** Next: B-460-T01 — Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first) (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5610,8 +5610,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-460-t01"></a>B-460-T01 — Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first) | — | 0 h | 1 h | Planned | maintenance | [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+| 🟢 Small | <a id="b-460-t01"></a>B-460-T01 — Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first) | 1 h | 0 h | 0 h | Implemented; verification pending | maintenance | [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2978](https://github.com/voidbrain/nerv/pull/2978) opened by NERV from coding/b-460-t01-8a54494b |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5620,7 +5620,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-460-T01: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded. — |
+| PR / evidence | Steps: B-460-T01: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2978](https://github.com/voidbrain/nerv/pull/2978) opened by NERV from coding/b-460-t01-8a54494b. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
