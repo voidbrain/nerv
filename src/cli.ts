@@ -58,7 +58,7 @@ import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 import { readBasePrinter } from './printer-lan.ts';
 import { answerPrinterPause, askRemotePause } from './printer-control.ts';
-import { printerReader, startPrintEndWatch } from './printer-end.ts';
+import { printerReader, watchPrintEnds } from './printer-end.ts';
 import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
@@ -1065,6 +1065,8 @@ try {
             (readConfig(home).codingRepos ?? []).map((r) => r.localPath),
             (line) => void runtime.notice(line, { level: 'important' }).catch(() => {}),
           ).catch((e) => console.error(`Antigravity jobs not looked for: ${e instanceof Error ? e.message : 'error'}`));
+        // F-087-T07: one important notice when a print the A1 was seen running ends or fails. Read only.
+        const stopPrintEnds = watchPrintEnds(runtime, home, config.base.id, readPrinterNow);
         // B-439-T09: Antigravity's limits for the rings and the queues; only macOS can keep agy from opening a browser,
         // and a test never runs the agy of this machine.
         const stopAgyUsage = process.platform === 'darwin' && !underTestRunner() ? startAgyUsage(home) : undefined;
@@ -1079,6 +1081,7 @@ try {
           clearInterval(updaterReport);
           stopIdleWatch?.();
           stopAgyUsage?.();
+          stopPrintEnds();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
@@ -1203,12 +1206,6 @@ try {
           console.log(
             'Aoba (Telegram): token found, no chat linked yet. Send /start to your bot, then run telegram link.',
           );
-        // F-087-T07: one important notice when a print the A1 was seen running ends or fails. Read only.
-        startPrintEndWatch(
-          readPrinterNow,
-          (text) => void runtime.notice(text, { level: 'important' }).catch(() => {}),
-          () => (config.language === 'it' ? 'it' : 'en'),
-        );
         // B-013: once the channels listen, close what the previous run left half done and tell the owner.
         void runtime.closeInterrupted().then((n) => {
           if (n) console.log(`Closed ${n} sortie(s) a restart had interrupted.`);

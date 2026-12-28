@@ -124,6 +124,14 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
+/** A name to look for: a document, an item (F-143-T03), its web images (F-143-T05). */
+const nameQuery = {
+  type: 'object',
+  required: ['query'],
+  properties: { query: { type: 'string', minLength: 1, maxLength: 200 } },
+  additionalProperties: false,
+};
+
 export const methodSchemas = {
   ...terminalSchemas,
   'coding.modelLeases': { type: 'object', additionalProperties: false },
@@ -806,24 +814,9 @@ export const methodSchemas = {
     properties: { sortieId: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
-  'documents.find': {
-    type: 'object',
-    required: ['query'],
-    properties: { query: { type: 'string', minLength: 1, maxLength: 200 } },
-    additionalProperties: false,
-  },
-  'documents.matches': {
-    type: 'object',
-    required: ['query'],
-    properties: { query: { type: 'string', minLength: 1, maxLength: 200 } },
-    additionalProperties: false,
-  },
-  'openverse.search': {
-    type: 'object',
-    required: ['query'],
-    properties: { query: { type: 'string', minLength: 1, maxLength: 200 } },
-    additionalProperties: false,
-  },
+  'documents.find': nameQuery,
+  'documents.matches': nameQuery,
+  'openverse.search': nameQuery,
   'sorties.finish': {
     type: 'object',
     required: ['sortieId'],

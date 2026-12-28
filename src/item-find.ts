@@ -150,7 +150,7 @@ export type WebImageSearch = { candidates: readonly unknown[] } | { busy: number
 /**
  * The owner's words about a web image search. Only counts and the item's own name are written here: a candidate's
  * title, creator, attribution and URLs are outside data (sortie-taint rule) and travel only in the reply's
- * `imageCandidates`, which no model reads in this path.
+ * `surface`, which no model reads in this path.
  */
 export function webImagesReply(request: Pick<ItemRequest, 'it'>, name: string, result: WebImageSearch): string {
   const { it } = request;
