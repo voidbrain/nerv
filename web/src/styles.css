@@ -211,18 +211,6 @@ nerv-live-index-card.page .nerv-panel {
       background: var(--panel);
     }
   }
-  /* Bricks' `fill` reaches the cards inside a filled card too, and each became a scroll area no key could reach. */
-  & .li-body bx-card > .bx-card {
-    display: block;
-    & > .bx-card-body {
-      flex: initial;
-      min-block-size: auto;
-      overflow: visible;
-    }
-    & > .bx-card-body > .bx-card-grow {
-      display: contents;
-    }
-  }
 }
 nerv-job-page bx-stat {
   --bx-stat-bg: var(--panel);
