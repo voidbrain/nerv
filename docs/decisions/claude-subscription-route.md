@@ -39,7 +39,9 @@ After a crash it is started once more for the same question; then the owner read
   euro is spent. The calls are stored under their own route name.
 - Before a question, at most once a minute, NERV asks the program for its limits, which asks no model. Five hours at 90%, or a
   used-up week (of all models, or of the model asked), refuses the question before it is sent. The program's kit calls this
-  request experimental, and it was not tried with the real program: when no answer comes in 3 seconds, the question goes.
+  request experimental: when no answer comes in 3 seconds, the question goes.
+- The program's traffic beside the question (telemetry, error reports, updates, feedback) is off by one switch for each. The one
+  switch for all of it also hides the plan's limits, as the last trial question showed.
 - Paid extra use ("usage credits") is not wanted, and the program has no option against it: the owner turns it off on
   claude.ai. At the program's first sign of it NERV stops that question and asks nothing more until the window renews. What
   was used up to then can still cost. Paid extra use can begin with a question that starts just under the limit. Only turning
@@ -66,6 +68,11 @@ about 7,800 characters. Few runs: an indication, not a benchmark.
 - The program reported no tool, no MCP server and no API key. The second question knew nothing of the first, a file named
   with `@` was not attached, and the working folder stayed empty.
 - Keeping it alive saves the start, 0.2–0.7 s a question, for about 160 MB. The model's own time is the rest.
+
+One more question, in the evening of the same day, through the joined code (2.1.358, Haiku 5.5): the program still reported no
+tool, no MCP server and no API key, and answered in 1.5 s in all. It told its limits in 0.4 s, before the question. Before that,
+with the one switch against all other traffic, it had answered the request for its limits with nothing, so the check above could
+refuse nothing; that is repaired, with a stand-in that does the same.
 
 ## Terms
 

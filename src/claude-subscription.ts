@@ -102,7 +102,11 @@ export function subscriptionEnv(env: NodeJS.ProcessEnv): Record<string, string> 
   return {
     ...out,
     USER: out.USER ?? userInfo().username,
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    // One by one: the switch for all of them (CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC) also hides the plan's limits.
+    DISABLE_TELEMETRY: '1',
+    DISABLE_ERROR_REPORTING: '1',
+    DISABLE_AUTOUPDATER: '1',
+    DISABLE_FEEDBACK_COMMAND: '1',
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1',
     CLAUDE_CODE_SKIP_PROMPT_HISTORY: '1',
