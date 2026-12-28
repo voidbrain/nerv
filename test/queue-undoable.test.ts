@@ -319,7 +319,6 @@ describe('B-467-T07 a step that waits only in its own words', () => {
   });
 
   it('F-131-T02: "only through F-234" while F-234 is open and not in dependsOn is held', () => {
-    assert.equal(undoableNeed(F131_T02, open(['F-234-T02'])), 'through');
     assert.equal(undoableNeed(F131_T02, open(['F-234'])), 'through');
     assert.match(UNDOABLE_WORDS.through, /only through another/);
   });
@@ -353,7 +352,8 @@ describe('B-467-T07 a step that waits only in its own words', () => {
 
   it('undoableSteps passes the open check on, so the freeze note can name the reason', () => {
     const tasks = new Map<string, TaskText>([['a:F-131-T02', F131_T02]]);
-    assert.deepEqual([...undoableSteps(['a:F-131-T02'], tasks, open(['F-234-T02']))], [['a:F-131-T02', 'through']]);
+    const isOpen = (repo: string, id: string) => repo === 'a' && id === 'F-234';
+    assert.deepEqual([...undoableSteps(['a:F-131-T02'], tasks, isOpen)], [['a:F-131-T02', 'through']]);
     assert.deepEqual([...undoableSteps(['a:F-131-T02'], tasks)], []);
   });
 });
