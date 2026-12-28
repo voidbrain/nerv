@@ -1,9 +1,9 @@
 // B-516-T16: when GitHub's hourly limit is short, Health says it in plain words and when it renews, through a real
-// server; the queues' background counts keep their last answer meanwhile. Invented data; no gh runs.
+// server; the page's count of open PRs keeps its last answer meanwhile. Invented data; no gh runs.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { WaitingChecks } from '../src/github-busy.ts';
-import { GithubLimit, githubLimit } from '../src/github-limit.ts';
+import { githubLimit } from '../src/github-limit.ts';
 import { healthRows } from '../src/health-view.ts';
 import { OpenPrCounts } from '../src/open-prs.ts';
 import { defaultPolicy } from '../src/policy.ts';
@@ -54,30 +54,6 @@ it('GET /api/doctor carries it from the service to the page', async () => {
     await new Promise<void>((done) => server.close(() => done()));
     store.db.close();
   }
-});
-
-it('a guarded reader does not run gh while the limit is short, and the count it has stays', async () => {
-  const clock = { now: Date.parse('2030-01-08T09:00:00Z') };
-  const limit = new GithubLimit(
-    async () => '',
-    () => clock.now,
-  );
-  let asked = 0;
-  const empty = {
-    pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
-    defaultBranchRef: null,
-  };
-  const checks = new WaitingChecks(
-    limit.guard(async () => (asked++, JSON.stringify({ data: { r0: empty } }))),
-    () => clock.now,
-  );
-  const first = await checks.read(['alpha']);
-  assert.equal(asked, 1);
-  const reset = (clock.now + 30 * 60_000) / 1000;
-  limit.note(`HTTP/2.0 200 OK\r\nX-Ratelimit-Remaining: 3\r\nX-Ratelimit-Reset: ${reset}\r\n\r\n{}`);
-  clock.now += 4 * 60_000;
-  assert.deepEqual(await checks.read(['alpha']), first);
-  assert.equal(asked, 1);
 });
 
 it('a read of the waiting checks of 12 repositories costs at most 12 points', async () => {

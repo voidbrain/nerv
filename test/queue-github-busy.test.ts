@@ -199,15 +199,21 @@ async function queues(
   const db = new DatabaseSync(':memory:');
   const store = new QueueStore(db);
   const at = { now: Date.parse('2030-01-08T09:00:00Z') };
-  const github: { count: number | null; calls: number; partial?: boolean } = { count: options.start ?? 0, calls: 0 };
+  const github: { count: number | null; calls: number; partial?: boolean; renews?: number | null } = {
+    count: options.start ?? 0,
+    calls: 0,
+  };
   const newReader = () =>
     new WaitingChecks(
       async () => {
         github.calls++;
+        if (github.renews !== undefined)
+          throw Object.assign(new Error('gh'), { stderr: 'gh: API rate limit already exceeded for user ID 1.' });
         if (github.count === null) throw new Error('invented outage');
         return waiting(github.count);
       },
       () => at.now,
+      async () => github.renews ?? null,
     );
   let reader = newReader();
   const cards: StartBatchCard[] = [];
@@ -632,6 +638,36 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.deepEqual(h.started, []);
     await h.tick(4);
     assert.deepEqual(h.started, [A, B]);
+  });
+
+  it("B-516-T16: while GitHub's request limit is used up the last count holds until GitHub can be read, and the line says so", async () => {
+    for (const [language, line] of [
+      ['en', /^GitHub is busy: 63 checks waiting, counted at 0?9:00; GitHub answers again at 0?9:55 · /],
+      [
+        'it',
+        /^GitHub è occupato: 63 controlli in attesa, contati alle 0?9:00; GitHub risponde di nuovo alle 0?9:55 · /,
+      ],
+    ] as const) {
+      const h = await queues({ start: 63, language });
+      await h.tick();
+      h.github.renews = Date.parse('2030-01-08T09:55:00Z');
+      await h.tick(5);
+      await h.tick(45);
+      assert.deepEqual(h.started, []);
+      assert.match(queueHealthWait(h.health()[0]!)!, line);
+      h.github.renews = undefined;
+      h.github.count = 3;
+      await h.tick(6);
+      assert.deepEqual(h.started, [A, B]);
+    }
+    const h = await queues({ start: 63 });
+    await h.tick();
+    h.github.renews = null;
+    await h.tick(20);
+    assert.match(
+      queueHealthWait(h.health()[0]!)!,
+      /63 checks waiting, counted at 0?9:00; GitHub's request limit is used up · /,
+    );
   });
 
   it('the limit is a setting', async () => {

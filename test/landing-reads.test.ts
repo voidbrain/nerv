@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { GithubLimit } from '../src/github-limit.ts';
-import { LandingZoneReader } from '../src/landing-zone.ts';
+import { LandingZoneReader, type LandingZoneView } from '../src/landing-zone.ts';
 // @ts-expect-error a plain ES module tool without types
 import { buildComment } from '../tools/post-review.mjs';
 
@@ -124,7 +124,7 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
     assert.deepEqual(g.asked(), ['look 304']);
   });
 
-  it("an open PR's checks are read again, without its comments and commits; the others are not", async () => {
+  it('an open PR is read again whole each time, since its checks change without its time; the others are not', async () => {
     const g = github(pr(3, { state: 'OPEN', statusCheckRollup: running }), pr(2), pr(1));
     const z = setup(g);
     await z.read();
@@ -133,7 +133,7 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
     // A check that ends does not change the PR's own time.
     g.change(3, { statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }] });
     const view = await z.next();
-    assert.deepEqual(g.asked(), ['look 304', 'view 3']);
+    assert.deepEqual(g.asked(), ['look 304', 'view 3 whole']);
     assert.equal(view.state === 'ready' && view.prs.find((p) => p.number === 3)!.status, 'failed');
     assert.deepEqual(view, await z.whole());
   });
@@ -205,7 +205,8 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
           { updatedAt, comments: [verdict(at.headRefOid, ['APPROVE', 'CHANGES'][pick(2)]!)] },
           { updatedAt, reviewDecision: 'CHANGES_REQUESTED' },
         ][pick(7)]!;
-        if (at.state === 'OPEN' || 'title' in change || 'comments' in change)
+        const checks = 'statusCheckRollup' in change && at.state === 'MERGED' && at.statusCheckRollup === running;
+        if (at.state === 'OPEN' || checks || 'title' in change || 'comments' in change)
           g.change(at.number, change as Partial<Row>);
       }
       if (pick(3) === 0) g.prs = [pr(g.prs[0]!.number + 1, { state: 'OPEN', updatedAt }), ...g.prs];
@@ -232,6 +233,113 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
     assert.deepEqual(g.asked(), ['look']);
     room = true;
     assert.deepEqual(await z.next(), await z.whole());
+  });
+
+  const sentBack = (head: string) => [
+    {
+      author: { login: 'voidbrain' },
+      authorAssociation: 'OWNER',
+      body: buildComment({ verdict: 'CHANGES', head, kind: 'quick', findings: 'Invented finding.' }),
+    },
+  ];
+  const find = (view: LandingZoneView, n: number) =>
+    view.state === 'ready' ? view.prs.find((p) => p.number === n) : undefined;
+
+  it('a verdict given between the look and the read of its PR is seen', async () => {
+    const g = github(pr(3, { state: 'OPEN' }), pr(2));
+    const z = setup(g);
+    await z.read();
+    await z.next();
+    const { run } = g;
+    let once = true;
+    g.run = (args) => {
+      if (args[1] === 'view' && once) {
+        once = false;
+        g.change(3, { updatedAt: '2030-01-08T09:10:01Z', comments: sentBack(pr(3).headRefOid) });
+      }
+      return run(args);
+    };
+    assert.ok(find(await z.next(), 3)?.sentBack);
+    assert.ok(find(await z.next(), 3)?.sentBack);
+  });
+
+  it('a verdict missed because GitHub was slow once is seen in the next read', async () => {
+    const g = github(pr(3, { state: 'OPEN' }), pr(2));
+    const z = setup(g);
+    await z.read();
+    g.change(3, { updatedAt: '2030-01-08T09:04:00Z', comments: sentBack(pr(3).headRefOid) });
+    const { run } = g;
+    let once = true;
+    g.run = (args) => {
+      if (args[1] !== 'view' || !once) return run(args);
+      once = false;
+      throw Object.assign(new Error('slow'), { killed: true });
+    };
+    await z.next();
+    assert.ok(find(await z.next(), 3)?.sentBack);
+  });
+
+  it('a train that merged while a check ran is read until the check ends, for a day at most', async () => {
+    const train = { headRefName: 'train/1-2', statusCheckRollup: running };
+    const g = github(pr(3, { state: 'OPEN', ...train }), pr(2), pr(1));
+    const z = setup(g);
+    await z.read();
+    g.change(3, { state: 'MERGED', mergedAt: '2030-01-08T09:04:00Z', updatedAt: '2030-01-08T09:04:00Z' });
+    await z.next();
+    g.change(3, { statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }] });
+    const view = await z.next();
+    assert.deepEqual(view, await z.whole());
+    assert.equal(view.state === 'ready' && view.trains[0]?.checks, 'failed');
+    await z.next();
+    assert.deepEqual(g.asked(), ['look 304']);
+    g.change(2, { updatedAt: '2030-01-08T09:20:00Z', statusCheckRollup: running });
+    await z.next();
+    z.clock.now += 24 * 3_600_000;
+    g.asked();
+    await z.next();
+    assert.deepEqual(g.asked(), ['look 304'], 'a check that never ends is let go');
+  });
+
+  it('a named PR outside the newest 30 keeps what is known of it when its read is refused', async () => {
+    const g = github(...Array.from({ length: 31 }, (_, i) => pr(40 - i, i === 30 ? { state: 'OPEN' } : {})));
+    const clock = { now: START };
+    let room = true;
+    const reader = new LandingZoneReader(
+      (args) => g.run(args),
+      () => clock.now,
+      none,
+      undefined,
+      undefined,
+      async () => room,
+    );
+    const next = async () => {
+      clock.now += CYCLE;
+      return find(await reader.read(repos, [{ repo: 'alpha', pr: 10 }]), 10);
+    };
+    const first = await next();
+    assert.ok(first);
+    const { run } = g;
+    g.run = (args) => {
+      if (args[0] === 'api') return run(args);
+      throw Object.assign(new Error('gh'), { stderr: 'GraphQL: API rate limit already exceeded for user ID 1.' });
+    };
+    assert.deepEqual(await next(), first);
+    room = false;
+    assert.deepEqual(await next(), first);
+  });
+
+  it("a look refused for REST's own limit does not become a full list", async () => {
+    const g = github(pr(3), pr(2));
+    const z = setup(g);
+    const first = await z.read();
+    g.asked();
+    const { run } = g;
+    g.run = (args) => {
+      if (args[0] !== 'api') return run(args);
+      throw Object.assign(new Error('gh'), { stderr: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)' });
+    };
+    assert.deepEqual(await z.next(), first);
+    assert.deepEqual(g.asked(), []);
   });
 
   it('a read refused for the limit keeps what it has', async () => {
@@ -321,22 +429,47 @@ describe("B-516-T16 what is left of GitHub's limit", () => {
     assert.equal(await limit.spare(), true);
   });
 
-  it('a read that GitHub refuses for its limit is not tried again before the limit renews', async () => {
-    const { limit, asked, clock } = setup([says(3000, reset), says(0, reset), says(5000, reset + 3_600_000)]);
+  const refusal = Object.assign(new Error('gh'), {
+    stderr: 'GraphQL: API rate limit already exceeded for user ID 1.',
+  });
+
+  /** A reader that tries each minute for 20 minutes, and is refused each time. */
+  const refused = async (answers: (string | Error)[]) => {
+    const { limit, asked, clock } = setup(answers);
     let tried = 0;
-    const gh = limit.guard(async () => {
+    const gh = limit.heard(async () => {
       tried++;
-      throw Object.assign(new Error('gh'), { stderr: 'GraphQL: API rate limit already exceeded for user ID 1.' });
+      throw refusal;
     });
-    await assert.rejects(gh([]), /gh/);
-    for (let minute = 1; minute < 20; minute++) {
+    for (let minute = 0; minute < 20; minute++) {
+      if (await limit.spare()) await assert.rejects(gh(['pr', 'list']));
       clock.now += 60_000;
-      await assert.rejects(gh([]), /nearly used up/);
     }
-    assert.deepEqual([tried, asked.length], [1, 2]);
-    clock.now = reset + 1;
-    await assert.rejects(gh([]));
-    assert.equal(tried, 2);
+    return { limit, clock, asked: asked.length, tried };
+  };
+
+  it('a read that GitHub refuses for its limit is not tried again before the limit renews', async () => {
+    const { limit, clock, asked, tried } = await refused([
+      says(3000, reset + 1),
+      says(0, reset + 1),
+      says(5000, reset),
+    ]);
+    assert.deepEqual([tried, asked], [1, 2]);
+    clock.now = reset + 2;
+    assert.equal(await limit.spare(), true);
+  });
+
+  it('nor each minute when the answer comes from the other count, which has room', async () => {
+    const { asked, tried } = await refused(Array.from({ length: 40 }, () => says(4000, START + 50 * 60_000)));
+    assert.deepEqual([tried, asked <= 4], [2, true]);
+  });
+
+  it("a refusal of REST's own limit says nothing about this one", async () => {
+    const { limit } = setup([says(4000, reset)]);
+    await assert.rejects(
+      limit.heard(async () => Promise.reject(refusal))(['api', '-i', 'repos/voidbrain/alpha/pulls']),
+    );
+    assert.equal(await limit.spare(), true);
   });
 
   it('holds nobody when GitHub does not say, and hears a refusal of gh', async () => {
