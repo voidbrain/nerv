@@ -6,6 +6,8 @@ export interface Turn {
   actions?: string[];
   source?: string;
   tainted?: boolean;
+  /** F-011-T20: the owner sent it as Local: no cloud model and no other base is told of it. */
+  local?: true;
 }
 
 /** The most earlier exchanges one conversation gives the planner. */
@@ -75,10 +77,11 @@ export async function sizeHistory(
   windowTokens: number,
   replyTokens: number | undefined,
   ask?: AskLocal,
+  cloud = false,
 ): Promise<{ historyChars: number; keep: Turn[]; summary?: EarlierSummary }> {
   const room = historyChars(windowTokens, replyTokens);
   const { keep, older } = splitEarlier(context ?? [], room);
-  const summary = older.length && ask ? await summaries.summarize(older, ask) : undefined;
+  const summary = older.length && ask ? await (cloud ? cloudSummaries : summaries).summarize(older, ask) : undefined;
   return {
     historyChars: room,
     keep,
@@ -125,3 +128,5 @@ export class RollingSummaries {
   }
 }
 const summaries = new RollingSummaries();
+/** Kept apart: these never grew from an exchange that must stay on this computer (F-011-T20). */
+const cloudSummaries = new RollingSummaries();

@@ -36,6 +36,7 @@ export class PanelQuestion {
     signal: this.stopping.signal,
     opened: (id) => (this.running = id),
     answered: (route) => (this.by = route),
+    byNerv: () => delete this.by,
   };
 
   constructor(question: string, route?: MisatoRoute) {

@@ -2,6 +2,7 @@ import type { ChatStop } from './chat-options.ts';
 import { toolDocs } from './executors.ts';
 import { doneReply, type Step } from './misato.ts';
 import { routeName } from './misato-routes.ts';
+import type { SortieEvent } from './events.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
 
@@ -14,13 +15,23 @@ export function heardFrom(stop: ChatStop | undefined, o: UsageObservation | null
   return stepTokens(o);
 }
 
+/** The route that a request keeps: the first one the owner named in it. One named later, with an answer, moves nothing. */
+export const keptRoute = (events: SortieEvent[]): string | undefined =>
+  events.flatMap((e) =>
+    (e.kind === 'misato.request' || e.kind === 'misato.answered') && e.payload.route ? [e.payload.route] : [],
+  )[0];
+
 /** For the owner: a route that this NERV does not have. */
 export const unknownRoute = (language: 'it' | 'en'): string =>
   language === 'it'
     ? "Questo NERV non offre la scelta fatta sul pannello. Scegline un'altra, o aggiorna NERV."
     : 'This NERV does not offer the choice made on the panel. Choose another, or update NERV.';
 
+/** F-011-T20: why a request ends that keeps a route this NERV does not know. */
+export const UNKNOWN_ROUTE = 'The route kept with this request is not known here.';
+
 const WHY: [RegExp, it: string, en: string][] = [
+  [/^The route kept with this request/, unknownRoute('it'), unknownRoute('en')],
   [/^Local route/, "In NERV non c'è un modello locale.", 'NERV has no local model.'],
   [/route \(Umbilical\) is disabled/, 'Claude è spento in NERV.', 'Claude is off in NERV.'],
   [/has no API key/, 'NERV non ha una chiave di Claude.', 'NERV has no Claude key.'],
@@ -69,13 +80,13 @@ const WHY: [RegExp, it: string, en: string][] = [
  * done before or the way out. Any other request keeps `why` as it is, and so does a reason that is not known here.
  */
 function chosenRouteWhy(
-  stop: ChatStop | undefined,
+  route: string | undefined,
   why: string | undefined,
   steps: Step[],
   language: 'it' | 'en',
 ): string | undefined {
-  if (!stop?.route || !why) return why;
-  if (stop.route === 'local' && !/^Local route .* is not configured/.test(why)) return why;
+  if (!route || !why) return why;
+  if (route === 'local' && !/^Local route .* is not configured/.test(why)) return why;
   const it = language === 'it';
   const known = WHY.find(([is]) => is.test(why));
   const did = steps.filter(
@@ -89,16 +100,15 @@ function chosenRouteWhy(
           language,
           did.map((s) => ({ tool: s.tool!, args: s.args ?? {} })),
         )
-      : stop.route !== 'local' &&
-        (it ? 'Con "Locale" risponde questo computer.' : 'With "Local" this computer answers.'),
+      : route !== 'local' && (it ? 'Con "Locale" risponde questo computer.' : 'With "Local" this computer answers.'),
   ]
     .filter(Boolean)
     .join(' ');
 }
 
 /** What the owner reads when a request failed (B-495): always with its reason. */
-export function failedReply(stop: ChatStop | undefined, why: string | undefined, steps: Step[], language: 'it' | 'en') {
-  const said = chosenRouteWhy(stop, why, steps, language);
+export function failedReply(route: string | undefined, why: string | undefined, steps: Step[], language: 'it' | 'en') {
+  const said = chosenRouteWhy(route, why, steps, language);
   return language === 'it'
     ? `Non ho potuto completare la richiesta: ${said || 'motivo sconosciuto.'}`
     : `I could not complete this request: ${said || 'reason unknown.'}`;
@@ -109,3 +119,15 @@ export const otherBaseWhy = (base: string, language: 'it' | 'en'): string =>
   language === 'it'
     ? `Risponde la base ${base}, a cui questa scelta non arriva: la domanda non è partita.`
     : `The base ${base} answers, and this choice does not reach it: the question was not sent.`;
+
+/** An answer sent as Local to a request that another route plans: the question goes on waiting. */
+export const notLocalWhy = (language: 'it' | 'en'): string =>
+  language === 'it'
+    ? 'Questa domanda di Misato viene da una richiesta fatta con Claude: la tua risposta "Locale" non è partita. Per rispondere scegli di nuovo Claude.'
+    : 'This question from Misato belongs to a request made with Claude: your "Local" answer was not sent. Choose Claude again to answer it.';
+
+/** Said under an answer whose adviser runs elsewhere, so it was not asked (F-011-T20). */
+export const withoutAdviser = (language: 'it' | 'en'): string =>
+  language === 'it'
+    ? 'Risposta senza il consulente: non lavora su questo computer e hai scelto "Locale".'
+    : 'Answered without the adviser: it does not run on this computer, and you chose "Local".';

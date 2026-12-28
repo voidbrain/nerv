@@ -1,5 +1,5 @@
 import { openedFor, spearedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
-import { otherBaseWhy } from './chosen-route.ts';
+import { keptRoute, notLocalWhy, otherBaseWhy } from './chosen-route.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -464,10 +464,17 @@ export class RuntimeChat {
       forwarded?: { id: string; name: string };
     } | null;
     if (question && !question.forwarded) {
+      // F-011-T20: the request keeps its route, so an answer sent as Local does not go to one that a cloud model plans.
+      const kept = stop?.route === 'local' ? (await this.clarificationHistory(question.sortieId)).route : undefined;
+      if (kept && kept !== 'local') {
+        const error = notLocalWhy(requestLanguage(message, [question.text], ownerLanguage(this.host.home)));
+        return { sortieId: question.sortieId, reply: error, error, steps: [], waiting: [] };
+      }
       const claimed = await this.host.nervous.call('misato.answer', {
         conversation: key,
         sequence: question.sequence,
         text: message,
+        ...(stop?.route ? { route: stop.route } : {}),
       });
       if (!claimed)
         return {
@@ -488,6 +495,7 @@ export class RuntimeChat {
         said: history.said,
         asked: question.text,
         ...(stop ? { stop } : {}),
+        ...(history.route ? { route: history.route } : {}),
         ...(history.secretGone ? { secretGone: true } : {}),
         ...(await this.alone()),
       });
@@ -534,6 +542,8 @@ export class RuntimeChat {
       await this.note(id, 'misato.context.error', { conversation, error: contextError }).catch(() => {});
     };
     // F-051: a request going to the main base is a sortie here too: opened when it leaves, closed with the answer.
+    const kept = { ...(about ? { about } : {}), ...(stop?.route ? { route: stop.route } : {}) };
+    const asked = { text: message, ...(conversation ? { conversation } : {}), ...kept };
     let forwarded: string | undefined;
     let forwardedAt = 0;
     const dispatch = this.host.getDispatch();
@@ -556,12 +566,7 @@ export class RuntimeChat {
             forwardedAt = performance.now();
             forwarded = question?.sortieId ?? (await this.open(message));
             stop?.opened(forwarded);
-            if (!question)
-              await this.note(forwarded, 'misato.request', {
-                text: message,
-                ...(conversation ? { conversation } : {}),
-                ...(about ? { about } : {}),
-              });
+            if (!question) await this.note(forwarded, 'misato.request', asked);
             await noteContextError(forwarded);
             await this.note(forwarded, 'kaji.forwarded', { base });
           },
@@ -620,16 +625,7 @@ export class RuntimeChat {
     const sortieId = forwarded ?? (await this.open(message));
     const stopped = await openedFor(stop, sortieId, spear);
     if (stopped) return stopped;
-    if (!forwarded)
-      await this.first(
-        message,
-        this.note(sortieId, 'misato.request', {
-          text: message,
-          ...(conversation ? { conversation } : {}),
-          ...(about ? { about } : {}),
-        }),
-        sortieId,
-      );
+    if (!forwarded) await this.first(message, this.note(sortieId, 'misato.request', asked), sortieId);
     await noteContextError(sortieId);
     // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
     const ref = askedWhy(message);
@@ -705,6 +701,7 @@ export class RuntimeChat {
       advice: advice?.kind === 'misato.consult' ? advice.payload.advice : undefined,
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
+      route: keptRoute(events),
       /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
       said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };

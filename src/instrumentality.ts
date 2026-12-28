@@ -10,6 +10,8 @@ export interface Exchange {
   actions?: string[];
   source?: string;
   tainted?: boolean;
+  /** F-011-T20: the owner sent it as Local. */
+  local?: true;
   /** B-585-T05: it holds text from outside; such exchanges get a summary of their own. */
   outside?: boolean;
 }

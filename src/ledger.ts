@@ -1,7 +1,7 @@
 import type { SortieSource } from './sortie-origin.ts';
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
-import { HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
+import { AS_LOCAL, HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { withStopped } from './stopped-request.ts';
 import { requestsBetween, savedDocument, summarized } from './outside-records.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -27,7 +27,7 @@ import {
 } from './policy.ts';
 import { asksForSecret, hideParts, hideSecrets, redactValue, secretParts } from './chat-secrets.ts';
 import { changesNothing } from './fleet-chat.ts';
-import type { Step } from './misato.ts';
+import type { Step, Turn } from './misato.ts';
 import {
   DOCUMENTS_IN,
   namedSources,
@@ -838,12 +838,12 @@ export class Ledger {
       return { text, expires };
     });
   }
-  answer(conversation: string, sequence: number, text: string, now = new Date()): { sortieId: string } | null {
+  answer(conversation: string, sequence: number, text: string, now = new Date(), route?: string) {
     return this.tx(() => {
       const q = this.question(conversation, now);
       if (!q || q.sequence !== sequence) return null;
       if (typeof text !== 'string' || !text.trim() || text.length > 4000) throw new Error('Invalid answer.');
-      const payload = { text, questionSequence: q.sequence };
+      const payload = { text, questionSequence: q.sequence, ...(route ? { route } : {}) };
       // B-598-T02: a bare password does not look like one; the question says what it is.
       if (asksForSecret(q.text, text)) {
         this.answered.set(q.sortieId, [...(this.answered.get(q.sortieId) ?? []), ...secretParts(text)]);
@@ -852,10 +852,8 @@ export class Ledger {
       return { sortieId: q.sortieId };
     });
   }
-  private exchange(
-    sortieId: string,
-    requestPayload: string,
-  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
+  private exchange(sortieId: string, requestPayload: string): Turn & { about?: string } {
+    const asLocal = this.db.prepare(AS_LOCAL).get(sortieId);
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -871,6 +869,7 @@ export class Ledger {
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
+      ...(asLocal ? { local: true as const } : {}),
       request: text,
       ...(about ? { about } : {}),
       ...(reply ? { reply: (JSON.parse(reply.payload) as { text: string }).text } : {}),
@@ -883,16 +882,11 @@ export class Ledger {
     withinMs = 30 * 60_000,
     limit = 3,
     now = new Date(),
-  ): {
-    request: string;
+  ): (Turn & {
     about?: string;
-    reply?: string;
-    actions?: string[];
-    source?: string;
-    tainted?: boolean;
     /** B-598-T02: a secret is hidden in it. */
     secretGone?: true;
-  }[] {
+  })[] {
     if (typeof key !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,30})?$/.test(key) || key.length > 40)
       throw new Error('Invalid conversation.');
     const rows = this.db
@@ -913,11 +907,7 @@ export class Ledger {
     ).t;
   }
   /** Every exchange with Misato in [since, until), oldest first, across conversations: Instrumentality's input. */
-  exchangesBetween(
-    since: string,
-    until: string,
-    limit = 200,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean; outside: boolean }[] {
+  exchangesBetween(since: string, until: string, limit = 200): (Turn & { outside: boolean })[] {
     return requestsBetween(this.db, since, until, limit).map((r) => ({
       ...this.exchange(r.sortie_id, r.payload),
       outside: this.outsideText(r.sortie_id).length > 0,

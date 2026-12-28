@@ -12,7 +12,9 @@
     "The answer names the route that gave it, and none when NERV wrote it; the stored route decision says cloud-by-owner-choice",
     "A question without a route is as before, so an older panel keeps working; an older NERV sends no list, which the panel tells as an update that NERV needs",
     "Limit: tool results do not go to the cloud route until the owner allows them, so a question that needs a tool is refused with claude-api chosen. Which categories to allow is the owner's decision in F-156-T04",
-    "Limit: after a card is decided the request goes on by the base's own route",
+    "The route stays with the request after a card, a restart and an answer to Misato's question; one that is off or unknown then ends it with the reason in words, and a request that named none goes on by the base's own route",
+    "A question sent as local is not read by an adviser on a cloud model or on another base, nor told to a cloud model later as an earlier message, in its summary or in the digest",
+    "Limit: a fact or summary that the local model has written into Misato's memory follows the owner's rule for memory, whichever question it came from",
     "The Mosaico has the switch (its own repository)"
   ],
   "dependsOn": [

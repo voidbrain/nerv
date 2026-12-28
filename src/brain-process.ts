@@ -504,6 +504,8 @@ process.on('message', (value: unknown) => {
             askPrivacy = 'any';
           }
         }
+        // F-011-T20: a question sent as Local stays here, whatever the adviser is set to.
+        if (askRoute === 'cloud' && params.route === 'local') return { advice: null, keptLocal: true };
         if (askRoute === 'cloud' && !cloudAllows(models.cloud, 'question'))
           return { advice: null, error: "Cloud route refused: the owner's question may not be sent to the cloud." };
         // F-154-T02 filters the consultant input (Scrolls); F-156-T02 then keeps only the categories the owner allows.
@@ -543,12 +545,12 @@ process.on('message', (value: unknown) => {
             error:
               'Cloud route refused: conversations may not be sent to the cloud (nerv models cloud allow conversation).',
           };
+        // F-011-T20: what the owner sent as Local is in no digest that a cloud model writes.
+        const exchanges = (params.exchanges as Exchange[]).filter((e) => route !== 'cloud' || !e.local);
+        if (!exchanges.length) return { digest: { summary: '', facts: [] } };
         try {
-          const reply = await run(
-            digestAsk(params.exchanges as Exchange[], language, route),
-            forRole(models, 'misato'),
-          );
-          const digest = parseDigest(reply.text, factLimit((params.exchanges as Exchange[]).length));
+          const reply = await run(digestAsk(exchanges, language, route), forRole(models, 'misato'));
+          const digest = parseDigest(reply.text, factLimit(exchanges.length));
           return digest ? { digest } : { error: 'The digest reply was not readable.' };
         } catch (e) {
           return { error: e instanceof ModelError ? e.message : 'Model route failed.' };

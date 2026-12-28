@@ -16,6 +16,8 @@ export interface ChatStop {
   route?: MisatoRoute;
   /** Told the route of each planning call; the last one gave the answer. */
   answered?: (route: MisatoRoute) => void;
+  /** Told when NERV writes the answer itself, after what a model planned. */
+  byNerv?: () => void;
 }
 
 /** What comes with a message to Misato. */
@@ -50,6 +52,8 @@ export interface LoopOptions {
   alone?: string;
   /** B-598-T02: a secret in what is given here is hidden and gone: a tool never gets the mark in its place. */
   secretGone?: boolean;
+  /** F-011-T20: the route that the request keeps, by the name stored with it; before the one in `stop`. */
+  route?: string;
   stop?: ChatStop;
 }
 

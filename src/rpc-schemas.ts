@@ -880,21 +880,17 @@ export const methodSchemas = {
     properties: {
       cloudSpend,
       codingLeases,
+      route: { enum: [...MISATO_ROUTES] }, // F-011-T20: the request's own
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
         maxItems: MAX_ADVISER_TOOLS,
-        items: {
-          type: 'object',
-          required: ['name', 'about'],
-          properties: {
-            name: { type: 'string', minLength: 1, maxLength: 100 },
-            about: { type: 'string', maxLength: 200 },
-          },
-          additionalProperties: false,
-        },
+        items: answerShape({
+          name: { type: 'string', minLength: 1, maxLength: 100 },
+          about: { type: 'string', maxLength: 200 },
+        }),
       },
       context: { type: 'array', maxItems: 3, items: { type: 'object' } },
       pilot: {
@@ -1139,6 +1135,7 @@ export const methodSchemas = {
       conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 },
       sequence: { type: 'integer', minimum: 1 },
       text: { type: 'string', minLength: 1, maxLength: 4000 },
+      route: { type: 'string', minLength: 1, maxLength: 40 },
     },
     additionalProperties: false,
   },

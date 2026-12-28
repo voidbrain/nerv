@@ -18,7 +18,6 @@ import {
   matchExistingReminders,
   ownerDeclined,
   declinedReply,
-  parseAdvice,
   readResultReply,
   requestLanguage,
   secretGoneText,
@@ -38,7 +37,9 @@ import { cloudBudgetRefusal, monthStart, type CloudSpend } from './cloud-budget.
 import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
-import { failedReply, heardFrom } from './chosen-route.ts';
+import { otherAdvice } from './other-adviser.ts';
+import { isMisatoRoute } from './misato-routes.ts';
+import { failedReply, heardFrom, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -169,6 +170,10 @@ export class RuntimePlanning {
       stoppedReply(followup?.stop, sortieId, steps, waiting) ??
       (proactive ? undefined : await spearedReply(this.host.nervous, sortieId, steps, waiting));
     const alone = followup?.alone;
+    // F-011-T20: the route the owner chose stays with the request; no other one is taken in its place.
+    const chosen = followup?.route ?? followup?.stop?.route;
+    const byNerv = () => followup?.stop?.byNerv?.();
+    let keptLocal = false;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
     // (an answer to Misato's question arrives now), never from the model step that writes the call minutes later.
     const requestedAt = followup?.answering
@@ -235,6 +240,7 @@ export class RuntimePlanning {
     ): Promise<ChatReply> => {
       const end = await stopped();
       if (end) return end;
+      if (durationMs === undefined) byNerv(); // no model wrote it
       // The service names the skill and version under the planner's reply; the model never writes this line.
       if (skill && status === 'done' && reply && !waiting.length) {
         const line = `Skill: ${skill.title} (${skill.id} ${skill.version})`;
@@ -256,7 +262,7 @@ export class RuntimePlanning {
       const why = error?.trim();
       const news = said ? await printNews() : undefined;
       if (news) reply = startedReply(lang(), news);
-      else if (said) reply = cutText(failedReply(followup?.stop, why, steps, lang()), MAX_REPLY_CHARS);
+      else if (said) reply = cutText(failedReply(chosen, why, steps, lang()), MAX_REPLY_CHARS);
       // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
       if (reply)
         for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
@@ -346,6 +352,7 @@ export class RuntimePlanning {
       if (!plate) return undefined;
       const news = await printNews();
       const text = startQuestion(lang(), plate, why, news);
+      byNerv();
       const question = (await this.host.nervous
         .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
         .catch(() => undefined)) as { text: string; expires: string } | undefined;
@@ -434,6 +441,7 @@ export class RuntimePlanning {
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).
     const named = await this.host.baseNames();
+    if (chosen && !isMisatoRoute(chosen)) return finish('failed', undefined, UNKNOWN_ROUTE);
     const consult = (followup?.consult ?? steps.length === 0) && !isAgencyQuestion(message, named);
     const roster = consult ? this.host.pilots() : [];
     const ranked = !consult
@@ -482,6 +490,7 @@ export class RuntimePlanning {
           'consultant.advise',
           {
             sortieId,
+            ...(chosen ? { route: chosen } : {}),
             request: localFiltered.request,
             ...(localFiltered.previousAdvice ? { previousAdvice: localFiltered.previousAdvice } : {}),
             ...(localFiltered.context.length ? { context: localFiltered.context } : {}),
@@ -511,9 +520,12 @@ export class RuntimePlanning {
           (o) => (tokens = stepTokens(o)),
         )
         .then(
-          (r) => r as { advice: string | null; model?: string; domain?: string; error?: string },
-          (e: unknown): { advice: string | null; model?: string; domain?: string; error?: string } => ({
+          (r) => r as { advice: string | null; model?: string; domain?: string; error?: string; keptLocal?: true },
+          (e: unknown) => ({
             advice: null,
+            model: undefined,
+            domain: undefined,
+            keptLocal: undefined,
             error: e instanceof Error ? e.message : 'the call failed',
           }),
         )
@@ -531,6 +543,7 @@ export class RuntimePlanning {
             unmatched = r.domain;
             await this.host.note(sortieId, 'pilot.unmatched', { domain: r.domain, durationMs });
           }
+          if (r.keptLocal) keptLocal = true;
           if (!r.advice) return undefined;
           await this.host.note(sortieId, 'misato.consult', {
             advice: r.advice,
@@ -547,38 +560,13 @@ export class RuntimePlanning {
       : followup?.askBoth && advisers.length > 1
         ? (await Promise.all(advisers.map((p) => askAdviser(p)))).filter(Boolean).join('\n\n') || undefined
         : ((await askAdviser(advisers[0])) ?? (ranked[1] ? await askAdviser(ranked[1]) : undefined));
-    const remoteConsultant = this.host.getRemoteConsultant();
-    if (consult && !advice && remoteConsultant) {
-      const remoteIn = filterConsultantInput(
-        {
-          request: fromPage,
-          tainted: sortieTainted,
-          context: context.slice(-3),
-          tools: rawOffered,
-        },
-        scrolls,
-        true,
-      );
-      if (remoteIn.allowed) {
-        const t0 = performance.now();
-        const remoteReply = await remoteConsultant
-          .advise({
-            request: remoteIn.request,
-            ...(remoteIn.context.length ? { context: remoteIn.context } : {}),
-            ...(named.length ? { bases: named } : {}),
-            ...(remoteIn.tools.length ? { tools: adviserTools(fromPage, remoteIn.tools) } : {}),
-          })
-          .catch((): { advice: string | null; model?: string } => ({ advice: null }));
-        const durationMs = Math.max(0, Math.round(performance.now() - t0));
-        const clean = parseAdvice(remoteReply.advice ?? '');
-        if (clean) {
-          advice = clean;
-          await this.host.note(sortieId, 'misato.consult', {
-            advice: clean,
-            model: remoteReply.model ?? remoteConsultant.name,
-            durationMs,
-          });
-        }
+    if (consult && !advice) {
+      const read = { request: fromPage, tainted: sortieTainted, context: context.slice(-3), bases: named };
+      const other = await otherAdvice(this.host.getRemoteConsultant(), chosen, read, rawOffered, scrolls);
+      if (other.keptHere) keptLocal = true;
+      if (other.said) {
+        advice = other.said.advice;
+        await this.host.note(sortieId, 'misato.consult', other.said);
       }
     }
     // F-045: enough requests in one domain without a specialist → a pilot is proposed (a card), in the background.
@@ -619,7 +607,7 @@ export class RuntimePlanning {
     let fallbackUsed = false;
     const cloudFallback = async (failure: LocalFailure): Promise<boolean> => {
       const home = this.host.home;
-      if (!home || proactive || fallbackUsed || followup?.stop?.route) return false;
+      if (!home || proactive || fallbackUsed || chosen) return false;
       let enabled: boolean;
       let cloud: CloudRoute | undefined;
       try {
@@ -682,11 +670,7 @@ export class RuntimePlanning {
           'misato.step',
           {
             sortieId,
-            ...(followup?.stop?.route
-              ? { route: followup.stop.route }
-              : pendingCloud
-                ? { fallbackRoute: 'cloud' }
-                : {}),
+            ...(chosen ? { route: chosen } : pendingCloud ? { fallbackRoute: 'cloud' } : {}),
             ...(proactive
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),
@@ -804,11 +788,18 @@ export class RuntimePlanning {
           );
           if (alreadyRejected) {
             const fallback = formatFleetChatReply(lang(), ungroundedFleet.result);
+            if (fallback) byNerv();
             if (fallback) return finish('done', withIsolationNote(fallback), undefined, stepDurationMs);
           }
           continue;
         }
-        return finish('done', withIsolationNote(out.plan.reply), undefined, stepDurationMs);
+        const told = keptLocal && !advice ? `\n\n${withoutAdviser(lang())}` : '';
+        return finish(
+          'done',
+          withIsolationNote(cutText(out.plan.reply, MAX_REPLY_CHARS - told.length) + told),
+          undefined,
+          stepDurationMs,
+        );
       }
       if ('script' in out.plan) {
         try {
@@ -902,6 +893,7 @@ export class RuntimePlanning {
             for (const w of waitingApprovals) {
               waiting.push({ approvalId: w.approvalId, tool: w.tool, reason: w.reason ?? 'Approval required' });
             }
+            byNerv();
             const msg = waitingReply(lang(), waitingApprovals[0]!.tool, {});
             await this.host.nervous.call('sorties.finish', { sortieId, reply: msg });
             await this.host.note(sortieId, 'misato.waiting', { approvalIds: waiting.map((w) => w.approvalId) });
@@ -933,6 +925,7 @@ export class RuntimePlanning {
         const step: Step = { tool, args: action.args, outcome: 'invalid', error: text };
         await record(sortieId, steps, step, undefined, stepDurationMs);
         if (proactive) return finish('failed', text);
+        byNerv();
         const question = (await this.host.nervous
           .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
           .catch(() => undefined)) as { text: string; expires: string } | undefined;
