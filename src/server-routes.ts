@@ -10,6 +10,7 @@ import { handleChatRoutes } from './server-routes-chat.ts';
 import { handleReminderRoutes } from './server-routes-reminders.ts';
 import { handleStatusRoutes } from './server-routes-status.ts';
 import { handleGitSettingsRoutes } from './server-routes-git-settings.ts';
+import { handlePrintRoutes } from './server-routes-prints.ts';
 import type { RouteContext } from './server-route-context.ts';
 
 const AREAS: ReadonlyArray<(c: RouteContext) => Promise<boolean>> = [
@@ -25,6 +26,7 @@ const AREAS: ReadonlyArray<(c: RouteContext) => Promise<boolean>> = [
   handleChatRoutes,
   handleReminderRoutes,
   handleStatusRoutes,
+  handlePrintRoutes,
 ];
 
 /** The routes of every area after the terminals and the files, in order; the first to answer ends the search. */

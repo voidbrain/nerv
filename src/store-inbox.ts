@@ -26,6 +26,14 @@ export interface BriefOptions {
   level?: NoticeLevel;
 }
 
+/** A question NERV asks the owner: its text, and the choices as a Bricks input surface. */
+export interface OpenQuestion {
+  id: string;
+  message: string;
+  created: string;
+  surface: unknown;
+}
+
 export interface StoreInboxHost {
   readonly db: DatabaseSync;
   readonly ledger: Ledger;
@@ -152,7 +160,19 @@ export class StoreInbox {
         this.host.db.prepare('SELECT id FROM deliveries ORDER BY rowid DESC LIMIT 1').get() as
           { id: string } | undefined
       )?.id ?? null;
-    return { delivered, brief, pending, reminders, recent, newest };
+    return { delivered, brief, pending, reminders, recent, newest, questions: this.openQuestions() };
+  }
+
+  /** F-193-T06: the questions that still wait for the owner, oldest first; one about a plan goes when the plan moves on. */
+  private openQuestions(): OpenQuestion[] {
+    const rows = this.host.db
+      .prepare(
+        `SELECT d.id,d.message,d.created,s.surface FROM inbox_surfaces s JOIN deliveries d ON d.id=s.delivery_id
+         LEFT JOIN orchestration_owner_cards c ON c.delivery_id=d.id
+         WHERE s.answer IS NULL AND c.settled IS NULL ORDER BY d.rowid LIMIT 10`,
+      )
+      .all() as unknown as (Omit<OpenQuestion, 'surface'> & { surface: string })[];
+    return rows.map((r) => ({ ...r, message: redactOutput(r.message), surface: JSON.parse(r.surface) as unknown }));
   }
 
   /**

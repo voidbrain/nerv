@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { redactOutput } from './coding-job-output.ts';
+import { withSurface } from './inbox-surfaces.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -39,6 +41,9 @@ export interface FallbackItem {
   message: string;
   /** F-249-T03: may go out in quiet hours. */
   urgent?: true;
+  /** F-193-T06: a question's choices, and the owner's answer (null until there is one). */
+  surface?: Surface;
+  answer?: SurfaceAnswer | null;
 }
 
 export const DELIVERY_CHANNELS = ['telegram', 'push'] as const;
@@ -146,7 +151,8 @@ export class DeliveryChannels {
     return transaction(this.db, () => {
       const due = this.db
         .prepare(
-          `SELECT d.id, d.kind, d.message FROM deliveries d
+          `SELECT d.id, d.kind, d.message, q.surface AS surfaceJson, q.answer AS answerJson FROM deliveries d
+           LEFT JOIN inbox_surfaces q ON q.delivery_id=d.id
            JOIN delivery_channels p ON p.delivery_id=d.id AND p.channel='push'
            LEFT JOIN delivery_channels t ON t.delivery_id=d.id AND t.channel='telegram'
            LEFT JOIN reminders r ON r.id=d.reminder_id
@@ -157,7 +163,10 @@ export class DeliveryChannels {
                OR (t.attempt_at IS NOT NULL AND t.attempt_at<=? AND (t.failed_at IS NULL OR t.failed_at<t.attempt_at)))))
            ORDER BY d.rowid LIMIT ?`,
         )
-        .all(cutoff, leaseEnd, limit) as unknown as FallbackItem[];
+        .all(cutoff, leaseEnd, limit) as unknown as (FallbackItem & {
+        surfaceJson: string | null;
+        answerJson: string | null;
+      })[];
       const at = now.toISOString();
       for (const item of due) {
         this.db
@@ -166,7 +175,7 @@ export class DeliveryChannels {
           )
           .run(item.id, at, at);
       }
-      return due.map((d) => ({ id: d.id, kind: d.kind, message: redactOutput(d.message) }));
+      return due.map((d) => withSurface({ ...d, message: redactOutput(d.message) }));
     });
   }
 

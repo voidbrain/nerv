@@ -11,6 +11,7 @@ import type { RunReason } from './instrumentality-runs.ts';
 import { parsePrices, readPrices, type UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
+import { PlanCards } from './plan-cards.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import { decideCard } from './decide-card.ts';
@@ -130,6 +131,19 @@ const autoLand = () => {
 };
 const landTimer = setInterval(autoLand, AUTO_LAND_MS);
 autoLand();
+// F-193-T13: the runner of approved plans. Nothing starts a plan yet: F-193-T05 will, after the owner's approval.
+const pieceModel = new PieceModelLink((message) => process.send?.(message));
+const planRunner = pieceRunner({
+  store,
+  pilots: () => (process.argv[3] ? (readConfig(process.argv[3]).pilots ?? []) : []),
+  model: pieceModel.ask,
+});
+const planCards = new PlanCards({
+  store,
+  language: () => (process.argv[3] && readConfig(process.argv[3]).language === 'it' ? 'it' : 'en'),
+  decide: (answer) => planRunner.decide(answer),
+  log: (line) => console.error(line),
+});
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
 // F-135-T03: when the scheduler last finished a tick; the ping reports it, and the Kaji heartbeat stops when it is old.
@@ -137,6 +151,7 @@ let lastTick = Date.now();
 const schedule = () => {
   try {
     store.tick();
+    planCards.tick();
   } catch (e) {
     if (!(e instanceof CoordinatorAuthorityError)) throw e;
   }
@@ -222,13 +237,6 @@ const external = () => {
     return [];
   }
 };
-// F-193-T13: the runner of approved plans. Nothing starts a plan yet: F-193-T05 will, after the owner's approval.
-const pieceModel = new PieceModelLink((message) => process.send?.(message));
-const planRunner = pieceRunner({
-  store,
-  pilots: () => (process.argv[3] ? (readConfig(process.argv[3]).pilots ?? []) : []),
-  model: pieceModel.ask,
-});
 process.on('message', (value: unknown) => {
   // B-608-T04: NERV is stopping; the resumed session ends beside the rest, and at once when the owner asks again.
   const resumes = value as { nerv?: unknown; now?: unknown } | null;
@@ -405,7 +413,7 @@ process.on('message', (value: unknown) => {
       case 'inbox.read':
         return store.inboxRead(params.id as string);
       case 'inbox.answer':
-        return store.inboxAnswer(params.id as string, params.answer);
+        return planCards.answer(params.id as string, params.answer);
       case 'deliveries.state':
         return store.deliveryState(params.id as string);
       case 'deliveries.unread':

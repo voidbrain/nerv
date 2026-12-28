@@ -7,7 +7,7 @@ import { execute } from '../src/executors.ts';
 import { parseMiscPhrase } from '../src/print-misc.ts';
 import type { PrintPartReply } from '../src/print-job.ts';
 import { Store } from '../src/store.ts';
-import { cubeStl } from './fixtures/print-meshes.ts';
+import { asciiStl, boxTriangles, cubeStl } from './fixtures/print-meshes.ts';
 
 // F-121-T10: invented files and profiles only.
 const profile = (name: string, material: string) => ({
@@ -40,7 +40,8 @@ function withMisc(profiles: unknown[], work: (store: Store, home: string, calls:
   }
 }
 
-const print = (store: Store, phrase: string) => execute(store, 'fleet.print', { phrase }) as PrintPartReply;
+const print = (store: Store, phrase: string, answer?: string) =>
+  execute(store, 'fleet.print', { phrase, ...(answer ? { answer } : {}) }) as PrintPartReply;
 const PLA = profile('Test PLA 0.4', 'pla');
 const TPU = profile('Test TPU 0.4', 'tpu');
 
@@ -152,6 +153,95 @@ describe('F-121-T10: printing from misc', () => {
     withMisc([TPU], (store) => {
       const reply = print(store, 'print cable clip from misc in test');
       assert.match(reply.reply, /\(TPU, external spool/);
+    });
+  });
+});
+
+describe('F-121-T10: the answer to a question about a misc file', () => {
+  const PLA_MATTE = profile('Test PLA Matte', 'pla-matte');
+
+  it('which file: its name, a word of it, or its number picks it', () => {
+    withMisc([PLA], (store, home) => {
+      const phrase = 'print spool holder from misc in PLA, 2 copies';
+      for (const answer of ['spool-holder-a', 'spool-holder-a.stl', 'the a one', 'A', 'spool holder a, please']) {
+        const reply = print(store, phrase, answer);
+        assert.equal(reply.request?.part.file, 'misc/spool-holder-a.stl', `${answer}: ${reply.reply}`);
+        assert.equal(reply.request?.copies, 2);
+      }
+      assert.equal(
+        print(store, 'stampa spool holder da misc', 'quella b').request?.part.file,
+        'misc/spool-holder-b.stl',
+      );
+      assert.equal(print(store, 'stampa gancio da misc', 'il cable clip').request?.part.file, 'misc/cable-clip.stl');
+      for (const n of [1, 2]) writeFileSync(join(home, 'prints', 'misc', `hook ${n} in pla for shelf.stl`), cubeStl());
+      const hook = print(store, 'stampa hook da misc', 'la 2');
+      assert.equal(hook.request?.part.file, 'misc/hook 2 in pla for shelf.stl', hook.reply);
+    });
+  });
+
+  it('an answer that names no file asks again', () => {
+    withMisc([PLA], (store, _home, calls) => {
+      for (const answer of ['spool holder', 'yes', 'the green one'])
+        assert.equal(print(store, 'print spool holder from misc', answer).needsAnswer, true, answer);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  it('which material: alone, with a colour, in place of one that has no profile, or a whole profile name', () => {
+    withMisc([PLA, TPU], (store) => {
+      for (const answer of ['PLA', 'in pla', 'PLA verde', 'green PLA', 'Test PLA 0.4'])
+        assert.equal(print(store, 'print cable clip from misc', answer).request?.profileName, 'Test PLA 0.4', answer);
+      assert.equal(print(store, 'stampa cable clip da misc in PETG', 'TPU').request?.profileName, 'Test TPU 0.4');
+      const two = print(store, 'print cable clip from misc', 'PLA, 2 copies');
+      assert.equal(two.request?.copies, 2);
+    });
+    withMisc([PLA, PLA_MATTE], (store) => {
+      assert.equal(print(store, 'print cable clip from misc in PLA').needsAnswer, true);
+      const reply = print(store, 'print cable clip from misc in PLA', 'the matte one');
+      assert.equal(reply.request?.profileName, 'Test PLA Matte', reply.reply);
+    });
+  });
+
+  it('one after the other: every answer so far together, or the request the second question gives', () => {
+    withMisc([PLA, TPU], (store) => {
+      const asked = print(store, 'print spool holder from misc', 'spool-holder-a');
+      assert.equal(asked.needsAnswer, true);
+      assert.match(asked.reply, /^misc\/spool-holder-a\.stl: Which material\?/);
+      const said = /Say "(.+) <material>"/.exec(asked.reply)![1]!;
+      for (const reply of [
+        print(store, 'print spool holder from misc', 'spool-holder-a, PLA'),
+        print(store, `${said} PLA`),
+      ]) {
+        assert.equal(reply.request?.part.file, 'misc/spool-holder-a.stl', reply.reply);
+        assert.equal(reply.request?.profileName, 'Test PLA 0.4');
+      }
+    });
+  });
+});
+
+describe('F-121-T10: a misc file is checked before it is sliced', () => {
+  it('one that would come loose is not sliced', () => {
+    withMisc([PLA], (store, home, calls) => {
+      const speck = asciiStl('speck', boxTriangles([0, 0, 0], [2, 2, 2]));
+      writeFileSync(join(home, 'prints', 'misc', 'speck.stl'), speck);
+      const reply = print(store, 'print speck from misc');
+      assert.equal(reply.sliced, false);
+      assert.match(reply.reply, /Not sliced: .*comes loose/);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  it('one that stands better another way up is turned, and the reply says so', () => {
+    withMisc([PLA], (store, home, calls) => {
+      const table = asciiStl('table', [
+        ...boxTriangles([25, 5, 0], [35, 15, 20]),
+        ...boxTriangles([0, 0, 20], [60, 20, 24]),
+      ]);
+      writeFileSync(join(home, 'prints', 'misc', 'table.stl'), table);
+      const reply = print(store, 'print table from misc');
+      assert.deepEqual(reply.request?.orientation, { rotateX: 180 });
+      assert.match(reply.reply, /Printing it upside down/);
+      assert.ok(calls[0]!.includes('--rotate-x'));
     });
   });
 });

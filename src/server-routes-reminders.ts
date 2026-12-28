@@ -103,7 +103,8 @@ export async function handleReminderRoutes(c: RouteContext): Promise<boolean> {
     reply(read ? 200 : 404, read ? { ok: true } : { error: 'Not found.' });
   } else if (req.method === 'POST' && /^\/api\/inbox\/[A-Za-z0-9_-]{1,64}\/answer$/.test(path)) {
     // F-004-T11: the owner's answer to an inbox question, checked against its input surface and stored as data;
-    // it runs nothing (an action it leads to goes through the approval cards). The first answer is kept.
+    // an action it leads to goes through the approval cards. F-193-T06: one about a plan also resumes or stops that plan.
+    // The first answer is kept.
     const b = await body(req);
     if (Object.keys(b).some((k) => k !== 'answer') || !('answer' in b)) throw new Error('answer is required.');
     const result = store.inboxAnswer

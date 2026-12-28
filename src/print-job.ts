@@ -15,9 +15,9 @@ import {
 import { join } from 'node:path';
 import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fleet.ts';
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
+import type { DroppedModel, KeptSettings } from './model-view.ts';
 import { parseMiscPhrase, prepareLoosePrint } from './print-misc.ts';
 import {
-  duration,
   readSlicerProfiles,
   resolveAllowedSlicerProfile,
   sliceModelWithProfile,
@@ -34,7 +34,8 @@ import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability, type Orientation } from './printability.ts';
 import { fileHash } from './printer-start-args.ts';
-import { approvalCard, slicedLine } from './print-reply-text.ts';
+import { filamentType, mappingText, spoolArg, withSpool, type Spool, type SpoolsNow } from './printer-spools.ts';
+import { approvalCard, droppedLine, duration, plural, profileSlug, seconds, slicedLine } from './print-reply-text.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -74,6 +75,8 @@ export interface PartSliceRequest {
   copies?: number;
   /** F-121-T06: further parts on the same plate, each with its copies; the slicer orients and arranges them all. */
   others?: PlatePart[];
+  /** F-121-T12: the settings kept from a dropped file; an older slicing base uses none. */
+  settings?: KeptSettings;
 }
 
 /** F-121-T06: one more part on a plate. */
@@ -123,6 +126,8 @@ export interface PrintPartReply {
   lanPrint?: {
     gcode3mfPath: string;
     material: string;
+    /** F-087-T21: the spool it prints from; without it, the external one. */
+    spool?: string;
     colour?: string;
     parts?: string;
     drone?: string;
@@ -374,12 +379,6 @@ export function readLibraryPart(home: string, file: string): LibraryRead {
   }
 }
 
-const profileSlug = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'profile';
-
 /**
  * The slicing base's side: check the content against the request hash and this base's own profile allowlist,
  * keep the content in its cache under the hash (never the sender's path), and slice the cached copy.
@@ -419,6 +418,7 @@ function stageLibraryPart(
     profileName: string;
     rotation?: SliceRotation;
     plate?: string[];
+    settings?: KeptSettings;
     slicerBin?: string;
   };
 } {
@@ -435,7 +435,6 @@ function stageLibraryPart(
   const cache = join(home, 'prints-cache');
   const out = join(home, 'prints-out');
   mkdirSync(cache, { recursive: true, mode: 0o700 });
-  mkdirSync(out, { recursive: true, mode: 0o700 });
   const inputs = parts.map(({ part, content: bytes }) => {
     const file = validatePrintPath(part.file);
     const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
@@ -470,6 +469,7 @@ function stageLibraryPart(
       profileName: profile.name,
       ...(request.orientation && !plate ? { rotation: request.orientation } : {}),
       ...(plate ? { plate } : {}),
+      ...(request.settings ? { settings: request.settings } : {}),
       ...(slicerBin ? { slicerBin } : {}),
     },
   };
@@ -477,16 +477,6 @@ function stageLibraryPart(
 
 const cachedHash = (path: string) =>
   existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : undefined;
-
-/** "1h 24m 10s" → seconds; undefined when the slicer's time text has another shape. */
-function seconds(text: string): number | undefined {
-  const parts = [...text.matchAll(/(\d+)\s*([dhms])/gi)];
-  if (!parts.length || text.replace(/(\d+)\s*([dhms])/gi, '').trim()) return undefined;
-  const unit: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 };
-  return parts.reduce((sum, [, value, u]) => sum + Number(value) * unit[u!.toLowerCase()]!, 0);
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * B-497-T08: one part of a sliced plate as NERV resolved it: a list, because a name can hold a comma ("O4 antennas,
@@ -510,6 +500,9 @@ export interface PreparedPrint {
   /** The drone's colour as Blueprints' owner wrote it: free text, so a card shows only `knownColour` of it. */
   colour?: string;
   externalSpool: boolean;
+  /** F-087-T21: what the owner said of the spool, and the one the printer's report gave (`withSpool`). */
+  want?: SpoolsNow['want'];
+  spool?: Spool;
   /** F-087-T05: what the printability check found, in the owner's language. */
   check?: string;
   /** B-497-T01: the parts on the plate ("AOS 5 foot (left) x1 and …") and the drone, as printer.start names them. */
@@ -518,6 +511,8 @@ export interface PreparedPrint {
   named?: Pick<NamedPart, 'name' | 'said'>[];
   /** F-121-T06: the reply when they do not fit on one plate, a question that offers one plate per part. */
   perPart?: string;
+  /** F-121-T12: what NERV read in the file when it was dropped. */
+  dropped?: DroppedModel;
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -529,6 +524,7 @@ export interface SlicedPlate {
   plate?: SlicePlate;
   /** B-613-T02: comes with `plate`, from the same version on. */
   warnings?: SliceWarning[];
+  settings?: KeptSettings;
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
   /** B-497-T04: the SHA-256 of the .gcode.3mf it wrote; printer.start refuses another file. An older base sends none. */
@@ -540,7 +536,12 @@ export const slicedHere = (result: SliceResult, lanPrinter: boolean): SlicedPlat
   outputPath: result.outputPath,
   profileName: result.profile.name,
   estimate: result.estimate,
-  ...{ plate: result.plate, warnings: result.warnings, ...fileHash(result.outputPath) },
+  ...{
+    plate: result.plate,
+    warnings: result.warnings,
+    ...(result.settings && { settings: result.settings }),
+    ...fileHash(result.outputPath),
+  },
   ...(lanPrinter ? { lanPrinter: true as const } : {}),
 });
 
@@ -628,16 +629,6 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   };
 }
 
-/** B-497-T05: the filament types a LAN print may name, as Bambu Studio writes them in the sliced file (ASA Aero: ASA-AERO). */
-const FILAMENTS = new Set(['TPU', 'PLA', 'ASA-AERO', 'ASA', 'ABS', 'PETG']);
-const filamentType = (material: string): string | undefined => {
-  const type = material
-    .trim()
-    .toUpperCase()
-    .replace(/^ASA AERO$/, 'ASA-AERO');
-  return FILAMENTS.has(type) ? type : undefined;
-};
-
 /** The reply for a prepared print once its slicer answered (`slicedOn`: the base that sliced, when not this one). */
 export function finishPrintPart(
   prepared: PreparedPrint,
@@ -694,19 +685,20 @@ export function finishPrintPart(
     profileName: outcome.profileName,
     printTimeText: estimate.printTimeText,
     ...(estimate.filamentGrams !== undefined ? { filamentGrams: estimate.filamentGrams } : {}),
-    amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${filament})`,
+    amsMapping: mappingText(prepared, filament),
     sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
     ...(plate ? { plateType: plate } : {}),
   };
-  // F-087-T08: the printer starts from the external spool only, one print per approval.
+  // F-087-T08: one print per approval; without a reading of the spools (F-087-T21), from the external spool only.
   const material = filamentType(prepared.material);
   const colour = colours ? knownColour(prepared.colour) : undefined;
   const lanPrint =
-    outcome.lanPrinter && prepared.externalSpool && material
+    outcome.lanPrinter && (prepared.spool || prepared.externalSpool) && material
       ? {
           gcode3mfPath: outcome.outputPath,
           material,
+          ...(prepared.spool ? { spool: spoolArg(prepared.spool) } : {}),
           ...(colour ? { colour } : {}),
           ...(labels && plate ? { plate } : {}),
           ...(labels && plate && warnings.length ? { warning: warnings.join(', ') } : {}),
@@ -741,9 +733,13 @@ export function finishPrintPart(
     ...(lanPrint ? { lanPrint } : {}),
     ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${warningLines(warnings, label?.parts, it ? 'it' : 'en')
+    reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${droppedLine(prepared, outcome.settings, slicedOn)}${warningLines(
+      warnings,
+      label?.parts,
+      it ? 'it' : 'en',
+    )
       .map((line) => ` ${line}`)
-      .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament)}`,
+      .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament, prepared.spool)}`,
   };
 }
 
@@ -755,16 +751,19 @@ export function printPartByChat(
   slice: PartSlicer,
   /** F-087-T08: this base starts prints on its LAN printer. */
   lanPrinter = false,
+  spools: SpoolsNow = {},
 ): PrintPartReply {
-  const ready = preparePrintPart(fleet, home, phrase);
-  if ('reply' in ready) return ready.reply;
+  const found = preparePrintPart(fleet, home, phrase);
+  if ('reply' in found) return found.reply;
+  const chosen = withSpool({ ...found.prepared, want: spools.want }, spools.reading);
+  if ('reply' in chosen) return chosen.reply;
   let result: SliceResult;
   try {
-    result = slice(ready.prepared.request, ready.content);
+    result = slice(chosen.prepared.request, found.content);
   } catch (error) {
-    return finishPrintPart(ready.prepared, error as Error);
+    return finishPrintPart(chosen.prepared, error as Error);
   }
-  return finishPrintPart(ready.prepared, slicedHere(result, lanPrinter));
+  return finishPrintPart(chosen.prepared, slicedHere(result, lanPrinter));
 }
 
 /**
@@ -776,6 +775,7 @@ export function preparePrintPartFor(
   home: string | undefined,
   phrase: string,
   base: string,
+  want?: SpoolsNow['want'],
 ): PrintPartReply {
   const ready = preparePrintPart(fleet, home, phrase);
   if ('reply' in ready) return ready.reply;
@@ -783,7 +783,7 @@ export function preparePrintPartFor(
     handled: true,
     sliced: false,
     request: ready.prepared.request,
-    remote: { base, prepared: ready.prepared },
+    remote: { base, prepared: { ...ready.prepared, ...(want ? { want } : {}) } },
     reply: `${ready.prepared.plan}.${ready.prepared.check ? ` ${ready.prepared.check}` : ''} Sending it to ${base} to slice.`,
   };
 }

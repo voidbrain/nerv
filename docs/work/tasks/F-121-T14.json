@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-121-T14",
+  "parent": "F-121",
+  "title": "A 3MF in the misc folder prints in its own material when none is named",
+  "goal": "A 3MF in the misc folder prints in its own material when none is named",
+  "status": "planned",
+  "acceptance": [
+    "'print <name> from misc' with a 3MF and no material named takes the filament type its project settings give, when it is one word of the known types and one profile matches; the reply says that it is the file's own. Several filaments, an unknown word or no profile: NERV asks, as now. A material the owner names always wins. The file is outside data: the same limits as a dropped file (F-121-T12), and nothing else of it is used. Tests in Italian and English, failing first. Left out of F-121-T10, whose acceptance named it."
+  ],
+  "dependsOn": [
+    "F-121-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

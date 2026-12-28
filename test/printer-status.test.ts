@@ -78,6 +78,7 @@ describe('F-087-T11: the printer reading', () => {
         nozzle: 220,
         bed: 60,
         faults: [],
+        spools: [{ slot: 'external', material: 'TPU' }],
       });
       assert.deepEqual(printer.ports, [8883], 'the file service is never opened');
       assert.equal(printer.starts.length, 0);

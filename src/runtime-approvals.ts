@@ -35,7 +35,9 @@ import {
   type PendingRemotePrint,
   type PrintPartReply,
 } from './print-job.ts';
+import { withSpool } from './printer-spools.ts';
 import { preparePending } from './blueprint-print.ts';
+import { readBasePrinter } from './printer-lan.ts';
 import { randomBytes } from 'node:crypto';
 import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
@@ -138,6 +140,8 @@ export class RuntimeApprovals {
   private nextPoll?: Promise<string[]>;
   private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
 
+  /** F-087-T21: this base's own printer; a test puts a stand-in here. */
+  private basePrinter = (home: string): Promise<PrinterReading> => readBasePrinter(home);
   private remotePrinter?: (base: string) => Promise<PrinterReading>;
   private remotePause?: (base: string, words: string, id: string) => Promise<PrinterControl>;
 
@@ -307,15 +311,23 @@ export class RuntimeApprovals {
         return this.host.toolsProcess();
       });
       if ('reply' in ready) return ready.reply;
+      const wanted = { ...ready.prepared, ...(pending.blueprint.want ? { want: pending.blueprint.want } : {}) };
       if (home && pending.blueprint.base === readConfig(home).base.id) {
-        return sliceLibraryPartAsync(home, ready.prepared.request, ready.content).then(
-          (sliced) => finishPrintPart(ready.prepared, slicedHere(sliced, Boolean(readConfig(home).prints?.printer))),
-          (e: unknown) => finishPrintPart(ready.prepared, e instanceof Error ? e : new Error('the slicer failed')),
+        const chosen = withSpool(wanted, await this.basePrinter(home));
+        if ('reply' in chosen) return chosen.reply;
+        const { prepared } = chosen;
+        return sliceLibraryPartAsync(home, prepared.request, ready.content).then(
+          (sliced) => finishPrintPart(prepared, slicedHere(sliced, Boolean(readConfig(home).prints?.printer))),
+          (e: unknown) => finishPrintPart(prepared, e instanceof Error ? e : new Error('the slicer failed')),
         );
       }
-      remote = { base: pending.blueprint.base, prepared: ready.prepared };
+      remote = { base: pending.blueprint.base, prepared: wanted };
       content = ready.content;
     } else remote = pending.remote;
+    // F-087-T21: the spools of the printer on that base, before the part is sent there.
+    const chosen = withSpool(remote.prepared, await this.remotePrinter?.(remote.base));
+    if ('reply' in chosen) return chosen.reply;
+    remote = { ...remote, prepared: chosen.prepared };
     return (
       this.remotePrint
         ? this.remotePrint(remote, content)
