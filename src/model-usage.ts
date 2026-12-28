@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RouteName } from './model.ts';
+import { parseRouteDecision, type RouteDecision } from './route-decision.ts';
 /** Null means unavailable, including after timeout. `estimated: true` marks a sent cloud call whose usage was not reported. */
 export interface UsageObservation {
   route: RouteName;
@@ -137,6 +138,8 @@ export interface UsageRecord {
   state: 'unknown' | 'not-called' | 'finished';
   observation: UsageObservation | null;
   cost: { status: 'estimated'; amount: number; price: Price } | { status: 'unavailable' };
+  /** F-158-T01: the path this call took and why, decided when the route was chosen. */
+  decision?: RouteDecision;
 }
 export const USAGE_SCHEMA = `CREATE TABLE IF NOT EXISTS model_usage(id TEXT PRIMARY KEY, operation TEXT NOT NULL, started TEXT NOT NULL, record TEXT NOT NULL);`;
 export function tokenCount(value: unknown): number | null {
@@ -236,10 +239,13 @@ export class UsageStore {
     this.db.prepare('INSERT INTO model_usage VALUES(?,?,?,?)').run(id, operation, r.started, JSON.stringify(r));
     return id;
   }
-  finish(id: string, observation: UsageObservation | null, prices: readonly Price[] = []): void {
+  finish(id: string, observation: UsageObservation | null, prices: readonly Price[] = [], decision?: unknown): void {
     const row = this.db.prepare('SELECT record FROM model_usage WHERE id=?').get(id) as { record: string } | undefined;
     if (!row) throw new Error('Unknown model call.');
     const r = JSON.parse(row.record) as UsageRecord;
+    // F-158-T01: the router's decision as it was made; one that is not a valid decision is dropped.
+    const decided = parseRouteDecision(decision);
+    if (decided) r.decision = decided;
     r.state = observation ? 'finished' : 'not-called';
     r.observation = observation;
     r.cost = usageCost(observation, prices);

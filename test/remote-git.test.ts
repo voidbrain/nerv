@@ -149,6 +149,26 @@ describe('B-474-T01 shared remote git tree runner', () => {
   );
 
   it(
+    'B-436-T15 a stopped call stops its git and what git started, long before its time limit',
+    { skip: process.platform === 'win32', timeout: 15_000 },
+    async () => {
+      const hanging = hangingGit();
+      const stop = new AbortController();
+      const timer = setInterval(() => existsSync(hanging.started) && stop.abort(), 20);
+      try {
+        const res = await runRemoteGitAsync(['fetch', 'origin', 'main'], { timeoutMs: 60_000, signal: stop.signal });
+        assert.equal(res.timedOut, true);
+        assert.equal(existsSync(hanging.started), true);
+      } finally {
+        clearInterval(timer);
+        hanging.restore();
+      }
+      await sleep(2_400);
+      assert.equal(existsSync(hanging.marker), false, 'no remote-side process is left');
+    },
+  );
+
+  it(
     'stops the whole process tree on timeout in sync and async modes',
     { skip: process.platform === 'win32', timeout: 15_000 },
     async () => {

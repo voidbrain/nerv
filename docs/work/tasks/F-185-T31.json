@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queues added with + Queue, the rest: Misato proposes one in chat, a limit says what it means, one Save for all that used up their jobs",
   "goal": "The owner adds and changes queues in chat with his own card, and sees before a Save when a queue will stop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-185-T24 (queue R1, 2026-12-15): F-185-T24 built the queue column's ⋯ menu (change the model, pause, resume, stop); the rest of its acceptance is here",
     "Misato in chat proposes a new queue that starts now, or another agent, model or limit (jobs, a time, none) of one that is on (tool queue.change, src/queue-ask.ts, through the same src/queue-runs.ts functions as the menu); what is missing is asked, and a model the runner does not offer is refused with the list, both before any card",
@@ -12,7 +12,8 @@
     "Asked by the coordinator session for the owner, 2026-12-27: beside Save, a number of jobs says what it means and what is left (\"1 job, then it stops. Left now: 0.\"), in the + Queue form and in Change length…; the River's Save lines say what it means",
     "Asked by the coordinator session for the owner, 2026-12-27: the queues stopped because their jobs are used up share one line and one Save, with a Save for each beside it; the Save of the queues that wait for their first one never renews them",
     "Italian and English; axe; unit and browser tests committed failing first",
-    "2026-12-28: implemented on branch f-185-t31-queue-rest. Not checked: how well a model picks the tool from the owner's words (no model was run with the new text). Moved to F-185-T46: a start after a step, a length until a step, a later start, pause, resume and stop in chat, and the calendar lanes"
+    "2026-12-28: implemented on branch f-185-t31-queue-rest. Not checked: how well a model picks the tool from the owner's words (no model was run with the new text). Moved to F-185-T46: a start after a step, a length until a step, a later start, pause, resume and stop in chat, and the calendar lanes",
+    "2026-12-28, closed by a reader who did not build it (but who repaired the one line where it met F-257-T02), on main 55708379b (#2927, #2931; CI run 52219479099 on the same tree, green after browser-extended-4 was started again for a fault of a test helper). test/queue-ask.test.ts, test/queue-save-line.test.ts and test/approval-refusals.test.ts pass (28), and test/queue-needs-save, queue-save-press and workshop-river-queue-menu in the browser. Tests fail with each of these taken out: who may approve the card, the look at whether the queue changed since the card, the refusal when a new queue would push out one set for later. Two limits: queue.change had not been used on the live service by then (0 actions), and how well a model picks it from the owner's words is not tested. The rest is F-185-T46"
   ],
   "dependsOn": [
     "F-185-T24"
@@ -58,10 +59,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -72,6 +73,10 @@
     {
       "pr": 2927,
       "note": "joined"
+    },
+    {
+      "pr": 2938,
+      "note": "joined in the fifteenth group"
     }
   ],
   "areas": [

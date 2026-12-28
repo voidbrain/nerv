@@ -1118,7 +1118,15 @@ describe(
         const bin = join(dirname(h.dbPath), 'other-pr-bin');
         mkdirSync(bin);
         const other = [
-          { number: 645, title: 'F-001-T01: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+          {
+            number: 645,
+            url: 'https://github.com/voidbrain/alpha/pull/645',
+            title: 'F-001-T01: done',
+            state: 'OPEN',
+            headRefName: 'x',
+            files: [],
+            mergeCommit: null,
+          },
         ];
         writeFileSync(
           join(bin, 'gh'),

@@ -217,6 +217,12 @@ test(
           records.some((r) => r.operation === operation && r.observation?.inputTokens === 100),
           operation,
         );
+      // F-158-T01: the decision made in the brain process arrives in the nervous process's record.
+      assert.equal(
+        records.find((r) => r.operation === 'casper.verdict')?.decision?.hops[0]?.reason,
+        'casper-always-local',
+      );
+      assert.equal(records.find((r) => r.operation === 'misato.step')?.decision?.role, 'misato');
       const ask = records.find((r) => r.operation === 'model.complete');
       assert.equal(ask?.observation?.inputTokens, 100);
       assert.equal(ask?.cost.status, 'estimated');

@@ -24,7 +24,8 @@ function world() {
   const now = new Date('2030-01-08T10:00:00Z');
   const landings: Landing[] = [];
   const started: { repo: string; steps: string[] }[] = [];
-  const supervisor = new QueueSupervisor({
+  const w = { landings, started, job: async (): Promise<void> => undefined };
+  const deps = {
     db,
     settings: () => ({ queues: 1 }),
     nodes: async () => [],
@@ -39,14 +40,16 @@ function world() {
     landings: () => landings,
     startVerify: async (job: { repo: string; steps: string[] }) => {
       started.push(job);
+      await w.job();
     },
     now: () => now,
-  } as ConstructorParameters<typeof QueueSupervisor>[0]);
+  } as ConstructorParameters<typeof QueueSupervisor>[0];
   q.freeze(1, [A, B, C], now);
   q.progress(1, A, { state: 'done', pr: 7 }, now);
   q.progress(1, B, { state: 'done', pr: 8 }, now);
   q.progress(1, C, { state: 'done', pr: 9 }, now);
-  return { supervisor, landings, started };
+  const again = () => new QueueSupervisor(deps);
+  return Object.assign(w, { supervisor: again(), again });
 }
 
 describe('F-240-T02 a landed train starts one verify job for its steps', () => {
@@ -68,5 +71,26 @@ describe('F-240-T02 a landed train starts one verify job for its steps', () => {
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'waiting' });
     await w.supervisor.tick();
     assert.deepEqual(w.started, []);
+  });
+
+  it('a job that waits for CI holds no pass, starts once, and is started again after a restart', async () => {
+    const w = world();
+    let end = () => {};
+    w.job = () => new Promise<void>((done) => (end = done));
+    w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' });
+    const held = Symbol('held');
+    const pass = (s: QueueSupervisor) =>
+      Promise.race([s.tick(), new Promise((r) => setTimeout(r, 1000, held).unref())]);
+    assert.notEqual(await pass(w.supervisor), held, 'the queues go on while the job waits');
+    assert.notEqual(await pass(w.supervisor), held);
+    assert.equal(w.started.length, 1, 'the next pass starts no second');
+    const restarted = w.again();
+    await pass(restarted);
+    assert.equal(w.started.length, 2, 'a job cut off by a restart is not taken for done');
+    end();
+    await new Promise((r) => setImmediate(r));
+    await pass(restarted);
+    await pass(w.again());
+    assert.equal(w.started.length, 2, 'a job that ended is not started again');
   });
 });

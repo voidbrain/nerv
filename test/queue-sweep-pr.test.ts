@@ -4,7 +4,7 @@
 // wires it over RPC, a bare origin, a stand-in gh and a fake PR opener. Invented steps and repositories; no GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -527,6 +527,58 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
       else assert.equal(g('rev-parse', 'refs/remotes/origin/main'), other, 'the other writer was there');
       const [branch] = w.branches();
       assert.deepEqual(w.changed(branch!), [file(A)], how);
+    }
+  });
+
+  it('B-436-T16 leaves a step whose task file is no plain file, and closes the others', async () => {
+    const w = world();
+    chmodSync(join(w.repo, file(A)), 0o755);
+    git(w.repo, 'commit', '-qam', 'mode');
+    git(w.repo, 'push', '-q', 'origin', 'main');
+    w.finish({ [A]: 7, [B]: 8 });
+    await w.pass();
+    assert.deepEqual(w.changed(w.branches()[0]!), [file(B)]);
+  });
+
+  it('B-436-T16 opens no PR while its check is not certain, and opens it at the next look', async () => {
+    const list = JSON.stringify({ copied: [file(A)] });
+    for (const n of [1, 2, 3, 4]) {
+      const w = world({ tasks: { [A]: task(A) } });
+      const g = (...a: string[]) => git(w.repo, ...a).trim();
+      writeFileSync(join(w.repo, '.harness.json'), n === 2 || n === 3 ? list : '{}');
+      if (n === 3) chmodSync(join(w.repo, '.harness.json'), 0o755);
+      g('add', '.');
+      g('commit', '-qm', 'list');
+      g('push', '-q', 'origin', 'main');
+      const base = g('rev-parse', 'main');
+      g('checkout', '-q', '-b', 'aside');
+      writeFileSync(join(w.repo, 'a.txt'), 'other\n');
+      writeFileSync(join(w.repo, file(A)), JSON.stringify(task(A, { title: 'Another title' }), null, 2) + '\n');
+      writeFileSync(join(w.repo, '.harness.json'), '{ }');
+      g('add', '.');
+      g('commit', '-qm', 'aside');
+      g('checkout', '-q', 'main');
+      const path = { 1: '^{tree}', 2: ':.harness.json', 3: '', 4: `:${file(A)}` }[n]!;
+      const at = (rev: string) => {
+        const id = g('rev-parse', `${rev}${path}`);
+        return join(w.repo, '.git/objects', id.slice(0, 2), id.slice(2));
+      };
+      const [mine, other] = [at(base), at('aside')];
+      const kept = readFileSync(mine);
+      const put = (content: Buffer) => {
+        rmSync(mine, { force: true });
+        writeFileSync(mine, content);
+      };
+      if (path) put(readFileSync(other));
+      w.finish({ [A]: 7 });
+      await w.pass();
+      await assert.rejects(w.store.openSweepPr('alpha', new Date('2030-01-08T10:00:00Z')), /not certain/, `case ${n}`);
+      assert.deepEqual([w.opened.length, w.branches()], [0, []], `case ${n}`);
+      if (n !== 1 && n !== 4) continue;
+      put(kept);
+      const next = await w.store.openSweepPr('alpha', new Date('2030-01-08T11:00:00Z'));
+      assert.equal(next.state, 'opened', `case ${n}, the next look`);
+      assert.deepEqual(w.changed(w.branches()[0]!), [file(A)]);
     }
   });
 

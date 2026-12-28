@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-436-T16",
+  "parent": "B-436",
+  "title": "Failing test, then fix: the closing sweep opens its PR only when its check is certain",
+  "goal": "The closing sweep's own PR is made from, and checked against, a main that was read for certain",
+  "status": "implemented",
+  "acceptance": [
+    "Found while building B-436-T15 (2026-12-28), older than that step: the check of the closing sweep's own PR took some answers of git for certain that are not",
+    "Failing test first (test/queue-sweep-pr.test.ts): while a read is not certain no PR opens, the log says so in fixed words, and its steps wait for the next look, which opens it",
+    "The sweep reads main through src/verified-git.ts, as the check of a covered push does"
+  ],
+  "dependsOn": [
+    "B-436-T15"
+  ],
+  "resources": [
+    "src/sweep-pr.ts",
+    "src/verified-git.ts",
+    "test/queue-sweep-pr.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 2938,
+      "note": "built in the fifteenth group"
+    }
+  ]
+}
