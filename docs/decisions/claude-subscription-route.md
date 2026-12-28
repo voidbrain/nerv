@@ -1,0 +1,61 @@
+# Misato answers through the owner's Claude subscription (F-154-T08)
+
+Status: **agreed** by the owner (chat, 2026-12-28), built off by default. Local stays the default; the Claude API route
+stays as it is.
+
+## What was asked
+
+A third way for Misato to answer: the subscription the owner already pays, with no API credit. "cant keep it living?": the
+program stays running between questions, so a question does not wait for its start.
+
+## What NERV does
+
+- It runs the **unmodified `claude` program** of this computer, which the owner signed in to. NERV never reads, stores or
+  passes the sign-in, and never calls the Messages API with it.
+- Its environment is an **allow-list** (`PATH`, `HOME`, `USER`, language, temporary folder), so no `ANTHROPIC_API_KEY`, no token
+  and no other provider's setting reaches it. Its settings files are not loaded, so no key helper runs.
+- It only writes the plan that Misato's model step writes today. NERV's tools, gate, approvals and ledger are unchanged.
+- **None of Claude Code's own tools:** no built-in tool, MCP server, hook, skill or project file; the working folder is an empty
+  one of NERV's.
+- **Checked, not assumed.** Before a word of the owner is sent, NERV sends `/clear`, which asks no model. The program answers with
+  what it has: its tools, MCP servers and where its key comes from. If there is a tool, a server, a hook or an API key, it is
+  stopped and the question is refused.
+
+## One process, no memory of its own
+
+Each planning step of Misato is complete in itself: NERV's rules, the tools on offer, what of the conversation and memory
+may be sent, and the request. So the program needs no memory, and `/clear` empties its conversation after every step. The
+process stays, the text does not: nothing leaks from one conversation to another, and the context cannot grow. If the
+clearing is not confirmed the process is ended, and the next question starts a new one.
+
+There is one process at most. It ends after 15 minutes without a question, when a setting changes and with NERV's service.
+After a crash it is started once more for the same question; then the owner reads a plain message.
+
+## Limits
+
+- The same rule as the queues: while the subscription's window is held (90%, `src/window-hold.ts`) the question is refused.
+  At the provider's own limit too. The answer says so and when it renews; **no other route answers instead.**
+- The categories of the cloud route (F-156) count here too: it is Anthropic's cloud either way. The euro limit does not: no
+  euro is spent. The calls are stored under their own route name.
+- Paid extra use ("usage credits") of the subscription is not wanted: when the program says that a question used it, the
+  route stops until the window renews.
+- It is for the owner of this base only, never for another person or base.
+
+## Terms
+
+[Claude Code's legal page](https://code.claude.com/docs/en/legal-and-compliance), read 2026-12-28: a person may sign in to the
+unmodified program with their own subscription; products must not offer that sign-in or send other people's requests through
+it, and developers who build products "should use API key authentication". The advertised limits assume "ordinary, individual
+usage". So this route is for the owner's own questions on their own computer, off for everybody who installs NERV, and it is
+not to be offered as a feature for others. Whether it fits the terms is the owner's to decide; if they change, the switch goes.
+
+## Not chosen
+
+- **Starting the program for each question:** it adds the start to every step.
+- **One growing session per conversation:** each step repeats NERV's rules and what came before, so the text would be there
+  several times, and a category that the owner denies later would still be in it.
+- **`--bare`:** it never uses the subscription's sign-in.
+
+## Reconsider when
+
+The terms or the program's options change, or the trial's numbers below no longer hold.

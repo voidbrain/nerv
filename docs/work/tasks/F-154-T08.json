@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-154-T08",
+  "parent": "F-154",
+  "title": "Misato answers through the owner's own Claude subscription",
+  "goal": "The owner can choose their Claude subscription for Misato, beside the local model and the Claude API, with no API credit used",
+  "status": "planned",
+  "acceptance": [
+    "Off until the owner turns it on; local stays the default. The owner can choose it for one question (the panel's list) or as Misato's own route (Models page, nerv models)",
+    "NERV runs the unmodified claude program that is signed in on this computer, and never reads, stores or passes the sign-in. Its environment is an allow-list, so no API key reaches it",
+    "One process at most, kept alive between questions: it ends after 15 idle minutes, with NERV's service and when a setting changes; after a crash it is started once more, then the owner reads a plain message",
+    "Before any word of the owner is sent the program must report no tool, no MCP server, no hook and no API key as its source; else it is stopped and the question is refused",
+    "The conversation is emptied after every step, so nothing goes from one question to the next except what Misato's own prompt carries",
+    "The data categories of the cloud route count here too, and the fleet chat and print steps stay local",
+    "Refused in plain Italian or English while the subscription's window holds the queues, at the provider's own limit, signed out or not installed; never answered by another route instead",
+    "Its calls are stored with their own route name and never count as euros",
+    "Tests use a stand-in program; one trial with the real one is recorded in the decision"
+  ],
+  "dependsOn": [
+    "F-011-T20",
+    "F-156-T02"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/decisions/claude-subscription-route.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "The runner, the route, the setting and the page",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "models-and-pilots"
+  ],
+  "prs": []
+}
