@@ -140,7 +140,8 @@ test(
         // Grover off: config keeps the grants, Misato is offered no Grover tool, the hub is not asked.
         await evaluate(flip('grover'));
         await until(`${checked('grover')} === false`, 10000);
-        assert.equal(await evaluate(row('grover')), 'Grover Off Not asked while off Tools: 1');
+        // The switch flips at once; its line follows when the service has answered.
+        await until(`${row('grover')} === 'Grover Off Not asked while off Tools: 1'`, 10000);
         const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
         assert.equal(config.tools.mcp.find((s) => s.id === 'grover').off, true);
         assert.deepEqual(config.tools.grants, JSON.parse(granted).tools.grants, 'grants kept');
