@@ -92,9 +92,20 @@ export interface PartTransfer {
 /** Sends one part message to a base; resolves with its signed answer or rejects with code EREFUSED or EUNREACHABLE. */
 export type PartTransferSend = (base: string, message: PartTransfer) => Promise<unknown>;
 
+/** B-497-T04: the slicing base's answer also carries the SHA-256 of the .gcode.3mf it wrote; an older base sends none. */
+type HashedPlate = SlicedPlate & { fileSha256?: string };
+
 export interface PartTransferAnswer {
   status: number;
-  value: { need: 'content' } | { sliced: SlicedPlate } | { error: string };
+  value: { need: 'content' } | { sliced: HashedPlate } | { error: string };
+}
+
+function fileHash(path: string): { fileSha256?: string } {
+  try {
+    return { fileSha256: sha256(readFileSync(path)) };
+  } catch {
+    return {};
+  }
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -291,6 +302,7 @@ export async function receivePartTransfer(
             plate: result.plate,
             ...(result.warnings.length ? { warnings: result.warnings } : {}),
             ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
+            ...fileHash(result.outputPath),
           },
         },
       };
@@ -343,7 +355,7 @@ function parseEstimate(value: unknown): SliceEstimate | undefined {
 }
 
 /** The slicing base's answer, checked: the sliced file is only ever named back to that base, in the hand-off. */
-function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlate } | undefined {
+function parseAnswer(value: unknown): { need: 'content' } | { sliced: HashedPlate } | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const v = value as Record<string, unknown>;
   if (v.need === 'content') return { need: 'content' };
@@ -370,6 +382,7 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
       ...(plate ? { plate } : {}),
       ...(warnings.length ? { warnings } : {}),
       ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
+      ...(typeof s.fileSha256 === 'string' && SHA256.test(s.fileSha256) ? { fileSha256: s.fileSha256 } : {}),
     },
   };
 }
@@ -429,7 +442,11 @@ export async function completeRemotePrint(
       );
     }
     if (!answer || !('sliced' in answer)) return notSliced(pending, `${base} gave an answer NERV does not understand.`);
-    return finishPrintPart(prepared, answer.sliced, base, labels, colours);
+    const reply = finishPrintPart(prepared, answer.sliced, base, labels, colours);
+    const { fileSha256 } = answer.sliced;
+    // The slicing base that sent it has a printer.start that takes the hash, as it takes the labels.
+    if (labels && fileSha256 && reply.lanPrint) Object.assign(reply.lanPrint, { fileSha256 });
+    return reply;
   } catch (error) {
     const e = error as { code?: string; message?: string };
     if (e.code === 'EREFUSED') return notSliced(pending, `${base} refused the part: ${e.message ?? 'refused'}`);

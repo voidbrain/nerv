@@ -35,6 +35,7 @@ import {
   tlsPrinterConnect,
   type PrinterConnect,
 } from './printer-lan.ts';
+import { PRINTER_START_ARGS, printerStartHash } from './printer-start-args.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -2099,10 +2100,8 @@ function executeRaw(
     }
     case 'printer.start': {
       // B-497-T01: colour, plate, warning, estimate, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
-      only(args, ['gcode3mfPath', 'material', 'colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256']);
-      for (const key of ['colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256'])
-        if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
-          throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
+      only(args, PRINTER_START_ARGS);
+      const sliced = printerStartHash(args);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)
@@ -2110,7 +2109,7 @@ function executeRaw(
       const accessCode = readPrinterAccessCode(home);
       if (!accessCode) throw new Error("The printer's LAN access code is not set: run nerv printer code on this base.");
       return startLanPrint(
-        { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
+        { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material'), ...sliced },
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
     }

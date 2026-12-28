@@ -843,7 +843,7 @@ test('B-497-T01: the printer.start labels go only to a slicing base that says pr
       assert.deepEqual(
         Object.keys(reply.lanPrint!).sort(),
         peerLabels
-          ? ['drone', 'estimate', 'gcode3mfPath', 'material', 'parts', 'plate', 'sha256']
+          ? ['drone', 'estimate', 'fileSha256', 'gcode3mfPath', 'material', 'parts', 'plate', 'sha256']
           : ['gcode3mfPath', 'material'],
       );
     } finally {
