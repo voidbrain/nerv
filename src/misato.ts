@@ -1,4 +1,6 @@
 import { cutText } from './chat-secrets.ts';
+import { earlierItem, MEMORY_CHARS, type EarlierSummary, type Turn } from './chat-summary.ts';
+export type { Turn } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
@@ -47,14 +49,6 @@ export type Plan =
   | { reply: string }
   | { ask: string }
   | { newRequest: true };
-/** An earlier exchange in the same conversation (Telegram chat, CLI…), so a short follow-up like "yes" has its question. */
-export interface Turn {
-  request: string;
-  reply?: string;
-  actions?: string[];
-  source?: string;
-  tainted?: boolean;
-}
 /** A fact from Lilith offered to Misato (LCL): the owner confirmed it; `tainted` keeps its Ireul mark. */
 export interface Recalled {
   id: string;
@@ -94,6 +88,8 @@ export interface StepInput {
   skill?: AppliedSkill;
   /** F-156-T02: the owner allows memory summaries on the cloud route. */
   cloudSummaries?: boolean;
+  historyChars?: number; // F-250-T02: room the window has for earlier exchanges; unset keeps the last 3
+  summary?: EarlierSummary; // F-250-T02: a local summary of the exchanges older than `context`
 }
 /** B-021: the first turn after Misato asked something decides, before anything else, whether the message answers her
     question or starts something new. Recorded real-model evidence (2026-11-08) showed a local model answering a new
@@ -467,6 +463,7 @@ export function fillLcl(
   route: RouteName,
   budget = LCL_CHARS[route],
   cloudSummaries = false,
+  memoryBudget = budget * 0.4,
 ): { memory: MemoryItem[]; earlier: EarlierItem[] } {
   const size = (v: unknown) => JSON.stringify(v).length + 1;
   const offered = memory.filter((m) => route === 'local' || (m.shareable && (m.kind !== 'summary' || cloudSummaries)));
@@ -480,19 +477,13 @@ export function fillLcl(
         : { id: m.id, text: m.text, ...(m.tainted ? { tainted: true as const } : {}) };
     if (m.tainted) item.tainted = true;
     if (m.source) item.source = m.source;
-    if (used + size(item) > budget * 0.4) continue;
+    if (used + size(item) > memoryBudget) continue;
     outMemory.push(item);
     used += size(item);
   }
   const outEarlier: EarlierItem[] = [];
   for (const t of [...context].reverse()) {
-    const item: EarlierItem = {
-      ...(t.source ? { source: t.source } : {}),
-      ...(t.tainted ? { tainted: true } : {}),
-      request: t.request.slice(0, 1000),
-      ...(t.reply ? { reply: t.reply.slice(0, 1000) } : {}),
-      ...(t.actions?.length ? { actions: t.actions.slice(0, 10) } : {}),
-    };
+    const item = earlierItem(t);
     if (used + size(item) > budget) break;
     outEarlier.unshift(item);
     used += size(item);
@@ -675,10 +666,11 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
   // The LCL: memory and earlier exchanges within the route's budget; local-only items never leave the machine.
   const { memory, earlier } = fillLcl(
     input.memory ?? [],
-    (input.context ?? []).slice(-3),
+    input.historyChars ? (input.context ?? []) : (input.context ?? []).slice(-3),
     route,
-    LCL_CHARS[route] - named,
+    (input.historyChars ? input.historyChars + MEMORY_CHARS : LCL_CHARS[route]) - named,
     input.cloudSummaries,
+    input.historyChars ? MEMORY_CHARS : undefined,
   );
   // A consultant's advice is local: it never goes to the cloud route with the request it was written for.
   const advice = input.advice && route === 'local' ? input.advice.slice(0, 600) : undefined;
@@ -688,6 +680,7 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
   const prompt = JSON.stringify({
     ...(memory.length ? { memory } : {}),
     ...(reminders?.length ? { reminders } : {}),
+    ...(input.summary ? { earlierSummary: input.summary } : {}),
     ...(earlier.length ? { earlier } : {}),
     ...(input.bases?.length ? { bases: input.bases.slice(0, 20) } : {}),
     ...(advice ? { advice } : {}),
