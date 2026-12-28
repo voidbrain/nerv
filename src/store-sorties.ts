@@ -2,6 +2,8 @@ import { printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
+import { parseSpool } from './printer-spools.ts';
+import { PRINTER_START_ARGS } from './printer-start-args.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import {
@@ -745,23 +747,16 @@ export class StoreSorties {
     if (slice) return { ...proposal, args: slice.args, votesOnly: true };
     const remote = tool !== 'printer.start';
     const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
-    const { gcode3mfPath: path, material, ...labels } = given ?? {};
-    const {
-      colour: _colour,
-      plate: _plate,
-      warning: _warning,
-      estimate: _estimate,
-      parts: _parts,
-      drone: _drone,
-      sha256: _sha256,
-      fileSha256: _fileSha256,
-      ...unknown
-    } = labels;
-    const shown = Object.keys(fromPeer ? unknown : labels).length === 0;
+    const { gcode3mfPath: path, material, spool, ...labels } = given ?? {};
+    // F-087-T21: another base names the spool its owner approved; the start checks it against the printer's report.
+    const from = fromPeer && parseSpool(spool) ? { spool } : {};
+    const shown =
+      (spool === undefined || 'spool' in from) &&
+      Object.keys(labels).every((key) => fromPeer && PRINTER_START_ARGS.includes(key));
     const home = this.host.home;
     if (!remote && shown && home && typeof path === 'string' && typeof material === 'string')
       if (ownPlateMaterial(home, path) === material)
-        return { ...proposal, args: { gcode3mfPath: path, material }, votesOnly: true };
+        return { ...proposal, args: { gcode3mfPath: path, material, ...from }, votesOnly: true };
     throw new RpcFault(
       REFUSED_BEFORE_GATE,
       'These printer.start arguments are not what NERV sliced: use the lanPrint arguments of the fleet.print result unchanged, on the base that sliced it.',

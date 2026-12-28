@@ -5,6 +5,7 @@ import { needCards, type NeedCard, type SingleCard } from '../../src/needs-view.
 import { Approvals } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { QuestionLinks } from './owner-questions.ts';
 import { SteadyCards } from './steady-cards.ts';
 
 /**
@@ -15,10 +16,11 @@ import { SteadyCards } from './steady-cards.ts';
 @Component({
   selector: 'nerv-home-needs',
   host: { '(pointerdown)': 'steady.began($event)' },
-  imports: [BxBadge, BxButton, BxCard, BxSwipeConfirm],
+  imports: [BxBadge, BxButton, BxCard, BxSwipeConfirm, QuestionLinks],
   template: `
     <bx-card [heading]="t().needsYou" [headingLevel]="2">
-      <span bx-card-meta class="muted">{{ cards().length }}</span>
+      <span bx-card-meta class="muted">{{ cards().length + asked() }}</span>
+      <nerv-question-links />
       @for (c of cards(); track c.id) {
         <article class="ask" tabindex="-1" [attr.data-card]="c.id">
           @if (c.kind === 'single') {
@@ -98,7 +100,9 @@ import { SteadyCards } from './steady-cards.ts';
           }
         </article>
       } @empty {
-        <p class="muted none" tabindex="-1">{{ t().hmNothing }}</p>
+        @if (!asked()) {
+          <p class="muted none" tabindex="-1">{{ t().hmNothing }}</p>
+        }
       }
       <p role="status" class="bad">{{ approvals.note()?.text ?? '' }}</p>
     </bx-card>
@@ -218,6 +222,8 @@ export class HomeNeeds {
   protected readonly cards = computed((): NeedCard[] =>
     needCards(this.feed.approvals(), this.feed.sorties(), this.lang.lang()),
   );
+
+  protected readonly asked = computed(() => this.feed.history()?.questions.length ?? 0);
 
   protected readonly steady = new SteadyCards(this.cards);
 

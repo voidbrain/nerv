@@ -4,12 +4,13 @@
   "parent": "F-193",
   "title": "Blocked pieces reach the owner; resume or cancel the run",
   "goal": "Blocked pieces reach the owner; resume or cancel the run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
     "Tests failing first; Italian and English",
     "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first).",
-    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move."
+    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
+    "2026-12-28, implemented (#2368): a stopped part of a plan (also one stopped at a limit) is one inbox question with three choices, in the chat with Misato on Home and on the Dashboard, named in Needs you, and with buttons in Telegram, in the owner's language (src/plan-cards.ts). The table orchestration_owner_cards remembers what was asked and settled across a restart. The answer goes through OrchestrationRunner.decide. Left: a person sees one with a real plan, which F-193-T05 starts"
   ],
   "dependsOn": [
     "F-193-T03",
@@ -22,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2963,
+      "train": 2975,
+      "commit": "0c94dafa0fcbacfa5771671a5f1c168962982aba"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
   },
@@ -48,8 +58,16 @@
       "note": "re-estimate 2026-12-10"
     },
     {
+      "pr": 2368,
+      "note": "opened by NERV"
+    },
+    {
       "pr": 2388,
       "note": "recorded"
+    },
+    {
+      "pr": 2963,
+      "note": "lands it, twenty-first group; replaces #2368"
     }
   ],
   "areas": [

@@ -1,5 +1,6 @@
 import { flat } from './outside-text.ts';
 import { startColourText } from './print-colour.ts';
+import { spoolLines } from './spool-words.ts';
 
 /**
  * B-613: the build plates Bambu Studio knows (curr_bed_type), each with the filament profile's key for its bed
@@ -95,7 +96,7 @@ export function printCardText(tool: string, args: Record<string, unknown>, langu
 export function startPrintText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
   if (!startsPrint(tool, args)) return null;
   const start = (tool === 'kaji.run' ? args.args : args) as Record<string, unknown> | null | undefined;
-  const { plate, warning, parts, estimate } = start ?? {};
+  const { plate, warning, parts, estimate, spool } = start ?? {};
   const it = language === 'it';
   return [
     typeof estimate !== 'string'
@@ -113,6 +114,7 @@ export function startPrintText(tool: string, args: Record<string, unknown>, lang
         : `Plate: ${plate} (sliced for it, not checked on the printer)`,
     ...warningLines(parseWarnings(typeof warning === 'string' ? warning.split(', ') : []), parts, language),
     startColourText(tool, args, language),
+    ...spoolLines(spool, language),
   ]
     .filter((line) => line !== null)
     .join('\n');
