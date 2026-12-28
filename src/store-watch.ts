@@ -8,7 +8,7 @@ import { watchQuiet, watchQuietEnd, type ScheduleStart, type Watch, type WatchWo
 import { Schedules, type RunContext } from './schedules.ts';
 import { drainNotices } from './drain-notices.ts';
 
-/** A request or a check costs nothing, so no limit stops it; the limits are for code jobs (F-256-T11). */
+/** A request or a check costs nothing, so no limit stops it. With no share known a code job only waits (F-256-T11). */
 const SCHEDULE_CONTEXT: RunContext = {
   mainBase: true,
   billing: 'subscription',
@@ -79,8 +79,9 @@ export class StoreWatch {
     const settings = this.watchSettings();
     try {
       if (this.host.mainBase()) {
-        this.host.watch.admit(settings.definition, settings.pilots, settings.timeZone, now);
+        // First: a watch whose pilot is gone throws, and the owner's schedules do not depend on it.
         this.startSchedules(now);
+        this.host.watch.admit(settings.definition, settings.pilots, settings.timeZone, now);
       }
     } finally {
       this.reconcileWatchOutbox(settings, now);
@@ -134,6 +135,8 @@ export class StoreWatch {
 
   watchClaim(): WatchWork | null {
     this.syncWatch();
+    // What a base admitted before it lost the main role waits: the new main base may run it.
+    if (!this.host.mainBase()) return null;
     const run = this.host.watch.claim();
     return run ? this.watchContext(run.sortieId) : null;
   }
