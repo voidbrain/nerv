@@ -51,7 +51,7 @@ import { handleFleetEditChat } from './fleet-chat.ts';
 import { readConfig, savePilots, setSchedule } from './config.ts';
 import { STAGES, applyPilotToolChange, mergePilots, nextStage, splitPilot, updatePilot, type Stage } from './pilots.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
-import { explainRecord, type WhyRecord } from './why.ts';
+import { clip, explainRecord, type WhyRecord } from './why.ts';
 import { OFFER_NAME, descriptorVersion, type ToolDescriptor } from './mcp.ts';
 import { blueprintPrintReady, pendingBlueprint } from './blueprint-print.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -1280,15 +1280,15 @@ function executeRaw(
         id: s.id,
         shortId: 'S-' + s.id.slice(0, 4).toUpperCase(),
         source: s.source,
-        title: s.title,
+        title: clip(s.title),
         status: s.status,
-        why: s.why,
+        why: clip(s.why),
         actions: s.actions,
         waiting: s.waiting,
         patterns: s.patterns,
         created: s.created,
         ...(s.closed ? { closed: s.closed } : {}),
-        ...(s.question ? { question: s.question } : {}),
+        ...(s.question ? { question: { ...s.question, text: clip(s.question.text) } } : {}),
       }));
     }
     case 'approvals.list': {
