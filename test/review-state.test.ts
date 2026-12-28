@@ -61,6 +61,23 @@ describe('F-241-T03 where a PR stands with its review', () => {
     assert.equal(await reviewed(pr({ comments: [say('APPROVE', OLD), say('APPROVE')] })), 'approved');
     for (const kind of ['quick', 'design', 'security'] as const) assert.equal(await reviewed(pr(), kind), 'needed');
   });
+  it('F-241-T05: an approval on an earlier head holds when every later commit is a merge of main, else it is out of date', async () => {
+    const commit = (oid: string, messageHeadline: string) => ({ oid, messageHeadline });
+    const merge = (oid: string) => commit(oid, "Merge branch 'main' into coding/job-17");
+    const first = commit(OLD, 'feat: invented change');
+    const approved = [say('APPROVE', OLD)];
+    assert.equal(await reviewed(pr({ comments: approved, commits: [first, merge(HEAD)] }), 'design'), 'approved');
+    const mid = 'c'.repeat(40);
+    const twoMerges = [first, merge(mid), merge(HEAD)];
+    assert.equal(await reviewed(pr({ comments: approved, commits: twoMerges }), 'design'), 'approved');
+    const other = [first, merge(mid), commit(HEAD, 'fix: another change')];
+    assert.equal(await reviewed(pr({ comments: approved, commits: other }), 'design'), 'outdated');
+    const branchMerge = [first, commit(HEAD, "Merge branch 'feature' into coding/job-17")];
+    assert.equal(await reviewed(pr({ comments: approved, commits: branchMerge }), 'design'), 'outdated');
+    // the approved head is not among the commits, or no commits are known: no exception
+    assert.equal(await reviewed(pr({ comments: approved, commits: [merge(HEAD)] }), 'design'), 'outdated');
+    assert.equal(await reviewed(pr({ comments: approved }), 'design'), 'outdated');
+  });
   it('says nothing of a PR that needs none, whose class is not known, that was sent back, or that is no longer open', async () => {
     assert.equal(await reviewed(pr(), 'none'), undefined);
     assert.equal(await reviewed(pr()), undefined);
