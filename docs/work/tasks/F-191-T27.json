@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-191-T27",
+  "parent": "F-191",
+  "title": "Send to an agent: the job's result goes onto the PR's own branch through NERV's own card",
+  "goal": "A conflict sent to an agent ends on the same PR, with one card, and opens no second PR",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T09 on 2026-12-28: coding.push_pr takes existingPrUrl, but nothing sets it: no card can yet push what a Send to an agent job made onto the PR that has the conflict",
+    "When a job that Send to an agent started ends with a commit, NERV's own card names the open PR, its branch and its base, and says that it adds to that PR; the PR comes from what NERV started, never from the agent's words. The owner's approval decides, as for every push",
+    "A test across the join, failing first: Send to an agent, the job's commit, the card, the approval, the push onto the PR's branch; no second PR, no second watch and no naming of a step (the executor leaves these out today and no test sees it)"
+  ],
+  "dependsOn": [
+    "F-191-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
