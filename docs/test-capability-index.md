@@ -238,6 +238,8 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-planner@1.6.0 / print-new-fin-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.6.0 / print-described-fin-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, italian | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.6.0 / print-described-fin-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, english | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
+| [nerv-planner@1.6.0 / print-misc-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, italian | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
+| [nerv-planner@1.6.0 / print-misc-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.6.0 / print-feet-switched-off-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-switched-off, italian | model / holdout | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.6.0 / print-feet-switched-off-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-switched-off, english | model / regression | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.6.0 / batteries-to-charge-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, italian | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
@@ -391,7 +393,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - estimation: 8 mapped cases
 - ci-operations: 1 mapped cases
 - research: 9 mapped cases
-- tools: 115 mapped cases
+- tools: 117 mapped cases
 - conversation-memory: 16 mapped cases
 - distributed-coordination: 3 mapped cases
 - ui-visual: 32 mapped cases

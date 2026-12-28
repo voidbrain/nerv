@@ -12,6 +12,7 @@ import {
 import { answeredRequests, firstPrepared } from './print-answer.ts';
 import type { ProcessClient } from './process-client.ts';
 import { knownColour } from './print-colour.ts';
+import type { WantedSpool } from './printer-spools.ts';
 import {
   fold,
   italianName,
@@ -682,6 +683,8 @@ export interface PendingBlueprintPrint {
   phrase: string;
   /** B-497-T02: the owner's answer to the question fleet.print asked back about `phrase`. */
   answer?: string;
+  /** F-087-T21: what the owner said of the spool to print from. */
+  want?: WantedSpool;
 }
 
 /** The coordinator's read of a pending print: its phrase and the owner's answer to the question asked about it. */
@@ -692,9 +695,15 @@ export const preparePending = (
 ) => prepareBlueprintPrint(pending.phrase, grantedRead(tools, client), pending.answer);
 
 /** B-497-T02: the owner's answer, when the model gave a text one, comes along within the phrase's own limit. */
-export const pendingBlueprint = (base: string, phrase: string, answer: unknown): PendingBlueprintPrint => ({
+export const pendingBlueprint = (
+  base: string,
+  phrase: string,
+  answer: unknown,
+  want?: WantedSpool,
+): PendingBlueprintPrint => ({
   base,
   phrase,
+  ...(want ? { want } : {}),
   ...(typeof answer === 'string' && answer.trim() ? { answer: answer.slice(0, 500) } : {}),
 });
 

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { nearWhen, type DateLanguage } from './dates.ts';
+import { checkedHead, checkedSpools, reportedSpools, type Spool } from './printer-spools.ts';
 
 /**
  * F-087-T11: what NERV knows of the LAN printer now, and the words it answers with. The reading comes from the
@@ -25,6 +26,10 @@ export interface PrinterReading {
   why?: PrinterProblemCode;
   /** F-087-T16: the paused print; absent when the printer does not say which print it is. */
   print?: PausedPrint;
+  /** F-087-T21: the spools with a filament set; absent from a base that cannot start from one (older). */
+  spools?: Spool[];
+  /** What is in the print head, as `ams.tray_now` says it: 254 the external spool's, 255 none, 0-15 the AMS place. */
+  head?: number;
 }
 /** A paused print: its name as the owner reads it, and what ties a resume card to it and to this very pause. */
 export interface PausedPrint {
@@ -103,6 +108,7 @@ export function printerReading(state: string, report: Record<string, unknown>, t
     nozzle: report.nozzle_temper,
     bed: report.bed_temper,
     faults: printerFaults(report),
+    ...reportedSpools(report),
     print: state === 'PAUSE' ? pausedPrint(report, turn) : undefined,
   })!;
 }
@@ -120,6 +126,8 @@ export function checkedReading(value: unknown): PrinterReading | undefined {
     bed: within(v.bed, -50, 500),
   };
   const { name, id } = (v.print ?? {}) as { name?: unknown; id?: unknown };
+  const spools = checkedSpools(v.spools);
+  const head = checkedHead(v.head);
   return {
     state: v.state,
     ...Object.fromEntries(Object.entries(numbers).filter(([, n]) => n !== undefined)),
@@ -128,6 +136,8 @@ export function checkedReading(value: unknown): PrinterReading | undefined {
       : {}),
     ...(PROBLEMS.includes(v.why as PrinterProblemCode) ? { why: v.why as PrinterProblemCode } : {}),
     ...(printName(name) && typeof id === 'string' && PRINT_ID.test(id) ? { print: { name: printName(name), id } } : {}),
+    ...(spools ? { spools } : {}),
+    ...(head !== undefined ? { head } : {}),
   };
 }
 

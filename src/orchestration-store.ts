@@ -54,6 +54,7 @@ export const ORCHESTRATION_SCHEMA = `
  CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT CHECK(reason IS NULL OR reason IN (${STOP_REASONS.map((r) => `'${r}'`).join(',')})), mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, handoff_seq INTEGER NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, verdict TEXT, summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id, handoff_seq), FOREIGN KEY(run_id, chunk_id) REFERENCES orchestration_chunks(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_piece_sorties(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, sortie_id TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
+ CREATE TABLE IF NOT EXISTS orchestration_owner_cards(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, stop INTEGER NOT NULL, delivery_id TEXT NOT NULL UNIQUE, settled TEXT, PRIMARY KEY(run_id, chunk_id, stop));
  CREATE TABLE IF NOT EXISTS orchestration_plan_calls(sortie_id TEXT NOT NULL, plan_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY(sortie_id, plan_hash));
  CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running','blocked');
  CREATE INDEX IF NOT EXISTS orchestration_runs_sortie ON orchestration_runs(sortie_id);
@@ -295,15 +296,22 @@ export class OrchestrationStore {
    * sortie the owner approved it in, so a Resume, a restart and a second run go on from the calls already made.
    */
   countModelCall(runId: string): boolean {
-    const r = this.db.prepare('SELECT sortie_id,plan_json FROM orchestration_runs WHERE id=?').get(runId) as
-      { sortie_id: string; plan_json: string } | undefined;
-    if (!r) throw new Error(`No orchestration run ${runId}.`);
     const counted = this.db
       .prepare(
         'INSERT INTO orchestration_plan_calls VALUES(?,?,1) ON CONFLICT DO UPDATE SET calls=calls+1 WHERE calls<?',
       )
-      .run(r.sortie_id, createHash('sha256').update(r.plan_json).digest('hex'), MAX_PLAN_CALLS);
+      .run(...this.planKey(runId), MAX_PLAN_CALLS);
     return Number(counted.changes) === 1;
+  }
+  planCallsLeft(runId: string): boolean {
+    const used = this.db.prepare('SELECT calls FROM orchestration_plan_calls WHERE sortie_id=? AND plan_hash=?');
+    return Number(used.get(...this.planKey(runId))?.calls ?? 0) < MAX_PLAN_CALLS;
+  }
+  private planKey(runId: string): [sortieId: string, planHash: string] {
+    const r = this.db.prepare('SELECT sortie_id,plan_json FROM orchestration_runs WHERE id=?').get(runId) as
+      { sortie_id: string; plan_json: string } | undefined;
+    if (!r) throw new Error(`No orchestration run ${runId}.`);
+    return [r.sortie_id, createHash('sha256').update(r.plan_json).digest('hex')];
   }
 
   /** F-193-T13: the piece's own sortie, once its first turn opened it. */
@@ -404,6 +412,82 @@ export class OrchestrationStore {
         .run(to, to === 'refining' ? 1 : 0, options.reason ?? null, to === 'reviewing' ? 1 : 0, at, runId, chunkId);
       if (to === 'failed' || to === 'blocked' || to === 'cancelled') this.cancelDependents(run, chunkId, at);
     });
+  }
+
+  /** F-193-T06: the pieces waiting for the owner, in the runs that wait for or run past them; `stop` tells one stop of a piece from the next. */
+  blockedPieces(): { runId: string; chunkId: string; reason: StopReason; stop: number }[] {
+    return this.db
+      .prepare(
+        "SELECT c.run_id AS runId, c.chunk_id AS chunkId, c.reason, (SELECT coalesce(max(handoff_seq),0) FROM orchestration_handoffs h WHERE h.run_id=c.run_id AND h.chunk_id=c.chunk_id) AS stop FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('running','blocked') AND c.status='blocked' ORDER BY c.rowid",
+      )
+      .all() as unknown as { runId: string; chunkId: string; reason: StopReason; stop: number }[];
+  }
+
+  /**
+   * F-193-T06, the owner's decision (§4): a blocked piece goes back in the queue with a fresh review budget, the pieces
+   * that waited on it wait again, and a run blocked for it runs again. The owner's note is the piece's next handoff.
+   */
+  resumePiece(runId: string, chunkId: string, now = new Date()): void {
+    const at = now.toISOString();
+    transaction(this.db, () => {
+      const run = this.blockedPiece(runId, chunkId);
+      this.appendHandoff(runId, chunkId, { from: 'owner', to: 'coder', summary: 'the owner resumed the piece.' }, at);
+      this.db
+        .prepare(
+          "UPDATE orchestration_chunks SET status='queued',reason=NULL,round=0,mutation_started_at=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+        )
+        .run(at, runId, chunkId);
+      const waiting = new Set([chunkId]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const c of run.chunks)
+          if (
+            c.status === 'cancelled' &&
+            c.reason === 'upstream_failed' &&
+            !waiting.has(c.chunkId) &&
+            c.dependsOn.some((d) => waiting.has(d))
+          ) {
+            waiting.add(c.chunkId);
+            grew = true;
+          }
+      }
+      waiting.delete(chunkId);
+      const restore = this.db.prepare(
+        "UPDATE orchestration_chunks SET status='pending',reason=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+      );
+      for (const id of waiting) restore.run(at, runId, id);
+      if (run.status === 'blocked')
+        this.db.prepare("UPDATE orchestration_runs SET status='running',updated_at=? WHERE id=?").run(at, runId);
+    });
+  }
+
+  /** F-193-T06, the owner's decision: a blocked piece is cancelled, and so are the pieces that wait on it. */
+  cancelPiece(runId: string, chunkId: string, now = new Date()): void {
+    const at = now.toISOString();
+    transaction(this.db, () => {
+      const run = this.blockedPiece(runId, chunkId);
+      this.appendHandoff(
+        runId,
+        chunkId,
+        { from: 'owner', to: 'coordinator', summary: 'the owner cancelled the piece.' },
+        at,
+      );
+      this.db
+        .prepare(
+          "UPDATE orchestration_chunks SET status='cancelled',reason=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+        )
+        .run(at, runId, chunkId);
+      this.cancelDependents(run, chunkId, at);
+    });
+  }
+
+  private blockedPiece(runId: string, chunkId: string): RunRecord {
+    const run = this.run(runId);
+    const chunk = run?.chunks.find((c) => c.chunkId === chunkId);
+    if (!run || !chunk) throw new Error(`No piece ${chunkId} in run ${runId}.`);
+    if (chunk.status !== 'blocked') throw new Error(`${chunkId} is ${chunk.status}, not blocked.`);
+    if (run.status !== 'running' && run.status !== 'blocked') throw new Error(`${chunkId}: the run is ${run.status}.`);
+    return run;
   }
 
   /** Written before a coder's mutating call starts: after a crash, this piece is blocked rather than run again. */
