@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-257",
   "privacy": "Neutral invented sorties, executors and messages only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2931,
+      "train": 2935,
+      "commit": "c8dc3d3a53780cd97a562124339c86e5bcdcbf13"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
