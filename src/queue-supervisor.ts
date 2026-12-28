@@ -1505,9 +1505,10 @@ export class QueueSupervisor {
     const open = b.steps.some((s) => s.state === 'open');
     if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
     // B-602-T03: a queue on opencode-local runs on its own cards, but its end and its job limit hold as any queue's: once
-    // they do, no job starts and no card is made, until the owner saves it again.
+    // they do, no job starts and no card is made, until the owner saves it again. F-268-T11: so does a batch the owner
+    // approved with the card that offers another agent.
     const terms = this.queueTerms(queue, ctx.settings, ctx.now);
-    if (terms.runner === 'opencode-local' && !st.job) {
+    if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
       if (this.jobsLeft(queue, ctx.now) === 0) {
         st.causes = ['approval-limit'];
@@ -2060,6 +2061,9 @@ export class QueueSupervisor {
           this.deps.localModel() !== undefined,
         )[0];
         if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
+        // F-268-T11: after the queue's end no card is asked.
+        const over = this.queueTerms(queue, ctx.settings, ctx.now).until;
+        if (over !== null && over <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
         this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';
         const why = this.words.switchOffer(queueName(queue), last.runner, other, this.at(action.until, ctx.now));

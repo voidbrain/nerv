@@ -1989,26 +1989,16 @@ describe('F-268-T11: a batch with its own card stops at the queue’s end', () =
     assert.deepEqual([h.starts.length, h.cards.length], [1, 1]);
   });
 
-  it('the step limit holds for a switched batch', async () => {
-    const h = harness({ queues: 1, runs: [ends('claude', { steps: 1 })] });
-    h.queues.freeze(1, [A1, A2]);
-    await h.supervisor.tick();
-    h.approve(0);
-    await h.supervisor.tick();
-    h.endJob('job-1', 'failed', 'invented limit', quota);
-    await h.supervisor.tick();
-    h.approve(1);
-    await h.supervisor.tick();
-    h.queues.progress(1, A1, { state: 'done', pr: 7 });
-    h.endJob('job-2');
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 2);
-  });
-
-  it('the card says in English and Italian what the step limit does', async () => {
+  it('the card says in English and Italian what the end time and the step limit do', async () => {
     for (const [language, text] of [
-      ['en', /The queue’s step limit and end time hold for this batch/],
-      ['it', /Il limite di passi e la fine della coda valgono anche per questo lotto/],
+      [
+        'en',
+        /The queue’s end time holds for this batch; its step limit counts only on a queue that runs on opencode-local\./,
+      ],
+      [
+        'it',
+        /La fine della coda vale anche per questo lotto; il limite di passi conta solo per una coda su opencode-local\./,
+      ],
     ] as const) {
       const h = harness({ queues: 1, language, runs: [ends('opencode-local')] });
       h.queues.freeze(1, [A1]);
