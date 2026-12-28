@@ -186,7 +186,7 @@ export function parseMesh(content: Buffer, extension: string): Triangle[] | unde
 
 function measure(triangles: readonly Triangle[], o: (typeof ORIENTATIONS)[number]): OrientationMeasure {
   const placed = triangles.map((t) => t.map(o.map) as unknown as Triangle);
-  const minZ = Math.min(...placed.flat().map((v) => v[2]));
+  const minZ = placed.reduce((low, t) => Math.min(low, t[0][2], t[1][2], t[2][2]), Infinity);
   let overhang = 0,
     contact = 0;
   const flats = new Map<number, [number, number, number, number]>();
