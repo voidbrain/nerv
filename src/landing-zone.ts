@@ -3,6 +3,7 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
+import { approvedBeforeMerges, sameChange } from './queue-land.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -325,6 +326,8 @@ export class LandingZoneReader {
   private readonly viewed = new Map<string, { at: number; row: Record<string, unknown> | null }>();
   /** F-238-T12: the failed test of each open train's failed job, by the job's link: null when its log names none. */
   private readonly tests = new Map<string, string | null>();
+  /** F-241-T05: whether a PR changes the same at its approved commit and at its head, by both commits: it never changes. */
+  private readonly same = new Map<string, boolean>();
   private readonly run: (args: string[]) => string | Promise<string>;
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
@@ -370,6 +373,7 @@ export class LandingZoneReader {
           );
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
+          if (row) await this.holdsApproval(repo, row);
         } catch {
           /* kept as failed, read again after FAILED_CACHE_MS */
         }
@@ -438,12 +442,38 @@ export class LandingZoneReader {
    */
   private async readPrs(args: string[]): Promise<string> {
     try {
-      return await this.run([...args, '--json', `comments,${LIST_FIELDS}`]);
+      return await this.run([...args, '--json', `comments,commits,${LIST_FIELDS}`]);
     } catch (e) {
       const { code, killed } = e as { code?: unknown; killed?: unknown };
       if (code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && killed !== true) throw e;
       return this.run([...args, '--json', LIST_FIELDS]);
     }
+  }
+
+  /** F-241-T05: writes `sameSince` into a PR's row when only merges of main came after its approval; unread is not the same. */
+  private async holdsApproval(repo: string, row: Record<string, unknown>): Promise<void> {
+    delete row.sameSince;
+    const approved = approvedBeforeMerges(row);
+    const base = typeof row.baseRefName === 'string' && row.baseRefName ? row.baseRefName : 'main';
+    if (!approved || !/^[\w][\w./-]*$/.test(base)) return;
+    const key = `${repo} ${approved} ${String(row.headRefOid)}`;
+    if (!this.same.has(key))
+      try {
+        const [before, now] = await Promise.all(
+          [approved, String(row.headRefOid)].map((sha) =>
+            this.run([
+              'api',
+              `repos/voidbrain/${repo}/compare/${base}...${sha}`,
+              '-H',
+              'Accept: application/vnd.github.diff',
+            ]),
+          ),
+        );
+        this.same.set(key, sameChange(before!, now!));
+      } catch {
+        return;
+      }
+    if (this.same.get(key)) row.sameSince = approved;
   }
 
   /** F-238-T12: a job's log never changes: it is read once; one that cannot be read is asked again with the lists. */
@@ -484,6 +514,8 @@ export class LandingZoneReader {
           '30',
         ]);
         const list: unknown = JSON.parse(out);
+        for (const row of Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
+          await this.holdsApproval(repo, row);
         // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted
         const runs: RepoList[2] = {};
         for (const t of landingTrains(repo, list, now)) {

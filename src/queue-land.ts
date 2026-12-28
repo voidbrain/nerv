@@ -97,6 +97,46 @@ export function prSentBack(row: Record<string, unknown>): { reason: string | nul
 }
 
 /**
+ * F-241-T05 (owner decision F-241-T04): every commit of the row's `commits` after the one at `head` is a merge of the
+ * PR's base branch into it ("Merge branch 'main' into …", GitHub's Update branch), and the last one is the PR's head.
+ * False when the commits are not known, `head` is not among them, or any later commit has another headline.
+ */
+function onlyMainMergesAfter(row: Record<string, unknown>, head: string): boolean {
+  const commits = Array.isArray(row.commits) ? (row.commits as { oid?: unknown; messageHeadline?: unknown }[]) : [];
+  const at = commits.findIndex((c) => c?.oid === head);
+  if (at < 0 || at === commits.length - 1 || commits[commits.length - 1]?.oid !== row.headRefOid) return false;
+  const base = typeof row.baseRefName === 'string' && row.baseRefName ? row.baseRefName : 'main';
+  const merge = new RegExp(
+    `^Merge (?:remote-tracking )?branch '(?:origin/)?${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`,
+  );
+  return commits.slice(at + 1).every((c) => typeof c?.messageHeadline === 'string' && merge.test(c.messageHeadline));
+}
+
+/**
+ * F-241-T05: the approved commit of a PR row when only merges of its base, by their titles, came after it; else null. A
+ * title proves nothing, so the approval holds only once GitHub shows the same change at both commits (`sameChange`): the
+ * reader of the list asks and writes that commit into the row as `sameSince`.
+ */
+export function approvedBeforeMerges(row: Record<string, unknown>): string | null {
+  const review = String(row.state).toUpperCase() === 'OPEN' ? listVerdict(row) : null;
+  return review?.verdict === 'APPROVE' && review.head && onlyMainMergesAfter(row, review.head) ? review.head : null;
+}
+
+/**
+ * Whether a PR changes the same at two of its commits, from GitHub's diff of each against the base: every file and every
+ * line, added, removed or beside them. Where a line stands may differ; of a file with no text, its content may not.
+ */
+export function sameChange(a: string, b: string): boolean {
+  const own = (diff: string) =>
+    diff
+      .split(/^(?=diff --git )/m)
+      .map((f) => (/^(?:Binary files |GIT binary patch)/m.test(f) ? f : f.replace(/^index .*$/m, '')))
+      .join('')
+      .replace(/^@@ .*$/gm, '@@');
+  return a !== '' && own(a) === own(b);
+}
+
+/**
  * F-241-T03: where an open PR of the same list stands with its review: approved on its current head, `outdated` when the
  * head moved after the newest verdict, `needed` when GitHub or the class NERV stored for it asks for one. Undefined when
  * it was sent back (`prSentBack`), needs none, or nothing says. That a review is running nobody writes down, so it is
@@ -110,7 +150,11 @@ export function prReviewed(
   const review = listVerdict(row);
   // Without all the comments an approval may be missing.
   if (review === undefined) return undefined;
-  if (review?.head) return review.head === row.headRefOid ? 'approved' : 'outdated';
+  if (review?.head)
+    return review.head === row.headRefOid ||
+      (review.head === row.sameSince && approvedBeforeMerges(row) === review.head)
+      ? 'approved'
+      : 'outdated';
   if (row.reviewDecision === 'APPROVED') return 'approved';
   return row.reviewDecision === 'REVIEW_REQUIRED' || (kind && kind !== 'none') ? 'needed' : undefined;
 }

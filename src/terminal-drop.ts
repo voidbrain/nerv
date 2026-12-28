@@ -7,7 +7,7 @@ import type { Dir } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
-import type { TerminalFolder } from './terminals.ts';
+import type { TerminalFolder } from './terminal-folders.ts';
 
 export interface DroppedFile {
   name: string;
