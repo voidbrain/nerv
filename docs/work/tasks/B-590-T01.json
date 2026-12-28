@@ -4,9 +4,10 @@
   "parent": "B-590",
   "title": "Correct the four stale agent rule lines",
   "goal": "Correct the four stale agent rule lines",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Every file the impact rows name exists; the UI copy rule is the stricter one in both places; the other two lines match main."
+    "Every file the impact rows name exists; the UI copy rule is the stricter one in both places; the other two lines match main.",
+    "2026-12-28, implemented on branch coding/job-b-590-t01-6465ff38: .harness.json no longer watches web/src/status-card.ts or shared/surface.ts (both gone) and docs/agents/impact-map.md is regenerated; docs/agents/areas/frontend.md names the workspace's registered components instead of the old status component; docs/agents/models-review.md points at the owner-approved campaign rule instead of an AGENTS.md rule that is not there; AGENTS.md allows a local UI copy only as a recorded interim naming its Bricks step, as areas/frontend.md does. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
