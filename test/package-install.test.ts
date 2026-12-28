@@ -803,6 +803,32 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     assert.match(JSON.stringify(out), /differs from main|start commit/);
   });
 
+  for (const how of ['first', 'second'] as const)
+    it(`counts a package that only another one needs on main, wherever the branch says it began: ${how}`, async () => {
+      const r = jobRepo();
+      const older = git(r.repo, 'rev-parse', 'main');
+      const user1 = using();
+      for (const f of ['package.json', 'package-lock.json'])
+        writeFileSync(join(r.repo, f), readFileSync(join(user1.repo, f), 'utf8'));
+      git(r.repo, 'commit', '-qam', 'uses it');
+      git(r.repo, 'push', '-q', 'origin', 'main');
+      const w = worktree(r.repo, r.root);
+      change(w.wt, branches.first!);
+      if (how === 'first') {
+        git(w.wt, 'reset', '-q', '--soft', older);
+        git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'job');
+      } else {
+        // Main drops it later, and a local object says that the job's commit began before main had it.
+        git(r.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
+        change(r.repo, branches.first!);
+        git(r.repo, 'push', '-q', 'origin', 'main');
+        git(w.wt, 'replace', '--graft', 'HEAD', older);
+      }
+      git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+      const out = await install(r, w, '2.0.0', undefined, everywhere(), 'tiny-util');
+      assert.match(JSON.stringify(out), /tiny-util is in use as/);
+    });
+
   it('takes no package for new when what main uses cannot be read', async () => {
     const r = jobRepo();
     const w = worktree(r.repo, r.root);
