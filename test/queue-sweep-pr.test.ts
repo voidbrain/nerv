@@ -236,7 +236,7 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     assert.equal(closed.status, 'closed');
     assert.equal(
       closed.acceptance.at(-1),
-      '2030-01-08, closed by NERV (closing sweep, F-185-T39): #7 merged; CI on main passed on the first attempt',
+      '2030-01-08, closed by NERV (closing sweep): #7 merged; CI on main passed on the first attempt',
     );
     assert.deepEqual(closed.effort, { size: 'small', agentHours: 0 });
     // The PR is named in each step it closes, as the check on pull requests asks.
@@ -261,7 +261,7 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     const pushes = w.pushes();
     assert.deepEqual(
       pushes.map((p) => [p.decision, p.source]),
-      [['approve', 'decision:F-185-T38']],
+      [['approve', 'decision:closing-sweep-pr']],
     );
     const args = JSON.parse(pushes[0]!.args) as { head: string; baseBranch: string };
     assert.match(args.head, /^[0-9a-f]{40}$/, 'the commit is bound');
