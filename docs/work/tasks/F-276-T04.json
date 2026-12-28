@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "F-276-T04",
+  "parent": "F-276",
+  "title": "Claude agents and the Antigravity wrapper say their start and end by themselves",
+  "goal": "The times are there without anybody remembering to call",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-276-T01, 2026-12-28: the brief for Claude agents (npm run new -- brief) carries the rule proposed there (start, a beat at least every 20 minutes, end; a name of the agent's own; a call that fails never stops the work). The brief is a harness file: it goes to the template first, with an independent review",
+    "The wrapper that runs Antigravity, which is outside this repository, runs its command through tools/outside-agent.mjs; its lines are the coordinator's",
+    "Seen once for each: an entry with a start and an end in `nerv agent list`"
+  ],
+  "dependsOn": [
+    "F-276-T01"
+  ],
+  "resources": [
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/F-276.md",
+    "docs/work/tasks/F-276-T01.json",
+    "src/cli-agent.ts",
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
+    "src/coding-job-output.ts",
+    "src/outside-agents.ts",
+    "src/retention.ts",
+    "src/running-agents.ts",
+    "src/store.ts",
+    "test/outside-agent-tool.test.ts",
+    "test/outside-agents-live.test.ts",
+    "test/outside-agents-times.test.ts",
+    "tools/outside-agent.mjs"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "The step's own unit and browser tests",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-368-T04",
+      "kind": "distinct",
+      "why": "B-368-T04 shows an outside agent while it runs, one per step; this step keeps its times after the end and lets agents without a step register"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2967,
+      "note": "planned"
+    }
+  ]
+}
