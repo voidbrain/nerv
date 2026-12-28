@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { grantedRead, prepareBlueprintPrint, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
-import { printRequestRoute } from '../src/print-route.ts';
+import { printRequestRoute, withNotes } from '../src/print-route.ts';
 import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart } from '../src/print-job.ts';
 import { askedStart, readyPlate, startQuestion } from '../src/print-question.ts';
@@ -534,6 +534,14 @@ test('B-483-T03: words around a print sentence reach fleet.print with every part
     'ok stampa la lista dei droni di Marco',
   ])
     assert.equal(route(request), undefined, request);
+  // The reply of the request that ran fleet.print starts with that line; another request's reply does not.
+  const reply = 'Ho preparato la pinna.';
+  const [ran, other] = [[{}, { tool: 'fleet.print' }], [{ tool: 'fpvbuddy.get_drone' }]];
+  assert.match(withNotes('stampa la pinna di Smoke in nero', reply, ran), /^Non posso.*«in nero»/);
+  assert.equal(withNotes('stampa la pinna di Smoke in nero', reply, other), reply);
+  assert.equal(withNotes('stampa la pinna di Smoke', reply, ran), reply);
+  assert.match(withNotes('stampa la pinna di Smoke in nero', reply, ran, 'Da solo.'), /^Da solo\.\n\nNon posso/);
+  assert.equal(withNotes('stampa la pinna di Smoke', reply, other, false), reply);
   // The same words with nothing around them and nothing changed need no route.
   assert.equal(route('stampa la pinna di Smoke'), undefined);
 });
