@@ -131,3 +131,9 @@ export const withoutAdviser = (language: 'it' | 'en'): string =>
   language === 'it'
     ? 'Risposta senza il consulente: non lavora su questo computer e hai scelto "Locale".'
     : 'Answered without the adviser: it does not run on this computer, and you chose "Local".';
+
+/** A new request that takes the place of an answer: Local where the question was, unless it names a route itself. */
+export const stillLocal = (chosen: string | undefined, stop: ChatStop | undefined): ChatStop | undefined =>
+  chosen !== 'local' || stop?.route
+    ? stop
+    : { signal: new AbortController().signal, opened: () => {}, ...stop, route: 'local' };

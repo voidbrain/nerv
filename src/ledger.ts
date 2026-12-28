@@ -1,6 +1,7 @@
 import type { SortieSource } from './sortie-origin.ts';
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
+import { withoutKept } from './kept-requests.ts';
 import { AS_LOCAL, HIDES_SECRET, LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
 import { withStopped } from './stopped-request.ts';
 import { requestsBetween, savedDocument, summarized } from './outside-records.ts';
@@ -713,7 +714,14 @@ export class Ledger {
   preview(
     sortieId: string,
     tool: string,
-  ): { pattern: Pattern; effect: Ballot['effect']; intent: boolean; trust: Trust; cloudAllowed: boolean } {
+  ): {
+    pattern: Pattern;
+    effect: Ballot['effect'];
+    intent: boolean;
+    trust: Trust;
+    cloudAllowed: boolean;
+    asLocal: boolean;
+  } {
     const sortie = this.db.prepare('SELECT trust,status FROM sorties WHERE id=?').get(sortieId) as
       { trust: Trust; status: string } | undefined;
     if (!sortie || sortie.status !== 'open') throw new Error('Sortie is not open.');
@@ -726,6 +734,7 @@ export class Ledger {
       intent: intentChecked(pattern, t),
       trust: sortie.trust,
       cloudAllowed: canLeaveMachine({ tool, effect, trust: sortie.trust }, this.policy),
+      asLocal: !!this.db.prepare(AS_LOCAL).get(sortieId),
     };
   }
   /** The reviewed action behind a grant, and whether the grant is still unused. Grant IDs stay inside this process. */
@@ -862,7 +871,7 @@ export class Ledger {
         .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' ORDER BY sequence")
         .all(sortieId) as { payload: string }[]
     ).map((e) => {
-      const p = JSON.parse(e.payload) as { tool: string; result: unknown };
+      const p = withoutKept(JSON.parse(e.payload) as { tool: string; result: unknown });
       return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
     });
     const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };

@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { initializeNativeTLS, NativeAuth } from '../src/native-auth.ts';
+import { markKept, NOT_SHOWN, withoutKept } from '../src/kept-requests.ts';
 import { makePanelServer } from '../src/panel-server.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { routed } from '../src/route-decision.ts';
@@ -81,7 +82,8 @@ async function base(
           const last = asked.messages?.at(-1)?.content;
           const words = typeof last === 'string' ? last : JSON.stringify(last ?? '');
           // Casper's own question about an action is not Misato's: he is always local.
-          if (!words.includes('request') || words.includes('"effect"')) return void res.writeHead(404).end('{}');
+          if (!words.includes('request') || /"action":\{"tool":"[^"]*","effect"/.test(words))
+            return void res.writeHead(404).end('{}');
           heard[route].push(words);
           heard.models.push(asked.model);
           const text = JSON.stringify(plans[route]?.shift() ?? { reply: `From the ${route} model.` });
@@ -521,6 +523,22 @@ test(
   },
 );
 
+// The list of recent requests (no id) is refused by the check of tool results today, so its shape is tried here directly.
+test('in a list, only the entries of a Local question or of another base lose their words', () => {
+  const rows = [
+    { id: 'aaaaaaaa-1', title: 'teal', status: 'done' },
+    { id: 'bbbbbbbb-1', title: 'zanzibar', status: 'done', question: 'zanzibar?' },
+  ];
+  const result = markKept('sorties.explain', rows, (id) => (id.startsWith('b') ? 'local' : undefined));
+  assert.deepEqual(withoutKept({ tool: 'sorties.explain', result }).result, [
+    rows[0],
+    { id: 'bbbbbbbb-1', status: 'done', text: NOT_SHOWN },
+  ]);
+  const candidates = [{ shortId: 'S-BBBBBBBB', title: 'zanzibar', status: 'done' }];
+  const many = markKept('sorties.explain', { found: 'many', candidates, summary: 'zanzibar' }, () => 'peer');
+  assert.doesNotMatch(JSON.stringify(withoutKept({ tool: 'sorties.explain', result: many })), /zanzibar/);
+});
+
 test(
   'the lists of requests and approvals tell a cloud model no words of a Local question or of another base',
   { timeout: 90_000 },
@@ -535,10 +553,9 @@ test(
       route: 'local' as const,
     };
     await b.runtime.chat('Remind me of zanzibar on 1 January 2099 at 9', 'panel:a', { stop });
-    await b.runtime.chat('The word is samarkand', 'kaji:n-0002');
-    await b.runtime.chat('The colour is teal', 'telegram:1');
+    const far = await b.runtime.chat('The word is samarkand', 'kaji:n-0002');
     for (const [tool, args, seen] of [
-      ['sorties.explain', {}, /teal/],
+      ['sorties.explain', { ref: far.sortieId.slice(0, 8) }, /not shown here/],
       ['sorties.explain', { ref: sortieId.slice(0, 8) }, /not shown here/],
       ['approvals.list', {}, /not shown here/],
     ] as const) {

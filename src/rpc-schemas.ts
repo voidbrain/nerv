@@ -1353,6 +1353,7 @@ export const methodSchemas = {
           additionalProperties: false,
         },
       },
+      leftOut: { type: 'string', minLength: 1, maxLength: 300 },
       agency: { type: 'object' },
       agenda: { type: 'object' },
       lane: { type: 'string', pattern: '^lane-[a-f0-9]{8}$' },

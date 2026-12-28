@@ -39,7 +39,7 @@ import { parsePrices, type Price, type UsageObservation } from './model-usage.ts
 import { stepTokens, type StepTokens } from './run-trace.ts';
 import { otherAdvice } from './other-adviser.ts';
 import { isMisatoRoute } from './misato-routes.ts';
-import { failedReply, heardFrom, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
+import { failedReply, heardFrom, stillLocal, UNKNOWN_ROUTE, withoutAdviser } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -745,7 +745,8 @@ export class RuntimePlanning {
           continue;
         }
         await this.host.spear(sortieId, 'Owner changed topic; the pending clarification is cancelled.');
-        return this.host.chatOnce(message, followup.conversation, undefined, followup.stop);
+        // F-011-T20: the owner wrote it to a Local question, so without a route of its own it stays here too.
+        return this.host.chatOnce(message, followup.conversation, undefined, stillLocal(chosen, followup.stop));
       }
       if ('ask' in out.plan && proactive) {
         const prefix =

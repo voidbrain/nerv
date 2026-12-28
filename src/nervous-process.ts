@@ -51,7 +51,7 @@ import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
-import { readConversation, answerIn } from './conversation-reads.ts';
+import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { startCodexUsage } from './codex-usage.ts';
@@ -723,7 +723,6 @@ process.on('message', (value: unknown) => {
           stepTokens({ inputTokens: params.tokensIn, outputTokens: params.tokensOut }),
         );
       case 'misato.answer':
-        return answerIn(store.ledger, params);
       case 'misato.question':
       case 'misato.context':
       case 'misato.older':
@@ -805,6 +804,7 @@ process.on('message', (value: unknown) => {
               stage: params.stage as 'production',
               ...(params.casper ? { casper: params.casper as Verdict } : {}),
               ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
+              ...(params.leftOut ? { alwaysAsk: true, askReason: params.leftOut as string } : {}),
               ...(typeof params.lane === 'string' && !params.worker ? { lane: params.lane } : {}),
             },
             params.sortieId as string,
