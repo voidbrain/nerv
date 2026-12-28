@@ -66,6 +66,19 @@ export function dropRoots(folders: readonly TerminalFolder[], own: { path: strin
   ];
 }
 
+/** The browser cuts the date to a whole millisecond, Safari to a whole second (B-642). */
+const sameDate = (disk: number, said: number): boolean =>
+  Math.abs(disk - said) < 2 || (said % 1000 === 0 && Math.floor(disk / 1000) * 1000 === said);
+
+/**
+ * What is said of the silent folders, at most five. `asks` when one is a folder that macOS opens only after the owner's
+ * yes: it holds the read while it asks (B-642).
+ */
+export function saidSilent(silent: readonly string[], platform = process.platform): { silent: string[]; asks?: true } {
+  const asks = ['~/Desktop', '~/Downloads', '~/Documents'].some((path) => silent.includes(path));
+  return { silent: silent.slice(0, 5), ...(platform === 'darwin' && asks && { asks }) };
+}
+
 export interface DropSearch {
   paths: string[];
   /** It stopped before the end. */
@@ -138,8 +151,7 @@ export async function findDropped(
             if (!root.flat) folders.push(at);
           } else if (entry.isFile() && entry.name.normalize('NFC') === name && !paths.has(at)) {
             const is = await read(path, () => lstat(at).catch(() => undefined));
-            // The browser cuts the date to a whole millisecond.
-            if (is?.size !== file.size || Math.abs(is.mtimeMs - file.modified) >= 2) continue;
+            if (is?.size !== file.size || !sameDate(is.mtimeMs, file.modified)) continue;
             if (paths.size === MAX_FOUND) partial = true;
             else paths.set(at, roots.indexOf(root));
           }

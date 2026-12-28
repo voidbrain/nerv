@@ -61,6 +61,7 @@ import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
 import { macQuestion } from './terminal-ticket.ts';
+import { CloseSaid, TerminalClosing, terminalTrouble } from './terminal-closing.ts';
 import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
@@ -122,6 +123,7 @@ interface Opens {
     AgentSaysLine,
     AgentState,
     AwayWindow,
+    CloseSaid,
     TerminalUnguard,
     BxWindow,
     BxWindowLayout,
@@ -385,6 +387,7 @@ interface Opens {
                       [key]="keys()[w.id]"
                       (confirmed)="keep(w.id, $event)"
                     >
+                      <nerv-close-said [words]="ending.says()[w.id]" />
                       @if (told(w.id); as s) {
                         <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
                       }
@@ -845,8 +848,7 @@ export class TerminalsPanel {
     const status = e instanceof RequestError ? e.status : 0;
     // Session.request leaves 401 to callers; ending here signs out and closes own windows before LiveFeed polls.
     if (status === 401) return this.session.end();
-    // Only the admin token gets a 403 here; the refusal of an action carries the server's own words.
-    this.note.set(status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message);
+    this.note.set(terminalTrouble(e, this.t()));
   }
 
   protected launch(agent?: string): Promise<void> {
@@ -875,7 +877,7 @@ export class TerminalsPanel {
   protected async reopen(w: SavedWindow, conversation?: string): Promise<void> {
     if (this.shut()) return;
     this.busy.set(true);
-    if (this.runs(w.id) && !(await this.end(w.id))) {
+    if (this.runs(w.id) && !(await this.ending.end(w.id))) {
       this.busy.set(false);
       return;
     }
@@ -1044,24 +1046,11 @@ export class TerminalsPanel {
     this.text.leaves(id, () => void this.close(id));
   }
 
-  /** Ends a terminal; false when the base did not. */
-  private async end(id: string): Promise<boolean> {
-    this.closing.add(id);
-    try {
-      await this.session.request(`terminals/${id}`, { method: 'DELETE' });
-    } catch (e) {
-      // Gone already is what was asked; anything else leaves the window as it is.
-      if (!(e instanceof RequestError && e.status === 404)) {
-        this.closing.delete(id);
-        this.failed(e);
-        return false;
-      }
-    }
-    return true;
-  }
+  /** B-641: ends a terminal, and says in its window when that waits or fails. */
+  protected readonly ending = new TerminalClosing(this.session, this.t, this.closing);
   protected async close(id: string): Promise<void> {
     if (!(await this.own.closeAway(id))) return;
-    if (this.runs(id) && !(await this.end(id))) return;
+    if (this.runs(id) && !(await this.ending.end(id))) return;
     this.own.clearNotice(id);
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));

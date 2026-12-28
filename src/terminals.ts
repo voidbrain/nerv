@@ -16,7 +16,7 @@ import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
-import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, readRemotePath, saidSilent, searchDropped } from './terminal-drop.ts';
 import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
@@ -838,7 +838,7 @@ export class Terminals {
       found,
       partial,
       unread: unread.slice(0, 3).map(short),
-      silent: silent.slice(0, 5).map(short),
+      ...saidSilent(silent.map(short)),
       unsafe: found.length < paths.length,
     };
   }

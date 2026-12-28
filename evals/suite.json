@@ -499,6 +499,7 @@
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
         "test/terminal-drop.browser.mjs",
+        "test/terminal-close.browser.mjs",
         "test/workshop-list-controls.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/open-database.browser.mjs"
@@ -508,7 +509,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-n",

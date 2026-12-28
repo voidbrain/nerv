@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-642-T01",
+  "parent": "B-642",
+  "title": "Failing test first: find a dropped file by the date in whole seconds that Safari gives, and say when macOS may be asking",
+  "goal": "A file dropped from Safari is found, and a silent Downloads says what to do",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first in test/terminal-drop.test.ts.",
+    "A date in whole seconds matches a file of that second with the same name and size; two such files are offered to the owner to pick from, as before.",
+    "A silent Desktop, Downloads or Documents on a Mac adds that macOS may be asking, and where to allow it. Another silent folder does not.",
+    "2026-12-28, implemented in src/terminal-drop.ts. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-drop.ts",
+    "src/terminals.ts",
+    "src/terminal-view.ts",
+    "web/src/terminal-window.ts",
+    "web/src/i18n.ts",
+    "test/terminal-drop.test.ts",
+    "test/terminal-drop.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2979,
+      "note": "built"
+    }
+  ]
+}

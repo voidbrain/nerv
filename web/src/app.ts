@@ -18,6 +18,7 @@ import { parseOwnWindowId } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { DASHBOARD_STREAMS, inFreePlace } from './stream-slots.ts';
 import { ThemeService } from './theme.ts';
 import { GitSettingsLine } from './git-settings-line.ts';
 import { asksForUnsavedText } from './unsaved-text.ts';
@@ -224,6 +225,7 @@ export function appConfig(code: string | null): ApplicationConfig {
             { set: (run, ms) => setTimeout(run, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
             // F-130-T05: "while you were away" counts from the last visit, as the old dashboard does.
             lastVisit(),
+            (read) => inFreePlace(DASHBOARD_STREAMS, read),
           ),
       },
     ],
