@@ -21,6 +21,8 @@ export const GIT_GUARD = ['-c', 'core.fsmonitor=false', '-c', 'maintenance.auto=
 
 const MAX = 64 * 1024 * 1024;
 const FOLDER = '40000';
+/** Folder, files (100664 in old commits), link, submodule: git takes other spellings too, but writes none. */
+const MODES = new Set([FOLDER, '100644', '100664', '100755', '120000', '160000']);
 
 /** One object, read in a child process the event loop does not wait for (B-436-T13). */
 export async function verifiedObject(git: GitRead, type: ObjectType, id: string): Promise<Buffer> {
@@ -44,7 +46,7 @@ export async function rootTree(git: GitRead, commit: string): Promise<string> {
   return tree;
 }
 
-/** What one folder holds, by name. A name that could stand for another path throws: git writes none. */
+/** What one folder holds, by name. A list that git would not write throws. */
 export async function readTree(git: GitRead, id: string): Promise<Map<string, TreeEntry>> {
   const raw = await verifiedObject(git, 'tree', id);
   const size = id.length / 2;
@@ -57,7 +59,9 @@ export async function readTree(git: GitRead, id: string): Promise<Map<string, Tr
     if (space < i || nul < space || end > raw.length) throw new Error(`${id} is no list of files`);
     if (['', '.', '..'].includes(name) || name.includes('/') || entries.has(name))
       throw new Error(`${id} has a name git does not write`);
-    entries.set(name, { mode: raw.subarray(i, space).toString(), id: raw.subarray(nul + 1, end).toString('hex') });
+    const mode = raw.subarray(i, space).toString();
+    if (!MODES.has(mode)) throw new Error(`${id} has a mode git does not write`);
+    entries.set(name, { mode, id: raw.subarray(nul + 1, end).toString('hex') });
     i = end;
   }
   return entries;
