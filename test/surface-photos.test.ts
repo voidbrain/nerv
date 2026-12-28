@@ -133,7 +133,7 @@ test('B-468: the sign-in goes in the header, never in the address, and an error 
     },
     tabStorage: () => null,
     appStorage: () => null,
-    installed: () => false,
+    installed: false,
   } as unknown as ConstructorParameters<typeof Session>[0]);
   session.token.set('t'.repeat(32));
   const signal = new AbortController().signal;
