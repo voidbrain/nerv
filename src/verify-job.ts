@@ -5,7 +5,7 @@
  * reason. Never closes on a guess. Plain TypeScript; the checks and the evidence are passed in.
  */
 import { ownerOnly, readSweepEvidence, sweepProposal, type StepEvidence, type SweepItem } from './queue-sweep.ts';
-import type { QueueBatch } from './queue-store.ts';
+import type { QueueBatch, QueueStore } from './queue-store.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readLandingRows } from './landing-zone.ts';
 
@@ -37,8 +37,9 @@ export interface VerifyDeps {
   ciWaitMs?: number;
 }
 
-const CI_ATTEMPTS = 40;
-const CI_WAIT_MS = 60_000;
+/** An hour in all; every look reads each waiting step through gh again. */
+const CI_ATTEMPTS = 12;
+const CI_WAIT_MS = 5 * 60_000;
 
 /** The done queue steps of voidbrain/`repo` whose PR is one of `prs`, with their PR number. */
 export function doneStepPrs(db: DatabaseSync, repo: string, prs: readonly number[]): Map<string, number> {
@@ -46,6 +47,62 @@ export function doneStepPrs(db: DatabaseSync, repo: string, prs: readonly number
   const pick = db.prepare("SELECT step FROM queue_steps WHERE state = 'done' AND pr = ? AND step LIKE ?");
   for (const pr of prs) for (const r of pick.all(pr, `${repo}:%`) as { step: string }[]) found.set(r.step, pr);
   return found;
+}
+
+export interface VerifySource {
+  db: DatabaseSync;
+  /** The lander's rows; null when they could not be read. */
+  landings?(): readonly { id: number; repo: string; pr: number; state: string }[] | null;
+  verifyFromNow?: boolean;
+  startVerify?(job: { repo: string; steps: string[] }, prs: ReadonlyMap<string, number>): Promise<void>;
+}
+
+/**
+ * F-240-T02: after a train landed, one verify job per repository runs for the queue steps whose PRs it merged
+ * (docs/decisions/verify-job.md). It runs beside the supervisor's pass, because it waits for CI on main and the queues
+ * must not. Each lander row is handled once, kept across restarts; a merged row whose PR belongs to no queue step is
+ * marked and starts nothing. Rows are marked when their job ends, so one that failed or was cut off by a restart runs
+ * again. Rows that land while a repository's job runs wait for the next one.
+ */
+export class VerifyJobs {
+  private readonly store: QueueStore;
+  private readonly running = new Set<string>();
+  constructor(store: QueueStore) {
+    this.store = store;
+  }
+
+  pass({ db, landings, verifyFromNow, startVerify }: VerifySource): void {
+    if (!landings || !startVerify) return;
+    const all = landings();
+    if (!all) return;
+    const merged = all.filter((l) => l.state === 'merged');
+    const seen = this.store.verifiedLandings();
+    if (verifyFromNow && !seen.has(0)) {
+      this.store.markVerified([0, ...merged.map((l) => l.id)]);
+      return;
+    }
+    const byRepo = new Map<string, typeof merged>();
+    for (const l of merged)
+      if (!seen.has(l.id) && !this.running.has(l.repo)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
+    for (const [repo, rows] of byRepo) {
+      const prs = rows.map((r) => r.pr);
+      const steps = this.store.doneStepsOfPrs(repo, prs);
+      const ids = rows.map((r) => r.id);
+      if (!steps.length) {
+        this.store.markVerified(ids);
+        continue;
+      }
+      this.running.add(repo);
+      void startVerify({ repo, steps }, doneStepPrs(db, repo, prs))
+        .then(() => this.store.markVerified(ids))
+        .catch((e: unknown) =>
+          console.error(
+            `Verify job for ${repo} did not finish: ${e instanceof Error ? e.message : String(e)}; tried again.`,
+          ),
+        )
+        .finally(() => this.running.delete(repo));
+    }
+  }
 }
 
 /**
@@ -92,7 +149,7 @@ export async function runVerify(
   prs: ReadonlyMap<string, number | null>,
   deps: VerifyDeps,
 ): Promise<VerifyOutcome[]> {
-  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => void setTimeout(r, ms).unref()));
   let outcomes = await judge(steps, prs, deps);
   // A train is looked at right after it lands, when CI on main has hardly begun: wait for that run, then look again.
   for (let attempt = 0; attempt < (deps.ciAttempts ?? CI_ATTEMPTS); attempt++) {

@@ -91,9 +91,10 @@ const ROLES: Record<string, string> = {
 
 /**
  * What the brain process sends back about a model call that has just ended: its usage (`accounting`) and its decision:
- * who asked (the pilot the call is marked
- * with), the route and model the call used, and the one cloud re-ask Misato makes after a measured local failure.
- * Nothing is recorded for a call that never reached a route (no observation), nor for a role that has no decision.
+ * who asked (the pilot
+ * the call is marked with), the route and model the call used, and the one cloud re-ask Misato makes after a measured local failure.
+ * Nothing is recorded for a call that never reached a route (no observation), for a role that has no decision, or for
+ * watch work, which is local by a rule and has no code.
  */
 export function routed(
   method: string,
@@ -104,7 +105,7 @@ export function routed(
   const o = context.observation;
   const role = ROLES[method];
   const accounting = { accounting: o };
-  if (!o || !who || !role) return accounting;
+  if (!o || !who || !role || params.watch) return accounting;
   try {
     return {
       ...accounting,
@@ -123,7 +124,7 @@ export function routed(
   }
 }
 
-const NAME = /^[\w .:/@+-]{1,100}$/u;
+const NAME = /^[\p{L}\p{M}\p{N}_ .:/@+-]{1,100}$/u;
 const KEYS = 'hops,model,pilot,request,role,route,sortieId';
 
 /** A decision from outside, or null: only these keys, bounded names and known codes ever reach the store. */

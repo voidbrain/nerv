@@ -168,11 +168,17 @@ function world(opts: { fromNow: boolean; failStarts?: number }) {
   return { supervisor, landings, outcomes, unread: (v: boolean) => (unread = v) };
 }
 
+/** One pass, and the job it started, which runs beside it. */
+async function pass(w: ReturnType<typeof world>) {
+  await w.supervisor.tick();
+  await new Promise((r) => setImmediate(r));
+}
+
 describe('F-240-T05 across lander rows, supervisor and job', () => {
   it('one landed train leaves its steps closed or handed to the owner, and only its own repository', async () => {
     const w = world({ fromNow: false });
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' }, { id: 2, repo: 'alpha', pr: 8, state: 'merged' });
-    await w.supervisor.tick();
+    await pass(w);
     assert.equal(w.outcomes.length, 1);
     assert.deepEqual(
       w.outcomes[0]!.map((o) => [o.step, o.outcome]),
@@ -187,24 +193,24 @@ describe('F-240-T05 across lander rows, supervisor and job', () => {
   it('the first pass after the wiring takes past merged rows as handled; later rows start a job', async () => {
     const w = world({ fromNow: true });
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' }, { id: 2, repo: 'alpha', pr: 8, state: 'merged' });
-    await w.supervisor.tick();
+    await pass(w);
     assert.equal(w.outcomes.length, 0, 'history starts no job');
     w.landings.push({ id: 3, repo: 'alpha', pr: 9, state: 'merged' });
-    await w.supervisor.tick();
+    await pass(w);
     assert.deepEqual(
       w.outcomes.flat().map((o) => o.step),
       [C],
     );
-    await w.supervisor.tick();
+    await pass(w);
     assert.equal(w.outcomes.length, 1, 'once');
   });
 
   it('a train still on its way at the first pass gets its job once it lands', async () => {
     const w = world({ fromNow: true });
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'running' });
-    await w.supervisor.tick();
+    await pass(w);
     w.landings[0]!.state = 'merged';
-    await w.supervisor.tick();
+    await pass(w);
     assert.deepEqual(
       w.outcomes.flat().map((o) => o.step),
       [A],
@@ -215,10 +221,10 @@ describe('F-240-T05 across lander rows, supervisor and job', () => {
     const w = world({ fromNow: true });
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' });
     w.unread(true);
-    await w.supervisor.tick();
+    await pass(w);
     w.unread(false);
-    await w.supervisor.tick();
-    await w.supervisor.tick();
+    await pass(w);
+    await pass(w);
     assert.equal(w.outcomes.length, 0);
   });
 
@@ -233,9 +239,9 @@ describe('F-240-T05 across lander rows, supervisor and job', () => {
   it('a job that failed to start is tried again on the next pass', async () => {
     const w = world({ fromNow: false, failStarts: 1 });
     w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' });
-    await w.supervisor.tick();
+    await pass(w);
     assert.equal(w.outcomes.length, 0);
-    await w.supervisor.tick();
+    await pass(w);
     assert.equal(w.outcomes.length, 1);
     assert.equal(w.outcomes[0]![0]!.outcome, 'closed');
   });
