@@ -2,9 +2,12 @@
 // list costs nothing) says which PRs moved; a merged one is read once and kept, an open one's checks are read again. The
 // view is the one a full read gives. Below the reserve it asks nothing and keeps what it has. A fake gh; invented data.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { GithubLimit } from '../src/github-limit.ts';
 import { LandingZoneReader } from '../src/landing-zone.ts';
+// @ts-expect-error a plain ES module tool without types
+import { buildComment } from '../tools/post-review.mjs';
 
 const START = Date.parse('2030-01-08T09:00:00Z');
 const CYCLE = 5 * 60_000;
@@ -53,7 +56,7 @@ function github(...prs: Row[]) {
           args.find((a) => a.startsWith('repos/'))!,
           /^repos\/voidbrain\/alpha\/pulls\?/,
         );
-        const tag = `W/"${Buffer.from(body).toString('base64').slice(-40)}${body.length}"`;
+        const tag = `W/"${createHash('sha256').update(body).digest('hex')}"`;
         if (args.includes(`If-None-Match: ${tag}`)) {
           g.calls.push('look 304');
           throw Object.assign(new Error('gh: HTTP 304'), { stdout: 'HTTP/2.0 304 Not Modified\r\n\r\n' });
@@ -170,6 +173,51 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
     const view = await z.next();
     assert.deepEqual(g.asked(), ['list', 'look', 'list']);
     assert.deepEqual(view, await z.whole());
+  });
+
+  it('after any mix of changes the view is the one a full read gives', async () => {
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const head = () =>
+      pick(2 ** 30)
+        .toString(16)
+        .padStart(40, '0');
+    const g = github(...Array.from({ length: 30 }, (_, i) => pr(30 - i, i < 6 ? { state: 'OPEN' } : {})));
+    const z = setup(g);
+    await z.read();
+    const seen = new Set<string>();
+    for (let cycle = 1; cycle <= 60; cycle++) {
+      const updatedAt = new Date(z.clock.now + 60_000).toISOString();
+      for (let i = pick(4); i > 0; i--) {
+        const at = g.prs[pick(12)]!;
+        const verdict = (head: string, word: string) => ({
+          author: { login: 'voidbrain' },
+          authorAssociation: 'OWNER',
+          createdAt: updatedAt,
+          body: buildComment({ verdict: word, head, kind: 'code', findings: `Invented finding ${cycle}.` }),
+        });
+        const change = [
+          { statusCheckRollup: [running, pr(1).statusCheckRollup][pick(2)] }, // no new time: GitHub gives none
+          { updatedAt, headRefOid: head() },
+          { updatedAt, title: `Renamed ${cycle}`, isDraft: pick(2) === 0 },
+          { updatedAt, state: 'MERGED', mergedAt: updatedAt },
+          { updatedAt, state: 'CLOSED', mergedAt: null },
+          { updatedAt, comments: [verdict(at.headRefOid, ['APPROVE', 'CHANGES'][pick(2)]!)] },
+          { updatedAt, reviewDecision: 'CHANGES_REQUESTED' },
+        ][pick(7)]!;
+        if (at.state === 'OPEN' || 'title' in change || 'comments' in change)
+          g.change(at.number, change as Partial<Row>);
+      }
+      if (pick(3) === 0) g.prs = [pr(g.prs[0]!.number + 1, { state: 'OPEN', updatedAt }), ...g.prs];
+      const view = await z.next();
+      assert.deepEqual(view, await z.whole(), `cycle ${cycle}`);
+      for (const p of view.state === 'ready' ? view.prs : []) {
+        seen.add(p.status);
+        if (p.sentBack) seen.add('sent back');
+        if (p.reviewed) seen.add(p.reviewed);
+      }
+    }
+    for (const word of ['merged', 'closed', 'sent back', 'approved', 'outdated']) assert.ok(seen.has(word), word);
   });
 
   it('below the reserve it asks GraphQL nothing and keeps what it has, and goes on once there is room', async () => {
