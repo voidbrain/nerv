@@ -33,6 +33,7 @@ import { knownColour } from './print-colour.ts';
 import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability, type Orientation } from './printability.ts';
+import { fileHash } from './printer-start-args.ts';
 import { approvalCard, slicedLine } from './print-reply-text.ts';
 
 /**
@@ -126,6 +127,8 @@ export interface PrintPartReply {
     parts?: string;
     drone?: string;
     sha256?: string;
+    /** B-497-T04: the hash of the sliced file itself, which printer.start checks. */
+    fileSha256?: string;
     /** B-613: "Textured PEI Plate, 45 °C": the plate it was sliced for and its bed temperature. */
     plate?: string;
     /** B-613-T02: what the slicer warned of, as `SliceWarning` words joined with ", "; the card says it in plain words. */
@@ -528,7 +531,20 @@ export interface SlicedPlate {
   warnings?: SliceWarning[];
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
+  /** B-497-T04: the SHA-256 of the .gcode.3mf it wrote; printer.start refuses another file. An older base sends none. */
+  fileSha256?: string;
 }
+
+/** What this base's own slicer wrote, as the answer of a base that slices for others says it. */
+export const slicedHere = (result: SliceResult, lanPrinter: boolean): SlicedPlate => ({
+  outputPath: result.outputPath,
+  profileName: result.profile.name,
+  estimate: result.estimate,
+  plate: result.plate,
+  warnings: result.warnings,
+  ...fileHash(result.outputPath),
+  ...(lanPrinter ? { lanPrinter: true as const } : {}),
+});
 
 /** F-121-T04: a slice waiting to be sent to the slicing base; the coordinator sends it over the Kaji line. */
 export interface PendingRemotePrint {
@@ -701,6 +717,7 @@ export function finishPrintPart(
             ? {
                 ...label,
                 sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
+                ...(outcome.fileSha256 ? { fileSha256: outcome.fileSha256 } : {}),
               }
             : {}),
         }
@@ -749,14 +766,7 @@ export function printPartByChat(
   } catch (error) {
     return finishPrintPart(ready.prepared, error as Error);
   }
-  return finishPrintPart(ready.prepared, {
-    outputPath: result.outputPath,
-    profileName: result.profile.name,
-    estimate: result.estimate,
-    plate: result.plate,
-    warnings: result.warnings,
-    ...(lanPrinter ? { lanPrinter: true as const } : {}),
-  });
+  return finishPrintPart(ready.prepared, slicedHere(result, lanPrinter));
 }
 
 /**

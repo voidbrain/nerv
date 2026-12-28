@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 /**
  * The arguments printer.start takes. Beyond the file and the material, they name what the file holds for Casper and the
@@ -36,4 +37,13 @@ export function printerStartHash(args: Record<string, unknown>): { fileSha256?: 
 export function refuseChangedFile(content: Buffer, fileSha256: string | undefined): void {
   if (fileSha256 !== undefined && createHash('sha256').update(content).digest('hex') !== fileSha256)
     throw new Error('The sliced file changed since it was sliced: nothing was sent. Slice it again.');
+}
+
+/** B-497-T04: the SHA-256 of a file that was just sliced; none when it cannot be read. */
+export function fileHash(path: string): { fileSha256?: string } {
+  try {
+    return { fileSha256: createHash('sha256').update(readFileSync(path)).digest('hex') };
+  } catch {
+    return {};
+  }
 }

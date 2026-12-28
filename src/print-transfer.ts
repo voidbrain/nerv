@@ -1,3 +1,4 @@
+import { fileHash } from './printer-start-args.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix, win32 } from 'node:path';
@@ -92,20 +93,9 @@ export interface PartTransfer {
 /** Sends one part message to a base; resolves with its signed answer or rejects with code EREFUSED or EUNREACHABLE. */
 export type PartTransferSend = (base: string, message: PartTransfer) => Promise<unknown>;
 
-/** B-497-T04: the slicing base's answer also carries the SHA-256 of the .gcode.3mf it wrote; an older base sends none. */
-type HashedPlate = SlicedPlate & { fileSha256?: string };
-
 export interface PartTransferAnswer {
   status: number;
-  value: { need: 'content' } | { sliced: HashedPlate } | { error: string };
-}
-
-function fileHash(path: string): { fileSha256?: string } {
-  try {
-    return { fileSha256: sha256(readFileSync(path)) };
-  } catch {
-    return {};
-  }
+  value: { need: 'content' } | { sliced: SlicedPlate } | { error: string };
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -355,7 +345,7 @@ function parseEstimate(value: unknown): SliceEstimate | undefined {
 }
 
 /** The slicing base's answer, checked: the sliced file is only ever named back to that base, in the hand-off. */
-function parseAnswer(value: unknown): { need: 'content' } | { sliced: HashedPlate } | undefined {
+function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlate } | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const v = value as Record<string, unknown>;
   if (v.need === 'content') return { need: 'content' };
@@ -442,11 +432,7 @@ export async function completeRemotePrint(
       );
     }
     if (!answer || !('sliced' in answer)) return notSliced(pending, `${base} gave an answer NERV does not understand.`);
-    const reply = finishPrintPart(prepared, answer.sliced, base, labels, colours);
-    const { fileSha256 } = answer.sliced;
-    // The slicing base that sent it has a printer.start that takes the hash, as it takes the labels.
-    if (labels && fileSha256 && reply.lanPrint) Object.assign(reply.lanPrint, { fileSha256 });
-    return reply;
+    return finishPrintPart(prepared, answer.sliced, base, labels, colours);
   } catch (error) {
     const e = error as { code?: string; message?: string };
     if (e.code === 'EREFUSED') return notSliced(pending, `${base} refused the part: ${e.message ?? 'refused'}`);

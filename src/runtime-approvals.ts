@@ -30,6 +30,7 @@ import {
   finishPrintPart,
   isPendingRemotePrint,
   sliceLibraryPartAsync,
+  slicedHere,
   type NamedPart,
   type PartContent,
   type PendingRemotePrint,
@@ -309,13 +310,7 @@ export class RuntimeApprovals {
       if ('reply' in ready) return ready.reply;
       if (home && pending.blueprint.base === readConfig(home).base.id) {
         return sliceLibraryPartAsync(home, ready.prepared.request, ready.content).then(
-          (sliced) =>
-            finishPrintPart(ready.prepared, {
-              outputPath: sliced.outputPath,
-              profileName: sliced.profile.name,
-              estimate: sliced.estimate,
-              ...(readConfig(home).prints?.printer ? { lanPrinter: true as const } : {}),
-            }),
+          (sliced) => finishPrintPart(ready.prepared, slicedHere(sliced, Boolean(readConfig(home).prints?.printer))),
           (e: unknown) => finishPrintPart(ready.prepared, e instanceof Error ? e : new Error('the slicer failed')),
         );
       }

@@ -22,7 +22,7 @@ test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced f
       join(home, 'config.json'),
       JSON.stringify({
         base: { id: 'NERV-02', name: 'Printer' },
-        prints: { printer: { host: '192.0.2.7', serial: 'TESTSERIAL0001', certSha256: 'ab'.repeat(32) } },
+        prints: { printer: { host: '192.168.1.50', serial: 'TESTSERIAL0001', ca: '/invented/printer.cer' } },
       }),
     );
     writeFileSync(

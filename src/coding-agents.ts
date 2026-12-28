@@ -34,7 +34,7 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
-import { sandboxedStart } from './opencode-sandbox.ts';
+import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -649,11 +649,10 @@ export function createAgentRunner(
       try {
         start =
           kind === 'opencode'
-            ? sandboxedStart(jobGitDirs(worktree).common, bin, command.args, platform, agentEnv.PATH)
+            ? opencodeStart(tie.folder, lent !== undefined, bin, command.args, platform, agentEnv.PATH)
             : [bin, command.args];
       } catch (e) {
-        const failed = new Error(`setup: opencode has no sandbox here: ${e instanceof Error ? e.message : e}`);
-        void giveBack(false).then((back) => reject(back ?? failed));
+        void giveBack(false).then((back) => reject(back ?? e));
         return;
       }
       const child = spawn(...notedStart(note, ...start), {

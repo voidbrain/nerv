@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
 import { checkPrintability } from './printability.ts';
-import { phraseLanguage, type LibraryRead, type PreparedPrint, type PrintPartReply } from './print-job.ts';
+import {
+  NUMBER_WORDS,
+  phraseLanguage,
+  type LibraryRead,
+  type PreparedPrint,
+  type PrintPartReply,
+} from './print-job.ts';
 
 /**
  * F-121-T10: "stampa <name> da misc" / "print <name> from misc": loose files in `<NERV home>/prints/misc` print by
@@ -20,33 +26,36 @@ export interface MiscPhrase {
 }
 
 const MISC =
-  /^(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+(.+?)\s+(?:da|from)\s+(?:the\s+)?misc(?:\s+folder)?((?:[\s,;.!?].*)?)$/iu;
-const WORDS: Record<string, number> = { un: 1, uno: 1, una: 1, due: 2, two: 2, tre: 3, three: 3, four: 4, quattro: 4 };
-const countOf = (text: string) => (/^\d+$/.test(text) ? Number(text) : WORDS[text.toLowerCase()]);
-const LEADING = /^(\d{1,3})\s+(.+)$/u;
+  /^(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+(.+?)\s+(?:da|dalla\s+cartella|from)\s+(?:the\s+)?misc(?:\s+folder)?((?:[\s,;.!?].*)?)$/iu;
+const countOf = (text: string) => (/^\d+$/.test(text) ? Number(text) : NUMBER_WORDS[text.toLowerCase()]);
+const LEADING = /^(\d{1,3}|\p{L}+)\s+(?:(?:pezzi|copie|pieces|copies)\s+(?:di|of)\s+)?(.+)$/iu;
 const TRAILING =
-  /^(.+?)[,;]?\s+(?:(?:e|and|anche|also)\s+)*(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3}|[a-z]+)\s+(?:pezzi|copie|pieces|copies))$/iu;
-const MATERIAL = /^(.+?)[,;]?\s+(?:in|di|of)\s+([a-z][\w-]*)$/iu;
+  /^(.+?)[,;]?\s+(?:(?:e|and|anche|also|in)\s+)*(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3}|[a-z]+)\s+(?:pezzi|copie|pieces|copies))$/iu;
+/** "di" and "of" also stand in a file's own name ("supporto di bobina"): after them only a filament is a material. */
+const FILAMENT = /^(?:tpu|pla|asa|abs|petg)\b/iu;
+const MATERIAL = /^(.+?)[,;]?\s+(in|di|of)\s+([a-z][\w-]*)$/iu;
 const ARTICLE = /^(?:(?:il|lo|la|i|gli|le|the)\s+|l['’]\s*)/iu;
+const POLITE = /[\s,]+(?:per\s+favore|please)$/iu;
 
 /** Parse a misc print request; undefined when the phrase does not end in "da misc" / "from misc". */
 export function parseMiscPhrase(phrase: string): MiscPhrase | undefined {
   const found = MISC.exec(phrase.trim());
   if (!found) return undefined;
   // Options may stand before or after "misc": "2 copie di clip da misc", "clip da misc, 2 copie in PLA".
-  let rest = `${found[1]!.trim()}${found[2]!.replace(/[\s.!?]+$/u, '')}`;
+  let rest = `${found[1]!.trim()}${found[2]!.replace(/[\s.!?]+$/u, '')}`.replace(POLITE, '');
   let count: number | undefined;
   let material: string | undefined;
   const takeMaterial = () => {
     const named = MATERIAL.exec(rest);
-    if (!named || material) return;
+    if (!named || material || (named[2]!.toLowerCase() !== 'in' && !FILAMENT.test(named[3]!))) return;
     rest = named[1]!;
-    material = named[2]!.toUpperCase();
+    material = named[3]!.toUpperCase();
   };
   takeMaterial();
   const leading = LEADING.exec(rest);
-  if (leading) {
-    count = Number(leading[1]);
+  const leadingCount = leading ? countOf(leading[1]!) : undefined;
+  if (leading && leadingCount !== undefined) {
+    count = leadingCount;
     rest = leading[2]!;
   }
   const trailing = TRAILING.exec(rest);
@@ -90,20 +99,41 @@ export function prepareLoosePrint(
     };
   }
   const say = (reply: string, extra: Partial<PrintPartReply> = {}) => ({ reply: { handled: true, reply, ...extra } });
-  if (!home) return say('Printing is not available here: no NERV home.', { sliced: false });
+  const language = phraseLanguage(phrase);
+  const it = language === 'it';
+  if (!home)
+    return say(
+      it ? 'Qui non si può stampare: manca la cartella di NERV.' : 'Printing is not available here: no NERV home.',
+      { sliced: false },
+    );
   const copies = misc.count ?? 1;
-  if (copies > deps.maxCopies) return say(`At most ${deps.maxCopies} copies fit on a plate; ask again with fewer.`);
-  const picked = pickMiscFile(home, misc.name);
+  if (copies > deps.maxCopies)
+    return say(
+      it
+        ? `Su un piatto stanno al massimo ${deps.maxCopies} copie; chiedi di nuovo con meno.`
+        : `At most ${deps.maxCopies} copies fit on a plate; ask again with fewer.`,
+    );
+  const picked = pickMiscFile(home, misc.name, language);
   if (picked.status === 'ask') return say(picked.question, { needsAnswer: true });
-  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material);
+  // A sliced file is not a model: slicing it again would drop what it was sliced for (F-121-T11 prints it as it is).
+  if (/\.gcode\.3mf$/iu.test(picked.file))
+    return say(
+      it
+        ? `${picked.file} è già affettato: da qui NERV non lo stampa ancora; mettici il modello (.stl o .3mf), oppure aprilo tu in Bambu Connect.`
+        : `${picked.file} is already sliced: NERV does not print it from here yet; put the model there (.stl or .3mf), or open it in Bambu Connect yourself.`,
+      { sliced: false },
+    );
+  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material, language);
   if (profile.status === 'ask') return say(`${picked.file}: ${profile.question}`, { needsAnswer: true });
   const spool = profile.material === 'TPU';
-  const plan =
-    `${picked.file} from misc: ${copies} ${copies === 1 ? 'copy' : 'copies'}, ` +
-    `profile ${profile.profile.name} (${profile.material}, ${spool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
+  const plan = it
+    ? `${picked.file} da misc: ${copies} ${copies === 1 ? 'copia' : 'copie'}, ` +
+      `profilo ${profile.profile.name} (${profile.material}, ${spool ? 'bobina esterna' : 'AMS'}, temperature dal profilo)`
+    : `${picked.file} from misc: ${copies} ${copies === 1 ? 'copy' : 'copies'}, ` +
+      `profile ${profile.profile.name} (${profile.material}, ${spool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
   const read = deps.read(home, picked.file);
-  if (read.status !== 'ok') return say(`${plan}. Not sliced: ${read.reason}`, { sliced: false });
-  const language = phraseLanguage(phrase);
+  if (read.status !== 'ok')
+    return say(`${plan}. ${it ? 'Non affettato' : 'Not sliced'}: ${read.reason}`, { sliced: false });
   const check = checkPrintability(read.content, picked.file.slice(picked.file.lastIndexOf('.')), language);
   if (!check.ok) return say(`${plan}. ${check.text}`, { sliced: false });
   const rotation = check.best?.orientation;
@@ -117,6 +147,7 @@ export function prepareLoosePrint(
   return {
     prepared: {
       plan,
+      lang: language,
       request: {
         version: 1,
         part: { file: picked.file, sha256: read.sha256, bytes: read.content.length },
@@ -138,7 +169,8 @@ export function prepareLoosePrint(
 export type MiscFile = { status: 'ok'; file: string } | { status: 'ask'; question: string };
 
 /** The files of `prints/misc` (not its folders), by name; the closest match, a question when several match or none does. */
-export function pickMiscFile(home: string, name: string): MiscFile {
+export function pickMiscFile(home: string, name: string, lang: 'it' | 'en' = 'en'): MiscFile {
+  const it = lang === 'it';
   const folder = join(printLibraryRoot(home), 'misc');
   let files: string[];
   try {
@@ -150,7 +182,12 @@ export function pickMiscFile(home: string, name: string): MiscFile {
     files = [];
   }
   if (!files.length)
-    return { status: 'ask', question: `The misc folder is empty or missing (${folder}). Put the file there first.` };
+    return {
+      status: 'ask',
+      question: it
+        ? `La cartella misc è vuota o manca (${folder}). Metti prima lì il file.`
+        : `The misc folder is empty or missing (${folder}). Put the file there first.`,
+    };
   const wanted = key(name);
   const exact = files.filter((file) => key(file) === wanted || stem(file) === wanted);
   const wantedWords = words(wanted);
@@ -165,8 +202,12 @@ export function pickMiscFile(home: string, name: string): MiscFile {
   return {
     status: 'ask',
     question: matches.length
-      ? `"${name}" matches several files in misc: ${listed}. Which one?`
-      : `No file in misc matches "${name}". Files in misc: ${listed}. Which one?`,
+      ? it
+        ? `"${name}" corrisponde a più file in misc: ${listed}. Quale?`
+        : `"${name}" matches several files in misc: ${listed}. Which one?`
+      : it
+        ? `Nessun file in misc corrisponde a "${name}". File in misc: ${listed}. Quale?`
+        : `No file in misc matches "${name}". Files in misc: ${listed}. Which one?`,
   };
 }
 
@@ -174,7 +215,12 @@ export type MiscProfile =
   { status: 'ok'; profile: SlicerProfile; material: string } | { status: 'ask'; question: string };
 
 /** The profile for the material the owner named, or the base's only profile; the material is its own name's word. */
-export function pickMiscProfile(allowlist: readonly SlicerProfile[], material?: string): MiscProfile {
+export function pickMiscProfile(
+  allowlist: readonly SlicerProfile[],
+  material?: string,
+  lang: 'it' | 'en' = 'en',
+): MiscProfile {
+  const it = lang === 'it';
   const names = allowlist.map((profile) => profile.name).join(', ') || '(none)';
   const candidates = material
     ? allowlist.filter((profile) =>
@@ -186,14 +232,20 @@ export function pickMiscProfile(allowlist: readonly SlicerProfile[], material?: 
   if (candidates.length === 1) {
     const profile = candidates[0]!;
     const own = words(profile.name).find((word) => /^(?:tpu|pla|asa|abs|petg)$/iu.test(word));
-    return { status: 'ok', profile, material: material ?? own?.toUpperCase() ?? profile.name };
+    return { status: 'ok', profile, material: own?.toUpperCase() ?? material ?? profile.name };
   }
   return {
     status: 'ask',
     question: material
       ? candidates.length
-        ? `"${material}" matches several slicer profiles: ${candidates.map((p) => p.name).join(', ')}. Which one?`
-        : `No slicer profile for ${material}. Allowed profiles: ${names}. Which material?`
-      : `Which material? Allowed profiles: ${names}. Say "stampa … da misc in <material>".`,
+        ? it
+          ? `"${material}" corrisponde a più profili: ${candidates.map((p) => p.name).join(', ')}. Quale?`
+          : `"${material}" matches several slicer profiles: ${candidates.map((p) => p.name).join(', ')}. Which one?`
+        : it
+          ? `Nessun profilo per ${material}. Profili ammessi: ${names}. Quale materiale?`
+          : `No slicer profile for ${material}. Allowed profiles: ${names}. Which material?`
+      : it
+        ? `Quale materiale? Profili ammessi: ${names}. Scrivi "stampa … da misc in <materiale>".`
+        : `Which material? Allowed profiles: ${names}. Say "print … from misc in <material>".`,
   };
 }

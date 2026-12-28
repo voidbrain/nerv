@@ -75,3 +75,9 @@ test('B-497-T02: "sì il X per la pinna e il Y per il retro" puts each part in i
   assert.ok('prepared' in out, JSON.stringify(out));
   assert.equal(out.prepared.label?.parts, 'GPS buzzer fin x1 and O4 antennas, back bumper x1');
 });
+
+test('B-497-T02: "the rear bumper for Smoke" names the drone, not a piece of the request', async () => {
+  const out = await prepareBlueprintPrint('print the fin and the bumper for Smoke', smoke, 'the rear bumper for Smoke');
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.equal(out.prepared.label?.parts, 'GPS buzzer fin x1 and O4 antennas, back bumper x1');
+});

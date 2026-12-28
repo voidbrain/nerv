@@ -1825,7 +1825,7 @@ test(
           // The print phrase is the owner's own words, never text the planner or a tool wrote.
           assert.deepEqual(chat.steps[0]!.args, { phrase });
           const sliced = chat.steps[0]!.result as { reply: string; handoff: Record<string, unknown> };
-          assert.ok(sliced.reply.includes('foot (left) x1 and foot (right) x1'), sliced.reply);
+          assert.ok(/piedino sinistro .*x1 e piedino destro .*x1/.test(sliced.reply), sliced.reply);
           assert.deepEqual(
             fpv.calls.map((c) => c.tool),
             ['get_drone'],

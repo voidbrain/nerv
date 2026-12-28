@@ -8,10 +8,12 @@ import { fold } from './print-part-names.ts';
 const PIECES = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 /** Words that only frame an answer ("quello posteriore", "the rear one"), or an article: they name no part. */
 const NOISE = new Set(
-  'il lo la i gli le l un uno una the a an di del della dei delle of quello quella quelli quelle intendo intendevo voglio solo only one ones i mean'.split(
+  'il lo la i gli le l un uno una the a an di del della dei delle of quello quella quelli quelle intendo intendevo voglio solo only one ones i mean sì si yes ok'.split(
     ' ',
   ),
 );
+
+const STANDS_FOR = /^(.+?)\s+(?:per|for)\s+(.+)$/iu;
 
 /**
  * B-497-T02: a second fleet.print after a plate was sliced would slice the rest of the request apart: the model proposes
@@ -66,20 +68,26 @@ export function answeredRequests(phrase: string, answer: string): string[] {
   const pieces = parsed.part.split(PIECES).filter((piece) => piece.trim());
   const given = answer
     .split(PIECES)
-    .map(cleaned)
-    .filter((piece) => keys(piece).length);
+    .map((piece) => {
+      // "il GPS buzzer fin per la pinna": the words after "per" name the piece of the request it stands for.
+      const [, part, stands] = STANDS_FOR.exec(piece) ?? [];
+      return stands ? { piece: cleaned(part!), stands: keys(stands) } : { piece: cleaned(piece), stands: undefined };
+    })
+    .filter(({ piece }) => keys(piece).length);
   if (!given.length) return [];
   const italian = phraseLanguage(phrase) === 'it';
   const build = (parts: string[]) =>
     `${italian ? 'stampa' : 'print'}${parsed.count ? ` ${parsed.count}` : ''} ${parts.join(italian ? ' e ' : ' and ')} ${italian ? 'di' : 'for'} ${parsed.target}`;
   const replaced = [...pieces];
   const extra: string[] = [];
-  for (const piece of given) {
-    const words = keys(piece);
-    const at = replaced.findIndex((own) => {
-      const ownKeys = keys(own);
-      return ownKeys.length > 0 && ownKeys.every((word) => words.includes(word));
-    });
+  for (const { piece, stands } of given) {
+    const placeOf = (words: string[]) =>
+      replaced.findIndex((own) => {
+        const ownKeys = keys(own);
+        return ownKeys.length > 0 && ownKeys.every((word) => words.includes(word));
+      });
+    const named = stands ? placeOf(stands) : -1;
+    const at = named >= 0 ? named : placeOf(keys(piece));
     if (at >= 0) replaced[at] = piece;
     else extra.push(piece);
   }

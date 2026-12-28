@@ -6,7 +6,8 @@
   "goal": "Failing test first: after a clarification fleet.print keeps a multi-part request as one plate",
   "status": "implemented",
   "acceptance": [
-    "After fleet.print asks back about a multi-part request and the owner answers, the next fleet.print slices ONE plate with every part: deterministically in NERV (fleet.print takes the owner's answer with the original phrase, the coordinator proposing it the way B-483 routes print reads; a second fleet.print in the same turn after the plate sliced is refused with 'propose printer.start for its lanPrint'), prompt wording only if that cannot be done; failing test first: an Italian two-part request with a clarification yields one sliced plate with both parts."
+    "After fleet.print asks back about a multi-part request and the owner answers, the next fleet.print slices ONE plate with every part: deterministically in NERV (fleet.print takes the owner's answer with the original phrase, the coordinator proposing it the way B-483 routes print reads; a second fleet.print in the same turn after the plate sliced is refused with 'propose printer.start for its lanPrint'), prompt wording only if that cannot be done; failing test first: an Italian two-part request with a clarification yields one sliced plate with both parts.",
+    "2026-12-28, review: \"sì il X per la pinna e il Y per il retro\", the owner's own answer, gives one plate. A word NERV does not know (\"davanti\", \"entrambi\") asks again. After a plate was sliced, a second, different print in the same turn waits for a new request. The coordinator does not propose the answered print by itself."
   ],
   "dependsOn": [
     "B-497-T01"
