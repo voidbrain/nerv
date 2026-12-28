@@ -4,7 +4,7 @@
   "parent": "F-241",
   "title": "An APPROVE stays valid when the only later commits are merges from main",
   "goal": "An APPROVE stays valid when the only later commits are merges from main",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision F-241-T04: the review state of a PR counts an APPROVE on an earlier head as current when every later commit is a merge of main with no other change; any other commit makes it outdated; tests for both cases"
   ],
@@ -30,13 +30,21 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1968,
       "note": "owner answer recorded"
+    },
+    {
+      "pr": 2934,
+      "note": "opened by NERV from coding/f-241-t05-d107359b"
+    },
+    {
+      "pr": 2936,
+      "note": "joined in the fourteenth group"
     }
   ],
   "areas": [

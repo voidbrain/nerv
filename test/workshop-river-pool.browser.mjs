@@ -16,6 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: {
+    tier: 'Model tier: strong',
     // F-181-T33 (the mock): the pool's head says its order and who picks from it.
     pool: 'Not in a batch yet · Workshop order · each queue picks from the top',
     owner: 'your step',
@@ -28,6 +29,7 @@ const WORDS = {
     idle: 'Niente è in corso nelle code di NERV: un lotto tenuto fuori da esse non appare In corso.',
     pool: "Non ancora in un lotto · ordine del Workshop · ogni coda prende dall'alto",
     owner: 'passo tuo',
+    tier: 'Livello del modello: forte',
     parked: 'Parcheggiati (1)',
     area: 'area core completata',
     feature: 'Alpha:F-001 completata',
@@ -74,6 +76,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }),
           step('F-001-T03', {
             title: 'Invented step after the check',
+            tier: 'strong',
             placement: 3,
             state: 'locked',
             agentReady: false,
@@ -144,6 +147,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(chips[0][1], /🧑/, 'the owner step is marked');
           assert.match(chips[0][1], new RegExp(w.owner), 'and says so in words');
+          // F-185-T25: a step's model tier is its chip's bars, the words on hover; a step without one has none.
+          assert.deepEqual(
+            await evaluate(
+              `[...${pool}.querySelectorAll('[data-pool-step] bx-level-bars')].map((m) => [m.closest('[data-pool-step]').dataset.poolStep, m.querySelectorAll('rect[data-on]').length, m.title])`,
+            ),
+            [['Alpha:F-001-T03', 3, w.tier]],
+          );
           // F-238-T08: the chip looked at shows its line. Changed with F-238-T11 (was: with the switch on): the switch
           // draws the batches' lines, a pool step's only with its card (🧱 Bricks B-106-T01).
           await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);

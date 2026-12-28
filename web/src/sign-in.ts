@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { BxButton } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { Session, type SignInFailure } from './session.ts';
 
 /** F-130-T01: the dashboard's sign-in box over the shared Session (same rules as live.js). */
 @Component({
   selector: 'nerv-sign-in',
+  imports: [BxButton],
   host: { class: 'nerv-sign-in' },
   template: `
     <section aria-labelledby="signin-title">
@@ -13,7 +15,7 @@ import { Session, type SignInFailure } from './session.ts';
       <form (submit)="$event.preventDefault(); submit(value.value); value.value = ''">
         <label for="signin-value">{{ t().signInLabel }}</label>
         <input id="signin-value" #value type="password" autocomplete="off" placeholder="XXXX-XXXX" />
-        <button type="submit">{{ t().signInButton }}</button>
+        <bx-button type="submit" variant="primary">{{ t().signInButton }}</bx-button>
       </form>
       @if (message()) {
         <p role="alert" class="error">{{ message() }}</p>
@@ -54,17 +56,15 @@ import { Session, type SignInFailure } from './session.ts';
       border-radius: 4px;
       padding: 8px;
     }
-    button {
-      background: var(--brand-bg);
-      color: var(--brand-fg);
-      border: 0;
-      border-radius: 4px;
-      padding: 8px 14px;
-      font-weight: 600;
-      cursor: pointer;
+    bx-button {
+      --bx-control-height: 0;
+      --bx-control-letter-spacing: normal;
+      --bx-control-padding: 7px 13px;
+      --bx-control-radius: 4px;
+      --bx-font-size-md: 1em;
+      --bx-font-weight-medium: 600;
     }
-    input:focus-visible,
-    button:focus-visible {
+    input:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
     }

@@ -155,7 +155,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
-import { StepTierLine } from './step-tier-line.ts';
+import { StepTierLine, tierLevel } from './step-tier-line.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
@@ -822,8 +822,7 @@ function readRiverLines(): boolean {
                     }
                     @if (r.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }
-                    <span class="wg-node-id">{{ r.node.id }}</span>
+                    }<nerv-step-tier bars [tier]="r.node.tier" /><span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">@for (part of titleParts(r.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                     @if (roleOf(r.node.id); as role) {
                       <span class="wg-role" data-testid="wg-role">{{
@@ -1320,7 +1319,7 @@ function readRiverLines(): boolean {
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
                     @if (p.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }
+                    }<nerv-step-tier bars [tier]="p.node.tier" />
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
                       @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
@@ -5237,6 +5236,7 @@ export class WorkGraphView {
       projectLabel: repo.name,
       projectMark: repo.mark,
       ...(n.category ? { categoryIcon: n.category, categoryLabel: this.catWords()[n.category] } : {}),
+      level: tierLevel(n.tier, this.language.lang()),
       // The edge takes the tile's own colour, set on it as a custom property.
       areaStyle: { area: n.area, colorSlot: 'series-blue', pattern: 'solid', colorToken: '--wg-tm-colour' },
       meta: list(this.nodeHours(n), this.slackShort(n), this.macroShort(n)),

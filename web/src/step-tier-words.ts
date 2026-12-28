@@ -1,6 +1,7 @@
 /** F-185-T25: how the page says a step's and a batch's model tier, in English and Italian. Plain TypeScript. */
+import type { BxLevel } from '@voidbrain/bricks/components';
 import { runRows, type Runner, type RunSettings } from '../../src/queue-runs.ts';
-import { TIER_WORDS, tierModel, tierPicks, tierTop, type StepTier } from '../../src/step-tier.ts';
+import { STEP_TIERS, TIER_WORDS, tierModel, tierPicks, tierTop, type StepTier } from '../../src/step-tier.ts';
 
 type PageLanguage = 'en' | 'it';
 const TITLE = { en: 'Model tier', it: 'Livello del modello' } as const;
@@ -9,6 +10,10 @@ const DEFAULT = { en: "the agent's default", it: "predefinito dell'agente" } as 
 /** The whole words of the mark: "Model tier: strong". */
 export const tierTitle = (tier: StepTier, language: PageLanguage): string =>
   `${TITLE[language]}: ${TIER_WORDS[language][tier]}`;
+
+/** A step's tier as Bricks' bars, one to three filled, with the whole words; undefined without one. */
+export const tierLevel = (tier: StepTier | null | undefined, language: PageLanguage): BxLevel | undefined =>
+  tier ? { value: STEP_TIERS.indexOf(tier) + 1, label: tierTitle(tier, language) } : undefined;
 
 /** The short words, for a narrow line: "strong tier". */
 const shortTier = (tier: StepTier, language: PageLanguage): string =>
@@ -36,17 +41,17 @@ export interface ServedTiers {
 }
 
 /**
- * A band's lines, with the batch's tier and the model it runs on first, or on the next line where the first is its own.
- * A started batch says its start card's; another, what its queue's setting and Save give it.
+ * A band's lines, with the batch's tier and the model it runs on as a line of its own, bars and words. A started batch
+ * says its start card's; another, what its queue's setting and Save give it.
  */
-export function withTier<T extends { noteLead?: string; note?: string }>(
+export function withTier<T extends object>(
   lines: T,
   batch: { queue: number; tier?: StepTier | null; zone?: string },
   settings: RunSettings,
   now: number,
   language: PageLanguage,
   served?: ServedTiers,
-): T & { noteLead?: string } {
+): T & { level?: BxLevel } {
   // The card is the batch's on the lane; the Save is every batch's of the queue.
   const card = batch.zone === 'running' ? served?.card : undefined;
   const tier = card ? card.tier : batch.tier;
@@ -56,7 +61,6 @@ export function withTier<T extends { noteLead?: string; note?: string }>(
     .find((a) => a.queue === batch.queue)?.run;
   const follows = served?.told === false ? 'default' : run && tierModel(run.runner, tier);
   const model = card?.model ?? (run && (run.model === 'default' ? follows : run.model));
-  const words = shortTier(tier, language) + (model ? ` · ${model === 'default' ? DEFAULT[language] : model}` : '');
-  if (!lines.noteLead) return { ...lines, noteLead: words };
-  return { ...lines, note: lines.note ? `${words} · ${lines.note}` : words };
+  const label = shortTier(tier, language) + (model ? ` · ${model === 'default' ? DEFAULT[language] : model}` : '');
+  return { ...lines, level: { ...tierLevel(tier, language)!, label } };
 }

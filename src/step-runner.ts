@@ -107,6 +107,8 @@ export function suggestRunners(
   input: {
     candidates: readonly ChoiceCandidate[];
     entries: readonly LedgerRow[];
+    /** F-155-T13: the cases each pack has, so a run that stopped partway proposes no runner. */
+    packCases?: Readonly<Record<string, number>>;
     threshold: number;
     maxAgeDays: number;
     now: string;
@@ -154,10 +156,13 @@ export function suggestRunnersFromEvidence(
 ): ReturnType<typeof suggestRunners> {
   const { refs } = parseRunnerSuggestRequest(input);
   try {
-    const { candidates, entries } = pilotChoiceEvidence(home ? { pricesPath: join(home, 'model-prices.json') } : {});
+    const { candidates, entries, packCases } = pilotChoiceEvidence(
+      home ? { pricesPath: join(home, 'model-prices.json') } : {},
+    );
     return suggestRunners(refs, {
       candidates: [...candidates.values()],
       entries,
+      packCases,
       threshold: 0.9,
       maxAgeDays: 30,
       now: now.toISOString(),

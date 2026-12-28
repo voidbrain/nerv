@@ -130,7 +130,23 @@ export function pilotChoiceEvidence(input: { ledgerPath?: string; profilesDir?: 
 
   const rows = readLedgerRows(ledger, profiles);
   const entries = rows.map((r) => ({ pack: r.pack, status: r.status, finished: r.finished, modelDigest: r.model }));
-  return { candidates, rows, entries };
+  return { candidates, rows, entries, packCases: ledgerPackCases(ledger) };
+}
+
+/** F-155-T13: the cases each pack has, as the ledger saw them in any status (a timed-out case still counts). */
+function ledgerPackCases(ledgerPath: string): Record<string, number> {
+  let entries: unknown;
+  try {
+    entries = (JSON.parse(readFileSync(ledgerPath, 'utf8')) as { entries?: unknown }).entries;
+  } catch {
+    return {};
+  }
+  const seen = new Map<string, Set<string>>();
+  for (const e of Array.isArray(entries) ? (entries as { pack?: unknown; case?: unknown }[]) : []) {
+    if (typeof e?.pack !== 'string' || typeof e.case !== 'string') continue;
+    seen.set(e.pack, (seen.get(e.pack) ?? new Set()).add(e.case));
+  }
+  return Object.fromEntries([...seen].map(([pack, cases]) => [pack, cases.size]));
 }
 
 export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
@@ -157,11 +173,12 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
   if (!Number.isInteger(maxAgeDays) || maxAgeDays < 1) throw new Error('max-age-days must be a positive integer.');
   if (!Number.isFinite(Date.parse(input.now))) throw new Error('now must be an ISO date-time.');
 
-  const { candidates, rows, entries } = pilotChoiceEvidence(input);
+  const { candidates, rows, entries, packCases } = pilotChoiceEvidence(input);
   const choices: PilotChoice[] = choosePilotModels({
     pilots,
     candidates: [...candidates.values()],
     entries,
+    packCases,
     threshold,
     maxAgeDays,
     now: input.now,

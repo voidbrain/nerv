@@ -215,7 +215,8 @@ export function readLedgerRows(ledgerPath?: string, profilesDir?: string): Ledge
     const model = typeof e.profileHash === 'string' ? profileModels.get(e.profileHash) : undefined;
     if (!model) continue;
     const finished = typeof e.finished === 'string' ? e.finished : '';
-    const key = e.pack + '\0' + e.case;
+    // Each model keeps its own newest result of a case: another model's later run hides nothing (F-155-T13).
+    const key = [model, e.pack, e.case].join('\0');
     const prev = rows.get(key);
     if (!prev || finished >= prev.finished)
       rows.set(key, { pack: e.pack, case: e.case, status: e.status, finished, model });

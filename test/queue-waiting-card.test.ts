@@ -47,7 +47,7 @@ async function later(
   const home = mkdtempSync(join(tmpdir(), 'nerv-waiting-card-'));
   const store = new Store(join(home, 'nerv.db'));
   try {
-    const waiting = store.proposeCodingPr({
+    const waiting = (await store.proposeCodingPr({
       jobId: 'f-001-t01-742ada24',
       args: {
         worktreePath: join(home, `${folder}.worktrees`, 'job-f-001-t01-742ada24'),
@@ -57,7 +57,7 @@ async function later(
         diffSummary: '1 commit',
         head: 'a'.repeat(40),
       },
-    } as Parameters<Store['proposeCodingPr']>[0])!;
+    } as Parameters<Store['proposeCodingPr']>[0]))!;
     if (pushing) {
       // The owner approved it and its push runs: the grant is used, and it has no result yet.
       const { grantId } = store.ledger.decide(waiting, 'approve', 'owner');

@@ -85,7 +85,17 @@ export async function pickByTyping({ page, evaluate, until }, id, words, label) 
   const first = `${at}.querySelector('[role="option"] .bx-listbox-label')?.textContent.trim() === ${JSON.stringify(label)}`;
   // A terminal that has just opened takes the focus when it is ready, and with it what is typed here: then type again.
   for (let round = 1; ; round++) {
-    await evaluate(`(() => { const i = ${at}.querySelector('input'); i.blur(); i.focus(); i.select(); })()`);
+    // Leaving the field, and its list coming in, write its text anew, and that drops a selection: what is typed then
+    // stands behind the old text, in every round. So the text is selected once it is written.
+    await evaluate(`(async () => {
+      const i = ${at}.querySelector('input');
+      const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      i.blur();
+      await drawn();
+      i.focus();
+      await drawn();
+      i.select();
+    })()`);
     await page('Input.insertText', { text: words });
     try {
       await until(`${first} && ${at}.contains(document.activeElement)`, 4000);

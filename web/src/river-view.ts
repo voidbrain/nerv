@@ -139,7 +139,7 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts';
-import { cardWords, withTier, type ServedTiers } from './step-tier-words.ts';
+import { cardWords, tierLevel, withTier, type ServedTiers } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -2212,6 +2212,7 @@ export class RiverView {
               projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
               projectLabel: repoMark(repos, repoId).name,
               areaStyle: area,
+              level: tierLevel(s.tier, this.language()),
               stateWord: words,
               owner: s.owner,
               ...(finish ? { meta: finish } : {}),
@@ -2770,6 +2771,7 @@ export class RiverView {
             projectLabel: repoMark(repos, repoId).name,
             area: s.area,
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
+            level: tierLevel(byId.get(s.id)?.tier, lang),
             meta:
               [
                 ...(face ? [face] : []),

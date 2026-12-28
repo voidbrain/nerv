@@ -1,20 +1,33 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
+import { BxLevelBars } from '@voidbrain/bricks/components';
 import type { StepTier } from '../../src/step-tier.ts';
 import { Language } from './language.ts';
-import { tierTitle } from './step-tier-words.ts';
+import { tierLevel } from './step-tier-words.ts';
 
-/** F-185-T25: a step's model tier in the words of its panel; a step without one says nothing. Its bars come with Bricks. */
+export { tierLevel } from './step-tier-words.ts';
+
+/** F-185-T25: a step's model tier as small bars with its words beside them; `bars`: on a card, the words on hover. */
 @Component({
   selector: 'nerv-step-tier',
-  template: `@if (words(); as said) {
-    · <span data-testid="wg-tier">{{ said }}</span>
+  imports: [BxLevelBars],
+  template: `@if (level(); as l) {
+    @if (bars()) {
+      <bx-level-bars [level]="l" />
+    } @else {
+      · <bx-level-bars silent [level]="l" />&ngsp;<span data-testid="wg-tier">{{ l.label }}</span>
+    }
   }`,
+  // On a card, which spaces its parts, it takes no place of its own and is as quiet as the category's icon.
+  styles: `
+    :host([bars]) {
+      display: contents;
+      color: var(--muted);
+    }
+  `,
 })
 export class StepTierLine {
   private readonly lang = inject(Language);
   readonly tier = input<StepTier | null | undefined>(null);
-  protected readonly words = computed(() => {
-    const tier = this.tier();
-    return tier ? tierTitle(tier, this.lang.lang() === 'it' ? 'it' : 'en') : null;
-  });
+  readonly bars = input(false, { transform: booleanAttribute });
+  protected readonly level = computed(() => tierLevel(this.tier(), this.lang.lang()));
 }

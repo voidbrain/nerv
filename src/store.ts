@@ -64,6 +64,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
+import { hasPrCard } from './job-pr.ts';
 import { PrThreads } from './pr-threads.ts';
 import type { ReviewClass } from './review-class.ts';
 import { StoreAlerts } from './store-alerts.ts';
@@ -485,7 +486,7 @@ export class Store {
       onJobEnd: (runId, state, reason, end, agent) =>
         this.queues().grants.endJob(runId, state, reason, new Date(), end, agent),
       onTakenOver: (jobId) => this.queues().grants.leaveLimited(jobId),
-      proposePr: (proposal) => this.proposeCodingPr(proposal),
+      proposePr: (proposal, signal) => this.proposeCodingPr(proposal, signal),
       requestPackageApproval: (card) => this.proposePackageCard(card),
     });
     return this.codingJobsValue;
@@ -565,29 +566,28 @@ export class Store {
     return this.lanes.list().map((lane) => ({ lane, spentUsd: spend.laneUsed(lane.id) }));
   }
   /**
-   * F-224: a finished job's Open PR card, through the gate; `coding.push_pr` always waits for the owner. One live card
-   * per job branch, read from the ledger: none is added while one waits or was approved (F-191-T27: onto an open PR,
-   * approved for this very commit). Returns the card's approval id, or undefined when the branch already has one.
+   * F-224: a finished job's Open PR card, through the gate; `coding.push_pr` always waits for the owner. Returns its
+   * approval id, undefined when the branch has one; a promise where a grant might cover the push (B-436-T13: git waits).
    */
-  proposeCodingPr(proposal: CodingPrProposal): string | undefined {
+  proposeCodingPr(proposal: CodingPrProposal, signal?: AbortSignal): string | undefined | Promise<string | undefined> {
+    if (this.prProposed(proposal)) return undefined;
+    // B-447-T01: a standing approval never covers guard or harness files, or files that cannot be checked: the owner's
+    // card says why. Read before the transaction, and only when a grant might cover the push (B-447-T07: else no git).
+    if (!this.pushCover(proposal)) return this.writePrCard(proposal);
+    return standingPushRefusal(proposal.args, undefined, signal).then((refusal) =>
+      this.prProposed(proposal) /* meanwhile, by another call */ ? undefined : this.writePrCard(proposal, { refusal }),
+    );
+  }
+  /** Whether the branch has its card (the job's line is then written). Throws on a standby base: nothing is left behind. */
+  private prProposed({ args, line }: CodingPrProposal): boolean {
+    const has = hasPrCard(this.db, args);
+    if (!has) this.assertActiveCoordinator();
+    else if (line) this.addCodingJobNotice(...settledLine(line, 'done'));
+    return has;
+  }
+  /** The card, or the push a grant covers; `checked`: what the remote said of the push, absent when it was not asked. */
+  private writePrCard(proposal: CodingPrProposal, checked?: { refusal: string | null }): string {
     const { args } = proposal;
-    const proposed = this.db
-      .prepare(
-        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND (a.decision IS NULL OR json_extract(x.args,'$.existingPrUrl') IS NULL OR json_extract(x.args,'$.head')=?) AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
-      )
-      .get(args.branch, args.worktreePath, args.head);
-    // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
-    if (proposed) {
-      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'done'));
-      return undefined;
-    }
-    // Before the sortie opens: on a standby base nothing is left behind.
-    this.assertActiveCoordinator();
-    // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
-    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network),
-    // and only when a grant might cover the push at all (B-447-T07: any other proposal makes no git call, no fetch).
-    const mayBeCovered = this.pushCover(proposal);
-    const refusal = mayBeCovered ? standingPushRefusal(args) : null;
     let askReason: string | undefined;
     // F-185-T34: a queue job's own push under its queue's grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop committed by the service either
@@ -596,9 +596,9 @@ export class Store {
       const cover = this.pushCover(proposal);
       if (!cover) return undefined;
       // A grant that began covering after the read above was never checked: the owner's card decides.
-      if (!mayBeCovered) return undefined;
-      if (refusal) {
-        askReason = refusal;
+      if (!checked) return undefined;
+      if (checked.refusal) {
+        askReason = checked.refusal;
         return undefined;
       }
       // B-450 review: the job's line is kept until its push answers, so a restart or a rejection still writes it.

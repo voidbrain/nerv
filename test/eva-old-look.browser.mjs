@@ -80,9 +80,9 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['reason', '.apcard .why', '.nd-why', TEXT],
   ['arguments', '.apcard code', '.nd-args', [...PART, 'line-height']],
   ['vote', '.vchip.approve', '.nd-chip[data-vote=approve]', PART],
-  ['approve', '.apcard .btn.primary', '.nd-btn.nd-primary', PART],
-  ['edit', '.apcard .btn[data-d=edit]', '.nd-acts .nd-btn:not(.nd-primary, .nd-danger)', PART],
-  ['reject', '.apcard .btn.danger', '.nd-btn.nd-danger', PART],
+  ['approve', '.apcard .btn.primary', '.nd-card .nerv-act.primary button', PART],
+  ['edit', '.apcard .btn[data-d=edit]', '.nd-acts .nerv-act:not(.primary, .danger) button', PART],
+  ['reject', '.apcard .btn.danger', '.nd-card .nerv-act.danger button', PART],
   ['log', '#log', 'nerv-comms-panel bx-message-log', ['padding', 'height', 'background-color', 'line-height']],
   [
     'trace line',

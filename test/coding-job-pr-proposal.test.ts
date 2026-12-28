@@ -138,7 +138,7 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       const head = git(worktree, 'rev-parse', 'HEAD').trim();
       const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
       const started = Date.now();
-      const refusal = standingPushRefusal(request, 500);
+      const refusal = await standingPushRefusal(request, 500);
       const elapsed = Date.now() - started;
       assert.match(refusal ?? '', /could not be checked/);
       assert.ok(elapsed >= 500, `git waited for the remote until the timeout (${elapsed} ms)`);
@@ -148,6 +148,53 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       if (process.platform === 'win32') return;
       await new Promise((r) => setTimeout(r, 4_500));
       assert.equal(existsSync(marker), false, 'the remote side was stopped with git');
+    },
+  );
+
+  it(
+    'B-436-T13 a check that was cut off goes to the owner’s card',
+    { skip: process.platform === 'win32' && 'the stand-in git is a shell script', timeout: 15_000 },
+    async () => {
+      const { repo } = setup([]);
+      const root = dirs[0]!;
+      writeFileSync(join(repo, '.harness.json'), JSON.stringify({ copied: ['guarded.txt'] }));
+      git(repo, 'add', '.');
+      git(repo, 'commit', '-qm', 'harness');
+      const origin = join(root, 'origin.git');
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+      git(repo, 'remote', 'add', 'origin', origin);
+      git(repo, 'push', '-q', 'origin', 'main');
+      const worktree = join(root, 'sample.worktrees', 'job-x');
+      mkdirSync(dirname(worktree), { recursive: true });
+      git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+      writeFileSync(join(worktree, 'guarded.txt'), 'changed\n');
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', 'b');
+      const request = { worktreePath: worktree, baseBranch: 'main', head: git(worktree, 'rev-parse', 'HEAD').trim() };
+      assert.match((await standingPushRefusal(request)) ?? '', /guarded\.txt/);
+      const reading = join(root, 'reading');
+      const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      const bin = join(root, 'bin');
+      mkdirSync(bin);
+      const script = `#!/bin/sh\nif [ "$1" = show ]; then touch '${reading}'; exec sleep 5; fi\nexec '${real}' "$@"\n`;
+      writeFileSync(join(bin, 'git'), script, { mode: 0o755 });
+      const path = process.env.PATH;
+      const stop = new AbortController();
+      const timer = setInterval(() => existsSync(reading) && stop.abort(), 20);
+      try {
+        process.env.PATH = `${bin}:${path}`;
+        const refusal = await standingPushRefusal(request, undefined, stop.signal);
+        assert.equal(existsSync(reading), true, 'the stand-in git was asked');
+        assert.match(refusal ?? 'covered', /could not be checked/);
+        assert.match(
+          (await standingPushRefusal(request, undefined, AbortSignal.abort())) ?? 'covered',
+          /could not be checked/,
+          'stopped before it began',
+        );
+      } finally {
+        clearInterval(timer);
+        process.env.PATH = path;
+      }
     },
   );
 

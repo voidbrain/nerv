@@ -195,7 +195,7 @@ describe(
         const request = await s.finished('b-900-t01-0123abcd');
         s.forget();
         await s.beside(async () => {
-          assert.equal(standingPushRefusal(request), null);
+          assert.equal(await standingPushRefusal(request), null);
           assert.equal(await testFirstRefusal(s.allow[0]!, request.branch), null);
           assert.equal((await jobBranchCommits(s.allow[0]!, request.branch)).count, 2);
           const pushed = pushBranchAndOpenPr(request);
@@ -417,9 +417,9 @@ describe(
     it('the packages that another repository uses', async () => {
       const s = setUp();
       try {
-        await s.beside(() => {
+        await s.beside(async () => {
           s.forget();
-          assert.equal(readKnownPackages(s.allow, 'beta').size, 0);
+          assert.equal((await readKnownPackages(s.allow, 'beta')).size, 0);
           assert.deepEqual(s.marks(), []);
         });
       } finally {

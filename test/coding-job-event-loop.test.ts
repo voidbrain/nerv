@@ -256,6 +256,76 @@ describe(
       db.close();
     });
 
+    it('B-436-T13: a job that asks for a package: this process answers while the other repositories are fetched and read', async () => {
+      const lock = (packages: object) =>
+        JSON.stringify({ name: 'sample', version: '1.0.0', lockfileVersion: 3, packages: { '': {}, ...packages } });
+      const entry = (name: string) => ({
+        [`node_modules/${name}`]: {
+          version: '1.0.0',
+          resolved: `https://registry.npmjs.org/${name}/-/${name}-1.0.0.tgz`,
+          integrity: 'sha512-aW52ZW50ZWQ=',
+        },
+      });
+      const withOrigin = (packages: object) => {
+        const repo = makeRepo();
+        const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'sample', version: '1.0.0' }));
+        writeFileSync(join(repo, 'package-lock.json'), lock(packages));
+        git('add', '.');
+        git('commit', '-qm', 'packages');
+        const origin = join(repo, '..', 'origin.git');
+        execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+        git('remote', 'add', 'origin', origin);
+        git('push', '-q', 'origin', 'main');
+        return repo;
+      };
+      const asking = withOrigin({});
+      // Another repository has the package asked for; a third package is on the job's branch and nobody has it.
+      const other = withOrigin(entry('tiny-date'));
+      const db = new DatabaseSync(':memory:');
+      const inbox: string[] = [];
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [
+          { id: 'sample', localPath: asking, defaultBranch: 'main' },
+          { id: 'other', localPath: other, defaultBranch: 'main' },
+        ],
+        runnerFor: () => async (worktree) => {
+          const git = (...args: string[]) =>
+            promisify(childProcess.execFile)('git', [
+              '-C',
+              worktree,
+              '-c',
+              'user.email=t@example.invalid',
+              '-c',
+              'user.name=t',
+              ...args,
+            ]);
+          writeFileSync(join(worktree, 'package-lock.json'), lock(entry('stranger')));
+          await git('commit', '-qam', 'a package nobody approved');
+          return {
+            testPassed: false,
+            testSummary: 'NERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.0.0","why":"dates"}',
+            tokens: 0,
+            costUsd: 0,
+          };
+        },
+        notify: (line) => inbox.push(line),
+      });
+      const { unanswered, blocking } = await askingGit(async () => {
+        const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'x' }, 's1');
+        await jobs.settled(jobId);
+      });
+      assert.match(inbox.join('\n'), /needs your approval: stranger@1\.0\.0/, 'the check went on to the branch itself');
+      assert.deepEqual(
+        blocking.filter((b) => !b.includes(' ps ')),
+        [],
+        'no child process blocks the event loop',
+      );
+      assert.equal(unanswered, '');
+      db.close();
+    });
+
     // B-436-T11: before B-564-T03 two jobs that ended together ran 32 git calls one after the other, with no answer in
     // between; after it each job's start still asked `ps` for the start time of this very process.
     it('B-436-T11: two queues whose jobs end with commits: this process answers while each git call runs', async () => {

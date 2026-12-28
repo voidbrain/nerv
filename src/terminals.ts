@@ -6,8 +6,7 @@
  * joins it again (docs/decisions/terminal-host-job.md).
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename } from 'node:path';
 import { WebSocket } from 'ws';
 import { inside } from './file-names.ts';
 import { FilesRefused } from './files.ts';
@@ -19,6 +18,7 @@ import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agen
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
 import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
 import { loginShell, terminalEnv } from './terminal-env.ts';
+import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
 import { listed } from './terminal-listed.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
@@ -37,7 +37,7 @@ import type {
   TerminalView,
 } from './terminal-view.ts';
 
-export { terminalEnv, TerminalRefused };
+export { terminalEnv, terminalFolders, TerminalRefused };
 export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
 /** What a reload sees again, in memory only. */
@@ -59,15 +59,6 @@ const ANSWERED_MS = 300;
 const MAX_SEEK = 64 * 1024;
 export const MAX_FRAME = 64 * 1024;
 
-export interface TerminalFolder {
-  id: string;
-  label: string;
-  path: string;
-  /** F-174-T29: the guard refuses writes here. */
-  readOnly?: true;
-  /** The primary checkout of the repository whose worktree this is. */
-  repo?: string;
-}
 export type HostRequest =
   | {
       type: 'open';
@@ -201,67 +192,6 @@ interface Entry extends TerminalView {
 
 const OTHER_HOST =
   'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
-
-const real = (path: string): string | undefined => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return undefined;
-  }
-};
-/** The longest folder path and label that the records of a terminal take (src/rpc-schemas.ts). */
-const MAX_FOLDER = 1000;
-const MAX_LABEL = 200;
-/** A label by its two ends when it is too long. */
-const shortLabel = (label: string): string =>
-  label.length <= MAX_LABEL ? label : `${label.slice(0, MAX_LABEL / 2 - 1)}…${label.slice(-MAX_LABEL / 2)}`;
-const WORKTREE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
-
-/**
- * Where a terminal may open: the home folder and the worktrees beside each repository (`<repo>.worktrees/<name>`, a
- * coding job's `job-<id>` among them). Then, last and marked, the primary checkouts and the install folders: the guard
- * keeps every terminal from writing there (F-174-T29), and the page never picks one by itself.
- */
-export function terminalFolders(options: {
-  home: string;
-  repos: readonly { id: string; localPath: string }[];
-  installs: readonly string[];
-}): TerminalFolder[] {
-  const guarded = [...options.repos.map((r) => r.localPath), ...options.installs].map((p) => real(p) ?? resolve(p));
-  const allowed = (path: string) => !guarded.some((g) => inside(path, g));
-  const out: TerminalFolder[] = [];
-  const home = real(options.home);
-  if (home && allowed(home)) out.push({ id: 'home', label: '~', path: home });
-  for (const repo of options.repos) {
-    const primary = real(repo.localPath);
-    const trees = real(join(dirname(repo.localPath), `${basename(repo.localPath)}.worktrees`));
-    if (!primary || !trees) continue;
-    for (const name of readdirSync(trees).sort()) {
-      const path = join(trees, name);
-      if (!WORKTREE.test(name) || !allowed(path) || !isWorktreeOf(path, primary)) continue;
-      out.push({ id: `${repo.id}/${name}`, label: `${repo.id} · ${name}`, path, repo: primary });
-    }
-  }
-  const installs = [...new Set(options.installs.flatMap((p) => real(p) ?? []))];
-  for (const path of installs)
-    out.push({ id: `install/${basename(path)}`, label: basename(path), path, readOnly: true });
-  for (const repo of options.repos) {
-    const path = real(repo.localPath);
-    if (path && !installs.includes(path)) out.push({ id: repo.id, label: repo.id, path, readOnly: true });
-  }
-  return out;
-}
-
-/** A linked worktree's `.git` is a file naming its folder in the repository; a link or a plain folder is not one. */
-function isWorktreeOf(path: string, primary: string): boolean {
-  try {
-    if (!lstatSync(path).isDirectory() || !lstatSync(join(path, '.git')).isFile()) return false;
-    const gitdir = /^gitdir: (.+)$/m.exec(readFileSync(join(path, '.git'), 'utf8'))?.[1];
-    return gitdir !== undefined && inside(resolve(path, gitdir.trim()), join(primary, '.git', 'worktrees'));
-  } catch {
-    return false;
-  }
-}
 
 const isSize = (cols: unknown, rows: unknown): boolean =>
   Number.isInteger(cols) &&
