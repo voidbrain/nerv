@@ -2,8 +2,10 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
+import type { KeptSettings } from './model-view.ts';
+import { processKeys, slowerOnly } from './slice-settings.ts';
 import { duration } from './print-reply-text.ts';
-import { parseMesh, readZipText } from './printability.ts';
+import { refuseCutPart } from './printability.ts';
 import { PLATE_TYPES, platePlan, type SlicePlate, type SliceWarning } from './print-plate.ts';
 
 export interface SlicerProfile {
@@ -32,6 +34,7 @@ export interface SliceRequest {
   rotation?: SliceRotation;
   /** F-121-T06: every model on one plate, one path per copy; with more than one the slicer orients and arranges them. */
   plate?: string[];
+  settings?: KeptSettings;
   slicerBin?: string;
   timeoutMs?: number;
 }
@@ -44,6 +47,7 @@ export interface SliceResult {
   plate: SlicePlate;
   /** B-613-T02: what the slicer warned of; empty when nothing. */
   warnings: SliceWarning[];
+  settings?: KeptSettings;
   command: string[];
 }
 
@@ -240,6 +244,7 @@ export async function sliceModelWithProfileAsync(
 interface SlicePlan {
   profile: SlicerProfile;
   plate: SlicePlate;
+  settings?: KeptSettings;
   bin: string;
   args: string[];
   timeoutMs: number;
@@ -259,7 +264,7 @@ function flattenProfile(
   path: string,
   workDir: string,
   kind: string,
-  { vendorDir, set }: { vendorDir?: string; set?: Record<string, unknown> } = {},
+  { vendorDir, set }: { vendorDir?: string; set?: (own: Record<string, unknown>) => Record<string, unknown> } = {},
 ): string {
   if (!existsSync(path)) return path;
   const read = (file: string): Record<string, unknown> => readJsonFile(file) as Record<string, unknown>;
@@ -293,7 +298,8 @@ function flattenProfile(
     });
     return Object.assign({}, parent, ...templates, own);
   };
-  const flat = { ...resolveProfile(path), ...set };
+  const own = resolveProfile(path);
+  const flat = { ...own, ...set?.(own) };
   mkdirSync(join(workDir, kind));
   const copy = join(workDir, kind, basename(path));
   writeFileSync(copy, JSON.stringify(flat, null, 2));
@@ -350,10 +356,16 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
   let flat: string[];
   let made: SlicePlate;
+  let { settings } = request;
   try {
     flat = [
       flattenProfile(profile.machineProfile, workDir, 'machine'),
-      flattenProfile(profile.processProfile, workDir, 'process', { set: { curr_bed_type: plateType } }),
+      flattenProfile(profile.processProfile, workDir, 'process', {
+        set: (own) => {
+          settings &&= slowerOnly(settings, own);
+          return { curr_bed_type: plateType, ...processKeys(settings ?? {}, own) };
+        },
+      }),
       flattenProfile(profile.materialProfile, workDir, 'filament', {
         // <vendor>/machine/<machine>.json → <vendor>/filament
         vendorDir: join(dirname(dirname(profile.machineProfile)), 'filament'),
@@ -376,7 +388,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     resolve(request.outputPath),
     // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
     ...(plate
-      ? ['--orient', '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
+      ? ['--orient', request.settings?.asLaid ? '0' : '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
       : [
           ...(request.rotation && 'rotateX' in request.rotation
             ? ['--rotate-x', String(request.rotation.rotateX)]
@@ -389,7 +401,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
           resolve(request.inputPath),
         ]),
   ];
-  return { profile, plate: made, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
+  return { profile, plate: made, settings, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
 }
 
 /**
@@ -436,41 +448,6 @@ function readSliceResult(workDir: string): { estimate: Partial<SliceEstimate>; w
   };
 }
 
-/** A slice may end this much under the part's top: its last layer is a whole layer or none. */
-const SHORT_MM = 0.5;
-
-/**
- * Refuses a slice lower than the part as it lies: some of the part is under the bed and would not be printed. Only a
- * lone STL or OBJ is measured (a 3MF can place its parts itself), and a slice that states no height is not judged.
- */
-function refuseCutPart(request: SliceRequest): void {
-  const extension = extname(request.inputPath).toLowerCase();
-  if ((request.plate?.length ?? 0) > 1 || !['.stl', '.obj'].includes(extension)) return;
-  let printed: number;
-  let min = Infinity,
-    max = -Infinity;
-  try {
-    const gcode = readZipText(readFileSync(request.outputPath), /^Metadata\/plate_1\.gcode$/) ?? '';
-    printed = Number(/^; max_z_height: ([\d.]+)/m.exec(gcode.slice(0, 20_000))?.[1]);
-    const turn = request.rotation;
-    const axis = !turn || ('rotateX' in turn && turn.rotateX === 180) ? 2 : 'rotateX' in turn ? 1 : 0;
-    for (const triangle of parseMesh(readFileSync(request.inputPath), extension) ?? [])
-      for (const vertex of triangle) {
-        min = Math.min(min, vertex[axis]);
-        max = Math.max(max, vertex[axis]);
-      }
-  } catch {
-    return; // Not a readable plate or mesh: other checks say so.
-  }
-  const height = max - min;
-  if (!Number.isFinite(printed) || !Number.isFinite(height) || printed >= height - SHORT_MM) return;
-  rmSync(request.outputPath, { force: true });
-  const mm = (n: number) => String(Math.round(n * 10) / 10);
-  throw new Error(
-    `The slicer would print only ${mm(printed)} mm of the part's ${mm(height)} mm: the rest is under the bed. Its file is removed; nothing is printed.`,
-  );
-}
-
 function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): SliceResult {
   if (!existsSync(request.outputPath)) {
     throw new Error(`Slicer completed without producing expected file: ${request.outputPath}`);
@@ -482,6 +459,7 @@ function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): Sl
     profile: plan.profile,
     plate: plan.plate,
     warnings,
+    ...(plan.settings ? { settings: plan.settings } : {}),
     estimate: { ...parseSlicerEstimate(stdout), ...estimate },
     command: [plan.bin, ...plan.args],
   };

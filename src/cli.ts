@@ -56,6 +56,7 @@ import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
+import { readPrintChoices } from './print-choices.ts';
 import { readBasePrinter } from './printer-lan.ts';
 import { answerPrinterPause, askRemotePause } from './printer-control.ts';
 import { printerReader, watchPrintEnds } from './printer-end.ts';
@@ -941,6 +942,8 @@ try {
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).
             updaterHome: home,
+            printHome: home,
+            printChoices: () => readPrintChoices(home, readPrinterNow),
             // B-108: Update now and the scheduled apply hand the update to its own OS job outside this service.
             startUpdater: async (input) => {
               await startUpdaterJob(localServiceHost().context, input, async (program, args) => {

@@ -742,8 +742,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet") or a file of the misc folder by its name ("stampa pick storage da misc", "print pick storage from misc in PLA"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model, part, file or material is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
-    args: '{"phrase": the owner\'s Italian or English print request, "answer": optional, only after fleet.print asked back: keep the original phrase whole and give the owner\'s answers so far here, so one plate holds every part}',
+      'Prints a drone\'s or model\'s part ("stampa il foot sx di Smoke") or a file of the misc folder ("print pick storage from misc in PLA"); use it, not fpvbuddy.get_drone, for print requests. "print this" / "stampa questo", no part named: the last file dropped in the Print window; pass those words. Slices it, replies with file, count, profile, time and grams; asks back (needsAnswer) when unsure. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
+    args: '{"phrase": the owner\'s print request, "answer": optional, only after it asked back: keep the phrase whole and give every answer so far here, so one plate holds all}',
   },
   {
     name: 'batteries.due',
@@ -890,8 +890,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'printer.start',
     effect: 'physical',
     about:
-      "Starts one print of a sliced .gcode.3mf on this base's LAN printer, from the spool named, after owner approval; refuses if it is busy or the spool changed. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string, "spool"?: string as lanPrint gives it, "parts"?, "drone"?, "sha256"?: label strings, "fileSha256"?: string as lanPrint gives it}',
+      "Prints a sliced .gcode.3mf once on this base's LAN printer, from the spool named, after owner approval; refuses if busy or the spool changed. Never retried.",
+    args: '{"gcode3mfPath": string, "material": string, "spool"?, "fileSha256"?: strings as lanPrint gives them, "parts"?, "drone"?, "sha256"?: label strings}',
   },
   {
     name: 'browser.click',
