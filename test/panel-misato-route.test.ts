@@ -164,7 +164,7 @@ async function base(
     runtime = await start();
     return runtime;
   };
-  return { runtime, restart, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
+  return { runtime, restart, plans, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
 }
 
 test(
@@ -508,3 +508,51 @@ test("NERV's own line after a repeated action names no route", { timeout: 60_000
   assert.match(String(value.answer), /Done/);
   assert.equal(value.by, undefined);
 });
+
+test(
+  'an answer to a Local question that changes topic and names no route stays local',
+  { timeout: 60_000 },
+  async (t) => {
+    const b = await base(t, ALL, { local: [{ ask: 'Which relay?' }, { newRequest: true }] }, 'cloud');
+    await b.ask({ question: 'What is a relay?', route: 'local' });
+    const { value } = await b.ask({ question: 'Forget it: what is a diode?' });
+    assert.deepEqual([value.answer, value.by], ['From the local model.', 'local']);
+    assert.equal(b.heard.cloud.length, 0);
+  },
+);
+
+test(
+  'the lists of requests and approvals tell a cloud model no words of a Local question or of another base',
+  { timeout: 90_000 },
+  async (t) => {
+    const list = (tool: string, args = {}) => ({ action: { tool, args } });
+    const local = [{ action: { tool: 'reminders.add', args: { ...ADD.action.args, title: 'zanzibar plants' } } }];
+    const b = await base(t, ALL, { local }, 'local', undefined, CARDS);
+    let sortieId = '';
+    const stop = {
+      signal: new AbortController().signal,
+      opened: (id: string) => (sortieId = id),
+      route: 'local' as const,
+    };
+    await b.runtime.chat('Remind me of zanzibar on 1 January 2099 at 9', 'panel:a', { stop });
+    await b.runtime.chat('The word is samarkand', 'kaji:n-0002');
+    await b.runtime.chat('The colour is teal', 'telegram:1');
+    for (const [tool, args, seen] of [
+      ['sorties.explain', {}, /teal/],
+      ['sorties.explain', { ref: sortieId.slice(0, 8) }, /not shown here/],
+      ['approvals.list', {}, /not shown here/],
+    ] as const) {
+      b.heard.cloud.length = 0;
+      b.plans.cloud = [list(tool, args)];
+      const { value } = await b.ask({ question: `What about ${tool} now?`, route: 'claude-api' });
+      assert.equal(value.by, 'claude-api', `${tool}: ${String(value.answer)}`);
+      const words = b.heard.cloud.join('\n');
+      assert.match(words, seen);
+      assert.match(words, /not shown here/);
+      assert.doesNotMatch(words, /zanzibar|samarkand/);
+    }
+    b.plans.local = [list('approvals.list')];
+    await b.ask({ question: 'What waits for me?', route: 'local' });
+    assert.match(b.heard.local.at(-1)!, /zanzibar/, 'this computer still reads it');
+  },
+);
