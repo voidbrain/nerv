@@ -23,6 +23,8 @@ for (const [language, words] of /** @type {const} */ ([
       until: 'Save approves Q-01 (until 18:00) and Q-02 (no job limit).',
       used: 'Q-01 (28 jobs, then it stops) and Q-02 (no job limit) have used up their jobs. Save approves them all again.',
       one: 'Q-02 (no job limit) has used up its jobs. Save approves it again.',
+      tiers: "a step's tier picks the model: Q-01 up to claude-opus-5-6, Q-02 up to claude-sonnet-5-5.",
+      note: 'claude has no current model for the strong tier, so its default runs',
       save: 'Save',
       changed: 'changed elsewhere',
     },
@@ -36,6 +38,8 @@ for (const [language, words] of /** @type {const} */ ([
       until: 'Salva approva Q-01 (fino alle 18:00) e Q-02 (nessun limite di job).',
       used: 'Q-01 (28 job, poi si ferma) e Q-02 (nessun limite di job) hanno finito i loro job. Salva le approva tutte di nuovo.',
       one: 'Q-02 (nessun limite di job) ha finito i suoi job. Salva la approva di nuovo.',
+      tiers: 'il livello di un passo sceglie il modello: Q-01 fino a claude-opus-5-6, Q-02 fino a claude-sonnet-5-5.',
+      note: 'claude non ha un modello attuale per il livello forte, quindi gira il suo predefinito',
       save: 'Salva',
       changed: 'cambiate altrove',
     },
@@ -93,6 +97,7 @@ for (const [language, words] of /** @type {const} */ ([
           since: null,
           action: null,
           standing: store.queues().grants.standing(queue)?.id ?? null,
+          ...(queue === 1 ? { tierNote: words.note } : {}),
         })),
     });
     const token = 'n'.repeat(32);
@@ -119,7 +124,21 @@ for (const [language, words] of /** @type {const} */ ([
           });
           await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.wait)})`, 15000);
           assert.ok((await evaluate(text('rv-needs-save'))).includes(words.day), 'the daily limit all share');
+          // F-185-T25: before the press, that a step's tier picks the model, and up to which one.
+          assert.ok(
+            (await evaluate(text('rv-needs-save'))).includes(words.tiers),
+            await evaluate(text('rv-needs-save')),
+          );
           assert.equal((await evaluate(text('rv-save-queues'))).trim(), words.save);
+          if (width === 1440) {
+            // One press away in the queue's head, with the other reasons.
+            await evaluate(`document.querySelector('.bx-rv-head .bx-rv-status').click()`);
+            await until(
+              `[...document.querySelectorAll('.bx-rv-status-pop')].some((p) => p.textContent.includes(${JSON.stringify(words.note)}))`,
+              5000,
+            );
+            await evaluate(`document.querySelector('.bx-rv-head .bx-rv-status').click()`);
+          }
           if (width === 1440)
             assert.ok(
               (await evaluate(text('rv-credit'))).includes(words.credit),
@@ -185,6 +204,11 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!${q('rv-needs-save')} && !${q('rv-queues-refused')}`, 15000);
         assert.deepEqual([live(1), live(2)], [true, true]);
         assert.equal(store.queues().grants.standing(2)?.runner, 'codex');
+        assert.deepEqual(
+          [1, 2].map((n) => store.queues().grants.standing(n)?.told),
+          ['claude-opus-5-6', 'gpt-6-luna'],
+          'the approval keeps what the line said',
+        );
         assert.deepEqual(store.ledger.pendingApprovals(), []);
         // F-185-T31: both use up their jobs: one line and one Save for both, or one queue's own.
         const ids = () => [1, 2].map((n) => store.queues().grants.standing(n)?.id);
@@ -204,6 +228,9 @@ for (const [language, words] of /** @type {const} */ ([
             `[...${q('rv-jobs-used')}.querySelectorAll('.whole')].map((e) => [e.textContent, e.getClientRects().length])`,
           ),
           [
+            ['Q-01', 1],
+            ['Q-02', 1],
+            // Again in the words about the tiers.
             ['Q-01', 1],
             ['Q-02', 1],
           ],

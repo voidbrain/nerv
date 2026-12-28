@@ -5,6 +5,7 @@ import { DEFAULT_JOBS_PER_REPO, type JobWait } from './job-rules.ts';
 import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
+import { batchTier, type StepTier } from './step-tier.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
@@ -231,7 +232,8 @@ export const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
  * waits for the next batch; with `hours`, the batch stops before its agent hours times `ratio` (the calibrated
  * estimate) pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
  * goes alone. F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, but in no published release of its
- * library) is not ready.
+ * library) is not ready. F-185-T25: a batch takes steps of one model tier, `tier` being that of the steps it goes on
+ * with, so a small step does not ride on a strong model; a step without a tier goes with any.
  */
 export function freezeBatch(
   nodes: readonly WorkGraphNode[],
@@ -242,6 +244,7 @@ export function freezeBatch(
     hours = Infinity,
     ratio = 1,
     unreleased = new Set(),
+    tier = null,
   }: {
     taken: ReadonlySet<string>;
     parked?: ReadonlySet<string>;
@@ -249,6 +252,7 @@ export function freezeBatch(
     hours?: number;
     ratio?: number;
     unreleased?: ReadonlySet<string>;
+    tier?: StepTier | null;
   },
 ): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -263,14 +267,17 @@ export function freezeBatch(
         !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
     )
     .sort(byOrder);
-  const first = ready[0];
+  const fits = (n: WorkGraphNode, of: StepTier | null) => !of || !n.tier || n.tier === of;
+  const first = ready.find((n) => fits(n, tier));
   if (!first || size < 1) return [];
   if (first.ownerKind !== null) return [first.id];
   const batch = [first];
   const records = new Set<string | null>(first.parent === null ? [] : [first.parent]);
   const areas = new Set([first.area]);
   let used = stepAgentHours(first) * ratio;
-  for (const n of ready.slice(1)) {
+  let of = batchTier([tier, first.tier]);
+  for (const n of ready.slice(ready.indexOf(first) + 1)) {
+    if (!fits(n, of)) continue;
     if (batch.length >= size) break;
     if (n.ownerKind !== null || !(records.has(n.parent) || areas.has(n.area))) continue;
     const h = stepAgentHours(n) * ratio;
@@ -279,6 +286,7 @@ export function freezeBatch(
     if (n.parent !== null) records.add(n.parent);
     areas.add(n.area);
     used += h;
+    of ??= n.tier ?? null;
   }
   return batch.map((n) => n.id);
 }

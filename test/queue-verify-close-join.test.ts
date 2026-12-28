@@ -106,6 +106,29 @@ describe('B-445-T07 the freeze reads merged work', () => {
     }
   });
 
+  it('F-223-T11: a step a live lane holds as the freeze is made is left out, with the reason in the note', async () => {
+    const { home, store } = closedQueue();
+    const shipped = new ShippedReader(async () => '[]');
+    try {
+      const r = await readQueueNext(
+        { home, toolsProcess, shipped },
+        store.queues(),
+        1,
+        [],
+        false,
+        () => null,
+        () => [T(2)],
+      );
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        [T(3)],
+      );
+      assert.match(r.note, /taken: a lane holds it/);
+    } finally {
+      store.close();
+    }
+  });
+
   it('B-445-T09: open PRs that cannot be read let the freeze go ahead, with the note that they could not be read', async () => {
     const { home, store } = closedQueue();
     const shipped = new ShippedReader(async (args) => {

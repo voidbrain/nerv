@@ -87,8 +87,16 @@ async function setup() {
   const runtime = new Runtime(database, undefined, home);
   const server = makeServer(runtime, TOKEN);
   const cards: OwnerAction[] = [];
-  const world = { ready: true, nodes: NODES, running: [] as string[], carded: true };
+  const world = {
+    ready: true,
+    nodes: NODES,
+    running: [] as string[],
+    carded: true,
+    /** F-223-T11: the steps an open PR names by its title or branch, as the queue's freeze reads them. */
+    openPrs: new Map<string, number>(),
+  };
   Object.assign(runtime, {
+    openPrSteps: async () => world.openPrs,
     liveIndexGraph: async () =>
       world.ready
         ? { state: 'ready', graph: { nodes: world.nodes } }
@@ -178,6 +186,16 @@ describe('F-223-T08 lane propose --next across its joins', { skip: posix }, () =
       assert.equal(none.status, 400);
       assert.match(none.body.error!, /No code step is ready/);
       assert.equal(t.cards.length, 2);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('F-223-T11: a step an open PR names only in its title is not frozen, as a queue freeze leaves it out', async () => {
+    const t = await setup();
+    try {
+      t.world.openPrs = new Map([['alpha:F-001-T03', 5]]);
+      assert.deepEqual((await t.post(next(1))).body.steps, ['alpha:F-001-T01']);
     } finally {
       await t.close();
     }

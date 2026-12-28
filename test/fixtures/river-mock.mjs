@@ -55,7 +55,7 @@ export const GATE = `(() => {
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[], checked?: number[], night?: boolean, owners?: Record<number, string> }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]>, nightRun?: number[], checked?: number[], night?: boolean, owners?: Record<number, string>, tiers?: Record<number, 'small' | 'middle' | 'strong'> }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
@@ -64,7 +64,8 @@ export const GATE = `(() => {
  *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id);
  *   F-238-T11: `dependsOn` (what a step still needs, by its id); F-181-T15: `nightRun` (the steps, by number, that run
  *   at night); F-238-T15: `night` (false: no night queue, which is queue 8); F-178-T12: `owners` (the kind of each owner
- *   step, by number); F-181-T38: `checked` (the steps, by number, that are owner checks already done).
+ *   step, by number); F-181-T38: `checked` (the steps, by number, that are owner checks already done);
+ *   F-185-T25: `tiers` (a step's model tier, by number).
  */
 export async function riverMock({
   language,
@@ -86,6 +87,7 @@ export async function riverMock({
   night = true,
   owners = {},
   checked = [],
+  tiers = {},
 }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
@@ -140,6 +142,7 @@ export async function riverMock({
     Object.assign(n, { prs: (openPrs[n.id] ?? []).map((number) => ({ number, state: 'open', ci: null })) });
   for (const n of nodes)
     if (dependsOn[n.id]) Object.assign(n, { dependsOn: dependsOn[n.id], state: 'locked', agentReady: false });
+  for (const [n, tier] of Object.entries(tiers)) Object.assign(nodes[Number(n) - 1], { tier });
   if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,

@@ -129,7 +129,10 @@ export class PrButtons {
     const ref = `${pr.repo}#${pr.pr}`;
     const action =
       b === 'agent'
-        ? { tool: 'coding.start_job', args: { repoId: pr.repo, agent: 'claude', prompt: conflictPrompt(pr) } }
+        ? {
+            tool: 'coding.start_job',
+            args: { repoId: pr.repo, agent: 'claude', prompt: conflictPrompt(pr), pr: pr.pr },
+          }
         : { tool: TOOL[b], args: { repo: pr.repo, pr: pr.pr, head: pr.head } };
     this.busy.set(true);
     try {
