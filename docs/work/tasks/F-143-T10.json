@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-143-T10",
+  "parent": "F-143",
+  "title": "A web image search for a Hobo place names its town",
+  "goal": "The images found for a place are of that place and not of another with the same name",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-143-T05: the query for a place holds its name and its town, once Hobo gives one (today it keeps coordinates only); a place without a town is searched by its name, as today; a recipe's query is unchanged",
+    "Or closed with its reason, when the owner's try (F-143-T09) shows that the name alone finds the right place",
+    "Failing tests first, with invented places"
+  ],
+  "dependsOn": [
+    "F-143-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2961,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

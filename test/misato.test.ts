@@ -2151,6 +2151,32 @@ for (const [how, again] of [
   );
 
 test(
+  'B-483-T02: a later fleet.print of the request keeps the phrase of the planner, which has read what NERV answered',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  () =>
+    smokeWithAntennas('NERV-02', (setup, runs) =>
+      agent(
+        [...shortenedPrint, '{"action":{"tool":"fleet.print","args":{"phrase":"stampa la pinna di Smoke"}}}'],
+        async (runtime) => {
+          runtime.useRemotePrint(() => Promise.reject(new Error('NERV-02 is asleep')));
+          const chat = await runtime.chat(ANTENNAS);
+          const decided = (await runtime.decide(chat.waiting[0]!.approvalId, 'approve', 'telegram')) as {
+            result?: { sliced?: boolean };
+          };
+          assert.equal(decided.result?.sliced, false, JSON.stringify(decided));
+          await runtime.sweep();
+          const prints = (await runtime.approvals()).map(({ card }) => [card.tool, card.args]);
+          assert.deepEqual(prints, [['fleet.print', { phrase: 'stampa la pinna di Smoke' }]]);
+          assert.equal(runs(), 0);
+        },
+        undefined,
+        undefined,
+        setup,
+      ),
+    ),
+);
+
+test(
   'B-585-T08: a print approved on its card goes to the base that slices, once; what goes wrong there is told',
   { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
   () =>
