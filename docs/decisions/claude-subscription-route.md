@@ -37,8 +37,13 @@ After a crash it is started once more for the same question; then the owner read
   At the provider's own limit too. The answer says so and when it renews; **no other route answers instead.**
 - The categories of the cloud route (F-156) count here too: it is Anthropic's cloud either way. The euro limit does not: no
   euro is spent. The calls are stored under their own route name.
-- Paid extra use ("usage credits") of the subscription is not wanted: when the program says that a question used it, the
-  route stops until the window renews.
+- Before a question, at most once a minute, NERV asks the program for its limits, which asks no model. Five hours at 90%, or a
+  used-up week (of all models, or of the model asked), refuses the question before it is sent. The program's kit calls this
+  request experimental, and it was not tried with the real program: when no answer comes in 3 seconds, the question goes.
+- Paid extra use ("usage credits") is not wanted, and the program has no option against it: the owner turns it off on
+  claude.ai. At the program's first sign of it NERV stops that question and asks nothing more until the window renews. What
+  was used up to then can still cost, and so can a question that starts just under the limit.
+- The time of a question counts from when it was asked: one that waited too long behind another is not sent.
 - It is for the owner of this base only, never for another person or base.
 
 ## The trial (2026-12-28)

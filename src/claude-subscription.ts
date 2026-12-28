@@ -8,6 +8,7 @@ import { saysLimit } from './headless-resume.ts';
 import { ModelError } from './model.ts';
 import { underTestRunner } from './slicer.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
+import { WINDOW_HOLD_PERCENT } from './window-hold.ts';
 
 /**
  * F-154-T08 (docs/decisions/claude-subscription-route.md): Misato's step written by the owner's own signed-in `claude`
@@ -57,6 +58,9 @@ export interface SubscriptionOptions {
 const IDLE_MS = 15 * 60_000;
 const READY_MS = 20_000;
 const STOP_GRACE_MS = 2_000;
+const USAGE_MS = 3_000;
+/** The limits that the program told are asked again after this. */
+const USAGE_FRESH_MS = 60_000;
 /** Longer than any answer NERV reads. */
 const LINE_BOUND = 4 * 1024 * 1024;
 
@@ -134,6 +138,25 @@ function unclean(init: Line): string | undefined {
   return undefined;
 }
 
+type Window = { utilization?: unknown; resets_at?: unknown; display_name?: unknown } | null | undefined;
+/**
+ * The limits as the program tells them, by the queues' rule: five hours at 90%, or a used-up week, of all models or of the one
+ * asked. `until` is when the full one renews. So no question starts in paid extra use.
+ */
+function fullLimit(limits: unknown, model: string): { until: number | undefined } | undefined {
+  const l = (limits ?? {}) as Record<string, Window>;
+  const own = [
+    ...['opus', 'sonnet'].filter((name) => model.includes(name)).map((name) => l[`seven_day_${name}`]),
+    ...(list(l.model_scoped) as Window[]).filter(
+      (w) => typeof w?.display_name === 'string' && w.display_name && model.includes(w.display_name.toLowerCase()),
+    ),
+  ];
+  const used = (w: Window) => (typeof w?.utilization === 'number' ? w.utilization : 0);
+  const full = [l.seven_day, ...own].find((w) => used(w) >= 100);
+  const held = full ?? (used(l.five_hour) >= WINDOW_HOLD_PERCENT ? l.five_hour : undefined);
+  return held ? { until: Date.parse(String(held.resets_at)) || undefined } : undefined;
+}
+
 /** One running program. It is used by one question at a time. */
 class Session {
   readonly key: string;
@@ -143,6 +166,7 @@ class Session {
   private stderr = '';
   private hear: ((line: Line) => void) | undefined;
   private over: ((e: SubscriptionError) => void) | undefined;
+  private told: ((line: Line) => void) | undefined;
   readonly ended: Promise<void>;
   gone = false;
 
@@ -173,13 +197,15 @@ class Session {
             : new SubscriptionError('failed', 'the claude program could not start.'),
         ),
       );
-      this.child.once('close', () =>
+      const stopped = () =>
         end(
           /unknown option/i.test(this.stderr)
             ? new SubscriptionError('outdated', 'the claude program is too old for this.')
             : new SubscriptionError('stopped', 'the claude program stopped.'),
-        ),
-      );
+        );
+      this.child.once('close', stopped);
+      // `close` waits for its output too, which a helper that it left may hold.
+      this.child.once('exit', () => setTimeout(stopped, graceMs));
     });
   }
 
@@ -197,7 +223,8 @@ class Session {
       }
       if (!line || typeof line !== 'object') continue;
       const { type } = line as Line;
-      if (this.hear) this.hear(line as Line);
+      if (type === 'control_response') this.told?.(line as Line);
+      else if (this.hear) this.hear(line as Line);
       // A turn that NERV did not ask for: its text would stay in the conversation.
       else if (type === 'stream_event' || type === 'assistant' || type === 'result') void this.end();
     }
@@ -250,8 +277,29 @@ class Session {
     });
   }
 
+  /** Its plan's limits as the provider counts them now; it asks no model. Undefined when it does not tell them in time. */
+  async limits(ms: number): Promise<unknown> {
+    const request_id = randomUUID();
+    let timer: NodeJS.Timeout | undefined;
+    const answer = new Promise<unknown>((done) => {
+      timer = setTimeout(() => done(undefined), ms);
+      this.told = ({ response }) => {
+        const said = response as { request_id?: unknown; response?: { rate_limits?: unknown } } | undefined;
+        if (said?.request_id === request_id) done(said.response?.rate_limits);
+      };
+      const request = { subtype: 'get_usage', skip_behaviors: true };
+      this.child.stdin!.write(JSON.stringify({ type: 'control_request', request_id, request }) + '\n');
+    });
+    try {
+      return await Promise.race([answer, this.ended]);
+    } finally {
+      clearTimeout(timer);
+      this.told = undefined;
+    }
+  }
+
   /** Empties the conversation; it asks no model. Anything else than a new, empty conversation is an error. */
-  async clear(ms: number): Promise<void> {
+  async clear(ms: number, signal?: AbortSignal): Promise<void> {
     let init = false;
     let emptied = false;
     let answered = false;
@@ -263,6 +311,7 @@ class Session {
         if (line.type === 'stream_event') answered = true;
       },
       ms,
+      signal,
     );
     if (!init) throw new SubscriptionError('not-clean', 'it does not say which tools it has.');
     if (!emptied || answered || result.is_error === true || (count(result.duration_api_ms) ?? 0) > 0)
@@ -294,6 +343,8 @@ export class ClaudeSubscription {
   private closed = false;
   /** Until when nothing is asked: paid extra use began. */
   private held: { until: number } | undefined;
+  /** What the program last told of its limits. */
+  private told: { at: number; model: string; full: { until: number | undefined } | undefined } | undefined;
 
   constructor(options: SubscriptionOptions = {}) {
     this.options = options;
@@ -308,11 +359,12 @@ export class ClaudeSubscription {
     settings: SubscriptionSettings,
     at: { timeoutMs: number; signal?: AbortSignal | undefined; onFirstWord?: () => void },
   ): Promise<SubscriptionReply> {
-    const turn = this.queue.then(() => this.answer(ask, settings, at));
+    const by = Date.now() + at.timeoutMs; // the wait for the question before counts too
+    const turn = this.queue.then(() => this.answer(ask, settings, by, at));
     // The clearing is part of the turn of the queue, not of the answer that the owner waits for.
     this.queue = turn.then(
       () => this.rest(),
-      () => this.drop(),
+      () => this.rest(),
     );
     return turn;
   }
@@ -331,16 +383,18 @@ export class ClaudeSubscription {
   private async answer(
     ask: { system?: string; prompt: string },
     settings: SubscriptionSettings,
-    at: { timeoutMs: number; signal?: AbortSignal | undefined; onFirstWord?: () => void },
+    by: number,
+    at: { signal?: AbortSignal | undefined; onFirstWord?: () => void },
   ): Promise<SubscriptionReply> {
     clearTimeout(this.idle);
     if (this.held && this.held.until > Date.now())
       throw new SubscriptionError('paid-extra', 'it would use paid extra use.', this.held.until);
-    const by = Date.now() + at.timeoutMs;
+    if (by <= Date.now()) throw new SubscriptionError('slow', 'the question before took too long.');
     for (let again = false; ; again = true) {
       at.signal?.throwIfAborted();
       try {
-        const session = await this.ready(settings);
+        const session = await this.ready(settings, by, at.signal);
+        await this.room(session, settings.model, by);
         return await this.step(session, ask, by - Date.now(), at);
       } catch (e) {
         await this.drop();
@@ -352,7 +406,18 @@ export class ClaudeSubscription {
     }
   }
 
-  private async ready(settings: SubscriptionSettings): Promise<Session> {
+  /** Refuses the question when the program says that its limits have no room for it. */
+  private async room(session: Session, model: string, by: number): Promise<void> {
+    if (!this.told || this.told.model !== model || Date.now() - this.told.at > USAGE_FRESH_MS) {
+      const ms = Math.min(this.options.usageMs ?? USAGE_MS, by - Date.now());
+      this.told = { at: Date.now(), model, full: fullLimit(await session.limits(ms), model) };
+    }
+    const { full } = this.told;
+    if (full && (full.until ?? Infinity) > Date.now())
+      throw new SubscriptionError('limit', 'its limit has no room.', full.until);
+  }
+
+  private async ready(settings: SubscriptionSettings, by: number, signal?: AbortSignal): Promise<Session> {
     if (this.session && (this.session.gone || this.session.key !== keyOf(settings))) await this.drop();
     if (this.closed) throw new SubscriptionError('stopped', 'NERV is ending.');
     if (this.session) return this.session;
@@ -363,7 +428,7 @@ export class ClaudeSubscription {
     const bin = o.bin ?? claudeProgram(o.env);
     if (!bin) throw new SubscriptionError('missing', 'the claude program was not found.');
     this.session = new Session(bin, settings, o.env ?? process.env, o.stopGraceMs ?? STOP_GRACE_MS);
-    await this.session.clear(o.readyMs ?? READY_MS);
+    await this.session.clear(Math.min(o.readyMs ?? READY_MS, by - Date.now()), signal);
     return this.session;
   }
 
@@ -388,10 +453,14 @@ export class ClaudeSubscription {
         if (line.type === 'assistant' && typeof said?.model === 'string' && !said.model.startsWith('<'))
           model = said.model.slice(0, 200);
         if (line.type !== 'rate_limit_event') return;
-        const info = (line.rate_limit_info ?? {}) as { status?: unknown; resetsAt?: unknown; isUsingOverage?: unknown };
+        const info = (line.rate_limit_info ?? {}) as Record<string, unknown>;
         const until = typeof info.resetsAt === 'number' ? info.resetsAt * 1000 : undefined;
         if (info.status === 'rejected') limit = { until };
-        if (info.isUsingOverage === true) this.held = { until: until ?? Date.now() + 5 * 3_600_000 };
+        // Paid extra: stopped here, before the answer is written and paid too.
+        if (info.isUsingOverage === true || info.overageInUse === true || info.rateLimitType === 'overage') {
+          this.held = { until: until && until > Date.now() ? until : Date.now() + 5 * 3_600_000 };
+          throw new SubscriptionError('paid-extra', 'it would use paid extra use.', this.held.until);
+        }
       },
       ms,
       at.signal,
