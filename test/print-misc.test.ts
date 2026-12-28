@@ -117,6 +117,18 @@ describe('F-121-T10: printing from misc', () => {
     });
   });
 
+  it('refuses more copies than a plate holds, in both languages', () => {
+    withMisc([PLA], (store, _home, calls) => {
+      assert.match(print(store, 'print cable clip from misc, 51 copies').reply, /^At most 50 copies fit on a plate/);
+      assert.match(
+        print(store, 'stampa cable clip da misc, 51 copie').reply,
+        /^Su un piatto stanno al massimo 50 copie/,
+      );
+      assert.equal(calls.length, 0);
+      assert.equal(print(store, 'print cable clip from misc, 50 copies').request?.copies, 50);
+    });
+  });
+
   it('refuses a profile the base does not allow', () => {
     withMisc([PLA], (store, _home, calls) => {
       const reply = print(store, 'print cable clip from misc in PETG');
