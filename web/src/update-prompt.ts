@@ -52,11 +52,8 @@ type Messages = { [K in keyof (typeof messages)['en']]: string };
       --bx-font-weight-medium: 600;
     }
     .later {
-      --bx-button-bg: transparent;
-      --bx-control-border: transparent;
       --bx-control-padding: 8px;
       --bx-font-size-md: 13px;
-      --bx-text: var(--muted);
     }
   `,
 })

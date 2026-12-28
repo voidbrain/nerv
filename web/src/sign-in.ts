@@ -57,7 +57,6 @@ import { Session, type SignInFailure } from './session.ts';
       padding: 8px;
     }
     bx-button {
-      --bx-accent: var(--brand-bg);
       --bx-control-height: 0;
       --bx-control-letter-spacing: normal;
       --bx-control-padding: 7px 13px;
