@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxCard, BxToggle } from '@voidbrain/bricks/components';
+import { BxCard, BxDisclosure, BxToggle } from '@voidbrain/bricks/components';
 import {
   deviceLine,
   pairingRefusal,
@@ -51,7 +51,7 @@ const ANSWER_MS = 20_000;
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [BxToggle, BxCard],
+  imports: [BxDisclosure, BxToggle, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
@@ -201,14 +201,13 @@ const ANSWER_MS = 20_000;
           <p class="meta">{{ t().stShowDoneHelp }}</p>
         </section>
       </div>
-      <details class="advanced">
-        <summary class="meta">{{ t().stAdvanced }}</summary>
+      <bx-disclosure class="advanced" [summary]="t().stAdvanced">
         <p class="actions">
           <button type="button" class="open" data-testid="st-reload" [disabled]="reloading()" (click)="reload()">{{ t().stReload }}</button>
           <span role="status" data-testid="st-reload-status" [class]="reloadNote()?.tone ?? 'muted'">{{ say(reloadNote()) }}</span>
         </p>
         <p class="meta">{{ t().stReloadHelp }}</p>
-      </details>
+      </bx-disclosure>
     </bx-card>
   `,
   styles: `

@@ -129,11 +129,9 @@ test(
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
-          await until(`!!document.querySelector('[data-testid="wg-arrange"] .toggle')`, 30000);
+          await until(`!!document.querySelector('[data-testid="wg-arrange"] summary')`, 30000);
           // F-164-T42: Arrange is kept as it was left on this device: open it only when it is folded.
-          await evaluate(
-            `document.querySelector('[data-testid="wg-arrange"] .toggle[aria-expanded="false"]')?.click()`,
-          );
+          await evaluate(`document.querySelector('[data-testid="wg-arrange"] details:not([open]) > summary')?.click()`);
           await until(
             `document.querySelectorAll('[data-testid="wg-arrange-areas"] li[data-item-id]').length === 3`,
             30000,

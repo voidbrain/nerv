@@ -136,10 +136,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `localStorage.clear(); localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify(choice))})`,
             );
             await page('Page.navigate', { url: `${origin}/workshop#code=${await code()}` });
-            await until(`!!document.querySelector('[data-testid="wg-arrange"] .toggle')`, 30000);
+            await until(`!!document.querySelector('[data-testid="wg-arrange"] summary')`, 30000);
             await until(`document.documentElement.lang === '${language}'`, 10000);
             await evaluate(
-              `document.querySelector('[data-testid="wg-arrange"] .toggle[aria-expanded="false"]')?.click()`,
+              `document.querySelector('[data-testid="wg-arrange"] details:not([open]) > summary')?.click()`,
             );
             await until(`document.querySelector('[data-testid="wg-arrange-area"]')?.options.length === 2`, 15000);
             await evaluate(
