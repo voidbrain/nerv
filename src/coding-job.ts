@@ -283,8 +283,7 @@ export const branchStep = (branch: string) =>
  * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
  * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
  * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
- * B-516-T12: one search at a time, and only rows of this repository: gh 2.82 sends an OR without brackets, so
- * GitHub limited half of it and answered with PRs of the same ID in anyone's project.
+ * B-516-T12: no OR in a search (gh 2.82 sends it without brackets: half of it had no repository), and only own rows.
  */
 function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
   const step = branchStep(branch);
@@ -301,9 +300,7 @@ function refuseStepInOtherPr(repoPath: string, branch: string, head: string): vo
   const repo = basename(repoPath);
   let prs: Listed[];
   try {
-    const env = repositoryGitEnv(repoPath);
-    delete env.GH_REPO;
-    delete env.GH_HOST;
+    const { GH_REPO: _repo, GH_HOST: _host, ...env } = repositoryGitEnv(repoPath);
     const until = Date.now() + OTHER_PR_TIMEOUT_MS;
     const list = (search: string) =>
       JSON.parse(

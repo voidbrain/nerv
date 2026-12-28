@@ -18,9 +18,8 @@
   "resources": [
     "src/queue-close.ts",
     "src/queue-store.ts",
-    "src/river-view.ts",
     "web/src/river-view.ts",
-    "test/queue-close.test.ts"
+    "test/queue-closing-join.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
