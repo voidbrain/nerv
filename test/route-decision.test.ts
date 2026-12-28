@@ -51,6 +51,7 @@ test('each reason the router can give has a code', () => {
     'local-budget-used-up',
     'local-by-owner-choice',
     'local-category-denied',
+    'subscription-by-owner-choice', // F-154-T08
   ]);
   const local = { ...base, route: 'local', model: 'gemma4:26b' } as const;
   assert.equal(decideRouteHops({ ...local, budgetUsedUp: true }).hops[0]!.reason, 'local-budget-used-up');

@@ -12,6 +12,8 @@ export interface Exchange {
   tainted?: boolean;
   /** F-011-T20: the owner sent it as Local. */
   local?: true;
+  /** F-154-T08: another base asked it, or answered in it. */
+  peer?: true;
   /** B-585-T05: it holds text from outside; such exchanges get a summary of their own. */
   outside?: boolean;
 }

@@ -1,4 +1,4 @@
-import { MISATO_ROUTES } from './misato-routes.ts';
+import { STEP_ROUTE_SCHEMA } from './misato-routes.ts';
 import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
@@ -307,7 +307,7 @@ export const methodSchemas = {
               'outcome',
             ],
             properties: {
-              route: { enum: ['local', 'cloud'] },
+              route: { enum: ['local', 'cloud', 'subscription'] },
               requestedModel: { type: 'string', minLength: 1, maxLength: 200 },
               returnedModel: { type: ['string', 'null'], maxLength: 200 },
               inputTokens: { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
@@ -880,7 +880,7 @@ export const methodSchemas = {
     properties: {
       cloudSpend,
       codingLeases,
-      route: { enum: [...MISATO_ROUTES] }, // F-011-T20: the request's own
+      ...STEP_ROUTE_SCHEMA, // F-011-T20: the request's own
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
@@ -1175,7 +1175,7 @@ export const methodSchemas = {
       },
       clarification: { type: 'boolean' },
       fallbackRoute: { enum: ['cloud'] }, // F-155-T03: one re-ask of this step after a measurable local failure
-      route: { enum: [...MISATO_ROUTES] }, // F-011-T20
+      ...STEP_ROUTE_SCHEMA, // F-011-T20, F-154-T08
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },
