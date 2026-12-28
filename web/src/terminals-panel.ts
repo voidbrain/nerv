@@ -35,6 +35,7 @@ import {
   FILES_IDS,
   MAX_FILES,
   NO_FOLDER,
+  NO_PROJECT,
   TREE_PLACE,
   besideTree,
   fileWindowOf,
@@ -49,7 +50,7 @@ import { AwayWindow } from './away-window.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
-import { GitWindow, NO_PROJECT } from './git-window.ts';
+import { GitWindow } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
