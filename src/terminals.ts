@@ -731,8 +731,7 @@ export class Terminals {
         for (const viewer of entry.viewers) if (viewer !== client) viewer.send(watch(entry));
       }
     });
-    // The only view types; one that joins others watches, so a phone that looks changes nothing. First of all, so its
-    // emulator has the size before the kept output.
+    // The only view types, one that joins others watches; told first, so the size stands before the kept output.
     if (entry.viewers.size) client.send(watch(entry));
     else entry.typist = client;
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
