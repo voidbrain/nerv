@@ -27,13 +27,7 @@ import {
   type OpenTerminalRecord,
 } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
-import {
-  recordTerminalClosed,
-  recordTerminalNote,
-  recordTerminalOpen,
-  type TerminalEnd,
-  type TerminalOpening,
-} from './terminal-ledger.ts';
+import { recordTerminalClosed, recordTerminalNote, recordTerminalOpen, type TerminalEnd } from './terminal-ledger.ts';
 import { recordOwnerUse } from './owner-records.ts';
 import { gitCall } from './git-calls.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
@@ -758,7 +752,7 @@ process.on('message', (value: unknown) => {
       case 'printer.resume':
         return store.resumePrinter(params as unknown as Parameters<typeof store.resumePrinter>[0]);
       case 'terminal.opened':
-        return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
+        return recordTerminalOpen(store.ledger, params as unknown as Parameters<typeof recordTerminalOpen>[1]);
       case 'terminal.closed':
         recordTerminalClosed(store, params as unknown as TerminalEnd);
         return {};

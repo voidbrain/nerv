@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { BxButton, BxFileTree, BxSpinner } from '@voidbrain/bricks/components';
+import { ofJob, type SelectedLines } from '../../src/code-selected.ts';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { FileText } from '../../src/file-texts.ts';
 import {
@@ -92,7 +93,7 @@ export interface JobChangesPick {
                     }
                   </p>
                 } @else if (shown(); as s) {
-                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''" [forceView]="forcedView()">
+                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''" [forceView]="forcedView()" [sends]="sends">
                     <span bar class="bar-actions">
                       <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
                       @if (cloudAllowed()) {
@@ -249,6 +250,10 @@ export class JobChanges {
   protected readonly forcedView = signal<{ view: FileViewKind; seq: number } | null>(null);
   protected readonly note = signal('');
   protected readonly shown = signal<ShownTexts | null>(null);
+  protected readonly sends = (lines: SelectedLines) => {
+    const { files, base, head } = this.changes()!;
+    return ofJob(lines, files[this.opened()!]!, { id: this.jobId(), base, head });
+  };
   private readonly explains = inject(ChangeExplains);
   private handledPick = 0;
   protected readonly cloudAllowed = this.explains.cloudAllowed;

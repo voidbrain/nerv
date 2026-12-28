@@ -58,6 +58,7 @@ import { Language } from './language.ts';
 import { COMPARE_WINDOW_ID } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { readLayout, saveCoding, withId, withStored } from './own-window-layout.ts';
+import { SelectionPasted, showPasted } from './selection-send.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
@@ -136,6 +137,7 @@ interface Opens {
     GitWindow,
     HeldTerminals,
     NgTemplateOutlet,
+    SelectionPasted,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()', '(document:keydown)': 'hiding.onKey($event)' },
@@ -370,6 +372,7 @@ interface Opens {
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
+                      [attr.data-terminal]="w.id"
                       [label]="title(w)"
                       [running]="runs(w.id)"
                       [(fresh)]="fresh"
@@ -393,6 +396,7 @@ interface Opens {
                         <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
                       }
                       <nerv-agents-talk [terminal]="w.id" [list]="list()" [windows]="windows()" (changed)="refresh()" />
+                      <nerv-selection-pasted under [says]="told(w.id)" />
                     </nerv-terminal-window>
                   }
                 </ng-template>
@@ -729,6 +733,7 @@ export class TerminalsPanel {
       opener.file.set(null);
       untracked(() => this.file(ask, FILES_IDS[0]!));
     });
+    showPasted(this.host, this.fresh, (id) => this.bring(id));
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
     );
