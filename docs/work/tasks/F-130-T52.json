@@ -3,10 +3,10 @@
   "id": "F-130-T52",
   "parent": "F-130",
   "title": "🧑 Owner: a look at the CRT effect and at the header on the phone",
-  "goal": "The owner says whether the effect and the phone's header are to his taste",
+  "goal": "The owner says whether the effect and the phone's header are to their taste",
   "status": "planned",
   "acceptance": [
-    "The owner follows docs/acceptance/f130-t52-crt-look.md: the CRT in Eva, dark and light, and the full dashboard's header on his phone; ok, or what to change",
+    "The owner follows docs/acceptance/f130-t52-crt-look.md: the CRT in Eva, dark and light, and the full dashboard's header on their phone; ok, or what to change",
     "A change gets a step of its own. The end of the old dashboard (F-130-T13) does not wait for it"
   ],
   "dependsOn": [
