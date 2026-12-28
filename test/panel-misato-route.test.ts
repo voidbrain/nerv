@@ -68,6 +68,7 @@ async function base(
   plans: { local?: object[]; cloud?: object[] } = {},
   route: 'local' | 'cloud' = 'local',
   misato: object = { route },
+  more: { roles?: object; scrolls?: object } = {},
 ) {
   const heard = { local: [] as string[], cloud: [] as string[], models: [] as string[] };
   const serve = async (route: 'local' | 'cloud') => {
@@ -79,7 +80,8 @@ async function base(
           const asked = JSON.parse(body || '{}') as { model: string; messages?: { content: unknown }[] };
           const last = asked.messages?.at(-1)?.content;
           const words = typeof last === 'string' ? last : JSON.stringify(last ?? '');
-          if (!words.includes('request')) return void res.writeHead(404).end('{}');
+          // Casper's own question about an action is not Misato's: he is always local.
+          if (!words.includes('request') || words.includes('"effect"')) return void res.writeHead(404).end('{}');
           heard[route].push(words);
           heard.models.push(asked.model);
           const text = JSON.stringify(plans[route]?.shift() ?? { reply: `From the ${route} model.` });
@@ -119,10 +121,11 @@ async function base(
     models: {
       local: { baseUrl: `${await serve('local')}/v1`, model: 'invented-model' },
       cloud: { provider: 'anthropic', enabled: true, model: CLOUD, monthlyLimitEur: 10, eurPerUsd: 1, ...cloud },
-      roles: { misato },
+      roles: { misato, ...more.roles },
     },
   });
   writeFileSync(join(home, 'config.json'), config);
+  if (more.scrolls) writeFileSync(join(home, 'scrolls.json'), JSON.stringify(more.scrolls), { mode: 0o600 });
   writeFileSync(join(home, 'anthropic-key'), 'sk-ant-' + 'x'.repeat(40) + '\n', { mode: 0o600 });
   const price = { input: 1, output: 5, cacheRead: 0, cacheWrite: 0 };
   writeFileSync(
@@ -139,13 +142,29 @@ async function base(
     ]),
   );
   new Store(join(home, 'nerv.sqlite'), undefined, { home }).close();
-  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home, { cloudApi: await serve('cloud') });
-  await runtime.ready();
+  const cloudApi = await serve('cloud');
+  const start = async () => {
+    const started = new Runtime(join(home, 'nerv.sqlite'), undefined, home, { cloudApi });
+    await started.ready();
+    return started;
+  };
+  let runtime = await start();
   t.after(async () => {
     await runtime.close();
     rmSync(home, { recursive: true, force: true });
   });
-  return { runtime, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
+  /** NERV ends and starts again, perhaps with other settings. */
+  const restart = async (change?: (models: { cloud: { enabled: boolean } }) => void) => {
+    await runtime.close();
+    if (change) {
+      const next = JSON.parse(config) as { models: { cloud: { enabled: boolean } } };
+      change(next.models);
+      writeFileSync(join(home, 'config.json'), JSON.stringify(next));
+    }
+    runtime = await start();
+    return runtime;
+  };
+  return { runtime, restart, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
 }
 
 test(
@@ -345,4 +364,147 @@ test('"local" is this computer also where the base is set to the cloud', { timeo
   assert.deepEqual([named.value.answer, named.value.by], ['From the local model.', 'local']);
   const asSet = await b.ask({ question: 'What is a diode?' });
   assert.deepEqual([asSet.value.answer, asSet.value.by], ['From the cloud model.', 'claude-api']);
+});
+
+const ALL = {
+  categories: { conversation: 'allow', 'tool-results': 'allow', 'tool-results-tainted': 'allow', reminders: 'allow' },
+};
+const ADD = { action: { tool: 'reminders.add', args: { title: 'Water the plants', due: '2099-01-01T08:00:00Z' } } };
+const REMIND = 'Remind me to water the plants on 1 January 2099 at 9';
+const CARDS = { scrolls: { blue: ['reminders.add'] } };
+
+/** The owner approves the one card that waits, and Misato goes on: what she then says. */
+async function approve(runtime: Runtime): Promise<ChatReply> {
+  const went = new Promise<ChatReply>((done) => runtime.onResumed((r) => done(r as ChatReply)));
+  runtime.startResumer(50);
+  const [card] = await runtime.approvals();
+  await runtime.decide(card!.id, 'approve', 'api');
+  return went;
+}
+
+for (const again of [false, true])
+  test(
+    `a question sent as Local stays local after its card${again ? ' and a restart' : ''}`,
+    { timeout: 60_000 },
+    async (t) => {
+      const b = await base(t, ALL, { local: [ADD] }, 'cloud', undefined, CARDS);
+      assert.equal((await b.ask({ question: REMIND, route: 'local' })).value.by, undefined);
+      const said = await approve(again ? await b.restart() : b.runtime);
+      assert.equal(said.reply, 'From the local model.');
+      assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [2, 0]);
+    },
+  );
+
+test("a question that named no route goes on by the base's own after its card", { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL, { cloud: [ADD] }, 'cloud', undefined, CARDS);
+  await b.ask({ question: REMIND });
+  assert.equal((await approve(b.runtime)).reply, 'From the cloud model.');
+  assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [0, 2]);
+});
+
+test(
+  'its route is off when the card is decided: refused in words, with what was done',
+  { timeout: 60_000 },
+  async (t) => {
+    const b = await base(t, ALL, { cloud: [ADD] }, 'local', undefined, CARDS);
+    await b.ask({ question: REMIND, route: 'claude-api' });
+    const said = await approve(await b.restart((models) => (models.cloud.enabled = false)));
+    assert.match(said.reply ?? '', /Claude is off in NERV/);
+    assert.match(said.reply ?? '', /reminders\.add/);
+    assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [0, 1]);
+  },
+);
+
+test('a route kept by a later NERV and unknown here is refused in words', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL);
+  const stop = { signal: new AbortController().signal, opened: () => {}, route: 'moon' as unknown as 'local' };
+  const said = await b.runtime.chat('What is a relay?', 'panel:a', { stop });
+  assert.match(said.reply ?? '', /does not offer the choice/);
+  assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [0, 0]);
+});
+
+for (const named of [undefined, 'claude-api'])
+  test(
+    `the answer to a question of a Local request stays local (${named ?? 'no route'} with the answer)`,
+    { timeout: 60_000 },
+    async (t) => {
+      const b = await base(t, ALL, { local: [{ ask: 'Which relay?' }] }, 'cloud');
+      assert.equal((await b.ask({ question: 'What is a relay?', route: 'local' })).value.answer, 'Which relay?');
+      const { value } = await b.ask({ question: 'The blue one', ...(named ? { route: named } : {}) });
+      assert.deepEqual([value.answer, value.by], ['From the local model.', 'local']);
+      assert.equal(b.heard.cloud.length, 0);
+    },
+  );
+
+test('an answer sent as Local never goes to a request that Claude plans', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL, { cloud: [{ ask: 'Which relay?' }] });
+  await b.ask({ question: 'What is a relay?', route: 'claude-api' });
+  const { value } = await b.ask({ question: 'The blue one', route: 'local' });
+  assert.match(String(value.answer), /Claude/);
+  assert.equal(value.by, undefined);
+  assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [0, 1]);
+  const again = await b.ask({ question: 'The blue one' });
+  assert.deepEqual([again.value.answer, again.value.by], ['From the cloud model.', 'claude-api']);
+});
+
+test('the route first named with an answer stays too', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL, { cloud: [{ ask: 'When?' }], local: [ADD] }, 'cloud', undefined, CARDS);
+  await b.ask({ question: 'Remind me to water the plants' });
+  await b.ask({ question: 'On 1 January 2099 at 9', route: 'local' });
+  assert.equal((await approve(await b.restart())).reply, 'From the local model.');
+  assert.deepEqual([b.heard.local.length, b.heard.cloud.length], [2, 1]);
+});
+
+test('an adviser on Claude, or on another base, gets no question sent as Local', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL, {}, 'local', undefined, { roles: { consultant: { route: 'cloud', model: CLOUD } } });
+  let other = 0;
+  b.runtime.useRemoteConsultant({
+    name: 'other',
+    advise: async () => {
+      other++;
+      return { advice: null };
+    },
+  });
+  const { value } = await b.ask({ question: 'What is a relay?', route: 'local' });
+  assert.match(String(value.answer), /^From the local model\.\s.*without the adviser/s);
+  assert.deepEqual([other, b.heard.cloud.length, value.by], [0, 0, 'local']);
+  await b.ask({ question: 'What is a diode?' });
+  assert.equal(b.heard.cloud.length, 1, 'without a choice the adviser is asked, as before');
+});
+
+test('a specialist on Claude gets none either, whoever asks', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL);
+  const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [b.home], 'brain', 8000);
+  t.after(() => brain.close());
+  const pilot = { id: 'relays', name: 'Relays', domain: 'relays', model: CLOUD, route: 'cloud', stage: 'production' };
+  const ask = { request: 'What is a relay?', pilot, tainted: false, privacy: 'any', route: 'local' };
+  const { value } = (await brain.call('consultant.advise', ask)) as { value: object };
+  assert.deepEqual(value, { advice: null, keptLocal: true });
+});
+
+test('what was asked as Local is not told to Claude later', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL);
+  await b.ask({ question: 'The invented word is zanzibar', route: 'local' });
+  await b.ask({ question: 'The invented colour is teal' });
+  await b.ask({ question: 'What did I say?', route: 'claude-api' });
+  assert.match(b.heard.cloud[0]!, /teal/);
+  assert.doesNotMatch(b.heard.cloud[0]!, /zanzibar/);
+  await b.ask({ question: 'What did I say?', route: 'local' });
+  assert.match(b.heard.local.at(-1)!, /zanzibar/);
+});
+
+test('the digest on Claude leaves out what was asked as Local', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, ALL, {}, 'cloud');
+  await b.ask({ question: 'The invented word is zanzibar', route: 'local' });
+  await b.ask({ question: 'The invented colour is teal' });
+  await b.runtime.consolidate(new Date(Date.now() + 1000)).catch(() => {});
+  assert.match(b.heard.cloud.at(-1)!, /exchanges.*teal/s);
+  assert.doesNotMatch(b.heard.cloud.at(-1)!, /zanzibar/);
+});
+
+test("NERV's own line after a repeated action names no route", { timeout: 60_000 }, async (t) => {
+  const b = await base(t, {}, { local: [ADD, ADD] });
+  const { value } = await b.ask({ question: REMIND });
+  assert.match(String(value.answer), /Done/);
+  assert.equal(value.by, undefined);
 });
