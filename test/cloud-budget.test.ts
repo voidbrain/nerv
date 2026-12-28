@@ -150,6 +150,34 @@ test('the models report shows the spend as an estimate, the rate, and an alert a
   assert.match(cloudBudgetLine({ ...cloud, monthlyLimitEur: undefined }, {}), /no monthly limit/);
   assert.match(cloudBudgetLine(cloud, null), /cannot be estimated/);
 });
+test('B-532-T01: an answer from an unpriced fallback model names the missing price, and adding it prices the month again', () => {
+  const db = new DatabaseSync(':memory:');
+  const usage = new UsageStore(db);
+  const since = '2026-12-01T00:00:00.000Z';
+  const id = usage.begin('model.complete');
+  db.prepare('UPDATE model_usage SET started=? WHERE id=?').run('2026-12-03T10:00:00.000Z', id);
+  usage.finish(
+    id,
+    {
+      route: 'cloud',
+      requestedModel: 'cloud-model',
+      returnedModel: 'fallback-model',
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      durationMs: 1,
+      outcome: 'success',
+    },
+    prices,
+  );
+  assert.equal(usage.cloudSpend(since, prices), null, 'still no price: the spend is never guessed');
+  assert.deepEqual(usage.unpricedCloudModels(since, prices), ['fallback-model']);
+  assert.match(cloudBudgetLine(cloud, null, ['fallback-model']), /no price for fallback-model in model-prices\.json/);
+  const added = parsePrices([...prices, { ...prices[0]!, model: 'fallback-model', input: 3 }]);
+  assert.deepEqual(usage.cloudSpend(since, added), { USD: 3 }, "the month's call is priced again");
+  assert.deepEqual(usage.unpricedCloudModels(since, added), []);
+});
 test('across runtime, usage records and the brain: a cloud call is refused before any request when no limit is set or the month is spent', async () => {
   const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
