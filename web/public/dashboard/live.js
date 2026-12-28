@@ -1599,13 +1599,16 @@
   async function watchChanges() {
     clearTimeout(streamTimer); if (streamController || !token || streamPaused) return;
     const session = token; const controller = new AbortController(); streamController = controller;
-    try {
+    const read = async () => {
       const response = await fetch("/api/dashboard/stream", { headers:{Authorization:"Bearer " + session, "ngsw-bypass":"1"}, signal:controller.signal });
       if (!response.ok || !response.body) return;
       const reader = response.body.getReader(), decoder = new TextDecoder(); let pending = "";
       try { for (;;) { const next = await reader.read(); if (next.done) break; pending += decoder.decode(next.value, {stream:true}); if (pending.length > 8192) throw new Error("Dashboard notification exceeds bound."); let end; while ((end = pending.indexOf("\n\n")) >= 0) { const message = pending.slice(0,end); pending = pending.slice(end+2); if (message.split("\n").includes("event: refresh")) queueRefresh(); } } }
       finally { await reader.cancel().catch(() => {}); }
-    } catch { /* Periodic read recovery remains active during stream failures. */ }
+    };
+    // B-641: the NERV pages of a browser share one such stream (web/src/stream-slots.ts); the others read every 3 seconds.
+    try { await (navigator.locks ? navigator.locks.request("nerv-dashboard-stream-0", { ifAvailable:true }, lock => lock ? read() : undefined) : read()); }
+    catch { /* Periodic read recovery remains active during stream failures. */ }
     finally { if (streamController === controller) streamController = null; if (token && !streamPaused) streamTimer = setTimeout(watchChanges, 3000); }
   }
   window.addEventListener("pagehide", () => { streamPaused = true; clearTimeout(streamTimer); if (streamController) streamController.abort(); });

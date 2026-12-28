@@ -102,12 +102,29 @@ export interface LandingMemberView {
   merged: boolean;
 }
 
+export interface OpenPrBranch {
+  repo: string;
+  number: number;
+  branch: string;
+}
+
+/** The branch of each open PR in a repository's gh list; a fork's branch is not the repository's own. */
+export function openPrBranches(repo: string, list: unknown): OpenPrBranch[] {
+  return ((Array.isArray(list) ? list : []) as (Record<string, unknown> | null)[]).flatMap((r) => {
+    const { number, headRefName: branch } = r ?? {};
+    const open = String(r?.state ?? '').toUpperCase() === 'OPEN' && r?.isCrossRepository !== true;
+    return open && typeof number === 'number' && typeof branch === 'string' ? [{ repo, number, branch }] : [];
+  });
+}
+
 export type LandingZoneView =
   | {
       state: 'ready';
       trains: LandingTrainView[];
       /** F-238-T01: every PR of the lists read, with its status, checks and train, for the queue steps' landing. */
       prs: PrLanding[];
+      /** F-174-T08: the branch of each open PR of the repository itself, for the Git graph. */
+      branches?: OpenPrBranch[];
       /** F-238-T04: each repository's running lander with the PRs it holds, in a train or not yet. */
       landers?: { repo: string; prs: number[] }[];
     }
@@ -421,6 +438,7 @@ export class LandingZoneReader {
       prs: fresh.lists.flatMap(([repo, list]) =>
         prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])], this.classOf),
       ),
+      branches: fresh.lists.flatMap(([repo, list]) => openPrBranches(repo, list)),
       trains: fresh.lists.flatMap(([repo, list, runs]) => {
         const rows = new Map(
           (list as Record<string, unknown>[]).flatMap((r) =>

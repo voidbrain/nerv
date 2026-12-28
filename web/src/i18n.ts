@@ -2,11 +2,13 @@ import { CONNECTION_WORDS } from './connection-words.ts';
 import { FILE_WINDOW_WORDS } from './file-window-words.ts';
 import { HOLDS_UP_WORDS } from './holds-up-words.ts';
 import { OWN_WINDOW_WORDS } from './own-window-words.ts';
+import { TERMINAL_DROP_WORDS } from './terminal-drop-words.ts';
 import { guardWords } from './terminal-guard-words.ts';
 
 export const messages = {
   it: {
     ...guardWords.it,
+    ...TERMINAL_DROP_WORDS.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
     agent: 'AGENTE LOCALE',
@@ -484,7 +486,6 @@ export const messages = {
     tmAgain: 'Collega di nuovo',
     tmWatch: 'Un’altra vista scrive qui e decide la dimensione.',
     tmTake: 'Scrivi qui',
-    tmDropWatch: 'Un’altra vista scrive qui, quindi non è stato incollato nulla.',
     tmLost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     tmJoining: 'Mi ricollego al terminale…',
     tmRejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
@@ -709,25 +710,6 @@ export const messages = {
     tmNotTyped:
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     tmNoPrompt: 'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu:',
-    tmDropNone:
-      'Non trovo {name}. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti.',
-    tmDropPartial: 'Non ho trovato {name}: ci sono troppi file e la ricerca si è fermata prima della fine.',
-    tmDropPick: 'Quale di questi è {name}?',
-    tmDropPickPartial:
-      'Quale di questi è {name}? Potrebbero essercene altri: la ricerca si è fermata prima della fine.',
-    tmDropNo: 'Nessuno di questi',
-    tmDropUnsafe:
-      'Un percorso contiene un carattere invisibile o che nel terminale potrebbe agire come un tasto (alcune emoji ne nascondono uno), quindi non è stato incollato.',
-    tmDropNoPaste:
-      'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
-    tmDropFolder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
-    tmDropUnread:
-      'NERV non ha potuto leggere {folders}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
-    tmDropSilent: 'Nessuna risposta da {folders}: lì NERV non ha cercato.',
-    tmDropFiles: 'Qui si può lasciare solo un file.',
-    tmDropClosed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
-    tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
-    tmDropMany: 'Sono stati presi solo i primi {n} file.',
     tmMore: 'Altro',
     tmMoved: 'Durante un terminale il ramo main si è spostato su un commit che origin/main non ha. Controlla:',
     tmNoPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
@@ -902,6 +884,8 @@ export const messages = {
     jpNoActions: 'Nessuna azione.',
     jpWaiting: 'Nessuna azione ancora.',
     jpRefused: 'Questo lavoro non si legge ora. NERV continua a provare.',
+    jpElsewhere:
+      'Altre pagine di NERV in questo browser mostrano già dei lavori dal vivo. Questo riprende quando ne chiudi o ne nascondi una.',
     jpEarlier: '{n} azioni precedenti non sono più tenute.',
     jpEarlierOne: 'Un’azione precedente non è più tenuta.',
     cjOutput: 'Output del lavoro',
@@ -2311,6 +2295,7 @@ export const messages = {
   },
   en: {
     ...guardWords.en,
+    ...TERMINAL_DROP_WORDS.en,
     next: 'Next page',
     loading: 'Loading page…',
     agent: 'LOCAL AGENT',
@@ -2784,7 +2769,6 @@ export const messages = {
     tmAgain: 'Connect again',
     tmWatch: 'Another view types here and sets the size.',
     tmTake: 'Type here',
-    tmDropWatch: 'Another view types here, so nothing was pasted.',
     tmLost: 'The connection broke. The terminal is still open.',
     tmJoining: 'Joining the terminal again…',
     tmRejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
@@ -3006,23 +2990,6 @@ export const messages = {
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     tmNotTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     tmNoPrompt: 'The shell did not say that it was ready, so the command was not typed in. You can type it yourself:',
-    tmDropNone:
-      "{name} was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents.",
-    tmDropPartial: '{name} was not found: there are too many files, and the search stopped before the end.',
-    tmDropPick: 'Which of these is {name}?',
-    tmDropPickPartial: 'Which of these is {name}? There may be more: the search stopped before the end.',
-    tmDropNo: 'None of these',
-    tmDropUnsafe:
-      'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
-    tmDropNoPaste: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
-    tmDropFolder: 'Only the path of a file is pasted here, not of a folder.',
-    tmDropUnread:
-      'NERV could not read {folders}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
-    tmDropSilent: 'No answer from {folders}, so NERV did not look there.',
-    tmDropFiles: 'Only a file can be dropped here.',
-    tmDropClosed: 'This terminal is not connected, so nothing was pasted.',
-    tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
-    tmDropMany: 'Only the first {n} files were taken.',
     tmMore: 'More',
     tmMoved: 'During a terminal, main moved to a commit that origin/main does not have. Check:',
     tmNoPackage: 'Terminals are off on this base: the node-pty package is not installed.',
@@ -3196,6 +3163,8 @@ export const messages = {
     jpNoActions: 'No actions.',
     jpWaiting: 'No actions yet.',
     jpRefused: 'This job cannot be read now. NERV keeps trying.',
+    jpElsewhere:
+      'Other NERV pages in this browser already show jobs live. This one goes on when you close or hide one of them.',
     jpEarlier: '{n} earlier actions are no longer kept.',
     jpEarlierOne: '1 earlier action is no longer kept.',
     cjOutput: 'Job output',

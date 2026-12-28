@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { deflate } from 'node:zlib';
 import { redactOutput } from './coding-job-output.ts';
 import {
+  emptyTree,
   gitCommandEnv,
   openNoLinks,
   repositoryGitEnvAsync,
@@ -217,8 +218,6 @@ export function filtersOff(names: readonly string[]): Record<string, string> {
   return Object.fromEntries(off) as Record<string, string>;
 }
 
-const emptyTree = (algorithm: string) => createHash(algorithm).update('tree 0\0').digest('hex');
-
 /** Git about this repository with nothing of its own running, and without another machine (a missing object is an error). */
 async function openRepository(repoPath: string, budget: Budget): Promise<{ run: Run; algorithm: string }> {
   // The owner's own git settings hold, such as the files ignored everywhere; nothing that points git elsewhere does.
@@ -299,7 +298,7 @@ export interface Worktree {
   head: { branch: string } | { commit: string } | null;
 }
 
-async function worktreeAt(name: string, path: string, admin: string): Promise<Worktree> {
+export async function worktreeAt(name: string, path: string, admin: string): Promise<Worktree> {
   const text = (await readPlain(join(admin, 'HEAD'), 4096)).data.toString('utf8').trim();
   const branch = /^ref: refs\/heads\/(.+)$/.exec(text)?.[1];
   const head = branch && BRANCH.test(branch) ? { branch } : COMMIT.test(text) ? { commit: text } : null;
@@ -363,7 +362,7 @@ interface NotRead {
 
 async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Comparison): Promise<Resolved> {
   const side = parseSide(asked);
-  const { run } = state;
+  const [run, nothing] = [state.run, emptyTree(state.algorithm)];
   const none = { notRead: [], untracked: [], filtered: async () => new Set<string>() };
   if (side.kind === 'main') {
     const origin = `refs/remotes/origin/${repo.defaultBranch}`;
@@ -384,6 +383,8 @@ async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Compar
       ...none,
     };
   }
+  const known = { side: asked, commit: null, uncommitted: false };
+  if (asked === `commit:${nothing}`) return { side: known, tree: nothing, ...none };
   if (side.kind === 'branch' || side.kind === 'commit') {
     const commit =
       side.kind === 'branch'
@@ -392,8 +393,7 @@ async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Compar
     // A branch can have a name like a commit's number, and git takes the branch.
     if (!commit || (side.kind === 'commit' && !commit.startsWith(side.name)))
       throw new CompareError(404, `This project has no ${side.kind} ${side.name}.`);
-    const ref = side.kind === 'branch' ? { ref: side.name } : {};
-    return { side: { side: asked, ...ref, commit, uncommitted: false }, tree: commit, ...none };
+    return { side: { ...known, ...(side.kind === 'branch' && { ref: side.name }), commit }, tree: commit, ...none };
   }
   const tree =
     side.kind === 'checkout'
@@ -761,7 +761,7 @@ export interface CompareOptions {
 let running = 0;
 
 /** Runs one read with its time limit and its own folder, at most `MAX_RUNNING` at a time. */
-async function comparing<T>(
+export async function comparing<T>(
   repo: AllowedCodingRepo,
   { timeoutMs = COMPARE_TIMEOUT_MS, readMs = COMPARE_READ_MS, now = () => performance.now(), started }: CompareOptions,
   work: (state: Comparison) => Promise<T>,

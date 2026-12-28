@@ -359,8 +359,10 @@ test(
         await until(signedIn);
         assert.equal(await evaluate(kept), credential, 'a relaunch signs in with the kept credential');
         // Revoked: the next launch is refused, forgets the credential and says why.
+        // While the app is closed: an open page's own read may meet the refusal first, and the launch has nothing to say.
+        await page('Page.navigate', { url: 'about:blank' });
         await revokeAll();
-        await page('Page.reload');
+        await page('Page.navigate', { url: origin + '/dashboard/' });
         await until(`${banner}.includes('NOT SIGNED IN')&&${banner}.includes('pairing ended')`);
         assert.equal(await evaluate(kept), '', 'a refused credential is forgotten');
 
@@ -373,8 +375,9 @@ test(
         assert.notEqual(await evaluate(kept), '', 'kept in the installed workspace');
         await page('Page.reload');
         await until(`document.querySelector('nerv-home-chat')!==null`);
+        await page('Page.navigate', { url: 'about:blank' });
         await revokeAll();
-        await page('Page.reload');
+        await page('Page.navigate', { url: origin + '/' });
         await until(
           `document.querySelector('nerv-sign-in')!==null&&document.querySelector('[role=alert]')?.textContent.includes('pairing ended')`,
         );

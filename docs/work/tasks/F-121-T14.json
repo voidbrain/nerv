@@ -4,9 +4,11 @@
   "parent": "F-121",
   "title": "A 3MF in the misc folder prints in its own material when none is named",
   "goal": "A 3MF in the misc folder prints in its own material when none is named",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "'print <name> from misc' with a 3MF and no material named takes the filament type its project settings give, when it is one word of the known types and one profile matches; the reply says that it is the file's own. Several filaments, an unknown word or no profile: NERV asks, as now. A material the owner names always wins. The file is outside data: the same limits as a dropped file (F-121-T12), and nothing else of it is used. Tests in Italian and English, failing first. Left out of F-121-T10, whose acceptance named it."
+    "'print <name> from misc' with a 3MF and no material named takes the filament type its project settings give, when it is one word of the known types and one profile matches; the reply says that it is the file's own. Several filaments, an unknown word or no profile: NERV asks, as now. A material the owner names always wins. The file is outside data: the same limits as a dropped file (F-121-T12), and nothing else of it is used. Tests in Italian and English, failing first. Left out of F-121-T10, whose acceptance named it.",
+    "Coordinator 2026-12-28: it preselects the filament in the Print window too; the owner's own choice always wins, and a material the printer does not list is said, not replaced",
+    "2026-12-28, closed by a reader who did not build it. Repaired, failing tests first: a part that does not say its filament counted for nothing, so a file of PLA and TPU parts was read as TPU; a word that is no filament NERV knows chose a profile by a word of its name. Seven files made to be slow or huge were each read in under 0.2 s. With the owner's word put second, three tests fail. Nothing is sent from the Print window while no filament is chosen (test/print-page.browser.mjs). Nothing here needs a real print"
   ],
   "dependsOn": [
     "F-121-T10"
@@ -26,13 +28,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement. Implemented 2026-12-28.",
     "reviewed": "2026-12-28",
-    "agentHours": 2
+    "agentHours": 0,
+    "baselineAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2974,
+      "note": "lands it, twenty-third group"
+    }
+  ],
   "areas": [
     "fpv"
   ]
