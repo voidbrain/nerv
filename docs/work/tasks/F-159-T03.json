@@ -31,6 +31,15 @@
     "testing"
   ],
   "privacy": "Neutral invented data only; no keys, tokens, personal data or real Grover readings in Git.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2997,
+      "train": 3003,
+      "commit": "e783094235909e636f491c037743fe9f2b689f9a"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
