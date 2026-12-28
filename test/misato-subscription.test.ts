@@ -111,3 +111,40 @@ test('only what may go to a cloud goes there, and another base cannot use it', T
   assert.match(reply, /only for questions asked on this base/);
   assert.deepEqual([asked(), b.local()], [1, 0]);
 });
+
+test(
+  'text that came from another base goes to it neither in the nightly summary nor as an earlier message',
+  T,
+  async (t) => {
+    const cloud = {
+      provider: 'anthropic',
+      enabled: false,
+      model: 'claude-haiku-5-5',
+      categories: { conversation: 'allow' },
+    };
+    const b = await base(t, { enabled: true }, { cloud, ...SET });
+    await b.ask('The word of the other base is zanzibar', undefined, 'kaji:n-0002');
+    assert.deepEqual(await b.runtime.consolidate(new Date(Date.now() + 1000)), {
+      ...{ summary: '', exchanges: 1, proposed: 0, skipped: 0 },
+    });
+    const heard = () => b.program.heard().filter((h) => h !== '/clear');
+    assert.deepEqual(heard(), [], 'nothing else to sum up, so it is not asked');
+    // The owner's own question that another base answered: its answer came from there.
+    let sortieId = '';
+    const stop = {
+      signal: new AbortController().signal,
+      opened: (id: string) => (sortieId = id),
+      route: 'local' as const,
+    };
+    await b.runtime.chat('The word that came back is samarkand', 'panel', { stop });
+    const { nervous } = b.runtime as unknown as { nervous: { call(method: string, params: object): Promise<unknown> } };
+    const answered = { base: { id: 'N-0002', name: 'Other' }, sortieId: 'S-0001' };
+    await nervous.call('misato.note', { sortieId, kind: 'kaji.answered', payload: answered });
+    await b.ask('The colour is teal');
+    await b.ask('What did I say?');
+    assert.match(heard().at(-1)!, /teal/);
+    await b.runtime.consolidate(new Date(Date.now() + 2000));
+    assert.match(heard().at(-1)!, /exchanges.*teal/s);
+    assert.doesNotMatch(heard().join('\n'), /zanzibar|samarkand/);
+  },
+);
