@@ -22,6 +22,8 @@ const WORDS = {
     check: 'no overhang past 45°',
     bed: 'fits the plate of the A1',
     loose: 'comes loose',
+    viewer: ['Drag or use the arrow keys', 'Reset view'],
+    no3d: 'cannot draw 3D',
   },
   it: {
     size: 'Misura 40 x 30 x 10 mm.',
@@ -34,6 +36,8 @@ const WORDS = {
     check: 'nessuna sporgenza oltre 45°',
     bed: 'Sta sul piatto della A1',
     loose: 'si stacca',
+    viewer: ['Trascina o usa i tasti freccia', 'Vista iniziale'],
+    no3d: 'non può disegnare in 3D',
   },
 };
 
@@ -127,6 +131,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `(() => { const v = document.querySelector('nerv-print-page bx-model-viewer'); return !!v && !v.querySelector('[aria-busy="true"]') && v.getAttribute('aria-busy') !== 'true'; })()`,
           30000,
         );
+        // Its own words in the owner's language: the help line, the button and, without WebGL, why nothing is drawn.
+        const viewer = await evaluate(`document.querySelector('nerv-print-page bx-model-viewer').textContent`);
+        for (const words of w.viewer) assert.ok(viewer.includes(words), `${words}: ${viewer}`);
+        const not = await evaluate(
+          `document.querySelector('nerv-print-page bx-model-viewer [role="alert"]')?.textContent ?? null`,
+        );
+        if (not !== null) assert.ok(not.includes(w.no3d), not);
         assert.deepEqual(refusedByRules, []);
 
         // The spools the printer reports; a count out of range sends nothing.
