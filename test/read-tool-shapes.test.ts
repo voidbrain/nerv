@@ -139,4 +139,20 @@ describe('B-643: the list of recent requests passes the check of tool results', 
       store.close();
     }
   });
+
+  it('fits twenty requests with long words into one step', () => {
+    const store = new Store(':memory:');
+    try {
+      for (let n = 0; n < 20; n++) {
+        const id = store.ledger.openSortie('misato', `${n} ${'è'.repeat(490)}`, 'trusted');
+        if (n > 17) store.ledger.ask(id, 'q'.repeat(3000), `panel:${n}`);
+      }
+      const id = store.ledger.openSortie('misato', 'What did I ask?', 'trusted');
+      const r = store.runAction(id, { tool: 'sorties.explain', args: { limit: 20 }, stage: 'production' });
+      assert.equal((r.result as unknown[]).length, 20);
+      assert.ok(JSON.stringify(r).length < 12_000, 'a longer step reaches Misato without its result');
+    } finally {
+      store.close();
+    }
+  });
 });
