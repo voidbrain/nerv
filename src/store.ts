@@ -66,7 +66,7 @@ import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { hasPrCard } from './job-pr.ts';
 import { pushedJob, resumeGrantPushes, retryLimitedPushes, type GrantPushHost } from './grant-pushes.ts';
-import { triesAgain } from './pr-limit.ts';
+import { nextTry } from './pr-limit.ts';
 import { PrThreads } from './pr-threads.ts';
 import type { ReviewClass } from './review-class.ts';
 import { StoreAlerts } from './store-alerts.ts';
@@ -738,10 +738,11 @@ export class Store {
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) => {
       // B-516-T15: the job's own line waits for the next try.
-      if (triesAgain(this.db, `coding/${jobId}`, error)) {
+      const next = nextTry(this.db, `coding/${jobId}`, error);
+      if (next) {
         const zone = { now: new Date(), timeZone: this.reminderDefaults().timeZone };
-        const why = error.replace(/\S+$/, (at) => clockWhen(at, 'en', zone));
-        const line = `Coding job ${jobId}: its PR did not open yet: ${why}. NERV tries again by itself after that.`;
+        const when = (at: string) => clockWhen(at, 'en', zone);
+        const line = `Coding job ${jobId}: its PR did not open yet: ${error.replace(/\S+$/, when)}. NERV tries again by itself after ${when(next.toISOString())}.`;
         return this.addCodingJobNotice(line, undefined, undefined, 'info');
       }
       this.settleGrantPush(jobId, 'failed', {

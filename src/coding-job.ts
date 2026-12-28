@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
-import { prCreateError } from './pr-limit.ts';
+import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import { killChild } from './kill-child.ts';
 import { inTurn, joinSharedConfig, replaceAdminFile, type SharedConfigJob } from './shared-git-config.ts';
@@ -265,7 +265,10 @@ export function defaultPrOpener(
     const open = /already exists:\s*(https:\/\/\S+)/.exec(String((e as { stderr?: unknown }).stderr ?? ''))?.[1];
     if (open) return open;
     const late = timedOut('gh pr create', timeoutMs, e);
-    throw late === e ? prCreateError(e, where) : late; // B-516-T15
+    if (late !== e) throw late;
+    const refused = prCreateRefused(e, opts, where); // B-516-T15
+    if (typeof refused === 'string') return refused;
+    throw refused;
   }
 }
 
