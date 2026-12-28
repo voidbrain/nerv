@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "docs/decisions/coding-preview-window.md, section 4: tried in Chrome 159, the browser's own block does not hold. A hostile page could send out the project's text it holds, and open a connection to a program on this Mac (seen with a turn: address over TCP). NERV's API asks for a token the page does not have",
-    "The question: accept it, with words on the window, or wait for a second Chrome of NERV's own (a new design, no longer a window on the Coding page)? Recommended: accept"
+    "The question: accept it, with words on the window, or wait for a second Chrome of NERV's own (a new design, no longer a window on the Coding page)? Recommended: accept",
+    "2026-12-28: with the answer the owner also sees the window at 390 px, docs/design/F-174-T36/preview-390.png: on a phone it says only that the preview works on the Mac (from F-174-T36; not asked yet)"
   ],
   "dependsOn": [
     "F-174-T36"

@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Design: a preview window for apps running on this Mac, and how it stays safe",
   "goal": "Know what a preview may load and reach before any of it is built",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The owner's \"ok\" to the design is in F-174-T35. A decision page in docs/decisions/, status proposed, with a drawing at 1440 px and 390 px and the building steps with hours. Nothing is built before the owner has seen the picture and the note in plain words",
     "It settles: the app runs in a sandboxed frame on an origin of its own, never NERV's, so it cannot read NERV's session, storage or pages, or act as the owner",
@@ -17,7 +17,8 @@
     "2026-12-23, the owner said \"ok\" in chat to \"Is the Preview window right as drawn, with those two buttons to be added?\" (picture preview-1440.png; the buttons are the picture of the page and Open in Mac terminal). It covers the window as drawn and adding the two buttons; their drawing goes to him before they are built (F-174-T57), and reading web addresses from chat is not covered (F-269). Question 2 of the note, holes instead of allowed addresses, was not named. Left: the security review in a fresh context, of docs/decisions/coding-preview-window.md with section 10 and of docs/decisions/coding-mac-terminal.md, before anything is built",
     "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)",
     "2026-12-26, verified on main, kept implemented. Left: The drawing at 390 px that the first acceptance item asks for does not exist, and no later item drops it.",
-    "2026-12-27, kept implemented: the drawing at 390 px is made, docs/design/F-174-T36/preview-390.png, with the words of the approved picture's \"On the phone\". Left: the owner sees it."
+    "2026-12-27, kept implemented: the drawing at 390 px is made, docs/design/F-174-T36/preview-390.png, with the words of the approved picture's \"On the phone\". Left: the owner sees it.",
+    "2026-12-28, closed by a reader who did not build it, on main 252ec6449 (#2954; CI run 52321665967 passed). A design step: docs/decisions/coding-preview-window.md has the frame, the addresses, the phone, the building steps with hours, and its security review (APPROVE at 5bf441eb4); there is no code of it to take out. The owner said ok to the 1440 px picture on 2026-12-23. The 390 px one, docs/design/F-174-T36/preview-390.png, shows only that the preview works on the Mac; he has not been asked about it, so it goes to him with the question of F-174-T62, which stands before the building."
   ],
   "dependsOn": [
     "F-174-T35"
@@ -54,10 +55,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed: note written; review, picture and changes left. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 0.75
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed: note written; review, picture and changes left. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [

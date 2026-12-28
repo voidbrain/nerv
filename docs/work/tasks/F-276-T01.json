@@ -4,7 +4,7 @@
   "parent": "F-276",
   "title": "Agents outside the queues say when they start and end, and NERV keeps the times",
   "goal": "An agent or an Antigravity job started outside the queues is known to NERV without the owner doing anything",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-27 in chat: \"ok\" to a view with queues, Claude agents and Antigravity on one time axis",
     "The commands of B-368-T04 (nerv agent start, beat, end) also take an agent with no step or with several steps one after another: a name and what it does, in a few words. Two agents on one step do not overwrite each other",
@@ -17,7 +17,8 @@
     "2026-12-27, repaired after a review's remark (failing test d7462f1c1 first): when the wrapper's start reached its time limit, NERV may still have recorded the agent, so the wrapper now says the end as well and the agent does not show as lost. After a start that NERV refused it still says no end (test/outside-agent-tool.test.ts)",
     "2026-12-27, repair: the trial an update makes on a copy of the data refused #2920, because the older table was dropped after its rows were taken over. It stays now, and its rows are taken over once. Tests first; tried on a private copy of a real database.",
     "2026-12-28: the rows of the older table, which stays, go after 30 days as the others do (test first). Left as it is: `what` of an older row is taken over without the cut to one line, because the live table was empty",
-    "Open: the brief for Claude agents is a harness file and goes to the template with its own review. Proposed rule: \"When the `nerv` command is there, say what you do (allowed although it reaches the live NERV): `nerv agent start --name NAME --what WORDS [--step REPO:ID] || true` first, `nerv agent beat --name NAME || true` at least every 20 minutes, `nerv agent end --name NAME --result finished|failed|stopped || true` last. NAME is yours alone, such as your branch; no person's name and no secret. A call that fails never stops your work: say it in one line of your report.\" The Antigravity wrapper is not in this repository; its lines are with the coordinator"
+    "Open: the brief for Claude agents is a harness file and goes to the template with its own review. Proposed rule: \"When the `nerv` command is there, say what you do (allowed although it reaches the live NERV): `nerv agent start --name NAME --what WORDS [--step REPO:ID] || true` first, `nerv agent beat --name NAME || true` at least every 20 minutes, `nerv agent end --name NAME --result finished|failed|stopped || true` last. NAME is yours alone, such as your branch; no person's name and no secret. A call that fails never stops your work: say it in one line of your report.\" The Antigravity wrapper is not in this repository; its lines are with the coordinator",
+    "2026-12-28, closed by a reader who joined and repaired it but did not build it, on main 252ec6449 (#2954; CI run 52321665967 passed). test/outside-agents-times.test.ts (12) and test/outside-agent-tool.test.ts (8) pass. When a name that starts its next work does not end the one before, two tests fail. Split: that the brief for Claude agents and the Antigravity wrapper call it by themselves is not done and is F-276-T04. Until then only an agent that calls `nerv agent` itself has times."
   ],
   "dependsOn": [
     "B-368-T04"
@@ -55,10 +56,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed: the commands and the table exist; new are agents without a step, the kept times and the two callers. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed: the commands and the table exist; new are agents without a step, the kept times and the two callers. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
