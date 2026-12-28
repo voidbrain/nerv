@@ -129,6 +129,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.notEqual(card?.sortieId, failed);
         await until(`${row(String(card?.sortieId))}?.getAttribute('aria-pressed') === 'true'`, 10000);
         assert.equal(await evaluate(`!!${button}`), false, 'the new attempt has not failed');
+        await until(`document.activeElement?.getAttribute('data-testid') === 'sd-spear-note'`, 5000);
 
         await pick(failed);
         await until(

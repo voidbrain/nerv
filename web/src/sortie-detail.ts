@@ -351,6 +351,8 @@ export class SortieDetail {
   protected readonly againWord = computed(() => againWords(this.language()));
   protected readonly canSendAgain = computed(() => !!this.shown()?.story?.again);
   protected readonly sending = signal(false);
+  /** The sortie whose note takes the focus once read: the button that had it is gone. */
+  private noteAt: string | null = null;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -434,9 +436,11 @@ export class SortieDetail {
     try {
       const sent = (await this.session.request(`sorties/${id}/retry`, { method: 'POST', body: '{}' })) as SentAgain;
       const here = id === this.sortie();
+      this.noteAt = here ? sent.sortieId : null;
       this.note.set({ id: here ? sent.sortieId : id, text: againText(sent, this.language()), bad: false });
       if (here) this.opened.emit(sent.sortieId);
     } catch (e) {
+      this.noteAt = id;
       this.note.set({ id, text: `${this.againWord().failed} ${(e as Error).message}`, bad: true });
     } finally {
       this.sending.set(false);
@@ -452,6 +456,8 @@ export class SortieDetail {
       if (id === this.sortie()) {
         this.detail.set(d);
         this.problem.set('');
+        if (this.noteAt === id && !this.canSendAgain()) this.focus('sd-spear-note');
+        this.noteAt = null;
       }
     } catch (e) {
       if (id === this.sortie()) this.problem.set(`${this.t().sdFailed} ${(e as Error).message}`);
