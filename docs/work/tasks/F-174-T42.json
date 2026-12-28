@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed: 2 h, and 1 h for reading the screen (question 2). Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed: ask, answer, wait and the limit are built with F-174-T41; left are the prompt, the screen and the try with the real programs. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
   },
   "category": "code",
   "prs": [

@@ -217,7 +217,7 @@ export class TerminalWindow {
   readonly reopen = output<void>();
   /** F-174-T51: the owner's press on Continue. */
   readonly continues = output<void>();
-  /** The connection ended, whatever the reason, or was made again, SSH connected or a conversation is gone: the list may have changed. */
+  /** The connection ended, whatever the reason, or was made again, SSH connected, a conversation is gone or two agents were connected: the list may have changed. */
   readonly dropped = output<void>();
   /** F-174-T05: the agent's state or line changed. */
   readonly says = output<AgentSays>();
@@ -391,12 +391,13 @@ export class TerminalWindow {
         | { typed: false; line?: string }
         | { connected: true }
         | { gone: true }
+        | { talk: true }
         | { exit: number | null };
       if ('says' in said) {
         this.says.emit(said.says);
         return;
       }
-      if ('connected' in said || 'gone' in said) {
+      if ('connected' in said || 'gone' in said || 'talk' in said) {
         this.dropped.emit();
         return;
       }

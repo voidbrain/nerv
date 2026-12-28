@@ -44,6 +44,7 @@ import {
   withAway,
 } from '../../src/terminal-windows.ts';
 import { AgentSaysLine, AgentState } from './agent-says.ts';
+import { AgentsTalk } from './agents-talk.ts';
 import { AwayWindow } from './away-window.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
@@ -121,6 +122,7 @@ interface Opens {
     BxCombobox,
     AgentSaysLine,
     AgentState,
+    AgentsTalk,
     AwayWindow,
     TerminalUnguard,
     BxWindow,
@@ -307,8 +309,7 @@ interface Opens {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
                       ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
                     >
-                  }
-                  @if (!isThere(w)) {
+                  } @else {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-here">{{ t().tmHere }}</bx-badge>
                   }
                   @if (unguarded(w.id)) {
@@ -385,9 +386,8 @@ interface Opens {
                       [key]="keys()[w.id]"
                       (confirmed)="keep(w.id, $event)"
                     >
-                      @if (told(w.id); as s) {
-                        <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
-                      }
+                      @if (told(w.id); as s) { <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" /> }
+                      <nerv-agents-talk [terminal]="w.id" [list]="list()" [windows]="windows()" (changed)="refresh()" />
                     </nerv-terminal-window>
                   }
                 </ng-template>

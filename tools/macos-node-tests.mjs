@@ -30,6 +30,7 @@ export const MACOS_NODE_TESTS = [
   'test/terminal-drop-macos.test.ts',
   'test/terminal-end.test.ts',
   'test/terminal-guard.test.ts',
+  'test/terminal-talk.test.ts',
   'test/terminal-hang-up.test.ts',
   'test/terminal-host-job.test.ts',
   'test/terminal-host.test.ts',

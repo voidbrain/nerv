@@ -29,8 +29,8 @@ import {
 import type { SavedWindow } from './terminal-view.ts';
 import {
   recordTerminalClosed,
+  recordTerminalNote,
   recordTerminalOpen,
-  recordTerminalUnknown,
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
@@ -764,8 +764,8 @@ process.on('message', (value: unknown) => {
         recordTerminalClosed(store, params as unknown as TerminalEnd);
         return {};
       case 'terminal.unknown':
-        recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
-        return {};
+      case 'terminal.talk':
+        return recordTerminalNote(store.ledger, method, params);
       case 'database.used':
       case 'file.saved':
         return recordOwnerUse(store.ledger, method, params);

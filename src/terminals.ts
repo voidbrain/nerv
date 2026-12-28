@@ -24,10 +24,12 @@ import { listed } from './terminal-listed.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { TerminalRefused } from './terminal-refused.ts';
+import { isSize, readSize } from './terminal-size.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
+import { TerminalTalk } from './terminal-talk.ts';
 import { asksUnguarded, mayShow, newKey, onlyHere, OwnerAtMac, type AskingPage } from './terminal-unguarded.ts';
 import type { WorkingAgent } from './terminal-working.ts';
-import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { TalkRecord, TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type {
   DropAnswer,
   HostKeyTrouble,
@@ -193,14 +195,6 @@ interface Entry extends TerminalView {
 const OTHER_HOST =
   'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
 
-const isSize = (cols: unknown, rows: unknown): boolean =>
-  Number.isInteger(cols) &&
-  Number.isInteger(rows) &&
-  (cols as number) >= 2 &&
-  (cols as number) <= 500 &&
-  (rows as number) >= 1 &&
-  (rows as number) <= 300;
-
 /** F-174-T44: a view asks to be the one that types ("Type here"). */
 const TAKE = JSON.stringify({ take: true });
 /** F-174-T25: the other side of an SSH terminal answered. */
@@ -266,6 +260,8 @@ export class Terminals {
     find?: (asked: { place: unknown; path: unknown }, what: 'folder' | 'file') => Promise<string>;
     /** F-174-T89: one line on the coding job whose folder this is, shown above the shell's first output. */
     about?: (folder: string) => Promise<string | undefined>;
+    /** F-174-T41: the ledger's side of two connected agent windows; without it none is connected. */
+    talk?: (x: TalkRecord) => Promise<unknown>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -284,10 +280,13 @@ export class Terminals {
   readonly remote: RemoteFiles;
   /** F-174-T73: asks the person at this Mac. */
   private readonly owner: OwnerAtMac;
+  /** F-174-T41: agent windows the owner connected. */
+  readonly talk: TerminalTalk;
 
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
     this.owner = new OwnerAtMac(deps.confirm, () => this.now());
+    this.talk = new TerminalTalk(deps.talk, (id) => this.talked(id), deps.clock);
     const env = deps.env ?? process.env;
     this.remote = new RemoteFiles({
       hosts: () => deps.sshHosts?.() ?? [],
@@ -344,7 +343,7 @@ export class Terminals {
     const done = this.deps.finished?.();
     return {
       off: this.off(),
-      terminals: [...this.entries.values()].filter((e) => e.open).map((entry) => listed(entry, here, this.now())),
+      terminals: [...this.entries.values()].filter((e) => e.open).map((e) => listed(e, here, this.now(), this.talk)),
       folders: folders.map(({ id, label, readOnly, repo }) => ({
         id,
         label,
@@ -531,6 +530,8 @@ export class Terminals {
       this.entries.delete(id);
       throw new TerminalRefused(403, e instanceof Error ? e.message : 'The terminal was refused.');
     }
+    const talk = agent && this.talk.open(id, label, entry.sortieId);
+    Object.assign(env, talk?.env);
     // Save the id before sending open so a crash between the two leaves none unknown.
     const mainsRecord = Object.fromEntries(entry.mains);
     const openRecord: OpenTerminalRecord = {
@@ -570,12 +571,17 @@ export class Terminals {
       started: entry.started,
       sortieId: entry.sortieId,
       mains: mainsRecord,
+      ...(talk && { talk: talk.place }),
     });
     entry.pendingOpen = { cwd: place.path, command, env, cols: cols as number, rows: rows as number, note };
     this.host ??= this.deps.startHost((e) => this.heard(e));
     this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
     return { id, waits, ...(conversation && { conversation }), ...(entry.key && { key: entry.key }) };
+  }
+
+  private talked(id: string): void {
+    for (const client of this.entries.get(id)?.viewers ?? []) client.send(JSON.stringify({ talk: true }));
   }
 
   /** F-174-T73: the digits this page shows while the Mac asks about opening a `folder`, or showing a `terminal`. */
@@ -864,6 +870,7 @@ export class Terminals {
 
   /** What this service holds of a terminal that goes on without it. */
   private letGo(entry: Entry, why: string): void {
+    this.track(this.talk.close(entry.id, 'service'), 'End of a connection not recorded');
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
@@ -1069,6 +1076,7 @@ export class Terminals {
       status?.now.front(this.isShell(t.front));
     }
     if (!known) this.reportUnknown(t.id);
+    else if (agent && note?.talk && !otherProtocol) this.talk.keep(t.id, known.label, known.sortieId, note.talk);
     return {
       id: t.id,
       folder: note?.folder ?? '',
@@ -1211,6 +1219,7 @@ export class Terminals {
   private ended(entry: Entry, exitCode: number | null, error?: string, takeExit = false): void {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
+    this.track(this.talk.close(entry.id), 'End of a connection not recorded');
     entry.pendingOpen = undefined;
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
@@ -1249,15 +1258,5 @@ export class Terminals {
       this.taken(id);
     };
     this.track(work(), 'Terminal end not recorded');
-  }
-}
-
-function readSize(text: string): { cols: number; rows: number } | undefined {
-  try {
-    const value = JSON.parse(text) as Record<string, unknown>;
-    if (Object.keys(value).length !== 2 || !isSize(value.cols, value.rows)) return undefined;
-    return { cols: value.cols as number, rows: value.rows as number };
-  } catch {
-    return undefined;
   }
 }

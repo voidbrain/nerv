@@ -3,7 +3,7 @@
 Status: **approved** (2026-12-23). The owner approved the idea of the first three on
 2026-12-23 ("ok all three, show me the pictures") and then every picture ("seven Coding pictures ok"): the selection, the
 selection in a comparison, talking agents, the second screen, Open, the drop, and the active window (F-174-T03).
-The five questions are answered, at the end. Nothing here is built. It adds to
+The five questions are answered, at the end. Built so far: F-174-T44 and the first part of section 2. It adds to
 [web terminals](web-terminals.md) and [coding remote hosts](coding-remote-hosts.md), whose rules stay.
 
 ## 1. Selected code as context (F-174-T38 to T40)
@@ -51,6 +51,36 @@ when, never the text.
 **To measure while building.** Whether Codex's own sandbox lets the helper reach the socket (F-174-T41), and how surely
 NERV knows that an agent waits on a permission question (F-174-T05 gives the state). If it cannot know for an
 agent, that agent cannot be asked.
+
+### What is built first (F-174-T41, and parts of T42 and T43)
+
+Built 2026-12-28 as the smallest part that is of use: the owner connects two agent windows, and the two exchange text.
+It takes the rules above with one difference: **nothing is typed into a terminal**.
+
+- **A message waits until it is fetched.** `ask` and `answer` leave a text with NERV, `wait` fetches it. So the owner
+  tells the second agent once to listen (`"$NERV_TALK" wait`). Sending a question to its prompt stays with F-174-T42:
+  it needs to know surely that no permission question is open, and the signs an agent gives today (a bell, a title) do
+  not tell that from "done".
+- **Not built:** `screen` and what the page says about it (F-174-T42, T43), and the try with the real programs. The
+  drawn bubble over the border of the two windows is left out: it would cover the terminals. Its count and its End are
+  in the line of each window.
+- **`connect`** is the agent's wish. The line names no other window to the agent; the owner picks one and presses. "Not
+  now" stands for 10 minutes.
+- **The parts.** `src/terminal-talk.ts` in the service, not in the terminal host, whose protocol stays as it is;
+  `src/nerv-talk` is the helper. A window from before this version has no channel and offers no Connect.
+
+**Security, as built.**
+
+| What could go wrong | What stands against it |
+|---|---|
+| A message answers a permission question or is taken for the owner's | No path from a message to a terminal's input. Every text starts with "another agent, not the owner", and each of its lines is quoted, so none can pass for NERV's |
+| An agent reaches a window it was not connected with | One connection for each window; the socket's window decides who is asked, and a request names no window. Without a connection nothing is named, not even that others exist |
+| A connection the owner did not press | Only `POST /api/terminals/:id/talk` of a signed-in page makes one; the admin token is refused. It counts once the ledger has it |
+| Another program uses the socket | Folder 0700, socket 0600, a secret for each window compared in constant time; a wrong one gets no answer. Not a wall against a program of the same user (above) |
+| Two agents go on for ever | Questions and answers count together: 10, then the owner's press. One question open in each direction, 8 KB each |
+| A secret passes on | Known kinds are hidden before the text is kept, others are not, and the page says so |
+| Something stays behind | Texts are in memory only. End, a closed window and a stop of NERV end the connection; after a restart the socket is there again, the connection is not |
+| It reaches another base | The socket is a local file, and the list holds this base's own terminals only |
 
 ## 3. A window on another screen (F-174-T44 to T46)
 

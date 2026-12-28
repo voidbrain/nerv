@@ -209,9 +209,9 @@ test(
     assert.ok(!/^Owner:/m.test(out));
     assert.ok(!out.includes(secret), out);
     assert.match((await asks).out, /no answer yet/i);
-    const long = await b.say(c, ['answer', 'é'.repeat(5000)]);
-    assert.equal(long.code, 1);
-    assert.match(long.out, /8 KB/);
+    const { NERV_TALK_AT: at, NERV_TALK_WINDOW: window } = b.envOf(c);
+    const long = await raw(at!, JSON.stringify({ window, do: 'answer', text: 'é'.repeat(5000) }) + '\n');
+    assert.match(long, /"ok":false.*8 KB/);
   },
 );
 
@@ -339,6 +339,29 @@ test('a connection the ledger does not take is none', posix, async (t) => {
   assert.deepEqual(await b.view(a), {});
 });
 
+test('a window that closes while the ledger writes is not connected, and the record gets its end', posix, async (t) => {
+  const notes: TalkRecord[] = [];
+  let go = () => {};
+  const b = await base(t, {
+    talk: (x) => {
+      notes.push(x);
+      return x.what === 'connected' ? new Promise<void>((done) => (go = done)) : Promise.resolve();
+    },
+  });
+  const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
+  const pressed = b.press(a, { do: 'connect', with: c });
+  await until(() => notes.length === 1, 'written');
+  await b.call('DELETE', `/api/terminals/${c}`);
+  await until(async () => (await b.view(c)) === undefined, 'closed');
+  go();
+  assert.equal((await pressed).status, 404);
+  assert.deepEqual(await b.view(a), {});
+  assert.deepEqual(
+    notes.map((x) => x.what),
+    ['connected', 'ended'],
+  );
+});
+
 test("the helper works inside the guard, also in Codex's window", mac, async (t) => {
   const b = await base(t);
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-talk-guard-')));
@@ -348,7 +371,7 @@ test("the helper works inside the guard, also in Codex's window", mac, async (t)
   const guard = terminalGuard(
     () => ({ installs: [at('install')], data: at('data'), primaries: [at('repo')] }),
     at('codex'),
-    { folders: [], ports: [] },
+    { folders: [], ports: [49374] },
     at('claude'),
   )!;
   const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
@@ -382,7 +405,7 @@ test('after a restart of NERV a window can be connected again, but the connectio
   const first = makeTerminals(opts, extra);
   const { id: a } = await first.open({ folder: 'home', agent: 'claude' }, 'dashboard');
   const { id: c } = await first.open({ folder: 'home', agent: 'qwen' }, 'dashboard');
-  await first.talking(a, { do: 'connect', with: c }, 'dashboard');
+  await first.talk.press(a, { do: 'connect', with: c }, 'dashboard');
   await first.leave();
   assert.equal(notes.at(-1)?.why, 'service');
 
@@ -397,6 +420,6 @@ test('after a restart of NERV a window can be connected again, but the connectio
   assert.match(await raw(env.NERV_TALK_AT!, list), /not connected/i);
   // macOS clears old files out of the temporary folder: the owner's press makes the socket again.
   rmSync(dirname(env.NERV_TALK_AT!), { recursive: true });
-  await second.talking(a, { do: 'connect', with: c }, 'dashboard');
+  await second.talk.press(a, { do: 'connect', with: c }, 'dashboard');
   assert.match(await raw(env.NERV_TALK_AT!, list), /Qwen Code/);
 });
