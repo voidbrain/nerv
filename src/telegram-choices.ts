@@ -49,7 +49,7 @@ export async function choiceTap(q: Tap, store: StoreApi): Promise<TapResult | un
           said: result.reason === 'Already answered.' ? w.already : result.reason,
           done: true,
         };
-      return { toast: `${w.not}.`, done: false };
+      return { toast: `${w.not}.`, ...(result ? { said: result.reason } : {}), done: false };
     } catch (e) {
       return { toast: `${w.not}.`, said: `${w.not}: ${e instanceof Error ? e.message : String(e)}`, done: false };
     }

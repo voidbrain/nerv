@@ -21,6 +21,8 @@ export interface OwnerCard {
   why: string;
   lastOutput: string;
   reviewerNotes: string;
+  /** An approval card stopped it, not the reviewer: both have the reason `owner_decision_required`. */
+  card: boolean;
   body: string;
   actions: OwnerDecision[];
 }
@@ -41,6 +43,7 @@ const WORDS = {
       plan_call_limit_reached: 'the plan has used all its model answers',
       cloud_limit_reached: 'the limit for cloud models is reached',
     } satisfies Record<OwnerReason, string>,
+    card: 'one of its actions waits for your approval',
     piece: 'Part',
     why: 'It stopped because',
     output: 'Last result',
@@ -59,6 +62,7 @@ const WORDS = {
       plan_call_limit_reached: 'il piano ha usato tutte le sue risposte del modello',
       cloud_limit_reached: 'il limite dei modelli nel cloud è raggiunto',
     } satisfies Record<OwnerReason, string>,
+    card: 'una sua azione aspetta la tua approvazione',
     piece: 'Parte',
     why: 'Si è fermata perché',
     output: 'Ultimo risultato',
@@ -73,11 +77,11 @@ export const cardKey = (c: { runId: string; chunkId: string; stop: number }): st
 
 /** The owner's words for a stopped piece: the title, why it stopped, and the whole text. */
 export function ownerCardText(
-  c: Pick<OwnerCard, 'reason' | 'piece' | 'lastOutput' | 'reviewerNotes'>,
+  c: Pick<OwnerCard, 'reason' | 'piece' | 'lastOutput' | 'reviewerNotes' | 'card'>,
   language: DateLanguage,
 ): Pick<OwnerCard, 'title' | 'why' | 'body'> {
   const w = WORDS[language];
-  const why = w.reasons[c.reason as OwnerReason] ?? c.reason;
+  const why = c.card ? w.card : (w.reasons[c.reason as OwnerReason] ?? c.reason);
   const body = [
     `${w.piece}: ${c.piece}`,
     `${w.why}: ${why}`,
@@ -98,7 +102,9 @@ export function newOwnerCards(store: OrchestrationStore, language: DateLanguage,
     const piece = store.plan(runId).pieces.find((p) => p.id === chunkId)?.goal ?? chunkId;
     const lastOutput = handoffs.findLast((h) => h.from === 'coder')?.summary ?? '';
     const reviewerNotes = handoffs.findLast((h) => h.from === 'reviewer')?.summary ?? '';
-    const said = { reason, piece, lastOutput, reviewerNotes };
+    // The reviewer asks with its verdict; a stop for a card is the coordinator's own handoff.
+    const card = reason === 'owner_decision_required' && handoffs.at(-1)?.verdict !== 'escalate';
+    const said = { reason, piece, lastOutput, reviewerNotes, card };
     cards.push({
       key,
       runId,

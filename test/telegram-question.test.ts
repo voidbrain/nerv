@@ -142,3 +142,20 @@ test('F-193-T06: a question the phone did not open comes to Telegram with its bu
     assert.equal(bot.sent[1], bot.sent[0]);
     assert.equal(keyboard(1)?.inline_keyboard.length, 2);
   }));
+
+test('F-193-T06: a choice NERV cannot carry out yet is told with its reason, and the buttons stay', () =>
+  telegram(async ({ store, bot, channel, tap, keyboard }) => {
+    await channel.start(30);
+    const real = store.inboxAnswer.bind(store);
+    store.inboxAnswer = () => ({ ok: false, error: 'invalid', reason: 'Answer the approval card first.' });
+    const { id } = store.addInboxQuestion('A part of the plan needs your decision.', question());
+    await until(() => bot.sent.length === 1);
+    const data = keyboard(0)!.inline_keyboard[0]![0]!.callback_data;
+    tap(data);
+    await until(() => bot.sent.length === 2);
+    assert.match(bot.sent[1]!, /Answer the approval card first/);
+    assert.equal(answer(store, id), null);
+    store.inboxAnswer = real;
+    tap(data);
+    await until(() => !!answer(store, id));
+  }));

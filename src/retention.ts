@@ -119,7 +119,13 @@ const RULES: readonly { table: string; key: string; days: number; due: string; b
   { table: 'chronicle_eva_entries', key: 'rowid', days: RETENTION.diaryDays, due: 'written_at < ?' },
   { table: 'reminders', key: 'id', days: RETENTION.reminderDays, due: 'COALESCE(delivered, cancelled) < ?' },
   { table: 'watch_runs', key: 'sortie_id', days: RETENTION.watchDays, due: 'finished < ?' },
-  { table: 'deliveries', key: 'id', days: RETENTION.inboxDays, due: 'read_at < ?' },
+  {
+    table: 'deliveries',
+    key: 'id',
+    days: RETENTION.inboxDays,
+    // F-193-T06: a question a plan still waits on stays, also once it was read.
+    due: 'read_at < ? AND id NOT IN (SELECT delivery_id FROM orchestration_owner_cards WHERE settled IS NULL)',
+  },
   {
     table: 'kaji_outbox',
     key: 'id',

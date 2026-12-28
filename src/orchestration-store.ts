@@ -296,15 +296,22 @@ export class OrchestrationStore {
    * sortie the owner approved it in, so a Resume, a restart and a second run go on from the calls already made.
    */
   countModelCall(runId: string): boolean {
-    const r = this.db.prepare('SELECT sortie_id,plan_json FROM orchestration_runs WHERE id=?').get(runId) as
-      { sortie_id: string; plan_json: string } | undefined;
-    if (!r) throw new Error(`No orchestration run ${runId}.`);
     const counted = this.db
       .prepare(
         'INSERT INTO orchestration_plan_calls VALUES(?,?,1) ON CONFLICT DO UPDATE SET calls=calls+1 WHERE calls<?',
       )
-      .run(r.sortie_id, createHash('sha256').update(r.plan_json).digest('hex'), MAX_PLAN_CALLS);
+      .run(...this.planKey(runId), MAX_PLAN_CALLS);
     return Number(counted.changes) === 1;
+  }
+  planCallsLeft(runId: string): boolean {
+    const used = this.db.prepare('SELECT calls FROM orchestration_plan_calls WHERE sortie_id=? AND plan_hash=?');
+    return Number(used.get(...this.planKey(runId))?.calls ?? 0) < MAX_PLAN_CALLS;
+  }
+  private planKey(runId: string): [sortieId: string, planHash: string] {
+    const r = this.db.prepare('SELECT sortie_id,plan_json FROM orchestration_runs WHERE id=?').get(runId) as
+      { sortie_id: string; plan_json: string } | undefined;
+    if (!r) throw new Error(`No orchestration run ${runId}.`);
+    return [r.sortie_id, createHash('sha256').update(r.plan_json).digest('hex')];
   }
 
   /** F-193-T13: the piece's own sortie, once its first turn opened it. */
