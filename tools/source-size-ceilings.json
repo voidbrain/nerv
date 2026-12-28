@@ -48,7 +48,7 @@
   "src/queue-supervisor.ts": 2330,
   "src/reminder-time.ts": 706,
   "src/root-migration.ts": 733,
-  "src/rpc-schemas.ts": 1471,
+  "src/rpc-schemas.ts": 1476,
   "src/runtime-api.ts": 717,
   "src/runtime-approvals.ts": 823,
   "src/runtime-chat.ts": 738,

@@ -183,6 +183,18 @@ export class OpenverseClient {
     return found;
   }
 
+  /** F-143-T05: what chat needs from a search: the candidates, or how long to wait, or why there are none. */
+  async searchForChat(
+    query: string,
+  ): Promise<{ candidates: OpenverseCandidate[] } | { busy: number } | { error: string }> {
+    try {
+      return { candidates: await this.search(query) };
+    } catch (e) {
+      if (e instanceof OpenverseBusyError) return { busy: e.retryAfterSeconds };
+      return { error: (e instanceof Error ? e.message : 'no answer').slice(0, 300) };
+    }
+  }
+
   /** The candidate's preview, fetched once through the egress proxy and kept in memory for 30 minutes. */
   async thumbnail(id: string): Promise<OpenverseImage> {
     const entry = this.recentEntry(id);

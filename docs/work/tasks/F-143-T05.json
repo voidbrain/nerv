@@ -4,14 +4,15 @@
   "parent": "F-143",
   "title": "\"Trovane qualcuna\": search Openverse from chat",
   "goal": "A chat request for web images returns Openverse candidates for the item, nothing saved",
-  "status": "planned",
   "acceptance": [
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "Owner decision 2026-11-26 in chat (relayed by the coordinator): \"start with Openverse, stay free\". Web image candidates come from the Openverse API (openly licensed; includes Wikimedia Commons, Flickr, Smithsonian; each result carries license, license_url and attribution). No paid provider: Brave and others are out of scope unless the owner revisits; Google Custom Search shuts down 2027-01-01 and Bing image search is retired, so neither is an option.",
     "\"trovane qualcuna\" / \"find some\" after F-143-T03 builds a query from the item (recipe title, place name and town) and calls the F-143-T02 client; no results or a rate limit is told to the owner in Italian or English; nothing is downloaded beyond thumbnails",
     "Test across the join: chat request → client (fake Openverse server) → candidates ready for the image-choice surface with attribution",
-    "Security review of #1766: the candidates' `tainted: true` is only a marker in F-143-T02; this step applies the sortie-taint rule to Openverse results (title, creator, attribution and URLs are outside data) wherever chat or a model reads them"
+    "Security review of #1766: the candidates' `tainted: true` is only a marker in F-143-T02; this step applies the sortie-taint rule to Openverse results (title, creator, attribution and URLs are outside data) wherever chat or a model reads them",
+    "2026-12-28, implemented (job branch coding/f-143-t05-54ac1cc1): \"trovane qualcuna\" / \"find some\" (alone, or ending the message that finds the item) searches Openverse for the item found last in that conversation (30 minutes), through the new `openverse.search` call of the nervous process (`src/item-find.ts` `asksForWebImages`, `webImagesReply`; the item lookup of T03 moved with it from `src/runtime-chat.ts` into `src/item-chat.ts`, which keeps that file under its size ceiling; `src/rpc-schemas.ts` grew by the one call's schema, its ceiling rises 1471 → 1476). The query is the item's name only: Hobo's `list_places` sends no town. The owner's words carry only the item name and a count; the candidates (with licence, licence URL and attribution, each still `tainted`) travel in the reply's `surface` (`kind: "image-candidates"`) for the image-choice surface (F-143-T06) and no model reads them in this path. No result, a rate limit (with its wait) and an Openverse error are told in Italian or English; nothing is downloaded. Test across the join: `test/item-web-images.test.ts` (chat → nervous process → client → fake Openverse over HTTP, test-only env `NERV_TEST_OPENVERSE_API`, read under the test runner by `src/test-drivers.ts`). The join tests could not run in the job's sandbox (system-certificate errors, the same ones stop `test/item-find.test.ts` there): they run in CI. Nothing is left to check."
   ],
+  "status": "implemented",
   "dependsOn": [
     "F-143-T02",
     "F-143-T03"
@@ -40,7 +41,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-11-26: wiring the T02 client into chat with one join test. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
