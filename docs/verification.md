@@ -38,7 +38,7 @@ gh api repos/voidbrain/nerv/code-scanning/default-setup -q .state
 
 Expected: the second command prints `not-configured`. Then the agent reruns the PR's CodeQL jobs (`gh run rerun <run> --failed -R voidbrain/nerv`) until they pass; only then does the PR merge. Until it merges, the repository has no CodeQL analysis on `main`.
 
-<a id="codeql-alert-triage"></a>**Alert triage** (B-152). B-152-T01 read each of the 50 alerts open on main `68472266` (2026-11-26) at its location: none is a real vulnerability, so no code changed. 32 are in tests, 11 in the retired prototypes under `remove/` (kept byte for byte by `remove/manifest.json`, so listed here rather than excluded in `codeql.yml`), 7 in `src/` and `tools/`. Dismissing them is the owner's (B-152-T02).
+<a id="codeql-alert-triage"></a>**Alert triage** (B-152). B-152-T01 read each of the 50 alerts open on main `68472266` (2026-11-26) at its location: none is a real vulnerability, so no code changed. 32 are in tests, 11 in the retired prototypes under `remove/` (since moved to `docs/archive/design-inputs/retired-prototypes/`, kept byte for byte by its `manifest.json`, so listed here rather than excluded in `codeql.yml`), 7 in `src/` and `tools/`. Dismissing them is the owner's (B-152-T02).
 
 | Alerts | Rule | Location | Dismiss as | Reason |
 |---|---|---|---|---|
