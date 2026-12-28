@@ -6,7 +6,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { filesUnread, ShippedReader } from '../src/shipped-work.ts';
 
-const repoOf = (args: string[]) => args[args.indexOf('--repo') + 1]!.replace('voidbrain/', '');
+/** The repository and the limit of a call: the open list names them as options, the merged one as query variables. */
+const repoOf = (args: string[]) =>
+  (args.find((a) => a.startsWith('repo=')) ?? args[args.indexOf('--repo') + 1]!).replace(/^repo=|^voidbrain\//, '');
+const limitOf = (args: string[]) =>
+  Number(args.find((a) => a.startsWith('limit='))?.slice(6) ?? args[args.indexOf('--limit') + 1]);
 const merged = (n: number) =>
   JSON.stringify([
     { number: n, title: `B-001-T0${n}: invented`, body: '', headRefName: 'x', files: [{ path: 'src/a.ts' }] },
@@ -39,10 +43,10 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     },
   );
 
-  /** gh with `total` open PRs, newest first: it gives as many as --limit asks for. */
+  /** gh with `total` PRs, newest first: it gives as many as the limit asks for. */
   const openPrs = (total: number) => async (args: string[]) =>
     JSON.stringify(
-      Array.from({ length: Math.min(total, Number(args[args.indexOf('--limit') + 1])) }, (_, i) => ({
+      Array.from({ length: Math.min(total, limitOf(args)) }, (_, i) => ({
         number: total - i,
         title: `B-001-T01: invented ${total - i}`,
         body: '',

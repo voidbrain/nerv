@@ -100,7 +100,7 @@ describe('B-445-T07 the freeze reads merged work', () => {
       const brief = (id: string) => r.batch!.steps.find((s) => s.step === id)?.brief;
       assert.match(brief(T(2)) ?? '', /^verify and close: PR #8 names it/);
       assert.equal(brief(T(3)), undefined);
-      assert.ok(asked.some((a) => a.includes('voidbrain/alpha') && a.includes('merged')));
+      assert.ok(asked.some((a) => a.includes('repo=alpha') && a.some((v) => v.includes('states:MERGED'))));
     } finally {
       store.close();
     }

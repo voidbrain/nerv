@@ -48,7 +48,7 @@
     "work:build": "node tools/work-items.mjs build",
     "work:close": "node tools/work-items.mjs close",
     "work:pr": "node tools/work-items.mjs pr",
-    "check:work": "node tools/work-items.mjs check",
+    "check:work": "node tools/work-items.mjs check && node tools/check-worded-waits.mjs",
     "work:tasks": "node tools/work-items.mjs tasks",
     "work:next": "node tools/work-items.mjs next",
     "work:claims": "node tools/task-claims.mjs",

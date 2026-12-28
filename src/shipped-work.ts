@@ -1,7 +1,7 @@
 /**
  * B-445-T07: the merged work of a repository, read before a freeze so a step a merged PR already names is frozen as a
  * short verify-and-close check (B-445-T02, `shippedSteps`). Main is ruleset-protected, so every main commit lands
- * through a PR: the merged PRs (title, head branch and body, newest first) stand for main's commits. A PR that changes
+ * through a PR: the merged PRs (title, head branch and commit headlines, newest first) stand for main's commits. A PR that changes
  * only docs/ ships nothing (records). Read through the GitHub CLI, all repositories at once under one
  * deadline; a read is kept for ten minutes, a failed one for two. B-445-T05: the open PRs too (title and head branch),
  * read the same way, so a freeze leaves out a step an open PR names. Plain TypeScript.
@@ -17,13 +17,16 @@ interface MergedPr {
   files: { path: string }[];
   /** How many files it changes; `files` holds at most the first 100, by path. */
   changedFiles?: number;
+  /** B-467-T08: a merged PR's commit headlines, at most the first 100 of `commitCount`. */
+  commits?: string[];
+  commitCount?: number;
 }
 
 const STALE_MS = 10 * 60_000;
 /** B-445 review of #2011: a failed read is kept this long, so the next freeze does not wait on it again. */
 const FAILED_MS = 2 * 60_000;
-/** One deadline for all repositories, read at once: well under B-441-T09's 10 s answer deadline. */
-const DEADLINE_MS = 4_000;
+/** One deadline for all repositories, read at once (the merged list takes 2 to 3 s): under B-441-T09's 10 s answer deadline. */
+const DEADLINE_MS = 6_000;
 
 /** The merged list always has more: the newest are read. B-516-T04: every open PR counts, so far more are read. */
 const LIST_LIMIT = { merged: 50, open: 200 };
@@ -54,16 +57,43 @@ function stepFiles({ files, changedFiles = 0 }: MergedPr): { ids: string[]; read
 }
 
 /**
- * B-467-T08: a merged PR's body (its commit lines) without the lines that only record: a docs or records commit, or one
- * that says it names a PR. Such a line is no work of the step it names, so it never makes the step a check.
+ * B-467-T08: a line that only records: a docs or records commit, one that says it names a PR, or one that after its
+ * step only records, notes, marks, plans or skips. It is no work of the step it names, so it never makes the step a check.
  */
-const RECORD_LINE = /^\s*(?:[-*]\s*)?(?:(?:docs|records)(?:\([^)]*\))?!?:|.*\bnames?\s+PR\s*#?\d+)/i;
-function workLines(body: string): string {
-  return body
-    .split('\n')
-    .filter((line) => !RECORD_LINE.test(line))
-    .join('\n');
+const RECORD_LINE =
+  /^\s*(?:[-*]\s*)?(?:(?:docs|records)(?:\([^)]*\))?!?:|.*\bnames?\s+PR\s*#?\d+|[A-Z]-\d{3}[^:]*:\s*(?:records?|notes?|marks?|plans?|skip(?:s|ped)?)\b)/i;
+const workLines = (lines: readonly string[]): string => lines.filter((line) => !RECORD_LINE.test(line)).join('\n');
+
+/**
+ * What a merged PR built: its title, branch and commit headlines. Its body is prose that also names the steps it skipped
+ * or that wait on it, so it is read only when the commits were not all read.
+ */
+function mergedText({ title, headRefName, body, commits, commitCount = 0 }: MergedPr): string {
+  const whole = commits !== undefined && commitCount <= commits.length;
+  return workLines([title, headRefName, ...(commits ?? []), ...(whole ? [] : body.split('\n'))]);
 }
+
+/** `gh pr list` cannot give the commits of 50 PRs (GitHub's node limit), so the merged list is asked for by query. */
+const MERGED_QUERY = `query($repo:String!,$limit:Int!){repository(owner:"voidbrain",name:$repo){pullRequests(states:MERGED,first:$limit,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number title body headRefName changedFiles files(first:100){nodes{path}} commits(first:100){totalCount nodes{commit{messageHeadline}}}}}}}`;
+const MERGED_JQ =
+  '[.data.repository.pullRequests.nodes[]|{number,title,body,headRefName,changedFiles,files:[.files.nodes[]?|{path}],commits:[.commits.nodes[].commit.messageHeadline],commitCount:.commits.totalCount}]';
+
+const listArgs = (state: State, repo: string, limit: number): string[] =>
+  state === 'merged'
+    ? ['api', 'graphql', '-f', `query=${MERGED_QUERY}`, '-f', `repo=${repo}`, '-F', `limit=${limit}`, '--jq', MERGED_JQ]
+    : [
+        'pr',
+        'list',
+        '--repo',
+        `voidbrain/${repo}`,
+        '--state',
+        state,
+        '--json',
+        'number,title,body,headRefName,files,changedFiles',
+        '--limit',
+        // One more than is kept, so a list of exactly the limit is not called cut.
+        String(limit + 1),
+      ];
 
 /** B-516-T06: the first open PR whose cut file list may leave out the own file of `step` (repo:ID). */
 export function filesUnread(step: string, sources: readonly ShippedWork[]): ShippedWork | undefined {
@@ -160,21 +190,7 @@ export class ShippedReader {
     const limit = LIST_LIMIT[state];
     const read = (async (): Promise<Read> => {
       try {
-        const prs = JSON.parse(
-          await this.gh([
-            'pr',
-            'list',
-            '--repo',
-            `voidbrain/${repo}`,
-            '--state',
-            state,
-            '--json',
-            'number,title,body,headRefName,files,changedFiles',
-            '--limit',
-            // One more than is kept, so a list of exactly the limit is not called cut.
-            String(state === 'open' ? limit + 1 : limit),
-          ]),
-        ) as MergedPr[];
+        const prs = JSON.parse(await this.gh(listArgs(state, repo, limit))) as MergedPr[];
         const kept = prs.slice(0, limit);
         if (state === 'open') await Promise.all(kept.map((pr) => this.readFiles(repo, pr)));
         const list = kept
@@ -186,7 +202,7 @@ export class ShippedReader {
           )
           .map((pr) => {
             const ref = `PR #${pr.number}`;
-            if (state === 'merged') return { repo, ref, text: `${pr.title}\n${pr.headRefName}\n${workLines(pr.body)}` };
+            if (state === 'merged') return { repo, ref, text: mergedText(pr) };
             const { ids, readTo } = stepFiles(pr);
             const text = [pr.title, pr.headRefName.toUpperCase(), ...ids].join('\n');
             return { repo, ref, text, ...(readTo === undefined ? {} : { readTo }) };
