@@ -50,6 +50,8 @@ export interface SubscriptionOptions {
   /** How long the start, and the clearing after a step, may take. */
   readyMs?: number;
   stopGraceMs?: number;
+  /** How long the program may take to tell its limits. */
+  usageMs?: number;
 }
 
 const IDLE_MS = 15 * 60_000;

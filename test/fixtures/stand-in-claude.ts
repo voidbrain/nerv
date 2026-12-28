@@ -8,6 +8,7 @@ export interface Heard {
   env?: Record<string, string>;
   cwd?: string;
   heard?: string;
+  request?: { subtype?: string };
   end?: true;
 }
 

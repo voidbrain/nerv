@@ -123,12 +123,86 @@ test('a limit, a missing sign-in and an old or missing program each have their o
   await assert.rejects(runner(t, { bin: '/nowhere/claude' }).ask(), trouble('missing'));
 });
 
-test('once a question used paid extra, nothing more is asked until the window renews', async (t) => {
-  const { program, ask } = runner(t);
-  program.behaves({ limit: { status: 'allowed', isUsingOverage: true, resetsAt: 4_000_000_000 } });
+for (const [name, paid] of Object.entries({
+  'it is in use': { isUsingOverage: true },
+  'in the newer words': { overageInUse: true },
+  'as the kind of limit': { rateLimitType: 'overage' },
+}))
+  test(`at the first sign of paid extra (${name}) the question is stopped, and no other is asked`, async (t) => {
+    const { program, ask } = runner(t);
+    program.behaves({ limit: { status: 'allowed', resetsAt: 4_000_000_000, ...paid }, waitMs: 3000 });
+    const started = performance.now();
+    await assert.rejects(ask(), trouble('paid-extra'));
+    assert.ok(performance.now() - started < 2500, 'it did not wait for the answer');
+    assert.deepEqual(program.running(), []);
+    await assert.rejects(ask(), trouble('paid-extra'));
+    assert.equal(program.heard().filter((h) => h !== '/clear').length, 1);
+  });
+
+const LATER = '2099-01-01T08:00:00+00:00';
+for (const [name, usage, refused] of [
+  ['five hours at 90%', { five_hour: { utilization: 90, resets_at: LATER } }, true],
+  ['a used-up week', { seven_day: { utilization: 100, resets_at: LATER } }, true],
+  ["a used-up week of the question's model", { seven_day_opus: { utilization: 100, resets_at: LATER } }, true],
+  ['the same, by its name', { model_scoped: [{ display_name: 'Opus', utilization: 100, resets_at: LATER }] }, true],
+  ['a used-up week of another model', { seven_day_sonnet: { utilization: 100, resets_at: LATER } }, false],
+  ['room left', { five_hour: { utilization: 89, resets_at: LATER }, seven_day: { utilization: 99 } }, false],
+] as const)
+  test(`the program's own numbers count before a question goes: ${name}`, async (t) => {
+    const { program, ask } = runner(t);
+    program.behaves({ usage });
+    if (refused)
+      await assert.rejects(
+        ask(),
+        (e: Error & { until?: number }) => trouble('limit')(e) && e.until === Date.parse(LATER),
+      );
+    else await ask();
+    assert.equal(program.log().filter((l) => l.request?.subtype === 'get_usage').length, 1);
+    assert.equal(program.heard().filter((h) => h !== '/clear').length, refused ? 0 : 1);
+  });
+
+test('a program that does not tell its numbers is asked all the same', async (t) => {
+  const { program, ask } = runner(t, { usageMs: 50 });
+  program.behaves({ usage: 'silent' });
+  assert.match((await ask()).text, /subscription/);
+});
+
+test('a question that waited too long, or was stopped while it waited, is never sent and ends nothing', async (t) => {
+  const { program, claude, settings, ask } = runner(t);
+  program.behaves({ waitMs: 500 });
+  const stop = new AbortController();
+  const first = ask();
+  const late = claude.ask({ prompt: 'late' }, settings, { timeoutMs: 200 });
+  const stopped = claude.ask({ prompt: 'stopped' }, settings, { timeoutMs: 5000, signal: stop.signal });
+  stop.abort();
+  await Promise.all([first, assert.rejects(late, trouble('slow')), assert.rejects(stopped)]);
   await ask();
-  await assert.rejects(ask(), trouble('paid-extra'));
-  assert.equal(program.heard().filter((h) => h !== '/clear').length, 1);
+  assert.equal(program.starts(), 1);
+  assert.ok(!program.heard().some((h) => /late|stopped/.test(h)));
+});
+
+test('a program that never gets ready is given up in the time of the question, or when it is stopped', async (t) => {
+  const { program, claude, settings } = runner(t);
+  program.behaves({ neverReady: true });
+  const started = performance.now();
+  await assert.rejects(claude.ask(WORDS, settings, { timeoutMs: 700 }), trouble('slow'));
+  const stop = new AbortController();
+  const asked = claude.ask(WORDS, settings, { timeoutMs: 5000, signal: stop.signal });
+  await until(() => program.heard().length === 2);
+  stop.abort();
+  await assert.rejects(asked, /aborted/);
+  assert.ok(performance.now() - started < 4000);
+  assert.deepEqual(program.running(), []);
+});
+
+test('a helper that the program leaves behind does not hold the next question', async (t) => {
+  const { program, claude, settings, ask } = runner(t);
+  program.behaves({ helper: true, silent: true });
+  const started = performance.now();
+  await assert.rejects(claude.ask(WORDS, settings, { timeoutMs: 700 }), trouble('slow'));
+  program.behaves({});
+  await ask();
+  assert.ok(performance.now() - started < 3500);
 });
 
 test('never two programs: questions wait for each other, and a changed model ends the first', async (t) => {
