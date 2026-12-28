@@ -2,24 +2,17 @@
 // opencode plants a hook, a ref and a packed-refs file there by path (the way ../../<repo>/.git/hooks/pre-push reaches
 // it), and none may appear. Invented repository and text only.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { hasSandbox } from './opencode-sandbox-probe.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
-
-/** Whether this machine has an OS sandbox an opencode job can start under (macOS Seatbelt, Linux bubblewrap). */
-function hasSandbox(): boolean {
-  if (process.platform === 'darwin')
-    return spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true']).status === 0;
-  if (process.platform === 'linux') return spawnSync('bwrap', ['--dev-bind', '/', '/', 'true']).status === 0;
-  return false;
-}
 
 describe('B-491-T02 an opencode coding job', { skip: !hasSandbox() }, () => {
   it('cannot write the repository .git by path: a planted hook, ref and packed-refs do not appear', async () => {

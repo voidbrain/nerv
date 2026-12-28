@@ -34,6 +34,7 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
+import { sandboxedStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -643,7 +644,19 @@ export function createAgentRunner(
       const bin = agy ?? options.bin ?? command.file;
       // B-493-T10: what the agent starts inherits this, so that a stop can tell it from another program.
       const tie: JobTie = { mark: randomUUID(), folder: realpathSync(worktree) };
-      const child = spawn(...notedStart(note, bin, command.args), {
+      // B-491-T02: opencode has no sandbox of its own: it starts under the system's, denied the repository's .git.
+      let start: [string, string[]];
+      try {
+        start =
+          kind === 'opencode'
+            ? sandboxedStart(jobGitDirs(worktree).common, bin, command.args, platform, agentEnv.PATH)
+            : [bin, command.args];
+      } catch (e) {
+        const failed = new Error(`setup: opencode has no sandbox here: ${e instanceof Error ? e.message : e}`);
+        void giveBack(false).then((back) => reject(back ?? failed));
+        return;
+      }
+      const child = spawn(...notedStart(note, ...start), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
         env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}), NERV_JOB_RUN: tie.mark },
