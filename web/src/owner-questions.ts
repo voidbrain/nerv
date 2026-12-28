@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { BxBadge, BxButton } from '@voidbrain/bricks/components';
+import { BxButton } from '@voidbrain/bricks/components';
 import { BxSurface, type SurfaceAnswer } from '@voidbrain/bricks/surfaces';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -106,12 +106,11 @@ export class OwnerQuestions {
 /** The same questions in Needs you: a line each, whose button leads to the card in the chat. */
 @Component({
   selector: 'nerv-question-links',
-  imports: [BxBadge, BxButton],
+  imports: [BxButton],
   template: `
     @for (q of questions(); track q.id) {
       <p [attr.data-question]="q.id">
         <b>{{ title(q.surface) }}</b>
-        <bx-badge tone="warn">{{ t().hmYourYes }}</bx-badge>
         <bx-button size="sm" variant="primary" [ariaLabel]="t().oqAnswer + ': ' + title(q.surface)" (pressed)="go(q.id)">{{ t().oqAnswer }}</bx-button>
       </p>
     }

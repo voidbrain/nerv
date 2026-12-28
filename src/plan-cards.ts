@@ -24,8 +24,8 @@ const WORDS = {
       cancel_piece: 'Leave this part out',
       cancel_run: 'Stop the whole plan',
     } satisfies Record<OwnerDecision, string>,
+    ask: 'How should NERV go on?',
     checkFirst: 'First check whether the change was made.',
-    why: 'It stopped because',
     over: 'This part of the plan no longer waits for an answer.',
   },
   it: {
@@ -34,8 +34,8 @@ const WORDS = {
       cancel_piece: 'Lascia fuori questa parte',
       cancel_run: 'Ferma tutto il piano',
     } satisfies Record<OwnerDecision, string>,
+    ask: 'Come deve continuare NERV?',
     checkFirst: 'Prima controlla se la modifica è stata fatta.',
-    why: 'Si è fermata perché',
     over: 'Questa parte del piano non aspetta più una risposta.',
   },
 } satisfies Record<DateLanguage, unknown>;
@@ -50,7 +50,7 @@ export function planQuestion(
   language: DateLanguage,
 ) {
   const w = WORDS[language];
-  const { title, body, why } = ownerCardText(
+  const { title, body } = ownerCardText(
     {
       reason: card.reason,
       piece: cut(card.piece, 400),
@@ -67,13 +67,12 @@ export function planQuestion(
       component: 'nerv-choice-card',
       props: {
         title,
-        prompt: `${cut(card.piece, 300)}. ${w.why}: ${why}.`,
+        prompt: unknown ? `${w.checkFirst} ${w.ask}` : w.ask,
         multiple: false,
         allowOther: false,
         options: (Object.keys(w.choices) as OwnerDecision[]).map((id) => ({
           id,
           label: w.choices[id],
-          ...(id === 'resume' && unknown ? { hint: w.checkFirst } : {}),
         })),
       },
     },
