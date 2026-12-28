@@ -34,9 +34,9 @@ import {
 } from './terminal-ledger.ts';
 import { recordOwnerUse } from './owner-records.ts';
 import { gitCall } from './git-calls.ts';
-import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
+import { useTestDrivers } from './test-drivers.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
 import { watchThisProcess } from './held-watch.ts';
@@ -84,19 +84,7 @@ const openStore = () => {
 };
 const store = openStore();
 provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
-// F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
-const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
-if (bambuLaunchLog && underTestRunner()) {
-  store.bambuLauncher = (importLink) => {
-    appendFileSync(bambuLaunchLog, `${importLink}\n`);
-    return { opened: true };
-  };
-}
-// F-089-T06: under the test runner only, a test's Runtime lets browser.click attach the CDP driver to the fake
-// DevTools endpoint on config.json's debugging port (the default driver refuses under the test runner).
-if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
-  store.browserDriver = (port) => createCdpBrowserDriver({ port, settleMs: 1 });
-}
+useTestDrivers(store, process.argv);
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
