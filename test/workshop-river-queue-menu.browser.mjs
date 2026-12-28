@@ -17,6 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { limitNote } from '../src/queue-save-line.ts';
+import { tierPicks } from '../src/step-tier.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock, stackAll } from './fixtures/river-mock.mjs';
@@ -271,6 +272,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await until(
           `[...document.querySelector('[data-testid="rv-agent-model-select"] select').options].some((o) => o.value === 'gpt-6-luna')`,
+          5000,
+        );
+        // F-185-T25: the default model's line says that a step's tier picks the model, up to which one.
+        await until(
+          `document.querySelector('[data-testid="rv-agent-tiers"]').textContent.includes(${JSON.stringify(tierPicks('gpt-6-luna', language).slice(1))})`,
           5000,
         );
         await evaluate(`document.querySelector('[data-testid="rv-agent-save"] button').click()`);

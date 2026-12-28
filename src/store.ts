@@ -11,6 +11,7 @@ import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
+import { tierTop } from './step-tier.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
@@ -564,18 +565,17 @@ export class Store {
     return this.lanes.list().map((lane) => ({ lane, spentUsd: spend.laneUsed(lane.id) }));
   }
   /**
-   * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
-   * tool, so it always waits for the owner. One live card per job branch, read from the ledger so a follow-up or a
-   * restart adds none while one waits or was approved; after a rejected or expired card the next finished run proposes
-   * again. Returns the card's approval id, or undefined when the branch already has one.
+   * F-224: a finished job's Open PR card, through the gate; `coding.push_pr` always waits for the owner. One live card
+   * per job branch, read from the ledger: none is added while one waits or was approved (F-191-T27: onto an open PR,
+   * approved for this very commit). Returns the card's approval id, or undefined when the branch already has one.
    */
   proposeCodingPr(proposal: CodingPrProposal): string | undefined {
     const { args } = proposal;
     const proposed = this.db
       .prepare(
-        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND (a.decision IS NULL OR json_extract(x.args,'$.existingPrUrl') IS NULL OR json_extract(x.args,'$.head')=?) AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
       )
-      .get(args.branch, args.worktreePath);
+      .get(args.branch, args.worktreePath, args.head);
     // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
     if (proposed) {
       if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'done'));
@@ -1806,6 +1806,7 @@ export class Store {
     // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
     if (proposal.tool === 'coding.start_job') return { ...proposal, args: this.withStepNote(proposal.args) };
     if (proposal.tool === 'queue.change') return { ...proposal, args: { ...bindQueueChange(this, proposal.args) } };
+    if (proposal.tool === 'coding.push_pr') return this.codingJobs?.onPrs.ownPush(proposal) ?? proposal;
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     try {
@@ -2189,7 +2190,7 @@ export class Store {
     input: QueueSetting,
     by: 'page' | 'phone' | 'card',
   ): { settings: Partial<ForecastSettings>; approved: number[] } {
-    const { queues, runs, seen, save } = parseQueueSetting(input);
+    const { queues, runs, seen, save, told = [] } = parseQueueSetting(input);
     const now = this.queueNow();
     return transaction(this.db, () => {
       this.assertActiveCoordinator();
@@ -2204,7 +2205,7 @@ export class Store {
       const credit = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
       const grants = this.queues().grants;
       const set: QueueSetAction[] = [];
-      const touched = new Set([...changedQueues(before, settings, now), ...save.map((s) => s.queue)]);
+      const touched = new Set([...changedQueues(before, settings, now), ...[...save, ...told].map((s) => s.queue)]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
       // B-604-T02: config queueRunner may have changed since the line was drawn. The throw undoes the settings above.
@@ -2236,11 +2237,15 @@ export class Store {
           continue;
         }
         const live = grants.standing(queue);
+        // F-185-T25: what the page said a step's tier may pick, while it is still so.
+        const top = t.model === 'default' ? tierTop(t.runner) : null;
+        const tier = top && told.some((x) => x.queue === queue && x.model === top) ? top : null;
         if (
           grants.standingLive(live, now) &&
           // Its last job may still run: the Save allows the next ones.
           (live.steps === null || grants.stepsUsed(live.id).length < live.steps) &&
           t.capUsd === was.capUsd &&
+          (!tier || live.told === tier) &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
@@ -2257,6 +2262,7 @@ export class Store {
           model: t.model,
           ...(t.until ? { until: t.until } : {}),
           ...(t.steps ? { steps: t.steps } : {}),
+          ...(tier ? { told: tier } : {}),
           base: this.baseId(),
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }

@@ -34,5 +34,7 @@ export interface QueueStatus {
   standing?: string | null;
   /** B-604: with it, the agent that Save approves. */
   agent?: Runner;
+  /** F-185-T25: the agent has no current model for the batch's tier, so its default runs. */
+  tierNote?: string;
   waiting: QueueWait[];
 }

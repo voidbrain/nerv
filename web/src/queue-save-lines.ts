@@ -15,7 +15,7 @@ import { Language } from './language.ts';
   template: `
     @for (line of lines(); track line.used) {
       <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
-        @for (part of parts(line.words); track $index) {
+        @for (part of parts(line.tiers ? line.words + ' ' + line.tiers : line.words); track $index) {
           @if ($odd) {
             <span class="whole">{{ part }}</span>
           } @else {

@@ -176,6 +176,7 @@ for (const [language, words] of /** @type {const} */ ([
         const args = JSON.parse(String(job[0].args));
         assert.equal(args.repoId, 'alpha');
         assert.match(args.prompt, /alpha#13/);
+        assert.equal(args.pr, 13);
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the PR buttons');

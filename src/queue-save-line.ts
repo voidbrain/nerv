@@ -6,8 +6,9 @@
  */
 import { formatDate, type DateLanguage } from './dates.ts';
 import type { QueueCause } from './queue-idle.ts';
-import { queueName, runRows, type QueueRun, type Runner, type RunUntil } from './queue-runs.ts';
-import type { PressedSave } from './queue-setting.ts';
+import { queueName, runRows, type QueueRun, type Runner, type RunSettings, type RunUntil } from './queue-runs.ts';
+import type { PressedSave, ToldTier } from './queue-setting.ts';
+import { tierPicks, tierTop } from './step-tier.ts';
 
 export interface SaveLine {
   /** The queues its Save approves, each with the approval and the agent the line was drawn from. */
@@ -15,6 +16,10 @@ export interface SaveLine {
   /** Its queues used up their jobs. */
   used: boolean;
   words: string;
+  /** F-185-T25: said after the words: which queues a step's tier picks the model of, and up to which; '' for none. */
+  tiers: string;
+  /** Those queues, as the Save sends them. */
+  told: ToldTier[];
 }
 
 const WORDS: Record<
@@ -31,6 +36,8 @@ const WORDS: Record<
     cap: (usd: string) => string;
     /** The daily limit of the API credit; null: not read. */
     day: (usd: string | null) => string;
+    upTo: (list: string, model: string) => string;
+    tiers: (list: string) => string;
   }
 > = {
   en: {
@@ -46,6 +53,8 @@ const WORDS: Record<
         ? `${list} have used up their jobs. Save approves them all again.`
         : `${list} has used up its jobs. Save approves it again.`,
     cap: (usd) => `up to ${usd} in all`,
+    upTo: (list, model) => `${list} up to ${model}`,
+    tiers: (list) => `On the agent's default model, a step's tier picks the model: ${list}.`,
     day: (usd) =>
       usd === null
         ? 'Paid API work: daily limit not known.'
@@ -64,6 +73,8 @@ const WORDS: Record<
         ? `${list} hanno finito i loro job. Salva le approva tutte di nuovo.`
         : `${list} ha finito i suoi job. Salva la approva di nuovo.`,
     cap: (usd) => `fino a ${usd} in tutto`,
+    upTo: (list, model) => `${list} fino a ${model}`,
+    tiers: (list) => `Con il modello predefinito dell'agente, il livello di un passo sceglie il modello: ${list}.`,
     day: (usd) =>
       usd === null
         ? 'Lavoro con API a pagamento: limite giornaliero non noto.'
@@ -87,6 +98,16 @@ export function limitNote(jobs: number, left: number | null, language: DateLangu
   return `${w.jobs(jobs)}.${left === null ? '' : ` ${w.left(left)}`}`;
 }
 
+/** F-185-T25: of these queues, those on their own agent's default: what the words beside their Save say of the tiers. */
+export function toldTiers(settings: RunSettings, queues: readonly number[], now: number): ToldTier[] {
+  const on = runRows(settings, now)[0]!.agents;
+  return queues.flatMap((queue) => {
+    const run = queue <= (settings.queues ?? 0) ? on.find((a) => a.queue === queue)?.run : null;
+    const model = run?.model === 'default' ? tierTop(run.runner) : null;
+    return model ? [{ queue, model }] : [];
+  });
+}
+
 /** What the card binds: the queue as it will be, and as it was (`was` null: a new one, `grant` its last approval). */
 export interface QueueChange {
   queue: number;
@@ -96,6 +117,8 @@ export interface QueueChange {
   until?: string;
   /** Its own dollar cap, which a claude-sdk queue keeps. */
   capUsd?: number;
+  /** F-185-T25: on the agent's default, the strongest model a step's tier may pick. */
+  told?: string;
   /** The daily limit of the API credit, for a claude-sdk queue. */
   dayUsd?: number;
   was: QueueRun | null;
@@ -116,7 +139,12 @@ export function queueChangeText(args: Record<string, unknown>, language: DateLan
   const name = queueName(queue);
   const next = say(to.runner, to.model, until);
   const usd = (n: number) => `$${n.toFixed(2)}`;
+  const picks = (l: DateLanguage) => {
+    const words = tierPicks(to.told ?? '', l);
+    return `${words[0]!.toUpperCase()}${words.slice(1)}.`;
+  };
   const more: [when: boolean, en: string, it: string][] = [
+    [!!to.told, picks('en'), picks('it')],
     [
       to.runner !== 'opencode-local',
       'Once approved it works with no further cards.',
@@ -196,13 +224,25 @@ export function saveLines(
       // A queue with no run of its own has the agent NERV's pass read for it.
       .map((h) => ({ queue: h.queue, grant: h.standing ?? null, agent: runOf(h.queue)?.runner ?? h.agent ?? null }))
       .filter((s) => !pressed.has(saveKey(s)));
+  const names = new Intl.ListFormat(language === 'it' ? 'it' : 'en-GB');
+  const tiersOf = (save: PressedSave[]): Pick<SaveLine, 'tiers' | 'told'> => {
+    const told = toldTiers(
+      settings,
+      save.map((s) => s.queue),
+      now,
+    );
+    const each = [...new Set(told.map((t) => t.model))].map((model) =>
+      w.upTo(names.format(told.filter((t) => t.model === model).map((t) => queueName(t.queue))), model),
+    );
+    return { told, tiers: each.length ? w.tiers(each.join(', ')) : '' };
+  };
   // Only claude-sdk spends API credit.
   const line = (save: PressedSave[], used: boolean, words: string): SaveLine => ({
     save,
     used,
+    ...tiersOf(save),
     words: save.some((s) => s.agent === 'claude-sdk') ? `${words} ${w.day(credit && usd(credit.dayUsd))}` : words,
   });
-  const names = new Intl.ListFormat(language === 'it' ? 'it' : 'en-GB');
   const list = (save: PressedSave[]) => names.format(save.map((s) => `${queueName(s.queue)} (${allows(s.queue)})`));
   const [waits, used] = [by('needs-save'), by('approval-limit')];
   return [

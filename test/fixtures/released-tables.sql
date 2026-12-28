@@ -69,6 +69,10 @@ CREATE TABLE coding_job_plans(
   step_id TEXT,
   prompt TEXT NOT NULL,
   created TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE coding_job_prs(
+  job_id TEXT PRIMARY KEY,
+  pr INTEGER NOT NULL,
+  branch TEXT);
 CREATE TABLE coding_job_steps(
   job_id TEXT NOT NULL REFERENCES coding_job_plans(job_id),
   idx INTEGER NOT NULL,
@@ -356,7 +360,7 @@ CREATE TABLE queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model
 CREATE TABLE queue_runs(queue INTEGER PRIMARY KEY, after INTEGER NOT NULL);
 CREATE TABLE queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);
 CREATE TABLE queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);
-CREATE TABLE queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), reason TEXT, created TEXT NOT NULL, decided TEXT, said TEXT, base TEXT);
+CREATE TABLE queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), reason TEXT, created TEXT NOT NULL, decided TEXT, said TEXT, base TEXT, told TEXT);
 CREATE TABLE queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_steps(queue INTEGER NOT NULL, batch INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, since TEXT NOT NULL, said TEXT);

@@ -21,12 +21,15 @@ export interface CodingJobPushRequest {
    * forced, never the base or main) and no PR is opened, named or deleted. For Send to an agent on a conflict.
    */
   existingPrUrl?: string;
+  /** F-191-T27: that PR's branch, when the commit is on a job's own branch here (`branch`); by default `branch`. */
+  prBranch?: string;
 }
 
 /** The arguments a `coding.push_pr` card may carry (`diffSummary` is the card's text, not the push's). */
 export const PUSH_PR_ARGS = [
   ...['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'draft', 'diffSummary', 'remote', 'head'],
   'existingPrUrl',
+  'prBranch',
 ];
 
 /**
@@ -35,17 +38,20 @@ export const PUSH_PR_ARGS = [
  */
 export function pushFlags(
   args: Record<string, unknown>,
-): Pick<CodingJobPushRequest, 'body' | 'remote' | 'draft' | 'existingPrUrl'> {
-  const optional = (key: 'body' | 'remote' | 'existingPrUrl') => {
+): Pick<CodingJobPushRequest, 'body' | 'remote' | 'draft' | 'existingPrUrl' | 'prBranch'> {
+  const optional = (key: 'body' | 'remote' | 'existingPrUrl' | 'prBranch') => {
     if (args[key] === undefined) return {};
     if (typeof args[key] !== 'string') throw new Error(`${key} must be text.`);
     return { [key]: args[key] };
   };
+  if (args.prBranch !== undefined && args.existingPrUrl === undefined)
+    throw new Error('prBranch needs the pull request it is the branch of (existingPrUrl).');
   return {
     ...optional('body'),
     ...optional('remote'),
     ...(args.draft === true ? { draft: true } : {}),
     ...optional('existingPrUrl'),
+    ...optional('prBranch'),
   };
 }
 
@@ -88,10 +94,10 @@ export const readExistingPr: ExistingPrReader = (prUrl, repoPath) =>
  * whatever its name. Without an answer nothing is pushed.
  */
 export function refuseOtherBranch(
-  pr: { prUrl: string; branch: string; baseBranch: string; remote: string; repoPath: string },
+  pr: { prUrl: string; branch: string; baseBranch: string; remote: string; repoPath: string; head: string },
   read: ExistingPrReader = readExistingPr,
 ): void {
-  const { prUrl, branch, baseBranch, remote, repoPath } = pr;
+  const { prUrl, branch, baseBranch, remote, repoPath, head } = pr;
   const refuse = (why: string): never => {
     throw new Error(`${prUrl} ${why}: nothing was pushed.`);
   };
@@ -121,4 +127,14 @@ export function refuseOtherBranch(
   if (!defaultBranch || branch === defaultBranch) refuse(`cannot take a push: ${branch} may be the default branch`);
   const there = refs.split('\n').find((l) => l.endsWith(`\trefs/heads/${branch}`));
   if (!there || there.split('\t')[0] !== v.headRefOid) refuse(`has another head than ${branch} on ${remote}`);
+  // F-191-T27: said before git refuses it, in words the owner can use; a commit this repository lacks is a newer one.
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', String(v.headRefOid), head], {
+      cwd: repoPath,
+      stdio: 'ignore',
+      env: repositoryGitEnv(repoPath),
+    });
+  } catch {
+    refuse('has commits that the approved one does not contain, and a git push here never forces');
+  }
 }

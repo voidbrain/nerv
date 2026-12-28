@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Found in the review of #2262 (F-223-T08, 2026-12-22): a lane proposal leaves out the steps the queues hold, but a queue's freeze (plan() in src/queue-store.ts) does not look at the steps a live or waiting lane holds, so both could start the same step. A failing test first: an active lane naming a step, then a freeze that would take it; then the freeze leaves it out and says why. A lane that ended or was refused holds nothing",
-    "The same review: `nerv lane propose --next` does not notice an open PR that names the step only in its title, as the queue's freeze does; use the queue's rule in both, with a failing test first"
+    "The same review: `nerv lane propose --next` does not notice an open PR that names the step only in its title, as the queue's freeze does; use the queue's rule in both, with a failing test first",
+    "2026-12-28, implemented on the job branch coding/job-f-223-t11-93a7665b (its PR is opened by NERV after the owner approves): QueueStore.next and heldSteps take the steps a live or waiting lane holds (Lanes.held) and the freeze note says \"taken: a lane holds it\"; `lane propose --next` reads the open PRs by title or branch through readOpenPrSteps, as the queue's freeze does. Tests, each committed failing first: test/queue-freeze-lane.test.ts (ran and passes), test/lane-next-join.test.ts (needs git init, runs in CI only)."
   ],
   "dependsOn": [
     "F-223-T08"
@@ -30,10 +31,16 @@
     "estimate": "1-2 h",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2922,
+      "note": "opened by NERV from coding/f-223-t11-93a7665b"
+    }
   ]
 }
