@@ -10,7 +10,8 @@
     "A committed failing test first (current, changed, expired and repeated approvals, invented cards); the normal approval gate is not bypassed"
   ],
   "dependsOn": [
-    "F-254-T01"
+    "F-254-T01",
+    "F-254-T08"
   ],
   "resources": [
     "src/**",

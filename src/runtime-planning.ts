@@ -180,7 +180,7 @@ export class RuntimePlanning {
     const fromPage = withContext(message, followup?.about ?? '');
     // B-497-T08: the owner's own words for the judges: earlier ones only while he answers a question about them.
     const ownWords = [message, ...(followup?.answering ? (followup.said ?? []).toReversed() : [])];
-    const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
+    const queryText = [message, ...context.slice(-3).map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
     const pendingReminders = (await this.host.reminderPage(0, 50).catch(() => ({ items: [] as Reminder[] }))).items;
