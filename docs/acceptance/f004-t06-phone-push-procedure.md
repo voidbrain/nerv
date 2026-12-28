@@ -6,6 +6,20 @@ Goal: install the NERV PWA on a phone over HTTPS, subscribe to web push, and com
 
 - NERV running and reachable over HTTPS (service workers require a secure context; plain LAN HTTP will not register `ngsw-worker.js`).
 
+## HTTPS over Tailscale (once, before the steps)
+
+The Mac and the phone must be on the same tailnet (Tailscale app signed in on both).
+
+1. Enable HTTPS certificates: in the Tailscale admin console open DNS, make sure MagicDNS is on, and under **HTTPS Certificates** choose **Enable HTTPS**. Expected: the Mac has a name like `<machine>.<tailnet>.ts.net`; `tailscale status` lists it.
+2. Serve NERV over HTTPS on the Mac (tailnet only, not the public internet: use `serve`, never `funnel`):
+   ```zsh
+   tailscale serve --bg --https=443 http://127.0.0.1:4317
+   tailscale serve status
+   ```
+   Expected: the status shows `https://<machine>.<tailnet>.ts.net` proxying to `http://127.0.0.1:4317`. The first run may print a link that asks you to approve certificates for the tailnet: open it once.
+3. On the phone (Tailscale on), open `https://<machine>.<tailnet>.ts.net` in Safari. Expected: the NERV page loads with a valid certificate (no warning). This is the "HTTPS NERV workspace URL" in step 2 below.
+4. To stop serving: `tailscale serve --https=443 off`.
+
 ## Steps (phone + Mac Terminal)
 
 1. Verify the service is running on Neo Tokyo-3:
