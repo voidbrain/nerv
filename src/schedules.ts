@@ -286,6 +286,7 @@ export class Schedules {
       const row = this.get(id);
       if (!row) throw Error('Unknown schedule.');
       if (row.state === 'finished') throw Error('That schedule has finished.');
+      if (row.state === 'on') return row;
       const next = nextRun(row.when, now, row.timeZone);
       if (!next) throw Error('That time has already passed; ask for a new one.');
       this.db.prepare("UPDATE schedules SET state='on',next_at=? WHERE id=?").run(next.toISOString(), id);
@@ -297,6 +298,11 @@ export class Schedules {
   delete(id: string): void {
     if (!this.get(id)) throw Error('Unknown schedule.');
     this.db.prepare("UPDATE schedules SET state='deleted',next_at=NULL WHERE id=?").run(id);
+  }
+
+  /** At a start of NERV: a run under way when it stopped is over. It may have done part of its work: never repeated. */
+  interruptRuns(): number {
+    return Number(this.db.prepare("UPDATE schedule_runs SET state='interrupted' WHERE state='pending'").run().changes);
   }
 
   finishRun(id: string, slot: string, state: 'done' | 'failed' | 'interrupted'): boolean {
@@ -322,44 +328,51 @@ export class Schedules {
       const out: ScheduleDecision[] = [];
       for (const stored of due) {
         const s = view(stored);
-        const planned = new Date(s.nextAt!);
-        const slot = planned.toISOString();
-        const end = lateUntil(s.when, planned, s.timeZone);
-        const late = now.getTime() - planned.getTime() >= LATE_AFTER_MS;
-        const base = { schedule: s.id, name: s.name, slot, late, readOnly: s.job.kind !== 'code', job: s.job };
-        let outcome: ScheduleDecision['outcome'] = 'started';
-        let reason: string | undefined;
-        if (end && now >= end) {
-          outcome = 'skipped';
-          reason = 'The run was missed and its time to catch up has passed.';
-        } else if (this.db.prepare("SELECT 1 FROM schedule_runs WHERE schedule_id=? AND state='pending'").get(s.id)) {
-          outcome = 'skipped';
-          reason = 'The previous run is still running.';
-        } else {
-          reason = limitReason(s.job, ctx) ?? undefined;
-          if (reason) outcome = 'waiting';
+        const slots = [new Date(s.nextAt!)];
+        // Missed past its time to catch up: skipped, and the latest time since then is looked at instead.
+        const missed = lateUntil(s.when, slots[0]!, s.timeZone);
+        if (missed && now >= missed) {
+          let latest = slots[0]!;
+          for (let t = nextRun(s.when, latest, s.timeZone); t && t <= now; t = nextRun(s.when, t, s.timeZone))
+            latest = t;
+          const end = lateUntil(s.when, latest, s.timeZone);
+          if (latest > slots[0]! && end && now < end) slots.push(latest);
         }
-        if (outcome === 'waiting') {
-          out.push({ ...base, outcome, ...(reason ? { reason } : {}) });
-          continue;
-        }
-        this.db
-          .prepare('INSERT OR IGNORE INTO schedule_runs VALUES(?,?,?,?,?,?)')
-          .run(
-            s.id,
-            slot,
-            outcome === 'started' ? 'pending' : 'skipped',
-            reason ?? null,
-            late ? 1 : 0,
-            now.toISOString(),
-          );
-        const next = 'once' in s.when ? null : nextRun(s.when, now, s.timeZone);
-        this.db
-          .prepare('UPDATE schedules SET next_at=?,state=? WHERE id=?')
-          .run(next?.toISOString() ?? null, next ? 'on' : 'finished', s.id);
-        out.push({ ...base, outcome, ...(reason ? { reason } : {}) });
+        for (const planned of slots) this.decide(s, planned, now, ctx, out);
       }
       return out;
     });
+  }
+
+  private decide(s: ScheduleRow, planned: Date, now: Date, ctx: RunContext, out: ScheduleDecision[]): void {
+    const slot = planned.toISOString();
+    const end = lateUntil(s.when, planned, s.timeZone);
+    const late = now.getTime() - planned.getTime() >= LATE_AFTER_MS;
+    const base = { schedule: s.id, name: s.name, slot, late, readOnly: s.job.kind !== 'code', job: s.job };
+    let outcome: ScheduleDecision['outcome'] = 'started';
+    let reason: string | undefined;
+    if (end && now >= end) {
+      outcome = 'skipped';
+      reason = 'The run was missed and its time to catch up has passed.';
+    } else if (this.db.prepare("SELECT 1 FROM schedule_runs WHERE schedule_id=? AND state='pending'").get(s.id)) {
+      outcome = 'skipped';
+      reason = 'The previous run is still running.';
+    } else {
+      reason = limitReason(s.job, ctx) ?? undefined;
+      if (reason) outcome = 'waiting';
+    }
+    if (outcome === 'waiting') {
+      this.db.prepare('UPDATE schedules SET next_at=? WHERE id=?').run(slot, s.id);
+      out.push({ ...base, outcome, ...(reason ? { reason } : {}) });
+      return;
+    }
+    this.db
+      .prepare('INSERT OR IGNORE INTO schedule_runs VALUES(?,?,?,?,?,?)')
+      .run(s.id, slot, outcome === 'started' ? 'pending' : 'skipped', reason ?? null, late ? 1 : 0, now.toISOString());
+    const next = 'once' in s.when ? null : nextRun(s.when, now, s.timeZone);
+    this.db
+      .prepare('UPDATE schedules SET next_at=?,state=? WHERE id=?')
+      .run(next?.toISOString() ?? null, next ? 'on' : 'finished', s.id);
+    out.push({ ...base, outcome, ...(reason ? { reason } : {}) });
   }
 }
