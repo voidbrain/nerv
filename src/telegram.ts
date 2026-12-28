@@ -160,6 +160,9 @@ export class TelegramApi {
     });
   }
 }
+/** B-585-T09: Telegram refuses the answer to a tap that comes late (a slow action); the card and the result still go. */
+const answerLate = (api: TelegramApi, id: string, text: string) =>
+  api.call('answerCallbackQuery', { callback_query_id: id, text }).catch(() => {});
 /** Private chats that sent /start, for `telegram link`: does not confirm updates, so the channel still sees them. */
 export async function startChats(api: TelegramApi): Promise<{ chatId: number; name: string }[]> {
   const seen = new Map<number, string>();
@@ -993,7 +996,7 @@ export class TelegramChannel {
               ? `Not applied: ${far[1]} answered: ${why}`
               : `Not applied: ${far[1]} could not be reached (${why}). Try again when it is online.`;
           });
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: outcome.slice(0, 180) });
+        await answerLate(this.api, q.id, outcome.slice(0, 180));
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
@@ -1055,15 +1058,8 @@ export class TelegramChannel {
         ...decided,
         already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',
       };
-      await this.api.call('answerCallbackQuery', {
-        callback_query_id: q.id,
-        text:
-          result.decision === 'error'
-            ? 'Could not apply it.'
-            : result.already
-              ? 'Already answered.'
-              : `Decision: ${result.decision}`,
-      });
+      const said = result.decision === 'error' ? 'Could not apply it.' : result.already ? 'Already answered.' : '';
+      await answerLate(this.api, q.id, said || `Decision: ${result.decision}`);
       const outcome = decisionText(result);
       // Only the decided card's row goes: in a bundle the other facts keep their buttons.
       const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
