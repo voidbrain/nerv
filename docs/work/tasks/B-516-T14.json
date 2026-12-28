@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-516-T14",
+  "parent": "B-516",
+  "title": "Health says which gh NERV uses, and that a newer one is on this Mac",
+  "goal": "Two versions of gh on one Mac are seen before they cause a fault",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-28: NERV used Homebrew's gh 2.82.1 while a shell used 2.103.3 from ~/.local/bin; the two sent the same search differently (B-516-T12), and the same command in a shell looked right",
+    "Failing test first: Health has one line with the version and folder of the gh that NERV starts; when another gh in the known tool folders (src/tool-path.ts) is newer, the line names it and warns; a gh that is missing or does not answer is said as today",
+    "NERV does not choose the newest by itself: which program holds the GitHub sign-in stays the owner's choice, and a change of PATH would show in every job",
+    "Read at start and at Run doctor, off the event loop, never in each status read; English and Italian"
+  ],
+  "dependsOn": [
+    "B-516-T12"
+  ],
+  "resources": [
+    "src/tool-path.ts",
+    "src/runtime.ts",
+    "docs/work/records/B-516.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2939,
+      "note": "recorded in the sixteenth group"
+    }
+  ]
+}

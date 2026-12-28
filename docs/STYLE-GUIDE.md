@@ -129,7 +129,9 @@ The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Brick
 | Select or combobox | Bricks `bx-combobox` | — | — |
 | Mock compare | `web/src/mock-compare.ts` | — | Local until Bricks ships `bx-mock-compare` (F-178) |
 | Group of steps | Bricks `bx-group-panel` | — | — |
-| Collapsible section | Bricks `bx-disclosure` | — | — |
+| Tabs | Bricks `bx-tabs` | `tablistOnly` on a title line (the Workshop) | — |
+| Switch | Bricks `bx-toggle` | — | — |
+| Collapsible section | Bricks `bx-disclosure` | — | A changed file's row, the side column's rail button, the Summary's inline counts and Inspect, the Tree's rows: `bx-disclosure` cannot draw them yet (F-178-T24) |
 | Dialog or popup | Bricks `bx-dialog`, `bx-menu` | — | — |
 | Table | Bricks `bx-data-table` | — | — |
 | Code and diff | Bricks `bx-code-view` (Monaco, loaded on use) | side by side, inline, one text | — |

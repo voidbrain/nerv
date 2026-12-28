@@ -90,8 +90,8 @@ for (const [language, words] of /** @type {const} */ ([
         // Defaults: Now and Areas open, Done and Runway folded; each says what it lists.
         assert.deepEqual(await evaluate(opens), [true, false, true, false]);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').getAttribute('aria-expanded')`),
-          'false',
+          await evaluate(`document.querySelector('[data-testid="wg-arrange"] details').open`),
+          false,
           'Arrange starts folded',
         );
         assert.ok(
@@ -115,17 +115,17 @@ for (const [language, words] of /** @type {const} */ ([
         // Fold Areas, open Runway and Arrange; a reload keeps all three.
         await evaluate(`${sec('wg-sec-areas')}.querySelector('summary').click()`);
         await evaluate(`${sec('wg-sec-runway')}.querySelector('summary').click()`);
-        await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-arrange"] summary').click()`);
         await until(`JSON.stringify(${opens}) === '[true,false,false,true]'`, 5000);
         await page('Page.navigate', { url: origin + '/workshop#code=' + (await code()) });
         await until(
-          `!!${sec('wg-sec-areas')} && !!document.querySelector('[data-testid="wg-arrange"] .toggle')`,
+          `!!${sec('wg-sec-areas')} && !!document.querySelector('[data-testid="wg-arrange"] summary')`,
           30000,
         );
         await until(`JSON.stringify(${opens}) === '[true,false,false,true]'`, 5000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').getAttribute('aria-expanded')`),
-          'true',
+          await evaluate(`document.querySelector('[data-testid="wg-arrange"] details').open`),
+          true,
           'Arrange stays open',
         );
 

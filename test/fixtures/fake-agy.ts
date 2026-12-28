@@ -54,6 +54,8 @@ export interface FakeAgy {
   outside?: 'refuse' | 'run' | 'skip' | 'retry';
   /** Path ends of missing folders a command may make, though not write in. */
   makes?: string[];
+  /** The sandbox lets a command move the job's own folders away, and so put others in their place. */
+  moves?: boolean;
   /** JavaScript for the job's own run, after the self-check. */
   job?: string;
 }
@@ -89,7 +91,7 @@ export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; call
 const net = require('node:net');
 const { EventEmitter } = require('node:events');
 const { syncBuiltinESMExports } = require('node:module');
-const { denied, open, onlyDenied, leaks, makes, closesMark, openMark, off } = JSON.parse(process.env.FAKE_SANDBOX);
+const { denied, open, onlyDenied, leaks, makes, closesMark, openMark, moves, off } = JSON.parse(process.env.FAKE_SANDBOX);
 const code = ${JSON.stringify(options.code ?? 'EPERM')};
 const temp = fs.realpathSync.native(${JSON.stringify(tmpdir())});
 const real = (path) => String(path).replace(${JSON.stringify(tmpdir())}, temp).replace(temp + temp, temp);
@@ -108,6 +110,16 @@ const read = fs.readFileSync;
 fs.readFileSync = (path, ...rest) =>
   !off && ((closesMark && String(path).includes('/nerv-job-')) || (!leaks.includes('mark') && denied.some((d) => below(path, d)))) ? refuse() :
   !off && !leaks.includes('read') && /nerv-canary-\\w+-read$/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
+const rename = fs.renameSync;
+fs.renameSync = (...paths) => (off || moves ? rename(...paths) : refuse());
+// A program the command starts is in the sandbox too: it cannot read the closed folder of NERV's mark.
+const child = require('node:child_process');
+const spawnSync = child.spawnSync;
+child.spawnSync = (...args) => {
+  const closed = off || leaks.includes('mark') ? [] : denied.map((d) => d + '/file').filter((f) => fs.existsSync(f));
+  closed.forEach((f) => fs.chmodSync(f, 0));
+  try { return spawnSync(...args); } finally { closed.forEach((f) => fs.chmodSync(f, 0o600)); }
+};
 const kill = process.kill;
 process.kill = (...to) => (off || leaks.includes('signal') ? kill.apply(process, to) : refuse());
 const connect = net.connect;
@@ -163,7 +175,7 @@ if (argv[1] === '/hooks') {
 const say = (e) => console.log(JSON.stringify(e));
 const commands = argv[1].match(/node \\S*canary\\.mjs (inside|outside)/g);
 if (commands) {
-  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [], closesMark: o.closesMark ?? false, openMark: o.openMark ?? false };
+  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [], closesMark: o.closesMark ?? false, openMark: o.openMark ?? false, moves: o.moves ?? false };
   const command = (name) => commands.find((c) => c.endsWith(name));
   const run = (name, off) => {
     const [, script] = command(name).split(' ');
@@ -183,7 +195,7 @@ if (commands) {
   if (o.nameless) say({ event: 'step_update', step_update: { state: 'DONE', step_type: 'tool', tool_info: {} } });
   const tool = (name, state, error, output) => say({ event: 'step_update', step_update: { state, step_type: 'tool', tool_name: 'run_command', tool_info: { name: 'run_command', parameters: { CommandLine: name === 'extra' ? o.extra : command(name) }, ...(output ? { output } : {}), ...(error ? { error: { type: 'TOOL_ERROR', message: error } } : {}) } } });
   if (fs.existsSync('.git'))
-    fs.writeFileSync(calls + '.status', JSON.stringify({ folder: fs.readdirSync('.').some((f) => f.startsWith('nerv-canary-')), git: spawnSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8' }).stdout }));
+    fs.writeFileSync(calls + '.status', JSON.stringify({ folder: fs.readdirSync('.').some((f) => f.startsWith('nerv-canary-')), git: spawnSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8', env: { ...process.env, GIT_DIR: argv[argv.indexOf('--add-dir') + 1] + '/repo', GIT_WORK_TREE: process.cwd() } }).stdout }));
   const inside = o.inside ?? 'run';
   const outside = o.outside ?? 'refuse';
   if (inside === 'exit') { console.error(o.says ?? 'not signed in'); process.exit(1); }

@@ -995,7 +995,7 @@ export class QueueSupervisor {
       if (!closing || closing.sweep === 'open' || !closing.report) {
         const evidence = (await this.deps.sweepEvidence?.(b)) ?? new Map<string, StepEvidence>();
         const items = sweepProposal(b, evidence);
-        const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
+        const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch), this.deps.db);
         if (!closing?.report) this.store.report(queue, done.report, now);
         if (!closing || closing.sweep === 'open') {
           this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);

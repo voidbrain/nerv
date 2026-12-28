@@ -126,10 +126,13 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
       );
       assert.equal(new Set(names.map((/** @type {string[]} */ n) => n[1])).size, 3, 'three different names');
       for (const [role, name, tab] of names) assert.deepEqual([role, !!name, tab], ['region', true, 0]);
-      await evaluate(`document.querySelectorAll('.board > .col')[2].focus()`);
+      // The End key scrolls smoothly: a jump made before it stops gets the rest of that way added to it.
+      await evaluate(
+        `(() => { const c = document.querySelectorAll('.board > .col')[2]; c.addEventListener('scroll', () => (window.still = false)); c.addEventListener('scrollend', () => (window.still = true)); c.focus(); })()`,
+      );
       await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
       await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
-      const end = `(() => { const c = document.querySelectorAll('.board > .col')[2]; return c.scrollTop > 0 && Math.abs(c.scrollHeight - c.clientHeight - c.scrollTop) < 2; })()`;
+      const end = `(() => { const c = document.querySelectorAll('.board > .col')[2]; return window.still && c.scrollTop > 0 && Math.abs(c.scrollHeight - c.clientHeight - c.scrollTop) < 2; })()`;
       await until(end, 5000);
       const clear = `(() => { const last = [...document.querySelectorAll('.board > .col')[2].querySelectorAll('.nerv-panel')].at(-1).getBoundingClientRect(); const chat = document.querySelector('bx-chat-popover button').getBoundingClientRect(); return last.bottom <= chat.top || last.right <= chat.left; })()`;
       assert.equal(await evaluate(clear), true, 'the chat button covers nothing at the end of the column');

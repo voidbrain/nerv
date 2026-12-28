@@ -61,11 +61,11 @@ test('B-607: a held Enter and two quick clicks act once on the Dashboard', { tim
       assert.equal(await sent('device/codes'), 2, 'two quick clicks ask for one code more');
 
       // B-607-T02: a heading that folds opens once.
-      await evaluate(`{ const s = document.querySelector('nerv-settings-panel details.advanced summary');
+      await evaluate(`{ const s = document.querySelector('nerv-settings-panel .advanced summary');
         window.folds = 0; s.addEventListener('click', () => window.folds++); s.focus(); }`);
       await hold(page, 'Enter', 800);
       assert.deepEqual(
-        await evaluate(`[window.folds, document.querySelector('nerv-settings-panel details.advanced').open]`),
+        await evaluate(`[window.folds, document.querySelector('nerv-settings-panel .advanced details').open]`),
         [1, true],
       );
 

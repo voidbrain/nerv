@@ -87,7 +87,7 @@ for (const [language, name] of /** @type {const} */ ([
           `box and chips on one line: ${JSON.stringify([input, chips])}`,
         );
         assert.equal(
-          await evaluate(`!!document.querySelector('.bx-card-head .view-tabs')`),
+          await evaluate(`!!document.querySelector('.bx-card-head bx-tabs [role="tablist"]')`),
           true,
           'tabs on the title line',
         );
