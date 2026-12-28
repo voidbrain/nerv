@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-644-T01",
+  "parent": "B-644",
+  "title": "Failing test first: ask Tailscale from the service, announce only a served address, and say why a base has none",
+  "goal": "The Bases menu opens every base that has an https address, and says why another has none",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first: test/bases-https.test.ts, with a stand-in program that answers only as a command line.",
+    "Every call to Tailscale's own program sets TAILSCALE_BE_CLI=1.",
+    "A base announces its tailnet name only while tailscale serve answers for NERV's port; phone.url wins. Its heartbeat says why it announces none, and a base that hears that https is off drops the address it kept.",
+    "The menu says the reason in plain words, in English and Italian, never the address: test/bases-https.test.ts and test/base-switcher.browser.mjs.",
+    "2026-12-28, implemented. Left: CI, a review by someone who did not build it, and the owner's look at the menu once the bases run this version"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/pairing-qr.ts",
+    "src/base-own-dashboard.ts",
+    "src/base-health.ts",
+    "src/address-gap.ts",
+    "src/runtime-bases.ts",
+    "src/kaji-link.ts",
+    "src/cli.ts",
+    "src/runtime.ts",
+    "web/src/base-switch.ts",
+    "web/src/base-switcher.ts",
+    "web/src/base-words.ts",
+    "web/src/i18n.ts",
+    "test/bases-https.test.ts",
+    "test/base-switcher.browser.mjs",
+    "docs/style-guide/entries/base-switcher.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens, tailnet names or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": []
+}
