@@ -67,3 +67,11 @@ for (const answer of ['paraurti posteriore', 'quello posteriore', 'il posteriore
     assert.equal(request.prints, 1);
   });
 }
+
+// The owner's own answer of the record: "X per Y" names Y's piece of the request, and "sì" names nothing.
+test('B-497-T02: "sì il X per la pinna e il Y per il retro" puts each part in its place: one plate', async () => {
+  const answer = 'sì il GPS buzzer fin per la pinna e il back bumper per il retro';
+  const out = await prepareBlueprintPrint('stampa la pinna e il retro di Smoke', smoke, answer);
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.equal(out.prepared.label?.parts, 'GPS buzzer fin x1 and O4 antennas, back bumper x1');
+});
