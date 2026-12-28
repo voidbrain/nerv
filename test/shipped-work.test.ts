@@ -122,6 +122,22 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     });
   });
 
+  it('B-467-T08: a merged PR names a step only by work outside docs/work, not by a records line or "name PR"', async () => {
+    const body = [
+      'feat(B-001-T01): the built step',
+      'docs(B-001-T02): records for the step',
+      'records: B-001-T03 done',
+      'B-001-T04: name PR #176',
+      'docs: the finished steps name PR #235 (B-001-T05)',
+    ].join('\n');
+    const gh = async () =>
+      JSON.stringify([{ number: 235, title: 'Group', body, headRefName: 'x', files: [{ path: 'src/pkg.ts' }] }]);
+    const { sources } = await new ShippedReader(gh).read(['alpha']);
+    assert.equal(sources.length, 1);
+    assert.match(sources[0]!.text, /B-001-T01/);
+    for (const id of ['T02', 'T03', 'T04', 'T05']) assert.doesNotMatch(sources[0]!.text, new RegExp(`B-001-${id}`));
+  });
+
   it('keeps a failed read for a while, then reads again', async () => {
     let calls = 0;
     let now = 1_000_000;
