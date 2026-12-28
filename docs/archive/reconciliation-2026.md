@@ -1554,6 +1554,6 @@ PRs #2561 to #2871 merged on green CI, 99 of them since the last entry; each is 
 
 ## 2026-12-28 — main `252ec64`
 
-#2966, records only. Open again, because a step is not closed: B-483 (B-483-T03 planned) and B-439 (B-439-T10, its look on the live service left). Archived: B-343, B-588 and B-629.
+#2966, landed in #2970, records only. Open again, because a step is not closed: B-483 (B-483-T03 planned) and B-439 (B-439-T10, its look on the live service left). Archived: B-343, B-588 and B-629.
 
 No other archived record has an open step. The three archived ones had every step closed, and their check was read again on main. Kept open with every step closed: B-108 (a live Update now, B-122-T02) and B-604 (the owner reads the Save line).

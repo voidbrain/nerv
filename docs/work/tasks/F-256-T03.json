@@ -26,6 +26,10 @@
     {
       "pr": 2955,
       "note": "opened by NERV from coding/f-256-t03-749d9c56"
+    },
+    {
+      "pr": 2970,
+      "note": "reviewed and landed together"
     }
   ],
   "id": "F-256-T03",
