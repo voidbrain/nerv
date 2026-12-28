@@ -223,7 +223,7 @@ const plainMaterial = (value: unknown): string | undefined =>
 function partsMaterial(config: string | undefined, project: Record<string, unknown>): string | undefined {
   const types = [project.filament_type].flat().map(plainMaterial);
   // An object that does not say may be in any of the project's.
-  const any = [...new Set(types)].slice(0, 2);
+  const listed = [...new Set(types)].slice(0, 2);
   const used = new Set<string | undefined>();
   const objects = (config ?? '').split(/<object(?=[\s>])/).slice(1);
   for (const object of objects.length ? objects : ['']) {
@@ -232,7 +232,7 @@ function partsMaterial(config: string | undefined, project: Record<string, unkno
       .map(([, tag]) => Number(attribute(tag!, 'value')))
       // 0: as the object it is in.
       .filter((n) => n !== 0);
-    for (const type of set.length ? set.map((n) => types[n - 1]) : any) used.add(type);
+    for (const type of set.length ? set.map((n) => types[n - 1]) : listed) used.add(type);
     if (used.size > 1) return undefined;
   }
   return [...used][0];
