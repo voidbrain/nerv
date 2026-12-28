@@ -536,7 +536,6 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
     }
     .tl-sec {
       margin: 16px 0 8px;
-      --bx-disclosure-fg: var(--text);
       --bx-disclosure-indent: 0;
     }
     bx-gantt {
