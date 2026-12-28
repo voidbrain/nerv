@@ -156,7 +156,9 @@ export function suggestRunnersFromEvidence(
 ): ReturnType<typeof suggestRunners> {
   const { refs } = parseRunnerSuggestRequest(input);
   try {
-    const { candidates, entries, packCases } = pilotChoiceEvidence(home ? { pricesPath: join(home, 'model-prices.json') } : {});
+    const { candidates, entries, packCases } = pilotChoiceEvidence(
+      home ? { pricesPath: join(home, 'model-prices.json') } : {},
+    );
     return suggestRunners(refs, {
       candidates: [...candidates.values()],
       entries,
