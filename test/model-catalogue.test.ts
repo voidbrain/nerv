@@ -414,3 +414,40 @@ test('F-155-T02: readLedgerRows attributes ledger entries to profile model names
   ]);
   rmSync(home, { recursive: true, force: true });
 });
+
+test('F-155-T13: a case two models ran is a row for each: a later run of one model hides nothing of the other', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-rows-two-'));
+  try {
+    const profilesDir = join(home, 'profiles');
+    mkdirSync(profilesDir, { recursive: true });
+    const first = { schemaVersion: 1, id: 'a', model: 'first:26b' };
+    const second = { schemaVersion: 1, id: 'b', model: 'second:27b' };
+    writeFileSync(join(profilesDir, 'a.json'), JSON.stringify(first));
+    writeFileSync(join(profilesDir, 'b.json'), JSON.stringify(second));
+    const entry = (profile: object, status: string, finished: string) => ({
+      pack: 'printer',
+      case: 'c1',
+      profileHash: sha(profile),
+      status,
+      finished,
+    });
+    const ledgerPath = join(home, 'ledger.json');
+    writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        schemaVersion: 2,
+        entries: [
+          entry(first, 'failed', '2026-11-28T00:00:00.000Z'),
+          entry(first, 'passed', '2026-11-29T00:00:00.000Z'),
+          entry(second, 'failed', '2026-11-30T00:00:00.000Z'),
+        ],
+      }),
+    );
+    assert.deepEqual(readLedgerRows(ledgerPath, profilesDir), [
+      { pack: 'printer', status: 'passed', finished: '2026-11-29T00:00:00.000Z', model: 'first:26b' },
+      { pack: 'printer', status: 'failed', finished: '2026-11-30T00:00:00.000Z', model: 'second:27b' },
+    ]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { parseRunnerSuggestRequest, suggestRunners } from '../src/step-runner.ts';
+import { parseRunnerSuggestRequest, suggestRunners, suggestRunnersFromEvidence } from '../src/step-runner.ts';
 import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
@@ -213,4 +213,31 @@ describe('F-185-T27 the planner reads the runner suggestion', () => {
     ).cases.filter((c) => c.expected.tool === 'solution.runner_suggest');
     assert.deepEqual(cases.map((c) => c.language).sort(), ['en', 'it']);
   });
+});
+
+it('F-155-T13: a model whose coding run stopped partway is not suggested as a runner', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-suggest-partial-'));
+  const saved = process.env.NERV_GAUNTLET_LEDGER;
+  try {
+    mkdirSync(join(home, 'profiles'));
+    const profile = { schemaVersion: 1, id: 'c', model: 'coder:30b' };
+    writeFileSync(join(home, 'profiles', 'c.json'), JSON.stringify(profile));
+    const profileHash = createHash('sha256').update(JSON.stringify(profile)).digest('hex');
+    const entries = ['passed', 'timeout', 'timeout'].map((status, i) => ({
+      pack: 'coding',
+      case: `c${i}`,
+      profileHash,
+      status,
+      finished: '2026-12-10T08:00:00.000Z',
+    }));
+    process.env.NERV_GAUNTLET_LEDGER = join(home, 'ledger.json');
+    writeFileSync(process.env.NERV_GAUNTLET_LEDGER, JSON.stringify({ schemaVersion: 2, entries }));
+    const out = suggestRunnersFromEvidence({ refs: refs.slice(0, 1) }, undefined, new Date(NOW));
+    assert.equal(out.ok, false);
+    assert.match(out.ok ? '' : out.message, /coder:30b: incomplete run, 1 of 3 cases/);
+  } finally {
+    if (saved === undefined) delete process.env.NERV_GAUNTLET_LEDGER;
+    else process.env.NERV_GAUNTLET_LEDGER = saved;
+    rmSync(home, { recursive: true, force: true });
+  }
 });
