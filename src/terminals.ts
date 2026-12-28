@@ -745,6 +745,7 @@ export class Terminals {
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
     // It may have answered after the page read the list.
     if (entry.host && !entry.ssh) client.send(CONNECTED);
+    if (entry.gone) client.send(JSON.stringify({ gone: true }));
     entry.joined = true;
     entry.viewers.add(client);
   }
