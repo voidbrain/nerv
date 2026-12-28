@@ -92,6 +92,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     };
     try {
       await browser(async ({ page, evaluate, until, errors, call }) => {
+        // Chrome hides a tab when another opens, and a hidden page gives its streams back; as in two windows, none is.
+        await page('Emulation.setFocusEmulationEnabled', { enabled: true });
         await page('Page.navigate', { url: await address() });
         await until(`!!document.querySelector('[data-testid="tm-open"]')`, 30000);
         const closes = `document.querySelectorAll('[data-testid="tm-close"] button')`;
@@ -102,9 +104,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Two more pages: with the first they would hold twelve streams, and the browser gives six.
         const targets = [];
         for (const _ of [1, 2]) {
-          const { targetId } = await call('Target.createTarget', { url: await address() });
+          const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
           targets.push(targetId);
           const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+          await call('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+          await call('Page.navigate', { url: await address() }, sessionId);
           const says = async () =>
             (
               await call(
