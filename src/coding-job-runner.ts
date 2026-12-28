@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
@@ -47,11 +48,12 @@ import {
   type PackageRequest,
 } from './package-request.ts';
 import { packageMissing } from './ended-job.ts';
+import { requestedUpgrade, type Upgrade } from './package-upgrade.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
-import { proposeJobPr } from './job-pr.ts';
+import { proposeJobPr, type CodingPrProposal } from './job-pr.ts';
 import { JobsOnPrs, onPrOnly } from './job-on-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
@@ -102,6 +104,7 @@ type JobLaunch = CodingJobStart & {
 };
 
 export { NotResumedError };
+export type { CodingPrProposal };
 
 /** B-614: a job with less than this left of its spending limit does not go on. */
 export const MIN_LEFT_USD = 0.01;
@@ -118,28 +121,6 @@ export interface CodingJobEnd {
   startRef?: string;
   result?: CodingJobResult;
   error?: string;
-}
-
-/** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
-export interface CodingPrProposal {
-  jobId: string;
-  args: {
-    worktreePath: string;
-    branch: string;
-    baseBranch: string;
-    title: string;
-    body: string;
-    draft?: true;
-    diffSummary: string;
-    head: string;
-    existingPrUrl?: string;
-    prBranch?: string;
-  };
-  /**
-   * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
-   * or the branch already had one.
-   */
-  line?: CodingJobLine;
 }
 
 type Hider = <T>(value: T) => T;
@@ -264,6 +245,7 @@ export class CodingJobs {
       sortieId: string;
       /** The job's own line (B-450 notice), so a refusal tells the job, not only the inbox. */
       tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
+      replaces: string | undefined;
     }
   >();
   /** F-239-T02: whether a job may start beside the ones that run in its repository. */
@@ -926,7 +908,11 @@ export class CodingJobs {
           }
           if (pkg && installed) {
             const id = `${pkg.name}@${pkg.version}`;
-            if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId, notice)) {
+            if (
+              !installed.ok &&
+              installed.owner &&
+              this.askOwner(input, res, pkg, sortieId, notice, installed.upgrade)
+            ) {
               // F-228-T05: the owner's card decides; nothing installs and nothing restarts until the tap.
               const line = `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): ${installed.why}. Your approval card is waiting; nothing is installed until you approve it.`;
               this.deps.notify(line, undefined, notice('waiting', line), 'debug');
@@ -1031,7 +1017,8 @@ export class CodingJobs {
     res: CodingJobResult,
     pkg: PackageRequest,
     signal: AbortSignal,
-    ownerApproved = false,
+    /** The owner's yes, with the version it said this one replaces (B-640-T02). */
+    approved?: { replaces?: string },
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     const no = this.noRestart(input, res);
@@ -1044,17 +1031,22 @@ export class CodingJobs {
     try {
       const repos = this.deps.allowlist();
       const repo = repos.find((r) => r.id === input.repoId)!;
+      // B-640-T02: a change of a package in use is always the owner's to decide, whoever else uses the new version.
+      const upgrade = await requestedUpgrade(repo, res.branch, pkg, signal);
+      if (upgrade && 'why' in upgrade) return { ok: false, why: upgrade.why };
       const known = await readKnownPackages(repos, repo.id, undefined, signal);
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       const allow = this.deps.packageAllowlist?.() ?? [];
       // F-228-T05: the owner's tap covers this package at this version only; the gate's refusal stands, others ask too.
       const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
         const verdict = gatePackage(p, known, allow);
-        return ownerApproved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
+        return approved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
           ? { decision: 'pre-approved', why: `${id} was approved by the owner` }
           : verdict;
       };
       const first = gate(pkg);
+      if (upgrade && !approved && first.decision !== 'refused')
+        return { ok: false, why: `${id} would replace ${upgrade.replaces}, which is in use`, owner: [id], upgrade };
       if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
       const restarts = this.packageRestarts.get(input.jobId) ?? 0;
       if (restarts >= MAX_PACKAGE_RESTARTS)
@@ -1065,6 +1057,7 @@ export class CodingJobs {
         branch: res.branch,
         baseBranch: repo.defaultBranch,
         request: pkg,
+        ...(approved?.replaces === undefined ? {} : { replaces: approved.replaces }),
         gate,
         signal,
       });
@@ -1130,6 +1123,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     sortieId: string,
     tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice,
+    upgrade?: Upgrade,
   ): boolean {
     if (!this.deps.requestPackageApproval) return false;
     try {
@@ -1140,29 +1134,31 @@ export class CodingJobs {
         branch: res.branch,
         name: pkg.name,
         version: pkg.version,
-        dev: pkg.dev,
+        dev: upgrade?.dev ?? pkg.dev,
         why: pkg.why,
+        ...(upgrade ? { replaces: upgrade.replaces } : {}),
       });
     } catch (e) {
       console.error(`Coding job ${input.runId}: the package card was not made: ${e instanceof Error ? e.message : e}`);
       return false;
     }
-    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell });
+    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell, replaces: upgrade?.replaces });
     return true;
   }
 
   /** F-228-T05: the owner approved the card: the install and the restart run now, for exactly that package. */
   async approvePackage(
-    card: { runId: string; name: string; version: string },
+    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces'>,
     sortieId: string,
   ): Promise<{ jobId: string; package: string; restartId: string }> {
     const waiting = this.waitingPackages.get(card.runId);
-    if (!waiting || waiting.pkg.name !== card.name || waiting.pkg.version !== card.version)
+    const kept = waiting && [waiting.pkg.name, waiting.pkg.version, waiting.replaces];
+    if (!waiting || !isDeepStrictEqual(kept, [card.name, card.version, card.replaces]))
       throw new Error(`Nothing is waiting for ${card.name}@${card.version} from job ${card.runId}: ask the job again.`);
     this.waitingPackages.delete(card.runId);
     const { input, res, pkg } = waiting;
     const id = `${pkg.name}@${pkg.version}`;
-    const installed = await this.packageFor(input, res, pkg, new AbortController().signal, true);
+    const installed = await this.packageFor(input, res, pkg, new AbortController().signal, card);
     if (!installed.ok) {
       const line = `Coding job ${input.runId} (${input.repoId}): you approved ${id}, but the install stopped: ${installed.why}.`;
       this.deps.notify(line, undefined, waiting.tell('failed', line));
