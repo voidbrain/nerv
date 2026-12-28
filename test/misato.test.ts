@@ -1151,7 +1151,13 @@ test('F-098-T06: add-drone, replace-part and stock phrases unlock the fleet doma
   }
 });
 test('F-121-T02: print phrases unlock the fleet domain (fleet.print)', () => {
-  for (const request of ['stampa i piedini di Smoke', 'print the AOS feet', "print Smoke's feet"]) {
+  for (const request of [
+    'stampa i piedini di Smoke',
+    'print the AOS feet',
+    "print Smoke's feet",
+    'stampa pick storage da misc',
+    'print pick storage from misc',
+  ]) {
     assert.equal(detectToolDomains({ request }).has('fleet'), true, request);
   }
   const ask = misatoAsk(
@@ -1274,6 +1280,79 @@ test(
         // Owner decision 2026-11-24: opening Bambu Connect always waits for the owner, even when Casper approves.
         undefined,
         setup,
+      );
+    } finally {
+      process.env.PATH = path;
+      rmSync(bin, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'F-121-T10: "stampa cable clip da misc" through chat: the planner is told of misc, NERV asks the material, and the answer slices it',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false },
+  async () => {
+    const phrase = 'stampa cable clip da misc';
+    const script: Scripted[] = [
+      '{"action":{"tool":"tools.read","args":{"subject":"fleet"}}}',
+      JSON.stringify({ action: { tool: 'fleet.print', args: { phrase } } }),
+      '{"reply":"Quale materiale?"}',
+      JSON.stringify({ action: { tool: 'fleet.print', args: { phrase, answer: 'PLA' } } }),
+      (prompt) => JSON.stringify({ action: { tool: 'bambu.handoff', args: handoffIn(prompt) } }),
+    ];
+    const bin = mkdtempSync(join(tmpdir(), 'nerv-fake-slicer-'));
+    writeFileSync(
+      join(bin, 'bambu-studio'),
+      `#!${process.execPath}\nconst args = process.argv.slice(2);\nrequire('node:fs').writeFileSync(args[args.indexOf('--export-3mf') + 1], 'PK-sliced');\nconsole.log('estimated printing time: 42m\\ntotal filament used [g] = 7.5');\n`,
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+    try {
+      await agent(
+        script,
+        async (runtime, m) => {
+          const asked = await runtime.chat(phrase);
+          const question = asked.steps[1]!.result as { needsAnswer?: boolean; reply: string };
+          assert.equal(question.needsAnswer, true);
+          assert.match(question.reply, /^misc\/cable-clip\.stl: Quale materiale\?/);
+          const [first, second] = m.asked.filter((a) => a.who === 'misato');
+          assert.match(
+            first!.system.split('\n').find((line) => line.startsWith('- fleet:'))!,
+            /misc folder/,
+          );
+          const read = JSON.parse(second!.prompt) as {
+            steps: { result: { tools: { name: string; about: string }[] } }[];
+          };
+          assert.match(read.steps[0]!.result.tools.find((tool) => tool.name === 'fleet.print')!.about, /misc folder/);
+          const chat = await runtime.chat('PLA');
+          assert.deepEqual(
+            chat.steps.map((step) => [step.tool, step.outcome]),
+            [
+              ['fleet.print', 'grant'],
+              ['bambu.handoff', 'approval'],
+            ],
+          );
+          assert.match((chat.steps[0]!.result as { reply: string }).reply, /^Affettato misc\/cable-clip\.stl/);
+        },
+        undefined,
+        undefined,
+        (home) => {
+          writeFileSync(
+            join(home, 'slicer-profiles.json'),
+            JSON.stringify(
+              ['PLA', 'TPU'].map((material) => ({
+                name: `Test ${material} 0.4`,
+                machineProfile: 'test-machine.json',
+                materialProfile: `test-${material}.json`,
+                processProfile: 'test-process.json',
+                plateType: 'Textured PEI Plate',
+              })),
+            ),
+          );
+          mkdirSync(join(home, 'prints', 'misc'), { recursive: true });
+          writeFileSync(join(home, 'prints', 'misc', 'cable-clip.stl'), cubeStl('clip'));
+        },
       );
     } finally {
       process.env.PATH = path;
