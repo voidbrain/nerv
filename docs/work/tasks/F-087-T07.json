@@ -52,6 +52,10 @@
     {
       "pr": 2220,
       "note": "2026-12-20 owner request added"
+    },
+    {
+      "pr": 2944,
+      "note": "opened by NERV from coding/f-087-t07-8ca06fc1"
     }
   ],
   "areas": [
