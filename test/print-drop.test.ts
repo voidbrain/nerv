@@ -117,6 +117,34 @@ describe('F-121-T12: "print this"', () => {
     assert.doesNotMatch(readFileSync(args.at(-1)!, 'latin1'), /M999/);
   });
 
+  it("a speed is kept only when it is slower than the profile's own, and the reply says what was used", (t) => {
+    const { home, drop, print, sliced } = homeWith(t);
+    const own = { outer_wall_speed: ['200', '100'], initial_layer_speed: '50', sparse_infill_pattern: 'grid' };
+    writeFileSync(join(home, 'process.json'), JSON.stringify({ name: 'p', ...own }));
+    drop('fast.3mf', mini({ outer_wall_speed: ['400'], initial_layer_speed: ['50'], sparse_infill_pattern: 'gyroid' }));
+    const fast = print('print this in PLA');
+    assert.doesNotMatch(fast.reply, /mm\/s|slower/);
+    drop(
+      'slow.3mf',
+      mini({ outer_wall_speed: ['150'], initial_layer_speed: ['20'], initial_layer_infill_speed: ['20'] }),
+    );
+    const slow = print('print this in PLA');
+    assert.match(slow.reply, /outer wall 150 mm\/s, first layer 20 mm\/s/);
+    assert.deepEqual(
+      sliced.map(({ process: p }) => [
+        p.outer_wall_speed,
+        p.initial_layer_speed,
+        p.initial_layer_infill_speed,
+        p.sparse_infill_pattern,
+      ]),
+      [
+        [['200', '100'], '50', undefined, 'gyroid'],
+        // The profile says nothing of the first layer's infill: slower cannot be shown, so it is left alone.
+        [['150', '100'], '20', undefined, 'grid'],
+      ],
+    );
+  });
+
   it('manual supports with nothing painted are sliced as none; automatic ones in their own kind', (t) => {
     const { drop, print, sliced } = homeWith(t);
     drop('pick.3mf', mini({ support_type: 'normal(manual)' }));

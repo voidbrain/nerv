@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { keepModel, readModel, ModelRefused, droppedFor, lastDropped } from '../src/model-file.ts';
 import { aboutModel } from '../src/model-view.ts';
 import { parseMesh } from '../src/printability.ts';
-import { processKeys } from '../src/slice-settings.ts';
+import { checkedSettings, processKeys } from '../src/slice-settings.ts';
 import { boxTriangles, cubeStl, storedZip, threeMf } from './fixtures/print-meshes.ts';
 
 type V = [number, number, number];
@@ -62,6 +62,95 @@ describe('F-121-T12: what is read from a dropped file', () => {
     assert.deepEqual(about.settings, { asLaid: true, walls: 3, infill: 25, supports: true });
     assert.doesNotMatch(stl.toString('latin1'), /M999|invented|mini/);
     assert.doesNotMatch(JSON.stringify(about), /M999|invented|0\.12/);
+  });
+
+  it('more of its designer: only from a fixed list, each value a known word or in range', () => {
+    const read = (settings: unknown) => readModel('x.3mf', one(project(settings))).about.settings;
+    const all = {
+      sparse_infill_pattern: 'gyroid',
+      brim_type: 'outer_only',
+      brim_width: '7.5',
+      wall_generator: 'arachne',
+      initial_layer_print_height: '0.25',
+      outer_wall_speed: ['60', '60'],
+      initial_layer_speed: ['30'],
+      initial_layer_infill_speed: ['40'],
+      elefant_foot_compensation: '0',
+    };
+    const kept = {
+      asLaid: true,
+      pattern: 'gyroid',
+      brim: 'outer_only',
+      brimWidth: 7.5,
+      wallGenerator: 'arachne',
+      firstLayer: 0.25,
+      outerWallSpeed: 60,
+      firstLayerSpeed: 30,
+      firstLayerInfillSpeed: 40,
+      elephantFoot: 0,
+    };
+    assert.deepEqual(read(all), kept);
+    assert.deepEqual(checkedSettings({ ...kept, post_process: 'x', nozzle_temperature: 300 }), kept);
+    for (const hostile of [
+      'gyroid\nM999',
+      '../../x',
+      '',
+      '999',
+      '-1',
+      '1e9',
+      'NaN',
+      '0x10',
+      '60;M104 S300',
+      {},
+      null,
+      true,
+    ])
+      assert.deepEqual(
+        read(Object.fromEntries(Object.keys(all).map((key) => [key, hostile]))),
+        { asLaid: true },
+        String(hostile),
+      );
+    // Never from the file, whatever its value.
+    assert.deepEqual(
+      read({
+        nozzle_temperature: ['300'],
+        curr_bed_type: 'Cool Plate',
+        fan_max_speed: ['0'],
+        default_acceleration: ['20000'],
+        filament_type: ['ABS'],
+        machine_start_gcode: 'M999',
+        layer_change_gcode: 'M999',
+        post_process: ['/bin/invented'],
+        sparse_infill_speed: ['900'],
+      }),
+      { asLaid: true },
+    );
+  });
+
+  it("names what is kept in a few words, and says that the rest is the profile's", () => {
+    const { about } = readModel(
+      'x.3mf',
+      one(
+        project({
+          wall_loops: '4',
+          sparse_infill_density: '10%',
+          sparse_infill_pattern: 'gyroid',
+          wall_generator: 'arachne',
+          brim_type: 'no_brim',
+          initial_layer_print_height: '0.2',
+          elefant_foot_compensation: '0',
+          outer_wall_speed: ['60'],
+        }),
+      ),
+    );
+    assert.match(
+      aboutModel(about, 'en'),
+      /Kept from its designer: 4 walls, 10% gyroid infill, the way it lies, arachne walls, no brim, first layer 0\.2 mm, elephant foot 0 mm, slower speeds where the profile is faster\. The rest comes from the profile/,
+    );
+    assert.match(aboutModel(about, 'it'), /riempimento 10% gyroid.*senza brim.*Il resto viene dal profilo/);
+    // After the slice: only what was really slower.
+    assert.match(aboutModel(about, 'en', { outerWallSpeed: 60 }), /Kept from its designer: outer wall 60 mm\/s\./);
+    assert.doesNotMatch(aboutModel(about, 'en', { walls: 4 }), /mm\/s|slower/);
   });
 
   // Seen on a real MakerWorld file, 2026-12-28: supports on, but "normal(manual)" with nothing painted: none are made.
