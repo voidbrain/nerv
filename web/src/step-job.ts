@@ -61,7 +61,7 @@ export class StepJob {
         this.actions.set([]);
         void followJob(this.session, jobId, controller.signal, {
           offset: () => 0,
-          refused: () => {},
+          missing: () => {},
           event: (e) => {
             if (e.event === 'actions') this.actions.update((kept) => mergeActions(kept, e.data as JobActionsRead));
           },

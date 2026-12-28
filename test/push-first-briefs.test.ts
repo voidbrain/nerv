@@ -78,7 +78,7 @@ async function setup(opts: { device?: boolean; fallbackMs: number; botReplyMs?: 
 }
 
 test('F-133 join: a brief and an update notice go to the phone first; a tap or a read in the app stops Telegram, an untapped one reaches it once', async () => {
-  const t = await setup({ fallbackMs: 1500 });
+  const t = await setup({ fallbackMs: 1500, botReplyMs: 700 });
   try {
     const morning = t.store.addBrief(
       'Buongiorno.\nOggi: due promemoria e nessuna carta da decidere.',
@@ -107,6 +107,8 @@ test('F-133 join: a brief and an update notice go to the phone first; a tap or a
     assert.equal(read.status, 200);
 
     await until(() => t.telegrams('Update 1a2b3c4 applied.') === 1);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(update.id).telegram?.state === 'sent');
     await wait(500);
     assert.equal(t.telegrams('Update 1a2b3c4 applied.'), 1, 'once');
     assert.equal(t.telegrams('⏰ Update'), 0, 'a brief keeps its own text on Telegram, no reminder clock');
@@ -148,12 +150,14 @@ test('F-133-T02: a long brief is cut for the push (short title, short body); the
 });
 
 test('F-133 review: a notice written just before NERV stops goes to Telegram at once, never push first', async () => {
-  const t = await setup({ fallbackMs: 60_000 });
+  const t = await setup({ fallbackMs: 60_000, botReplyMs: 700 });
   try {
     const notice = t.store.addBrief('🔄 Update 9a8b7c6 started: NERV stops.', new Date(), undefined, {
       beforeStop: true,
     });
     await until(() => t.telegrams('Update 9a8b7c6 started') === 1);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(notice.id).telegram?.state === 'sent');
     await wait(200);
     assert.equal(t.push.received.length, 0, 'not pushed: the service may be gone before the push leaves');
     assert.deepEqual(Object.keys(t.store.deliveryState(notice.id)), ['telegram']);

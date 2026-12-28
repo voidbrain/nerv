@@ -598,6 +598,7 @@
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
         "test/terminal-drop.browser.mjs",
+        "test/terminal-close.browser.mjs",
         "test/workshop-list-controls.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/open-database.browser.mjs",

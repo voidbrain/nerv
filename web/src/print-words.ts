@@ -18,6 +18,9 @@ interface PrintWords {
   saved: string;
   bed: string;
   material: string;
+  /** The file's filament is not offered: `{material}`. */
+  other: string;
+  pick: string;
   listed: string;
   looking: string;
   unread: string;
@@ -57,6 +60,8 @@ export const PRINT_WORDS: Record<'it' | 'en', PrintWords> = {
     saved: 'Salvato come {name}.',
     bed: 'Sta sul piatto della A1 (256 x 256 mm).',
     material: 'Filamento',
+    other: '{material}, il filamento del file, non è tra quelli che NERV può usare ora: scegline uno tu.',
+    pick: 'Scegli il filamento.',
     listed: 'Come lo segna la stampante: il colore è quello che le è stato detto.',
     looking: 'Chiedo alla stampante che bobine ha…',
     unread: 'Non riesco a leggere le bobine: la stampante è spenta o non risponde. Scegli il materiale.',
@@ -93,6 +98,8 @@ export const PRINT_WORDS: Record<'it' | 'en', PrintWords> = {
     saved: 'Saved as {name}.',
     bed: 'It fits the plate of the A1 (256 x 256 mm).',
     material: 'Filament',
+    other: "{material}, the file's filament, is not among those NERV can use now: choose one yourself.",
+    pick: 'Choose the filament.',
     listed: 'As the printer lists it: the colour is what it was told.',
     looking: 'Asking the printer which spools it has…',
     unread: 'I cannot read the spools: the printer is off or does not answer. Choose the material.',

@@ -3,6 +3,7 @@
  * coding-jobs.md): the Git folders named outright, the good copy of the shared config while jobs run or after a stop
  * interrupted one (src/shared-git-config.ts), and nothing that a job could have written followed. Plain TypeScript.
  */
+import { createHash } from 'node:crypto';
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -203,6 +204,9 @@ export function mayWriteRefs(repoPath: string): void {
     );
   mustBeDecided(gitDir);
 }
+
+/** The tree with no file in it: git knows it in every repository. */
+export const emptyTree = (algorithm: string) => createHash(algorithm).update('tree 0\0').digest('hex');
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
 export function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {

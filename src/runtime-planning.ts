@@ -67,7 +67,7 @@ import {
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
 import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretParts } from './chat-secrets.ts';
 import { withContext } from './comms-view.ts';
-import { blueprintPrintReady, printRequestRoute } from './print-route.ts';
+import { blueprintPrintReady, printRequestRoute, withNotes } from './print-route.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
@@ -268,7 +268,7 @@ export class RuntimePlanning {
           const line = unknownReply(lang(), s.tool!, s.args ?? {});
           if (!reply.includes(line)) reply = cutText(`${line}\n\n${reply}`, MAX_REPLY_CHARS);
         }
-      if (alone && reply) reply = cutText(`${aloneLine(lang(), alone)}\n\n${reply}`, MAX_REPLY_CHARS);
+      if (reply) reply = cutText(withNotes(message, reply, steps, alone && aloneLine(lang(), alone)), MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });

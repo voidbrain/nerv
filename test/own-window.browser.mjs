@@ -21,7 +21,8 @@ import { browser } from './fixtures/browser.mjs';
 const WORDS = {
   en: {
     ownWindow: 'Own window',
-    here: 'This window is open in its own browser window.',
+    here: 'Terminal is in its own window',
+    goesOn: 'It goes on there.',
     show: 'Show it',
     back: 'Bring back',
     blocked: 'The browser blocked the new window. Allow popups for this site in the address bar, then try again.',
@@ -29,7 +30,8 @@ const WORDS = {
   },
   it: {
     ownWindow: 'Finestra a parte',
-    here: 'Questa finestra è aperta in una finestra del browser a parte.',
+    here: 'Terminale è in una finestra a parte',
+    goesOn: 'Continua lì.',
     show: 'Mostrala',
     back: 'Riportala qui',
     blocked:
@@ -200,18 +202,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const target = await waitForOwn(termId);
           const own = await attach(target.targetId);
           await until(`!!document.querySelector('${winSel} [data-testid="ow-away"]')`, 10000);
-          assert.equal(
-            await evaluate(`document.querySelector('${winSel} [data-testid="ow-away"] p').textContent.trim()`),
-            words.here,
-          );
-          assert.equal(
-            await evaluate(`document.querySelector('${winSel} [data-testid="ow-show"] button').textContent.trim()`),
-            words.show,
-          );
-          assert.equal(
-            await evaluate(`document.querySelector('${winSel} [data-testid="ow-back"] button').textContent.trim()`),
-            words.back,
-          );
+          // As in the approved picture: which window it is, that it goes on, and Bring back first, as the main button.
+          const place = await evaluate(`(() => {
+            const box = document.querySelector('${winSel} [data-testid="ow-away"]');
+            const buttons = [...box.querySelectorAll('button')];
+            return {
+              says: [...box.querySelectorAll('p')].map((p) => p.textContent.trim()),
+              buttons: buttons.map((b) => b.textContent.trim()),
+              main: buttons.map((b) => getComputedStyle(b).backgroundColor === getComputedStyle(b).borderTopColor),
+              frame: getComputedStyle(box).borderTopStyle,
+            };
+          })()`);
+          assert.deepEqual(place.says, [words.here, words.goesOn]);
+          assert.deepEqual(place.buttons, [words.back, words.show]);
+          assert.deepEqual(place.main, [true, false], 'Bring back is the main button');
+          assert.equal(place.frame, 'dashed');
+          if (process.env.NERV_PICTURES) {
+            const { data: png } = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(join(process.env.NERV_PICTURES, `own-window-${language}.png`), Buffer.from(png, 'base64'));
+          }
           await own.until(`${screen}.includes('ready>')`, 30000);
           assert.equal(await own.evaluate('location.search'), `?window=${termId}`);
           assert.equal(await own.evaluate('location.hash'), '');

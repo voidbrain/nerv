@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-644",
+  "kind": "bug",
+  "title": "The Bases menu says \"no https address\" for bases that have one",
+  "priority": "P2",
+  "opened": "2026-12-28",
+  "reviewed": "2026-12-28"
+}
