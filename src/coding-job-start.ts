@@ -101,6 +101,8 @@ const SERVICE_RUN = new Set([
   'coding.stop_job',
   'coding.followup_job',
   'coding.install_package',
+  // B-585-T08: the service reads the part, slices it and lets the request go on.
+  'fleet.print',
   // B-436-T12: one process only sends them, one at a time for each PR.
   'coding.approve_pr',
   'github.update_branch',

@@ -5,7 +5,7 @@
  * here decides on its own. Plain TypeScript, no framework; Italian and English.
  */
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
-import { startPrintText, startsPrint } from './print-plate.ts';
+import { printCardText, startsPrint } from './print-plate.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import { queueChangeText } from './queue-save-line.ts';
 
@@ -180,7 +180,7 @@ export function needCards(
           (startsPrint(a.tool, a.args)
             ? JSON.stringify(a.args, null, 1).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
             : JSON.stringify(a.args, null, 1)),
-        startPrintText(a.tool, a.args, language),
+        printCardText(a.tool, a.args, language),
       ]
         .filter((line) => line !== null)
         .join('\n'),

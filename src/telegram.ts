@@ -13,7 +13,7 @@ import type { ChannelState } from './channel-state.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
-import { startPrintText } from './print-plate.ts';
+import { printCardText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import { allApprovals } from './approval-pages.ts';
@@ -314,7 +314,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
     // First, so that no long change can push it off the message.
     `Why it stopped: ${c.reason}`,
     detail,
-    ...[startPrintText(c.tool, c.args, 'en') ?? []].flat(),
+    ...[printCardText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
     ...peerLine(c.verdicts),
     `Expires: ${new Date(c.expires).toUTCString()} (expiry never approves)`,
