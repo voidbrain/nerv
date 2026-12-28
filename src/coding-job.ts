@@ -25,6 +25,7 @@ import {
   withOwnGitFolder,
 } from './coding-job-git-env.ts';
 import { remoteGitText, runRemoteGitAsync, runRemoteGitSync } from './remote-git.ts';
+import { changedPaths, rootFile } from './verified-git.ts';
 import {
   existingPrUrlOf,
   refuseOtherBranch,
@@ -1359,7 +1360,7 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
  * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
- * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too, a
+ * and the approved head, renames split into both paths, read as src/verified-git.ts does. Any failure to read asks too, a
  * `signal` that stops it included. B-436-T13: no call here holds the event loop.
  */
 export async function standingPushRefusal(
@@ -1394,19 +1395,11 @@ export async function standingPushRefusal(
     };
     if (!(await has())) await remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
     if (!(await has())) throw new Error('the base commit is missing');
-    const files = (
-      await git('diff', ...SUBMODULES_TOO, '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
-    )
-      .split('\0')
-      .filter(Boolean);
-    let harness: string | null;
-    try {
-      harness = await git('show', `${tip}:.harness.json`);
-    } catch (e) {
-      // 128 is git's own answer: the base keeps no .harness.json.
-      if ((e as { code?: unknown }).code !== 128) throw e;
-      harness = null;
-    }
+    // B-436-T15: whatever these two cannot read for certain throws, and so asks the owner.
+    const limit = AbortSignal.timeout(timeoutMs);
+    const read = { cwd: repoPath, env, signal: signal ? AbortSignal.any([signal, limit]) : limit };
+    const files = await changedPaths(read, tip, request.head.trim());
+    const harness = await rootFile(read, tip, '.harness.json');
     const hit = protectedPushFiles(files, harness);
     if (!hit.length) return null;
     const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
