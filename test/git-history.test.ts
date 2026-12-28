@@ -114,6 +114,27 @@ describe('F-174-T08 the commits of a project', () => {
     await assert.rejects(gitHistory(p.allowed, { show: '--all', limit: 500 }), { status: 400 });
   });
 
+  it('begins the checkout at the branch it is on, also when that is not main', async () => {
+    const p = project();
+    p.git(p.repo, 'switch', '-q', 'side');
+    const got = await gitHistory(p.allowed, { show: 'checkout', limit: 500 });
+    assert.ok(got.commits.some((c) => c.hash === p.ids.side));
+    p.git(p.repo, 'switch', '-q', '--detach', p.ids.side);
+    const apart = await gitHistory(p.allowed, { show: 'checkout', limit: 500 });
+    assert.ok(apart.commits.some((c) => c.hash === p.ids.side));
+  });
+
+  it('leaves out a worktree whose commit is gone, and shows the others', async () => {
+    const p = project();
+    // A job can write its worktree's HEAD.
+    for (const gone of ['f'.repeat(40), 'fffffff', p.git(p.repo, 'rev-parse', 'main^{tree}')]) {
+      writeFileSync(join(p.repo, '.git', 'worktrees', 'apart', 'HEAD'), `${gone}\n`);
+      const got = await gitHistory(p.allowed, { show: 'all', limit: 500 });
+      assert.equal(got.commits.length, 5, gone);
+      await assert.rejects(gitHistory(p.allowed, { show: 'worktree:apart', limit: 500 }), { status: 404 }, gone);
+    }
+  });
+
   it('gives at most the number asked for, the newest, and says that there are more', async () => {
     const p = project();
     const got = await gitHistory(p.allowed, { show: 'all', limit: 2 });

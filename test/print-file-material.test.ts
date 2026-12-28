@@ -12,13 +12,15 @@ import { Store } from '../src/store.ts';
 import { boxTriangles, cubeStl, storedZip, threeMf } from './fixtures/print-meshes.ts';
 
 /** A 3MF whose project lists `types`, its parts set to the filaments `used` (from 1), as Bambu Studio writes it. */
-function madeIn(types: unknown, used: number[] = []): Buffer {
+function madeIn(types: unknown, used: (number | undefined)[] = []): Buffer {
   const text = threeMf(boxTriangles([0, 0, 0], [40, 30, 10])).toString('utf8');
   return storedZip({
     '3D/3dmodel.model': text.slice(text.indexOf('<?xml'), text.indexOf('</model>') + '</model>'.length),
     'Metadata/project_settings.config': JSON.stringify({ filament_type: types }),
     'Metadata/model_settings.config': `<config>${used
-      .map((n, i) => `<object id="${i + 1}"><metadata key="extruder" value="${n}"/></object>`)
+      .map(
+        (n, i) => `<object id="${i + 1}">${n === undefined ? '' : `<metadata key="extruder" value="${n}"/>`}</object>`,
+      )
       .join('')}</config>`,
   });
 }
@@ -37,6 +39,11 @@ describe('F-121-T14: the material written in a 3MF', () => {
     assert.equal(material(madeIn(['PLA'], [7])), undefined);
     for (const odd of [[], [''], 'PLA; M999', ['PLA <b>'], [3], [null], { a: 1 }, 'P'.repeat(40)])
       assert.equal(material(madeIn(odd)), undefined, JSON.stringify(odd));
+  });
+  it('is none when an object does not say which of several filaments it is in', () => {
+    assert.equal(material(madeIn(['PLA', 'TPU'], [undefined, 2])), undefined);
+    assert.equal(material(madeIn(['PLA', 'TPU'], [0, 2])), undefined);
+    assert.equal(material(madeIn(['PLA', 'PLA'], [undefined, 2])), 'PLA');
   });
   it('is said on the page, also one NERV does not know', () => {
     const { about } = readModel('x.3mf', madeIn(['PA-CF']));
@@ -112,6 +119,17 @@ describe('F-121-T14: printing it', () => {
     assert.match(en.reply, /The file's filament is PETG\. No slicer profile for PETG/);
     assert.match(print('stampa stand da misc').reply, /Il filamento del file è PETG\. Nessun profilo per PETG/);
     assert.equal(print('print stand from misc', 'PLA').request!.profileName, 'Test PLA');
+  });
+
+  it('a word that is no filament NERV knows never chooses a profile by a word of its name', (t) => {
+    for (const profiles of [['Test PLA'], ['Test PLA', 'Fast TPU']]) {
+      const { put, print } = homeWith(t, profiles);
+      put('stand.3mf', madeIn(['TEST']));
+      const said = print('print stand from misc');
+      assert.equal(said.needsAnswer, true, said.reply);
+      assert.match(said.reply, /The file's filament is TEST\. No slicer profile for TEST/);
+      assert.equal(print('print stand from misc', 'PLA').request!.profileName, 'Test PLA');
+    }
   });
 
   it('several filaments, an STL, or a file that is no archive: as before', (t) => {
