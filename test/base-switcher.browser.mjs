@@ -117,6 +117,22 @@ test(
           assert.equal(await evaluate('location.origin'), origin);
           assert.deepEqual(seen, [], 'nothing reached the other base before the choice');
         }
+        // F-163-T10: one sign-in for the old dashboard and the new pages of a tab, both ways, and one end.
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await evaluate('sessionStorage.clear()');
+        await page('Page.navigate', { url: origin + '/coding' });
+        await until(`!!document.querySelector('nerv-sign-in')`, 30000);
+        await page('Page.navigate', { url: `${origin}/dashboard/#code=${login.code}` });
+        const banner = `document.querySelector('.banner')?.textContent ?? ''`;
+        await until(`(${banner}).includes('LIVE ·') && !/SIGN/.test(${banner})`, 30000);
+        await page('Page.navigate', { url: origin + '/coding' });
+        await until(`!!${BUTTON}`, 30000);
+        await page('Page.navigate', { url: origin + '/dashboard/' });
+        await until(`(${banner}).includes('LIVE ·') && !/SIGN/.test(${banner})`, 30000);
+        await page('Page.navigate', { url: origin + '/coding' });
+        await until(`!!${BUTTON}`, 30000);
         // On a phone the header with the switcher stays inside the screen, and so does the open menu.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
@@ -135,7 +151,7 @@ test(
           await until(`(({ left, right }) => left >= 0 && right <= 390)(${el}.getBoundingClientRect())`, 5000);
         await evaluate(`${ITEMS}[1].click()`);
         await until(`location.origin === ${JSON.stringify(otherOrigin)}`, 30000);
-        assert.equal(await evaluate('location.pathname + location.search + location.hash'), '/');
+        assert.equal(await evaluate('location.pathname + location.search + location.hash'), '/coding', 'the same page there');
         assert.ok(
           seen.every((line) => line.includes('auth=none') && !line.includes('code=')),
           seen.join(' | '),

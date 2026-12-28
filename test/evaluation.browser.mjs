@@ -354,7 +354,7 @@ test(
         assert.match(paired[0].name, / · dashboard app$/, 'named after the kind of device and the installed app');
         const credential = await evaluate(kept);
         assert.match(credential, /^.{24,}$/, 'the device credential is kept in the installed app');
-        assert.equal(await evaluate(`sessionStorage.getItem('nerv.dashboard.session')`), null, 'not as a tab session');
+        assert.equal(await evaluate(`sessionStorage.getItem('nerv.session')`), null, 'not as a tab session');
         await page('Page.reload');
         await until(signedIn);
         assert.equal(await evaluate(kept), credential, 'a relaunch signs in with the kept credential');
@@ -403,7 +403,7 @@ test(
         await until(`document.querySelector('[role=alert]')?.textContent.includes('works only in the installed')`);
         assert.equal(await evaluate(kept), '', 'a tab keeps no device credential');
         assert.equal(
-          await evaluate(`sessionStorage.getItem('nerv.dashboard.session')`),
+          await evaluate(`sessionStorage.getItem('nerv.session')`),
           null,
           'nor a session from a pairing code',
         );
