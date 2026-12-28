@@ -58,6 +58,7 @@ import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 import { readBasePrinter } from './printer-lan.ts';
 import { answerPrinterPause, askRemotePause } from './printer-control.ts';
+import { printerReader, startPrintEndWatch } from './printer-end.ts';
 import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
@@ -859,6 +860,7 @@ try {
         let server: ReturnType<typeof makeServer>;
         let native: ReturnType<typeof makeServer> | undefined;
         let panel: ReturnType<typeof makePanelServer> | undefined;
+        const readPrinterNow = printerReader(home, live, config.base.id, () => kaji);
         let terminals: Terminals;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
@@ -983,14 +985,7 @@ try {
               onAttack: (detail) => attackAlert('panel-key', detail),
               onControl: (detail) => console.log(`Panel ${detail}.`),
               onResume: (message) => void runtime.notice(message, { level: 'info' }).catch(() => {}),
-              // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
-              printer: async () => {
-                const slicer = live().prints?.slicer;
-                if (live().prints?.printer || !slicer || slicer === config.base.id) return readBasePrinter(home);
-                return askRemotePrinter(slicer, () =>
-                  kaji ? kaji.askPrinter(slicer) : Promise.reject(new Error('No Kaji line.')),
-                );
-              },
+              printer: readPrinterNow,
             });
           else if (config.panel) console.error('Panel link not opened: run native-init, then restart NERV Agency.');
         } catch (e) {
@@ -1208,6 +1203,12 @@ try {
           console.log(
             'Aoba (Telegram): token found, no chat linked yet. Send /start to your bot, then run telegram link.',
           );
+        // F-087-T07: one important notice when a print the A1 was seen running ends or fails. Read only.
+        startPrintEndWatch(
+          readPrinterNow,
+          (text) => void runtime.notice(text, { level: 'important' }).catch(() => {}),
+          () => (config.language === 'it' ? 'it' : 'en'),
+        );
         // B-013: once the channels listen, close what the previous run left half done and tell the owner.
         void runtime.closeInterrupted().then((n) => {
           if (n) console.log(`Closed ${n} sortie(s) a restart had interrupted.`);
