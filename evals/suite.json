@@ -720,6 +720,7 @@
       "id": "browser-workshop-u",
       "files": [
         "test/home-voice.browser.mjs",
+        "test/owner-question.browser.mjs",
         "test/jobs-list.browser.mjs",
         "test/job-page.browser.mjs"
       ],

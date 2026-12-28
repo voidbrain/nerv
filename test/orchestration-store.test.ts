@@ -349,6 +349,7 @@ test('F-193-T02: the migration adds the orchestration tables to an existing data
       [
         'orchestration_chunks',
         'orchestration_handoffs',
+        'orchestration_owner_cards',
         'orchestration_piece_sorties',
         'orchestration_plan_calls',
         'orchestration_runs',

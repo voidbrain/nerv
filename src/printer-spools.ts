@@ -1,27 +1,16 @@
-import { colourName, colourOfHex, knownColour } from './print-colour.ts';
+import { colourOfHex, knownColour } from './print-colour.ts';
 import type { PreparedPrint, PrintPartReply } from './print-job.ts';
 import type { PrinterReading } from './printer-status.ts';
+import { filamentText, listedText, placeText, spoolText, type Spool } from './spool-words.ts';
 
 export { colourOfHex } from './print-colour.ts';
+export { parseSpool, spoolArg, spoolText, type Spool } from './spool-words.ts';
 
 /**
  * F-087-T21: the spools the printer reports, which one a print takes, and its name on the owner's card. A print starts
  * from the external spool or from the AMS spool that holds its material; the card names the spool, the approval is
  * bound to it, and the start (src/printer-lan.ts) checks the same spool again just before anything is sent.
  */
-export interface Spool {
-  /** AMS spools count from 1, four to a unit: place 0 of unit 0 is spool 1. */
-  slot: 'external' | number;
-  /** As the printer and the sliced file write it: PLA, TPU, ASA-AERO. */
-  material: string;
-  /** "#00AE42", when the printer knows it. */
-  colour?: string;
-  /** The report did not tell that this spool's filament is the one in the print head: said on the card. */
-  unsure?: true;
-  /** The printer says another spool's filament is in the print head. A warning only: its word was wrong once (2026-12-28). */
-  head?: 'external' | number;
-}
-
 type Language = 'it' | 'en';
 const MAX_SLOT = 16;
 /** `ams.tray_now`: the external spool's filament is in the print head, or none is. */
@@ -82,84 +71,16 @@ export function reportedSpools(report: Record<string, unknown>): { spools: Spool
   return { spools: [...spool('external', report.vt_tray), ...inAms], ...(head !== undefined ? { head } : {}) };
 }
 
-// --- The argument of printer.start ------------------------------------------------------------------------------------
-
-/** "AMS spool 1, PLA, #00AE42": what the approval is bound to; the card says it in the owner's words. */
-export const spoolArg = ({ slot, material, colour, unsure, head }: Spool): string =>
-  [
-    slot === 'external' ? 'External spool' : `AMS spool ${slot}`,
-    material,
-    ...(colour ? [colour] : []),
-    ...(unsure ? ['head not known'] : head ? [`head ${placeText(head, 'en')}`] : []),
-  ].join(', ');
-const ARG =
-  /^(?:External spool|AMS spool ([1-9]|1[0-6])), ([A-Z0-9_-]{1,20})(?:, (#[0-9A-F]{6}))?(?:, head (?:(not known)|(external spool)|AMS spool ([1-9]|1[0-6])))?$/;
-export function parseSpool(value: unknown): Spool | undefined {
-  const m = typeof value === 'string' && !value.includes('\n') ? ARG.exec(value) : null;
-  if (!m) return undefined;
-  return {
-    slot: m[1] ? Number(m[1]) : 'external',
-    material: m[2]!,
-    ...(m[3] ? { colour: m[3] } : {}),
-    ...(m[4] ? { unsure: true as const } : {}),
-    ...(m[5] ? { head: 'external' as const } : m[6] ? { head: Number(m[6]) } : {}),
-  };
-}
-
-// --- Words --------------------------------------------------------------------------------------------------------------
-
-const placeText = (slot: Spool['slot'], language: Language) =>
-  slot === 'external'
-    ? language === 'it'
-      ? 'bobina esterna'
-      : 'external spool'
-    : `${language === 'it' ? 'bobina AMS' : 'AMS spool'} ${slot}`;
-function filamentText({ material, colour }: Spool, language: Language): string {
-  const name = colour && colourOfHex(colour);
-  if (!name) return material;
-  return language === 'it' ? `${material} ${colourName(name, 'it')}` : `${name} ${material}`;
-}
-/** "AMS spool 1, green PLA" / "bobina AMS 1, PLA verde": only beside words that say it is the printer's list. */
-export const listedText = (spool: Spool, language: Language): string =>
-  `${placeText(spool.slot, language)}, ${filamentText(spool, language)}`;
-/** The printer knows of a spool only what it was told: one listed as green printed gold (2026-12-28). */
-export const spoolText = (spool: Spool, language: Language): string =>
-  `${placeText(spool.slot, language)}, ${language === 'it' ? 'la stampante segna' : 'the printer lists'} ${filamentText(spool, language)}`;
-
-/** The lines of a printer.start card that name its spool. */
-export function spoolLines(arg: unknown, language: Language): string[] {
-  const spool = parseSpool(arg);
-  if (!spool) return [];
-  const it = language === 'it';
-  return [
-    it
-      ? `Bobina: ${spoolText(spool, 'it')} (controllata di nuovo subito prima dell'avvio)`
-      : `Spool: ${spoolText(spool, 'en')} (checked again just before the start)`,
-    ...(spool.unsure
-      ? [
-          it
-            ? 'La stampante non dice quale filamento è nella testina: guardalo prima di approvare'
-            : 'The printer cannot tell which filament is in the print head: look before you approve',
-        ]
-      : []),
-    ...(spool.head ? [headWarning(spool, spool.head, language)] : []),
-  ];
-}
-
+/** What the owner said of the spool: its place, or a colour. */
 /** The other spool whose filament the printer says is in the head, where that matters; undefined when none. */
 function otherInHead(spool: Spool, head: number | undefined): Spool['slot'] | undefined {
   const inHead = head === HEAD_EXTERNAL ? 'external' : head !== undefined && head < MAX_SLOT ? head + 1 : undefined;
   // The AMS changes between its own spools by itself.
   return inHead === spool.slot || (inHead !== 'external' && spool.slot !== 'external') ? undefined : inHead;
 }
-const headWarning = ({ slot }: Spool, head: Spool['slot'], language: Language): string =>
-  language === 'it'
-    ? `La stampante dice che nella testina c'è il filamento della ${placeText(head, 'it')}. Vai avanti se la testina ha già quello della ${placeText(slot, 'it')}; se no, prima scaricalo dallo schermo della stampante (Filamento, Scarica)`
-    : `The printer says the ${placeText(head, 'en')}'s filament is in the print head. Go on if the head already has the filament of ${slot === 'external' ? 'the ' : ''}${placeText(slot, 'en')}; if not, unload it first on the printer's screen (Filament, Unload)`;
 
 // --- Which spool a print takes ----------------------------------------------------------------------------------------
 
-/** What the owner said of the spool: its place, or a colour. */
 export interface WantedSpool {
   slot?: Spool['slot'];
   colour?: string;

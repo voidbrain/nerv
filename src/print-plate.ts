@@ -1,6 +1,6 @@
 import { flat } from './outside-text.ts';
 import { startColourText } from './print-colour.ts';
-import { spoolLines } from './printer-spools.ts';
+import { spoolLines } from './spool-words.ts';
 
 /**
  * B-613: the build plates Bambu Studio knows (curr_bed_type), each with the filament profile's key for its bed

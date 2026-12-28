@@ -1,6 +1,5 @@
-import { aboutModel, type KeptSettings } from './model-view.ts';
-import type { PreparedPrint } from './print-job.ts';
-import { spoolText, type Spool } from './printer-spools.ts';
+import { aboutModel, type KeptSettings, type ModelAbout } from './model-view.ts';
+import { spoolText, type Spool } from './spool-words.ts';
 
 /** B-455-T02: the words of a sliced print's reply, in the language of the request. */
 
@@ -55,7 +54,11 @@ export function seconds(text: string): number | undefined {
 }
 
 /** F-121-T12: what a dropped file was, and the settings of its designer the slicer really used. */
-export function droppedLine({ dropped, request, lang }: PreparedPrint, used?: KeptSettings, slicedOn?: string): string {
+export function droppedLine(
+  { dropped, request, lang }: { dropped?: ModelAbout; request: { settings?: KeptSettings }; lang?: 'it' | 'en' },
+  used?: KeptSettings,
+  slicedOn?: string,
+): string {
   if (!dropped) return '';
   const lost = request.settings && !used;
   const older =
