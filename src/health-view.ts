@@ -4,6 +4,10 @@
  * Plain TypeScript, no framework: the component only draws what these functions return. Italian and English.
  */
 import { formatDate, type DateLanguage } from './dates.ts';
+import { githubRow } from './github-limit-view.ts';
+import { redactSecrets } from './redact-secrets.ts';
+
+export { redactSecrets };
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'muted';
 export interface HealthRow {
@@ -468,6 +472,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
     { key: 'pending', label: w.pending, tone: 'ok', text: str(obj(d['pending'])['count'] ?? 0) },
     pushRow(d['push'], language),
     ...credentialsRow(d, language),
+    ...githubRow(d['github'], language),
   );
   const u = updateState(update ?? d['update'], language);
   if (u) rows.push({ key: 'update', label: w.update, ...u });
@@ -486,22 +491,6 @@ export function degradedBanner(
   const w = WORDS[language];
   const modelDown = reasons.some((r) => / route down since |brain process not answering/.test(r));
   return { title: w.degraded + (modelDown ? ` · ${w.dummyPlug}` : ''), reasons, hint: w.degradedHint };
-}
-
-const SECRET_NAME = /token|secret|password|bearer|auth|privatekey/i;
-
-/** F-130-T47: a copy with every string, list or object whose name holds a secret word blanked, at any depth. Numbers and flags stay: they are counts, not secrets. */
-export function redactSecrets(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactSecrets);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([k, v]) => [
-      k,
-      SECRET_NAME.test(k) && v != null && typeof v !== 'number' && typeof v !== 'boolean'
-        ? '[redacted]'
-        : redactSecrets(v),
-    ]),
-  );
 }
 
 /** F-130-T47: what GET /api/doctor says that the other Health parts do not show, for the folded "All the details". */

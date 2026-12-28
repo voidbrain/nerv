@@ -70,6 +70,7 @@ import { BesideJobs } from './queue-beside.ts';
 import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
 import { busyText, jobWaitText, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
+import { busyLong, busyWait } from './github-busy-text.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import {
   TakenUnread,
@@ -271,9 +272,6 @@ const WORDS = {
             }[by.kind]
           }`,
     jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
-    githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
-    githubBusyLong: (since: string, n: number, oldest: string) =>
-      `The queues start nothing since ${since} because GitHub is busy: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
     takenCut: (repo: string, n: number) =>
       `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
     takenFilesCut: (step: string, pr: number) =>
@@ -402,9 +400,6 @@ const WORDS = {
           }`,
     jobOpeningWait: (step: string, job: string) =>
       `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
-    githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
-    githubBusyLong: (since: string, n: number, oldest: string) =>
-      `Le code non avviano nulla da ${since} perché GitHub è occupato: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
     takenCut: (repo: string, n: number) =>
       `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
     takenFilesCut: (step: string, pr: number) =>
@@ -1306,7 +1301,7 @@ export class QueueSupervisor {
     if (this.deps.quiet?.(now) && !(level === 'important' && this.store.nightCovers(now))) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
     this.store.setBusyHold({ ...hold, said: level });
-    this.say(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level, () => {
+    this.say(busyLong(waiting, this.deps.language(), hold.since, when), level, () => {
       const kept = this.store.busyHold();
       if (kept?.since === hold.since && kept.said === level) this.store.setBusyHold({ ...kept, said: hold.said });
     });
@@ -2141,7 +2136,7 @@ export class QueueSupervisor {
       st.waiting = waiting;
       st.causes = ['github-busy'];
       this.sayBusy(busyGithub, ctx.now);
-      return void (st.wait = this.words.githubBusy(busyGithub.count));
+      return void (st.wait = busyWait(busyGithub, this.deps.language(), ctx.now, this.deps.timeZone?.()));
     }
     st.waiting = next.waiting;
     if (uncertain && !next.step) waits.push(uncertain);
