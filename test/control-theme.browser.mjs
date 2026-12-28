@@ -134,6 +134,10 @@ test(
           d.remove(); return out;
         })()`);
           const check = async (where, scope) => {
+            // As axeRun (B-309): a tab's colour fades after a click, so what is measured is the settled colour.
+            await evaluate(
+              `Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}))).then(() => true)`,
+            );
             for (const o of await evaluate(offenders(scope, tokens))) found.push(`${look$} · ${where}: ${o}`);
           };
           await evaluate(`localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify(look))})`);
