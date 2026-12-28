@@ -220,7 +220,7 @@ test('F-193-T06: the running service asks and carries the answer out', { timeout
   const home = mkdtempSync(join(tmpdir(), 'nerv-plan-service-'));
   const file = join(home, 'nerv.sqlite');
   writeFileSync(join(home, 'config.json'), JSON.stringify({ language: 'it' }));
-  let run = '';
+  let run: string;
   {
     const store = new Store(file);
     run = store.orchestration.createRun({ sortieId: 's1', plan: plan() });

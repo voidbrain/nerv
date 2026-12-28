@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { StoreApi } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { TelegramApi, TelegramChannel } from '../src/telegram.ts';
 import { fakeBotApi, until, wait } from './fixtures/delivery-fakes.ts';
@@ -42,10 +43,10 @@ async function telegram(
   const home = mkdtempSync(join(tmpdir(), 'nerv-tg-question-'));
   const store = new Store(':memory:');
   let night = false;
-  store.quietHours = () => night;
+  const api = Object.assign(Object.create(store) as object, { quietHours: () => night }) as unknown as StoreApi;
   const channel = new TelegramChannel({
     api: new TelegramApi(TOKEN, bot.base),
-    store,
+    store: api,
     chatId: OWNER,
     statePath: join(home, 'telegram-state.json'),
     log: () => {},

@@ -4,6 +4,7 @@ import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-v
 import { Approvals, type Decision } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { QuestionLinks } from './owner-questions.ts';
 import { SteadyCards } from './steady-cards.ts';
 import { ThemeService } from './theme.ts';
 
@@ -17,11 +18,12 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-needs-panel',
-  imports: [BxButton, BxCard, BxSwipeConfirm],
+  imports: [BxButton, BxCard, BxSwipeConfirm, QuestionLinks],
   host: { '(document:keydown)': 'key($event)', '(pointerdown)': 'steady.began($event)' },
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().ndTitle" headingId="dash-needs" id="needs">
-      <span bx-card-meta class="nd-meta">{{ cards().length }}</span>
+      <span bx-card-meta class="nd-meta">{{ cards().length + asked() }}</span>
+      <nerv-question-links />
       @for (c of cards(); track c.id) {
         <article class="nd-card" [attr.data-card]="c.id" [attr.data-pattern]="c.pattern" [class.nd-armed]="armed()?.id === c.id" tabindex="-1">
           <p class="nd-row">
@@ -114,7 +116,9 @@ import { ThemeService } from './theme.ts';
           </p>
         </article>
       } @empty {
-        <p class="nd-meta">{{ t().ndNone }}</p>
+        @if (!asked()) {
+          <p class="nd-meta">{{ t().ndNone }}</p>
+        }
       }
       <p role="status" class="nd-meta" [class.nd-danger]="note()?.bad">{{ note()?.text ?? '' }}</p>
       @if (cards().length) {
@@ -260,6 +264,7 @@ export class NeedsPanel {
   protected readonly cards = computed(() =>
     needCards(this.feed.approvals(), this.feed.sorties(), this.language(), this.eva()),
   );
+  protected readonly asked = computed(() => this.feed.history()?.questions.length ?? 0);
   protected readonly steady = new SteadyCards(this.cards);
   protected readonly busy = this.approvals.busy;
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);

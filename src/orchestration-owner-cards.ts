@@ -15,7 +15,10 @@ export interface OwnerCard {
   chunkId: string;
   reason: StopReason;
   title: string;
+  /** The piece's stop this card is about (OrchestrationStore.blockedPieces). */
+  stop: number;
   piece: string;
+  why: string;
   lastOutput: string;
   reviewerNotes: string;
   body: string;
@@ -27,66 +30,82 @@ type OwnerReason = Exclude<StopReason, 'upstream_failed' | 'step_failed' | 'step
 
 const WORDS = {
   en: {
-    title: (id: string) => `Piece ${id} needs you`,
+    title: 'A part of the plan needs your decision',
     reasons: {
       owner_decision_required: 'the reviewer asks for your decision',
       review_budget_exhausted: 'the review rounds are used up',
       uncertain_effect: 'a change may or may not have happened',
       interrupted_during_mutation: 'the service stopped while it was changing something',
-      call_limit_reached: 'this piece has used all its model answers',
-      action_limit_reached: 'this piece has used all its actions',
+      call_limit_reached: 'this part has used all its model answers',
+      action_limit_reached: 'this part has used all its actions',
       plan_call_limit_reached: 'the plan has used all its model answers',
       cloud_limit_reached: 'the limit for cloud models is reached',
     } satisfies Record<OwnerReason, string>,
-    piece: 'Piece',
-    why: 'Stopped because',
-    output: 'Last output',
+    piece: 'Part',
+    why: 'It stopped because',
+    output: 'Last result',
     notes: "Reviewer's notes",
     none: 'none',
   },
   it: {
-    title: (id: string) => `Il pezzo ${id} ti serve`,
+    title: 'Una parte del piano aspetta una tua decisione',
     reasons: {
       owner_decision_required: 'il revisore chiede una tua decisione',
       review_budget_exhausted: 'i giri di revisione sono finiti',
       uncertain_effect: 'una modifica potrebbe essere stata fatta o no',
       interrupted_during_mutation: 'il servizio si è fermato mentre cambiava qualcosa',
-      call_limit_reached: 'questo pezzo ha usato tutte le sue risposte del modello',
-      action_limit_reached: 'questo pezzo ha usato tutte le sue azioni',
+      call_limit_reached: 'questa parte ha usato tutte le sue risposte del modello',
+      action_limit_reached: 'questa parte ha usato tutte le sue azioni',
       plan_call_limit_reached: 'il piano ha usato tutte le sue risposte del modello',
       cloud_limit_reached: 'il limite dei modelli nel cloud è raggiunto',
     } satisfies Record<OwnerReason, string>,
-    piece: 'Pezzo',
-    why: 'Fermato perché',
+    piece: 'Parte',
+    why: 'Si è fermata perché',
     output: 'Ultimo risultato',
     notes: 'Note del revisore',
-    none: 'nessuna',
+    none: 'niente',
   },
 } satisfies Record<DateLanguage, unknown>;
 
+/** Stable for one stop of one piece. */
+export const cardKey = (c: { runId: string; chunkId: string; stop: number }): string =>
+  `${c.runId}/${c.chunkId}/${c.stop}`;
+
+/** The owner's words for a stopped piece: the title, why it stopped, and the whole text. */
+export function ownerCardText(
+  c: Pick<OwnerCard, 'reason' | 'piece' | 'lastOutput' | 'reviewerNotes'>,
+  language: DateLanguage,
+): Pick<OwnerCard, 'title' | 'why' | 'body'> {
+  const w = WORDS[language];
+  const why = w.reasons[c.reason as OwnerReason] ?? c.reason;
+  const body = [
+    `${w.piece}: ${c.piece}`,
+    `${w.why}: ${why}`,
+    `${w.output}: ${c.lastOutput || w.none}`,
+    `${w.notes}: ${c.reviewerNotes || w.none}`,
+  ].join('\n');
+  return { title: w.title, why, body };
+}
+
 /** The cards not announced yet; each one is added to `announced`, so a piece reaches the owner once per stop. */
 export function newOwnerCards(store: OrchestrationStore, language: DateLanguage, announced: Set<string>): OwnerCard[] {
-  const w = WORDS[language];
   const cards: OwnerCard[] = [];
-  for (const { runId, chunkId, reason } of store.blockedPieces()) {
-    const handoffs = store.handoffs(runId, chunkId);
-    const key = `${runId}/${chunkId}/${reason}/${handoffs.at(-1)?.seq ?? 0}`;
+  for (const { runId, chunkId, reason, stop } of store.blockedPieces()) {
+    const key = cardKey({ runId, chunkId, stop });
     if (announced.has(key)) continue;
     announced.add(key);
+    const handoffs = store.handoffs(runId, chunkId);
     const piece = store.plan(runId).pieces.find((p) => p.id === chunkId)?.goal ?? chunkId;
-    const lastOutput = handoffs.findLast((h) => h.from === 'coder')?.summary ?? w.none;
-    const reviewerNotes = handoffs.findLast((h) => h.from === 'reviewer')?.summary ?? w.none;
-    const why = w.reasons[reason as OwnerReason] ?? reason;
+    const lastOutput = handoffs.findLast((h) => h.from === 'coder')?.summary ?? '';
+    const reviewerNotes = handoffs.findLast((h) => h.from === 'reviewer')?.summary ?? '';
+    const said = { reason, piece, lastOutput, reviewerNotes };
     cards.push({
       key,
       runId,
       chunkId,
-      reason,
-      title: w.title(chunkId),
-      piece,
-      lastOutput,
-      reviewerNotes,
-      body: `${w.piece}: ${piece}\n${w.why}: ${why}\n${w.output}: ${lastOutput}\n${w.notes}: ${reviewerNotes}`,
+      stop,
+      ...said,
+      ...ownerCardText(said, language),
       actions: ['resume', 'cancel_piece', 'cancel_run'],
     });
   }

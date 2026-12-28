@@ -75,6 +75,7 @@ export const DELETED_WITH: Readonly<Record<string, readonly { table: string; col
     { table: 'orchestration_handoffs', column: 'run_id' },
     { table: 'orchestration_chunks', column: 'run_id' },
     { table: 'orchestration_piece_sorties', column: 'run_id' },
+    { table: 'orchestration_owner_cards', column: 'run_id' },
   ],
 };
 

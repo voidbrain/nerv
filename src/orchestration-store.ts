@@ -54,6 +54,7 @@ export const ORCHESTRATION_SCHEMA = `
  CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT CHECK(reason IS NULL OR reason IN (${STOP_REASONS.map((r) => `'${r}'`).join(',')})), mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, handoff_seq INTEGER NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, verdict TEXT, summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id, handoff_seq), FOREIGN KEY(run_id, chunk_id) REFERENCES orchestration_chunks(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_piece_sorties(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, sortie_id TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
+ CREATE TABLE IF NOT EXISTS orchestration_owner_cards(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, stop INTEGER NOT NULL, delivery_id TEXT NOT NULL UNIQUE, settled TEXT, PRIMARY KEY(run_id, chunk_id, stop));
  CREATE TABLE IF NOT EXISTS orchestration_plan_calls(sortie_id TEXT NOT NULL, plan_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY(sortie_id, plan_hash));
  CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running','blocked');
  CREATE INDEX IF NOT EXISTS orchestration_runs_sortie ON orchestration_runs(sortie_id);
@@ -406,15 +407,13 @@ export class OrchestrationStore {
     });
   }
 
-  /** F-193-T06: the pieces waiting for the owner, in the runs that wait for or run past them. */
-  blockedPieces(): { runId: string; chunkId: string; reason: StopReason }[] {
-    return (
-      this.db
-        .prepare(
-          "SELECT c.run_id, c.chunk_id, c.reason FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('running','blocked') AND c.status='blocked' ORDER BY c.rowid",
-        )
-        .all() as unknown as { run_id: string; chunk_id: string; reason: StopReason }[]
-    ).map((r) => ({ runId: r.run_id, chunkId: r.chunk_id, reason: r.reason }));
+  /** F-193-T06: the pieces waiting for the owner, in the runs that wait for or run past them; `stop` tells one stop of a piece from the next. */
+  blockedPieces(): { runId: string; chunkId: string; reason: StopReason; stop: number }[] {
+    return this.db
+      .prepare(
+        "SELECT c.run_id AS runId, c.chunk_id AS chunkId, c.reason, (SELECT coalesce(max(handoff_seq),0) FROM orchestration_handoffs h WHERE h.run_id=c.run_id AND h.chunk_id=c.chunk_id) AS stop FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('running','blocked') AND c.status='blocked' ORDER BY c.rowid",
+      )
+      .all() as unknown as { runId: string; chunkId: string; reason: StopReason; stop: number }[];
   }
 
   /**
