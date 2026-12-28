@@ -15,8 +15,8 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { add: '+ Queue', line: /^Q-02 · claude-sdk .*cap \$5\.00 · spent \$3\.50/ },
-  it: { add: '+ Coda', line: /^Q-02 · claude-sdk .*tetto \$5\.00 · spesi \$3\.50/ },
+  en: { add: '+ Queue', line: /^Q-02 · claude-sdk .*cap \$5\.00 · spent \$3\.50/, unread: /cap \$5\.00$/ },
+  it: { add: '+ Coda', line: /^Q-02 · claude-sdk .*tetto \$5\.00 · spesi \$3\.50/, unread: /tetto \$5\.00$/ },
 };
 
 const THEMES = [
@@ -59,10 +59,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
+      let hold = true;
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-        queueControls: () => [],
+        queueControls: () => {
+          if (hold) throw new Error('The controls are not read yet (invented).');
+          return [];
+        },
         queueSpend: () => [{ queue: 2, usd: 3.5 }],
       });
       const token = 's'.repeat(32);
@@ -124,6 +128,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(s.runs[0].capUsd, 5);
           assert.equal(s.runs[0].queue, 2);
 
+          // The spend comes in its own answer: without it the line has the cap alone, never an invented $0.00.
+          const line = `${agents}[1].textContent.trim()`;
+          await openRiver();
+          await until(`${rows}.length === 1`, 10000);
+          await evaluate(`${rows}[0].click()`);
+          await until(`${agents}.length === 2`, 5000);
+          assert.match(await evaluate(line), w.unread, 'the spend is not read');
+          hold = false;
+
           // The Run block's queue line: the cap and the spend against it, in the page's language, in every theme.
           for (const theme of THEMES) {
             await evaluate(
@@ -133,7 +146,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await until(`${rows}.length === 1`, 10000);
             await evaluate(`${rows}[0].click()`);
             await until(`${agents}.length === 2`, 5000);
-            assert.match(await evaluate(`${agents}[1].textContent.trim()`), w.line, `${theme.theme} ${theme.mode}`);
+            await until(`${line}.includes('$3.50')`, 10000).catch(() => undefined);
+            assert.match(await evaluate(line), w.line, `${theme.theme} ${theme.mode}`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun(run)),
