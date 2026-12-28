@@ -2266,6 +2266,28 @@ export function checkWorkItems(root = process.cwd()) {
       .filter((other) => !open.some((t) => t.dependsOn.some((d) => d.startsWith(other + '-T'))))
       .map((other) => `${id} → ${other}`);
   });
+  // B-467-T07: a step that waits only in its own words. A queue leaves it out (src/queue-undoable.ts); the author is
+  // told here, so the wait becomes a dependsOn or a notBefore day, or the line says the wait is over. Same three cases.
+  const wordsWaitOver =
+    /\b(moved (to|from|into)|(wait|waiting) is over|no longer waits?|now (closed|done|merged)|(has|have) (closed|merged))\b/i;
+  const openStepIds = catalog.tasks.filter((t) => !settled.has(t.id)).map((t) => t.id);
+  const waitsInWords = catalog.tasks.flatMap((t) => {
+    if (!['planned', 'ready'].includes(t.status)) return [];
+    const text = [t.title, ...(t.acceptance ?? []), ...(t.notes ?? [])]
+      .filter((l) => typeof l === 'string' && !wordsWaitOver.test(l));
+    const dependsOn = t.dependsOn ?? [];
+    const covered = (id) => dependsOn.some((d) => d === id || d.startsWith(id + '-T'));
+    const reasons = [];
+    if (!t.notBefore && !dependsOn.length && text.some((l) => /\bnot before\b|\bfor later\b/i.test(l)))
+      reasons.push('not before, with no day and no dependency');
+    if (text.some((l) => /\breal model\b/i.test(l))) reasons.push('a run with a real model');
+    for (const l of text)
+      for (const m of l.matchAll(/\bonly (?:through|after)\s+([^.;]*)/gi))
+        for (const id of m[1].match(/\b[A-Z]-\d{3}(?:-T\d{2})?\b/g) ?? [])
+          if (id !== t.id && !t.id.startsWith(id + '-T') && !covered(id) && openStepIds.some((s) => s === id || s.startsWith(id + '-T')))
+            reasons.push(`only through ${id}, still open and not in dependsOn`);
+    return reasons.length ? [`${t.id} (${[...new Set(reasons)].join('; ')})`] : [];
+  });
   return {
     enabled: true,
     records: (actual.match(/^### (?:<a id="[fb]-\d+"><\/a>)?(?:\[(?:✨|🐞) )?([BF]-\d{3})(?:\]\(#top\))?$/gm) || [])
@@ -2279,6 +2301,7 @@ export function checkWorkItems(root = process.cwd()) {
     ...(mixedSteps.length ? { mixedSteps } : {}),
     ...(recordLevelDependencies.length ? { recordLevelDependencies } : {}),
     ...(proseBlockers.length ? { proseBlockers } : {}),
+    ...(waitsInWords.length ? { waitsInWords } : {}),
   };
 }
 // F-091: close a record whose checks passed, in one step: its steps closed with nothing remaining, the record moved
@@ -2895,7 +2918,11 @@ if (isMain()) {
           console.warn(
             `! ${result.recordLevelDependencies.length} record-level dependencies name no step; where one step is enough, make the waiting step depend on it (dependsOn) and drop the row: ${result.recordLevelDependencies.join(', ')}`,
           );
-        if (result.proseBlockers)
+        if (result.waitsInWords)
+    console.warn(
+      `! ${result.waitsInWords.length} planned step(s) wait only in their own words, so a queue leaves them out; put the wait in dependsOn or notBefore, or say the wait is over: ${result.waitsInWords.join(', ')}`,
+    );
+  if (result.proseBlockers)
           console.warn(
             `! ${result.proseBlockers.length} record(s) name a blocker in their Next action or Check that no open step depends on; if it is one, add the blocking step to the waiting step's dependsOn: ${result.proseBlockers.join(', ')}`,
           );
