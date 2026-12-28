@@ -55,7 +55,12 @@ export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<Take
 async function statusOnMain(step: string, gh: GhRun): Promise<string | null> {
   const [repo, id] = step.split(':');
   const text = await readFile(`repos/voidbrain/${repo}/contents/docs/work/tasks/${id}.json`, gh);
-  return text === null ? null : String((JSON.parse(text) as { status?: unknown }).status).toLowerCase();
+  if (text === null) return null;
+  try {
+    return String((JSON.parse(text) as { status?: unknown }).status).toLowerCase();
+  } catch {
+    return null; // a broken file says nothing, and asking again would not help: the index's word stands
+  }
 }
 
 /** A file as GitHub has it now, null when it is not there; rejects with TakenUnread when it cannot be read. */

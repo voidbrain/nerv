@@ -15,7 +15,7 @@ import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { Runtime } from '../src/runtime.ts';
-import { readTaken, unsureStart } from '../src/step-taken.ts';
+import { readTaken, TakenUnread, unsureStart } from '../src/step-taken.ts';
 
 const T = (n: number) => `alpha:F-001-T0${n}`;
 const node = (id: string): WorkGraphNode =>
@@ -41,7 +41,7 @@ interface Github {
   prs?: { number: number; title: string; headRefName: string; files: { path: string }[]; changedFiles?: number }[];
   /** The claims registry's entries; null: the repository has no claims branch; 'down': GitHub does not answer. */
   claims?: { task: string; owner: string; state: string; expires: number }[] | null | 'down';
-  /** B-638: the status of a step's file on main, by its ID; 'down': GitHub does not answer. A step left out has no file. */
+  /** B-638: the status of a step's file on main, by its ID; 'down': GitHub does not answer; 'broken': no JSON. A step left out has no file. */
   main?: Record<string, string>;
 }
 
@@ -52,6 +52,7 @@ async function pass(
   language: 'en' | 'it' = 'en',
   taken?: QueueSupervisorDeps['taken'],
   prLimit?: number,
+  rounds = 1,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-taken-'));
   const bin = join(home, 'bin');
@@ -75,7 +76,7 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
   const id = a[1].split('/').at(-1).slice(0, -'.json'.length);
   if (!main[id]) fail('gh: Not Found (HTTP 404)');
   if (main[id] === 'down') fail('gh: Bad Gateway (HTTP 502)');
-  process.stdout.write(JSON.stringify({ id, status: main[id] }));
+  process.stdout.write(main[id] === 'broken' ? '{' : JSON.stringify({ id, status: main[id] }));
 } else fail('fake gh: unknown ' + a.join(' '));
 `,
   );
@@ -128,7 +129,7 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
       'ap-1',
     );
     approved = true;
-    await supervisor.tick();
+    for (let i = 0; i < rounds; i++) await supervisor.tick();
     const status = supervisor.status().find((s) => s.queue === 1)!;
     return { started, wait: status.wait ?? '', causes: status.causes };
   } finally {
@@ -335,14 +336,32 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
   });
 
   it('B-638: a step that main has as open work, or does not have yet, starts', async () => {
-    for (const main of <Record<string, string>[]>[{ 'F-001-T01': 'planned' }, { 'F-001-T01': 'ready' }, {}])
-      assert.deepEqual((await pass([T(1)], { main })).started, [T(1)]);
+    const open: Record<string, string>[] = [{ 'F-001-T01': 'planned' }, { 'F-001-T01': 'ready' }, {}];
+    for (const main of open) assert.deepEqual((await pass([T(1)], { main })).started, [T(1)]);
   });
 
   it('B-638: when main cannot be read nothing starts, and the queue says why', async () => {
     const r = await pass([T(1), T(2)], { main: { 'F-001-T01': 'down', 'F-001-T02': 'planned' } });
     assert.deepEqual(r.started, []);
     assert.match(r.wait, /alpha cannot be read.*HTTP 502/);
+  });
+
+  it('B-638: a read of main that failed once is asked again at the next round, by itself', async () => {
+    let asked = 0;
+    const once = async () => ({
+      prs: [],
+      claims: new Map(),
+      onMain: async () => {
+        if (!asked++) throw new TakenUnread('gh: Bad Gateway (HTTP 502)');
+        return 'planned';
+      },
+    });
+    assert.deepEqual((await pass([T(1)], {}, 'en', once, undefined, 2)).started, [T(1)]);
+    assert.equal(asked, 2);
+  });
+
+  it("B-638: a step file on main that is no JSON does not stop the queue: the index's word stands", async () => {
+    assert.deepEqual((await pass([T(1)], { main: { 'F-001-T01': 'broken' } })).started, [T(1)]);
   });
 
   it('B-638: a verify-and-close step starts while main has it as implemented, not once it is closed', async () => {
