@@ -8,10 +8,10 @@
   "acceptance": [
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "NERV emits an image-choice surface (bricks:F-013, registered in shared/surface.ts with the same validator) in chat and the PWA; Telegram shows the thumbnails with numbered choices as a fallback",
-    "The owner's pick becomes an approval request for the save, naming the item, the image source and its licence; \"nessuna\" / \"none\" ends with nothing saved"
+    "The owner's pick becomes an approval request for the save, naming the item, the image source and its licence; \"nessuna\" / \"none\" ends with nothing saved",
+    "2026-12-28: starts with the web candidates of F-143-T05; the image sent in chat (F-143-T04) joins later"
   ],
   "dependsOn": [
-    "F-143-T04",
     "F-143-T05"
   ],
   "resources": [

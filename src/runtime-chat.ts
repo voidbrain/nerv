@@ -14,7 +14,7 @@ import { withContext, wordsIfLong } from './comms-view.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
 import { cutText } from './chat-secrets.ts';
 import { hides, type SortieEvent } from './events.ts';
-import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
+import { ItemChat } from './item-chat.ts';
 import { CHAT_PAGE_FEATURE, type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
@@ -105,8 +105,11 @@ export class RuntimeChat {
   /** F-087-T16: a pause phrase written as a question, or while a question was open: the owner is asked once. */
   private readonly pauseAsked = new Map<string, { words: string; until: number; open: boolean }>();
 
+  private readonly items: ItemChat;
+
   constructor(host: RuntimeChatHost) {
     this.host = host;
+    this.items = new ItemChat(host);
   }
 
   logLevel(conversation?: string): LogVerbosity {
@@ -427,19 +430,9 @@ export class RuntimeChat {
       packsConfig,
     );
     if (packReply) return { command: true, sortieId: '', reply: packReply, steps: [], waiting: [] };
-    // F-143-T03: "la ricetta del ragù non ha foto" / "recupera il posto Rocca Calascio" finds the item, with no model.
-    const item = readItemRequest(message);
-    if (item) {
-      const lookup = await findItem(item, {
-        recipes: async (query) => (await this.host.nervous.call('documents.matches', { query })) as ItemMatch[],
-        places: (query) => {
-          const toolsProcess = this.host.toolsProcess?.bind(this.host);
-          if (!toolsProcess) throw new Error('The tools process is not running.');
-          return readHoboPlaces({ home: this.host.home, toolsProcess }, query);
-        },
-      });
-      return { command: true, sortieId: '', reply: itemLookupReply(item, lookup), steps: [], waiting: [] };
-    }
+    // F-143-T03, F-143-T05: finds the item the owner means, and its web images when asked, with no model.
+    const itemReply = await this.items.answer(message, conversation ?? 'cli');
+    if (itemReply) return itemReply;
     const key = conversation ?? 'cli';
     const addressed =
       /^(?:tell|ask)\s+([A-Za-z0-9][A-Za-z0-9._-]{0,31})(?:\s+on\s+(another\s+base|[A-Za-z0-9][A-Za-z0-9._-]{0,39}))?\b/i.exec(
