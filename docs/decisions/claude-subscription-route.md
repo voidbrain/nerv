@@ -42,9 +42,13 @@ After a crash it is started once more for the same question; then the owner read
   request experimental, and it was not tried with the real program: when no answer comes in 3 seconds, the question goes.
 - Paid extra use ("usage credits") is not wanted, and the program has no option against it: the owner turns it off on
   claude.ai. At the program's first sign of it NERV stops that question and asks nothing more until the window renews. What
-  was used up to then can still cost, and so can a question that starts just under the limit.
+  was used up to then can still cost. Paid extra use can begin with a question that starts just under the limit. Only turning
+  usage credits off on claude.ai excludes it. The page says these last two sentences beside Turn on.
 - The time of a question counts from when it was asked: one that waited too long behind another is not sent.
-- It is for the owner of this base only, never for another person or base.
+- It is for the owner of this base only, never for another person or base. Text that came from another base does not go to it:
+  a question from there is refused, and what other bases asked or answered is left out of the nightly summary and of the earlier
+  messages. A summary in Misato's memory may hold such text without a mark, so none goes there, whatever is allowed. A fact in
+  memory goes only when the owner allows it: the owner confirmed each one.
 
 ## The trial (2026-12-28)
 

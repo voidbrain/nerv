@@ -12,6 +12,7 @@
     "Before any word of the owner is sent the program must report no tool, no MCP server, no hook and no API key as its source; else it is stopped and the question is refused",
     "The conversation is emptied after every step, so nothing goes from one question to the next except what Misato's own prompt carries",
     "The data categories of the cloud route count here too, and the fleet chat and print steps stay local",
+    "Text that came from another base never goes to it: such exchanges are left out of the nightly summary and of the earlier messages, and no memory summary is sent",
     "Refused in plain Italian or English while the subscription's window holds the queues, at the provider's own limit, signed out or not installed; never answered by another route instead",
     "Its calls are stored with their own route name and never count as euros",
     "Tests use a stand-in program; one trial with the real one is recorded in the decision"

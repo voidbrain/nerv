@@ -48,6 +48,9 @@ export class GrantDenied extends Error {
 export const NOT_TAKEN_BACK =
   "NOT EXISTS (SELECT 1 FROM sorties t WHERE t.id=events.sortie_id AND t.status='revoked' AND NOT EXISTS (SELECT 1 FROM events a WHERE a.sortie_id=t.id AND a.kind='misato.reply'))";
 
+/** F-154-T08: another base asked this sortie's request, or its answer, its result or its chat is in it. */
+export const FROM_PEER =
+  "SELECT 1 FROM events WHERE sortie_id=? AND (kind IN ('kaji.forwarded','kaji.answered','kaji.result') OR (kind='misato.request' AND json_extract(payload,'$.conversation') LIKE 'kaji:%') OR (kind='action.done' AND json_extract(payload,'$.tool')='fleet.chat')) LIMIT 1";
 /** B-598-T02: a query that has a row when a secret is hidden in a request, its reply or what it did. */
 export const HIDES_SECRET =
   "SELECT 1 FROM events WHERE sortie_id=? AND kind IN ('misato.request','misato.reply','action.done') AND json_extract(payload,'$.hidden')=1 LIMIT 1";

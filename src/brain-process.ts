@@ -2,6 +2,7 @@ import { STAYS_HERE } from './chosen-route.ts';
 import { ClaudeSubscription } from './claude-subscription.ts';
 import { subscriptionSeat } from './subscription-route.ts';
 import type { MisatoRoute } from './misato-routes.ts';
+import { digestTurn } from './digest-turn.ts';
 import { plannedOn } from './subscription-config.ts';
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
 import { readBrainArgs } from './brain-args.ts';
@@ -71,7 +72,7 @@ import { toolDocs } from './executors.ts';
 import type { AppliedSkill } from './skills.ts';
 import { compactToolCatalogue } from './tool-index.ts';
 import { builtinPackRegistry } from './packs.ts';
-import { digestAsk, factLimit, parseDigest, type Exchange } from './instrumentality.ts';
+import type { Exchange } from './instrumentality.ts';
 import { measureMisatoPrompt } from './prompt-samples.ts';
 import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 // Execution boundary: model routes, the Casper seat and Misato's planning step. It plans and reviews; it never executes a tool.
@@ -409,6 +410,7 @@ process.on('message', (value: unknown) => {
           timeZone,
           personaName: personas.enabled ? personas.names.misato : null,
           route,
+          subscribed,
           models,
           proactive: !!proactive,
           local: async (a, stop) =>
@@ -535,24 +537,11 @@ process.on('message', (value: unknown) => {
         }
       }
       if (method === 'instrumentality.digest') {
-        // Same route and model as Misato: the digest reads the owner's own conversations.
         if (configError) return { error: configError };
-        const { route, subscribed } = plannedOn(models);
-        if (!route) return { error: "No model route for Instrumentality (it uses Misato's)." };
-        // F-156-T02: the digest reads whole conversations; on the cloud route only when the owner allows them.
-        if (route === 'cloud' && !cloudAllows(models.cloud, 'conversation'))
-          return {
-            error:
-              'Cloud route refused: conversations may not be sent to the cloud (nerv models cloud allow conversation).',
-          };
-        try {
-          const asked = digestAsk(params.exchanges as Exchange[], language, route);
-          const reply = subscribed ? await bySubscription(asked) : await run(asked, forRole(models, 'misato'));
-          const digest = parseDigest(reply.text, factLimit((params.exchanges as Exchange[]).length));
-          return digest ? { digest } : { error: 'The digest reply was not readable.' };
-        } catch (e) {
-          return { error: e instanceof ModelError ? e.message : 'Model route failed.' };
-        }
+        return await digestTurn(params.exchanges as Exchange[], models, language, {
+          run: (ask) => run(ask, forRole(models, 'misato')),
+          subscription: bySubscription,
+        });
       }
       if (method === 'orchestration.abort') {
         const callId = params.callId as string;
