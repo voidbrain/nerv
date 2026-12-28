@@ -116,12 +116,12 @@ test('F-256-T03: a missed run follows the rule: once late, once a week, a daily 
   assert.equal(once.tick(at('2027-05-09T06:00:00Z'), ctx).length, 0);
   assert.equal(once.list()[0]?.state, 'finished');
 
-  // Three weeks off: a daily one still runs at most once.
+  // Three weeks off, back at 11:00: a daily one runs once, for today's 08:00 (docs/design/F-256.md, "A missed run").
   const off = make();
   off.add({ name: 'Off', job: request, when: daily('08:00'), timeZone: tz }, at('2027-05-01T12:00:00Z'));
   const back = off.tick(at('2027-05-22T09:00:00Z'), ctx);
-  assert.equal(back.filter((d) => d.outcome === 'started').length, 0);
-  assert.equal(off.runs().length, 1);
+  assert.equal(back.filter((d) => d.outcome === 'started').length, 1);
+  assert.equal(off.runs().length, 2);
 });
 
 test('F-256-T03: a pause, a delete or another base stops the next run; a restart or second tick never repeats one', () => {
@@ -191,4 +191,52 @@ test('F-256-T03: invalid input is refused before anything is written', () => {
   );
   for (let i = 0; i < 20; i++) s.add({ ...ok, name: `S${i}` }, at('2027-05-01T12:00:00Z'));
   assert.throws(() => s.add(ok, at('2027-05-01T12:00:00Z')), /at most 20/);
+});
+
+test('F-256-T03: after days or weeks off, the latest missed run still runs late, once', () => {
+  const s = make();
+  s.add({ name: 'Morning', job: request, when: daily('08:00'), timeZone: tz }, at('2027-06-01T12:00:00Z'));
+  // Off from the 1st; back on the 5th at 11:00 Rome: today's 08:00 is still in its day.
+  const back = s.tick(at('2027-06-05T09:00:00Z'), ctx);
+  assert.deepEqual(
+    back.map((d) => [d.slot, d.outcome, d.late]),
+    [
+      ['2027-06-02T06:00:00.000Z', 'skipped', true],
+      ['2027-06-05T06:00:00.000Z', 'started', true],
+    ],
+  );
+  assert.equal(s.list()[0]!.nextAt, '2027-06-06T06:00:00.000Z');
+  const weekly = make();
+  const when = { weekly: { days: [0], time: '23:55' } };
+  weekly.add({ name: 'Week', job: request, when, timeZone: tz }, at('2027-06-01T12:00:00Z'));
+  // Three Sundays missed (6, 13, 20 June); back on Monday 21.
+  assert.deepEqual(
+    weekly
+      .tick(at('2027-06-21T06:00:00Z'), ctx)
+      .filter((d) => d.outcome === 'started')
+      .map((d) => d.slot),
+    ['2027-06-20T21:55:00.000Z'],
+  );
+});
+
+test('F-256-T03: a run a restart cut off is interrupted, not repeated, and never holds the next ones', () => {
+  const db = new DatabaseSync(':memory:');
+  const s = new Schedules(db);
+  s.add({ name: 'Morning', job: request, when: daily('08:00'), timeZone: tz }, at('2027-06-01T12:00:00Z'));
+  assert.equal(s.tick(at('2027-06-02T06:00:00Z'), ctx)[0]!.outcome, 'started');
+  // NERV restarts: the run it had started is over.
+  const again = new Schedules(db);
+  assert.equal(again.interruptRuns(), 1);
+  assert.equal(again.runs()[0]!.state, 'interrupted');
+  assert.deepEqual(again.tick(at('2027-06-02T06:01:00Z'), ctx), []);
+  assert.equal(again.tick(at('2027-06-03T06:00:00Z'), ctx)[0]!.outcome, 'started');
+});
+
+test('F-256-T03: resuming a schedule that is not paused loses no missed run', () => {
+  const s = make();
+  const { id } = s.add(
+    { name: 'Morning', job: request, when: daily('08:00'), timeZone: tz },
+    at('2027-06-01T12:00:00Z'),
+  );
+  assert.equal(s.resume(id, at('2027-06-02T07:00:00Z')).nextAt, '2027-06-02T06:00:00.000Z');
 });
