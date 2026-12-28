@@ -40,7 +40,9 @@ process.exitCode = ${out.exit ?? 0};
 `;
   if (kind === 'antigravity') {
     // It answers NERV's sandbox self-check first (B-493-T06), and leaves nothing running (B-493-T10).
-    const [agy, home] = [fakeAgy({ job }), fakeHome()];
+    // One process outside any sandbox: it names the Git folder that a command of a real job is given (B-493-T20).
+    const inJob = `{ const a = process.argv; Object.assign(process.env, { GIT_DIR: a[a.indexOf('--add-dir') + 1] + '/repo', GIT_WORK_TREE: process.cwd() }); }\n${job}`;
+    const [agy, home] = [fakeAgy({ job: inJob }), fakeHome()];
     dirs.push(agy.dir, home);
     return createAgentRunner(kind, {
       bin: agy.bin,
