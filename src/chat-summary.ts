@@ -1,5 +1,8 @@
 import type { Turn } from './misato.ts';
 
+/** The most earlier exchanges one conversation gives the planner. */
+export const CONVERSATION_EXCHANGES = 40;
+
 /** An earlier exchange as the prompt writes it. */
 export const earlierItem = (t: Turn): Turn => ({
   ...(t.source ? { source: t.source } : {}),
@@ -10,16 +13,15 @@ export const earlierItem = (t: Turn): Turn => ({
 });
 /** The memory share of the LCL when the history is sized by the window (what 40% of the local budget was). */
 export const MEMORY_CHARS = 2400;
-/** Room kept inside the history budget for the two named lines of a clarification turn. */
-const NAMED_MARGIN = 2200;
 /** The newest exchanges that fit `chars` as the prompt writes them (`keep`) and the older ones that do not (`older`,
-    oldest first): the caller summarises those, so they are not silently dropped. */
+    oldest first): the caller summarises those, so they are not silently dropped. The newest always stays: "yes" needs
+    its question. */
 export function splitEarlier(context: Turn[], chars: number): { keep: Turn[]; older: Turn[] } {
   let used = 0;
   let at = context.length;
   while (at > 0) {
     const n = JSON.stringify(earlierItem(context[at - 1]!)).length + 1;
-    if (used + n > Math.max(0, chars - NAMED_MARGIN)) break;
+    if (at < context.length && used + n > chars) break;
     used += n;
     at--;
   }
@@ -47,67 +49,71 @@ const SYSTEM =
   'You keep the memory of a chat between an owner and their assistant. Write a short summary (at most 120 words, plain text, the language of the chat) of what was asked, decided and left open. Keep names, numbers and open questions. Reply with the summary only.';
 const line = (t: Turn) => `Owner: ${t.request.slice(0, 600)}${t.reply ? `\nAssistant: ${t.reply.slice(0, 600)}` : ''}`;
 
-/** The history for a route's window: what fits, and a local summary of what does not (none when `ask` is absent or
-    fails: that is logged, and the older exchanges are left out). */
+/** What one call to the model reads of the exchanges: with the summary so far it fits the smallest window (4,096). */
+const PIECE_CHARS = 6000;
+
+export interface Rolled {
+  text: string;
+  /** One of the exchanges it was written from came from outside. */
+  tainted: boolean;
+}
+/** The summary as the prompt writes it: marked when text from outside is in it. */
+export type EarlierSummary = string | { text: string; tainted: true };
+type AskLocal = (system: string, prompt: string) => Promise<string>;
+
+/** The history for a route's window: what fits, and a local summary of what does not (none when `ask` is absent). */
 export async function sizeHistory(
   context: Turn[] | undefined,
   windowTokens: number,
   replyTokens: number | undefined,
-  ask?: (system: string, prompt: string) => Promise<string>,
-): Promise<{ historyChars: number; keep: Turn[]; summary?: string }> {
+  ask?: AskLocal,
+): Promise<{ historyChars: number; keep: Turn[]; summary?: EarlierSummary }> {
   const room = historyChars(windowTokens, replyTokens);
   const { keep, older } = splitEarlier(context ?? [], room);
-  if (!older.length || !ask) return { historyChars: room, keep };
-  try {
-    const summary = await summaries.summarize(older, ask);
-    return { historyChars: room, keep, ...(summary ? { summary } : {}) };
-  } catch (e) {
-    console.error(`The rolling summary failed: ${e instanceof Error ? e.message : String(e)}`);
-    return { historyChars: room, keep };
-  }
+  const summary = older.length && ask ? await summaries.summarize(older, ask) : undefined;
+  return {
+    historyChars: room,
+    keep,
+    ...(summary ? { summary: summary.tainted ? { text: summary.text, tainted: true } : summary.text } : {}),
+  };
 }
 
 /** The rolling summary of a conversation's older exchanges, kept in this process by the newest exchange it covers: the
     next turn adds only what is new to the last one. Local-only: `ask` must run a local model. */
 export class RollingSummaries {
-  private readonly bySource = new Map<string, string>();
+  private readonly bySource = new Map<string, Rolled>();
   private static readonly MAX = 200;
 
-  async summarize(
-    older: Turn[],
-    ask: (system: string, prompt: string) => Promise<string>,
-  ): Promise<string | undefined> {
-    for (let i = older.length; i > 0; i--) {
-      const source = older[i - 1]!.source;
-      const known = source ? this.bySource.get(source) : undefined;
-      if (known === undefined) continue;
-      if (i === older.length) return known;
-      return this.extend(known, older.slice(i), older, ask);
+  /** A call that fails is logged; what was summarised before it stays, and the next turn goes on from there. */
+  async summarize(older: Turn[], ask: AskLocal): Promise<Rolled | undefined> {
+    let at = older.length;
+    let known: Rolled | undefined;
+    while (at > 0 && !(known = this.bySource.get(older[at - 1]!.source ?? ''))) at--;
+    try {
+      while (at < older.length) {
+        let end = at + 1;
+        let used = line(older[at]!).length;
+        while (end < older.length && (used += line(older[end]!).length + 2) <= PIECE_CHARS) end++;
+        known = await this.extend(known, older.slice(at, end), ask);
+        at = end;
+      }
+    } catch (e) {
+      console.error(`The rolling summary failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-    return this.extend('', older, older, ask);
+    return known;
   }
 
-  private async extend(
-    previous: string,
-    fresh: Turn[],
-    older: Turn[],
-    ask: (system: string, prompt: string) => Promise<string>,
-  ): Promise<string | undefined> {
-    const text = (
-      await ask(
-        SYSTEM,
-        `${previous ? `Summary so far:\n${previous}\n\n` : ''}New exchanges:\n${fresh.map(line).join('\n\n')}`,
-      )
-    )
-      .trim()
-      .slice(0, 1500);
-    if (!text) return previous || undefined;
-    const source = older.at(-1)?.source;
+  private async extend(previous: Rolled | undefined, fresh: Turn[], ask: AskLocal): Promise<Rolled> {
+    const prompt = `${previous ? `Summary so far:\n${previous.text}\n\n` : ''}New exchanges:\n${fresh.map(line).join('\n\n')}`;
+    const text = (await ask(SYSTEM, prompt)).trim().slice(0, 1500);
+    if (!text) throw new Error('the model wrote nothing');
+    const rolled = { text, tainted: previous?.tainted === true || fresh.some((t) => t.tainted) };
+    const source = fresh.at(-1)!.source;
     if (source) {
       if (this.bySource.size >= RollingSummaries.MAX) this.bySource.delete(this.bySource.keys().next().value!);
-      this.bySource.set(source, text);
+      this.bySource.set(source, rolled);
     }
-    return text;
+    return rolled;
   }
 }
 const summaries = new RollingSummaries();

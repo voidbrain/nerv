@@ -881,7 +881,7 @@ export class Ledger {
   conversation(
     key: string,
     withinMs = 30 * 60_000,
-    limit = 40,
+    limit = 3,
     now = new Date(),
   ): {
     request: string;

@@ -1,3 +1,4 @@
+import type { EarlierSummary } from './chat-summary.ts';
 import { ModelError, type CloudRoute } from './model.ts';
 import { CLOUD_CATEGORIES, cloudCategoryAllowed, type CloudCategory } from './cloud-categories.ts';
 export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-categories.ts';
@@ -79,8 +80,9 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
     context,
     ...(cloudAllows(cloud, 'memory-summaries') ? { cloudSummaries: true } : {}),
   };
-  // F-250-T02: the local summary of older exchanges is conversation too.
-  if (!conversation) delete (out as { summary?: string }).summary;
+  // F-250-T02: the local summary of older exchanges is conversation too, and as tainted as the text it was written from.
+  const of = out as { summary?: EarlierSummary };
+  if (!conversation || !tainted(cloud, typeof of.summary === 'object' ? of.summary : {})) delete of.summary;
   return out;
 }
 /** Earlier turns for a cloud consultant: none unless the conversation category is allowed. */

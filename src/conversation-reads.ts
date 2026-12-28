@@ -1,3 +1,4 @@
+import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Ledger } from './ledger.ts';
 import { saidIn, type SaidPage } from './older-messages.ts';
@@ -55,7 +56,7 @@ export function readConversation(ledger: Ledger, method: string, params: Record<
     case 'misato.question':
       return ledger.question(params.conversation as string);
     case 'misato.context':
-      return ledger.conversation(params.conversation as string);
+      return ledger.conversation(params.conversation as string, undefined, CONVERSATION_EXCHANGES);
     case 'misato.older':
       return saidBefore(ledger.db, params.before as number | undefined);
     default:

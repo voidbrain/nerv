@@ -63,10 +63,10 @@ test('F-250-T02: the older exchanges come as a local summary, rolled forward, no
     return `summary ${prompts.length}`;
   };
   const all = turns(10);
-  assert.equal(await rolling.summarize(all.slice(0, 4), ask), 'summary 1');
-  assert.equal(await rolling.summarize(all.slice(0, 4), ask), 'summary 1', 'same exchanges: kept, no new call');
+  assert.equal((await rolling.summarize(all.slice(0, 4), ask))?.text, 'summary 1');
+  assert.equal((await rolling.summarize(all.slice(0, 4), ask))?.text, 'summary 1', 'same exchanges: kept, no new call');
   assert.equal(prompts.length, 1);
-  assert.equal(await rolling.summarize(all.slice(0, 6), ask), 'summary 2');
+  assert.equal((await rolling.summarize(all.slice(0, 6), ask))?.text, 'summary 2');
   assert.match(prompts[1]!, /Summary so far:\nsummary 1/);
   assert.match(prompts[1]!, /question number 4/);
   assert.doesNotMatch(prompts[1]!, /question number 3/, 'only the new exchanges are added');

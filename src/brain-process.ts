@@ -377,7 +377,8 @@ process.on('message', (value: unknown) => {
         const domains = detectToolDomains({
           request: params.request as string,
           history: params.history as Step[],
-          context: params.context as Turn[] | undefined,
+          // F-250-T02: the last three, whatever the history's length: an old subject does not bring its tools back.
+          context: (params.context as Turn[] | undefined)?.slice(-3),
         });
         const catalogue = [
           ...builtinPackRegistry
@@ -402,7 +403,8 @@ process.on('message', (value: unknown) => {
           route,
           models,
           proactive: !!proactive,
-          local: async (a) => (await run({ ...a, route: 'local', privacy: 'local-only', think: false }, models)).text,
+          local: async (a, stop) =>
+            (await run({ ...a, route: 'local', privacy: 'local-only', think: false }, models, stop)).text,
         });
         // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
         let ask = misatoAsk(stepInput, route);

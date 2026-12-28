@@ -1,4 +1,5 @@
 import { cutText } from './chat-secrets.ts';
+import { earlierItem, MEMORY_CHARS, type EarlierSummary } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
@@ -95,7 +96,7 @@ export interface StepInput {
   /** F-156-T02: the owner allows memory summaries on the cloud route. */
   cloudSummaries?: boolean;
   historyChars?: number; // F-250-T02: room the window has for earlier exchanges; unset keeps the last 3
-  summary?: string; // F-250-T02: a local summary of the exchanges older than `context`
+  summary?: EarlierSummary; // F-250-T02: a local summary of the exchanges older than `context`
 }
 /** B-021: the first turn after Misato asked something decides, before anything else, whether the message answers her
     question or starts something new. Recorded real-model evidence (2026-11-08) showed a local model answering a new
@@ -455,7 +456,6 @@ export function parseConsult(text: string): { domain?: string; advice?: string }
   const advice = parseAdvice(lines.slice(1).join('\n'));
   return { ...(domain ? { domain } : {}), ...(advice ? { advice } : {}) };
 }
-import { earlierItem, MEMORY_CHARS } from './chat-summary.ts';
 /** The LCL budget (F-022), in characters of the prompt's JSON besides the request and the steps: the cloud route costs
     per token, so it gets less. */
 export const LCL_CHARS: Record<RouteName, number> = { local: 6000, cloud: 3000 };
@@ -470,6 +470,7 @@ export function fillLcl(
   route: RouteName,
   budget = LCL_CHARS[route],
   cloudSummaries = false,
+  memoryBudget = budget * 0.4,
 ): { memory: MemoryItem[]; earlier: EarlierItem[] } {
   const size = (v: unknown) => JSON.stringify(v).length + 1;
   const offered = memory.filter((m) => route === 'local' || (m.shareable && (m.kind !== 'summary' || cloudSummaries)));
@@ -483,7 +484,7 @@ export function fillLcl(
         : { id: m.id, text: m.text, ...(m.tainted ? { tainted: true as const } : {}) };
     if (m.tainted) item.tainted = true;
     if (m.source) item.source = m.source;
-    if (used + size(item) > budget * 0.4) continue;
+    if (used + size(item) > memoryBudget) continue;
     outMemory.push(item);
     used += size(item);
   }
@@ -670,13 +671,13 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
   // They are LCL too: counted inside the route's budget, so earlier exchanges and memory get what is left.
   const named = [originalRequest, pendingQuestion].reduce((n, t) => n + (t ? JSON.stringify(t).length + 1 : 0), 0);
   // The LCL: memory and earlier exchanges within the route's budget; local-only items never leave the machine.
-  const sized = input.historyChars !== undefined;
   const { memory, earlier } = fillLcl(
     input.memory ?? [],
-    sized ? (input.context ?? []) : (input.context ?? []).slice(-3),
+    input.historyChars ? (input.context ?? []) : (input.context ?? []).slice(-3),
     route,
-    (sized ? input.historyChars! + MEMORY_CHARS : LCL_CHARS[route]) - named,
+    (input.historyChars ? input.historyChars + MEMORY_CHARS : LCL_CHARS[route]) - named,
     input.cloudSummaries,
+    input.historyChars ? MEMORY_CHARS : undefined,
   );
   // A consultant's advice is local: it never goes to the cloud route with the request it was written for.
   const advice = input.advice && route === 'local' ? input.advice.slice(0, 600) : undefined;

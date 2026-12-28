@@ -4,6 +4,9 @@ import type { ExistingReminder, Recalled, Step, StepInput, ToolDoc, Turn } from 
 import type { SubjectIndexEntry } from './tool-index.ts';
 import type { AppliedSkill } from './skills.ts';
 
+/** The planner's call has two minutes in all (MODEL_TIMEOUT_MS): the summary takes a small part of them at most. */
+const SUMMARY_MS = 20_000;
+
 /** What the brain knows when it builds one planning turn. */
 export interface StepContext {
   params: Record<string, unknown>;
@@ -16,8 +19,8 @@ export interface StepContext {
   models: Models;
   /** Watch work stays local and writes no summary. */
   proactive: boolean;
-  /** One local-only model call. */
-  local(ask: Pick<Ask, 'system' | 'prompt'>): Promise<string>;
+  /** One local-only model call, given up when `stop` fires. */
+  local(ask: Pick<Ask, 'system' | 'prompt'>, stop: AbortSignal): Promise<string>;
 }
 
 /** The planner's input from the request's parameters. F-250-T02: the history is sized by the route's real window; the
@@ -25,11 +28,15 @@ export interface StepContext {
 export async function buildStepInput(c: StepContext): Promise<StepInput> {
   const { params } = c;
   const role = { ...c.models.local, ...c.models.roles?.misato };
+  const context = params.context as Turn[] | undefined;
+  // An answer to Misato's question carries only the exchanges of that question: all of them stay, from the first request.
+  const answering = params.clarification === true;
+  const stop = AbortSignal.timeout(SUMMARY_MS);
   const { historyChars, keep, summary } = await sizeHistory(
-    params.context as Turn[] | undefined,
+    context,
     c.route === 'cloud' ? CLOUD_WINDOW_TOKENS : (role.numCtx ?? OLLAMA_DEFAULT_WINDOW),
     role.numPredict,
-    c.proactive ? undefined : (system, prompt) => c.local({ system, prompt }),
+    c.proactive || answering ? undefined : (system, prompt) => c.local({ system, prompt }, stop),
   );
   return {
     historyChars,
@@ -45,7 +52,7 @@ export async function buildStepInput(c: StepContext): Promise<StepInput> {
         ? new Date(params.requestedAt).toISOString()
         : new Date().toISOString(),
     timeZone: c.timeZone,
-    ...(params.context ? { context: keep } : {}),
+    ...(context ? { context: answering ? context : keep } : {}),
     ...(params.memory ? { memory: params.memory as Recalled[] } : {}),
     ...(Array.isArray(params.reminders) ? { reminders: params.reminders as ExistingReminder[] } : {}),
     ...(Array.isArray(params.bases) ? { bases: params.bases as { id: string; name: string }[] } : {}),
