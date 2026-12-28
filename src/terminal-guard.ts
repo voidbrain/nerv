@@ -147,6 +147,17 @@ function codexProfile(places: GuardPlaces, worktree: string, repo: string, codex
  */
 export const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
 
+/**
+ * F-174-T64: the names of the shared services' places and of the flags that keep them shut, as Claude Code, Codex,
+ * OpenCode and agy had them when read on 2026-12-23. Another version of a program is looked at for them.
+ */
+export const KNOWN_NAMES: Readonly<Record<string, readonly string[]>> = {
+  claude: ['cc-daemon-'],
+  codex: ['app-server-control', '--no-daemon'],
+  opencode: ['--standalone', 'pty', 'service'],
+  agy: ['--no-server'],
+};
+
 export interface OpenCodePlaces {
   /** OpenCode's state and config folders. */
   folders: readonly string[];

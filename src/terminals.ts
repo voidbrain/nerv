@@ -15,7 +15,8 @@ import type { SshHost } from './ssh-hosts-limits.ts';
 import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
-import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
+import { agentList, goneOf } from './terminal-names.ts';
+import { agentCommand, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
 import { dropRoots, quotePath, readDropped, readRemotePath, saidSilent, searchDropped } from './terminal-drop.ts';
 import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
@@ -268,6 +269,7 @@ export class Terminals {
     about?: (folder: string) => Promise<string | undefined>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
+    gone?: (agent: TerminalAgent) => Promise<string[]>;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
     mains?: Pick<Guard, 'mains' | 'moved'>;
     /** Whether node-pty is there; it is an optional package. */
@@ -352,13 +354,7 @@ export class Terminals {
         ...(repo && { worktree: true }),
         ...(done?.has(id) && { done: true }),
       })),
-      agents: TERMINAL_AGENTS.map((a) => ({
-        id: a.id,
-        name: a.name,
-        install: this.has(a) ? null : a.install,
-        ...(a.id === 'codex' && { worktreeOnly: true }),
-        ...(continues(a.id) && { continues: continues(a.id) }),
-      })),
+      agents: await agentList((a) => this.has(a), this.deps.gone ?? ((a) => goneOf(a, this.deps.env))),
       hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
       ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
       mainMoved: [...this.mainMoved],

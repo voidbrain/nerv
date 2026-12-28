@@ -114,6 +114,8 @@ export interface TerminalList {
     install: string | null;
     worktreeOnly?: true;
     continues?: 'says' | 'silent';
+    /** F-174-T64: names the guard knows that the installed program no longer holds; the other terminals go on. */
+    gone?: string[];
   }[];
   /** F-174-T25: the labels of the saved SSH hosts a terminal can open on, besides this Mac. */
   hosts: string[];

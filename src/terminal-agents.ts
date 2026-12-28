@@ -56,14 +56,21 @@ export const TERMINAL_AGENTS: readonly TerminalAgent[] = [
   },
 ];
 
+/** Where a program is on the service's PATH or in one of the usual tool folders. */
+export function findProgram(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return [...(env.PATH ?? '').split(delimiter).filter(Boolean), ...toolDirs(env.HOME)]
+    .map((folder) => join(folder, name))
+    .find((path) => {
+      try {
+        accessSync(path, constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+}
+
 /** Whether a program is on the service's PATH or in one of the usual tool folders. */
 export function hasProgram(name: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  return [...(env.PATH ?? '').split(delimiter).filter(Boolean), ...toolDirs(env.HOME)].some((folder) => {
-    try {
-      accessSync(join(folder, name), constants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  return findProgram(name, env) !== undefined;
 }
