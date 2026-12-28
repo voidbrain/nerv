@@ -102,9 +102,12 @@ process.stdout.write(JSON.stringify({ url: ${JSON.stringify(PR)}, state: 'OPEN',
     notify: (line) => void notes.push(line),
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
-  const sortie = store.ledger.openSortie('owner', 'Send to an agent', 'trusted');
+  const told: string[] = [];
+  for (const what of ['watchPr', 'jobPrOpened', 'prNotNamed'] as const)
+    Object.assign(store, { [what]: () => void told.push(what) });
   /** One action through the gate, as the dashboard sends it, and the owner's yes. */
   const act = async (tool: string, args: Record<string, unknown>) => {
+    const sortie = store.ledger.openSortie('owner', tool, 'trusted');
     const p = await store.prepareProposal({ tool, args, stage: 'production' }, sortie);
     const card = store.runAction(sortie, p);
     assert.equal(card.outcome, 'approval');
@@ -139,7 +142,7 @@ process.stdout.write(JSON.stringify({ url: ${JSON.stringify(PR)}, state: 'OPEN',
         args: JSON.parse(String(r.args)) as Record<string, string>,
       }));
   return {
-    ...{ store, repo, first, notes, prompts, answer, act, approve, send, cards, remoteHead },
+    ...{ store, repo, first, notes, told, prompts, answer, act, approve, send, cards, remoteHead },
     calls: () => (existsSync(calls) ? readFileSync(calls, 'utf8') : ''),
     branches: () => git(repo, 'ls-remote', '--heads', remote).split('\n').length,
     /** Someone else's commit on the PR's branch. */
@@ -195,7 +198,7 @@ describe('F-191-T27 Send to an agent ends on the same PR', { skip: process.platf
     assert.equal(git(w.repo, 'merge-base', '--is-ancestor', w.first, args.head!), '');
     assert.equal(w.branches(), 2, 'no branch of the job on the remote');
     assert.doesNotMatch(w.calls(), /pr create/);
-    assert.equal(w.store.db.prepare('SELECT count(*) AS n FROM pr_threads').get()!.n, 0, 'no second watch');
+    assert.deepEqual(w.told, [], 'no second watch, and no step or record names it');
     assert.equal(git(w.repo, 'rev-parse', `coding/${jobId}`), args.head, 'no commit names a step');
   });
 

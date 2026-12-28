@@ -1112,15 +1112,16 @@ export function pushBranchAndOpenPr(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
   const { existingPrUrl } = request;
-  const existing = existingPrUrl === undefined ? undefined : existingPrUrlOf(existingPrUrl, branch, baseBranch);
-  if (existing) refuseOtherBranch({ prUrl: existing, branch, baseBranch, remote, repoPath }, readPr);
+  const onto = (existingPrUrl !== undefined && request.prBranch?.trim()) || branch;
+  const existing = existingPrUrl === undefined ? undefined : existingPrUrlOf(existingPrUrl, onto, baseBranch);
+  if (existing) refuseOtherBranch({ prUrl: existing, branch: onto, baseBranch, remote, repoPath, head }, readPr);
   else refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked. F-191-T09: never `--force`, so
   // git refuses a head that does not contain the remote branch.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
   try {
-    runRemoteGitSync(['push', remote, `${head}:refs/heads/${branch}`], {
+    runRemoteGitSync(['push', remote, `${head}:refs/heads/${onto}`], {
       cwd: repoPath,
       env: refWriteGitEnv(repoPath),
       timeoutMs: pushTimeoutMs,
@@ -1128,7 +1129,7 @@ export function pushBranchAndOpenPr(
   } catch (e) {
     throw timedOut('git push', pushTimeoutMs, e);
   }
-  if (existing) return { branch, remote, prUrl: existing, head };
+  if (existing) return { branch: onto, remote, prUrl: existing, head };
   try {
     const draft = request.draft ? { draft: true } : {};
     const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body, ...draft }).trim();

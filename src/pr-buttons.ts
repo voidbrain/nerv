@@ -57,10 +57,12 @@ export function prWord(
   return null;
 }
 
-/** Send to an agent: the coding job's fixed prompt, naming the PR; a merge that keeps both sides, never a rebase. */
+/** Send to an agent: the coding job's fixed prompt, naming the PR; a merge that keeps both sides, never a rebase.
+ * F-191-T27: NERV starts the job at the PR's branch and pushes its commits itself. */
 export function conflictPrompt(pr: PrState): string {
   return (
-    `Resolve the merge conflict of ${pr.repo}#${pr.pr}: check out its branch ${pr.headBranch}, merge ${pr.base} into it ` +
-    `(never rebase, never force-push), keep both sides' changes, and run the project's checks.`
+    `Resolve the merge conflict of ${pr.repo}#${pr.pr}: this worktree is at its branch ${pr.headBranch}. Merge ` +
+    `origin/${pr.base} into it (never rebase), keep both sides' changes, run the project's checks and commit the merge ` +
+    `here. Never push: NERV asks the owner to add your commits to the PR.`
   );
 }

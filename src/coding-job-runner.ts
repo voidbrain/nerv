@@ -48,8 +48,9 @@ import {
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
-import { stepFile } from './step-file.ts';
+import { stepResources, stepTitle } from './step-file.ts';
 import { proposeJobPr } from './job-pr.ts';
+import { JobsOnPrs, onPrOnly } from './job-on-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
 /**
@@ -73,6 +74,8 @@ export interface CodingJobStart {
   /** F-223-T03: the lane that covered this start, and the commit its checks were made at (the worktree starts there). */
   laneId?: string;
   startRef?: string;
+  /** F-191-T27: the open PR it works for (Send to an agent): it starts at the PR's branch and is pushed onto it. */
+  pr?: number;
 }
 
 /** B-614: what a run that goes on after its usage limit starts from, as NERV wrote it down at the limit. */
@@ -127,6 +130,8 @@ export interface CodingPrProposal {
     draft?: true;
     diffSummary: string;
     head: string;
+    existingPrUrl?: string;
+    prBranch?: string;
   };
   /**
    * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
@@ -166,8 +171,7 @@ export interface CodingJobDeps extends NeighbourDeps {
   dataDir?: string;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
-  /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
-  /** `level` only where the notice's own (`codingNoticeLevel`) does not say it. */
+  /** One line to the owner's inbox, with the job's actor (F-173-T04); `level` where `codingNoticeLevel` does not say it. */
   notify: (message: string, actor?: Actor, notice?: CodingJobNotice, level?: NoticeLevel) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
   gh?: GhRunner;
@@ -224,6 +228,7 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 export function codingJobsSchema(db: DatabaseSync): void {
   new EvaJobs(db);
   codingJobStepsSchema(db);
+  new JobsOnPrs(db);
   db.exec(LEASES_SCHEMA);
 }
 
@@ -232,18 +237,6 @@ export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
 /** B-564-T03: the job holds its repository meanwhile, so a git that hangs ends at this time. */
 const AFTER_JOB_MS = 120_000;
-
-/** B-450: a backlog step's title; undefined when it cannot be read. */
-function stepTitle(repoPath: string, stepId: string): string | undefined {
-  const title = stepFile(repoPath, stepId)?.title;
-  return typeof title === 'string' ? title : undefined;
-}
-
-/** B-551-T01: the files a backlog step names; none when it cannot be read. */
-function stepResources(repoPath: string, stepId: string): string[] {
-  const resources = stepFile(repoPath, stepId)?.resources;
-  return Array.isArray(resources) ? resources.filter((r) => typeof r === 'string') : [];
-}
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
@@ -259,6 +252,7 @@ export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly plans: CodingJobSteps;
   private readonly history: CodingJobHistory;
+  readonly onPrs: JobsOnPrs;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -290,6 +284,7 @@ export class CodingJobs {
     this.jobs = new EvaJobs(deps.db);
     this.plans = new CodingJobSteps(deps.db);
     this.history = new CodingJobHistory(deps.db);
+    this.onPrs = new JobsOnPrs(deps.db, deps);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -478,6 +473,7 @@ export class CodingJobs {
     const steps = input.steps?.map((s) => (typeof s === 'string' ? s.trim() : ''));
     if (steps && (!steps.length || steps.length > MAX_CODING_STEPS || steps.some((s) => !s)))
       throw new Error(`steps must list 1 to ${MAX_CODING_STEPS} step instructions, none empty.`);
+    if (input.pr !== undefined) onPrOnly(input);
     const jobId = `${(input.stepId ?? 'job').toLowerCase()}-${randomUUID().slice(0, 8)}`;
     if (steps)
       this.plans.plan(
@@ -487,6 +483,7 @@ export class CodingJobs {
       );
     const run = { ...input, prompt, repoId: repo.id, jobId, runId: jobId, stepped: !!steps };
     this.plans.starting(jobId, () => this.launch(run, sortieId));
+    if (input.pr !== undefined) this.onPrs.add(jobId, input.pr);
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
@@ -810,7 +807,7 @@ export class CodingJobs {
     const run = this.routeFor(input.agent, input.model, controller.signal)
       .then(async (route) => {
         if (resumes) await this.unchanged(repo.id, jobId, resumes);
-        const routed = { ...options, ...(route ? { route } : {}) };
+        const routed = { ...options, ...(await this.onPrs.startRef(repo, jobId)), ...(route ? { route } : {}) };
         return input.stepped
           ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
           : runCodingJobInWorktree(
@@ -918,7 +915,8 @@ export class CodingJobs {
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
               const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-              proposed = await proposeJobPr({ repo, jobId, stepId, res, actedBy, judged, signal }, jobLine, this.deps);
+              const job = { repo, jobId, stepId, res, actedBy, judged, signal };
+              proposed = await proposeJobPr(job, jobLine, { ...this.deps, onPrs: this.onPrs });
             }
           } finally {
             ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state);
@@ -1317,6 +1315,7 @@ export class CodingJobs {
     const first = this.history.firstOf(run.worktreeJob);
     if (!first?.prompt || this.plans.hides(run.worktreeJob)) return run;
     const steps = this.plans.steps(run.worktreeJob).map((s) => s.instruction);
+    const onPr = this.onPrs.of(run.worktreeJob);
     const retry: CodingJobRetry = {
       repoId: first.repoId,
       agent: first.agent,
@@ -1324,6 +1323,7 @@ export class CodingJobs {
       ...(first.stepId ? { stepId: first.stepId } : {}),
       prompt: first.prompt,
       ...(steps.length ? { steps } : {}),
+      ...(onPr ? { pr: onPr.pr } : {}),
     };
     return Buffer.byteLength(JSON.stringify(retry)) <= RETRY_BYTES ? { ...run, retry } : run;
   }

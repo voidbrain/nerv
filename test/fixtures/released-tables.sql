@@ -69,6 +69,10 @@ CREATE TABLE coding_job_plans(
   step_id TEXT,
   prompt TEXT NOT NULL,
   created TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE coding_job_prs(
+  job_id TEXT PRIMARY KEY,
+  pr INTEGER NOT NULL,
+  branch TEXT);
 CREATE TABLE coding_job_steps(
   job_id TEXT NOT NULL REFERENCES coding_job_plans(job_id),
   idx INTEGER NOT NULL,
