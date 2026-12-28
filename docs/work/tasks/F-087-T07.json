@@ -4,13 +4,14 @@
   "parent": "F-087",
   "title": "Print agent: watch the A1's print over the local network and report when it ends or fails",
   "goal": "Print agent: watch the A1's print over the local network and report when it ends or fails",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat: the print agent does \"both, dev mode later\". Only after the owner turns on Developer Mode (F-087-T06): Tabgha reads the A1's state on the local network (progress, layer, time left, errors), and NERV sends one inbox item when the print ends or fails, with the time and grams against the slice's estimate; nothing starts or stops a print by itself; tests against a fake printer",
     "2026-12-16: the owner chose Developer Mode (F-087-T06). Builds on F-087-T08's LAN connection (src/printer-lan.ts: TLS MQTT to the configured printer, the report topic): after a printer.start, the same watch reads the reports until the print ends or fails",
     "2026-12-18: the owner asked in chat for printer feedbacks, printer status and an AI camera stream, so this watch is wanted soon; F-087-T11 (status), F-087-T12 (live view) and F-087-T13 (AI watch) build on it, F-087-T14 is the owner check",
     "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The end notice (gcode_state FINISH or FAILED) goes as an important Telegram notice per F-249's levels, with a camera photo when F-087-T09 is done.",
-    "2026-12-28, built, not complete: src/printer-end.ts (PrintEndWatch, started in src/cli.ts) reads the A1 through the same reader as the panel, every five minutes at most, also while a print runs (docs/decisions/bambu-print-handoff.md), and only on the active main base. It tells one important notice (runtime.notice, so Telegram per F-249's levels) when a print it saw running reads FINISH, FAILED with an error of its own, or stopped at the printer, in Italian and English, with about how long it took against the printer's estimate for a print seen from its start. It only asks for the report: it starts, pauses and stops nothing. Tests: test/printer-end.test.ts (fake readings, no printer). Left: (1) the grams and time of the slice (slicer.ts filamentGrams), kept with the started print and said in the notice; (2) a print seen running before NERV restarted is told when it ended meanwhile. The camera photo is F-087-T09, the look at a real print F-087-T14."
+    "2026-12-28, built, not complete: src/printer-end.ts (PrintEndWatch, started in src/cli.ts) reads the A1 through the same reader as the panel, every five minutes at most, also while a print runs (docs/decisions/bambu-print-handoff.md), and only on the active main base. It tells one important notice (runtime.notice, so Telegram per F-249's levels) when a print it saw running reads FINISH, FAILED with an error of its own, or stopped at the printer, in Italian and English, with about how long it took against the printer's estimate for a print seen from its start. It only asks for the report: it starts, pauses and stops nothing. Tests: test/printer-end.test.ts (fake readings, no printer). Left: (1) the grams and time of the slice (slicer.ts filamentGrams), kept with the started print and said in the notice; (2) a print seen running before NERV restarted is told when it ended meanwhile. The camera photo is F-087-T09, the look at a real print F-087-T14.",
+    "2026-12-28, implemented (job branch coding/f-087-t07-34dd2e7e): both lefts done. printer.start (startLanPrint) writes print-watch.json in the home with the grams the sliced file says (slice_info.config used_g, src/printer-record.ts); the watch gives them to the print it sees begin within 10 minutes of that start, and the notice says them (\"Slice estimate: 12.5 g.\" / \"Stima del file: 12.5 g.\") beside the time against the printer's estimate. The print being watched is kept in the same file, so one seen running before NERV restarted is told when it ended meanwhile, without a time (it was found ended, not seen to end). Tests: test/printer-end.test.ts. Left: the camera photo (F-087-T09) and the look at a real print (F-087-T14, owner)."
   ],
   "dependsOn": [
     "F-087-T08"
@@ -22,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2970,
+      "train": 2980,
+      "commit": "d6b9d9fe0c5321431da9626450d70137829b62b4"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,7 +43,7 @@
     "estimate": "1.5 h agent",
     "basis": "3 h estimated 2026-12-10; 1.5 h left on 2026-12-28 for the slice figures and the restart. Not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -56,6 +66,14 @@
     {
       "pr": 2944,
       "note": "opened by NERV from coding/f-087-t07-8ca06fc1"
+    },
+    {
+      "pr": 2956,
+      "note": "opened by NERV from coding/f-087-t07-34dd2e7e"
+    },
+    {
+      "pr": 2970,
+      "note": "reviewed and landed together"
     }
   ],
   "areas": [

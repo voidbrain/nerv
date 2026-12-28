@@ -39,6 +39,13 @@ export interface WatchWork extends WatchRun {
   readOnly: boolean;
   model?: string;
 }
+/** A schedule's run: not bound to a `config.json` definition, so a changed config never cancels it. */
+const SCHEDULE_DEFINITION = 'schedule';
+export interface ScheduleStart {
+  schedule: string;
+  slot: string;
+  request: string;
+}
 const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid watch object.');
@@ -185,7 +192,9 @@ export class Watch {
           .map((t) => [t.id, binding(t, stages.get(t.id)!, pilots.find((p) => p.id === t.pilot)?.model)]),
       );
       const active = this.db
-        .prepare("SELECT trigger_id,sortie_id,definition FROM watch_runs WHERE state IN ('pending','running')")
+        .prepare(
+          "SELECT trigger_id,sortie_id,definition FROM watch_runs WHERE state IN ('pending','running') AND trigger_id NOT LIKE 'sched:%'",
+        )
         .all() as { trigger_id: string; sortie_id: string; definition: string }[];
       for (const row of active)
         if (definitions.get(row.trigger_id) !== row.definition) {
@@ -264,6 +273,32 @@ export class Watch {
     if (invalidPilot) throw Error('Watch pilot is missing or retired; prior work for it was revoked.');
     return admitted;
   }
+  /**
+   * F-256-T03: the runs of schedules that started (a request or a check). They are proactive sorties at the prototype
+   * stage, so a write is refused as for a watch; the schedule's own ID is the run's trigger, its time the slot. Runs
+   * that are already there are not made again. Returns the new ones.
+   */
+  admitScheduled(starts: ScheduleStart[], now = new Date()): WatchRun[] {
+    return transaction(this.db, () => {
+      const out: WatchRun[] = [];
+      for (const start of starts) {
+        if (this.db.prepare('SELECT 1 FROM watch_runs WHERE trigger_id=? AND slot=?').get(start.schedule, start.slot))
+          continue;
+        const sortieId = this.ledger.openProactive(
+          'schedule',
+          start.slot,
+          start.request.slice(0, 500),
+          { stage: 'prototype', maxActions: 1 },
+          now,
+        );
+        this.db
+          .prepare("INSERT INTO watch_runs VALUES(?,?,?,?,?,?,'pending',?,NULL,NULL)")
+          .run(start.schedule, start.slot, sortieId, start.request, 3, SCHEDULE_DEFINITION, now.toISOString());
+        out.push(this.get(sortieId)!);
+      }
+      return out;
+    });
+  }
   authorized(sortieId: string, value: unknown, pilots: Pilot[]): boolean {
     const run = this.get(sortieId);
     if (!run || !['running', 'done'].includes(run.state)) return false;
@@ -271,6 +306,7 @@ export class Watch {
       .prepare('SELECT w.definition,s.status FROM watch_runs w JOIN sorties s ON s.id=w.sortie_id WHERE w.sortie_id=?')
       .get(sortieId) as { definition: string; status: string } | undefined;
     if (!row || !['open', 'done'].includes(row.status)) return false;
+    if (row.definition === SCHEDULE_DEFINITION) return true;
     const trigger = validateWatch(value).triggers.find((t) => t.id === run.trigger);
     if (!trigger) return false;
     const pilot = pilots.find((p) => p.id === trigger.pilot && !p.retired);
