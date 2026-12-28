@@ -10,6 +10,7 @@ import { CodingJobs, type CodingJobEnd } from '../src/coding-job-runner.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
+import { card } from '../src/telegram.ts';
 
 /**
  * F-228-T04: a real npm against a registry on loopback. Every fixture package has install scripts that write a marker:
@@ -56,10 +57,11 @@ function addPackage(name: string, version: string, dependencies: Record<string, 
   const sri = 'sha512-' + createHash('sha512').update(tgz).digest('base64');
   integrity.set(`${name}@${version}`, sri);
   const dist = { tarball: url, integrity: sri, shasum: createHash('sha1').update(tgz).digest('hex') };
+  const before = packuments.get(`/${name}`) as { versions: object } | undefined;
   packuments.set(`/${name}`, {
     name,
     'dist-tags': { latest: version },
-    versions: { [version]: { name, version, dependencies, scripts, dist } },
+    versions: { ...before?.versions, [version]: { name, version, dependencies, scripts, dist } },
   });
 }
 
@@ -80,6 +82,10 @@ before(async () => {
   addPackage('tiny-util', '1.0.0');
   addPackage('tiny-date', '1.2.3', { 'tiny-util': '1.0.0' });
   addPackage('stranger', '1.0.0', { 'tiny-util': '1.0.0' });
+  // B-640-T02: newer versions; 2.0.0 also needs a newer tiny-util.
+  addPackage('tiny-util', '2.0.0');
+  addPackage('tiny-date', '1.3.0', { 'tiny-util': '1.0.0' });
+  addPackage('tiny-date', '2.0.0', { 'tiny-util': '2.0.0' });
 });
 after(() => {
   server?.close();
@@ -605,5 +611,202 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
     assert.equal(jobs.list().length, 1);
     assert.equal(git(repo, 'rev-parse', `coding/${jobId}`), git(repo, 'rev-parse', 'main'));
     assert.match(inbox.join('\n'), /stranger@1\.2\.3.*needs your approval/);
+  });
+});
+
+describe('B-640-T02 a newer version of a dependency', { skip }, () => {
+  /** The repository uses tiny-date 1.2.3, in `list`. */
+  const using = (list: 'dependencies' | 'devDependencies' = 'dependencies', range = '^1.2.3') => {
+    const dev = list === 'devDependencies' ? { dev: true } : {};
+    const locked = (name: string, version: string, extra: object = {}) =>
+      Object.fromEntries(
+        Object.entries(entry(name, version)).map(([path, e]) => [
+          path,
+          { ...e, ...dev, hasInstallScript: true, ...extra },
+        ]),
+      );
+    const lock = lockOf(
+      'sample',
+      { ...locked('tiny-date', '1.2.3', { dependencies: { 'tiny-util': '1.0.0' } }), ...locked('tiny-util', '1.0.0') },
+      { hasInstallScript: true, [list]: { 'tiny-date': range } },
+    );
+    return jobRepo({ [list]: { 'tiny-date': range } }, lock);
+  };
+  const everywhere = () => {
+    const packages = ['1.2.3', '1.3.0', '2.0.0'].map((v) => lockOf('other', entry('tiny-date', v)));
+    return knownPackages([
+      ...packages,
+      lockOf('a', entry('tiny-util', '1.0.0')),
+      lockOf('b', entry('tiny-util', '2.0.0')),
+    ]);
+  };
+  const install = (
+    r: { repo: string; root: string },
+    w: { wt: string; branch: string },
+    version: string,
+    replaces: string | undefined,
+    known = everywhere(),
+  ) =>
+    installApprovedPackage({
+      repoPath: r.repo,
+      worktreePath: w.wt,
+      branch: w.branch,
+      baseBranch: 'main',
+      request: { name: 'tiny-date', version, dev: false, why: 'new parts' },
+      ...(replaces === undefined ? {} : { replaces }),
+      gate: (p) => gatePackage(p, known, []),
+      registry,
+      cache: temp('nerv-b640-cache-'),
+    });
+
+  for (const list of ['dependencies', 'devDependencies'] as const)
+    it(`moves only the named package, in ${list} where it is, and runs no script`, async () => {
+      const r = using(list);
+      const w = worktree(r.repo, r.root);
+      const out = await install(r, w, '1.3.0', '1.2.3');
+      assert.equal(out.ok, true, JSON.stringify(out));
+      noMarkers();
+      assert.deepEqual(git(r.repo, 'diff', '--name-only', 'main', w.branch).split('\n'), [
+        'package-lock.json',
+        'package.json',
+      ]);
+      const read = (ref: string, file: string) => JSON.parse(git(r.repo, 'show', `${ref}:${file}`));
+      const [before, after] = [read('main', 'package.json'), read(w.branch, 'package.json')];
+      assert.deepEqual(after, { ...before, [list]: { 'tiny-date': '1.3.0' } });
+      const [old, now] = [read('main', 'package-lock.json').packages, read(w.branch, 'package-lock.json').packages];
+      assert.deepEqual(Object.keys(now), Object.keys(old));
+      assert.deepEqual(now['node_modules/tiny-util'], old['node_modules/tiny-util']);
+      assert.equal(now['node_modules/tiny-date'].version, '1.3.0');
+      assert.equal(now['node_modules/tiny-date'].integrity, integrity.get('tiny-date@1.3.0'));
+      assert.match(git(r.repo, 'log', '-1', '--format=%s', w.branch), /update tiny-date from 1\.2\.3 to 1\.3\.0/);
+    });
+
+  it('refuses it without the version it replaces, or with another one, and commits nothing', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    for (const replaces of [undefined, '1.2.2'])
+      assert.match(JSON.stringify(await install(r, w, '1.3.0', replaces)), /already a dependency|not 1\.2\.2/);
+    assert.equal(git(r.repo, 'rev-parse', w.branch), git(r.repo, 'rev-parse', 'main'));
+  });
+
+  it('refuses the same or an older version', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    for (const version of ['1.2.3', '1.2.2', '1.2.3-rc.1', '0.9.0'])
+      assert.match(JSON.stringify(await install(r, w, version, '1.2.3')), /is not newer than 1\.2\.3/);
+  });
+
+  it('refuses it when another locked package would move too', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    assert.match(JSON.stringify(await install(r, w, '2.0.0', '1.2.3')), /beyond the named package/);
+    assert.equal(git(r.repo, 'rev-parse', w.branch), git(r.repo, 'rev-parse', 'main'));
+  });
+
+  it('stops on an integrity that differs from the one another repository uses', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    const other = knownPackages([lockOf('other', entry('tiny-date', '1.3.0', 'sha512-' + 'e'.repeat(86) + '=='))]);
+    assert.match(JSON.stringify(await install(r, w, '1.3.0', '1.2.3', other)), /integrity differs/);
+  });
+
+  it('refuses a branch whose own files say another old version than main', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    const lock = readFileSync(join(w.wt, 'package-lock.json'), 'utf8');
+    writeFileSync(join(w.wt, 'package-lock.json'), lock.replace('"version": "1.2.3"', '"version": "1.2.9"'));
+    git(w.wt, 'commit', '-qam', 'job');
+    git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+    assert.match(JSON.stringify(await install(r, w, '1.3.0', '1.2.9')), /differs from main/);
+  });
+
+  // The join: job, request, card, install, restart. The other repository already uses the new version, and it is on the
+  // allowlist: a new package would be pre-approved, a change of one in use never is.
+  const upgrade = (version: string, more: { dev?: boolean; list?: 'dependencies' | 'devDependencies' } = {}) => {
+    const { root, repo } = using(more.list);
+    const used = lockOf('other', { ...entry('tiny-date', '1.3.0'), ...entry('tiny-util', '1.0.0') });
+    const other = otherRepo(root, used);
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const inbox: string[] = [];
+    const cache = temp('nerv-b640-cache-');
+    let runs = 0;
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [
+        { id: 'sample', localPath: repo, defaultBranch: 'main' },
+        { id: 'other', localPath: other, defaultBranch: 'main' },
+      ],
+      runnerFor: () => async () => ({
+        testPassed: true,
+        testSummary:
+          ++runs === 1
+            ? `NERV-PACKAGE-REQUEST ${JSON.stringify({ name: 'tiny-date', version, dev: more.dev ?? false, why: 'new parts' })}`
+            : 'ok',
+        tokens: 1,
+        costUsd: 0,
+      }),
+      notify: (m) => inbox.push(m),
+      packageAllowlist: () => [`tiny-date@${version}`],
+      requestPackageApproval: (c) => store.proposePackageCard(c),
+      installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
+    });
+    store.codingJobs = jobs;
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const run = async () => {
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Update' }, sortie);
+      await jobs.settled(jobId);
+      return jobId;
+    };
+    const waiting = () =>
+      store.ledger.pendingApprovals(new Date(), 20).find((a) => a.card.tool === 'coding.install_package');
+    return { repo, store, jobs, inbox, run, waiting };
+  };
+
+  it("asks the owner on the package's card with the old and the new version, and installs only after the yes", async () => {
+    const h = upgrade('1.3.0');
+    const jobId = await h.run();
+    const asked = h.waiting();
+    assert.ok(asked, h.inbox.join('\n'));
+    assert.deepEqual([asked.card.args.version, asked.card.args.replaces], ['1.3.0', '1.2.3']);
+    assert.match(card(asked).text, /npm package tiny-date@1\.3\.0 instead of 1\.2\.3 for sample/);
+    const branch = `coding/${jobId}`;
+    assert.equal(git(h.repo, 'rev-parse', branch), git(h.repo, 'rev-parse', 'main'), 'nothing before the yes');
+    assert.equal(h.jobs.list().length, 1);
+    const out = await h.store.decide(asked.id, 'approve', 'telegram').pending;
+    const again = h.jobs.list().find((j) => j.jobId !== jobId);
+    assert.ok(again, JSON.stringify(out));
+    await h.jobs.settled(again.jobId);
+    assert.equal(JSON.parse(git(h.repo, 'show', `${branch}:package.json`)).dependencies['tiny-date'], '1.3.0');
+    noMarkers();
+  });
+
+  it('says on the card which list the package is in, whatever the job said', async () => {
+    const h = upgrade('1.3.0', { list: 'devDependencies', dev: false });
+    await h.run();
+    assert.equal(h.waiting()?.card.args.dev, true, h.inbox.join('\n'));
+  });
+
+  it('makes no card for the same or an older version', async () => {
+    for (const version of ['1.2.3', '1.0.0']) {
+      const h = upgrade(version);
+      await h.run();
+      assert.equal(h.waiting(), undefined);
+      assert.match(h.inbox.join('\n'), /is not newer than 1\.2\.3/);
+      assert.equal(h.jobs.list().length, 1);
+    }
+  });
+
+  it('does not run an approval whose old version no longer holds on main', async () => {
+    const h = upgrade('1.3.0');
+    const jobId = await h.run();
+    const lock = readFileSync(join(h.repo, 'package-lock.json'), 'utf8');
+    writeFileSync(join(h.repo, 'package-lock.json'), lock.replace('"version": "1.2.3"', '"version": "1.2.9"'));
+    git(h.repo, 'commit', '-qam', 'moved');
+    git(h.repo, 'push', '-q', 'origin', 'main');
+    const out = await h.store.decide(h.waiting()!.id, 'approve', 'telegram').pending;
+    assert.match(JSON.stringify(out), /differs from main/);
+    assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
+    assert.equal(h.jobs.list().length, 1);
   });
 });

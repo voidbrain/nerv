@@ -71,6 +71,8 @@ describe('F-228-T03 package request', () => {
 
   it('tells the job how to ask, and that it must not edit package.json itself', () => {
     assert.match(JOB_RULES, /NERV-PACKAGE-REQUEST/);
+    // B-640-T02
+    assert.match(JOB_RULES, /package the repository does not have, or a newer version of one it has/);
     assert.match(JOB_RULES, /exact version/);
   });
 });
