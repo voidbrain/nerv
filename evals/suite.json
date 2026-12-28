@@ -736,7 +736,8 @@
         "test/base-update.browser.mjs",
         "test/timeline-trains.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/eva-old-look.browser.mjs"
+        "test/eva-old-look.browser.mjs",
+        "test/panels-phone.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -745,7 +746,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 15
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-ab",
