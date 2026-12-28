@@ -1,12 +1,11 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxBadge, BxHeartbeatTrace } from '@voidbrain/bricks/components';
+import { BxBadge, BxCard, BxHeartbeatTrace } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { cagesView, cagesWords, type Cage, type EvaInstancesSnapshot } from '../../src/eva-cages-view.ts';
 import { Language } from './language.ts';
 import { PixelMark } from './pixel-mark.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 const POLL_MS = 10_000;
 
@@ -18,10 +17,10 @@ const POLL_MS = 10_000;
  */
 @Component({
   selector: 'nerv-eva-cages-panel',
-  imports: [BxBadge, BxHeartbeatTrace, Panel, PixelMark],
+  imports: [BxBadge, BxHeartbeatTrace, BxCard, PixelMark],
   template: `
-    <nerv-panel [heading]="w().title" headingId="dash-cages" id="cages">
-      <span panel-meta class="meta" data-testid="ec-sub">{{ read() ? view().summary : '' }}</span>
+    <bx-card class="nerv-panel" flow [heading]="w().title" headingId="dash-cages" id="cages">
+      <span bx-card-meta class="meta" data-testid="ec-sub">{{ read() ? view().summary : '' }}</span>
       @if (failure()) {
         <p class="warn" role="status" data-testid="ec-failed">{{ failure() }}</p>
       }
@@ -68,7 +67,7 @@ const POLL_MS = 10_000;
       } @else if (!failure()) {
         <p class="meta">{{ w().reading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

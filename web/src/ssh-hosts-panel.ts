@@ -1,6 +1,7 @@
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal } from '@angular/core';
 import {
   BxButton,
+  BxCard,
   BxCombobox,
   BxFormField,
   BxInput,
@@ -11,7 +12,6 @@ import type { SshConfigNote, SshConfigRead } from '../../src/ssh-config.ts';
 import { SSH_HOSTS_MAX, SSH_LABEL_MAX, type SshHost } from '../../src/ssh-hosts-limits.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 const NOTE = {
   broken: 'shNoteBroken',
@@ -29,11 +29,11 @@ const NOTE = {
  */
 @Component({
   selector: 'nerv-ssh-hosts-panel',
-  imports: [BxButton, BxCombobox, BxFormField, BxInput, BxListRow, Panel],
+  imports: [BxButton, BxCombobox, BxFormField, BxInput, BxListRow, BxCard],
   template: `
-    <nerv-panel [heading]="t().shTitle" headingId="dash-ssh-hosts" id="ssh-hosts">
+    <bx-card class="nerv-panel" flow [heading]="t().shTitle" headingId="dash-ssh-hosts" id="ssh-hosts">
       @if (hosts(); as saved) {
-        <span panel-meta class="meta" data-testid="sh-count">{{ saved.length }} / {{ most }} {{ t().shSaved }}</span>
+        <span bx-card-meta class="meta" data-testid="sh-count">{{ saved.length }} / {{ most }} {{ t().shSaved }}</span>
       }
       <p class="meta">{{ t().shAbout }}</p>
       @if (hosts(); as saved) {
@@ -122,7 +122,7 @@ const NOTE = {
         }
       </div>
       <p role="status" data-testid="sh-status" [class]="failed() ? 'danger' : 'ok'">{{ failed() || said() }}</p>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

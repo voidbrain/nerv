@@ -38,6 +38,7 @@ import { Session } from './session.ts';
 import {
   columnsFor,
   highlightRoles,
+  lineage,
   lineRole,
   recordDocOf,
   proposalDocTarget,
@@ -177,6 +178,7 @@ import {
   treeLine,
   treePath,
 } from './work-graph-pages.ts';
+import { GraphPicks, HoldsUpPanel } from './holds-up.ts';
 import { WindowLine, onScrollFrame, placeNow, putBack, sheetRoom, type Place } from './work-graph-place.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
@@ -347,6 +349,8 @@ function readRiverLines(): boolean {
     BacklogView,
     BxDraftBar,
     StallAlerts,
+    HoldsUpPanel,
+    GraphPicks,
     QueueRows,
     QueueStop,
   ],
@@ -538,21 +542,7 @@ function readRiverLines(): boolean {
             <span>{{ countText(t().wgCountSelected, sel) }}</span>
           }
         </p>
-        @if (areas().length) {
-          <span class="wg-area-chips" role="group" [attr.aria-label]="t().wgAreaChips">
-            @for (ref of areas(); track ref) {
-              <button
-                type="button"
-                class="wg-area-chip"
-                data-testid="wg-area-chip"
-                [attr.aria-label]="t().wgAreaChipOff + ' ' + areaTitle(ref)"
-                (click)="areaOff.emit(ref)"
-              >
-                {{ areaTitle(ref) }}<span aria-hidden="true"> ×</span>
-              </button>
-            }
-          </span>
-        }
+        <nerv-graph-picks [areas]="areaPicks()" [chain]="chainOf()" (areaOff)="areaOff.emit($event)" (chainOff)="refocus(chainOf()); chainOf.set('')" />
         @if (moveUsed()) {
           <button
             type="button"
@@ -1556,6 +1546,15 @@ function readRiverLines(): boolean {
                 </p>
               }
             </section>
+            <nerv-holds-up
+              [nodes]="graph().nodes"
+              [areas]="areaList()"
+              [step]="sel.id"
+              [run]="runForecast()"
+              [now]="forecastNow"
+              [only]="chainOf() === sel.id"
+              (onlyChange)="chainOf.set($event ? sel.id : '')"
+            />
             <dl class="wg-detail-dl">
               <dt>{{ t().wgFilterRepo }}</dt>
               <dd data-testid="wg-project">{{ repoMark(graph().repos, sel.repo).name }}</dd>
@@ -1837,29 +1836,6 @@ function readRiverLines(): boolean {
       font-size: 12px;
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
-    .wg-area-chips {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-    .wg-area-chip {
-      min-height: 24px;
-      padding: 0 8px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .wg-area-chip:hover {
-      border-color: var(--accent);
-    }
-    .wg-area-chip:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
@@ -2542,18 +2518,24 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
+    /* On the card's bottom edge: the 4px under its buttons and the 8px to a card below hold it, clear of that one's rank,
+       so it covers nothing; on a list row, on its top edge (B-634). */
     .wg-role {
       position: absolute;
-      top: -8px;
-      right: 8px;
+      bottom: -8px;
+      left: 14px;
       z-index: 2;
-      padding: 0 6px;
-      border-radius: 9px;
+      padding: 0 5px;
+      border-radius: 6px;
       border: 1px solid var(--accent);
       background: var(--panel2);
       color: var(--text);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
+      line-height: 10px;
+    }
+    .wg-row .wg-role {
+      inset: -9px 8px auto auto;
     }
     .wg-tree-card .wg-role {
       position: static;
@@ -3475,14 +3457,7 @@ export class WorkGraphView {
       await this.positionsDraft.save({ positions: r.positions });
       this.pickAdded.set(r.added);
     }
-    // A card that moved lanes is drawn anew, so the focus the menu gave back is lost: it goes to the new card.
-    afterNextRender(
-      () => {
-        if (document.activeElement && document.activeElement !== document.body) return;
-        this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
-      },
-      { injector: this.injector },
-    );
+    this.refocus(id);
   }
   private readonly injector = inject(Injector);
   /** F-164-T04: Select mode: a checkbox on each open card; the steps picked, in the order picked (numbered 1..n). */
@@ -3658,6 +3633,12 @@ export class WorkGraphView {
     source: this.graph,
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
+  /** F-275-T01: the step whose chain alone is drawn, whole, whatever areas or search are picked; '' draws all. */
+  protected readonly chainOf = linkedSignal<WorkGraphData, string>({
+    source: this.graph,
+    computation: (g, prev) => (g.nodes.some((n) => n.id === prev?.value) ? prev!.value : ''),
+  });
+  protected readonly areaPicks = computed(() => this.areas().map((ref) => ({ ref, title: this.areaTitle(ref) })));
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
   private readonly viewsStore = inject(WorkshopViewsStore);
   protected readonly views = this.viewsStore.views;
@@ -3665,11 +3646,12 @@ export class WorkGraphView {
   /** The steps the area pick, the search and Hide to verify leave, in queue order (done ones included). */
   private readonly filtered = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
-    const nodes = (
-      this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes
-    )
-      .filter((n) => !this.hideVerify() || !toVerify(n))
-      .filter((n) => !n.category || !this.hiddenCats().includes(n.category));
+    const chain = this.chainOf() && lineage(this.graph().nodes, this.chainOf());
+    const nodes = chain
+      ? this.graph().nodes.filter((n) => chain.has(n.id))
+      : (this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes)
+          .filter((n) => !this.hideVerify() || !toVerify(n))
+          .filter((n) => !n.category || !this.hiddenCats().includes(n.category));
     return [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
@@ -4022,16 +4004,17 @@ export class WorkGraphView {
    * keeping or moving one in either place shows in the other at once.
    */
   private readonly forecastStore = inject(ForecastStore);
-  private readonly forecastNow = Date.now();
+  protected readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
     const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
   /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
-  private readonly allForecast = computed(() => {
+  protected readonly runForecast = computed(() => {
     const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
-    return forecast(this.graph().nodes, settings, speed, this.forecastNow);
+    return (nodes: readonly WorkGraphNode[]) => forecast(nodes, settings, speed, this.forecastNow);
   });
+  private readonly allForecast = computed(() => this.runForecast()(this.graph().nodes));
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
   protected readonly unscheduledHours = computed(() => {
     const sessions = this.turnSessions();
@@ -4688,7 +4671,9 @@ export class WorkGraphView {
     // A treemap tile's button is inside bx-step-card, whose own element takes no focus.
     const at = ev.currentTarget as HTMLElement | null;
     this.opener = at?.querySelector('button') ?? at;
-    this.selectNode(id);
+    // F-275-T01: a second click ends the pick; the second half of a double click does not.
+    if (id !== this.selectedId()) this.selectNode(id);
+    else if ((ev as MouseEvent).detail < 2) this.closePanel();
   }
 
   /** F-164-T66: lights a step's card and lineage from outside the graph, as hovering it does ('' ends it). */
@@ -4718,6 +4703,7 @@ export class WorkGraphView {
     this.ignoreOutsideClick = true;
     setTimeout(() => (this.ignoreOutsideClick = false), 0);
     this.selectedId.set(id);
+    if (this.chainOf()) this.chainOf.set(id);
     this.reveal(id);
     this.ownerLink.set('');
     this.explainText.set('');
@@ -4839,6 +4825,21 @@ export class WorkGraphView {
       this.copyTimer = null;
       if (this.copiedId() === id) this.copiedId.set(null);
     }, 1800);
+  }
+
+  /**
+   * The step's card gets the focus once it is drawn, unless something else has it: after a move to another lane, which
+   * draws it anew, and after the chip that ends the chain, which goes with it.
+   */
+  protected refocus(id: string): void {
+    const card = `.wg-node[data-node-id="${CSS.escape(id)}"]`;
+    afterNextRender(
+      () => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>(card)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected closePanel(): void {

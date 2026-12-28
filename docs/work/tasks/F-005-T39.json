@@ -4,13 +4,15 @@
   "parent": "F-005",
   "title": "CI runs the update's trial on the tables released so far",
   "goal": "A change that drops a table, a column or an index is red before it merges, not when the live NERV refuses the update",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed file holds the tables, columns, indexes and triggers that a base can have by now, without a row (test/fixtures/released-tables.sql); a tool renews it (tools/released-tables.mjs)",
     "CI runs rehearseUpgrade, the update's own trial, on a database made from that file; it fails when this version loses one of them, in seconds",
     "It goes red with what F-276-T01 did in #2920, and when a column or an index goes",
     "A change that adds a table or a column fails until the file has it too, so the file is never behind",
-    "2026-12-27, implemented: test/released-tables.test.ts. On main as merged with #2920 it failed with the live update's own words, \"Table outside_agents is missing after the reader ran.\"; with the repair it passes, in 2 s. The file began from the live base's table definitions, no rows, because 26 tables and indexes are made only when first used. Not covered: rows that a change deletes, since the file has none (the trial before the real update sees those); a table made only when first used, until `--from DATABASE` adds it; and on Windows only the check that the file is complete runs"
+    "2026-12-27, implemented: test/released-tables.test.ts. On main as merged with #2920 it failed with the live update's own words, \"Table outside_agents is missing after the reader ran.\"; with the repair it passes, in 2 s. The file began from the live base's table definitions, no rows, because 26 tables and indexes are made only when first used. Not covered: rows that a change deletes, since the file has none (the trial before the real update sees those); a table made only when first used, until `--from DATABASE` adds it; and on Windows only the check that the file is complete runs",
+    "2026-12-28, repaired after CI: tools/released-tables.mjs did nothing when it was started through a linked path; it has the start check of the other tools now (test/tools-symlink.test.mjs)",
+    "2026-12-28, reviewed in a fresh context and closed by a reader who did not build it, on main 93ec76bfc (#2923; CI run 52189918026 on the same tree, green on Linux, Windows and in all browser groups). test/released-tables.test.ts and test/tools-symlink.test.mjs pass (62). Tests fail when the Store drops outside_agents as in #2920, and when a table is taken out of the file. Nothing to repair was found"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,12 +34,21 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-27 in about half an hour at agent speed.",
-    "reviewed": "2026-12-27",
+    "basis": "Built 2026-12-27 in about half an hour at agent speed. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "built"
+    },
+    {
+      "pr": 2927,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

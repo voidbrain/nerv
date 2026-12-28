@@ -25,7 +25,7 @@ F-247-T03, by the brief in [look checks](../../agents/look-checks.md), in the or
 
 ## Seen on the way
 
-Outside the acceptance of the ten, not changed here and without a record yet:
+Outside the acceptance of the ten and not changed here; they are the four steps of B-635:
 
 - Your turn: the date field of a card stands closer to the card below it than to its own ([picture](F-164-T83-1440-side-column.png)).
 - Home: with a line above the page, the field to write to Misato is below the window at 1440 × 1000 px ([picture](B-588-T01-home-light.png)).

@@ -239,6 +239,13 @@ export const methodSchemas = {
     properties: { repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' } },
     additionalProperties: false,
   },
+  // F-185-T39: the closing sweep's records-only PR; the steps come from the database, never from the caller.
+  'queue.openSweepPr': {
+    type: 'object',
+    required: ['repo'],
+    properties: { repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' } },
+    additionalProperties: false,
+  },
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],

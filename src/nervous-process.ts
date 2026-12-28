@@ -52,11 +52,12 @@ import { factKey } from './memory.ts';
 import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
+import { startCodexUsage } from './codex-usage.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { AUTO_LAND_MS } from './auto-land.ts';
-import { landFailure } from './queue-land.ts';
+import { inFixedWords } from './sweep-pr.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
@@ -169,8 +170,7 @@ const timer = setInterval(() => {
     console.error('Nervous scheduler tick failed.');
   }
 }, 250);
-// F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
-// child process, so the scheduler keeps ticking meanwhile; one pass at a time.
+// F-090-T04: sessions at their usage limit go on once after the reset, in a child process of its own; one pass at a time.
 let resuming: Promise<void> | undefined;
 const stopResumes = new AbortController();
 const killResumes = new AbortController();
@@ -205,6 +205,7 @@ const resumeLimited = () => {
 };
 const resumeTimer = setInterval(resumeLimited, 60_000);
 resumeLimited();
+const stopCodexUsage = underTestRunner() ? undefined : startCodexUsage(); // B-439-T10
 const registry = () =>
   new Registry(
     store.db,
@@ -327,9 +328,9 @@ process.on('message', (value: unknown) => {
         return store.saveQueueGoOn(params.go as import('./window-hold.ts').GoOn, params.by as 'page' | 'phone');
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
-        return store.queueLandGreen(params.repo as string).catch((e: unknown) => {
-          throw new RpcFault(-32603, landFailure(e));
-        });
+        return inFixedWords(store.queueLandGreen(params.repo as string));
+      case 'queue.openSweepPr':
+        return inFixedWords(store.openSweepPr(params.repo as string));
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
@@ -860,9 +861,8 @@ let stopped = false;
 function stop() {
   if (stopped) return;
   stopped = true;
-  clearInterval(timer);
-  clearInterval(resumeTimer);
-  clearInterval(landTimer);
+  for (const t of [timer, resumeTimer, landTimer]) clearInterval(t);
+  stopCodexUsage?.();
   stopResumes.abort();
   prPoller.stop();
   endMacHelpers();

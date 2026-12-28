@@ -19,7 +19,7 @@ const LEFT = ['needs', 'sorties', 'next'];
 const MIDDLE = ['flow', 'detail', 'comms'];
 const RIGHT = ['away', 'health', 'settings', 'usage', 'bases', 'pilots', 'tools', 'skills', 'lilith'];
 
-const ids = `[...document.querySelectorAll('.board > .col')].map((c) => [...c.querySelectorAll('nerv-panel[id]')].map((p) => p.id))`;
+const ids = `[...document.querySelectorAll('.board > .col')].map((c) => [...c.querySelectorAll('.nerv-panel[id]')].map((p) => p.id))`;
 /** @param {string} col the columns' selector */
 const boxes = (col) =>
   `[...document.querySelectorAll(${JSON.stringify(col)})].map((c) => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; })`;
@@ -80,7 +80,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
         old.push(await evaluate(boxes('main.grid > .col')));
       }
       await size(1440, 900);
-      const ready = `!!document.querySelector('.so-row') && !!document.querySelector('.nd-card') && !!document.querySelector('nerv-comms-panel bx-composer input') && !!document.querySelector('nerv-lilith-panel nerv-panel') && !!document.querySelector('nerv-settings-panel input[type=number]')`;
+      const ready = `!!document.querySelector('.so-row') && !!document.querySelector('.nd-card') && !!document.querySelector('nerv-comms-panel bx-composer input') && !!document.querySelector('nerv-lilith-panel .nerv-panel') && !!document.querySelector('nerv-settings-panel input[type=number]')`;
       await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
       await until(ready, 30000);
 
@@ -100,7 +100,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
         RIGHT,
         'right',
       );
-      const seen = `[...document.querySelectorAll('.board > .col')].every((c) => { const tops = [...c.querySelectorAll('nerv-panel')].map((p) => p.getBoundingClientRect().top); return tops.every((t, i) => !i || t > tops[i - 1]); })`;
+      const seen = `[...document.querySelectorAll('.board > .col')].every((c) => { const tops = [...c.querySelectorAll('.nerv-panel')].map((p) => p.getBoundingClientRect().top); return tops.every((t, i) => !i || t > tops[i - 1]); })`;
       assert.equal(await evaluate(seen), true, 'the code has the order that is seen');
 
       for (const [i, [w, h]] of WIDTHS.entries()) {
@@ -131,7 +131,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
       await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
       const end = `(() => { const c = document.querySelectorAll('.board > .col')[2]; return c.scrollTop > 0 && Math.abs(c.scrollHeight - c.clientHeight - c.scrollTop) < 2; })()`;
       await until(end, 5000);
-      const clear = `(() => { const last = [...document.querySelectorAll('.board > .col')[2].querySelectorAll('nerv-panel')].at(-1).getBoundingClientRect(); const chat = document.querySelector('bx-chat-popover button').getBoundingClientRect(); return last.bottom <= chat.top || last.right <= chat.left; })()`;
+      const clear = `(() => { const last = [...document.querySelectorAll('.board > .col')[2].querySelectorAll('.nerv-panel')].at(-1).getBoundingClientRect(); const chat = document.querySelector('bx-chat-popover button').getBoundingClientRect(); return last.bottom <= chat.top || last.right <= chat.left; })()`;
       assert.equal(await evaluate(clear), true, 'the chat button covers nothing at the end of the column');
 
       // A tile's link brings its panel into view inside its column.
@@ -169,7 +169,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
       await until(`!document.querySelector('nerv-dashboard.eva-old')`, 5000);
       assert.deepEqual(await evaluate(kept), [true, 'half a sentence', 'Neutral'], 'Simple keeps what is typed');
       // Simple: one column, in its own order, and the code in that order.
-      const tags = `[...document.querySelectorAll('.board nerv-panel[id]')].map((p) => p.id)`;
+      const tags = `[...document.querySelectorAll('.board .nerv-panel[id]')].map((p) => p.id)`;
       const simple = await evaluate(tags);
       const order = [
         'sorties',

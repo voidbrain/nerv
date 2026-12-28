@@ -1,12 +1,11 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { BxSwipeConfirm } from '@voidbrain/bricks/components';
+import { BxCard, BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
 import { Approvals, type Decision } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { SteadyCards } from './steady-cards.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T05: Misato's apartment on /full: each card that needs the owner, with its action, Sync Ratio, the MAGI votes,
@@ -18,11 +17,11 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-needs-panel',
-  imports: [Panel, BxSwipeConfirm],
+  imports: [BxCard, BxSwipeConfirm],
   host: { '(document:keydown)': 'key($event)', '(pointerdown)': 'steady.began($event)' },
   template: `
-    <nerv-panel [heading]="t().ndTitle" headingId="dash-needs" id="needs">
-      <span panel-meta class="nd-meta">{{ cards().length }}</span>
+    <bx-card class="nerv-panel" flow [heading]="t().ndTitle" headingId="dash-needs" id="needs">
+      <span bx-card-meta class="nd-meta">{{ cards().length }}</span>
       @for (c of cards(); track c.id) {
         <article class="nd-card" [attr.data-card]="c.id" [attr.data-pattern]="c.pattern" [class.nd-armed]="armed()?.id === c.id" tabindex="-1">
           <p class="nd-row">
@@ -123,7 +122,7 @@ import { Panel } from './ui.ts';
           {{ t().ndKeys }} <kbd>a</kbd> {{ t().ndKeyA }} · <kbd>r</kbd> {{ t().ndKeyR }} · <kbd>/</kbd> {{ t().ndKeyFind }}
         </p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

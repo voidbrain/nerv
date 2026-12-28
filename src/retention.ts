@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { withoutGuards } from './append-only.ts';
-import { DOCUMENTS_IN } from './outside-text.ts';
+import { DOCUMENTS_IN, GONE } from './outside-text.ts';
 import { LOW_DISK_BYTES, snapshotDates, takeSnapshot } from './snapshots.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -46,7 +46,11 @@ const CHUNK = 200;
  * `keep`: the row stays and forgets the one it named. A test compares this with the schema's foreign keys.
  */
 export const DELETED_WITH: Readonly<Record<string, readonly { table: string; column: string; keep?: true }[]>> = {
-  episodes: [{ table: 'episodes_fts', column: 'episode_id' }],
+  episodes: [
+    { table: 'episodes_fts', column: 'episode_id' },
+    // Forgetting or restoring a summary wrote its words there too.
+    { table: 'fact_history', column: 'fact_id' },
+  ],
   reminders: [
     { table: 'deliveries', column: 'reminder_id', keep: true },
     { table: 'reminder_done', column: 'reminder_id' },
@@ -82,14 +86,23 @@ const FIRST_REMOTE =
 const NEWEST_DOWN =
   "SELECT MAX(id) FROM milestones WHERE kind IN ('base.down','base.back','route.down','route.back') GROUP BY subject";
 
-/** What is deleted: `due` takes the limit's date. Rows still needed are named here, never left to chance. */
-const RULES: readonly { table: string; key: string; days: number; due: string }[] = [
+/** The next consolidation starts where the newest summary ends. */
+const OLD_EPISODE = 'created < ? AND id <> (SELECT id FROM episodes ORDER BY until DESC LIMIT 1)';
+
+/**
+ * What is deleted: `due` takes the limit's date. Rows still needed are named here, never left to chance. `blank`: the
+ * row stays without the text of that column.
+ */
+const RULES: readonly { table: string; key: string; days: number; due: string; blank?: string }[] = [
+  // B-585-T07: what recalled a summary goes by the requests in its row (src/outside-records.ts), also after its year.
   {
     table: 'episodes',
     key: 'id',
     days: RETENTION.episodeDays,
-    due: 'created < ? AND id <> (SELECT id FROM episodes ORDER BY until DESC LIMIT 1)',
+    due: `${OLD_EPISODE} AND exchanges > 0 AND summary <> '${GONE}'`,
+    blank: 'summary',
   },
+  { table: 'episodes', key: 'id', days: RETENTION.episodeDays, due: `${OLD_EPISODE} AND exchanges = 0` },
   {
     table: 'fact_history',
     key: 'rowid',
@@ -139,8 +152,6 @@ const RULES: readonly { table: string; key: string; days: number; due: string }[
   })),
 ];
 
-/** What stands where a text was. */
-const GONE = '…';
 /** Words of NERV's own that say what a record is, never what somebody wrote; anything not named here goes. */
 const OWN_WORDS = new Set(
   'kind type outcome effect pattern vote seat role stage trust expires sortieId actionId approvalId approvalIds jobId of press'.split(
@@ -251,16 +262,17 @@ export function pruneDue(db: Db, now: Date = new Date()): Record<string, number>
   const count = (table: string, due: string, days: number) =>
     (db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${due}`).get(cut(now, days)) as { n: number }).n;
   const due: Record<string, number> = { sorties: count('sorties', dueRequests(tables), RETENTION.ledgerDays) };
-  for (const r of RULES) if (tables.has(r.table)) due[r.table] = count(r.table, r.due, r.days);
+  for (const r of RULES) if (tables.has(r.table)) due[r.table] = (due[r.table] ?? 0) + count(r.table, r.due, r.days);
   return due;
 }
 
 const cut = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
 
 /**
- * Prunes every table to its limit, NIGHT_ROWS at most, and returns the rows deleted, or for `sorties` the requests
- * blanked, per table (nothing on a repeat run). In short transactions with a pause after each, so that the service goes
- * on meanwhile; one that fails changes nothing, and the next night goes on from there.
+ * Prunes every table to its limit, NIGHT_ROWS at most, and returns the rows deleted, or for `sorties` the requests and
+ * for `episodes` also the summaries blanked, per table (nothing on a repeat run). In short transactions with a pause
+ * after each, so that the service goes on meanwhile; one that fails changes nothing, and the next night goes on from
+ * there.
  */
 export async function pruneRetention(
   db: Db,
@@ -345,7 +357,8 @@ export async function pruneRetention(
               ? `UPDATE ${d.table} SET ${d.column}=NULL WHERE ${d.column} ${these}`
               : `DELETE FROM ${d.table} WHERE ${d.column} ${these}`,
           );
-        return run(`DELETE FROM ${r.table} WHERE CAST(${r.key} AS TEXT) ${these}`);
+        const what = r.blank ? `UPDATE ${r.table} SET ${r.blank}='${GONE}'` : `DELETE FROM ${r.table}`;
+        return run(`${what} WHERE CAST(${r.key} AS TEXT) ${these}`);
       },
     );
   }

@@ -34,8 +34,18 @@
     "ownerHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "recorded"
+    },
+    {
+      "pr": 2927,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-241.md"
 }

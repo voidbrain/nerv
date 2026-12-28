@@ -2698,7 +2698,7 @@ describe('F-191-T09 coding.push_pr onto an existing PR branch', () => {
     const remotePath = join(root, 'remote.git');
     const repoPath = join(root, 'repo');
     const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
-    git('init', '-q', '--bare', remotePath);
+    git('init', '-q', '--bare', '-b', 'main', remotePath);
     git('init', '-q', '-b', 'main', repoPath);
     git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
     git('-C', repoPath, 'config', 'user.name', 'Test');

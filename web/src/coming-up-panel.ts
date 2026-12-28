@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { queuedLine, remindersLine, type QueueStatus } from '../../src/coming-up-view.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -7,7 +8,6 @@ import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 import { RemindersPanel } from './reminders-panel.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T09: Coming up on /full: the requests waiting for a runner (GET /api/queue, each with Cancel), the reminders
@@ -16,10 +16,10 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-coming-up',
-  imports: [Panel, RemindersPanel],
+  imports: [BxCard, RemindersPanel],
   template: `
-    <nerv-panel [heading]="t().cuTitle" headingId="dash-next" id="next">
-      <span panel-meta class="cu-muted">{{ line() }}</span>
+    <bx-card class="nerv-panel" flow [heading]="t().cuTitle" headingId="dash-next" id="next">
+      <span bx-card-meta class="cu-muted">{{ line() }}</span>
       @if (queued().length) {
         <h3 class="cu-head">{{ t().cuQueued }}</h3>
         <ul class="cu-rows">
@@ -55,7 +55,7 @@ import { Panel } from './ui.ts';
       }
       <nerv-reminders [embedded]="true" />
       <p role="status" class="cu-danger">{{ problem() }}</p>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

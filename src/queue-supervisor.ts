@@ -13,7 +13,7 @@ import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
-import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
+import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import {
   afterRunFailure,
   classifyRunFailure,
@@ -22,7 +22,6 @@ import {
   allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
-  type QueueState,
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
@@ -50,23 +49,25 @@ import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { batchModels, tierNote } from './step-tier.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
+import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
   QueueStore,
   VERIFY_BRIEF,
   type QueueBatch,
-  type QueueControl,
   type QueueNext,
   type StuckReason,
 } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import { SweepPrAsks } from './queue-sweep-prs.ts';
+import type { SweepPrResult } from './sweep-pr.ts';
+import type { QueueStatus } from './queue-status.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
 import { busyText, jobWaitText } from './job-rules.ts';
-import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait } from './queues.ts';
+import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import {
   TakenUnread,
@@ -79,6 +80,7 @@ import {
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
+export type { QueueStatus } from './queue-status.ts';
 
 export interface QueueSupervisorDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
@@ -159,6 +161,8 @@ export interface QueueSupervisorDeps {
   sweep?(repo: string): Promise<readonly string[] | void>;
   /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
   landGreen?(repo: string): Promise<LandGreenResult>;
+  /** F-185-T39: the nervous RPC `queue.openSweepPr`: one records-only PR for a repository's finished steps (absent: none). */
+  openSweepPr?(repo: string): Promise<SweepPrResult>;
   /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
   landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
   /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
@@ -193,39 +197,6 @@ const NIGHT_SWEEP_HOUR = 3;
 /** F-185-T37: the first wait before a closed batch's freeze that found nothing or failed is asked again; it doubles. */
 const FREEZE_RETRY_MS = 5 * 60_000;
 const FREEZE_RETRY_MAX_MS = 60 * 60_000;
-
-/** What a queue is doing, for the views (F-185-T21). */
-export interface QueueStatus {
-  queue: number;
-  /** F-221-T01: Running, Waiting, Stuck or Idle; F-164-T93: Paused while the owner's control holds it. */
-  state: QueueState;
-  /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
-  control: QueueControl | null;
-  /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
-  held: string | null;
-  /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
-  heldStuck?: boolean;
-  /** B-505-T02: the queue is above the count: its running job finishes and nothing new starts. */
-  drains?: boolean;
-  batch: number | null;
-  grant: GrantState | null;
-  job: { step: string; jobId: string; runner: string } | null;
-  /** Why it starts nothing now, in NERV's language; null while a job runs or nothing is pending. */
-  wait: string | null;
-  /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
-  causes: QueueCause[];
-  /** B-545: the approval id of the card behind the cause 'card'. */
-  approval?: string | null;
-  /** F-268-T07: the subscription's window behind the cause 'window'. */
-  window?: QueueHealth['window'];
-  /** B-604: the queue's latest approval as this pass read it, once it waits for the owner's Save (null: none). */
-  standing?: string | null;
-  /** B-604: with it, the agent that Save approves. */
-  agent?: Runner;
-  /** F-185-T25: the agent has no current model for the batch's tier, so its default runs. */
-  tierNote?: string;
-  waiting: QueueWait[];
-}
 
 /** F-221-T01: a queue's run failure in this pass: Stuck on one, or waiting until a limit resets. */
 interface Health {
@@ -321,8 +292,8 @@ const WORDS = {
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     dayCredit: (at: string) =>
       `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
-    window: (name: string, percent: number, at: string, read: string) =>
-      `${percent}% of ${name}’s 5-hour limit is used (read at ${read}): it goes on at ${at}`,
+    window: (limit: string, percent: number, at: string, read: string) =>
+      `${percent}% of ${limit} is used (read at ${read}): it goes on at ${at}`,
     windowUnread: (name: string) =>
       `NERV cannot read how much of ${name}’s 5-hour limit is used, so the 90% stop is off for now. The queues keep running.`,
     usageReading: 'waits for the next reading of Antigravity’s limits',
@@ -333,7 +304,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
     lateHead: 'Closing sweep: PRs that merged after their batch closed.',
     lateClose:
-      'Can close (PR merged, CI on main green on the first attempt; NERV does not open the records-only PR yet, a verify queue closes them meanwhile):',
+      'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
     lateOwner: 'Steps only you can check (kept implemented):',
     held: (letter: string, on: string) =>
       `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
@@ -462,8 +433,8 @@ const WORDS = {
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     dayCredit: (at: string) =>
       `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
-    window: (name: string, percent: number, at: string, read: string) =>
-      `è usato il ${percent}% del limite di 5 ore di ${name} (letto alle ${read}): riparte alle ${at}`,
+    window: (limit: string, percent: number, at: string, read: string) =>
+      `è usato il ${percent}% del ${limit} (letto alle ${read}): riparte alle ${at}`,
     windowUnread: (name: string) =>
       `NERV non riesce a leggere quanto è usato il limite di 5 ore di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
@@ -474,7 +445,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
-      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV non apre ancora la PR dei soli record, intanto le chiude una coda di verifica):',
+      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV le chiude con una PR di soli record per repository, senza chiederti l’approvazione; non la unisce):',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     held: (letter: string, on: string) =>
       `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
@@ -581,6 +552,7 @@ export class QueueSupervisor {
   /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
   private readonly started: string;
   private readonly weeks: WeekNotices;
+  private readonly sweepPrs: SweepPrAsks;
 
   private readonly beside: BesideJobs;
   constructor(deps: QueueSupervisorDeps) {
@@ -593,6 +565,7 @@ export class QueueSupervisor {
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
+    this.sweepPrs = new SweepPrAsks(deps.db);
     this.weeks = new WeekNotices(deps.db);
     this.sweeps = new Sweeps({
       db: deps.db,
@@ -850,6 +823,7 @@ export class QueueSupervisor {
       }
     }
     await this.lateSweep(now, graph);
+    if (this.deps.openSweepPr) this.sweepPrs.ask(this.deps.openSweepPr, now, this.deps.log);
     await this.verifyLanded();
     this.trackHolds(out, now);
     this.nameReleaseWaits(out);
@@ -1012,7 +986,10 @@ export class QueueSupervisor {
         const items = sweepProposal(b, evidence);
         const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
         if (!closing?.report) this.store.report(queue, done.report, now);
-        if (!closing || closing.sweep === 'open') this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);
+        if (!closing || closing.sweep === 'open') {
+          this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);
+          this.sweepPrs.add(queue, b.batch, items, now);
+        }
       }
     } catch (e) {
       console.error(
@@ -1430,15 +1407,16 @@ export class QueueSupervisor {
     }
     grants.markRead(provider);
     if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
-    const { percent, until, read } = use;
+    const { state: _, ...hold } = use;
+    const { percent, until, read } = hold;
     st.wait = this.words.window(
-      SUBSCRIPTION_NAME[provider],
+      limitName(provider, use, this.deps.language()),
       Math.floor(percent),
       this.at(until, now),
       this.at(read, now),
     );
     st.causes = ['window'];
-    st.window = { provider, percent, until, read };
+    st.window = { provider, ...hold };
     ctx.health.until = until;
     return true;
   }
@@ -1477,9 +1455,10 @@ export class QueueSupervisor {
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.
-      const goesOn = this.store.grants.presses(h.queue, now).filter(({ provider }) => {
-        const use = windowUse(provider, this.deps.allowances?.() ?? [], now.getTime());
-        return use.state === 'held' && this.store.grants.goesOn(h.queue, provider, use, now);
+      const goesOn = this.store.grants.presses(h.queue, now).flatMap((press) => {
+        const use = windowUse(press.provider, this.deps.allowances?.() ?? [], now.getTime());
+        if (use.state !== 'held' || !this.store.grants.goesOn(h.queue, press.provider, use, now)) return [];
+        return [use.month ? { ...press, month: use.month } : press];
       });
       return goesOn.length ? { ...h, goesOn } : h;
     });

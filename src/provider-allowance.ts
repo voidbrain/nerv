@@ -9,6 +9,7 @@ import type { CodingJobSummary } from './coding-job-output.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 import { runRows, type RunSettings } from './queue-runs.ts';
+import { holdingWindow } from './window-hold.ts';
 
 const DAY = 86_400_000;
 export const WEEK = 7 * DAY;
@@ -24,9 +25,9 @@ export function providerOf(agent: string, billing?: string): string | null {
   return LOCAL.has(agent) || billing ? null : agent;
 }
 
-/** F-216-T11: the share used of this agent's five-hour window once it is at 90% or more; null below, or not measured. */
+/** F-216-T11: the share used of the window that holds this agent's queues (`holdingWindow`) once it is at 90% or more; null below, or not measured. */
 export function nearlyUsed(agent: string, usage: readonly UsageProvider[], now: number): number | null {
-  const window = usage.find((p) => p.provider === agent)?.windows.find((w) => w.windowMinutes === 300);
+  const window = holdingWindow(usage.find((p) => p.provider === agent)?.windows ?? []);
   if (!window || window.stale || window.usedPercent < 90) return null;
   return window.resetsAt && Date.parse(window.resetsAt) <= now ? null : Math.round(window.usedPercent);
 }
@@ -112,6 +113,8 @@ export interface AllowancePlan {
 /** The weekly hours booked per provider while the forecast walks the steps; one per schedule run. */
 export class AllowanceBook {
   private readonly used = new Map<string, Map<number, number>>();
+  /** B-636: per provider, the first week a step with a missing estimate, or a place that hangs on one, was booked in. */
+  private readonly unsure = new Map<string, number>();
   private readonly plan: AllowancePlan | undefined;
   constructor(plan: AllowancePlan | undefined) {
     this.plan = plan;
@@ -161,6 +164,18 @@ export class AllowanceBook {
     const weeks = this.used.get(a.provider) ?? new Map<number, number>();
     weeks.set(k, this.room(a, k).used + hours);
     this.used.set(a.provider, weeks);
+  }
+
+  /** B-636: from the week of `t` on, this queue's provider may have less room than booked (a missing estimate). */
+  doubt(queue: number, t: number): void {
+    const a = this.cap(queue);
+    if (!a) return;
+    const k = AllowanceBook.week(t, a.resetsAt);
+    this.unsure.set(a.provider, Math.min(k, this.unsure.get(a.provider) ?? k));
+  }
+  doubted(queue: number, t: number): boolean {
+    const a = this.cap(queue);
+    return !!a && AllowanceBook.week(t, a.resetsAt) >= (this.unsure.get(a.provider) ?? Infinity);
   }
 }
 

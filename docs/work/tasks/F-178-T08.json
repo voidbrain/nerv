@@ -4,16 +4,49 @@
   "parent": "F-178",
   "title": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
   "goal": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From F-178-T06: the 20 panels share one Bricks shell (title line, count line, actions, body, folded state), so a panel looks and behaves the same on every page; a Bricks step first if no part fits (Bricks first)",
-    "Browser tests; axe; en and it; the style guide names the shell"
+    "Browser tests; axe; en and it; the style guide names the shell",
+    "From F-130-T24, superseded by this step on 2026-12-27: Simple and Eva look as before; the Workshop page keeps its full-height layout; `web/src/ui.ts` goes, with no dead code. Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". Nothing of the swap lands before the owner has seen the before and after pictures of the panels, side by side (Simple and Eva, light and dark, 1440 and 390 px), and accepts what still differs",
+    "2026-12-27, implemented, after the pictures: 256 pairs (27 panels, Simple and Eva, light and dark, 1440 and 390 px), 251 the same to the pixel, one a running clock in the sample data. The one difference, on the Workshop's Summary tab: the title line with the tabs stays while the content scrolls under it. Owner 2026-12-27, asked with those pictures whether to keep that or have it as before: \"yes, keep the title line and put the panels in\""
   ],
   "dependsOn": [
     "F-178-T06"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/agenda-card.ts",
+    "web/src/away-panel.ts",
+    "web/src/bases-panel.ts",
+    "web/src/coding-jobs-card.ts",
+    "web/src/coming-up-panel.ts",
+    "web/src/comms-panel.ts",
+    "web/src/eva-cages-panel.ts",
+    "web/src/gauntlet-panel.ts",
+    "web/src/health-panel.ts",
+    "web/src/job-page.ts",
+    "web/src/jobs-list.ts",
+    "web/src/lilith-panel.ts",
+    "web/src/live-index-card.ts",
+    "web/src/models-panel.ts",
+    "web/src/modules-panel.ts",
+    "web/src/needs-panel.ts",
+    "web/src/pilots-panel.ts",
+    "web/src/push-panel.ts",
+    "web/src/running-agents.ts",
+    "web/src/settings-panel.ts",
+    "web/src/skills-panel.ts",
+    "web/src/sortie-detail.ts",
+    "web/src/sortie-flow.ts",
+    "web/src/sorties-panel.ts",
+    "web/src/ssh-hosts-panel.ts",
+    "web/src/tools-panel.ts",
+    "web/src/usage-panel.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/styles.css",
+    "web/src/eva-dashboard.css",
+    "web/src/eva-comms.css",
+    "docs/STYLE-GUIDE.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -43,9 +76,20 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2927,
+      "note": "joined"
     }
   ],
   "areas": [
     "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T24",
+      "kind": "supersedes",
+      "why": "the same swap of nerv-panel for bx-card, planned twice; its owner check is a condition here"
+    }
   ]
 }

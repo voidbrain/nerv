@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BxStat } from '@voidbrain/bricks/components';
+import { BxCard, BxStat } from '@voidbrain/bricks/components';
 import type { CodingRun, CodingRunsPage } from '../../src/coding-job-history.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { jobAbout } from '../../src/job-panel.ts';
@@ -11,7 +11,6 @@ import { LinkedText, type FailurePlaceOpen } from './linked-text.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 const EVERY_MS = 10_000;
 
@@ -21,9 +20,9 @@ const EVERY_MS = 10_000;
  */
 @Component({
   selector: 'nerv-job-page',
-  imports: [BxStat, JobPanel, LinkedText, Panel, RouterLink],
+  imports: [BxStat, JobPanel, LinkedText, BxCard, RouterLink],
   template: `
-    <nerv-panel [heading]="t().jgTitle" headingId="job-page">
+    <bx-card class="nerv-panel" flow [heading]="t().jgTitle" headingId="job-page">
       <p class="back"><a routerLink="/coding/jobs">{{ t().jgBack }}</a></p>
       @if (run(); as r) {
         <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" [offers]="offers()" [extraText]="r.detail ?? ''" (prRead)="seenPr.set($event)">
@@ -57,7 +56,7 @@ const EVERY_MS = 10_000;
       } @else {
         <p class="none" role="status">{{ state() === 'unknown' ? t().jgUnknown : state() === 'failed' ? t().jpRefused : t().jgReading }}</p>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     a {

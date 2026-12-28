@@ -7,6 +7,7 @@
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
 import { startPrintText, startsPrint } from './print-plate.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
+import { queueChangeText } from './queue-save-line.ts';
 
 /** The Sync Ratio a card must reach to pass without the owner (dashboard.js SCROLLS.syncThreshold). */
 export const SYNC_THRESHOLD = 80;
@@ -325,8 +326,9 @@ const EFFECT = {
   },
 } as const;
 
-/** The card's line for the owner: repo#pr, the short head and the effect in words; null for any other tool, or a card that lacks one. */
+/** The card's line for the owner: repo#pr, the short head and the effect in words, or a queue change (F-185-T31); null for any other tool, or a card that lacks one. */
 export function githubCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
+  if (tool === 'queue.change') return args.was === undefined ? null : queueChangeText(args, language);
   if (!Object.hasOwn(EFFECT.en, tool) || tool === 'at' || !args.repo || !args.pr || !args.head) return null;
   const w = EFFECT[language];
   return `${String(args.repo)}#${String(args.pr)} ${w.at} ${String(args.head).slice(0, 8)}: ${w[tool as keyof typeof w]}`;

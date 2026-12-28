@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { BxFormField, BxInput, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { QueueRunError, type RunUntil } from '../../src/queue-runs.ts';
+import { limitNote } from '../../src/queue-save-line.ts';
 import { Language } from './language.ts';
 
 /** A local day and time as epoch milliseconds; NaN when either is missing. */
@@ -29,6 +30,7 @@ export function runErrorText(e: unknown, t: ReturnType<Language['t']>): string {
       <bx-form-field [label]="t().qfStepCount">
         <bx-input data-testid="qf-steps" type="number" [min]="1" [max]="1000" [(value)]="steps" />
       </bx-form-field>
+      <p class="note" data-testid="qf-limit-note" aria-live="polite">{{ note() }}</p>
     } @else if (length() === 'until') {
       <div class="pair">
         <bx-form-field [label]="t().qfDay">
@@ -45,6 +47,10 @@ export function runErrorText(e: unknown, t: ReturnType<Language['t']>): string {
     :host {
       display: contents;
     }
+    .note {
+      margin: 0;
+      color: var(--muted);
+    }
     .pair {
       display: flex;
       flex-wrap: wrap;
@@ -55,9 +61,16 @@ export function runErrorText(e: unknown, t: ReturnType<Language['t']>): string {
 export class QueueLength {
   /** Today as YYYY-MM-DD. */
   readonly today = input.required<string>();
-  protected readonly t = inject(Language).t;
+  /** The jobs the queue's limit in force leaves; null: a new queue, or no limit. */
+  readonly left = input<number | null>(null);
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
   protected readonly length = signal<'endless' | 'steps' | 'until'>('endless');
   protected readonly steps = signal('10');
+  /** What the number means, said before the Save. */
+  protected readonly note = computed(() =>
+    limitNote(Number(this.steps()), this.left(), this.language.lang() === 'it' ? 'it' : 'en'),
+  );
   protected readonly day = signal('');
   protected readonly time = signal('07:00');
   protected readonly options = computed<SelectOption[]>(() => [

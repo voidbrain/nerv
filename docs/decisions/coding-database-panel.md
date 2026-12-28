@@ -184,3 +184,8 @@ connections through an SSH host, after F-174-T14's tunnel, 2 h; (7) the owner's 
 3. The diagram starts from the whole schema up to 60 tables, then from one table's neighbours (recommended), or always
    the whole schema?
 4. May the two drivers (`pg`, `mysql2`) be added when their step comes (the npm gate asks you then)?
+
+Asked 2026-12-28, open (F-174-T98):
+
+5. A pasted address shows its password until Save, since that field is plain text. May it stay so, as built (a), or is an
+   address with a password in it refused, so that a password is typed only in its own hidden field (b)?

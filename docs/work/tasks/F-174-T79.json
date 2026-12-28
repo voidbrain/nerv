@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Database window: saved connections, with their passwords in the macOS Keychain only",
   "goal": "Database window: saved connections, with their passwords in the macOS Keychain only",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-19: \"ok\" to every recommended answer of docs/decisions/coding-database-panel.md, section 2: NERV keeps label, kind, host, port, database, user, path and host alias of a connection; the password lives in the Keychain only (the system security program, service nerv-db, account the label), is read when the connection opens and held in memory only",
     "The password is never in NERV's database, a log, the ledger, an error, the page after it was typed, or the arguments of a process: how the security program takes it without an argument is tried first and written down",
@@ -14,9 +14,11 @@
     "2026-12-27, tried first: with security -i the program takes add-generic-password and its password from its input, so its arguments are only -i; written down in src/database-keychain.ts and in docs/decisions/coding-database-panel.md",
     "2026-12-27, repaired after a second reading, each with a failing test first: a base without a Keychain says so, keeps no password and can still save and remove a server; a password leaves the Keychain when the database does not take its connection; a body that is not JSON comes back without its text; the form tells the browser to keep nothing; a host does not start with a hyphen. The entry also holds a digest of the server, port, database, user and SSH host the password was typed for: password() gives none for another one, so the owner types it again. No answer to the page says whether a password is kept, nor its length",
     "2026-12-27, repaired after a security review, failing tests first: an address with a password in its user, database or lost scheme is refused; a base neither overwrites nor removes the Keychain entry another base has for another server under the same name, and a save that fails puts back what was there; a name with half a surrogate pair is refused",
-    "Open, for the owner on the Mac: a real save, read and removal in the Keychain. Only the stand-in kept a password so far. One Save and one Remove in the window show it: \"Saved.\" means that it was also read back; in Keychain Access the entry nerv-db is there after the first and gone after the second. If macOS shows a question of its own, say which",
-    "Question for the owner: a pasted address shows its password until Save, since that field is plain text, and a browser may offer to keep what is typed in the Password field in its own store (say no). Is that right, or should an address with a password in it be refused, so that a password is typed only in its own field? Built: both ways are taken, as decided 2026-12-19, and both fields are emptied when they are sent",
-    "The password is read when a server's connection opens: password() is built and tested here, and F-174-T80, which opens the servers, calls it. The field for an SSH host comes with F-174-T81; the host's name is already kept"
+    "The one real save and removal in the Keychain is the owner's: F-174-T97. Only the stand-in kept a password so far",
+    "The question on an address pasted with its password is the owner's: F-174-T98. Built: both ways are taken, as decided 2026-12-19, and both fields are emptied when they are sent",
+    "The password is read when a server's connection opens: password() is built and tested here, and F-174-T80, which opens the servers, calls it. The field for an SSH host comes with F-174-T81; the host's name is already kept",
+    "2026-12-28: the tests that start the stand-in for the Keychain are left out on Windows, which cannot start it and has no Keychain; the others run there too",
+    "2026-12-28, closed by a reader who did not build it, on main 93ec76bfc (#2923; CI run 52189918026 on the same tree, green on Linux, Windows and in all browser groups). Read line by line in a fresh context. test/database-connections.test.ts passes (17), and tests fail with each of these taken out: the password through the input, reading back what was saved, the removal of the entry, the look at another base's entry, the server it was typed for, the refusal of an unsafe address, the answer without the sent text. A run with the stand-in: no argument of the program holds the password, plain or as Base64. The real Keychain was not touched"
   ],
   "dependsOn": [
     "F-174-T18"
@@ -53,12 +55,21 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "built"
+    },
+    {
+      "pr": 2927,
+      "note": "joined"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

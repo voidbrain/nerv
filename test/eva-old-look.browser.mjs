@@ -25,13 +25,13 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   [
     'panel',
     '#p-sorties',
-    'nerv-sorties-panel nerv-panel',
+    'nerv-sorties-panel .nerv-panel > .bx-card',
     ['border-radius', 'border', 'background-color', 'box-shadow'],
   ],
   [
     'panel title bar',
     '#p-sorties > .hdr',
-    'nerv-sorties-panel .panel-head',
+    'nerv-sorties-panel .bx-card-head',
     ['padding', 'background-color', 'border-bottom'],
   ],
   ['panel title', '#p-sorties > .hdr > span', 'nerv-sorties-panel h2', [...TEXT, 'font-weight', 'text-transform']],
@@ -103,8 +103,8 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
     'nerv-comms-panel bx-message nerv-pixel-mark',
     ['width', 'height', 'background-color', 'border-width'],
   ],
-  ['trace filter', '#p-comms [data-lf=chat]', '#comms .panel-head [data-filter=chat]', PART],
-  ['trace filter, chosen', '#p-comms [data-lf=all]', '#comms .panel-head [data-filter=all]', PART],
+  ['trace filter', '#p-comms [data-lf=chat]', '#comms .bx-card-head [data-filter=chat]', PART],
+  ['trace filter, chosen', '#p-comms [data-lf=all]', '#comms .bx-card-head [data-filter=all]', PART],
   ['field portrait', '.chat .av', 'nerv-comms-panel bx-composer nerv-pixel-mark', ['width', 'height']],
   ['chat field', '.chat input', 'nerv-comms-panel bx-composer input', PART],
   ['send', '.chat button[type=submit]', 'nerv-comms-panel bx-composer bx-button button', PART],
@@ -496,10 +496,12 @@ test(
         // Simple keeps its own look.
         await size(1440, 1000);
         await open({ theme: 'simple', mode: 'dark', accent: 'orange' });
-        assert.deepEqual(await styles('nerv-sorties-panel nerv-panel', ['border-radius', 'padding']), {
-          'border-radius': '8px',
-          padding: '16px',
-        });
+        for (const [part, look] of Object.entries({
+          '.nerv-panel > .bx-card': { 'border-radius': '8px' },
+          '.bx-card-head': { padding: '16px 16px 0px', 'border-bottom-width': '0px' },
+          '.bx-card-body': { padding: '0px 16px 16px', 'margin-top': '12px' },
+        }))
+          assert.deepEqual(await styles(`nerv-sorties-panel ${part}`, Object.keys(look)), look);
         assert.deepEqual(await styles('nerv-sorties-panel h2', ['font-size', 'font-family']), {
           'font-size': '13px',
           'font-family': 'system-ui, sans-serif',
