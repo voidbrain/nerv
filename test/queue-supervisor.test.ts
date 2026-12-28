@@ -1951,3 +1951,82 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     assert.equal(h.starts.length, 2);
   });
 });
+
+// F-268-T11: a batch the owner approved by its own card (opencode-local, or a switch to another agent) holds to the
+// queue's end time and step limit; a running job finishes.
+describe('F-268-T11: a batch with its own card stops at the queue’s end', () => {
+  const end = Date.parse('2030-01-08T10:00:00.000Z');
+  const quota = { cause: 'quota', resetAt: '2030-01-08T12:00:00.000Z' } as const;
+  const ends = (runner: QueueRun['runner'], until: QueueRun['until'] = { at: end }): QueueRun => ({
+    runner,
+    model: 'default',
+    start: 'now',
+    until,
+  });
+
+  it('opencode-local: no step starts and no card is asked after the end; the running job finished', async () => {
+    const h = harness({ queues: 1, runs: [ends('opencode-local')] });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.advance(2 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'running', 'the running job is not stopped');
+    assert.deepEqual(h.stops, []);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    assert.deepEqual([h.starts.length, h.cards.length], [1, 1]);
+  });
+
+  it('an approved switch to another agent starts no step after the end', async () => {
+    const h = harness({ queues: 1, runs: [ends('claude')] });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1', 'failed', 'invented limit', quota);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 2, 'the switch is offered before the end');
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.endJob('job-2');
+    h.advance(2 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual([h.starts.length, h.cards.length], [2, 2]);
+  });
+
+  it('no switch card is asked after the end', async () => {
+    const h = harness({ queues: 1, runs: [ends('claude')] });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1', 'failed', 'invented limit', quota);
+    h.advance(2 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual([h.starts.length, h.cards.length], [1, 1]);
+  });
+
+  it('the card says in English and Italian what the end time and the step limit do', async () => {
+    for (const [language, text] of [
+      [
+        'en',
+        /The queue’s end time holds for this batch; its step limit counts only on a queue that runs on opencode-local\./,
+      ],
+      [
+        'it',
+        /La fine della coda vale anche per questo lotto; il limite di passi conta solo per una coda su opencode-local\./,
+      ],
+    ] as const) {
+      const h = harness({ queues: 1, language, runs: [ends('opencode-local')] });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.match(h.cards[0]!.request, text);
+    }
+  });
+});

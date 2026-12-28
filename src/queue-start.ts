@@ -116,8 +116,8 @@ export function cardRequest(card: StartBatchCard, language: 'en' | 'it'): string
   const n = card.steps.length;
   const letter = queueName(card.queue);
   return language === 'it'
-    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
-    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
+    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione. La fine della coda vale anche per questo lotto; il limite di passi conta solo per una coda su opencode-local.`
+    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card. The queue’s end time holds for this batch; its step limit counts only on a queue that runs on opencode-local.`;
 }
 
 interface Stores {

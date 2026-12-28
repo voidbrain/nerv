@@ -4,7 +4,13 @@
   "parent": "F-268",
   "title": "A batch with its own card stops at the queue's end time and says what a step limit does",
   "goal": "A batch the owner approved by its card starts nothing after the end he set for the queue",
-  "status": "planned",
+  "status": "implemented",
+  "evidence": [
+    {
+      "date": "2026-12-28",
+      "text": "Branch coding/job-f-268-t11-db01a076. src/queue-supervisor.ts: queuePass holds a batch with a switch card at the queue's end as it held opencode-local, and advance asks no switch card after it; src/queue-start.ts: the card's last sentence says what the end time and the step limit do. Failing tests first in test/queue-supervisor.test.ts (F-268-T11). Opencode-local already held at the end (B-602-T03). Not done: counting a switched batch's steps against the step limit, which the card now says it does not do."
+    }
+  ],
   "acceptance": [
     "Failing tests first: a batch approved by its own card (opencode-local, or an approved switch to another agent) starts no step after the queue's end time, and NERV asks for no new card after it; a running job finishes and hands in its work",
     "The card says in one sentence, in English and Italian, what happens to the queue's step limit; today such a batch goes past it",
@@ -28,13 +34,18 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Implemented 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2928,
+      "note": "opened by NERV from coding/f-268-t11-db01a076"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
