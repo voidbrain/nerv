@@ -130,7 +130,7 @@ test('B-641: the first read starts with the stream, not before its place is give
     feed.start();
     await settle();
     // What changes between an earlier read and the stream's start would be missed: its first word reads nothing.
-    assert.deepEqual(asked, [], 'nothing is read before the stream can start');
+    assert.equal(asked.length, 0, 'nothing is read before the stream can start');
     give();
     await settle();
     assert.ok(asked.includes('/api/approvals'));

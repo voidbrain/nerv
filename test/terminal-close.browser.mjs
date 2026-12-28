@@ -121,13 +121,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               )
             ).result.value;
           for (let i = 0; i < 300 && !(await says()); i++) await new Promise((done) => setTimeout(done, 100));
+          assert.equal(await evaluate('document.hidden'), false, 'the first page is still shown');
           assert.equal(await says(), words.elsewhere, 'a page without a stream says why');
         }
         // The old dashboard shares the places too, and one long answer still leaves a request for the press.
         const old = (await address()).replace('/coding#', '/dashboard/#');
-        const { targetId } = await call('Target.createTarget', { url: old });
+        const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
         targets.push(targetId);
         const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+        await call('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+        await call('Page.navigate', { url: old }, sessionId);
         const inOld = async (/** @type {string} */ expression) =>
           (await call('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value;
         for (
