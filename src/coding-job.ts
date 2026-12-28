@@ -301,7 +301,6 @@ function refuseStepInOtherPr(repoPath: string, branch: string, head: string): vo
   let prs: Listed[];
   try {
     const { GH_REPO: _repo, GH_HOST: _host, ...env } = repositoryGitEnv(repoPath);
-    const until = Date.now() + OTHER_PR_TIMEOUT_MS;
     const list = (search: string) =>
       JSON.parse(
         execFileSync(
@@ -315,7 +314,7 @@ function refuseStepInOtherPr(repoPath: string, branch: string, head: string): vo
             stdio: ['ignore', 'pipe', 'pipe'],
             encoding: 'utf8',
             env,
-            timeout: Math.max(1, until - Date.now()),
+            timeout: OTHER_PR_TIMEOUT_MS / 2, // two searches
           },
         ),
       ) as Listed[];
