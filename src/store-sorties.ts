@@ -1380,7 +1380,7 @@ export class StoreSorties {
       )
       .get(sortieId) as { kind: string; id: string; tool: string; args: string; source: string | null } | undefined;
     if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
-    checkActionAgain(last.source, OWNER_SETTING_ONLY.has(last.tool));
+    checkActionAgain(last.source, !mayAskQueue(last.tool, true));
     if (this.host.ledger.hidesSecret(last.id))
       throw new Error('This action held a secret, which NERV does not keep: ask for it again.');
     // The coordinator makes these calls itself: nothing would run after the new card's approval.
