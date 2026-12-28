@@ -15,6 +15,17 @@ const request = { kind: 'request', request: 'Tell me what is due this week' } as
 const daily = (time: string) => ({ daily: { time } });
 const make = () => new Schedules(new DatabaseSync(':memory:'));
 const at = (iso: string) => new Date(iso);
+/** Ticks once a minute over [from, to) on the fake clock; each run that started ends at once, so none blocks the next. */
+const walk = (s: Schedules, from: string, to: string) => {
+  const starts: string[] = [];
+  for (let t = at(from); t < at(to); t = new Date(+t + 60_000))
+    for (const d of s.tick(t, ctx))
+      if (d.outcome === 'started') {
+        starts.push(d.slot);
+        s.finishRun(d.schedule, d.slot, 'done');
+      }
+  return starts;
+};
 
 test('F-256-T03: a daily 08:00 schedule starts at 08:00 Rome on both sides of both clock changes', () => {
   const s = make();
@@ -24,24 +35,18 @@ test('F-256-T03: a daily 08:00 schedule starts at 08:00 Rome on both sides of bo
     at('2027-03-26T12:00:00Z'),
   );
   assert.equal(created.nextAt, '2027-03-27T07:00:00.000Z');
-  const starts: string[] = [];
-  for (let t = at('2027-03-27T06:59:00Z'); t < at('2027-03-30T00:00:00Z'); t = new Date(+t + 60_000))
-    for (const d of s.tick(t, ctx)) if (d.outcome === 'started') starts.push(d.slot);
+  const starts = walk(s, '2027-03-27T06:59:00Z', '2027-03-30T00:00:00Z');
   assert.deepEqual(starts, ['2027-03-27T07:00:00.000Z', '2027-03-28T06:00:00.000Z', '2027-03-29T06:00:00.000Z']);
   const autumn = make();
   autumn.add({ name: 'Morning', job: request, when: daily('08:00'), timeZone: tz }, at('2027-10-29T12:00:00Z'));
-  const fall: string[] = [];
-  for (let t = at('2027-10-30T05:00:00Z'); t < at('2027-11-02T00:00:00Z'); t = new Date(+t + 60_000))
-    for (const d of autumn.tick(t, ctx)) if (d.outcome === 'started') fall.push(d.slot);
+  const fall = walk(autumn, '2027-10-30T05:00:00Z', '2027-11-02T00:00:00Z');
   assert.deepEqual(fall, ['2027-10-30T06:00:00.000Z', '2027-10-31T07:00:00.000Z', '2027-11-01T07:00:00.000Z']);
 });
 
 test('F-256-T03: a time that does not exist that night runs just after the jump, once', () => {
   const s = make();
   s.add({ name: 'Night', job: request, when: daily('02:30'), timeZone: tz }, at('2027-03-27T12:00:00Z'));
-  const starts: string[] = [];
-  for (let t = at('2027-03-28T00:00:00Z'); t < at('2027-03-28T05:00:00Z'); t = new Date(+t + 60_000))
-    for (const d of s.tick(t, ctx)) if (d.outcome === 'started') starts.push(d.slot);
+  const starts = walk(s, '2027-03-28T00:00:00Z', '2027-03-28T05:00:00Z');
   assert.deepEqual(starts, ['2027-03-28T01:00:00.000Z']);
 });
 
@@ -50,9 +55,7 @@ test('F-256-T03: a weekly schedule starts on its weekdays at the set Rome time a
   // Mondays and Sundays at 09:00; 2027-03-28 is a Sunday.
   const w = { weekly: { days: [0, 1], time: '09:00' } };
   s.add({ name: 'Week', job: request, when: w, timeZone: tz }, at('2027-03-26T12:00:00Z'));
-  const starts: string[] = [];
-  for (let t = at('2027-03-28T00:00:00Z'); t < at('2027-03-30T00:00:00Z'); t = new Date(+t + 60_000))
-    for (const d of s.tick(t, ctx)) if (d.outcome === 'started') starts.push(d.slot);
+  const starts = walk(s, '2027-03-28T00:00:00Z', '2027-03-30T00:00:00Z');
   // Sunday 09:00 is already CEST (+2); Monday too.
   assert.deepEqual(starts, ['2027-03-28T07:00:00.000Z', '2027-03-29T07:00:00.000Z']);
 });
@@ -178,7 +181,7 @@ test('F-256-T03: invalid input is refused before anything is written', () => {
   ];
   const s = make();
   for (const input of bad) {
-    assert.throws(() => validateSchedule(input), undefined, JSON.stringify(input));
+    assert.throws(() => validateSchedule(input), Error, JSON.stringify(input));
     assert.throws(() => s.add(input, at('2027-05-01T12:00:00Z')));
   }
   assert.equal(s.list().length, 0);
