@@ -92,6 +92,30 @@ describe('F-257-T01: a failed sortie is sent again', () => {
     });
   });
 
+  it("F-257-T02 review: what a queue did under the owner's grant, and a queue's setting, are not sent again", async () => {
+    await withStore(async (store) => {
+      const push = { jobId: 'job-1', branch: 'coding/f-001-t01-d6bb9458' };
+      const queues = store.ledger.openSortie(OWNER_SOURCE, 'NERV coding.push_pr under queue grant g1', 'trusted');
+      const p = store.ledger.propose(queues, { tool: 'coding.push_pr', args: push, stage: 'production' });
+      const grant = store.ledger.decide(p.approvalId!, 'approve', 'grant:g1').grantId!;
+      store.ledger.authorize(grant, 'coding.push_pr', push);
+      store.ledger.finished(queues, p.actionId, 'coding.push_pr', { error: 'It failed.' });
+      store.ledger.close(queues, 'failed');
+      const own = failedAction(store, 'coding.push_pr', push);
+      const before = count(store);
+      assert.equal(store.sortie(queues)?.story.again, undefined);
+      await assert.rejects(store.retrySortie(queues), /NERV tries its own work again by itself/);
+      assert.equal(store.sortie(own)?.story.again, true, 'the same action on a card the owner approved');
+      for (const tool of ['queue.set', 'queue.go_on']) {
+        const setting = failedAction(store, tool, { queue: 1 });
+        assert.equal(store.sortie(setting)?.story.again, undefined, tool);
+        await assert.rejects(store.retrySortie(setting), /Only the owner sets a queue/);
+      }
+      assert.equal(count(store), before + 2, 'no new attempt was made');
+      assert.equal(store.approvals().length, 0);
+    });
+  });
+
   it('an action that only reads is no possible double effect, and still waits on a card', async () => {
     await withStore(async (store) => {
       const first = failedAction(store, 'reminders.list', {});
