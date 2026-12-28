@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { prepareBlueprintPrint, printRequestRoute, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
+import {
+  grantedRead,
+  prepareBlueprintPrint,
+  printRequestRoute,
+  wantedParts,
+  type GrantedRead,
+} from '../src/blueprint-print.ts';
 import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart } from '../src/print-job.ts';
 import { askedStart, readyPlate, startQuestion } from '../src/print-question.ts';
@@ -1122,6 +1128,41 @@ for (const [phrase, language, parts] of [
       assert.equal(askedStart(text, none.plate), false, 'a yes to a plate with a warning is no yes to another');
     }
   });
+
+// B-412-T03: through the granted read, only a reply cut for its size reads as too large; a small malformed one keeps its reason.
+const viaGrant = (bytesText: string) => {
+  const grants = ['get_drone', 'blueprint_lookup', 'part_file'].map((tool) => ({
+    server: tool === 'get_drone' ? 'fpvbuddy' : 'blueprints',
+    tool,
+    effect: 'read',
+    fingerprint: 'f',
+    eva: 'none',
+  }));
+  const process = {
+    call: async (_method: string, params: { tool: string; args: Record<string, unknown> }) => {
+      if (params.args.bytesOf) return { text: bytesText, isError: false };
+      return { structured: await read(() => never())('x', params.tool, params.args), text: '', isError: false };
+    },
+  };
+  const never = (): never => {
+    throw new Error('unused');
+  };
+  return grantedRead({ grants } as never, () => process as never);
+};
+
+test('B-412-T03: a small malformed reply for a part file keeps its own reason', async () => {
+  const out = await prepareBlueprintPrint("print Smoke's left foot", viaGrant('oops, not json'));
+  assert.ok('reply' in out);
+  assert.equal(out.reply.sliced, false);
+  assert.doesNotMatch(out.reply.reply, /too large/);
+  assert.match(out.reply.reply, /sent an answer NERV cannot read/);
+});
+
+test('B-412-T03: a reply cut for its size reads as too large', async () => {
+  const out = await prepareBlueprintPrint("print Smoke's left foot", viaGrant('{"files":"' + 'x'.repeat(8000)));
+  assert.ok('reply' in out);
+  assert.match(out.reply.reply, /^foot-left\.stl is too large to read through Blueprints/);
+});
 
 test('F-087: a way up asked for a blueprint part is refused in words, never dropped', async () => {
   const none = read(() => {
