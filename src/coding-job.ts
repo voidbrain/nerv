@@ -24,7 +24,7 @@ import {
   withGitConfig,
   withOwnGitFolder,
 } from './coding-job-git-env.ts';
-import { runRemoteGitAsync, runRemoteGitSync } from './remote-git.ts';
+import { remoteGitText, runRemoteGitAsync, runRemoteGitSync } from './remote-git.ts';
 import {
   existingPrUrlOf,
   refuseOtherBranch,
@@ -1359,53 +1359,53 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
  * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
- * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too.
+ * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too, a
+ * `signal` that stops it included. B-436-T13: no call here holds the event loop.
  */
-export function standingPushRefusal(
+export async function standingPushRefusal(
   request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
   timeoutMs = PUSH_TIMEOUT_MS,
-): string | null {
+  signal?: AbortSignal,
+): Promise<string | null> {
   const prefix = 'Not covered by the standing approval:';
   try {
     const repoPath = jobRepoPath(resolve(request.worktreePath));
-    const env = { ...repositoryGitEnv(repoPath), GIT_NO_REPLACE_OBJECTS: '1' };
-    const git = (...args: string[]) =>
-      execFileSync('git', args, {
-        cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-        env,
-        timeout: timeoutMs,
-      });
+    const env = { ...(await repositoryGitEnvAsync(repoPath, undefined, signal)), GIT_NO_REPLACE_OBJECTS: '1' };
+    const stops = { ...(signal ? { signal } : {}) };
+    const git = async (...args: string[]) =>
+      (await execFileAsync('git', args, { cwd: repoPath, env, timeout: timeoutMs, ...stops })).stdout;
     // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
     // only git leaves its transport (ssh, upload-pack) running.
-    const remoteGit = (...args: string[]) =>
-      runRemoteGitSync(args, { cwd: repoPath, env, timeoutMs, encoding: 'utf8' });
+    const remoteGit = (...args: string[]) => remoteGitText(args, { cwd: repoPath, env, timeoutMs, ...stops });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
-    const tip = remoteGit('ls-remote', '--', remote, ref)
+    const tip = (await remoteGit('ls-remote', '--', remote, ref))
       .split('\n')
       .map((l) => l.split('\t'))
       .find((p) => p[1] === ref)?.[0];
     if (!tip || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) throw new Error('no base branch on the remote');
-    const has = () => {
+    const has = async () => {
       try {
-        git('cat-file', '-e', `${tip}^{commit}`);
+        await git('cat-file', '-e', `${tip}^{commit}`);
         return true;
       } catch {
         return false;
       }
     };
-    if (!has()) remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
-    if (!has()) throw new Error('the base commit is missing');
-    const files = git('diff', ...SUBMODULES_TOO, '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
+    if (!(await has())) await remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!(await has())) throw new Error('the base commit is missing');
+    const files = (
+      await git('diff', ...SUBMODULES_TOO, '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
+    )
       .split('\0')
       .filter(Boolean);
     let harness: string | null;
     try {
-      harness = git('show', `${tip}:.harness.json`);
-    } catch {
-      harness = null; // the base keeps no .harness.json
+      harness = await git('show', `${tip}:.harness.json`);
+    } catch (e) {
+      // 128 is git's own answer: the base keeps no .harness.json.
+      if ((e as { code?: unknown }).code !== 128) throw e;
+      harness = null;
     }
     const hit = protectedPushFiles(files, harness);
     if (!hit.length) return null;

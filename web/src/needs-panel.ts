@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { BxCard, BxSwipeConfirm } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
 import { Approvals, type Decision } from './approvals.ts';
 import { Language } from './language.ts';
@@ -17,7 +17,7 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-needs-panel',
-  imports: [BxCard, BxSwipeConfirm],
+  imports: [BxButton, BxCard, BxSwipeConfirm],
   host: { '(document:keydown)': 'key($event)', '(pointerdown)': 'steady.began($event)' },
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().ndTitle" headingId="dash-needs" id="needs">
@@ -34,7 +34,7 @@ import { ThemeService } from './theme.ts';
             @if (c.fix) {
               <p class="nd-small">
                 {{ t().ndFix }} <strong>{{ c.fix }}</strong>
-                <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'use-fix')">{{ t().ndUseFix }}</button>
+                <bx-button class="nerv-act" size="sm" [disabled]="busy()" (pressed)="decide([c.id], 'use-fix')">{{ t().ndUseFix }}</bx-button>
               </p>
             }
             <dl class="nd-kv">
@@ -64,10 +64,10 @@ import { ThemeService } from './theme.ts';
                   <span>{{ f.text }}@if (f.fix) { · {{ t().ndFix }} <strong>{{ f.fix }}</strong>}</span>
                   <span class="nd-acts">
                     @if (f.fix) {
-                      <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([f.id], 'use-fix')">{{ t().ndUseFix }}</button>
+                      <bx-button class="nerv-act" size="sm" [disabled]="busy()" (pressed)="decide([f.id], 'use-fix')">{{ t().ndUseFix }}</bx-button>
                     }
-                    <button type="button" class="nd-btn" [disabled]="busy()" [attr.aria-label]="t().ndEdit + ': ' + f.text" (click)="decide([f.id], 'edit')">{{ t().ndEdit }}</button>
-                    <button type="button" class="nd-btn nd-danger" [disabled]="busy()" [attr.aria-label]="t().ndRemove + ': ' + f.text" (click)="decide([f.id], 'reject')">{{ t().ndRemove }}</button>
+                    <bx-button class="nerv-act" size="sm" [disabled]="busy()" [ariaLabel]="t().ndEdit + ': ' + f.text" (pressed)="decide([f.id], 'edit')">{{ t().ndEdit }}</bx-button>
+                    <bx-button class="nerv-act danger" size="sm" [disabled]="busy()" [ariaLabel]="t().ndRemove + ': ' + f.text" (pressed)="decide([f.id], 'reject')">{{ t().ndRemove }}</bx-button>
                   </span>
                 </li>
               }
@@ -90,7 +90,7 @@ import { ThemeService } from './theme.ts';
             @if (c.kind === 'single') {
               @if (c.approveOnlyIn) {
                 <!-- Owner 2026-12-14, "disable or hide, but keep it": only a Telegram tap turns a lane on. -->
-                <button type="button" class="nd-btn nd-primary" disabled [attr.aria-describedby]="'nd-only-' + c.id">{{ t().ndApprove }}</button>
+                <bx-button class="nerv-act primary" size="sm" [disabled]="true" [ariaDescribedBy]="'nd-only-' + c.id">{{ t().ndApprove }}</bx-button>
                 <span class="nd-meta" [id]="'nd-only-' + c.id">{{ c.approveOnlyIn }}</span>
               } @else {
                 @if (c.land) {
@@ -103,13 +103,13 @@ import { ThemeService } from './theme.ts';
                     (confirm)="decide([c.id], 'approve')"
                   />
                 }
-                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy() || over(c.expires)" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
+                <bx-button class="nerv-act primary" size="sm" [class.nd-wide]="c.land" [disabled]="busy() || over(c.expires)" keyshortcuts="a" (pressed)="decide([c.id], 'approve')">{{ t().ndApprove }}</bx-button>
               }
-              <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</button>
-              <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide([c.id], 'reject')">{{ t().ndReject }}</button>
+              <bx-button class="nerv-act" size="sm" [disabled]="busy()" (pressed)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</bx-button>
+              <bx-button class="nerv-act danger" size="sm" [disabled]="busy()" keyshortcuts="r" (pressed)="decide([c.id], 'reject')">{{ t().ndReject }}</bx-button>
             } @else {
-              <button type="button" class="nd-btn nd-primary" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide(c.ids, 'approve')">{{ t().ndApproveAll }}</button>
-              <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide(c.ids, 'reject')">{{ t().ndRemoveAll }}</button>
+              <bx-button class="nerv-act primary" size="sm" [disabled]="busy()" keyshortcuts="a" (pressed)="decide(c.ids, 'approve')">{{ t().ndApproveAll }}</bx-button>
+              <bx-button class="nerv-act danger" size="sm" [disabled]="busy()" keyshortcuts="r" (pressed)="decide(c.ids, 'reject')">{{ t().ndRemoveAll }}</bx-button>
             }
           </p>
         </article>
@@ -244,24 +244,6 @@ import { ThemeService } from './theme.ts';
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-    }
-    .nd-btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .nd-btn:hover,
-    .nd-btn:focus-visible {
-      border-color: var(--accent);
-    }
-    .nd-btn.nd-primary {
-      border-color: var(--accent);
-    }
-    .nd-btn.nd-danger {
-      color: var(--danger);
     }
   `,
 })

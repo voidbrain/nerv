@@ -201,7 +201,7 @@ export interface CodingJobDeps extends NeighbourDeps {
     signal: AbortSignal,
   ) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
-  proposePr?: (proposal: CodingPrProposal) => void;
+  proposePr?: (proposal: CodingPrProposal, signal?: AbortSignal) => unknown;
   /**
    * F-166-T27: the private work-usage store (the reader's own path, `workUsageStore()`) a Claude or Codex job writes its
    * token counts to when it ends. Absent, nothing is recorded (tests that do not exercise it use a throwaway store).
@@ -1049,10 +1049,10 @@ export class CodingJobs {
     try {
       const repos = this.deps.allowlist();
       const repo = repos.find((r) => r.id === input.repoId)!;
-      const known = readKnownPackages(repos, repo.id);
+      const known = await readKnownPackages(repos, repo.id, undefined, signal);
+      if (signal.aborted) return { ok: false, why: 'the job was stopped during the install' };
       const allow = this.deps.packageAllowlist?.() ?? [];
-      // F-228-T05: the owner's tap covers exactly this package at this version; a refusal of the gate stands, and any
-      // other unknown package in the lockfile still needs its own approval.
+      // F-228-T05: the owner's tap covers this package at this version only; the gate's refusal stands, others ask too.
       const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
         const verdict = gatePackage(p, known, allow);
         return ownerApproved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version

@@ -17,6 +17,10 @@
     "F-178-T02"
   ],
   "resources": [
+    "web/src/needs-panel.ts",
+    "web/src/update-prompt.ts",
+    "web/src/sign-in.ts",
+    "test/needs-panel.browser.mjs",
     "AGENTS.md",
     "test/eva-old-look.browser.mjs",
     "web/src/eva-dashboard.css"
@@ -51,6 +55,10 @@
     {
       "pr": 2931,
       "note": "recorded in the thirteenth group"
+    },
+    {
+      "pr": 2936,
+      "note": "joined in the fourteenth group"
     }
   ],
   "areas": [

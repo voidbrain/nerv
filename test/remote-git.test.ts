@@ -296,7 +296,7 @@ describe('B-474-T01 remote git call families leave no transport process on timeo
       const git = hangingGit();
       try {
         const started = Date.now();
-        const file = landedFile(git.dir, 'main', 'package-lock.json', 300);
+        const file = await landedFile(git.dir, 'main', 'package-lock.json', 300);
         const elapsed = Date.now() - started;
         assert.equal(file, undefined);
         assert.ok(elapsed < 8_000, `landedFile timed out promptly (${elapsed} ms)`);
@@ -315,7 +315,7 @@ describe('B-474-T01 remote git call families leave no transport process on timeo
       const git = hangingGit();
       try {
         const started = Date.now();
-        const known = readKnownPackages([{ id: 'other', localPath: git.dir, defaultBranch: 'main' }], 'job', 300);
+        const known = await readKnownPackages([{ id: 'other', localPath: git.dir, defaultBranch: 'main' }], 'job', 300);
         const elapsed = Date.now() - started;
         assert.equal(known.size, 0);
         assert.ok(elapsed < 8_000, `readKnownPackages timed out promptly (${elapsed} ms)`);

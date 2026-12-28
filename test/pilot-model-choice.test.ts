@@ -184,6 +184,30 @@ test('F-155-T02: the proposal table names pilot, pack, choice, pass rate and run
   assert.match(table.join('\n'), /nothing is applied without the owner's yes/);
 });
 
+test('F-155-T13: a run with fewer cases than its pack is incomplete and never chosen', () => {
+  const choices = choosePilotModels({
+    pilots: [{ pilotId: 'reminders', pack: 'reminders' }],
+    candidates: [local('gemma4:12b', 'd-12b', 12), local('gemma4:26b', 'd-26b', 26)],
+    entries: [...runs('d-12b', 1), ...runs('d-26b', 8)],
+    packCases: { reminders: 8 },
+    threshold: 0.9,
+    maxAgeDays: 30,
+    now,
+  });
+  assert.equal(choices[0].model, 'gemma4:26b');
+  const only = choosePilotModels({
+    pilots: [{ pilotId: 'reminders', pack: 'reminders' }],
+    candidates: [local('gemma4:12b', 'd-12b', 12)],
+    entries: runs('d-12b', 1),
+    packCases: { reminders: 8 },
+    threshold: 0.9,
+    maxAgeDays: 30,
+    now,
+  });
+  assert.equal(only[0].model, null);
+  assert.match(only[0].reason, /gemma4:12b: incomplete run, 1 of 8 cases/);
+});
+
 // F-155-T04: the re-run rule. A changed model run, a changed pack version or a changed candidate list marks the
 // old choice stale and says what changed, so the owner is asked to re-confirm it (applying stays the owner's yes).
 const applied: AppliedChoice = {

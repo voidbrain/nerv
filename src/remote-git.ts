@@ -35,6 +35,8 @@ export interface RemoteGitAsyncOptions extends RemoteGitOptions {
   outputBound?: number;
   /** Optional per-line reducer applied to stdout before counting against `outputBound`. */
   line?: (line: string) => string;
+  /** Stops the command and all it started, as its time limit does. */
+  signal?: AbortSignal;
 }
 
 export interface RemoteGitAsyncResult {
@@ -134,6 +136,7 @@ export function runRemoteGitAsync(
       if (settled) return;
       settled = true;
       clearTimeout(outer);
+      options.signal?.removeEventListener('abort', stop);
       resolve(result);
     };
     const outer = setTimeout(() => {
@@ -141,11 +144,18 @@ export function runRemoteGitAsync(
       if (runner.pid !== undefined) runner.kill('SIGKILL');
       finish({ status: null, out, err, timedOut: true, outputExceeded: false });
     }, options.timeoutMs + 10_000);
+    // The runner stops git and what git started when its input closes.
+    const stop = () => {
+      runner.stdin?.end();
+      finish({ status: null, out, err, timedOut: true, outputExceeded: false });
+    };
     // B-586-T03: attach error listeners first; with no fd left the child has no streams.
     runner.on('error', (e) => {
       finish({ status: null, out, err, timedOut: false, outputExceeded: false, spawnError: e.message });
     });
     runner.stdin?.on('error', () => undefined);
+    if (options.signal?.aborted) stop();
+    else options.signal?.addEventListener('abort', stop, { once: true });
     const withinBound = (more: number): boolean => {
       if (options.outputBound === undefined) return true;
       bytes += more;
@@ -193,4 +203,12 @@ export function runRemoteGitAsync(
       finish({ status: code, out, err, timedOut: false, outputExceeded: false });
     });
   });
+}
+
+/** What a remote git command answers, off the event loop; rejects when it fails, is stopped or passes a limit. */
+export async function remoteGitText(args: readonly string[], options: RemoteGitAsyncOptions): Promise<string> {
+  const r = await runRemoteGitAsync(args, options);
+  if (r.status === 0 && !r.timedOut && !r.outputExceeded) return r.out;
+  const why = r.timedOut ? 'was stopped' : r.outputExceeded ? 'answered too much' : (r.spawnError ?? r.err.trim());
+  throw new Error(`git ${args.join(' ')}: ${why}`);
 }

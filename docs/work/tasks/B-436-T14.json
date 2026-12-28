@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-436-T14",
+  "parent": "B-436",
+  "title": "Failing test, then fix: the Workshop's fetch of origin holds the web service",
+  "goal": "A page of NERV answers while the Workshop reads origin",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-28 with B-436-T13, by reading only: propose…FromOrigin and showPositionsFromOrigin (src/solution-order-job.ts, called in src/runtime.ts) fetch origin synchronously on the web service's thread, with a limit of 60 s; no measurement yet",
+    "Failing test first: while a stand-in remote waits, another request to the service is answered",
+    "The same limits and git environment, off the event loop; two reads at the same time do not disturb each other's temporary files"
+  ],
+  "dependsOn": [
+    "B-436-T13"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "src/solution-order-job.ts",
+    "src/runtime.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 2936,
+      "note": "recorded in the fourteenth group"
+    }
+  ]
+}

@@ -141,6 +141,10 @@ html [data-bx-theme][data-bx-mode] {
 :where(.nerv-panel) [bx-card-meta] {
   font-size: 10px;
 }
+/* These buttons keep the line height of the text around them. */
+:is(.nerv-act, nerv-update-prompt, nerv-sign-in) button.bx-button {
+  line-height: inherit;
+}
 /* F-178-T09: a panel's small button: Bricks' own, with the size and the ground the panels had. */
 .nerv-act {
   --bx-button-bg: var(--panel2);
@@ -151,15 +155,24 @@ html [data-bx-theme][data-bx-mode] {
   --bx-control-radius: 4px;
   --bx-font-size-sm: 1em;
   --bx-font-weight-medium: 600;
+  &.primary {
+    --bx-control-border: var(--accent);
+  }
   &.danger {
     --bx-text: var(--danger);
-  }
-  & button.bx-button {
-    line-height: inherit;
   }
   & button:is(:hover:not(:disabled), :focus-visible) {
     border-color: var(--accent);
   }
+}
+/* "Later" is only its words; the sign-in's button has the brand's ground. Their sizes are in their components. */
+nerv-update-prompt .later {
+  --bx-button-bg: transparent;
+  --bx-control-border: transparent;
+  --bx-text: var(--muted);
+}
+nerv-sign-in bx-button {
+  --bx-accent: var(--brand-bg);
 }
 /* A note's buttons have no ground of their own; their size is in step-note.ts. */
 nerv-step-note .remove {
@@ -199,18 +212,6 @@ nerv-live-index-card.page .nerv-panel {
   @media (min-width: 641px) {
     & :is(.wg-side, .wg-view.fill, nerv-live-index-search-outside) {
       background: var(--panel);
-    }
-  }
-  /* Bricks' `fill` reaches the cards inside a filled card too, and each became a scroll area no key could reach. */
-  & .li-body bx-card > .bx-card {
-    display: block;
-    & > .bx-card-body {
-      flex: initial;
-      min-block-size: auto;
-      overflow: visible;
-    }
-    & > .bx-card-body > .bx-card-grow {
-      display: contents;
     }
   }
 }

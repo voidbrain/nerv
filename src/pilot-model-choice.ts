@@ -40,6 +40,8 @@ export interface ChoiceInput {
   maxAgeDays: number;
   /** ISO date the choice is made at. */
   now: string;
+  /** F-155-T13: the cases each pack has; a candidate with fewer fresh case results is incomplete, never chosen. */
+  packCases?: Readonly<Record<string, number>>;
 }
 
 export interface PilotChoice {
@@ -81,6 +83,12 @@ export function choosePilotModels(input: ChoiceInput): PilotChoice[] {
       if (!fresh.length) {
         const any = input.entries.some((e) => e.pack === pack && e.modelDigest === c.digest);
         excluded.push(`${c.model}: ${any ? 'stale ledger entry' : 'no ledger run'}`);
+        continue;
+      }
+      // F-155-T13: a run that stopped partway (cases timed out) is shown as incomplete, never chosen.
+      const cases = input.packCases?.[pack] ?? 0;
+      if (fresh.length < cases) {
+        excluded.push(`${c.model}: incomplete run, ${fresh.length} of ${cases} cases`);
         continue;
       }
       const passed = fresh.filter((e) => e.status === 'passed').length;
