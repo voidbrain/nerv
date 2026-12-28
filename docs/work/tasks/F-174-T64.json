@@ -44,6 +44,10 @@
     {
       "date": "2026-12-28",
       "text": "Implemented on the job branch: KNOWN_NAMES in src/terminal-guard.ts, a read-only check of the installed program in src/terminal-names.ts, `gone` on the agents of the list, and a note beside the agent's button in English and Italian. Tests with stand-in files in test/f174-t64-agent-names.test.ts (failing first). 0 h remain. The note's look on the page was not checked in a browser (CI only)."
+    },
+    {
+      "date": "2026-12-29",
+      "text": "Review by Claude: tried against the agents installed on the owner's Mac, the check gave a false warning for Codex, whose command is a short start script in the ChatGPT app. The script is now followed to the program it starts, and a script that does not say where that is accuses nothing (failing tests first)."
     }
   ],
   "prs": [

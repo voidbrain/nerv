@@ -2,7 +2,8 @@
  * F-174-T64: after an agent's update, looks in its program for the names the guard closes (KNOWN_NAMES in
  * src/terminal-guard.ts). It only reads the file; nothing is started.
  */
-import { createReadStream, statSync } from 'node:fs';
+import { closeSync, createReadStream, openSync, readSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { findProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { continues } from './terminal-conversation.ts';
 import { KNOWN_NAMES } from './terminal-guard.ts';
@@ -28,10 +29,30 @@ export async function goneNames(path: string, names: readonly string[]): Promise
   return [...left];
 }
 
+/**
+ * The file that holds the program: a start script (the Codex of the ChatGPT app has one) is followed to what its `exec`
+ * line names beside it. Undefined when a script does not say, so that nothing is said of a program not looked at.
+ */
+function programFile(path: string): string | undefined {
+  try {
+    const real = realpathSync(path);
+    const head = Buffer.alloc(4096);
+    const fd = openSync(real, 'r');
+    const text = head.toString('latin1', 0, readSync(fd, head));
+    closeSync(fd);
+    if (!text.startsWith('#!')) return real;
+    const beside = /^exec "\$\w+\/([^"$]+)"/m.exec(text)?.[1];
+    return beside && realpathSync(join(dirname(real), beside));
+  } catch {
+    return undefined;
+  }
+}
+
 /** The known names that this agent's installed program lacks; none for a program that is not found. */
 export function goneOf(agent: TerminalAgent, env: NodeJS.ProcessEnv = process.env): Promise<string[]> {
   const names = KNOWN_NAMES[agent.id];
-  const path = names && findProgram(agent.program, env);
+  const found = names && findProgram(agent.program, env);
+  const path = found && programFile(found);
   return path && names ? goneNamesOnce(path, names) : Promise.resolve([]);
 }
 
