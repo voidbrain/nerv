@@ -49,6 +49,7 @@ describe('F-185-T31 a queue asked for in chat', () => {
       runner: 'antigravity',
       model: 'default',
       jobs: 3,
+      told: 'gemini-4-carbon-high',
       was: null,
       grant: null,
     });
@@ -183,11 +184,11 @@ describe('F-185-T31 a queue asked for in chat', () => {
       githubCardText('queue.change', { ...bindQueueChange(store, args) }, language);
     assert.equal(
       card({ queue: 1, jobs: 10 }, 'en'),
-      'Changes Q-01: claude, default model, 10 jobs, then it stops. Now: claude, default model, 1 job, then it stops. Once approved it works with no further cards. Only the page or the phone approves it, as its Save; a number of jobs counts from then.',
+      "Changes Q-01: claude, default model, 10 jobs, then it stops. Now: claude, default model, 1 job, then it stops. A step's tier picks the model, up to claude-opus-5-6. Once approved it works with no further cards. Only the page or the phone approves it, as its Save; a number of jobs counts from then.",
     );
     assert.equal(
       card({ runner: 'codex' }, 'it'),
-      'Aggiunge Q-03, che parte subito: codex, modello predefinito, nessun limite di job. Una volta approvata lavora senza altre carte. Si approva solo sulla pagina o sul telefono, come il suo Salva; un numero di job conta da allora.',
+      'Aggiunge Q-03, che parte subito: codex, modello predefinito, nessun limite di job. Il livello di un passo sceglie il modello, fino a gpt-6-luna. Una volta approvata lavora senza altre carte. Si approva solo sulla pagina o sul telefono, come il suo Salva; un numero di job conta da allora.',
     );
   });
 

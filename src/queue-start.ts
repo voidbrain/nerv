@@ -15,6 +15,7 @@ import { BATCH_SIZE } from './queues.ts';
 import { promptHash } from './session-limit-resume.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { coversModel, startsNow, STEP_TIERS, tierNote, type StepTier } from './step-tier.ts';
 import { waitingJobCards } from './step-taken.ts';
 
 /** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
@@ -41,7 +42,7 @@ const MODEL_MAX = 100;
 const BRIEF_MAX = 6000;
 
 /** A queue.start_batch card's arguments, checked. */
-export function parseStartBatchCard(value: unknown): StartBatchCard {
+export function parseStartBatchCard(value: unknown, kept = false): StartBatchCard {
   const v = value as Record<string, unknown> | null;
   const keys = ['queue', 'batch', 'frozen', 'template', 'brief', 'steps'];
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
@@ -56,13 +57,18 @@ export function parseStartBatchCard(value: unknown): StartBatchCard {
   if (!Array.isArray(v.steps) || !v.steps.length || v.steps.length > BATCH_SIZE)
     throw new Error(`steps lists 1 to ${BATCH_SIZE} steps.`);
   const steps = v.steps.map((raw: unknown): CardStep => {
-    const s = raw as Record<string, unknown> | null;
+    const given = raw as Record<string, unknown> | null;
+    // F-185-T25: a card already made still starts once its tier's model is gone, on the agent's default.
+    const s =
+      kept && given && STEP_TIERS.includes(given.tier as StepTier) && RUNNERS.includes(given.runner as Runner)
+        ? { ...given, ...startsNow(given as unknown as CardStep) }
+        : given;
     if (
       !s ||
       typeof s !== 'object' ||
-      Object.keys(s).some((k) => !['step', 'repo', 'runner', 'model', 'note'].includes(k))
+      Object.keys(s).some((k) => !['step', 'repo', 'runner', 'model', 'tier', 'note'].includes(k))
     )
-      throw new Error('A card step takes step, repo, runner, model and note.');
+      throw new Error('A card step takes step, repo, runner, model, tier and note.');
     const ref = typeof s.step === 'string' ? STEP_REF.exec(s.step) : null;
     if (!ref || s.repo !== ref[1]) throw new Error('A card step names its step (repository:ID) and its repository.');
     if (!RUNNERS.includes(s.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
@@ -73,6 +79,8 @@ export function parseStartBatchCard(value: unknown): StartBatchCard {
       (runnerModels(runner).includes(s.model) ||
         (runner === 'opencode-local' && /^[\w.:/-]{1,100}$/.test(s.model) && s.model.length <= MODEL_MAX));
     if (!modelOk) throw new Error(`model is one of ${runner}'s models.`);
+    if (s.tier !== undefined && !STEP_TIERS.includes(s.tier as StepTier))
+      throw new Error(`tier is one of ${STEP_TIERS.join(', ')}.`);
     if (s.note !== undefined && (typeof s.note !== 'string' || !s.note || s.note.length > NOTE_MAX))
       throw new Error(`note has 1 to ${NOTE_MAX} characters.`);
     return {
@@ -80,6 +88,7 @@ export function parseStartBatchCard(value: unknown): StartBatchCard {
       repo: s.repo as string,
       runner,
       model: s.model as string,
+      ...(s.tier !== undefined ? { tier: s.tier as StepTier } : {}),
       ...(s.note !== undefined ? { note: s.note as string } : {}),
     };
   });
@@ -115,9 +124,11 @@ export function cardRequest(card: StartBatchCard, language: 'en' | 'it'): string
   const steps = card.steps.map((s) => `${s.step} ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}`).join(', ');
   const n = card.steps.length;
   const letter = queueName(card.queue);
+  const missing = tierNote(card.steps, language);
+  const note = missing ? `${missing}. ` : '';
   return language === 'it'
-    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
-    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
+    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. ${note}Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
+    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. ${note}Each step: 30 min, $2 limit; every push is your Orange card.`;
 }
 
 interface Stores {
@@ -187,9 +198,12 @@ export function ownCardLimits(language: 'en' | 'it', counts: boolean): string {
     : 'The queue’s end time holds for this batch; its step limit does not count these steps.';
 }
 
-/** F-185-T34: every step of the card runs on the queue grant's runner and model. */
-export function onGrantRunner(s: Pick<StandingGrant, 'runner' | 'model'>, steps: readonly CardStep[]): boolean {
-  return steps.every((x) => x.runner === s.runner && x.model === s.model);
+/** F-185-T34: every step of the card runs on the queue grant's runner and model; F-185-T25: or a tier's its Save named. */
+export function onGrantRunner(
+  s: Pick<StandingGrant, 'runner' | 'model' | 'told'>,
+  steps: readonly CardStep[],
+): boolean {
+  return steps.every((x) => coversModel(s, x));
 }
 
 export interface StartStepParams {
@@ -255,7 +269,7 @@ export function startQueueStep(
       )
       .get(approval) as { args: string; sortieId: string } | undefined;
     if (!row) throw new Error(`No approved start card ${approval}.`);
-    const card = parseStartBatchCard(JSON.parse(row.args));
+    const card = parseStartBatchCard(JSON.parse(row.args), true);
     const entry = card.steps.find((s) => s.step === step);
     if (!entry) throw new Error(`${step} is not on the card.`);
     // F-185-T34: a batch started under a queue grant takes a step only while that grant holds, on its runner and model.

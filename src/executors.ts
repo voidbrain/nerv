@@ -1043,7 +1043,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.set': {
     about:
       "The owner's Save of a queue on the page or the phone: each next batch starts and each of its jobs' PRs opens with no card, on this runner and model, within the job and day limits; nothing else can propose it.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "told"?: string, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
   },
   'queue.go_on': {
     about:

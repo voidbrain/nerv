@@ -527,6 +527,7 @@
       "id": "browser-workshop-o",
       "files": [
         "test/workshop-river-owner-kind.browser.mjs",
+        "test/workshop-step-tier.browser.mjs",
         "test/workshop-river-four-queues.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",

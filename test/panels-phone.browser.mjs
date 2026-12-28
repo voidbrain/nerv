@@ -3,7 +3,8 @@
 // not know `flow` the build passes and the Workshop's card is 2 px high with its content cut away. So this measures: at
 // 390 px, under Simple and EVA, each panel with the shared frame is higher than its title line, ends below its last
 // part, and a word inside it is really on the screen (elementFromPoint); the Workshop's four tabs also at 640 px and
-// after a change of width across 641. In Chrome (run `npm run build` first). Neutral invented data.
+// after a change of width across 641, and at 390 px with a search and a filter on, where a wide text must not widen the
+// page. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,7 +16,7 @@ import { CodingJobs } from '../src/coding-job-runner.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, closeSearch } from './fixtures/browser.mjs';
 
 /** Every component with the shared frame, read from the source: a new one must be on one of the pages below. */
 const FRAMED = readdirSync('web/src', { recursive: true, encoding: 'utf8' })
@@ -153,6 +154,15 @@ test('F-178-T08: on a phone each panel is as high as its content and shows it', 
       liveIndex: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot: checked, unknown: [] }),
       liveIndexGraph: () => ({ state: 'ready', ...ready, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      // Its status line is the longest there is: more results than shown, and a project left out.
+      liveIndexSearch: (/** @type {string} */ words) => ({
+        state: 'ready',
+        hits: words.startsWith('nothing')
+          ? []
+          : [{ ref: 'beta:F-010-T01', kind: 'step', title: 'Invented step', snippet: 'Invented step' }],
+        truncated: true,
+        skipped: ['invented-project-one', 'invented-project-two'],
+      }),
       bases: async () => [
         {
           baseId: 'NERV-01',
@@ -314,8 +324,45 @@ test('F-178-T08: on a phone each panel is as high as its content and shows it', 
           for (const width of [390, 640, 1100, 390]) {
             await size(width);
             assert.equal(await good(`Workshop, ${tab}, ${width} px`), 1);
+            assert.ok(
+              await evaluate(`document.documentElement.scrollWidth <= ${width + 1}`),
+              `${tab}, ${width} px: too wide`,
+            );
           }
         }
+        // A search that finds a step, one that finds nothing, and a filter: each is no wider than the phone.
+        const fits = async (/** @type {string} */ where) => {
+          await wait(600);
+          // Not innerWidth: a phone's grows with a page that is too wide.
+          const wide = (await evaluate(`document.documentElement.scrollWidth`)) - 390;
+          assert.ok(wide <= 1, `${where}, ${theme}: the page is ${wide} px wider than the phone`);
+          assert.equal(await good(where), 1);
+        };
+        const type = (/** @type {string} */ words) =>
+          evaluate(
+            `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = ${JSON.stringify(words)}; i.dispatchEvent(new Event('input')); })()`,
+          );
+        for (const tab of ['graph', 'todo', 'order']) {
+          await evaluate(`document.querySelector('[data-testid="li-tab-${tab}"]').click()`);
+          for (const words of ['Invented step beta', 'nothing has these words']) {
+            await type(words);
+            await closeSearch(evaluate, until);
+            await fits(`Workshop, ${tab}, searched "${words}"`);
+          }
+          await type('');
+          await closeSearch(evaluate, until);
+        }
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        const goal = `document.querySelector('[data-testid="wg-filter-goal"] input[role="combobox"]')`;
+        const goals = `document.querySelectorAll('[data-testid="wg-filter-goal"] [role="option"]')`;
+        await until(`!!${goal}`, 5000);
+        await evaluate(
+          `(() => { const i = ${goal}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        await until(`${goals}.length > 2`, 5000);
+        await evaluate(`[...${goals}].at(-1).click()`);
+        await until(`${goal}.value !== '' && !${goal}.value.startsWith('None')`, 5000);
+        await fits('Workshop, a goal picked');
         for (const [path, ready] of PAGES) {
           await open(path);
           await until(ready, 30_000);
