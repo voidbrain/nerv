@@ -3,6 +3,7 @@
  * only for what changed. One such list costs about 30 points of GitHub's hourly 5,000 (every commit's authors are in it),
  * and it was read again every 5 minutes for each repository. Plain TypeScript.
  */
+import { refusedForLimit } from './github-limit.ts';
 import { PR_VIEW_FIELDS } from './pr-state.ts';
 
 export type RunGh = (args: string[]) => string | Promise<string>;
@@ -57,6 +58,15 @@ export class PrRows {
   /** The repository's rows, newest first; those of the last read while GitHub's limit has no room. */
   async read(repo: string): Promise<unknown> {
     const had = this.rows.get(repo);
+    try {
+      return await this.changed(repo, had);
+    } catch (e) {
+      if (had && refusedForLimit(e)) return had;
+      throw e;
+    }
+  }
+
+  private async changed(repo: string, had: Row[] | undefined): Promise<unknown> {
     const look = had && (await this.look(repo));
     if (!look) return this.list(repo, had);
     const byNumber = new Map(had.map((r) => [r.number, r]));

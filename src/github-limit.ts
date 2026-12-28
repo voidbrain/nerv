@@ -26,10 +26,19 @@ export function limitOf(answer: string): LimitLeft | null {
   return (header('resource') ?? 'graphql') === 'graphql' ? { remaining, resetAt: reset * 1000 } : null;
 }
 
+/** gh failed because GitHub's hourly limit is used up. */
+export const refusedForLimit = (e: unknown): boolean =>
+  /rate limit (?:already )?exceeded/i.test(String((e as { stderr?: unknown } | null)?.stderr ?? ''));
+
 export class GithubLimit {
   private readonly gh: GhRun;
   private readonly now: () => number;
-  private left: (LimitLeft & { at: number }) | null = null;
+  /**
+   * What is left, by when it renews. GitHub was seen (2026-12-28) to answer one account from two counts in turn, each with
+   * its own renewal: the lower one decides, since the next question may meet it.
+   */
+  private readonly counts = new Map<number, number>();
+  private asked = -Infinity;
   private asking: Promise<void> | null = null;
 
   constructor(gh: GhRun = ghLater, now: () => number = Date.now) {
@@ -40,14 +49,16 @@ export class GithubLimit {
   /** Takes what any answer says of the limit. */
   note(answer: string): void {
     const left = limitOf(answer);
-    if (left) this.left = { ...left, at: this.now() };
+    if (!left) return;
+    this.asked = this.now();
+    this.counts.set(left.resetAt, left.remaining);
   }
 
   /** The limit while less than the reserve is left, for Health; null when there is room or nothing is known. */
   short(): LimitLeft | null {
-    const { left } = this;
-    if (!left || left.remaining >= RESERVE || left.resetAt <= this.now()) return null;
-    return { remaining: left.remaining, resetAt: left.resetAt };
+    for (const resetAt of this.counts.keys()) if (resetAt <= this.now()) this.counts.delete(resetAt);
+    const [low] = [...this.counts].sort(([, a], [, b]) => a - b);
+    return low && low[1] < RESERVE ? { remaining: low[1], resetAt: low[0] } : null;
   }
 
   /**
@@ -55,7 +66,7 @@ export class GithubLimit {
    * short, none is asked until the limit renews. A GitHub that does not say holds nobody: the read then tells.
    */
   async spare(): Promise<boolean> {
-    const known = this.left && (this.short() || this.now() - this.left.at < FRESH_MS) && this.left.resetAt > this.now();
+    const known = this.short() || (this.counts.size > 0 && this.now() - this.asked < FRESH_MS);
     if (!known)
       await (this.asking ??= this.gh(['api', 'graphql', '-i', '-f', 'query={rateLimit{remaining}}'])
         .catch((e: { stdout?: unknown }) => String(e.stdout ?? '')) // gh fails on a refusal, and still prints the answer
@@ -64,11 +75,26 @@ export class GithubLimit {
     return !this.short();
   }
 
-  /** A background reader's gh: while the limit is short it is not run, and the reader keeps what it has. */
+  /**
+   * A background reader's gh: while the limit is short it is not run, and the reader keeps what it has. gh's refusal has
+   * no headers, so after one the next read asks what is left first.
+   */
   guard(gh: GhRun): GhRun {
     return async (args) => {
-      if (await this.spare()) return gh(args);
+      if (await this.spare()) return this.heard(gh)(args);
       throw new Error("GitHub's hourly request limit is nearly used up");
+    };
+  }
+
+  /** gh for a reader that asks `spare` itself: a refusal for the limit is heard. */
+  heard(gh: GhRun): GhRun {
+    return async (args) => {
+      try {
+        return await gh(args);
+      } catch (e) {
+        if (refusedForLimit(e)) this.asked = -Infinity;
+        throw e;
+      }
     };
   }
 }

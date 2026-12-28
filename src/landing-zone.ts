@@ -306,16 +306,18 @@ export function landingTrains(
 }
 
 /** gh off the service's event loop. */
-const ghListAsync = async (args: string[]): Promise<string> =>
-  (
-    await promisify(execFile)('gh', args, {
-      encoding: 'utf8',
-      env: gitCommandEnv(),
-      timeout: 20_000,
-      // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
-      maxBuffer: 64 * 1024 * 1024,
-    })
-  ).stdout;
+const ghListAsync = githubLimit.heard(
+  async (args) =>
+    (
+      await promisify(execFile)('gh', args, {
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+        timeout: 20_000,
+        // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
+        maxBuffer: 64 * 1024 * 1024,
+      })
+    ).stdout,
+);
 
 /**
  * Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes; then only what

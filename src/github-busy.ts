@@ -19,6 +19,8 @@ export const BUSY_GAP_MS = 10 * 60_000;
 const FRESH_MS = 3 * 60_000;
 const KEPT_MS = 10 * 60_000;
 const PART = 2;
+/** Open PRs a page: GitHub's price goes by what a question may open, and few repositories have more (B-516-T16). */
+const PAGE = 10;
 
 /** The check jobs that wait; when the oldest run that has one began (GitHub gives a queued job no time of its own). */
 export interface Waiting {
@@ -54,7 +56,7 @@ const query = (pages: readonly Page[]) =>
     .map(
       ({ name, after }, i) =>
         `r${i}:repository(owner:"voidbrain",name:${JSON.stringify(name)}){` +
-        `pullRequests(states:OPEN,first:30,${after ? `after:${JSON.stringify(after)},` : ''}orderBy:{field:CREATED_AT,direction:DESC})` +
+        `pullRequests(states:OPEN,first:${PAGE},${after ? `after:${JSON.stringify(after)},` : ''}orderBy:{field:CREATED_AT,direction:DESC})` +
         '{pageInfo{hasNextPage endCursor} nodes{commits(last:1){nodes{commit{...c}}}}}' +
         (after ? '}' : ' defaultBranchRef{target{...on Commit{history(first:3){nodes{...c}}}}}}'),
     )
