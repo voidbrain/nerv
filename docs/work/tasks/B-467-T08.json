@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-467-T08",
+  "parent": "B-467",
+  "title": "\"Verify and close\" only for a step whose work is on main, not for one a records change names",
+  "goal": "A step nobody started is given to a job as work, not as a check",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-28: grover F-020-T03 (3 h, nothing built) went out twice as \"verify and close: PR #176 names it\" and \"PR #235 names it\". PR #176 only wrote why it was skipped, and PR #235 moved a package for another step and named this one in a records commit. The job found all the work missing and stopped",
+    "A merged PR or main commit counts as the step's work only when it changed something outside docs/work under the step's own name: a commit that touches only records, or that says \"name PR\", never makes a step a check",
+    "When a repository's changed files cannot be read, the step goes out as a normal job and the note says so",
+    "Failing tests first, with both PRs as they were; a step whose work really merged is still a check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/shipped-work.ts",
+    "src/queues.ts",
+    "src/runtime-tools.ts",
+    "docs/work/records/B-467.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-28. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

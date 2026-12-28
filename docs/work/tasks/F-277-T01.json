@@ -11,9 +11,12 @@
     "An explanation uses it: what is known is not explained again, what is new is built on it. When nothing is known and the subject is large, Misato asks one short question; for a short answer she just answers",
     "\"Explain it from the start\" and \"shorter\" work for one answer and change no fact",
     "It touches explanations only: never an approval, a warning, a safety text or a number, which stay whole",
-    "🤖 Gauntlet cases in en and it before and after, with invented owners: known, unknown, partly known, a wrong belief to correct. No case that passed before fails; the prompt grows by a measured number of tokens"
+    "🤖 Gauntlet cases in en and it before and after, with invented owners: known, unknown, partly known, a wrong belief to correct. No case that passed before fails; the prompt grows by a measured number of tokens",
+    "2026-12-28: \"later\" was only in words, so a queue took F-277-T02 and its job skipped it. It now waits on F-277-T03, the owner's word to start"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-277-T03"
+  ],
   "resources": [
     "src/memory.ts",
     "src/persona.ts",

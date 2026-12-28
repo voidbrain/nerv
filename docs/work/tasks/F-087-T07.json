@@ -10,7 +10,7 @@
     "2026-12-16: the owner chose Developer Mode (F-087-T06). Builds on F-087-T08's LAN connection (src/printer-lan.ts: TLS MQTT to the configured printer, the report topic): after a printer.start, the same watch reads the reports until the print ends or fails",
     "2026-12-18: the owner asked in chat for printer feedbacks, printer status and an AI camera stream, so this watch is wanted soon; F-087-T11 (status), F-087-T12 (live view) and F-087-T13 (AI watch) build on it, F-087-T14 is the owner check",
     "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The end notice (gcode_state FINISH or FAILED) goes as an important Telegram notice per F-249's levels, with a camera photo when F-087-T09 is done.",
-    "2026-12-28, built, not complete: src/printer-end.ts (PrintEndWatch, started in src/cli.ts beside the panel) reads the A1 through the same reader as the panel, once a minute while a print it saw running goes on and every five minutes otherwise, and tells one important notice (runtime.notice, so Telegram per F-249's levels) when that print reads FINISH, FAILED with an error of its own, or stopped at the printer, in Italian and English, with the minutes it took against the printer's estimate for a print seen from its start. Read only. Tests: test/printer-end.test.ts (fake readings, no printer). Left: (1) the grams against the slice's estimate: the A1's report holds no grams used, so they need the slice's figures (slicer.ts filamentGrams) kept with the started print; (2) the camera photo, after F-087-T09; (3) a print that ends while NERV is down is not told, the watch keeps no state across a restart; (4) the owner check on a real print."
+    "2026-12-28, built, not complete: src/printer-end.ts (PrintEndWatch, started in src/cli.ts) reads the A1 through the same reader as the panel, every five minutes at most, also while a print runs (docs/decisions/bambu-print-handoff.md), and only on the active main base. It tells one important notice (runtime.notice, so Telegram per F-249's levels) when a print it saw running reads FINISH, FAILED with an error of its own, or stopped at the printer, in Italian and English, with about how long it took against the printer's estimate for a print seen from its start. It only asks for the report: it starts, pauses and stops nothing. Tests: test/printer-end.test.ts (fake readings, no printer). Left: (1) the grams and time of the slice (slicer.ts filamentGrams), kept with the started print and said in the notice; (2) a print seen running before NERV restarted is told when it ended meanwhile. The camera photo is F-087-T09, the look at a real print F-087-T14."
   ],
   "dependsOn": [
     "F-087-T08"
@@ -30,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 3
+    "estimate": "1.5 h agent",
+    "basis": "3 h estimated 2026-12-10; 1.5 h left on 2026-12-28 for the slice figures and the restart. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1.5
   },
   "category": "code",
   "prs": [

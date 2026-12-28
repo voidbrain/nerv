@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-467-T07",
+  "parent": "B-467",
+  "title": "A step that waits only in its own words is not given to a queue job",
+  "goal": "The freeze leaves out a step whose task file says it waits, before a job is paid to find out",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-28: four of the five jobs that ended with no changes that morning (nerv F-277-T02, F-087-T27, F-131-T02, F-143-T04) skipped for a reason their task file already held in words, while dependsOn was met: \"Not before …\", a run \"with the … real model\", \"only through F-234's …\", and a part another open step builds. src/queue-undoable.ts reads owner questions, checks and packages, none of these",
+    "undoableNeed also reads: a line that says not before or later with no notBefore day and no dependency for it; a run with a real model; a line that opens something only through, or only after, another record or step that is still open and not in dependsOn. The freeze note names the line's reason",
+    "A line that says the wait is over, or that the part moved to another step, holds nothing; a plain mention of another record holds nothing. The five task files as they were that morning are the fixtures",
+    "check:work warns the author of the same three cases, so the record is corrected before a queue meets it",
+    "The number of planned steps the new rule holds is counted on the whole backlog before it lands and looked through by hand: no step a job can do is held",
+    "Failing tests first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-undoable.ts",
+    "test/queue-undoable.test.ts",
+    "tools/work-items.mjs",
+    "docs/work/records/B-467.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -77,6 +77,5 @@ Add an optional `watch` block to `config.json` (`serve` re-reads it every minute
 ```
 
 - **Schedules:** `{"at": "HH:MM"}`, `{"everyMinutes": 1..1440}`, or `{"event": "sortie.failed" | "sortie.done"}` (max 20 triggers, 20 pending attempts). A daily `{"at": …}` watch that was missed still runs once, at any minute later the same day, as NERV comes back; a heartbeat's missed buckets are not replayed.
-- **Which base (F-256-T03):** only the active main base runs watches and schedules. Watches written in the `config.json` of a base that is not the main one stop running; after a takeover the new main base runs the watches in its own `config.json`, not those of the old one. Schedules live in the database and move with it. A NERV with a single base is not affected.
 - **Budgets & stages:** `maxActions` and `maxSteps` (1–6, actions ≤ steps) reserve durably across restarts. Planning uses the local route only. Optional `"pilot": "id"` binds a pilot; non-Production watches are read-only.
 - **Quiet hours:** `from` (inclusive) to `until` (exclusive, midnight-crossing supported) defer new watch briefs and notifications while keeping existing inbox items and due reminders active.
