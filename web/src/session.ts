@@ -340,11 +340,13 @@ export class Session {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
       });
     } catch (e) {
-      // A time limit that passed is a slow answer, and one the page ended itself is none: NERV did not go away.
-      if (!['TimeoutError', 'AbortError'].includes((e as Error).name)) this.gone();
-      throw new RequestError(0, 'Service not reached.', this.updating() === 'off');
+      throw this.unanswered(e);
     }
-    const data: unknown = await response.json().catch(() => ({}));
+    const data: unknown = await response.json().catch((e: unknown) => {
+      // B-639: a good answer that breaks off is none; only a whole one without JSON is empty.
+      if (response.ok && !(e instanceof SyntaxError)) throw this.unanswered(e);
+      return {};
+    });
     if (!response.ok) {
       const message = (data as { error?: unknown }).error;
       if (notReached(response.status)) this.gone();
@@ -361,6 +363,12 @@ export class Session {
       );
     }
     return data;
+  }
+
+  private unanswered(e: unknown): RequestError {
+    // A time limit that passed is a slow answer, and one the page ended itself is none: NERV did not go away.
+    if (!['TimeoutError', 'AbortError'].includes((e as Error).name)) this.gone();
+    return new RequestError(0, 'Service not reached.', this.updating() === 'off');
   }
 
   private gone(): void {
