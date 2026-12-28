@@ -2163,9 +2163,8 @@ export class RiverView {
         steps: b.steps.map((s) => {
           const area = workGraphAreaStyle(s.area, this.areas());
           const repoId = s.id.slice(0, s.id.indexOf(':'));
-          // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-          // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
-          // the finish is the batch's own time when its queue runs, else the forecast's.
+          // F-181-T40 (the mock): "code · to do · 1 h · ~01:00", the day named when not today; an owner step with no kind
+          // is an owner check. F-181-T43: the finish is the batch's own time when its queue runs, else the forecast's.
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const face = s.owner ? ownerFaceWord(s.ownerKind, t) : null;
           const end = noEnd.has(b.queue)
@@ -2208,8 +2207,7 @@ export class RiverView {
             waitsOnOwner: !s.owner && s.waitsOnOwner,
             ...(carried ? { carriedFrom: { id: carried.batch, label: this.carryLabel(carried.batch) } } : {}),
             ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
-            // F-238-T04 (matrix-1440.png): the icon stands for the project, whose name the card's accessible name
-            // and hover say; the second line is what the step is on the left, its finish on the right.
+            // F-238-T04 (matrix-1440.png): the icon is the project's; below, what the step is, and its finish.
             card: {
               id: this.cardIds().get(s.id) ?? name,
               title: s.title,
