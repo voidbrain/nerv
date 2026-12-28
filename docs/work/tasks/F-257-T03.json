@@ -25,7 +25,8 @@
   "goal": "Live check: retry a real failed sortie on the service",
   "status": "planned",
   "acceptance": [
-    "On the live service after the update: a failed sortie shows the button, a click re-sends it, and the new attempt and its result show in the comms/sortie view; a screenshot and the log line are the evidence (a unit test does not replace it)"
+    "On the live service after the update: a failed sortie shows the button, a click re-sends it, and the new attempt and its result show in the comms/sortie view; a screenshot and the log line are the evidence (a unit test does not replace it)",
+    "2026-12-28, live on 55708379b: 27 of the 84 failed sorties offer the button (read only, nothing was pressed). The safe one to try is S-8EA0 (27 December): its action, tools.read, only reads. The owner presses it, nobody else, and approves the new card; the new attempt and its log line can then be read. Most of the others would push or open a PR once approved"
   ],
   "dependsOn": [
     "F-257-T02"
