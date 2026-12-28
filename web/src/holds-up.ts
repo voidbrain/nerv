@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
-import { BxToggle } from '@voidbrain/bricks/components';
+import { BxButton, BxToggle } from '@voidbrain/bricks/components';
 import { coarseWhen } from '../../src/dates.ts';
 import type { Forecast } from '../../src/forecast.ts';
 import { holdsUp, lateRoom, type Room } from '../../src/holds-up.ts';
@@ -167,30 +167,27 @@ export class HoldsUpPanel {
 /** What the views are narrowed to, on the toolbar: each picked area and the chain drawn alone; a click ends it. */
 @Component({
   selector: 'nerv-graph-picks',
+  imports: [BxButton],
   template: `
     @if (areas().length || chain()) {
       <span class="wg-area-chips" role="group" [attr.aria-label]="t().wgAreaChips">
         @for (a of areas(); track a.ref) {
-          <button
-            type="button"
-            class="wg-area-chip"
+          <bx-button
+            size="sm"
             data-testid="wg-area-chip"
-            [attr.aria-label]="t().wgAreaChipOff + ' ' + a.title"
-            (click)="areaOff.emit(a.ref)"
+            [ariaLabel]="t().wgAreaChipOff + ' ' + a.title"
+            (pressed)="areaOff.emit(a.ref)"
+            >{{ a.title }}<span aria-hidden="true"> ×</span></bx-button
           >
-            {{ a.title }}<span aria-hidden="true"> ×</span>
-          </button>
         }
         @if (chain(); as id) {
-          <button
-            type="button"
-            class="wg-area-chip"
+          <bx-button
+            size="sm"
             data-testid="wg-chain-chip"
-            [attr.aria-label]="t().huChainOff + ' ' + id"
-            (click)="chainOff.emit()"
+            [ariaLabel]="t().huChainOff + ' ' + id"
+            (pressed)="chainOff.emit()"
+            >{{ t().huChain }} {{ id }}<span aria-hidden="true"> ×</span></bx-button
           >
-            {{ t().huChain }} {{ id }}<span aria-hidden="true"> ×</span>
-          </button>
         }
       </span>
     }
@@ -203,24 +200,6 @@ export class HoldsUpPanel {
       display: inline-flex;
       flex-wrap: wrap;
       gap: 4px;
-    }
-    .wg-area-chip {
-      min-height: 24px;
-      padding: 0 8px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .wg-area-chip:hover {
-      border-color: var(--accent);
-    }
-    .wg-area-chip:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
     }
   `,
 })

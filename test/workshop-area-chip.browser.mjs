@@ -82,7 +82,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const button = (ref) => `document.querySelector('[data-testid="wg-areas"] button[data-area="${ref}"]')`;
       const click = (ref, shift = false) =>
         `${button(ref)}.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: ${shift} }))`;
-      const chips = `[...document.querySelectorAll('[data-testid="wg-bar"] [data-testid="wg-area-chip"]')]`;
+      const chips = `[...document.querySelectorAll('[data-testid="wg-bar"] [data-testid="wg-area-chip"] button')]`;
       const cards = `document.querySelectorAll('.wg-node').length`;
       const remove = language === 'it' ? 'Togli l’area' : 'Remove area';
       try {

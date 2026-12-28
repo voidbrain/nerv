@@ -201,11 +201,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${q('wg-detail')}`, 5000);
         assert.equal((await evaluate(drawn)).length, CHAIN.length);
         await until(
-          `${q('wg-chain-chip')}?.getAttribute('aria-label')?.startsWith(${JSON.stringify(words.chip)})`,
+          `${q('wg-chain-chip')}?.querySelector('button')?.getAttribute('aria-label')?.startsWith(${JSON.stringify(words.chip)})`,
           5000,
         );
         await axe('with the chain alone');
-        await evaluate(`${q('wg-chain-chip')}.focus()`);
+        await evaluate(`${q('wg-chain-chip')}.querySelector('button').focus()`);
         await enter();
         await until(`!${q('wg-chain-chip')} && ${drawn}.length === 50`, 5000);
         // The chip that had the focus is gone: the focus goes to the step's card, as after Escape.
