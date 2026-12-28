@@ -211,6 +211,8 @@ describe('F-191-T27 Send to an agent ends on the same PR', { skip: process.platf
     });
     const jobId = await w.send();
     await w.approve(w.cards()[0]!.id);
+    const again = { worktreePath: w.cards()[0]!.args.worktreePath, branch: `coding/${jobId}` };
+    await assert.rejects(w.act('coding.push_pr', again), /no new commit for its pull request/);
     const { runId } = w.store.codingJobs!.followUp(
       { jobId, prompt: 'one more' },
       w.store.ledger.openSortie('owner', 'more', 'trusted'),
