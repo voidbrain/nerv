@@ -64,6 +64,16 @@ export function readConversation(ledger: Ledger, method: string, params: Record<
   }
 }
 
+/** `misato.answer`: the owner's answer to the question that waits, with the route he named for it (F-011-T20). */
+export const answerIn = (ledger: Ledger, { conversation, sequence, text, route }: Record<string, unknown>) =>
+  ledger.answer(
+    conversation as string,
+    sequence as number,
+    text as string,
+    undefined,
+    typeof route === 'string' ? route : undefined,
+  );
+
 type Nervous = Pick<ProcessClient, 'call'>;
 
 /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */

@@ -88,6 +88,7 @@ export interface RuntimeApprovalsHost {
     advice?: string;
     conversation?: string;
     original: string;
+    route?: string;
     secretGone?: boolean;
   }>;
   loop(
@@ -812,6 +813,7 @@ export class RuntimeApprovals {
       advice: history.advice,
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
+      ...(history.route ? { route: history.route } : {}),
       ...(claim.secretGone || history.secretGone ? { secretGone: true } : {}),
       ...(proactive ? { watch: proactive } : {}),
       ...(await this.host.alone()),

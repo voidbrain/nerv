@@ -28,15 +28,18 @@ export interface StepContext {
 export async function buildStepInput(c: StepContext): Promise<StepInput> {
   const { params } = c;
   const role = { ...c.models.local, ...c.models.roles?.misato };
-  const context = params.context as Turn[] | undefined;
+  const cloud = c.route === 'cloud';
+  // F-011-T20: what the owner sent as Local is not told to a cloud model later, nor is a summary of it.
+  const context = (params.context as Turn[] | undefined)?.filter((t) => !cloud || !t.local);
   // An answer to Misato's question carries only the exchanges of that question: all of them stay, from the first request.
   const answering = params.clarification === true;
   const stop = AbortSignal.timeout(SUMMARY_MS);
   const { historyChars, keep, summary } = await sizeHistory(
     context,
-    c.route === 'cloud' ? CLOUD_WINDOW_TOKENS : (role.numCtx ?? OLLAMA_DEFAULT_WINDOW),
+    cloud ? CLOUD_WINDOW_TOKENS : (role.numCtx ?? OLLAMA_DEFAULT_WINDOW),
     role.numPredict,
     c.proactive || answering ? undefined : (system, prompt) => c.local({ system, prompt }, stop),
+    cloud,
   );
   return {
     historyChars,

@@ -1,5 +1,23 @@
 import type { ChatStop } from './chat-options.ts';
+import type { MisatoRoute } from './misato-routes.ts';
 import type { StoreApi } from './runtime-api.ts';
+
+export const QUESTION = 200;
+
+/** What a panel asks, and by which route when it names one; undefined when it is no question. */
+export function panelQuestion(b: Record<string, unknown>): { question: string; route?: string } | undefined {
+  const { question, route } = b;
+  if (
+    Object.keys(b).some((k) => k !== 'question' && k !== 'route') ||
+    typeof question !== 'string' ||
+    !question.trim() ||
+    question.length > QUESTION ||
+    question.trim().startsWith('/')
+  )
+    return undefined;
+  if (route === undefined) return { question };
+  return typeof route === 'string' ? { question, route } : undefined;
+}
 
 /** A panel's question to Misato: the last one of each panel is kept. */
 export class PanelQuestion {
@@ -9,13 +27,21 @@ export class PanelQuestion {
   answer?: string | null;
   /** The start of its sortie's id: a panel gets it only with the answer. */
   sortie?: string;
+  /** F-011-T20: the route of the model that gave the answer; none when NERV wrote it or there is no answer. */
+  by?: MisatoRoute;
   /** F-011-T18: the whole id, for this panel's own stop; it never leaves. */
   private running?: string;
   private readonly stopping = new AbortController();
-  readonly stop: ChatStop = { signal: this.stopping.signal, opened: (id) => (this.running = id) };
+  readonly stop: ChatStop = {
+    signal: this.stopping.signal,
+    opened: (id) => (this.running = id),
+    answered: (route) => (this.by = route),
+    byNerv: () => delete this.by,
+  };
 
-  constructor(question: string) {
+  constructor(question: string, route?: MisatoRoute) {
     this.question = question;
+    if (route) this.stop.route = route;
   }
 
   get open(): boolean {

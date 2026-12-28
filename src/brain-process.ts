@@ -1,3 +1,5 @@
+import { STAYS_HERE } from './chosen-route.ts';
+import { brainRoute, type MisatoRoute } from './misato-routes.ts';
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
 import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -349,11 +351,14 @@ process.on('message', (value: unknown) => {
         const proactive = params.watch as { readOnly: boolean; model?: string } | undefined;
         // F-155-T03: the runtime's one cloud re-ask after a measurable local failure; every F-156 check below still
         // runs on it (the categories filter here, the monthly limit in run), and watch work stays local.
+        const chosen = params.route as MisatoRoute | undefined; // F-011-T20: for this one request
         const route = proactive
           ? 'local'
           : params.fallbackRoute === 'cloud'
             ? 'cloud'
-            : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
+            : chosen
+              ? brainRoute(chosen)
+              : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
         if (!route)
           return {
             error:
@@ -408,6 +413,8 @@ process.on('message', (value: unknown) => {
         });
         // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
         let ask = misatoAsk(stepInput, route);
+        // F-011-T20: a step that must stay here is refused when the owner chose another route, never answered here instead.
+        if (chosen && ask.route !== route) return { error: STAYS_HERE };
         if (ask.route === 'cloud') {
           try {
             ask = misatoAsk(cloudStepInput(stepInput, models.cloud), route);
@@ -497,6 +504,8 @@ process.on('message', (value: unknown) => {
             askPrivacy = 'any';
           }
         }
+        // F-011-T20: a question sent as Local stays here, whatever the adviser is set to.
+        if (askRoute === 'cloud' && params.route === 'local') return { advice: null, keptLocal: true };
         if (askRoute === 'cloud' && !cloudAllows(models.cloud, 'question'))
           return { advice: null, error: "Cloud route refused: the owner's question may not be sent to the cloud." };
         // F-154-T02 filters the consultant input (Scrolls); F-156-T02 then keeps only the categories the owner allows.
@@ -536,12 +545,12 @@ process.on('message', (value: unknown) => {
             error:
               'Cloud route refused: conversations may not be sent to the cloud (nerv models cloud allow conversation).',
           };
+        // F-011-T20: what the owner sent as Local is in no digest that a cloud model writes.
+        const exchanges = (params.exchanges as Exchange[]).filter((e) => route !== 'cloud' || !e.local);
+        if (!exchanges.length) return { digest: { summary: '', facts: [] } };
         try {
-          const reply = await run(
-            digestAsk(params.exchanges as Exchange[], language, route),
-            forRole(models, 'misato'),
-          );
-          const digest = parseDigest(reply.text, factLimit((params.exchanges as Exchange[]).length));
+          const reply = await run(digestAsk(exchanges, language, route), forRole(models, 'misato'));
+          const digest = parseDigest(reply.text, factLimit(exchanges.length));
           return digest ? { digest } : { error: 'The digest reply was not readable.' };
         } catch (e) {
           return { error: e instanceof ModelError ? e.message : 'Model route failed.' };

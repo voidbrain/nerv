@@ -45,6 +45,7 @@ test('each reason the router can give has a code', () => {
   assert.deepEqual([...ROUTE_REASONS].sort(), [
     'casper-always-local',
     'cheapest-passing-model',
+    'cloud-by-owner-choice',
     'cloud-enabled-for-role',
     'fallback-after-failure',
     'local-budget-used-up',

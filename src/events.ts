@@ -78,10 +78,13 @@ export interface EventPayloads {
     forwarded?: { id: string; name: string };
     durationMs?: number;
   } & StepTokens;
-  'misato.answered': { text: string; questionSequence: number };
+  /** `route`: as in the request, when the owner first named one with this answer. */
+  'misato.answered': { text: string; questionSequence: number; route?: string };
   'misato.unanswered': { questionSequence: number };
-  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text. */
-  'misato.request': { text: string; conversation?: string; about?: string };
+  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text.
+      `route`: the one the owner chose for it (F-011-T20), kept for as long as the request goes on; a later NERV may
+      have written a name that this one does not know. */
+  'misato.request': { text: string; conversation?: string; about?: string; route?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;

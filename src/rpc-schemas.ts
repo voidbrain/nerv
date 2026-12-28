@@ -1,3 +1,4 @@
+import { MISATO_ROUTES } from './misato-routes.ts';
 import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
@@ -879,21 +880,17 @@ export const methodSchemas = {
     properties: {
       cloudSpend,
       codingLeases,
+      route: { enum: [...MISATO_ROUTES] }, // F-011-T20: the request's own
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
         maxItems: MAX_ADVISER_TOOLS,
-        items: {
-          type: 'object',
-          required: ['name', 'about'],
-          properties: {
-            name: { type: 'string', minLength: 1, maxLength: 100 },
-            about: { type: 'string', maxLength: 200 },
-          },
-          additionalProperties: false,
-        },
+        items: answerShape({
+          name: { type: 'string', minLength: 1, maxLength: 100 },
+          about: { type: 'string', maxLength: 200 },
+        }),
       },
       context: { type: 'array', maxItems: 3, items: { type: 'object' } },
       pilot: {
@@ -1138,6 +1135,7 @@ export const methodSchemas = {
       conversation: { type: 'string', pattern: '^[a-z]+(:[a-z0-9-]{1,30})?$', maxLength: 40 },
       sequence: { type: 'integer', minimum: 1 },
       text: { type: 'string', minLength: 1, maxLength: 4000 },
+      route: { type: 'string', minLength: 1, maxLength: 40 },
     },
     additionalProperties: false,
   },
@@ -1176,8 +1174,8 @@ export const methodSchemas = {
         additionalProperties: false,
       },
       clarification: { type: 'boolean' },
-      // F-155-T03: one re-ask of this step on the cloud route after a measurable local failure (Misato only).
-      fallbackRoute: { enum: ['cloud'] },
+      fallbackRoute: { enum: ['cloud'] }, // F-155-T03: one re-ask of this step after a measurable local failure
+      route: { enum: [...MISATO_ROUTES] }, // F-011-T20
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },
