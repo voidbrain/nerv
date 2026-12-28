@@ -61,7 +61,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const { code } = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        const pick = (/** @type {string} */ id) => evaluate(`${row(id)}.click()`);
+        // A press on the row that is shown closes it, and the page shows an open sortie by itself.
+        const pick = (/** @type {string} */ id) =>
+          evaluate(`(() => { const b = ${row(id)}; if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()`);
         await page('Page.navigate', { url: origin + '/full#code=' + code });
         await until(`document.querySelectorAll('nerv-sorties-panel [data-key]').length === 3`, 30000);
         if (language === 'it')

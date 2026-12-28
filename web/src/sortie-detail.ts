@@ -170,7 +170,7 @@ import { Panel } from './ui.ts';
         @if (canSendAgain()) {
           @let a = againWord();
           <p class="sd-acts">
-            <bx-button size="sm" variant="secondary" data-testid="sd-again" [busy]="sending()" [busyLabel]="a.busy" (pressed)="sendAgain()">{{ a.button }}</bx-button>
+            <bx-button class="nerv-act" size="sm" variant="secondary" data-testid="sd-again" [busy]="sending()" [busyLabel]="a.busy" (pressed)="sendAgain()">{{ a.button }}</bx-button>
           </p>
         }
         <p role="status" tabindex="-1" data-testid="sd-spear-note" [class.sd-danger]="note()?.bad">{{ note()?.id === sortie() ? note()?.text : '' }}</p>
