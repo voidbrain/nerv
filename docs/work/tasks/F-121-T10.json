@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-18 in chat ('i need a place where i can print on-the-fly, maybe a misc folder?'): files dropped in the print library's misc folder (<NERV home>/prints/misc, STL, 3MF or sliced .gcode.3mf) print by chat without being a drone's part: 'stampa <name> da misc' / 'print <name> from misc' resolves the file by name (closest match, asks when several match, lists the folder when none), with a count ('2 copie') and a material the owner names or the file's own; same slicing, profile allowlist, Kaji transfer and Bambu hand-off card as a part; the reply names the file it picked. Tests across the phrase, the folder and the slice request; en and it",
-    "2026-12-28, implemented (src/print-misc.ts, test/print-misc.test.ts): phrase, folder, count, named material, the same check, profile list, transfer and hand-off as a part; replies in Italian and English. A sliced .gcode.3mf is named and refused, not sliced again: printing it as it is moved to F-121-T11. The material written in a 3MF is not read: with several profiles NERV asks."
+    "2026-12-28, implemented (src/print-misc.ts, test/print-misc.test.ts): phrase, folder, count, named material, the same check, profile list, transfer and hand-off as a part; replies in Italian and English. A sliced .gcode.3mf is named and refused, not sliced again: printing it as it is moved to F-121-T11. The material written in a 3MF is not read: with several profiles NERV asks.",
+    "2026-12-28, repaired after a check on main: the owner's answer to \"which one?\", \"which material?\" and \"which spool?\" reaches its own place, also several at once and when another base slices; the planner is told of the misc folder; tests fail when the printability check is taken out. The material written in a 3MF is F-121-T14."
   ],
   "dependsOn": [],
   "resources": [
