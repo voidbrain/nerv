@@ -49,6 +49,7 @@ import { UpdatePrompt } from './update-prompt';
         <a routerLink="/full">{{ t().dashBrand }}</a>
         <a routerLink="/workshop">{{ t().wsBrand }}</a>
         <a routerLink="/coding">{{ t().codingBrand }}</a>
+        <a routerLink="/print">{{ printBrand() }}</a>
         <a routerLink="/apps">{{ t().appsBrand }}</a>
         <a routerLink="/gauntlet">{{ t().gaTitle }}</a>
       </nav>
@@ -277,6 +278,7 @@ export class HomePage {
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   private readonly injector = inject(Injector);
+  protected readonly printBrand = computed(() => (this.lang.lang() === 'it' ? 'Stampa' : 'Print'));
   protected readonly push = inject(PushSwitch);
   /** The switch as drawn: it moves on the tap, and goes back when notifications did not change (F-130-T43). */
   protected readonly pushShown = linkedSignal(() => this.push.on());

@@ -6,16 +6,17 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
 import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
-import { refuseChangedFile } from './printer-start-args.ts';
+import { recordStartedPrint, refuseChangedFile } from './printer-start-args.ts';
+import { spoolChanged, word, type Spool } from './printer-spools.ts';
 import { printerReading, type PausedPrint, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
 /**
  * F-087-T08: start one sliced print on the owner's Bambu Lab A1 over the local network, after the owner's approval card
  * (`printer.start`, Blue). The printer is in Developer Mode (owner 2026-12-16, F-087-T06): the plate goes up over the
- * printer's FTPS file service (port 990) and starts with the local MQTT `project_file` command (TLS, port 8883), on the
- * external spool with no AMS mapping. Before anything is sent, the printer must report that it runs no job and that
- * its external spool holds the material the job was sliced for. One print per call: nothing is queued or retried.
+ * printer's FTPS file service (port 990) and starts with the local MQTT `project_file` command (TLS, port 8883), from the
+ * external spool or the AMS spool the card names (F-087-T21). Before anything is sent, the printer must report that it
+ * runs no job and that this spool holds the material the job was sliced for. One print per call: nothing is queued or retried.
  * Every connection goes to the configured printer address only (an FTP passive reply's address is ignored), and the
  * printer's certificate must name the configured serial. The LAN access code stays in NERV's private key store.
  */
@@ -56,12 +57,6 @@ const END_BY_MS = 170_000;
 const MAX_PACKET_BYTES = 1024 * 1024;
 const USAGE =
   'Invalid prints.printer: {"host": "<the printer\'s private IPv4 address>", "serial": "<its serial number>", "ca": "<path to Bambu Studio\'s resources/cert/printer.cer>"}.';
-/** A printer's word (a state, a material) as it may appear in a reply. */
-const word = (value: string) =>
-  value
-    .toUpperCase()
-    .replace(/[^A-Z0-9_-]/g, '')
-    .slice(0, 20);
 
 /** A private IPv4 literal (10/8, 172.16/12, 192.168/16): the printer is reached on the home network only. */
 export function privateIpv4(host: string): boolean {
@@ -518,12 +513,12 @@ async function fullReport(reader: MqttReader, publish: (command: object) => void
 
 /**
  * Starts one print of a sliced plate on the configured printer. Refuses, with nothing sent, unless the printer runs no
- * job (IDLE, FINISH or FAILED) and its external spool holds the material the plate was sliced for, which must also be
+ * job (IDLE, FINISH or FAILED) and the card's spool still holds the material the plate was sliced for, which must also be
  * the `material` the owner's card showed. Never retries: after the start command it only watches for the printer to
  * report the job.
  */
 export async function startLanPrint(
-  input: { home: string; gcode3mfPath: string; material: string; fileSha256?: string },
+  input: { home: string; gcode3mfPath: string; material: string; fileSha256?: string; spool?: Spool },
   printer: LanPrinter & { confirmMs?: number },
 ): Promise<LanPrintResult> {
   const t0 = Date.now();
@@ -531,17 +526,17 @@ export async function startLanPrint(
   const material = (refuseChangedFile(plate.content, input.fileSha256), slicedPlateMaterial(plate.content));
   if (input.material.trim().toUpperCase() !== material)
     throw new Error(`The card says ${input.material}, but the file was sliced for ${material}: nothing was sent.`);
+  const slot = input.spool?.slot ?? 'external';
+  if (input.spool && input.spool.material !== material)
+    throw new Error(`The card's spool holds ${input.spool.material}, the plate needs ${material}: nothing was sent.`);
   const name = `nerv-${createHash('sha256').update(plate.content).digest('hex').slice(0, 16)}.gcode.3mf`;
   const { mqtt, reader, publish, close } = await openPrinter(printer);
   try {
     const report = await fullReport(reader, publish);
     const state = word(report.gcode_state);
-    const tray = report.vt_tray.tray_type;
-    const loaded = typeof tray === 'string' ? word(tray.trim()) : '';
     if (!STARTABLE.has(state)) throw new Error(`The printer is busy (${state}): nothing was sent.`);
-    if (!loaded) throw new Error('The printer reports no filament on the external spool: nothing was sent.');
-    if (loaded !== material)
-      throw new Error(`The external spool holds ${loaded}, the plate needs ${material}: nothing was sent.`);
+    const changed = spoolChanged(input.spool, material, report);
+    if (changed) throw new Error(`${changed}: nothing was sent.`);
     // MQTT keep-alive while the file goes up, so the broker keeps the connection for the start command.
     const ping = setInterval(() => mqtt.write(Buffer.from([0xc0, 0])), 20_000);
     try {
@@ -576,11 +571,11 @@ export async function startLanPrint(
         vibration_cali: false,
         layer_inspect: false,
         timelapse: false,
-        use_ams: false,
-        ams_mapping: '',
+        use_ams: slot !== 'external',
+        ams_mapping: slot === 'external' ? '' : [slot - 1],
       },
     });
-    // Sent once. Watching for the start never sends it again.
+    recordStartedPrint(input.home, plate.content); // F-087-T07: the end notice says the slice's grams. Sent once; never again.
     const until = Math.min(Date.now() + (printer.confirmMs ?? 30_000), t0 + END_BY_MS);
     try {
       for (;;) {
@@ -592,7 +587,7 @@ export async function startLanPrint(
             printStarted: true,
             file: name,
             material,
-            message: `The printer started ${name} in ${material} from the external spool (${now}).`,
+            message: `The printer started ${name} in ${material} from ${slot === 'external' ? 'the external spool' : `AMS spool ${slot}`} (${now}).`,
           };
       }
     } catch {

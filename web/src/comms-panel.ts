@@ -22,6 +22,7 @@ import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
+import { OwnerQuestions } from './owner-questions.ts';
 import { PixelMark } from './pixel-mark.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -41,7 +42,7 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-comms-panel',
-  imports: [BxCard, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface],
+  imports: [BxCard, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface, OwnerQuestions],
   template: `
     <bx-card class="nerv-panel" flow [heading]="eva() ? t().cmTitleEva : t().cmTitle" headingId="dash-comms" id="comms">
       @if (eva()) {
@@ -101,6 +102,7 @@ import { ThemeService } from './theme.ts';
               {{ memory()?.text }}</bx-message>
         }
       </bx-message-log>
+      <nerv-owner-questions />
       <bx-composer
         [label]="t().cmLabel"
         [placeholder]="t().cmPlaceholder"

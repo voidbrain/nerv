@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Header chrome: clock, build number and the CRT overlay",
   "goal": "Theme, mode, accent, CRT, clock, build, Dummy Plug banner and the ?demo simulation are settled in the workspace",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Header controls and the Dummy Plug banner match the old page, using STYLE-GUIDE tokens",
     "The demo simulation (dashboard.js) is ported as a fixture-driven mode or dropped with the owner's agreement; never mixed with live data",
@@ -14,7 +14,8 @@
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-22, kept implemented (closing sweep #2390): left: the owner looks at the CRT in Eva, dark and light, and at the header on the phone.",
     "2026-12-26, verified on main, kept implemented. Left: Look at the CRT effect in Eva, dark and light, and at the full dashboard's header on the phone.",
-    "2026-12-27, kept implemented: pictures of the CRT in Eva, dark and light, with the header at 390 px: docs/design/F-130/header-crt-dark.png and header-crt-light.png. Left: the owner looks at them, and at the header on his phone."
+    "2026-12-27, kept implemented: pictures of the CRT in Eva, dark and light, with the header at 390 px: docs/design/F-130/header-crt-dark.png and header-crt-light.png. Left: the owner looks at them, and at the header on his phone.",
+    "2026-12-28, closed by a reader who did not build it, on main 252ec6449 (#2954; CI run 52321665967 passed). test/header-chrome.test.ts (4) and test/header-chrome.browser.mjs (1) pass. With reduced motion ignored the first fails, and with the overlay off in Eva the second. Both pictures (docs/design/F-130/header-crt-dark.png, header-crt-light.png) were looked at: scanlines, rim, noise, the CRT button, clock and version, at 1440 and 390 px. The demo banner went with F-130-T27 and T28. What is left is taste: the owner's look is F-130-T52, and nothing waits for it."
   ],
   "dependsOn": [
     "F-130-T01",
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-11-25: the chrome is small; demo mode is the open question. Re-estimated 2026-11-25 (+0.5 h): themes become shared tokens for two layouts. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 2.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: the chrome is small; demo mode is the open question. Re-estimated 2026-11-25 (+0.5 h): themes become shared tokens for two layouts. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3.5
   },
@@ -65,6 +66,10 @@
     {
       "pr": 2817,
       "note": "recorded"
+    },
+    {
+      "pr": 2967,
+      "note": "checked on main and closed"
     }
   ]
 }

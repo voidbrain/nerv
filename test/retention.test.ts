@@ -296,6 +296,7 @@ test('orchestration: a run that ended over 30 days ago goes with its pieces; a r
       .prepare("INSERT INTO orchestration_handoffs VALUES(?,'c',1,'coder','reviewer',NULL,'summary','[]',?)")
       .run(id, updated);
     f.db.prepare("INSERT INTO orchestration_piece_sorties VALUES(?,'c',?)").run(id, 'p-' + id);
+    f.db.prepare("INSERT INTO orchestration_owner_cards VALUES(?,'c',1,?,NULL)").run(id, 'd-' + id);
     f.db.prepare("INSERT INTO orchestration_plan_calls VALUES(?,'h',2)").run('s-' + id);
   };
   add('ended-old', 'completed', ago(40));
@@ -312,6 +313,7 @@ test('orchestration: a run that ended over 30 days ago goes with its pieces; a r
   for (const t of [
     'orchestration_chunks',
     'orchestration_handoffs',
+    'orchestration_owner_cards',
     'orchestration_piece_sorties',
     'orchestration_plan_calls',
   ])

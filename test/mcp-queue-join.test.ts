@@ -1,6 +1,8 @@
 // F-185-T08 across the join: `nerv queue` freezes a batch, NERV's own stdio McpClient starts `nerv mcp-queue`, reads
 // the batch and writes progress, and `nerv queue --json` shows it. A temporary home as --home and as HOME, so nothing
 // opens the owner's database. Invented data only.
+// B-369-T10: each start of the CLI took 12 s or more on a slow Windows runner, where five passed the 60 s limit of a test:
+// one freeze, one MCP server and one last read say it all, and the open session shows its own state in between.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -47,18 +49,14 @@ it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI sh
     const refused = await client.callTool('queue_progress', { step: steps[1], state: 'skipped' });
     assert.equal(refused.isError, true);
     assert.match(refused.text, /a skipped step says why/);
-    const shown = JSON.parse((await cli('queue', '1', '--json')).stdout) as {
-      steps: { step: string; state: string; pr: number | null; note: string | null }[];
-    };
-    assert.deepEqual(shown.steps[0], { ...shown.steps[0], state: 'done', pr: 12, note: 'in a train' });
     // A promotion that starts mid-session refuses the next call: nothing is written.
     writeFileSync(join(home, PROMOTION_MARKER_FILE), '{}');
     const late = await client.callTool('queue_progress', { step: steps[1], state: 'done' });
     assert.equal(late.isError, true);
     assert.match(late.text, /promotion is in progress/);
     rmSync(join(home, PROMOTION_MARKER_FILE));
-    const after = JSON.parse((await cli('queue', '1', '--json')).stdout) as { steps: { state: string }[] };
-    assert.equal(after.steps[1]!.state, 'open');
+    const after = await client.callTool('queue_batch', {});
+    assert.match(after.text, /^2\. \[ \] beta:F-002-T01$/m);
     assert.equal(existsSync(join(root, '.nerv', 'nerv.sqlite')), true);
     // F-185-T15: the closing sweep and the report through the same door, and the CLI shows them.
     const skip = await client.callTool('queue_progress', {
@@ -73,8 +71,11 @@ it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI sh
     const reported = await client.callTool('queue_report', { text: report });
     assert.equal(reported.isError, false, reported.text);
     const closed = JSON.parse((await cli('queue', '1', '--json')).stdout) as {
+      steps: { step: string; state: string; pr: number | null; note: string | null }[];
       closing: { sweep: string; note: string | null; report: string | null };
     };
+    assert.deepEqual(closed.steps[0], { ...closed.steps[0], state: 'done', pr: 12, note: 'in a train' });
+    assert.equal(closed.steps[1]!.state, 'skipped');
     assert.deepEqual([closed.closing.sweep, closed.closing.note, closed.closing.report], ['done', '#20', report]);
   } finally {
     client.close();

@@ -250,6 +250,35 @@ test('F-121-T04: the Mac sends the part over the Kaji line; Tabgha verifies, cac
   }
 });
 
+test('F-121-T10: a misc file goes to the slicing base like a part, also after the owner answered which one', async () => {
+  const b = await bases();
+  try {
+    await b.la.start(60_000);
+    await b.lb.start(60_000);
+    const clip = cubeStl('clip');
+    mkdirSync(join(b.mac, 'prints', 'misc'));
+    for (const [name, content] of [
+      ['cable-clip-a.stl', clip],
+      ['cable-clip-b.stl', cubeStl('other')],
+    ] as const)
+      writeFileSync(join(b.mac, 'prints', 'misc', name), content);
+    const phrase = 'print cable clip from misc in TPU, 2 copies';
+    const asked = execute(b.store, 'fleet.print', { phrase }) as PrintPartReply;
+    assert.equal(asked.needsAnswer, true);
+    assert.equal(asked.remote, undefined);
+    const pending = execute(b.store, 'fleet.print', { phrase, answer: 'cable-clip-a' }) as PrintPartReply;
+    assert.equal(pending.remote?.base, 'NERV-02', pending.reply);
+    const reply = await completeRemotePrint(b.mac, pending.remote!, b.send, undefined, true);
+    assert.equal(reply.sliced, true, reply.reply);
+    assert.match(reply.reply, /misc\/cable-clip-a\.stl from misc: 2 copies/);
+    assert.equal(reply.request?.part.sha256, sha(clip));
+    assert.equal(b.slicerCalls.length, 1);
+    assert.equal(cacheFiles(b.tabgha).length, 1);
+  } finally {
+    await b.done();
+  }
+});
+
 test('F-087-T08: a slicing base with a LAN printer says so, and the reply proposes printer.start on it', async () => {
   for (const lanPrinter of [true, false]) {
     const b = await bases({ lanPrinter });

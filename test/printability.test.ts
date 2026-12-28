@@ -115,3 +115,24 @@ test('STL binary and ASCII, OBJ and 3MF read alike; STEP is not checked; a bad f
   assert.equal(checkPrintability(Buffer.from('solid x\nendsolid x\n'), '.stl', 'en').ok, false);
   assert.match(checkPrintability(Buffer.from('junk'), '.3mf', 'en').text, /does not read as a mesh/);
 });
+
+test('a detailed model (over 125,000 triangles) is measured, not refused by the size of a call', () => {
+  // One box of a MakerWorld model had 130,000 (2026-12-28): the lowest point was looked for in one call's arguments.
+  const n = 12_000;
+  const content = Buffer.alloc(84 + n * 12 * 50);
+  content.writeUInt32LE(n * 12, 80);
+  const box = boxTriangles([0, 0, 0], [20, 20, 20]);
+  for (let i = 0; i < n * 12; i += 1)
+    box[i % 12]!.flat().forEach((v, k) => content.writeFloatLE(v, 84 + i * 50 + 12 + k * 4));
+  assert.equal(checkPrintability(content, '.stl', 'en', 'as-modelled').ok, true);
+});
+
+test('F-121-T12: an overhang of a model that prints without supports does not speak of supports to come', () => {
+  const table = Buffer.from(
+    asciiStl('table', [...boxTriangles([0, 0, 0], [20, 20, 10]), ...boxTriangles([0, 0, 10], [60, 20, 14])]),
+  );
+  assert.match(checkPrintability(table, '.stl', 'en', 'as-modelled').text, /need the profile's supports/);
+  const without = checkPrintability(table, '.stl', 'en', 'as-modelled', false).text;
+  assert.match(without, /overhang past 45°, printed without supports/);
+  assert.match(checkPrintability(table, '.stl', 'it', 'as-modelled', false).text, /oltre 45°, stampati senza supporti/);
+});

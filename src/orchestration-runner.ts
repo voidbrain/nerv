@@ -9,6 +9,7 @@
  */
 import { ItemLockCancelledError, ItemLockUncertainError, type ItemLockManager } from './item-locks.ts';
 import { ModelBudgetCancelledError, type ModelBudget } from './model-budget.ts';
+import { decideBlockedPiece, type OwnerDecision } from './orchestration-owner-cards.ts';
 import {
   cutToBytes,
   MAX_SUMMARY_BYTES,
@@ -101,6 +102,26 @@ export class OrchestrationRunner {
       this.o.store.setRunStatus(runId, 'cancelled');
       this.o.settled?.(runId);
     }
+  }
+
+  /**
+   * F-193-T06: the owner's answer to a blocked piece's card, then the run goes on; returns the run's state (`running`
+   * when it was still running other pieces: that run takes the piece up). Resuming a piece stopped as `uncertain_effect`
+   * clears the mark on its items, since the owner was told of it; for any other reason a mark stays and stops the piece.
+   */
+  async decide(input: { runId: string; chunkId: string; decision: OwnerDecision }): Promise<RunStatus> {
+    const { store, locks } = this.o;
+    const { runId, chunkId, decision } = input;
+    const chunk = store.run(runId)?.chunks.find((c) => c.chunkId === chunkId);
+    if (!chunk) throw new Error(`No piece ${chunkId} in run ${runId}.`);
+    if (decision === 'cancel_run') {
+      this.cancel(runId);
+      return store.run(runId)!.status;
+    }
+    decideBlockedPiece(store, { runId, chunkId, decision });
+    if (decision === 'resume' && chunk.reason === 'uncertain_effect')
+      for (const key of chunk.itemKeys) locks.reconcile(key);
+    return this.cancelling.has(runId) ? 'running' : this.run(runId);
   }
 
   /** Runs, or resumes after recovery or the owner's decision, until nothing more can start; returns the run's state. */

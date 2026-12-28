@@ -95,6 +95,18 @@ describe('F-087-T02 slice with a material profile', () => {
     assert.equal(result.estimate.filamentMeters, 11.52);
   });
 
+  it('makes the output folder first: the first slice on a new base has none (seen 2026-12-28)', () => {
+    const dir = makeDir();
+    const inputPath = join(dir, 'bracket.stl');
+    writeFileSync(inputPath, 'solid bracket', 'utf8');
+    const outputPath = join(dir, 'prints-out', 'first', 'bracket.gcode.3mf');
+    sliceModelWithProfile({ inputPath, outputPath, profileName: 'PLA-Basic' }, ALLOWLIST, () => {
+      writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+      return '';
+    });
+    assert.ok(existsSync(outputPath));
+  });
+
   it('refuses an unknown material profile before invoking the slicer', () => {
     const dir = makeDir();
     const inputPath = join(dir, 'bracket.stl');

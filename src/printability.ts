@@ -1,3 +1,5 @@
+import { readFileSync, rmSync } from 'node:fs';
+import { extname } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 /**
@@ -186,7 +188,7 @@ export function parseMesh(content: Buffer, extension: string): Triangle[] | unde
 
 function measure(triangles: readonly Triangle[], o: (typeof ORIENTATIONS)[number]): OrientationMeasure {
   const placed = triangles.map((t) => t.map(o.map) as unknown as Triangle);
-  const minZ = Math.min(...placed.flat().map((v) => v[2]));
+  const minZ = placed.reduce((low, t) => Math.min(low, t[0][2], t[1][2], t[2][2]), Infinity);
   let overhang = 0,
     contact = 0;
   const flats = new Map<number, [number, number, number, number]>();
@@ -284,6 +286,8 @@ export function checkPrintability(
   extension: string,
   language: 'it' | 'en',
   face?: Orientation['id'],
+  /** False when it is sliced without supports. */
+  supports = true,
 ): PrintabilityReport {
   const it = language === 'it';
   let triangles: Triangle[] | undefined;
@@ -355,8 +359,8 @@ export function checkPrintability(
   found.push(
     best.overhangMm2 > 0
       ? it
-        ? `${cm2(best.overhangMm2)} cm² sporgono oltre 45° e vogliono i supporti del profilo`
-        : `${cm2(best.overhangMm2)} cm² overhang past 45° and need the profile's supports`
+        ? `${cm2(best.overhangMm2)} cm² sporgono oltre 45°${supports ? ' e vogliono i supporti del profilo' : ', stampati senza supporti'}`
+        : `${cm2(best.overhangMm2)} cm² overhang past 45°${supports ? " and need the profile's supports" : ', printed without supports'}`
       : it
         ? 'nessuna sporgenza oltre 45°'
         : 'no overhang past 45°',
@@ -375,4 +379,44 @@ export function checkPrintability(
     );
   found.push(it ? `primo strato su ${cm2(best.contactMm2)} cm²` : `first layer on ${cm2(best.contactMm2)} cm²`);
   return { ok: true, best, ...(wall !== undefined ? { thinnestWallMm: wall } : {}), text: found.join('; ') + '.' };
+}
+
+/** A slice may end this much under the part's top: its last layer is a whole layer or none. */
+const SHORT_MM = 0.5;
+
+/**
+ * Refuses a slice lower than the part as it lies: some of the part is under the bed and would not be printed. Only a
+ * lone STL or OBJ is measured (a 3MF can place its parts itself), and a slice that states no height is not judged.
+ */
+export function refuseCutPart(request: {
+  inputPath: string;
+  outputPath: string;
+  plate?: string[];
+  rotation?: { rotateX: number } | { rotateY: number };
+}): void {
+  const extension = extname(request.inputPath).toLowerCase();
+  if ((request.plate?.length ?? 0) > 1 || !['.stl', '.obj'].includes(extension)) return;
+  let printed: number;
+  let min = Infinity,
+    max = -Infinity;
+  try {
+    const gcode = readZipText(readFileSync(request.outputPath), /^Metadata\/plate_1\.gcode$/) ?? '';
+    printed = Number(/^; max_z_height: ([\d.]+)/m.exec(gcode.slice(0, 20_000))?.[1]);
+    const turn = request.rotation;
+    const axis = !turn || ('rotateX' in turn && turn.rotateX === 180) ? 2 : 'rotateX' in turn ? 1 : 0;
+    for (const triangle of parseMesh(readFileSync(request.inputPath), extension) ?? [])
+      for (const vertex of triangle) {
+        min = Math.min(min, vertex[axis]);
+        max = Math.max(max, vertex[axis]);
+      }
+  } catch {
+    return; // Not a readable plate or mesh: other checks say so.
+  }
+  const height = max - min;
+  if (!Number.isFinite(printed) || !Number.isFinite(height) || printed >= height - SHORT_MM) return;
+  rmSync(request.outputPath, { force: true });
+  const mm = (n: number) => String(Math.round(n * 10) / 10);
+  throw new Error(
+    `The slicer would print only ${mm(printed)} mm of the part's ${mm(height)} mm: the rest is under the bed. Its file is removed; nothing is printed.`,
+  );
 }

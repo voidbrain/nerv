@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 0 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 3 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22219,6 +22219,114 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-343
+
+**River dependency lines run over cards and text, out of the river into the side column**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: both steps closed: #1555, #1564, the look of 2026-12-27.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, two River screenshots after #1535 and #1539: "hope they will come fixed": lines cross the batch cards and the pool's step chips, run through the side column's step cards (F-155-T06, F-191-T06, F-191-T07, F-170-T15) over their titles, and stack in bundles at the batch rows; the owner's rule (2026-12-11): lines run in the gaps between cards, never over text, no two lines sharing a path |
+| **Reproduce** | River at 1440 px with two queues of four batches and the pool below, side column open |
+| **Check** | Browser test committed failing first: no line segment crosses a card, chip or the side column's box; lines stay inside the river; two lines never share a segment (offset in the gutter); with the fix in bx-river if the routing is Bricks' (a 🧱 Bricks step first, then this) |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: both steps closed: #1555, #1564, the look of 2026-12-27. 2026-12-12: opened; first step B-343-T01. 2026-12-12 (Queue A batch 46): B-343-T01 implemented on 🧱 Bricks 0.28.0 (bricks:B-049-T01); the browser test checks the owner's rule on NERV's own river. 2026-12-13 (Queue A batch 54): B-343-T02 implemented on 🧱 Bricks 0.30.0: the lines test switches All steps live, and checks the side rails (owner: "ok, go side rails then"); the River's dependency lines are on by default again (F-181-T29).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | 2026-12-28, by a reader who did not build it, on main 252ec6449: test/workshop-river-lines.browser.mjs passes in Italian and English; the larger plan was looked at in docs/evaluations/2026-12-27-look-checks/README.md. Lines from one batch may share their way up to a dot, the later design the owner approved (bricks:B-106-T01). |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-588
+
+**The old design's colours show above every page and on the Simple view**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: B-588-T01 closed: #2523, the look of 2026-12-27.
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-23, from two screenshots of the Workshop: "NERV is busy: this page waits for its turn to be read…" is drawn green on blue-grey, "why this color?", and it stays so with Mono chosen; then "old design should never apply". The three lines above the page (busy, base off, update) stand outside the page's shell, where only the first palette and font of `:root` in web/src/styles.css apply, with no warning colour; the Simple view, its sign-in, the first paint and the phone app's colours use that palette too. |
+| **Reproduce** | Choose Mono, open the Workshop while the service's queue is full; open the Simple view. |
+| **Check** | In every theme, mode and colour the lines above the page have the page's own tokens and font, also right after a change without a reload; the Simple view, sign-in and first paint follow the chosen theme; an old value fails a test; pictures before and after at 1440 and 390 px. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: B-588-T01 closed: #2523, the look of 2026-12-27. 2026-12-23: opened; first step B-588-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-28, by a reader who did not build it, on main 252ec6449: test/page-theme.browser.mjs and test/old-palette.test.ts pass; the pictures are in docs/evaluations/2026-12-27-look-checks/README.md. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-629
+
+**The Backlog view forgets the picked project and always opens on the first one**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: B-629-T01 closed: #2903, the look of 2026-12-27.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-27 in chat: "backlog "all projects" is not saved, always starts with firt of list (Coordinator)". The Workshop's Backlog view keeps the pick only while it is on screen. |
+| **Reproduce** | Workshop, Backlog, pick All projects, reload the page: the first project of the list is shown. |
+| **Check** | The picked project, or All projects, is remembered on the device and shown when the Backlog view opens again; with none remembered the first project is shown; a remembered project that is not in the list right now shows the first one and is not forgotten. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: B-629-T01 closed: #2903, the look of 2026-12-27. 2026-12-27: opened; first step B-629-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | 2026-12-28, by a reader who did not build it, on main 252ec6449: test/workshop-backlog.browser.mjs passes: one project, and All projects, are still picked after a reload. |
+| Reviewed | 2026-12-27 |
 
 </details>
 

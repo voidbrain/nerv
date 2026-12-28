@@ -4,13 +4,25 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { forgetOutboxArgs } from './store-kaji-outbox.ts';
-import { watchQuiet, watchQuietEnd, type Watch, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, type ScheduleStart, type Watch, type WatchWork } from './watch.ts';
+import { Schedules, type RunContext } from './schedules.ts';
 import { drainNotices } from './drain-notices.ts';
+
+/** A request or a check costs nothing, so no limit stops it. With no share known a code job only waits (F-256-T11). */
+const SCHEDULE_CONTEXT: RunContext = {
+  mainBase: true,
+  billing: 'subscription',
+  subscriptionShare: null,
+  apiDaySpentUsd: 0,
+  apiDayUsd: 0,
+};
 
 export interface StoreWatchHost {
   readonly db: DatabaseSync;
   readonly home?: string;
   readonly watch: Watch;
+  /** Whether this base is the active main base now. */
+  mainBase(): boolean;
   readonly watchStarted: Date;
   addBrief(message: string, now: Date, level: NoticeLevel): { id: string; created: string; existing?: true };
   deliverApproval(approvalId: string, now?: Date): void;
@@ -22,9 +34,12 @@ export interface StoreWatchHost {
  */
 export class StoreWatch {
   private readonly host: StoreWatchHost;
+  /** F-256-T03: the owner's schedules, in the same database. */
+  private readonly schedules: Schedules;
 
   constructor(host: StoreWatchHost) {
     this.host = host;
+    this.schedules = new Schedules(host.db);
   }
 
   private watchSettings() {
@@ -37,10 +52,37 @@ export class StoreWatch {
     };
   }
 
+  /**
+   * F-256-T03: what is due on the schedules starts as a read-only run beside the watches' own, one run at a time as
+   * they are. A run's end, from the watch's side, frees its schedule. Code jobs start in F-256-T11.
+   */
+  private startSchedules(now: Date): void {
+    const { schedules } = this;
+    const { watch } = this.host;
+    transaction(this.host.db, () => {
+      schedules.settle();
+      const starts: ScheduleStart[] = [];
+      for (const d of schedules.tick(now, SCHEDULE_CONTEXT))
+        if (d.outcome === 'started' && d.job.kind !== 'code')
+          starts.push({
+            schedule: d.schedule,
+            slot: d.slot,
+            request:
+              d.job.kind === 'request' ? d.job.request : `Run the check ${d.job.check} and report what it finds.`,
+          });
+      watch.admitScheduled(starts, now);
+    });
+  }
+
+  /** Only the active main base admits watches and schedules; another base's own `config.json` watches stop. */
   syncWatch(now = new Date()) {
     const settings = this.watchSettings();
     try {
-      this.host.watch.admit(settings.definition, settings.pilots, settings.timeZone, now);
+      if (this.host.mainBase()) {
+        // First: a watch whose pilot is gone throws, and the owner's schedules do not depend on it.
+        this.startSchedules(now);
+        this.host.watch.admit(settings.definition, settings.pilots, settings.timeZone, now);
+      }
     } finally {
       this.reconcileWatchOutbox(settings, now);
     }
@@ -93,6 +135,8 @@ export class StoreWatch {
 
   watchClaim(): WatchWork | null {
     this.syncWatch();
+    // What a base admitted before it lost the main role waits: the new main base may run it.
+    if (!this.host.mainBase()) return null;
     const run = this.host.watch.claim();
     return run ? this.watchContext(run.sortieId) : null;
   }
@@ -100,6 +144,7 @@ export class StoreWatch {
   watchRecover(): number {
     const settings = this.syncWatch();
     const count = this.host.watch.interrupt(this.host.watchStarted);
+    this.schedules.settle();
     this.reconcileWatchOutbox(settings);
     return count;
   }

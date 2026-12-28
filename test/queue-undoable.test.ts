@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { QueueStore } from '../src/queue-store.ts';
-import { readTaskTexts, undoableNeed, undoableSteps, type TaskText } from '../src/queue-undoable.ts';
+import { readTaskTexts, undoableNeed, undoableSteps, UNDOABLE_WORDS, type TaskText } from '../src/queue-undoable.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const code = (...acceptance: string[]): TaskText => ({ title: 'Invented step', category: 'code', acceptance });
@@ -241,6 +241,120 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
       'origin/main:docs/work/tasks/B-001-T01.json\norigin/main:docs/work/tasks/B-001-T02.json\n',
     ]);
     assert.deepEqual([...texts], [['a:B-001-T01', { title: 'é one' }]]);
+  });
+});
+
+// B-467-T07: four of the five jobs that ended with no changes on 2026-12-28 skipped for a wait their task file held only
+// in words. The fixtures are shortened from those task files as they were that morning (nerv F-277-T02, F-087-T27,
+// F-131-T02, F-143-T04), and as the same day's records change left them.
+describe('B-467-T07 a step that waits only in its own words', () => {
+  const task = (t: object): TaskText => ({ title: 'Invented step', category: 'code', ...t }) as TaskText;
+  const open = (ids: string[]) => (id: string) => ids.includes(id);
+
+  const F277_T02 = task({
+    acceptance: [
+      'Owner 2026-12-27 in chat: "For NERV: ideas plan for later". Not before the River, the Coding page and the old dashboard\'s move',
+      'Failing tests first: a chain, a circle, a forgotten premise',
+    ],
+    dependsOn: [],
+  });
+  const F087_T27 = task({
+    acceptance: [
+      "Failing tests first with a stand-in model: advice shown, invented number dropped, no answer; then the Mosaico case itself, as modelled and turned over, with the printer pilot's real model",
+    ],
+    dependsOn: ['B-621-T01'],
+  });
+  const F131_T02 = task({
+    acceptance: [
+      "From the F-131 design review (2026-12-15): MCP Apps pages open only through F-234's sandboxed host; a second tap waits while a run is in flight",
+    ],
+    dependsOn: ['F-131-T01', 'F-130-T16'],
+  });
+
+  it('F-277-T02: "Not before …" with no day and no dependency for it is held, with its reason', () => {
+    assert.equal(undoableNeed(F277_T02), 'later');
+    assert.match(UNDOABLE_WORDS.later, /not to start yet/);
+  });
+  it('F-277-T02 after the records change: the wait is a dependency, so nothing holds it', () => {
+    assert.equal(
+      undoableNeed(
+        task({
+          acceptance: [
+            ...(F277_T02.acceptance as string[]),
+            '2026-12-28: "later" was only in words. It now waits on F-277-T03, the owner\'s word to start',
+          ],
+          dependsOn: ['F-277-T03'],
+        }),
+      ),
+      undefined,
+    );
+  });
+  it('a "not before" with a notBefore day holds nothing', () => {
+    assert.equal(undoableNeed(task({ ...F277_T02, notBefore: '2030-02-01' })), undefined);
+  });
+  it('a line that says the wait is over holds nothing', () => {
+    assert.equal(
+      undoableNeed(task({ acceptance: ['Not before the River; that wait is over, the River closed on 2030-01-02'] })),
+      undefined,
+    );
+  });
+
+  it('F-087-T27: a run with the real model is held', () => {
+    assert.equal(undoableNeed(F087_T27), 'model');
+    assert.match(UNDOABLE_WORDS.model, /real model/);
+  });
+  it('F-087-T27 after the records change: the run moved to another step, so nothing holds it', () => {
+    assert.equal(
+      undoableNeed(
+        task({
+          acceptance: [
+            "Failing tests first with a stand-in model: advice shown, invented number dropped; the Mosaico case's measurements are two of the fixtures",
+            "2026-12-28: the run with the printer pilot's real model moved to F-087-T29, since a queue job cannot make one",
+          ],
+          dependsOn: ['B-621-T01'],
+        }),
+      ),
+      undefined,
+    );
+  });
+
+  it('F-131-T02: "only through F-234" while F-234 is open and not in dependsOn is held', () => {
+    assert.equal(undoableNeed(F131_T02, open(['F-234'])), 'through');
+    assert.match(UNDOABLE_WORDS.through, /only through another/);
+  });
+  it('F-131-T02: with that record closed, or with the step in dependsOn, nothing holds it', () => {
+    assert.equal(undoableNeed(F131_T02, open([])), undefined);
+    assert.equal(undoableNeed(F131_T02), undefined);
+    assert.equal(
+      undoableNeed({ ...F131_T02, dependsOn: ['F-131-T01', 'F-234-T02'] } as TaskText, open(['F-234-T02', 'F-234'])),
+      undefined,
+    );
+  });
+  it('"only after" a step that is open and not in dependsOn is held; a plain mention holds nothing', () => {
+    assert.equal(
+      undoableNeed(task({ acceptance: ['Opens only after F-300-T04 is merged'], dependsOn: [] }), open(['F-300-T04'])),
+      'through',
+    );
+    assert.equal(
+      undoableNeed(
+        task({ acceptance: ['Builds on F-300-T04 and F-234 as they are'], dependsOn: [] }),
+        open(['F-300-T04', 'F-234']),
+      ),
+      undefined,
+    );
+  });
+  it('a line that says the part moved to another step holds nothing', () => {
+    assert.equal(
+      undoableNeed(task({ acceptance: ['Pages open only through F-234; moved to F-131-T09'] }), open(['F-234'])),
+      undefined,
+    );
+  });
+
+  it('undoableSteps passes the open check on, so the freeze note can name the reason', () => {
+    const tasks = new Map<string, TaskText>([['a:F-131-T02', F131_T02]]);
+    const isOpen = (repo: string, id: string) => repo === 'a' && id === 'F-234';
+    assert.deepEqual([...undoableSteps(['a:F-131-T02'], tasks, isOpen)], [['a:F-131-T02', 'through']]);
+    assert.deepEqual([...undoableSteps(['a:F-131-T02'], tasks)], []);
   });
 });
 

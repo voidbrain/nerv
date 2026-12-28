@@ -842,9 +842,8 @@ export class Store {
       tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
     };
   }
-  private hasCoordinatorAuthority(): boolean {
-    return isActiveCoordinator({ db: this.db, ...this.coordinatorIdentity() }).ok;
-  }
+  private hasCoordinatorAuthority = (): boolean =>
+    isActiveCoordinator({ db: this.db, ...this.coordinatorIdentity() }).ok;
   /** B-536-T02: due at start and after every loss of the main role: the tick does it once this base is the main one. */
   private unrunDue = true;
   private unrunRetryAt = 0;
@@ -1233,6 +1232,7 @@ export class Store {
       db: this.db,
       home: this.home,
       watch: this.watch,
+      mainBase: this.hasCoordinatorAuthority,
       watchStarted: this.watchStarted,
       addBrief: (message, now, level) => this.addBrief(message, now, undefined, { level }),
       deliverApproval: (approvalId, now) => this.sortiesController.deliverApproval(approvalId, now),
