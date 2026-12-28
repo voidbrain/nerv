@@ -346,6 +346,11 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     assert.match(r.wait, /alpha cannot be read.*HTTP 502/);
   });
 
+  it('B-638: main is not asked for a step an open PR holds, so its failed read does not hold the next step', async () => {
+    const r = await pass([T(1), T(2)], { prs: [jobPr], main: { 'F-001-T01': 'down', 'F-001-T02': 'planned' } });
+    assert.deepEqual(r.started, [T(2)]);
+  });
+
   it('B-638: a read of main that failed once is asked again at the next round, by itself', async () => {
     let asked = 0;
     const once = async () => ({
