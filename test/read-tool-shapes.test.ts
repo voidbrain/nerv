@@ -117,3 +117,26 @@ describe('F-111-T02: result shapes in planner tool docs and prompt metrics', () 
     assert.ok(after.toolSchemaShare >= before.toolSchemaShare);
   });
 });
+
+describe('B-643: the list of recent requests passes the check of tool results', () => {
+  it('lists the recent requests without an id, and one request with it', () => {
+    const store = new Store(':memory:');
+    try {
+      const first = store.ledger.openSortie('misato', 'Water the basil', 'trusted');
+      const asked = store.ledger.openSortie('misato', 'What did I ask?', 'trusted');
+      const explain = (args: Record<string, unknown>) =>
+        store.runAction(asked, { tool: 'sorties.explain', args, stage: 'production' });
+      const list = explain({});
+      assert.equal(list.error, undefined);
+      const titles = (list.result as { title: string }[]).map((s) => s.title);
+      assert.deepEqual(titles.sort(), ['Water the basil', 'What did I ask?']);
+      assert.equal((explain({ limit: 1 }).result as unknown[]).length, 1);
+      assert.equal((explain({ ref: first.slice(0, 8) }).result as { found: string }).found, 'one');
+      assert.equal((explain({ ref: 'ffffffff' }).result as { found: string }).found, 'none');
+      assert.throws(() => validateToolResult('sorties.explain', 'text'), /Malformed result from sorties\.explain/);
+      assert.throws(() => validateToolResult('sorties.explain', null), /Malformed result from sorties\.explain/);
+    } finally {
+      store.close();
+    }
+  });
+});

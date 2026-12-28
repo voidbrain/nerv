@@ -523,7 +523,6 @@ test(
   },
 );
 
-// The list of recent requests (no id) is refused by the check of tool results today, so its shape is tried here directly.
 test('in a list, only the entries of a Local question or of another base lose their words', () => {
   const rows = [
     { id: 'aaaaaaaa-1', title: 'teal', status: 'done' },
@@ -555,6 +554,7 @@ test(
     await b.runtime.chat('Remind me of zanzibar on 1 January 2099 at 9', 'panel:a', { stop });
     const far = await b.runtime.chat('The word is samarkand', 'kaji:n-0002');
     for (const [tool, args, seen] of [
+      ['sorties.explain', {}, /What about sorties\.explain now\?.*not shown here/s],
       ['sorties.explain', { ref: far.sortieId.slice(0, 8) }, /not shown here/],
       ['sorties.explain', { ref: sortieId.slice(0, 8) }, /not shown here/],
       ['approvals.list', {}, /not shown here/],
