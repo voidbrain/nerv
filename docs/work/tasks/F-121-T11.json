@@ -4,9 +4,10 @@
   "parent": "F-121",
   "title": "A file in the misc folder that is already sliced prints as it is",
   "goal": "A file in the misc folder that is already sliced prints as it is",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "'print <name> from misc' with a sliced .gcode.3mf goes to the same hand-off card or printer.start card as a part, without slicing: its plate, material, time and grams are read from the file, a file for another printer is refused, and the approved start checks the file's hash; the slicing base gets the file over the Kaji line when it is another one; tests in Italian and English, failing first. Left out of F-121-T10, which refuses such a file."
+    "'print <name> from misc' with a sliced .gcode.3mf goes to the same hand-off card or printer.start card as a part, without slicing: its plate, material, time and grams are read from the file, a file for another printer is refused, and the approved start checks the file's hash; the slicing base gets the file over the Kaji line when it is another one; tests in Italian and English, failing first. Left out of F-121-T10, which refuses such a file.",
+    "2026-12-28, implemented on coding/f-121-t11-56d8ee98 (src/sliced-file.ts, src/print-misc.ts, src/print-job.ts, src/print-transfer.ts; test/print-misc-sliced.test.ts, failing first in its own commit): the file is read for its A1, plate, one filament, time and grams, kept in prints-out under its hash with fileSha256 for printer.start, and never sliced; another printer's file, more than one copy and a material that differs from the file's are refused; the slicing base keeps a sent file the same way, with no profile. Italian and English replies. No real printer was used, so a print of such a file on the A1 is not yet seen."
   ],
   "dependsOn": [
     "F-121-T10"
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-28; not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

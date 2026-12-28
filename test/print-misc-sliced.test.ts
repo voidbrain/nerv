@@ -119,7 +119,9 @@ describe('F-121-T11: the slicing base gets a sliced file over the Kaji line', ()
         { exec, lanPrinter: true },
       );
       assert.equal(answer.status, 200, JSON.stringify(answer.value));
-      const { sliced: plate } = answer.value as { sliced: { outputPath: string; estimate: unknown; fileSha256: string } };
+      const { sliced: plate } = answer.value as {
+        sliced: { outputPath: string; estimate: unknown; fileSha256: string };
+      };
       assert.equal(ran, false);
       assert.deepEqual(readFileSync(plate.outputPath), file);
       assert.equal(plate.fileSha256, sha(file));

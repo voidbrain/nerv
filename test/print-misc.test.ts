@@ -151,12 +151,12 @@ describe('F-121-T10: printing from misc', () => {
     });
   });
 
-  it('does not slice a file that is already sliced', () => {
+  it('does not slice a file that is already sliced (F-121-T11 prints a good one as it is)', () => {
     withMisc([PLA], (store, home, calls) => {
       writeFileSync(join(home, 'prints', 'misc', 'hook.gcode.3mf'), 'PK-sliced');
       const reply = print(store, 'print hook from misc');
       assert.equal(reply.sliced, false);
-      assert.match(reply.reply, /hook\.gcode\.3mf is already sliced/);
+      assert.match(reply.reply, /hook\.gcode\.3mf: /);
       assert.equal(calls.length, 0);
     });
   });
