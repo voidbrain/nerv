@@ -240,6 +240,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               assert.ok(seen.page <= height, `${at}: the page is ${seen.page} px high`);
               await picture(page, `home-${width}-${line ? 'line' : 'plain'}-${language}`);
             }
+            // Several lines in a low window: Home keeps a floor, so the page scrolls to the field. The page itself is
+            // scrolled, as a wheel does: scrollIntoView also moves a box that hides what is over, which no reader can.
+            for (const [width, height, lines] of line
+              ? []
+              : [
+                  [1024, 700, 2],
+                  [1024, 600, 2],
+                  [1024, 600, 3],
+                  [720, 600, 2],
+                ]) {
+              await size(page, width, height);
+              await evaluate(
+                `(() => { for (let n = 0; n < ${lines}; n++) { const at = document.createElement('div'); at.className = 'stand-in'; at.style.cssText = 'flex: none; height: 156px'; document.querySelector('nerv-app').prepend(at); } })()`,
+              );
+              await new Promise((ok) => setTimeout(ok, 300));
+              await evaluate(`scrollTo(0, document.documentElement.scrollHeight)`);
+              const seen = await evaluate(
+                `({ top: ${field}.getBoundingClientRect().top, bottom: ${field}.getBoundingClientRect().bottom, page: document.documentElement.scrollHeight })`,
+              );
+              await evaluate(`document.querySelectorAll('.stand-in').forEach((at) => at.remove())`);
+              const at = `${width} x ${height}, ${lines} lines above`;
+              assert.ok(seen.page > height, `${at}: the page is ${seen.page} px high, so nothing scrolls`);
+              assert.ok(seen.top >= 0 && seen.bottom <= height, `${at}: the field is at ${seen.top} to ${seen.bottom}`);
+            }
             // A phone's page scrolls (docs/design/F-130/home-390.png): the field is reached by scrolling, nothing sideways.
             await size(page, 390, 844);
             await new Promise((ok) => setTimeout(ok, 300));
