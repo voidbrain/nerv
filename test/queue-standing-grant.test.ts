@@ -7,7 +7,7 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { delimiter, dirname, join } from 'node:path';
@@ -394,6 +394,67 @@ describe(
       assert.equal(h.agents.length, 4, 'the stopped step starts again');
       assert.equal(h.grantId(), grant, 'on the same approval');
       assert.deepEqual(h.pending(), []);
+    });
+
+    // B-436-T13: a batch whose job works, on a remote that, once the job may end, asks a question (a file) and goes on
+    // when this process answers, which one that waits for git never does; after 10 s it goes on anyway and says so.
+    const askedAfterTheJob = async (onAsked: (h: ReturnType<typeof setup>) => void) => {
+      const h = setup();
+      const at = (name: string) => join(dirname(h.dbPath), name);
+      const [armed, asked, answered, alone] = [at('armed'), at('asked'), at('answered'), at('unanswered')];
+      const wait = `i=0; while [ ! -e '${answered}' ]; do i=$((i+1)); [ $i -gt 200 ] && touch '${alone}' && break; sleep 0.05; done`;
+      const ask = `if [ -e '${armed}' ]; then touch '${asked}'; ${wait}; fi; git-upload-pack`;
+      git(h.repo, 'config', 'remote.origin.uploadpack', ask);
+      h.queues.freeze(1, [A1]);
+      ownerSaves(h);
+      const letGo = h.hold();
+      await h.supervisor.tick();
+      await h.started(1);
+      writeFileSync(armed, '');
+      const timer = setInterval(() => {
+        if (!existsSync(asked)) return;
+        clearInterval(timer);
+        onAsked(h);
+        writeFileSync(answered, '');
+      }, 20);
+      releases.push(() => clearInterval(timer));
+      letGo();
+      await h.settled();
+      assert.equal(existsSync(asked), true, 'the remote was asked');
+      assert.equal(existsSync(alone), false, 'the process answered while git waited');
+      return h;
+    };
+
+    it('B-436-T13: this process answers while the remote is asked about a push the grant covers, and the PR opens with no card', async () => {
+      const h = await askedAfterTheJob(() => undefined);
+      assert.equal(h.opened.length, 1);
+      assert.deepEqual(h.pending(), []);
+    });
+
+    it('B-436-T13: a queue stopped while the remote is asked pushes nothing by itself: the owner has one card', async () => {
+      const h = await askedAfterTheJob((x) => x.queues.setControl(1, 'stopped'));
+      assert.equal(h.opened.length, 0);
+      assert.deepEqual(
+        h.pending().map((r) => r.tool),
+        ['coding.push_pr'],
+      );
+    });
+
+    it('B-436-T13: a second proposal of the same branch while the remote is asked makes no second card or push', async () => {
+      const twice: unknown[] = [];
+      const h = await askedAfterTheJob((x) => {
+        const [job] = x.store.codingJobs!.list();
+        const branch = `coding/${job!.jobId}`;
+        const args = {
+          ...{ worktreePath: `${x.repo}.worktrees/job-${job!.jobId}`, branch, baseBranch: 'main', title: 'again' },
+          ...{ body: '', diffSummary: 'again', head: git(x.repo, 'rev-parse', branch).trim() },
+        };
+        twice.push(x.store.proposeCodingPr({ jobId: job!.jobId, args }));
+      });
+      await Promise.all(twice);
+      assert.equal(twice.length, 1);
+      assert.equal(h.of('coding.push_pr').length, 1);
+      assert.equal(h.opened.length, 1);
     });
 
     // B-447-T03: Store.queueCoverBatch refuses what the grant may not cover; nothing is written, so the batch asks
