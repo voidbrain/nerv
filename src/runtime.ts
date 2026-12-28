@@ -216,6 +216,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { OutsideAgents } from './outside-agents.ts';
+import { prWatchOf } from './pr-wait.ts';
 import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
@@ -454,15 +455,7 @@ export class Runtime implements StoreApi {
   async reminderDone(id: string) {
     return (await this.nervous.call('reminders.done', { id })) as boolean;
   }
-  /**
-   * F-173-T07: a lander waits on these PRs (PrThreads.leasePrs). Who asks holds no token and a thread is read from
-   * GitHub until its PR ends, so only the repositories NERV works in may be named.
-   */
-  async prWatch(repo: string, prs: number[], ttlMs: number) {
-    const own = this.home ? (readConfig(this.home).codingRepos ?? []) : [];
-    if (!own.some((r) => `voidbrain/${r.id}` === repo)) throw new Error(`${repo} is not one of codingRepos.`);
-    return (await this.nervous.call('prs.watch', { repo, prs, ttlMs })) as string;
-  }
+  prWatch = prWatchOf(this); // F-173-T07
   async showList(name: string) {
     return (await this.nervous.call('lists.show', { list: name })) as ReturnType<
       import('./lists.ts').ListStore['show']
@@ -687,8 +680,7 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
-  /** F-223-T11: the steps an open PR names (title or branch), as the queue's freeze reads them. */
-  openPrSteps = readOpenPrSteps;
+  openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
   private async freezeLane({ next, ...rest }: Parameters<Runtime['proposeLane']>[0]) {
@@ -697,11 +689,10 @@ export class Runtime implements StoreApi {
       if (refs.length) throw new Error('Give steps or --next, not both.');
       const view = await this.liveIndexGraph();
       if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
+      const openPrs = await this.openPrSteps(view.graph.nodes);
       const taken = new Set([
         ...runningStepIds(await this.codingJobList()),
-        ...this.queues().heldSteps(view.graph.nodes, new Date(), {
-          openPrs: await this.openPrSteps(view.graph.nodes),
-        }).taken,
+        ...this.queues().heldSteps(view.graph.nodes, new Date(), { openPrs }).taken,
         ...new Lanes(this.laneDb()).held(),
       ]);
       const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));

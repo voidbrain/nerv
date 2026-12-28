@@ -226,6 +226,16 @@ describe('F-191-T27 Send to an agent ends on the same PR', { skip: process.platf
     assert.equal(w.remoteHead(), card.args.head);
   });
 
+  it('a merge that keeps one side only: the card names the files the other side loses', async () => {
+    const w = world((worktree) => {
+      git(worktree, 'merge', '-q', '-s', 'ours', '-m', 'Merge main, keep both sides', 'origin/main');
+      return ok;
+    });
+    await w.send();
+    const text = githubCardText('coding.push_pr', w.cards()[0]!.args, 'en')!.split('against main')[0]!;
+    assert.match(text, /Files they change \(2\):\na\.txt\nmain\.txt/);
+  });
+
   it('a push asked for by hand, or in an agent’s words, goes onto the PR NERV started the job for', async () => {
     const w = world(resolve);
     const jobId = await w.send();

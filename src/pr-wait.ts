@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import { readConfig } from './config.ts';
 import type { StoreApi } from './runtime.ts';
 
 /** F-173-T07: where the lander (Harness `landing.waitService`) asks NERV to wait on PR events. */
@@ -66,4 +67,19 @@ export async function waitForPrEvent(
   } finally {
     waits--;
   }
+}
+
+/**
+ * The service's half of the wait: the nervous process leases the PRs (PrThreads.leasePrs). Who asks holds no token and a
+ * thread is read from GitHub until its PR ends, so only the repositories NERV works in may be named.
+ */
+export function prWatchOf(service: {
+  home: string | undefined;
+  nervous: { call(method: string, params?: unknown): Promise<unknown> };
+}) {
+  return async (repo: string, prs: number[], ttlMs: number): Promise<string> => {
+    const own = service.home ? (readConfig(service.home).codingRepos ?? []) : [];
+    if (!own.some((r) => `voidbrain/${r.id}` === repo)) throw new Error(`${repo} is not one of codingRepos.`);
+    return (await service.nervous.call('prs.watch', { repo, prs, ttlMs })) as string;
+  };
 }

@@ -108,8 +108,11 @@ export class JobsOnPrs {
     for (const commit of own.slice(0, NAMED.commits)) {
       const [, subject = ''] = (await git('rev-list', '--max-count=1', '--format=%s', commit)).split('\n');
       named.push(`${commit.slice(0, 8)} ${plain(subject).slice(0, 100)}`);
-      // Of a merge, the files that differ from both sides: what the job itself wrote.
-      const changed = ['diff-tree', '-r', '--root', '-c', '--no-commit-id', '--name-only', ...SUBMODULES_TOO, commit];
+      // Of a merge, the files that are not what git's own merge of the two sides gives: what the job resolved or wrote,
+      // and what it left out of either side. Git compares so for two parents only; for more, what differs from each.
+      const parents = (await git('rev-list', '--parents', '--max-count=1', commit)).split(' ').length - 1;
+      const how = parents > 2 ? '-c' : '--remerge-diff';
+      const changed = ['diff-tree', '-r', '--root', how, '--no-commit-id', '--name-only', ...SUBMODULES_TOO, commit];
       for (const file of lines(await git('-c', 'core.quotePath=true', ...changed))) files.add(plain(file));
     }
     const list = (all: readonly string[], count: number, max: number) =>
@@ -122,7 +125,7 @@ export class JobsOnPrs {
       body: '',
       diffSummary: [
         `Commits (${own.length}):\n${cut(list(named, own.length, NAMED.commits), PART)}`,
-        `Files they change (${files.size}):\n${cut(list([...files], files.size, NAMED.files), PART) || 'none beyond the two sides'}`,
+        `Files they change (${files.size}):\n${cut(list([...files], files.size, NAMED.files), PART) || 'none beyond a plain merge'}`,
         `The PR after it, against ${repo.defaultBranch}:\n${cut(stat, PART)}`,
       ].join('\n\n'),
       head,
