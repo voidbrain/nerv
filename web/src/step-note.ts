@@ -61,8 +61,6 @@ import { Language } from './language.ts';
     }
     .remove {
       justify-self: start;
-      --bx-button-bg: transparent;
-      --bx-control-border: var(--border);
       --bx-control-height-sm: 0;
       --bx-control-letter-spacing: normal;
       --bx-control-padding-sm: 4px 10px;

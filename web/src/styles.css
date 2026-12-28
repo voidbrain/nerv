@@ -161,6 +161,11 @@ html [data-bx-theme][data-bx-mode] {
     border-color: var(--accent);
   }
 }
+/* A note's buttons have no ground of their own; their size is in step-note.ts. */
+nerv-step-note .remove {
+  --bx-button-bg: transparent;
+  --bx-control-border: var(--border);
+}
 .nerv-panel :is(.li-body, .cards, bx-surface) {
   --bx-card-radius: var(--nerv-card-radius);
   --bx-card-glow: var(--nerv-card-glow);
