@@ -1,4 +1,12 @@
-import type { Turn } from './misato.ts';
+// The RPC schemas, built for the web app too, read this file: it must not import the planner, not even a type.
+/** An earlier exchange in the same conversation (Telegram chat, CLI…), so a short follow-up like "yes" has its question. */
+export interface Turn {
+  request: string;
+  reply?: string;
+  actions?: string[];
+  source?: string;
+  tainted?: boolean;
+}
 
 /** The most earlier exchanges one conversation gives the planner. */
 export const CONVERSATION_EXCHANGES = 40;

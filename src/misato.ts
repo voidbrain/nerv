@@ -1,5 +1,6 @@
 import { cutText } from './chat-secrets.ts';
-import { earlierItem, MEMORY_CHARS, type EarlierSummary } from './chat-summary.ts';
+import { earlierItem, MEMORY_CHARS, type EarlierSummary, type Turn } from './chat-summary.ts';
+export type { Turn } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
@@ -48,14 +49,6 @@ export type Plan =
   | { reply: string }
   | { ask: string }
   | { newRequest: true };
-/** An earlier exchange in the same conversation (Telegram chat, CLI…), so a short follow-up like "yes" has its question. */
-export interface Turn {
-  request: string;
-  reply?: string;
-  actions?: string[];
-  source?: string;
-  tainted?: boolean;
-}
 /** A fact from Lilith offered to Misato (LCL): the owner confirmed it; `tainted` keeps its Ireul mark. */
 export interface Recalled {
   id: string;

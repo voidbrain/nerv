@@ -1,4 +1,3 @@
-import type { EarlierSummary } from './chat-summary.ts';
 import { ModelError, type CloudRoute } from './model.ts';
 import { CLOUD_CATEGORIES, cloudCategoryAllowed, type CloudCategory } from './cloud-categories.ts';
 export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-categories.ts';
@@ -81,7 +80,7 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
     ...(cloudAllows(cloud, 'memory-summaries') ? { cloudSummaries: true } : {}),
   };
   // F-250-T02: the local summary of older exchanges is conversation too, and as tainted as the text it was written from.
-  const of = out as { summary?: EarlierSummary };
+  const of = out as { summary?: string | { tainted: true } };
   if (!conversation || !tainted(cloud, typeof of.summary === 'object' ? of.summary : {})) delete of.summary;
   return out;
 }
