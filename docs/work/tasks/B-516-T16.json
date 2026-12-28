@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-516-T16",
+  "parent": "B-516",
+  "title": "Failing test first: NERV's background reads ask GitHub only for what changed, and wait while its request limit is short",
+  "goal": "Opening a job's PR and landing always have room in GitHub's hourly request limit",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-28: GitHub's hourly GraphQL limit (5,000 points, shared by NERV, its queues and every agent on the Mac) was used up at 09:20. The Landing zone read the 30 newest PRs of each repository whole every 5 minutes, with every commit's authors, merged ones too",
+    "Failing test first: after the first read, a free REST look with an ETag says which PRs changed; only those are read whole, open ones have their checks read again, merged ones are kept. The answer is the one a full read gives; the existing tests are unchanged",
+    "What is left is read from the headers of GitHub's own answers, in one place (src/github-limit.ts); below 1,000 points the Landing zone, the count of waiting checks and the page's count of open PRs keep their last answer. Opening a PR, landing and the check before a queue starts a step never wait",
+    "Health has one line while the limit is short, with what is left and when it renews; English and Italian",
+    "Points before and after are measured with GitHub's own count"
+  ],
+  "dependsOn": [
+    "B-516-T15"
+  ],
+  "resources": [
+    "src/github-busy.ts",
+    "src/github-limit-view.ts",
+    "src/github-limit.ts",
+    "src/health-view.ts",
+    "src/landing-zone.ts",
+    "src/open-prs.ts",
+    "src/pr-rows.ts",
+    "src/redact-secrets.ts",
+    "src/runtime-routes.ts",
+    "test/github-limit-health.test.ts",
+    "test/landing-reads.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T16.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
