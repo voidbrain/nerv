@@ -1018,7 +1018,7 @@ export class CodingJobs {
     pkg: PackageRequest,
     signal: AbortSignal,
     /** The owner's yes, with the version it said this one replaces (B-640-T02). */
-    approved?: { replaces?: string },
+    approved?: Pick<PackageCard, 'replaces'> & { dev?: boolean },
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     const no = this.noRestart(input, res);
@@ -1034,6 +1034,8 @@ export class CodingJobs {
       // B-640-T02: a change of a package in use is always the owner's to decide, whoever else uses the new version.
       const upgrade = await requestedUpgrade(repo, res.branch, pkg, signal);
       if (upgrade && 'why' in upgrade) return { ok: false, why: upgrade.why };
+      if (upgrade && approved?.dev !== undefined && approved.dev !== upgrade.dev)
+        return { ok: false, why: `${pkg.name} is no longer in the list that the card said` };
       const known = await readKnownPackages(repos, repo.id, undefined, signal);
       if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       const allow = this.deps.packageAllowlist?.() ?? [];
@@ -1148,7 +1150,7 @@ export class CodingJobs {
 
   /** F-228-T05: the owner approved the card: the install and the restart run now, for exactly that package. */
   async approvePackage(
-    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces'>,
+    card: Pick<PackageCard, 'runId' | 'name' | 'version' | 'replaces'> & { dev?: boolean },
     sortieId: string,
   ): Promise<{ jobId: string; package: string; restartId: string }> {
     const waiting = this.waitingPackages.get(card.runId);

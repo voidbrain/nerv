@@ -930,6 +930,16 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     }
   });
 
+  it('does not run an approval for another list than the package is in', async () => {
+    const h = upgrade('1.3.0', { list: 'devDependencies' });
+    const jobId = await h.run();
+    const { runId } = h.waiting()!.card.args as { runId: string };
+    const sortie = h.store.ledger.openSortie('owner', 'x', 'trusted');
+    const card = { runId, name: 'tiny-date', version: '1.3.0', replaces: '1.2.3', dev: false };
+    await assert.rejects(h.jobs.approvePackage(card, sortie), /list that the card said/);
+    assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
+  });
+
   it('does not run an approval whose old version no longer holds on main', async () => {
     const h = upgrade('1.3.0');
     const jobId = await h.run();
