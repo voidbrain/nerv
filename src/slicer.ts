@@ -2,6 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
+import { duration } from './print-reply-text.ts';
 import { parseMesh, readZipText } from './printability.ts';
 import { PLATE_TYPES, platePlan, type SlicePlate, type SliceWarning } from './print-plate.ts';
 
@@ -345,6 +346,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   const configuredBin = resolveSlicerBin(request.slicerBin);
   // B-494: the slicer runs in workDir, so relative paths are resolved against this process's cwd first.
   const bin = /[/\\]/.test(configuredBin) ? resolve(configuredBin) : configuredBin;
+  mkdirSync(dirname(resolve(request.outputPath)), { recursive: true, mode: 0o700 });
   const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
   let flat: string[];
   let made: SlicePlate;
@@ -388,15 +390,6 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
         ]),
   ];
   return { profile, plate: made, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
-}
-
-/** "1h 24m 10s" from seconds. */
-export function duration(total: number): string {
-  const d = Math.floor(total / 86400);
-  const h = Math.floor((total % 86400) / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
 }
 
 /**
