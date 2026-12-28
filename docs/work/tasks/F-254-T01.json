@@ -9,7 +9,7 @@
     "Owner scope 2026-12-21: everything works offline, approvals too",
     "docs/decisions/pwa-offline.md answers: what is cached and where (IndexedDB, the service worker shell), data at rest on the phone and its protection, the outbox format, replay order and idempotency (a client id per item so a replay never doubles a message, note or approval), the approval re-check contract with the base (card version, expiry, signature; stale gives a refusal with its reason, told to the phone), which base a queued item goes to while F-163 fallback is in play (the base that owns the card or conversation), session or token expiry while offline",
     "Reviewed in a fresh context by a design reviewer; its fixes written in. Open questions for the owner are marked 🧑 only where a real decision remains, and each then gets an owner decision step before the build step it blocks",
-    "2026-12-28, implemented on the job branch coding/f-254-t01-67f557fd: docs/decisions/pwa-offline.md answers every item above; reviewed in a fresh context (design reviewer), its 13 findings written in; no real owner decision remains, so no 🧑 mark and no owner step; the assumptions it lists (retention, no app-level encryption, queue stays with its origin) are confirmed by the owner in F-254-T07"
+    "2026-12-28, implemented on the job branch coding/f-254-t01-67f557fd: docs/decisions/pwa-offline.md answers every item above; reviewed in a fresh context (design reviewer), its 13 findings written in; a second review the same day checked it against the code and corrected the sign-in, the slow chat answer and the life of a card. One owner question remains, asked in F-254-T08 before T04 and T05"
   ],
   "dependsOn": [],
   "resources": [
