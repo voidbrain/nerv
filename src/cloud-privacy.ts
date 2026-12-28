@@ -1,3 +1,4 @@
+import { withoutKept } from './kept-requests.ts';
 import { ModelError, type CloudRoute } from './model.ts';
 import { CLOUD_CATEGORIES, cloudCategoryAllowed, type CloudCategory } from './cloud-categories.ts';
 export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-categories.ts';
@@ -8,6 +9,7 @@ export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cl
 // Structural shapes of Misato's input, so the model settings (also built for the dashboard) never load the planner.
 interface Turn {
   tainted?: boolean;
+  local?: true;
 }
 interface Step {
   tool?: string;
@@ -72,9 +74,10 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
   const memory = (input.memory ?? []).filter(
     (m) => cloudAllows(cloud, m.kind === 'summary' ? 'memory-summaries' : 'memory-facts') && tainted(cloud, m),
   );
-  const context = conversation ? (input.context ?? []).filter((t) => tainted(cloud, t)) : [];
+  const context = conversation ? (input.context ?? []).filter((t) => !t.local && tainted(cloud, t)) : [];
   const out = {
     ...input,
+    history: input.history.map(withoutKept),
     memory,
     context,
     ...(cloudAllows(cloud, 'memory-summaries') ? { cloudSummaries: true } : {}),
@@ -86,7 +89,7 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
 }
 /** Earlier turns for a cloud consultant: none unless the conversation category is allowed. */
 export function cloudTurns<T extends Turn>(turns: T[], cloud: CloudRoute | undefined): T[] {
-  return cloudAllows(cloud, 'conversation') ? turns.filter((t) => tainted(cloud, t)) : [];
+  return cloudAllows(cloud, 'conversation') ? turns.filter((t) => !t.local && tainted(cloud, t)) : [];
 }
 /** `nerv models cloud categories`: each category and the owner's choice. */
 export function cloudCategoriesReport(cloud: CloudRoute | undefined): string {

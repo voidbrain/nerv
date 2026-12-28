@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-011-T21",
+  "parent": "F-011",
+  "title": "A question sent as Local stays Local when its action runs on another base",
+  "goal": "No judge on Claude or another cloud gets a Local question or its action, on whichever of the owner's bases it runs",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first, with two bases and a stand-in cloud judge on the second: a Local question leads to an action that the owner approves to run there, and that judge is not asked",
+    "The request that goes to the other base says that its question was Local. There the rule of F-011-T20 counts: a cloud judge is left out, and where one that can say no is left out the action waits for the owner's card with that reason",
+    "The other base keeps the mark with the request, so its own lists, later messages and digest tell a cloud model no words of it",
+    "A base too old to know the mark: the sending base finds it out before anything is sent and says so on the card, so the owner decides knowing it",
+    "The mark can only make the rules stricter: a base that sends none is served as today",
+    "The Models page and docs/decisions/native-approvals.md lose the exception that they name until then (web/src/local-means.ts)"
+  ],
+  "dependsOn": [
+    "F-011-T20"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": []
+}

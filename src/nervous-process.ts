@@ -29,8 +29,8 @@ import {
 import type { SavedWindow } from './terminal-view.ts';
 import {
   recordTerminalClosed,
+  recordTerminalNote,
   recordTerminalOpen,
-  recordTerminalUnknown,
   type TerminalEnd,
   type TerminalOpening,
 } from './terminal-ledger.ts';
@@ -723,7 +723,6 @@ process.on('message', (value: unknown) => {
           stepTokens({ inputTokens: params.tokensIn, outputTokens: params.tokensOut }),
         );
       case 'misato.answer':
-        return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);
       case 'misato.question':
       case 'misato.context':
       case 'misato.older':
@@ -764,8 +763,8 @@ process.on('message', (value: unknown) => {
         recordTerminalClosed(store, params as unknown as TerminalEnd);
         return {};
       case 'terminal.unknown':
-        recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
-        return {};
+      case 'terminal.talk':
+        return recordTerminalNote(store.ledger, method, params);
       case 'database.used':
       case 'file.saved':
         return recordOwnerUse(store.ledger, method, params);
@@ -805,6 +804,7 @@ process.on('message', (value: unknown) => {
               stage: params.stage as 'production',
               ...(params.casper ? { casper: params.casper as Verdict } : {}),
               ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
+              ...(params.leftOut ? { alwaysAsk: true, askReason: params.leftOut as string } : {}),
               ...(typeof params.lane === 'string' && !params.worker ? { lane: params.lane } : {}),
             },
             params.sortieId as string,
