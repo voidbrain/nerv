@@ -24,6 +24,9 @@ const WORDS = {
     loose: 'comes loose',
     viewer: ['Drag or use the arrow keys', 'Reset view'],
     no3d: 'cannot draw 3D',
+    own: "The file's filament is TPU.",
+    other: "PETG, the file's filament, is not among those NERV can use now",
+    choose: 'Choose the filament.',
   },
   it: {
     size: 'Misura 40 x 30 x 10 mm.',
@@ -38,14 +41,21 @@ const WORDS = {
     loose: 'si stacca',
     viewer: ['Trascina o usa i tasti freccia', 'Vista iniziale'],
     no3d: 'non può disegnare in 3D',
+    own: 'Il filamento del file è TPU.',
+    other: 'PETG, il filamento del file, non è tra quelli che NERV può usare ora',
+    choose: 'Scegli il filamento.',
   },
 };
 
-const mini = () => {
+const mini = (filament = 'PLA') => {
   const text = threeMf(boxTriangles([0, 0, 0], [40, 30, 10])).toString('utf8');
   return storedZip({
     '3D/3dmodel.model': text.slice(text.indexOf('<?xml'), text.indexOf('</model>') + '</model>'.length),
-    'Metadata/project_settings.config': JSON.stringify({ printer_model: 'Bambu Lab A1 mini', wall_loops: '4' }),
+    'Metadata/project_settings.config': JSON.stringify({
+      printer_model: 'Bambu Lab A1 mini',
+      wall_loops: '4',
+      filament_type: [filament],
+    }),
   });
 };
 const at = (/** @type {string} */ id) => `document.querySelector('nerv-print-page [data-testid="${id}"]')`;
@@ -192,6 +202,45 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
           }
         }
+
+        // The filament written in the file is chosen, wherever its spool stands in the list.
+        choices = {
+          printer: 'read',
+          materials: ['TPU', 'PLA'],
+          spools: [
+            spool,
+            {
+              slot: 'external',
+              material: 'TPU',
+              text: { it: 'bobina esterna, TPU nero', en: 'external spool, black TPU' },
+            },
+          ],
+        };
+        const select = `${at('pr-material')}.querySelector('select')`;
+        const picked = `${select}?.selectedOptions[0]?.textContent.trim()`;
+        await page('Page.reload', {});
+        await until(`!!document.querySelector('nerv-print-page bx-file-drop')`, 20000);
+        await evaluate(drop('soft.3mf', mini('TPU')));
+        await until(`${at('pr-material')} && ${picked} === ${jsString(choices.spools[1].text[language])}`, 20000);
+        assert.ok(await evaluate(`${at('pr-about')}.textContent.includes(${jsString(w.own)})`));
+        assert.equal(await evaluate(`!!${at('pr-other')}`), false);
+
+        // One that is not offered is said and never replaced: nothing is chosen, and nothing is sent until the owner does.
+        await evaluate(drop('hard.3mf', mini('PETG')));
+        await until(`${at('pr-other')}?.textContent.includes(${jsString(w.other)})`, 20000);
+        await until(`${select}?.value === ''`);
+        const sent = asked.length;
+        await evaluate(press);
+        await until(`document.querySelector('nerv-print-page form').textContent.includes(${jsString(w.choose)})`);
+        assert.equal(asked.length, sent);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-print-page')), { violations: [], undecided: [] });
+        await evaluate(
+          `(() => { const s = ${select}; s.value = '0'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+        );
+        await evaluate(press);
+        for (let i = 0; asked.length === sent && i < 100; i += 1) await new Promise((done) => setTimeout(done, 100));
+        assert.match(asked.at(-1) ?? '', /hard\.stl .* (?:in PLA dalla bobina AMS 1|in PLA from AMS spool 1)$/);
 
         // The printer is off: said, and the materials of the profiles are offered.
         choices = { printer: 'unread', materials: ['TPU', 'PLA'], spools: [] };
