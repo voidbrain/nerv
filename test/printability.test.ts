@@ -126,3 +126,13 @@ test('a detailed model (over 125,000 triangles) is measured, not refused by the 
     box[i % 12]!.flat().forEach((v, k) => content.writeFloatLE(v, 84 + i * 50 + 12 + k * 4));
   assert.equal(checkPrintability(content, '.stl', 'en', 'as-modelled').ok, true);
 });
+
+test('F-121-T12: an overhang of a model that prints without supports does not speak of supports to come', () => {
+  const table = Buffer.from(
+    asciiStl([...boxTriangles([0, 0, 0], [20, 20, 10]), ...boxTriangles([0, 0, 10], [60, 20, 14])]),
+  );
+  assert.match(checkPrintability(table, '.stl', 'en', 'as-modelled').text, /need the profile's supports/);
+  const without = checkPrintability(table, '.stl', 'en', 'as-modelled', false).text;
+  assert.match(without, /overhang past 45°, printed without supports/);
+  assert.match(checkPrintability(table, '.stl', 'it', 'as-modelled', false).text, /oltre 45°, stampati senza supporti/);
+});

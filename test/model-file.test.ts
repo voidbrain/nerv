@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { describe, it } from 'node:test';
 import { keepModel, readModel, ModelRefused, droppedFor, lastDropped } from '../src/model-file.ts';
+import { aboutModel } from '../src/model-view.ts';
 import { parseMesh } from '../src/printability.ts';
+import { processKeys } from '../src/slice-settings.ts';
 import { boxTriangles, cubeStl, storedZip, threeMf } from './fixtures/print-meshes.ts';
 
 type V = [number, number, number];
@@ -60,6 +62,69 @@ describe('F-121-T12: what is read from a dropped file', () => {
     assert.deepEqual(about.settings, { asLaid: true, walls: 3, infill: 25, supports: true });
     assert.doesNotMatch(stl.toString('latin1'), /M999|invented|mini/);
     assert.doesNotMatch(JSON.stringify(about), /M999|invented|0\.12/);
+  });
+
+  // Seen on a real MakerWorld file, 2026-12-28: supports on, but "normal(manual)" with nothing painted: none are made.
+  describe('supports keep the way they were set', () => {
+    const set = (settings: Record<string, string>, extra: Record<string, string> = {}) =>
+      readModel('x.3mf', one({ ...project(settings), ...extra })).about;
+    const painted = (attribute: string) => ({
+      '3D/3dmodel.model': model(
+        `<object id="1" type="model">${meshXml(box(20, 30, 10)).replace('<triangle ', `<triangle ${attribute} `)}</object>`,
+        '<item objectid="1"/>',
+      ),
+    });
+    const manual = { enable_support: '1', support_type: 'normal(manual)' };
+
+    it('manual with nothing painted is no supports, never automatic ones', () => {
+      for (const support_type of ['normal(manual)', 'tree(manual)']) {
+        const about = set({ enable_support: '1', support_type });
+        assert.deepEqual(about.settings, { asLaid: true, supports: false });
+        assert.equal(about.handSupports, undefined);
+        assert.deepEqual(processKeys(about.settings), { enable_support: '0' });
+        assert.match(aboutModel(about, 'en'), /no supports/);
+      }
+    });
+
+    it("automatic ones keep their kind; an unknown kind is the profile's", () => {
+      for (const support_type of ['normal(auto)', 'tree(auto)']) {
+        const { settings } = set({ enable_support: '1', support_type });
+        assert.deepEqual(processKeys(settings), { enable_support: '1', support_type });
+      }
+      assert.deepEqual(processKeys(set({ enable_support: '1', support_type: 'M999' }).settings), {
+        enable_support: '1',
+      });
+      assert.match(
+        aboutModel(set({ enable_support: '1', support_type: 'tree(auto)' }), 'it'),
+        /supporti ad albero automatici/,
+      );
+    });
+
+    it('painted ones are lost in one STL: none are made, and it is said', () => {
+      for (const attribute of ['paint_supports="4"', 'slic3rpe:custom_supports="4"']) {
+        const about = set(manual, painted(attribute));
+        assert.equal(about.handSupports, true);
+        assert.equal(about.settings.supports, false);
+        assert.match(aboutModel(about, 'en'), /supports set by hand.*are lost.*prints without them/i);
+        assert.match(aboutModel(about, 'it'), /supporti messi a mano.*si perdono.*senza/i);
+      }
+      const both = set({ enable_support: '1', support_type: 'tree(auto)' }, painted('paint_supports="8"'));
+      assert.deepEqual([both.handSupports, both.settings.supports], [true, true]);
+      assert.match(aboutModel(both, 'en'), /are lost.*only the automatic ones/i);
+      // With supports off the paint does nothing in Bambu Studio either.
+      assert.equal(set({ enable_support: '0' }, painted('paint_supports="4"')).handSupports, undefined);
+    });
+
+    it('a support volume, and supports switched for one object alone, are said too', () => {
+      const config = (inside: string) => ({
+        'Metadata/model_settings.config': `<config><object id="1">${inside}</object></config>`,
+      });
+      assert.equal(set(manual, config('<part id="9" subtype="support_enforcer"/>')).handSupports, true);
+      assert.equal(
+        set({ enable_support: '0' }, config('<metadata key="enable_support" value="1"/>')).handSupports,
+        true,
+      );
+    });
   });
 
   it('a plain 3MF without settings, and the fixture other tests print', () => {

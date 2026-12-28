@@ -117,6 +117,21 @@ describe('F-121-T12: "print this"', () => {
     assert.doesNotMatch(readFileSync(args.at(-1)!, 'latin1'), /M999/);
   });
 
+  it('manual supports with nothing painted are sliced as none; automatic ones in their own kind', (t) => {
+    const { drop, print, sliced } = homeWith(t);
+    drop('pick.3mf', mini({ support_type: 'normal(manual)' }));
+    assert.match(print('print this in PLA').reply, /4 walls, 30% infill, no supports/);
+    drop('stand.3mf', mini({ support_type: 'tree(auto)' }));
+    print('print this in PLA');
+    assert.deepEqual(
+      sliced.map(({ process }) => [process.enable_support, process.support_type]),
+      [
+        ['0', undefined],
+        ['1', 'tree(auto)'],
+      ],
+    );
+  });
+
   it('an earlier one still prints by name with its own settings; a file put there by hand has none', (t) => {
     const { home, drop, print, sliced } = homeWith(t);
     drop('stand.3mf', mini());
