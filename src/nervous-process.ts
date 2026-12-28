@@ -764,6 +764,7 @@ process.on('message', (value: unknown) => {
         return {};
       case 'terminal.unknown':
       case 'terminal.talk':
+      case 'terminal.selection':
         return recordTerminalNote(store.ledger, method, params);
       case 'database.used':
       case 'file.saved':

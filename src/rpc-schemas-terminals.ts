@@ -55,6 +55,21 @@ export const terminalSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T38: which lines were pasted at an agent's prompt, never the text.
+  'terminal.selection': {
+    type: 'object',
+    required: ['sortieId', 'window', 'file', 'firstLine', 'lastLine', 'from', 'device'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      window: { type: 'string', minLength: 36, maxLength: 36 },
+      file: { type: 'string', minLength: 1, maxLength: 1000 },
+      firstLine: { type: 'integer', minimum: 1 },
+      lastLine: { type: 'integer', minimum: 1 },
+      from: { enum: ['file', 'changes', 'compare'] },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
   'terminal.openList': { type: 'object', properties: {}, additionalProperties: false },
   'terminal.openSave': {
     type: 'object',
