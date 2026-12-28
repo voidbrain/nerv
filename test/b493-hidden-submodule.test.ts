@@ -51,9 +51,9 @@ describe('B-493-T16: a submodule a job adds is named wherever its push is decide
   });
   after(() => rmSync(root, { recursive: true, force: true }));
 
-  it('asks the owner although a standing approval would cover the push', () => {
+  it('asks the owner although a standing approval would cover the push', async () => {
     assert.match(
-      standingPushRefusal({ worktreePath: job.worktreePath, baseBranch: 'main', head }) ?? 'it goes out',
+      (await standingPushRefusal({ worktreePath: job.worktreePath, baseBranch: 'main', head })) ?? 'it goes out',
       /^Not covered by the standing approval: it changes guard or harness files \(\.agents\)\.$/,
     );
   });

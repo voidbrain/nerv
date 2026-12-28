@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { besideJobsGitEnv } from './coding-job.ts';
-import { runRemoteGitSync } from './remote-git.ts';
+import { remoteGitText } from './remote-git.ts';
 
 /**
  * F-228-T03: a coding job that needs an npm package stops with a structured request instead of installing it (a job
@@ -128,18 +128,19 @@ export function knownPackages(lockTexts: readonly string[]): KnownPackages {
 export const GIT_GUARD = ['-c', 'core.fsmonitor=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
 
 const MAX = 64 * 1024 * 1024;
+/** One git call as a child process the event loop does not wait for (B-436-T13). */
 const gitOut = (repo: string, args: string[], input?: Buffer) =>
-  execFileSync('git', [...GIT_GUARD, '-C', repo, ...args], {
-    stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'],
-    maxBuffer: MAX,
-    env: besideJobsGitEnv(repo),
-    ...(input ? { input } : {}),
+  new Promise<Buffer>((done, fail) => {
+    const options = { encoding: 'buffer', maxBuffer: MAX, env: besideJobsGitEnv(repo) } as const;
+    const child = execFile('git', [...GIT_GUARD, '-C', repo, ...args], options, (e, out) => (e ? fail(e) : done(out)));
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(input);
   });
 
 /** An object whose content hashes to its name: a swapped loose file or pack (B-392) reads as missing. */
-function verifiedObject(repo: string, type: 'commit' | 'tree' | 'blob', name: string): Buffer {
-  const raw = gitOut(repo, ['cat-file', type, name]);
-  if (gitOut(repo, ['hash-object', '-t', type, '--stdin'], raw).toString().trim() !== name)
+async function verifiedObject(repo: string, type: 'commit' | 'tree' | 'blob', name: string): Promise<Buffer> {
+  const raw = await gitOut(repo, ['cat-file', type, name]);
+  if ((await gitOut(repo, ['hash-object', '-t', type, '--stdin'], raw)).toString().trim() !== name)
     throw new Error(`${name} does not match its content`);
   return raw;
 }
@@ -150,25 +151,26 @@ const FETCH_TIMEOUT_MS = 30_000;
  * A root file as it landed: the commit `origin` names for the branch (not the local ref, which a job can move), read
  * through objects that each hash to their name. Undefined when it cannot be read that way.
  */
-export function landedFile(
+export async function landedFile(
   repoPath: string,
   branch: string,
   file: string,
   timeoutMs = FETCH_TIMEOUT_MS,
-): string | undefined {
+  signal?: AbortSignal,
+): Promise<string | undefined> {
   const repo = resolve(repoPath);
   try {
-    const rawHead = runRemoteGitSync([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
-      maxBuffer: MAX,
+    const rawHead = await remoteGitText([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
+      outputBound: MAX,
       env: besideJobsGitEnv(repo),
       timeoutMs,
-      encoding: 'utf8',
+      ...(signal ? { signal } : {}),
     });
     const head = rawHead.split(/\s/)[0] ?? '';
     if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head)) return undefined;
-    const tree = /^tree ([0-9a-f]+)$/m.exec(verifiedObject(repo, 'commit', head).toString('utf8'))?.[1];
+    const tree = /^tree ([0-9a-f]+)$/m.exec((await verifiedObject(repo, 'commit', head)).toString('utf8'))?.[1];
     if (!tree) return undefined;
-    const raw = verifiedObject(repo, 'tree', tree);
+    const raw = await verifiedObject(repo, 'tree', tree);
     const size = head.length / 2;
     for (let i = 0; i < raw.length;) {
       const space = raw.indexOf(0x20, i);
@@ -177,7 +179,8 @@ export function landedFile(
       const name = raw.subarray(space + 1, nul).toString('utf8');
       const id = raw.subarray(nul + 1, nul + 1 + size).toString('hex');
       i = nul + 1 + size;
-      if (name === file) return mode === '100644' ? verifiedObject(repo, 'blob', id).toString('utf8') : undefined;
+      if (name === file)
+        return mode === '100644' ? (await verifiedObject(repo, 'blob', id)).toString('utf8') : undefined;
     }
   } catch {
     // No origin, no such branch, an object missing or not matching its name.
@@ -190,24 +193,26 @@ export function landedFile(
  * landed: not the checkout's uncommitted state, nor a local ref a job could move). The job's own repository is left
  * out: its branch is what asks. Each is fetched first, so a stale checkout still counts.
  */
-export function readKnownPackages(
+export async function readKnownPackages(
   repos: readonly { id: string; localPath: string; defaultBranch: string }[],
   exceptId: string,
   timeoutMs = FETCH_TIMEOUT_MS,
-): KnownPackages {
+  signal?: AbortSignal,
+): Promise<KnownPackages> {
   const texts: string[] = [];
   for (const r of repos) {
     if (r.id === exceptId) continue;
     // Owner 2026-12-14: "fetch first". A fetch that fails or times out counts nothing: the owner decides.
     try {
-      runRemoteGitSync([...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
+      await remoteGitText([...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
         env: besideJobsGitEnv(r.localPath),
         timeoutMs,
+        ...(signal ? { signal } : {}),
       });
     } catch {
       continue;
     }
-    const text = landedFile(r.localPath, r.defaultBranch, 'package-lock.json', timeoutMs);
+    const text = await landedFile(r.localPath, r.defaultBranch, 'package-lock.json', timeoutMs, signal);
     if (text !== undefined) texts.push(text);
   }
   return knownPackages(texts);

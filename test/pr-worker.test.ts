@@ -670,7 +670,7 @@ async function covered(b: Awaited<ReturnType<typeof bench>>, jobs: string[]) {
     const { args, approvalId } = await b.card(jobId);
     b.store.decide(approvalId, 'reject', 'owner');
     pushes.push({ ...args, body: '' });
-    b.store.proposeCodingPr({
+    await b.store.proposeCodingPr({
       jobId,
       args: pushes.at(-1)!,
       line: { message: `Coding job ${jobId} completed.`, notice: { outcome: 'done', jobId, repoId: 'sample' } },

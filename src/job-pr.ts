@@ -6,6 +6,7 @@
 import { execFile } from 'node:child_process';
 import { homedir, hostname, userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { besideJobsGitEnv, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { gitFailure } from './coding-job-end.ts';
@@ -256,7 +257,7 @@ export async function proposeJobPr(
     // F-191-T27: a job for an open PR adds to that PR; the PR's own commits are none of the job's.
     const onPr = await deps.onPrs?.card(repo, jobId, res.worktreePath, signal);
     if (onPr === undefined && deps.onPrs) return false;
-    deps.proposePr({ jobId, args: onPr ?? (await prCard({ ...job, branch })), line });
+    await deps.proposePr({ jobId, args: onPr ?? (await prCard({ ...job, branch })), line }, signal);
   } catch (e) {
     deps.notify(
       ...settledLine(line, 'failed', {
@@ -296,4 +297,17 @@ export async function prCard(p: {
   const max = MAX_ARGS_BYTES - Buffer.byteLength(JSON.stringify(args));
   args.body = prBody({ stepId, report: res.testResult.report ?? '', stat: branch.stat, actedBy, misfits, max });
   return args;
+}
+
+/**
+ * Whether a job's branch has its Open PR card already: one that waits or was approved (F-191-T27: onto an open PR,
+ * approved for this very commit). Re-review of #1888: an approved card whose grant was revoked unused never pushed, so
+ * it holds no branch.
+ */
+export function hasPrCard(db: DatabaseSync, args: { branch: string; worktreePath: string; head: string }): boolean {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND (a.decision IS NULL OR json_extract(x.args,'$.existingPrUrl') IS NULL OR json_extract(x.args,'$.head')=?) AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
+    )
+    .get(args.branch, args.worktreePath, args.head);
 }
