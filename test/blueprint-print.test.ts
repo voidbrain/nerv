@@ -41,7 +41,7 @@ for (const [why, fail] of [
   [
     'the structured answer was dropped for its size',
     () => {
-      throw new Error('blueprints/part_file sent an answer NERV cannot read.');
+      throw new Error('blueprints/part_file sent an answer too large to read.');
     },
   ],
 ] as const) {
