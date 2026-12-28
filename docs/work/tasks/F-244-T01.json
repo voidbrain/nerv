@@ -4,12 +4,13 @@
   "parent": "F-244",
   "title": "Move remove/ into docs/archive/design-inputs/retired-prototypes and repoint live links",
   "goal": "Move remove/ into docs/archive/design-inputs/retired-prototypes and repoint live links",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "git mv remove/docs/NERV/*, remove/README.md and remove/manifest.json to docs/archive/design-inputs/retired-prototypes/; every file's sha256 still matches the manifest and the manifest's to paths name the new place; remove/ no longer exists",
     "Live links point to the new place: docs/README.md, docs/ARCHITECTURE.md, docs/verification.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md and the .harness.json documentation and impact paths (a project-only setting); the two dated audits and the frozen docs/archive/backlog-2026.md keep their old links unchanged and the design-inputs README says the manifest maps old paths to new",
     "The .DS_Store is deleted only after the owner's OK in chat, asked in plain words (deleting what an agent did not create asks first); without it, it moves with the rest; check:fast passes",
-    "Owner 2026-12-18 in chat: \"delete that .DS_Store\": the macOS .DS_Store in remove/ is deleted, not moved."
+    "Owner 2026-12-18 in chat: \"delete that .DS_Store\": the macOS .DS_Store in remove/ is deleted, not moved.",
+    "2026-12-28, Moved remove/ into docs/archive/design-inputs/retired-prototypes/ on branch coding/f-244-t01-703a542e (docs/NERV kept as a subfolder); 25 manifest sha256 match, its to paths name the new place; .DS_Store deleted on the owner's 2026-12-18 word, so its manifest entry is gone; live links repointed, the two audits and docs/archive/backlog-2026.md unchanged; 0 h remain. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     {
       "pr": 1965,
       "note": "recorded"
+    },
+    {
+      "pr": 2976,
+      "note": "opened by NERV from coding/f-244-t01-703a542e"
     }
   ],
   "areas": [
