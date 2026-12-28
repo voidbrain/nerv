@@ -6,7 +6,7 @@ import { ClaudeSubscription, claudeProgram, type SubscriptionOptions } from '../
 import { UsageStore, type UsageObservation } from '../src/model-usage.ts';
 import { validateModels } from '../src/model.ts';
 import { parseRoleSet, planModels } from '../src/model-setup.ts';
-import { plannedOn } from '../src/subscription-config.ts';
+import { notHere, plannedOn, subscriptionState } from '../src/subscription-config.ts';
 import { askSubscription, subscriptionHeld } from '../src/subscription-route.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 import { standInClaude } from './fixtures/stand-in-claude.ts';
@@ -252,6 +252,14 @@ test('on Windows the program is not looked for, so this way is not offered there
   assert.equal(claudeProgram({ NERV_TEST_CLAUDE: 'stand-in' }, 'darwin'), 'stand-in');
 });
 
+test('on Windows it cannot be turned on, and a list of models says so', () => {
+  assert.match(notHere({ subscription: { enabled: true } }, 'win32')!, /not available on Windows/);
+  assert.equal(notHere({ subscription: { enabled: false } }, 'win32'), undefined, 'off is always possible');
+  assert.equal(notHere({ subscription: { enabled: true } }, 'darwin'), undefined);
+  assert.deepEqual(subscriptionState({}, 'win32'), { enabled: false, notHere: 'windows' });
+  assert.deepEqual(subscriptionState({ subscription: { enabled: true } }, 'linux'), { enabled: true });
+});
+
 test('a test never finds the real program', () => {
   assert.equal(claudeProgram({ PATH: '/usr/local/bin', HOME: process.env.HOME }), undefined);
 });
@@ -275,13 +283,13 @@ test("the queues' limit holds the questions too, and so does a used-up week", ()
   assert.deepEqual(subscriptionHeld(read(1, 100), NOW), { until: Date.parse('2026-12-31T08:00:00Z') });
 });
 
-test('off, another base and a held window are told in plain words, and nothing starts', HERE, async (t) => {
+test('off, another base and a held window are told in plain words, and nothing starts', async (t) => {
   const { program, claude } = runner(t);
   const on = { subscription: { enabled: true } };
   const ask = (c: object) =>
     askSubscription(claude, {
       ...{ ask: WORDS, models: on, home: program.folder, language: 'it' as const, timeZone: 'Europe/Rome' },
-      ...{ timeoutMs: 5000, peer: false, readings: () => [] },
+      ...{ timeoutMs: 5000, peer: false, readings: () => [], on: 'darwin' as const },
       ...c,
     });
   await assert.rejects(ask({ models: {} }), /abbonamento Claude è spento/);
@@ -290,7 +298,15 @@ test('off, another base and a held window are told in plain words, and nothing s
   const full = [{ ...read(95, 1)[0]!, observedAt: new Date().toISOString() }];
   full[0]!.buckets[0]!.resetsAt = soon;
   await assert.rejects(ask({ readings: () => full }), /al limite\. Si rinnova: /);
+  // Its program was never tried on Windows: there the owner reads that, whether it is on or off.
+  await assert.rejects(ask({ on: 'win32' }), /abbonamento Claude non è disponibile su Windows/);
+  await assert.rejects(ask({ on: 'win32', models: {}, language: 'en' }), /subscription is not available on Windows/);
   assert.equal(program.starts(), 0);
+});
+
+test('an answer tells which route it used and how many words', HERE, async (t) => {
+  const { program, claude } = runner(t);
+  const on = { subscription: { enabled: true } };
   const seen: { observation: UsageObservation | null } = { observation: null };
   await askSubscription(
     claude,

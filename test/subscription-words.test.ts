@@ -21,3 +21,8 @@ test('the text beside Turn on says when paid extra use can begin and what exclud
     /Paid extra use can begin .* Only turning usage credits off on claude\.ai excludes it\./,
   );
 });
+
+test('on a computer with Windows the page says that this way is not available there', () => {
+  assert.match(SUBSCRIPTION_WORDS.en.onWindows, /^Not available on Windows\. .*this computer.*API/);
+  assert.match(SUBSCRIPTION_WORDS.it.onWindows, /^Non disponibile su Windows\. .*questo computer.*API/);
+});

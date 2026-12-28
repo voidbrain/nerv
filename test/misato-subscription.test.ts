@@ -82,11 +82,16 @@ test('one question goes to the subscription and the next one stays here', T, asy
   assert.deepEqual(b.program.running(), [], 'it ends with NERV');
 });
 
-test('off, it is not offered and never started', T, async (t) => {
+test('off, it is not offered and never started', { timeout: 60_000 }, async (t) => {
   const b = await base(t, undefined);
   assert.deepEqual(await offeredRoutes(b.home), ['local']);
   const { reply } = await b.ask('What is a relay?', 'claude-subscription');
-  assert.match(reply, /subscription is off in NERV\. With "Local"/);
+  assert.match(
+    reply,
+    process.platform === 'win32'
+      ? /not available on Windows\. With "Local"/
+      : /subscription is off in NERV\. With "Local"/,
+  );
   assert.deepEqual([b.program.starts(), b.local()], [0, 0]);
 });
 
