@@ -189,7 +189,7 @@ describe(
         assert.match(r.opened ?? '', new RegExp(`--head ${BRANCH}`));
       });
 
-    // B-516-T12: gh before 2.83 limits only the last half of an OR to the repository, so rows of anyone's project came.
+    // B-516-T12: gh 2.82 limits only the last half of an OR to the repository, so rows of anyone's project came.
     const elsewhere: Pr = {
       number: 762,
       title: 'fix(F-001): F-001-T01 of another project',

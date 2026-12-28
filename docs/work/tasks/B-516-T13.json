@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-516-T13",
+  "parent": "B-516",
+  "title": "A finished step whose PR did not open is shown as such, not as landed",
+  "goal": "The owner sees at once that a finished job's work waits on its branch",
+  "status": "planned",
+  "acceptance": [
+    "Today (2026-12-28) a step whose push was refused or failed stays done with no PR: the queue's closing report lists it under what landed, as \"done, no PR named\" (src/queue-close.ts), and only the job's own line in Comms says why. The jobs refused in B-516-T12 lay in their folders for hours",
+    "Failing tests first: after a push that was refused or failed, the closing report lists the step under what needs the owner, with the reason and the job's branch, and never under what landed; the River's step says that no PR opened and leads to its job, where Open PR is; once a PR opens, both are gone",
+    "A done step that has nothing to push stays as it is",
+    "It reads the same state as the stored hold of B-516-T08 when that is built first; it does not wait for it",
+    "English and Italian; axe on the River's part"
+  ],
+  "dependsOn": [
+    "B-516-T12"
+  ],
+  "resources": [
+    "src/queue-close.ts",
+    "src/queue-store.ts",
+    "src/river-view.ts",
+    "web/src/river-view.ts",
+    "test/queue-close.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed, from the code. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

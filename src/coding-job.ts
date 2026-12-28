@@ -282,38 +282,50 @@ export const branchStep = (branch: string) =>
  * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
  * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
  * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
+ * B-516-T12: one search at a time, and only rows of this repository: gh 2.82 sends an OR without brackets, so
+ * GitHub limited half of it and answered with PRs of the same ID in anyone's project.
  */
 function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
   const step = branchStep(branch);
   if (!step) return;
   type Listed = {
     number: number;
+    url: string;
     title: string;
     state: string;
     headRefName: string;
     mergeCommit: { oid: string } | null;
     files: { path: string }[];
   };
+  const repo = basename(repoPath);
   let prs: Listed[];
   try {
+    const env = repositoryGitEnv(repoPath);
+    delete env.GH_REPO;
+    delete env.GH_HOST;
+    const until = Date.now() + OTHER_PR_TIMEOUT_MS;
+    const list = (search: string) =>
+      JSON.parse(
+        execFileSync(
+          'gh',
+          [
+            ...['pr', 'list', '--repo', `voidbrain/${repo}`, '--state', 'all', '--limit', '50', '--search', search],
+            ...['--json', 'number,url,title,state,headRefName,mergeCommit,files'],
+          ],
+          {
+            cwd: repoPath,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8',
+            env,
+            timeout: Math.max(1, until - Date.now()),
+          },
+        ),
+      ) as Listed[];
+    const here = `https://github.com/voidbrain/${repo}/pull/`.toLowerCase();
     // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
-    const search = `"${step.replace(/-T\d+$/, '')}" in:title OR head:coding/${step.toLowerCase()}-`;
-    prs = JSON.parse(
-      execFileSync(
-        'gh',
-        [
-          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', search],
-          ...['--json', 'number,title,state,headRefName,mergeCommit,files'],
-        ],
-        {
-          cwd: repoPath,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          encoding: 'utf8',
-          env: repositoryGitEnv(repoPath),
-          timeout: OTHER_PR_TIMEOUT_MS,
-        },
-      ),
-    ) as Listed[];
+    prs = [...list(`"${step.replace(/-T\d+$/, '')}" in:title`), ...list(`head:coding/${step.toLowerCase()}-`)].filter(
+      (p) => p.url.toLowerCase().startsWith(here),
+    );
   } catch (e) {
     console.error(
       `${branch}: other PRs of ${step} not checked: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
@@ -332,7 +344,6 @@ function refuseStepInOtherPr(repoPath: string, branch: string, head: string): vo
       return false; // not in the job's history, or a commit this repository does not have yet
     }
   };
-  const repo = basename(repoPath);
   const other = prs.find(
     (p) =>
       p.headRefName !== branch &&
