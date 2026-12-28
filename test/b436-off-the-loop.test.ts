@@ -136,7 +136,9 @@ describe('B-436-T09: doctor asks off the event loop', () => {
     chmodSync(helper, 0o755);
     const alive = () => {
       try {
-        return process.kill(Number(readFileSync(pid, 'utf8')), 0);
+        // Between its making and its writing the file is empty, and process 0 is always there.
+        const id = Number(readFileSync(pid, 'utf8'));
+        return id > 0 && process.kill(id, 0);
       } catch {
         return false;
       }
