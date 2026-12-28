@@ -100,7 +100,7 @@ One port per app, fixed, so a bookmark keeps working. A new app takes the next f
 
 **Who may register.** The owner, in a real terminal on this Mac: `nerv apps add <id>`. It prints in words what will run, where, on which port and how long, and the owner types the app's id as the yes. Without a terminal on both input and output it refuses; there is no flag that skips the question. A website is `nerv apps add-site <id> --name <name> --url https://…`, asked in the same way; `--icon` and `--en` with `--it` add the icon and the line of text on its card. No page, message, tool, model or other base can register an app.
 
-Limit: this stops mistakes and sandboxed jobs, which cannot write NERV's data home. It does not stop a program that already runs as the owner without a sandbox. `opencode` jobs are such programs (`src/coding-agents.ts`), and so is an agent in the owner's own terminal: they could imitate a terminal or write the file directly, as they could edit any file of the owner's.
+Limit: this stops mistakes and sandboxed jobs, which cannot write NERV's data home. It does not stop a program that already runs as the owner and may write there. `opencode` jobs are such programs (their sandbox guards only the repository's `.git` until B-491-T03, `src/opencode-sandbox.ts`), and so is an agent in the owner's own terminal: they could imitate a terminal or write the file directly, as they could edit any file of the owner's.
 
 **What NERV runs.** Five programs by absolute path, with separate arguments and no shell, only for a registered id:
 

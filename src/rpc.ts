@@ -217,6 +217,7 @@ export const communicationGraph = [
       'kaji.bases',
       'documents.find',
       'documents.matches',
+      'openverse.search',
       'kaji.records',
       'kaji.lastSeen',
       'kaji.main',

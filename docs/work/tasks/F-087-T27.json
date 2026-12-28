@@ -11,7 +11,8 @@
     "Its advice is at most three short sentences on the card, on the page and in Telegram, in the owner's language, marked as advice; a number in it that is not among the facts drops the advice",
     "It never decides: the way up, the profile, the refusal of a cut part and the approval stay with the fixed steps. When the measurements say another way up or a profile with supports is better, the card says so and the owner asks again",
     "No answer within a short set time, or a failed call: the card comes without advice and says so in one line; the print is not held back",
-    "Failing tests first with a stand-in model: advice shown, invented number dropped, no answer, Italian and English; then the Mosaico case itself, as modelled and turned over, with the printer pilot's real model"
+    "Failing tests first with a stand-in model: advice shown, invented number dropped, no answer, Italian and English; the Mosaico case's measurements, as modelled and turned over, are two of the fixtures",
+    "2026-12-28: the run with the printer pilot's real model moved to F-087-T29, since a queue job cannot make one (a job skipped this step for that). Nothing else holds this step"
   ],
   "dependsOn": [
     "B-621-T01"

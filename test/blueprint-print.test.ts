@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { prepareBlueprintPrint, printRequestRoute, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
+import { grantedRead, prepareBlueprintPrint, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
+import { printRequestRoute } from '../src/print-route.ts';
 import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart } from '../src/print-job.ts';
 import { askedStart, readyPlate, startQuestion } from '../src/print-question.ts';
@@ -35,7 +36,7 @@ for (const [why, fail] of [
   [
     'the structured answer was dropped for its size',
     () => {
-      throw new Error('blueprints/part_file sent an answer NERV cannot read.');
+      throw new Error('blueprints/part_file sent an answer too large to read.');
     },
   ],
 ] as const) {
@@ -156,8 +157,17 @@ for (const [phrase, l, r] of [
     assert.equal(request.profileName, 'Test TPU 0.4');
     assert.ok(Array.isArray(out.content) && out.content.length === 2, 'both part files are read');
     assert.deepEqual(out.content, [FOOT_LEFT, FOOT_RIGHT]);
-    assert.match(plan, new RegExp(`AOS 5 foot \\(left\\) x${l} and AOS 5 foot \\(right\\) x${r} for Smoke`));
-    assert.match(plan, /one plate/);
+    // B-455-T02: the plan follows the request's language.
+    if (phrase.startsWith('stampa')) {
+      assert.match(
+        plan,
+        new RegExp(`piedino sinistro \\(AOS 5 foot\\) x${l} e piedino destro \\(AOS 5 foot\\) x${r} per Smoke`),
+      );
+      assert.match(plan, /un piatto/);
+    } else {
+      assert.match(plan, new RegExp(`AOS 5 foot \\(left\\) x${l} and AOS 5 foot \\(right\\) x${r} for Smoke`));
+      assert.match(plan, /one plate/);
+    }
   });
 }
 
@@ -168,7 +178,7 @@ test('F-121-T06: "stampa tre braccetti destri per Smoke" puts three right feet o
   assert.equal(out.prepared.request.copies, 3);
   assert.equal(out.prepared.request.others, undefined);
   assert.equal(out.prepared.request.prints, 1);
-  assert.match(out.prepared.plan, /AOS 5 foot \(right\) x3 for Smoke/);
+  assert.match(out.prepared.plan, /^piedino destro \(AOS 5 foot\) x3 per Smoke/);
 });
 
 test('F-121-T06: parts with different profiles are not put on one plate; NERV asks back', async () => {
@@ -1162,6 +1172,41 @@ for (const [phrase, language, parts] of [
       assert.equal(askedStart(text, none.plate), false, 'a yes to a plate with a warning is no yes to another');
     }
   });
+
+// B-412-T03: through the granted read, only a reply cut for its size reads as too large; a small malformed one keeps its reason.
+const viaGrant = (bytesText: string) => {
+  const grants = ['get_drone', 'blueprint_lookup', 'part_file'].map((tool) => ({
+    server: tool === 'get_drone' ? 'fpvbuddy' : 'blueprints',
+    tool,
+    effect: 'read',
+    fingerprint: 'f',
+    eva: 'none',
+  }));
+  const process = {
+    call: async (_method: string, params: { tool: string; args: Record<string, unknown> }) => {
+      if (params.args.bytesOf) return { text: bytesText, isError: false };
+      return { structured: await read(() => never())('x', params.tool, params.args), text: '', isError: false };
+    },
+  };
+  const never = (): never => {
+    throw new Error('unused');
+  };
+  return grantedRead({ grants } as never, () => process as never);
+};
+
+test('B-412-T03: a small malformed reply for a part file keeps its own reason', async () => {
+  const out = await prepareBlueprintPrint("print Smoke's left foot", viaGrant('oops, not json'));
+  assert.ok('reply' in out);
+  assert.equal(out.reply.sliced, false);
+  assert.doesNotMatch(out.reply.reply, /too large/);
+  assert.match(out.reply.reply, /sent an answer NERV cannot read/);
+});
+
+test('B-412-T03: a reply cut for its size reads as too large', async () => {
+  const out = await prepareBlueprintPrint("print Smoke's left foot", viaGrant('{"files":"' + 'x'.repeat(8000)));
+  assert.ok('reply' in out);
+  assert.match(out.reply.reply, /^foot-left\.stl is too large to read through Blueprints/);
+});
 
 test('F-087: a way up asked for a blueprint part is refused in words, never dropped', async () => {
   const none = read(() => {
