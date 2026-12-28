@@ -84,6 +84,7 @@ before(async () => {
   addPackage('stranger', '1.0.0', { 'tiny-util': '1.0.0' });
   // B-640-T02: newer versions; 2.0.0 also needs a newer tiny-util.
   addPackage('tiny-util', '2.0.0');
+  addPackage('tiny-date', '1.0.0', { 'tiny-util': '1.0.0' });
   addPackage('tiny-date', '1.3.0', { 'tiny-util': '1.0.0' });
   addPackage('tiny-date', '2.0.0', { 'tiny-util': '2.0.0' });
 });
@@ -633,7 +634,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     return jobRepo({ [list]: { 'tiny-date': range } }, lock);
   };
   const everywhere = () => {
-    const packages = ['1.2.3', '1.3.0', '2.0.0'].map((v) => lockOf('other', entry('tiny-date', v)));
+    const packages = ['1.0.0', '1.2.3', '1.3.0', '2.0.0'].map((v) => lockOf('other', entry('tiny-date', v)));
     return knownPackages([
       ...packages,
       lockOf('a', entry('tiny-util', '1.0.0')),
@@ -646,13 +647,14 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     version: string,
     replaces: string | undefined,
     known = everywhere(),
+    name = 'tiny-date',
   ) =>
     installApprovedPackage({
       repoPath: r.repo,
       worktreePath: w.wt,
       branch: w.branch,
       baseBranch: 'main',
-      request: { name: 'tiny-date', version, dev: false, why: 'new parts' },
+      request: { name, version, dev: false, why: 'new parts' },
       ...(replaces === undefined ? {} : { replaces }),
       gate: (p) => gatePackage(p, known, []),
       registry,
@@ -720,11 +722,168 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     assert.match(JSON.stringify(await install(r, w, '1.3.0', '1.2.9')), /differs from main/);
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- package files as the job may write them
+  type Json = Record<string, any>;
+  /** The job commits another package.json and lockfile on its branch. */
+  const change = (wt: string, edit: (pkg: Json, lock: Json) => void) => {
+    const [pkg, lock] = ['package.json', 'package-lock.json'].map((f) => JSON.parse(readFileSync(join(wt, f), 'utf8')));
+    edit(pkg, lock);
+    writeFileSync(join(wt, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
+    writeFileSync(join(wt, 'package-lock.json'), JSON.stringify(lock, null, 2) + '\n');
+    git(wt, 'commit', '-qam', 'job');
+  };
+  const LISTS = ['dependencies', 'devDependencies'];
+  /** Another package.json and lockfile on a job's branch: what they say decides nothing about what is in use. */
+  const branches: Record<string, (pkg: Json, lock: Json) => void> = {
+    first: (pkg, lock) => {
+      for (const from of [pkg, lock.packages['']]) for (const k of LISTS) delete from[k];
+      lock.packages = { '': lock.packages[''] };
+    },
+    second: (pkg, lock) => {
+      for (const from of [pkg, lock.packages['']]) for (const k of LISTS) delete from[k];
+      for (const path of Object.keys(lock.packages)) delete lock.packages[path].dev;
+    },
+    third: (pkg, lock) => {
+      for (const from of [pkg, lock.packages['']]) {
+        from.dependencies = { ...from.devDependencies };
+        delete from.devDependencies;
+      }
+      for (const path of Object.keys(lock.packages)) delete lock.packages[path].dev;
+    },
+    fourth: (pkg, lock) => {
+      for (const from of [pkg, lock.packages['']]) from.devDependencies = { td: 'npm:tiny-date@^1.2.3' };
+      lock.packages['node_modules/td'] = { name: 'tiny-date', ...lock.packages['node_modules/tiny-date'] };
+      delete lock.packages['node_modules/tiny-date'];
+    },
+    fifth: (pkg, lock) => {
+      for (const from of [pkg, lock.packages['']]) delete from.devDependencies;
+      pkg.overrides = { 'tiny-date': '1.0.0' };
+      lock.packages = { '': lock.packages[''] };
+    },
+  };
+
+  for (const [name, edit] of Object.entries(branches))
+    it(`reads what is in use from main, not from the job's branch: ${name}`, async () => {
+      for (const version of ['1.3.0', '1.0.0']) {
+        const r = using('devDependencies');
+        const w = worktree(r.repo, r.root);
+        change(w.wt, edit);
+        git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+        for (const replaces of [undefined, '1.2.3'])
+          assert.match(JSON.stringify(await install(r, w, version, replaces)), /differs from main/);
+        assert.equal(git(r.repo, 'log', '--format=%s', `main..${w.branch}`), 'job');
+        // The same through the job's request: no card that calls it new, and nothing installed.
+        const h = upgrade(version, { list: 'devDependencies', edit });
+        const jobId = await h.run();
+        assert.equal(h.waiting(), undefined);
+        assert.match(h.inbox.join('\n'), /differs from main/);
+        assert.equal(h.jobs.list().length, 1);
+        assert.equal(git(h.repo, 'log', '--format=%s', `main..coding/${jobId}`), 'job');
+      }
+    });
+
+  it("counts what the job's start commit used, also when main no longer does", async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    change(w.wt, branches.first!);
+    git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+    // Its own commit: the same change with the same words in the same second would be the job's commit itself.
+    git(r.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
+    change(r.repo, branches.first!);
+    git(r.repo, 'push', '-q', 'origin', 'main');
+    assert.match(JSON.stringify(await install(r, w, '1.3.0', undefined)), /differs from main|start commit/);
+  });
+
+  it('counts a package that only another one needs', async () => {
+    const r = using();
+    const w = worktree(r.repo, r.root);
+    change(w.wt, branches.first!);
+    git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+    const out = await install(r, w, '2.0.0', undefined, everywhere(), 'tiny-util');
+    assert.match(JSON.stringify(out), /differs from main|start commit/);
+  });
+
+  for (const how of ['first', 'second'] as const)
+    it(`counts a package that only another one needs on main, wherever the branch says it began: ${how}`, async () => {
+      const r = jobRepo();
+      const older = git(r.repo, 'rev-parse', 'main');
+      const user1 = using();
+      for (const f of ['package.json', 'package-lock.json'])
+        writeFileSync(join(r.repo, f), readFileSync(join(user1.repo, f), 'utf8'));
+      git(r.repo, 'commit', '-qam', 'uses it');
+      git(r.repo, 'push', '-q', 'origin', 'main');
+      const w = worktree(r.repo, r.root);
+      change(w.wt, branches.first!);
+      if (how === 'first') {
+        git(w.wt, 'reset', '-q', '--soft', older);
+        git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'job');
+      } else {
+        // Main drops it later, and a local object says that the job's commit began before main had it.
+        git(r.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
+        change(r.repo, branches.first!);
+        git(r.repo, 'push', '-q', 'origin', 'main');
+        git(w.wt, 'replace', '--graft', 'HEAD', older);
+      }
+      git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+      const out = await install(r, w, '2.0.0', undefined, everywhere(), 'tiny-util');
+      assert.match(JSON.stringify(out), /tiny-util is in use as/);
+    });
+
+  it('takes no package for new when what main uses cannot be read', async () => {
+    const r = jobRepo();
+    const w = worktree(r.repo, r.root);
+    git(r.repo, 'remote', 'set-url', 'origin', join(r.root, 'gone.git'));
+    assert.match(JSON.stringify(await install(r, w, '1.2.3', undefined)), /could not be read/);
+  });
+
+  it('still takes a new package when main moved elsewhere, or has no package.json yet', async () => {
+    const r = jobRepo();
+    const w = worktree(r.repo, r.root);
+    // Main moves from another clone: the job's repository has not fetched it.
+    const clone = join(r.root, 'clone');
+    git(r.root, 'clone', '-q', '-b', 'main', `${r.repo}-origin.git`, clone);
+    git(
+      clone,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.invalid',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'next',
+    );
+    git(clone, 'push', '-q', 'origin', 'main');
+    const out = await install(r, w, '1.2.3', undefined);
+    assert.equal(out.ok, true, JSON.stringify(out));
+
+    const bare = jobRepo();
+    git(bare.repo, 'rm', '-q', '--cached', 'package.json', 'package-lock.json');
+    git(bare.repo, 'commit', '-q', '--amend', '-m', 'init');
+    const files = ['package.json', 'package-lock.json'].map((f) => [f, readFileSync(join(bare.repo, f), 'utf8')]);
+    git(bare.repo, 'push', '-qf', 'origin', 'main');
+    const v = worktree(bare.repo, bare.root);
+    for (const [f, text] of files) writeFileSync(join(v.wt, f!), text!);
+    git(v.wt, 'add', '-A');
+    git(v.wt, 'commit', '-qm', 'job');
+    git(v.wt, 'update-ref', `refs/heads/${v.branch}`, 'HEAD');
+    const first = await install(bare, v, '1.2.3', undefined);
+    assert.equal(first.ok, true, JSON.stringify(first));
+  });
+
   // The join: job, request, card, install, restart. The other repository already uses the new version, and it is on the
   // allowlist: a new package would be pre-approved, a change of one in use never is.
-  const upgrade = (version: string, more: { dev?: boolean; list?: 'dependencies' | 'devDependencies' } = {}) => {
+  const upgrade = (
+    version: string,
+    more: {
+      dev?: boolean;
+      list?: 'dependencies' | 'devDependencies';
+      edit?: (pkg: Json, lock: Json) => void;
+    } = {},
+  ) => {
     const { root, repo } = using(more.list);
-    const used = lockOf('other', { ...entry('tiny-date', '1.3.0'), ...entry('tiny-util', '1.0.0') });
+    const used = lockOf('other', { ...entry('tiny-date', version), ...entry('tiny-util', '1.0.0') });
     const other = otherRepo(root, used);
     const store = new Store(join(root, 'nerv.db'));
     stores.push(store);
@@ -737,10 +896,10 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
         { id: 'sample', localPath: repo, defaultBranch: 'main' },
         { id: 'other', localPath: other, defaultBranch: 'main' },
       ],
-      runnerFor: () => async () => ({
+      runnerFor: () => async (wt) => ({
         testPassed: true,
         testSummary:
-          ++runs === 1
+          ++runs === 1 && (more.edit ? change(wt, more.edit) : undefined) === undefined
             ? `NERV-PACKAGE-REQUEST ${JSON.stringify({ name: 'tiny-date', version, dev: more.dev ?? false, why: 'new parts' })}`
             : 'ok',
         tokens: 1,
@@ -795,6 +954,16 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
       assert.match(h.inbox.join('\n'), /is not newer than 1\.2\.3/);
       assert.equal(h.jobs.list().length, 1);
     }
+  });
+
+  it('does not run an approval for another list than the package is in', async () => {
+    const h = upgrade('1.3.0', { list: 'devDependencies' });
+    const jobId = await h.run();
+    const { runId } = h.waiting()!.card.args as { runId: string };
+    const sortie = h.store.ledger.openSortie('owner', 'x', 'trusted');
+    const card = { runId, name: 'tiny-date', version: '1.3.0', replaces: '1.2.3', dev: false };
+    await assert.rejects(h.jobs.approvePackage(card, sortie), /list that the card said/);
+    assert.equal(git(h.repo, 'rev-list', '--count', `main..coding/${jobId}`), '0');
   });
 
   it('does not run an approval whose old version no longer holds on main', async () => {

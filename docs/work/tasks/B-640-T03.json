@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-640-T03",
+  "parent": "B-640",
+  "title": "Failing test first: what a package request changes is read from main and the job's start commit, not from the job's branch",
+  "goal": "The owner is asked about every change of a package in use",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first: whether a requested package is new or in use is read from the default branch on GitHub and from the commit the job's branch left it, also for a package that only another one needs or that has another name there. The job's branch decides nothing",
+    "A branch that differs from them for that package is refused, before any card and again at the install. When what the default branch uses cannot be read, the package is not taken for new",
+    "A new package still installs when main moved elsewhere since the job began, and in a repository whose main has no package.json yet",
+    "2026-12-28, implemented in src/package-upgrade.ts. Older than B-640-T02. Limit: a branch that changed the package itself is refused, not put on a card, because the install could not make what the card says. A package that only another one needs is refused also when main moved it since the job began"
+  ],
+  "dependsOn": [
+    "B-640-T02"
+  ],
+  "resources": [
+    "docs/decisions/package-requests.md",
+    "docs/work/records/B-640.md",
+    "docs/work/tasks/B-640-T03.json",
+    "src/package-install.ts",
+    "src/package-request.ts",
+    "src/package-upgrade.ts",
+    "test/package-install.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
