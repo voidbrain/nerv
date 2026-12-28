@@ -80,6 +80,25 @@ it('a guarded reader does not run gh while the limit is short, and the count it 
   assert.equal(asked, 1);
 });
 
+it('a read of the waiting checks of 12 repositories costs at most 12 points', async () => {
+  // GitHub's price: the connections a question may open, over 100, at least 1. Measured 2026-12-28: 5 a question before.
+  let points = 0;
+  const empty = {
+    pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    defaultBranchRef: null,
+  };
+  const checks = new WaitingChecks(async (args) => {
+    const query = args.find((a) => a.startsWith('query='))!;
+    const size = (name: string) => Number(new RegExp(`${name}\\([^)]*first:(\\d+)`).exec(query)![1]);
+    const [prs, history, suites] = [size('pullRequests'), size('history'), size('checkSuites')];
+    const repos = query.match(/repository\(/g)!.length;
+    points += Math.max(1, Math.round((repos * (2 + prs * (2 + suites) + history * (1 + suites))) / 100));
+    return JSON.stringify({ data: { r0: empty, r1: empty } });
+  });
+  await checks.read(Array.from({ length: 12 }, (_, i) => `alpha-${i}`));
+  assert.ok(points <= 12, `${points} points`);
+});
+
 it('the count of open PRs on the page stays as it was while the limit is short', async () => {
   let now = 0;
   let room = true;
