@@ -4,13 +4,14 @@
   "parent": "F-251",
   "title": "Failing test across supervisor and store, then Stop releases the unstarted batch steps",
   "goal": "A Stop frees the batch steps no job started, so other queues can take them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "After a Stop, the steps of the stopped queue's batch that never started go back to the order and another queue's freeze can take them; the stopped job's step (the one running, with work on its branch) stays with the queue and Resume continues it; done and skipped steps stay as they are; Pause keeps everything as today. A test across the supervisor and the store, failing first.",
     "Design to settle in the step (record the choice): mark the released steps in the stopped batch (a state or note the river and the closing sweep read, so a Resume never runs a step another queue took meanwhile and the batch can close once the kept step ends), rather than only relaxing the hold in QueueStore.plan and the freeze's 'already in' check; the river and the stuck card stop naming released steps as held by the stopped queue; en and it for any new words",
     "Built, failing first (test/queue-controls.test.ts): QueueStore.stop (the supervisor's Stop calls it) skips the open steps the running job did not start with the note 'released by a Stop' (RELEASED_NOTE) and no skip mark, as Remove does, so the freeze's 'already in' check, the closing sweep and the river read them as skipped; the running job's step stays open and Resume continues it. heldSteps does not hold a released step, stopped or resumed, so the stuck card never names it; the queue's own next freeze carries a released step no other queue took. Nothing new is shown to the owner, so no new words in en or it",
     "2026-12-27, repaired in the review by an AI agent that did not write the step: a step whose job is over (waiting for its usage limit, its PR's card or its next try, with work on its branch) stays with the stopped queue too, not only the running one; a batch an agent outside NERV works on stays whole; the control and the release are one transaction; the River holds a released step for no queue after Resume. Tests in test/queue-controls.test.ts, seen failing on the step's own code.",
-    "2026-12-27, second repair by the same reviewing agent: a released step is no real skip, so two Stops in a row, or a Stop beside one skip, never make it skipped twice (the freeze, the owner's list and the River); the closing report counts it apart, neither failed nor waiting on the owner; the River no longer draws a released step twice in the queue's next batch"
+    "2026-12-27, second repair by the same reviewing agent: a released step is no real skip, so two Stops in a row, or a Stop beside one skip, never make it skipped twice (the freeze, the owner's list and the River); the closing report counts it apart, neither failed nor waiting on the owner; the River no longer draws a released step twice in the queue's next batch",
+    "2026-12-28, closed by a reader who did not build it, on main 93ec76bfc (#2923; CI run 52189918026 on the same tree, green on Linux, Windows and in all browser groups). test/queue-controls.test.ts passes (15), and tests fail with each of these taken out: the release itself, a started step that stays, the batch of an agent outside NERV, its last step, the released step free after Resume, the two skips in a row that a Stop does not count, the closing report. Read: a job is claimed in one transaction that asks whether the step is still open, so a Stop between the queue's choice and the start starts nothing. Not seen on the live service"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-20",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -47,6 +48,10 @@
     },
     {
       "pr": 2923,
+      "note": "joined"
+    },
+    {
+      "pr": 2927,
       "note": "joined"
     }
   ],

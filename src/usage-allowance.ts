@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { underTestRunner } from './slicer.ts';
+import { isMonth } from './window-hold.ts';
 
 /**
  * The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it.
@@ -77,7 +78,7 @@ export interface UsageProvider {
 const SOURCE_COMMAND: Record<string, string> = {
   claude:
     'the Claude Code statusLine in ~/.claude/settings.json (node <NERV checkout>/tools/work-usage.mjs claude-status)',
-  codex: 'node <NERV checkout>/tools/work-usage.mjs collect-codex',
+  codex: 'node <NERV checkout>/tools/work-usage.mjs collect-codex (NERV runs it every 30 minutes)',
   antigravity: 'agy usage --json (NERV runs it every 5 minutes)',
 };
 const DAY_MINUTES = 1440;
@@ -293,7 +294,7 @@ export function readAllowances(store: string): AllowanceSnapshot[] {
 const letterOf = (b: Pick<AllowanceBucket, 'bucket' | 'windowMinutes'>): string => {
   if (b.windowMinutes === 300) return 'S';
   if (b.windowMinutes === 10080) return 'W';
-  if (b.windowMinutes !== null && b.windowMinutes >= 40320 && b.windowMinutes <= 44640) return 'M';
+  if (isMonth(b)) return 'M';
   return (/[a-z]/i.exec(b.bucket)?.[0] ?? '?').toUpperCase();
 };
 

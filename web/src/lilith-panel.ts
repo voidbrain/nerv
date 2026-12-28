@@ -1,12 +1,11 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { BxButton, BxDisclosure, BxInput, BxToggle } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxDisclosure, BxInput, BxToggle } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { factText, lilithEpisodes, lilithFacts, lilithHistory, lilithWords } from '../../src/lilith-view.ts';
 import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /** The facts change when the owner or Misato writes one: read them as often as the old page's feed did. */
 const POLL_MS = 15_000;
@@ -19,10 +18,10 @@ const POLL_MS = 15_000;
  */
 @Component({
   selector: 'nerv-lilith-panel',
-  imports: [Panel, BxButton, BxDisclosure, BxInput, BxToggle],
+  imports: [BxCard, BxButton, BxDisclosure, BxInput, BxToggle],
   template: `
-    <nerv-panel [heading]="w().title" headingId="dash-lilith" id="lilith">
-      <span panel-meta class="meta">{{ w().count(facts().length) }}</span>
+    <bx-card class="nerv-panel" flow [heading]="w().title" headingId="dash-lilith" id="lilith">
+      <span bx-card-meta class="meta">{{ w().count(facts().length) }}</span>
       @if (failure()) {
         <p class="warn" role="status" data-testid="li-failed">{{ failure() }}</p>
       }
@@ -91,7 +90,7 @@ const POLL_MS = 15_000;
         }
       }
       <p class="meta note">{{ w().shareWhat }}</p>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

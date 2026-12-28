@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-635-T04",
+  "parent": "B-635",
+  "title": "Arrange: the area list has the theme's colours",
+  "goal": "Arrange: the area list has the theme's colours",
+  "status": "planned",
+  "acceptance": [
+    "The area list has the colours of the page's other fields in the light and dark theme, Simple and Eva; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-130-T20-arrange-simple.png"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2927,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

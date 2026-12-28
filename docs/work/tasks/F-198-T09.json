@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-198-T09",
+  "parent": "F-198",
+  "title": "Summary areas table: sorted by a value or a name, the areas are one list over all macro-areas",
+  "goal": "Sorted by Forecast end, the table reads from the first end to the last",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-28, with a picture of the table sorted by Forecast end that read February, mid Jan, mid Jan, late Jan, February, … March, early Jan, … Q2 2027: the areas were sorted inside each macro-area. This changes F-198-T05's acceptance",
+    "Sorted by Forecast start, Forecast end, %, Hours left, Done or Area, the areas stand in one list over all macro-areas, in that order both ways, without the subtotal rows; the Macro-area column names each one's group. Sorted by Macro-area, or not sorted, the groups with their subtotals as before",
+    "The sort goes by the day of the forecast, not by its coarse words; an area whose end nobody can tell goes last both ways",
+    "A browser test failing first, in English and Italian",
+    "2026-12-28, implemented (src/area-sort.ts, web/src/summary-panel.ts). Assumption, cheap to undo: Project sorts as one list too, because the subtotal rows have no project and stood all together at one end. Order, going up or down, keeps the groups"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2927,
+      "note": "built"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-198-T04",
+      "kind": "distinct",
+      "why": "split from F-198-T04 on 2026-12-10: T04 groups the Summary areas table by macro-area with subtotals; T05 sorts its number and date columns by value inside each macro-area, once Bricks F-003-T08 sorts by value"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

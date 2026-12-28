@@ -345,7 +345,7 @@ describe('F-249-T02 the daily digest', () => {
     store.tick(at(1, '09:00'));
     const sweep = [
       'Closing sweep: PRs that merged after their batch closed.',
-      'Can close (PR merged, CI on main green on the first attempt; NERV does not open the records-only PR yet, a verify queue closes them meanwhile):',
+      'Can close (PR merged, CI on main green on the first attempt; NERV closes them in one records-only PR per repository, which nobody has to approve; it does not merge it):',
       '- alpha: alpha:F-001-T01 · #11, alpha:F-001-T02 · #12',
       'Steps only you can check (kept implemented):',
       '- beta:F-002-T03 · #13 · look at the page on a phone',

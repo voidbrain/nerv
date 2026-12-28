@@ -112,7 +112,7 @@ for (const [language, words] of /** @type {const} */ ([
 
         // The tabs on the panel's title line; the search and the two filters on one line, named (F-164-T86, deliberate:
         // no Area filter; F-169-T15, deliberate: no Project filter).
-        assert.equal(await evaluate(`!!document.querySelector('.panel-head [data-testid="li-tab-graph"]')`), true);
+        assert.equal(await evaluate(`!!document.querySelector('.bx-card-head [data-testid="li-tab-graph"]')`), true);
         const line = await evaluate(`(() => {
           const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
           const search = mid(document.querySelector('nerv-live-index-search input'));

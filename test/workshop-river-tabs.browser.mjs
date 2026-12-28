@@ -62,7 +62,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
-              await evaluate(axeRun('nerv-panel [panel-meta]')),
+              await evaluate(axeRun('.nerv-panel [bx-card-meta]')),
               { violations: [], undecided: [] },
               'axe head',
             );

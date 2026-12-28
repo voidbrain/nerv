@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-185-T46",
+  "parent": "F-185",
+  "title": "Queues: start after a step, run until a step, their lanes in the calendar, and pause, resume and stop in chat",
+  "goal": "The owner starts or ends a queue at a step, and sees every queue in the calendar",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T31 (2026-12-28): the rest of its acceptance is here",
+    "A length until a named step is done, in the + Queue form, the queue's menu and the chat (queue.change); the supervisor starts no more jobs once that step is done, and the River says so",
+    "Open question for the owner, before the start is built: may the Save that set a queue for later also approve its start? docs/design/F-185-T04.md says a queue set for later does not start by itself yet. The same answer holds for a start after a step and for a later start asked for in chat",
+    "Then: a start after a named step, in the + Queue form, the menu and the chat, and \"start a gemini queue tonight at 1\"",
+    "Misato in chat pauses, resumes and stops a queue as an owner's card, through the same supervisor control as the menu",
+    "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T31"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed, the rest of F-185-T31's 4 h. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2927,
+      "note": "recorded"
+    }
+  ]
+}

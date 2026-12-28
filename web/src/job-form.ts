@@ -13,6 +13,7 @@ import { paidBy } from '../../src/job-panel.ts';
 import { RUNNERS, runnerAgent, runnerModels, type Runner } from '../../src/queue-runs.ts';
 import { projectName } from '../../src/running-agents.ts';
 import { nearlyUsed } from '../../src/provider-allowance.ts';
+import { holdingWindow, isMonth, limitLength } from '../../src/window-hold.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import type { JobAsk } from '../../src/job-press.ts';
 import { JobPresser } from './job-press.ts';
@@ -161,7 +162,10 @@ export class JobForm {
     const agent = runnerAgent(this.agent())!;
     const used = nearlyUsed(agent, this.usage(), Date.now());
     const name = agent.charAt(0).toUpperCase() + agent.slice(1);
-    return used === null ? '' : this.t().jfWindow.replace('{a}', name).replace('{n}', String(used));
+    if (used === null) return '';
+    const window = holdingWindow(this.usage().find((p) => p.provider === agent)!.windows)!;
+    const length = limitLength(isMonth(window) ? { month: true } : undefined, this.language.lang());
+    return this.t().jfWindow.replace('{a}', name).replace('{w}', length).replace('{n}', String(used));
   });
 
   /** What Start sends, once the form says it all. */

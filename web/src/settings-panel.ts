@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxToggle } from '@voidbrain/bricks/components';
+import { BxCard, BxToggle } from '@voidbrain/bricks/components';
 import {
   deviceLine,
   pairingRefusal,
@@ -17,7 +17,6 @@ import {
 import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { Panel } from './ui.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 
 interface Device {
@@ -52,9 +51,9 @@ const ANSWER_MS = 20_000;
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [BxToggle, Panel],
+  imports: [BxToggle, BxCard],
   template: `
-    <nerv-panel [heading]="t().stTitle" headingId="dash-settings" id="settings">
+    <bx-card class="nerv-panel" flow [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
         <form #form class="block" data-testid="st-form" (submit)="$event.preventDefault(); save(form)" (input)="edit(form)" (change)="edit(form)">
           <div class="grid">
@@ -210,7 +209,7 @@ const ANSWER_MS = 20_000;
         </p>
         <p class="meta">{{ t().stReloadHelp }}</p>
       </details>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

@@ -2,7 +2,7 @@
 // owner steps by kind. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ownerFace, ownerKindCounts, ownerKindWord } from '../src/owner-kind.ts';
+import { ownerFace, ownerKindCounts, ownerKindWord, ownerLegend, ownerMarks } from '../src/owner-kind.ts';
 
 const words = { ownerTodo: 'to do', ownerDecide: 'to decide', liBoth: 'Do and decide' };
 
@@ -40,4 +40,20 @@ test("F-178-T10: an area's open owner steps by kind; done, to verify, other area
   assert.deepEqual(ownerKindCounts(nodes, 'alpha:docs'), { todo: 3, decide: 2 });
   assert.deepEqual(ownerKindCounts(nodes, 'alpha:core'), { todo: 0, decide: 1 });
   assert.deepEqual(ownerKindCounts(nodes, 'beta:docs'), { todo: 0, decide: 0 });
+});
+
+test('F-166-T41: what waits on the owner is a mark for each kind with its number and name, and the legend has the words of the marks shown', () => {
+  const t = { ...words, smAreaWaits: 'waits on you:', smAreaOwner: 'waits on your session' };
+  const step = (area: string, ownerKind: string | null) => ({ repo: 'alpha', area, state: 'available', ownerKind });
+  const nodes = [step('docs', 'procedure'), step('docs', 'procedure'), step('docs', 'decision'), step('web', null)];
+  const docs = ownerMarks(nodes, ['alpha:docs'], t);
+  assert.deepEqual(docs, [
+    { glyph: '🧑‍🔧 2', name: 'waits on you: 2 to do' },
+    { glyph: '🤔 1', name: 'waits on you: 1 to decide' },
+  ]);
+  const web = ownerMarks(nodes, ['alpha:web'], t);
+  assert.deepEqual(web, [{ glyph: '🧑', name: 'waits on your session' }]);
+  assert.equal(ownerLegend(docs, t), '🧑‍🔧 waits on you: to do · 🤔 waits on you: to decide');
+  assert.equal(ownerLegend(web, t), '🧑 waits on your session');
+  assert.equal(ownerLegend([], t), '');
 });

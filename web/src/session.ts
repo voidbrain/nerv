@@ -100,6 +100,8 @@ const READ_MS = 10_000;
 export class Session {
   readonly token = signal('');
   readonly paired = signal(false);
+  /** F-174-T45: true when the active token lives in memory only (pasted admin token or blocked tab storage). */
+  readonly memoryOnly = signal(false);
   /** Set when a caller ended the credential after a 401: which kind ended. */
   readonly ended = signal<Ended>('');
   /** B-436-T06: a read waits for a place in the service's full queue. */
@@ -127,6 +129,8 @@ export class Session {
   private waitingReads = new Map<string, { read: Promise<unknown>; said: boolean }>();
   /** B-546-T01: reads asked again after any failure, by address; a new map for each sign-in. */
   private retryingReads = new Map<string, Promise<unknown>>();
+  /** F-174-T45: listeners notified when this tab signs out, so own windows close and other tabs re-check their credential. */
+  private readonly signOutListeners = new Set<() => void>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -154,7 +158,7 @@ export class Session {
     const typed = value.trim();
     if (!typed) return null;
     if (!isPairingCode(typed)) {
-      this.use(typed, false);
+      this.use(typed, false, true);
       return null;
     }
     // Review of #707: only the installed app pairs; a tab would hold a 90-day device it cannot sign out of.
@@ -187,15 +191,18 @@ export class Session {
       });
       const data = (await response.json()) as { token?: string };
       if (!response.ok || !data.token) return 'code';
-      this.use(data.token, false);
       // B-195: a swapped dashboard session rides this tab until it closes or the 12 h pass.
+      let stored = false;
       try {
-        this.deps
-          .tabStorage()
-          ?.setItem(SESSION_KEY, JSON.stringify({ token: data.token, expires: Date.now() + SESSION_MS }));
+        const tab = this.deps.tabStorage();
+        if (tab) {
+          tab.setItem(SESSION_KEY, JSON.stringify({ token: data.token, expires: Date.now() + SESSION_MS }));
+          stored = true;
+        }
       } catch {
         /* storage blocked: this launch only, as before */
       }
+      this.use(data.token, false, !stored);
       return null;
     } catch {
       return 'code';
@@ -376,16 +383,31 @@ export class Session {
     this.resent.set(false);
   }
 
+  /** F-174-T45: adopts an in-memory admin token handed over by postMessage from the opener; never writes storage. */
+  adoptMemoryToken(token: string): void {
+    if (!token) return;
+    this.use(token, false, true);
+  }
+
+  /** F-174-T45: registers a callback for sign-outs, so own windows close and other tabs can re-check their credential. */
+  onSignOut(listener: () => void): () => void {
+    this.signOutListeners.add(listener);
+    return () => void this.signOutListeners.delete(listener);
+  }
+
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
   end(): void {
+    const had = !!this.token();
     const device = this.paired();
     if (device) forgetDevice(this.deps.appStorage());
     forgetRecent(this.deps.appStorage());
     this.clearKept();
-    this.ended.set(device ? 'device' : 'session');
+    if (had || !this.ended()) this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);
+    this.memoryOnly.set(false);
     this.dropWaiting();
     this.token.set('');
+    if (had) for (const fn of [...this.signOutListeners]) fn();
   }
 
   /** B-195: this tab's unexpired dashboard session token, dropping an expired or broken entry. */
@@ -415,9 +437,10 @@ export class Session {
     }
   }
 
-  private use(token: string, device: boolean) {
+  private use(token: string, device: boolean, memoryOnly = false) {
     this.ended.set('');
     this.paired.set(device);
+    this.memoryOnly.set(memoryOnly);
     this.dropWaiting();
     this.token.set(token);
   }

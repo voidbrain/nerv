@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxCombobox, BxIconButton, BxInput, BxSelect, BxSpinner } from '@voidbrain/bricks/components';
 import { commitSide, compareFailure, firstSides, sideOptions, sumNotes, textNote } from '../../src/compare-view.ts';
 import { plainName, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
@@ -55,7 +55,14 @@ const PROJECT_KEY = 'nerv.compare.project';
     <section aria-labelledby="vc-title">
       <header>
         <h2 id="vc-title" tabindex="-1">{{ t().vcTitle }}@if (project()) {<span> · </span>@if (icon()) {<span aria-hidden="true">{{ icon() }}</span>&ngsp;}{{ name(project()) }}}</h2>
-        <bx-icon-button icon="close" size="sm" data-testid="vc-close" [label]="t().vcClose" (pressed)="closed.emit()" />
+        @if (!ownWindow()) {
+          <div class="head-actions">
+            @if (beside()) {
+              <bx-icon-button icon="arrow" size="sm" data-testid="vc-own-window" [label]="t().owOpen + ' · ' + t().vcTitle" (pressed)="poppedOut.emit()" />
+            }
+            <bx-icon-button icon="close" size="sm" data-testid="vc-close" [label]="t().vcClose" (pressed)="closed.emit()" />
+          </div>
+        }
       </header>
       @if (projects()?.length) {
         <div class="bar">
@@ -147,6 +154,11 @@ const PROJECT_KEY = 'nerv.compare.project';
       gap: 8px;
       padding: 8px 12px;
       border-bottom: 1px solid var(--border);
+    }
+    .head-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
     h2 {
       margin: 0;
@@ -242,6 +254,8 @@ const PROJECT_KEY = 'nerv.compare.project';
   `,
 })
 export class CompareView {
+  readonly ownWindow = input(false);
+  readonly poppedOut = output<void>();
   readonly closed = output<void>();
 
   private readonly session = inject(Session);

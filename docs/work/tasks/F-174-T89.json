@@ -4,13 +4,14 @@
   "parent": "F-174",
   "title": "A terminal opened from a job starts with one line: the step, the agent, the PR and how to start Claude",
   "goal": "The owner who opens a job's terminal sees where they are, instead of a bare prompt",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-27 in chat, after \"Open in a terminal\" on a finished job gave only the shell's prompt: \"and nothing more, is it correct?\"",
     "A plain terminal in a coding job's worktree starts with one line in the owner's language: the step, whether the agent still works or how its newest run ended, its PR when there is one, and that `claude` starts Claude there, when it is installed",
     "Only what NERV recorded, without control characters. The line is shown, never sent to the shell: not run, not in its history, and not repeated when the page connects again",
     "It goes by the folder, so the same folder picked in the list or opened again has it too; an agent's own window has none. Without an answer from the history the terminal opens as before",
-    "Known limit: after a restart of NERV the line is no longer above the kept output, which then comes from the terminal host"
+    "Known limit: after a restart of NERV the line is no longer above the kept output, which then comes from the terminal host",
+    "2026-12-28, closed by an agent that did not build it (F-247-T03), on main 2a27c439a: in a job's folder the terminal starts with the step, the agent, the PR and how to start Claude, English and Italian; another worktree has the prompt alone. Seen with invented jobs. Pictures: docs/evaluations/2026-12-28-look-checks/README.md"
   ],
   "dependsOn": [
     "F-174-T02"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -49,6 +50,10 @@
     },
     {
       "pr": 2891,
+      "note": "joined"
+    },
+    {
+      "pr": 2927,
       "note": "joined"
     }
   ],

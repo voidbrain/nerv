@@ -1,6 +1,7 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  BxCard,
   BxCombobox,
   BxDisclosure,
   BxDraftBar,
@@ -68,7 +69,6 @@ import { oneAtATime } from './one-at-a-time.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { QueuesPanel } from './queues-panel.ts';
@@ -119,7 +119,7 @@ function readSideHidden(): boolean {
     NgTemplateOutlet,
     BxCombobox,
     RouterLink,
-    Panel,
+    BxCard,
     WorkGraphView,
     AreasPanel,
     QueuesPanel,
@@ -135,11 +135,11 @@ function readSideHidden(): boolean {
     BxFilterChip,
   ],
   template: `
-    <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
+    <bx-card class="nerv-panel" flow [fill]="page()" [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       @if (page()) {
         <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. The owner
              (2026-12-14, over the mock's head): they stay while the River shows, its toolbar row beside them. -->
-        <div panel-meta class="view-tabs-wrap" [class.river-head]="riverShown()">
+        <div bx-card-meta class="view-tabs-wrap" [class.river-head]="riverShown()">
           <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
             <button
               type="button"
@@ -204,7 +204,7 @@ function readSideHidden(): boolean {
           }
         </div>
       } @else {
-        <span panel-meta class="meta">
+        <span bx-card-meta class="meta">
           @if (ready(); as r) {
             {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
             <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
@@ -214,6 +214,7 @@ function readSideHidden(): boolean {
         </span>
       }
 
+      <div bx-card-grow class="li-body">
       @if (stale(); as s) {
         <!-- The views show the service's last good index; this one line says how old it is and why. -->
         <p class="warn stale" role="status" data-testid="li-stale">
@@ -543,24 +544,24 @@ function readSideHidden(): boolean {
         }
         <p><a routerLink="/workshop" data-testid="li-open-workshop">{{ t().liOpenWorkshop }}</a></p>
       }
-    </nerv-panel>
+      </div>
+    </bx-card>
   `,
   styles: `
     /* On the Workshop page of a wide screen the card fills the height the page leaves; what is not the
        steps view keeps its height, the side column and the steps share the rest and scroll inside themselves, and
        another tab scrolls inside the card. */
     @media (min-width: 641px) {
-      :host(.page) nerv-panel {
-        flex: 1 1 auto;
+      :host(.page) .li-body {
         min-height: 0;
         display: flex;
         flex-direction: column;
         overflow: auto;
       }
-      :host(.page) nerv-panel > * {
+      :host(.page) .li-body > * {
         flex: none;
       }
-      :host(.page) nerv-panel > .wg-split {
+      :host(.page) .li-body > .wg-split {
         flex: 1 1 0;
         min-height: 0;
         grid-template-rows: minmax(0, 1fr);
@@ -574,7 +575,6 @@ function readSideHidden(): boolean {
       :host(.page) .wg-main {
         display: flex;
         flex-direction: column;
-        min-width: 0;
         min-height: 0;
       }
       :host(.page) nerv-work-graph {
