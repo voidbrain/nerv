@@ -67,7 +67,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           if (hold) throw new Error('The controls are not read yet (invented).');
           return [];
         },
+        queueControl: () => undefined,
         queueSpend: () => [{ queue: 2, usd: 3.5 }],
+        // The home of this test has no settings file to read them from.
+        creditLimits: () => ({ jobUsd: 1, dayUsd: 5 }),
       });
       const token = 's'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });

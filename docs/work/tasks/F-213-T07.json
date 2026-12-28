@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Split from F-213-T06 on 2026-12-20 (review of #2176): a browser test (test/*.browser.mjs, built app in Chrome) adds a claude-sdk queue with a total dollar cap through + Queue, and the Run block's queue line shows the cap and the spend against it in Italian and English; axe clean in every theme",
-    "2026-12-28 (branch coding/f-213-t07-f93a9619): implemented as test/queue-cap-line.browser.mjs: + Queue adds a claude-sdk queue with a $5 cap (the cap field only for claude-sdk), the Run block's queue line reads cap $5.00 · spent $3.50 (the spend a stand-in, as the service reports it), Italian and English, axe clean in Simple and EVA, dark and light. Written in a job that cannot start a browser: not yet run, CI is its first run; a failure there is fixed in this test"
+    "2026-12-28 (branch coding/f-213-t07-f93a9619): implemented as test/queue-cap-line.browser.mjs: + Queue adds a claude-sdk queue with a $5 cap (the cap field only for claude-sdk), the Run block's queue line reads cap $5.00 · spent $3.50 (the spend a stand-in, as the service reports it), Italian and English, axe clean in Simple and EVA, dark and light. Written in a job that cannot start a browser: not yet run, CI is its first run; a failure there is fixed in this test",
+    "2026-12-28, review of #2924: CI's first run failed because the line said spent $0.00 before the spend was read. The page now shows the cap alone until the service has said what was spent; the browser test holds that answer back once and checks it, in both languages."
   ],
   "dependsOn": [
     "F-213-T06"
