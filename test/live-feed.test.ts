@@ -392,6 +392,42 @@ test('F-130-T01 review: a 401 sends the dashboard back to the sign-in box', asyn
   assert.equal(feed.mode(), 'idle', 'the feed stops');
 });
 
+test('B-641: a refused page goes back to the sign-in box with a place, without one, and once its stream is ended', async () => {
+  for (const how of ['place', 'no place', 'ended'] as const) {
+    let refused = false;
+    let endStream = () => {};
+    const http: typeof fetch = async (input) => {
+      if (refused) return new Response('{"error":"Unauthorized"}', { status: 401 });
+      if (!String(input).includes('/stream')) return new Response('[]');
+      return new Response(new ReadableStream({ start: (c) => void (endStream = () => c.close()) }));
+    };
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn('t'.repeat(32));
+    const due = new Set<() => void>();
+    const timers: FeedTimers = {
+      set: (run) => (due.add(run), run),
+      clear: (run) => void due.delete(run as () => void),
+    };
+    const feed = new LiveFeed(session, http, timers, '2026-11-25T00:00:00.000Z', async (read) => {
+      if (how !== 'no place') await read();
+    });
+    refused = how !== 'ended';
+    feed.start();
+    await settle();
+    if (how === 'ended') {
+      assert.equal(session.ended(), '', 'signed in while the stream runs');
+      refused = true;
+      endStream();
+      await settle();
+      for (const run of [...due]) run();
+      await settle();
+    }
+    assert.equal(session.ended(), 'session', how);
+    assert.equal(feed.mode(), 'idle', how);
+    feed.stop();
+  }
+});
+
 test("F-130-T01 review: 403 and 5xx keep the status and the server's message; no reply says not reached", async () => {
   for (const [status, error] of [
     [403, 'Placement commands require the local admin token.'],
