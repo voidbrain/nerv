@@ -10,7 +10,8 @@
     "NERV cases (invented items): \"trovane qualcuna sul web\" → search, \"usa questa\" → chat image candidate, an ambiguous item asked back, a pick → approval request, never a save without one; Italian and English for each; regression and holdout splits; never commit local-test changes to evals/gauntlet/ledger.json"
   ],
   "dependsOn": [
-    "F-143-T07"
+    "F-143-T07",
+    "F-143-T04"
   ],
   "resources": [
     "evals/gauntlet/**",

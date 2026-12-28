@@ -12,9 +12,12 @@
     "A fact is tainted when one it rests on is, and is shareable only when all are: the marks never get weaker through a link",
     "The facts page shows the links as a list (\"rests on\", \"holds up\"); a drawing only if the list proves too little",
     "Retention and forgetting (F-137-T03) take the links with their fact; the column or table is made as the Store opens, under the write lock (test/startup-tables.test.ts)",
-    "Failing tests first: a chain, a circle, a forgotten premise, taint through two links, a standby base"
+    "Failing tests first: a chain, a circle, a forgotten premise, taint through two links, a standby base",
+    "2026-12-28: \"later\" was only in words, so a queue took F-277-T02 and its job skipped it. It now waits on F-277-T03, the owner's word to start"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-277-T03"
+  ],
   "resources": [
     "src/memory.ts",
     "src/retention.ts",

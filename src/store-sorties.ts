@@ -754,6 +754,7 @@ export class StoreSorties {
       parts: _parts,
       drone: _drone,
       sha256: _sha256,
+      fileSha256: _fileSha256,
       ...unknown
     } = labels;
     const shown = Object.keys(fromPeer ? unknown : labels).length === 0;

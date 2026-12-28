@@ -1,3 +1,4 @@
+import { fileHash } from './printer-start-args.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix, win32 } from 'node:path';
@@ -291,6 +292,7 @@ export async function receivePartTransfer(
             plate: result.plate,
             ...(result.warnings.length ? { warnings: result.warnings } : {}),
             ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
+            ...fileHash(result.outputPath),
           },
         },
       };
@@ -370,6 +372,7 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
       ...(plate ? { plate } : {}),
       ...(warnings.length ? { warnings } : {}),
       ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
+      ...(typeof s.fileSha256 === 'string' && SHA256.test(s.fileSha256) ? { fileSha256: s.fileSha256 } : {}),
     },
   };
 }

@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { hasSandbox } from './opencode-sandbox-probe.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -62,7 +63,7 @@ process.stdout.write('Bumped a.txt and committed.\\n');
   return { repo, run, record };
 }
 
-describe('B-491-T01 an opencode coding job', { skip: process.platform === 'win32' }, () => {
+describe('B-491-T01 an opencode coding job', { skip: !hasSandbox() }, () => {
   it('commits in a Git folder of its own: a planted hook and ref never reach the repository', async () => {
     const { repo, run, record } = setup();
     const done = await run();

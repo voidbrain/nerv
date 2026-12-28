@@ -97,5 +97,5 @@ test('copies of one part that do not fit: fewer copies, no plate per part', asyn
   assert.ok('prepared' in ready, JSON.stringify(ready));
   const full = finishPrintPart(ready.prepared, FULL);
   assert.equal(full.needsAnswer, undefined);
-  assert.match(full.reply, /do not fit on one plate.*fewer copies/u);
+  assert.match(full.reply, /non stanno su un solo piatto.*meno copie/u);
 });

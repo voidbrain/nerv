@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { validatePrintPath } from './fleet.ts';
+import { readPartFile } from './blueprint-part-file.ts';
 import type { ToolsConfig } from './mcp.ts';
 import {
   MAX_PLATE_COPIES,
@@ -10,6 +9,7 @@ import {
   type PreparedPrint,
   type PrintPartReply,
 } from './print-job.ts';
+import { answeredRequests, firstPrepared } from './print-answer.ts';
 import type { ProcessClient } from './process-client.ts';
 import { knownColour } from './print-colour.ts';
 import {
@@ -34,7 +34,7 @@ import {
  */
 
 /** The read grants the path needs: when all exist, fleet.print reads the part from the blueprint. */
-const NEEDED = [
+export const NEEDED = [
   ['fpvbuddy', 'get_drone'],
   ['blueprints', 'blueprint_lookup'],
   ['blueprints', 'part_file'],
@@ -48,52 +48,11 @@ export function blueprintPrintReady(tools: ToolsConfig | undefined): boolean {
   );
 }
 
-/** B-483: the outside reads fleet.print makes itself (F-121-T05), the planner's to skip for a print request. */
-const PRINT_READS = new Set(NEEDED.map(([server, tool]) => `${server}.${tool}`).concat('fpvbuddy.list_drones'));
-/** B-483 review: "stampa la lista dei droni", "print the parts list": the display sense of the verb, not a part. */
-const LISTING = /(?:^|\s)(?:list[ae]?|lists|elenc[oh]i?|inventari[oa]|inventory|droni|drones?)(?=\s|$)/iu;
-
-/** B-483-T02: words that say what is meant only with the conversation, which the planner knows. */
-const REFERS =
-  /(?:^|\s)(?:anche|altr[oaie]|un['’]altr[oa]|quell[oaie]|quest[oaie]|stess[oaie]|tutto|it|them|that|those|this|these|same|another|other|too|also|ones?)(?=\s|$)/iu;
-/** A second drone or model inside the parts: "la pinna di Smoke e due piedini" (di Butter). */
-const SECOND = /\s(?:di|per|for|of)\s+[^\s,]+(?:,|\s+(?:e|ed|and)\s)|['’]s\s/iu;
-/**
- * B-483-T02 (owner 2026-12-28): the planner's own fleet.print gave "la pinna di Smoke" for "la pinna e le antenne di
- * Smoke". True when the request, read alone, asks for parts of the same drone in other words than the planner's.
- */
-function changedPhrase(request: string, { phrase, ...more }: Record<string, unknown>): boolean {
-  if (typeof phrase !== 'string' || Object.keys(more).length || phrase === request) return false;
-  const [asked, given] = [parsePrintPartPhrase(request), parsePrintPartPhrase(phrase)];
-  const parts = asked?.part ?? asked?.words;
-  if (!parts || !given || REFERS.test(parts) || SECOND.test(` ${parts} `) || REFERS.test(asked?.target ?? ''))
-    return false;
-  if (!given.target) return true;
-  const drone = fold(given.target);
-  return asked?.target ? fold(asked.target) === drone : ` ${fold(parts)}`.endsWith(` ${drone}`);
-}
-
-/**
- * B-483: the planner proposing one of the print path's outside reads for an owner request that reads as a print phrase
- * gets fleet.print with the request's own words instead: the first read's result would taint the sortie and refuse the
- * second. Every time, so the raw read never reaches the gate in a print request (a repeat is the already-ran fleet.print).
- * Nothing here takes text from a tool result or from the planner, and fleet.print still passes the gate.
- */
-export function printRequestRoute(
-  request: string,
-  tool: string,
-  ready: () => boolean,
-  planned?: { args: Record<string, unknown>; first: boolean },
-): { tool: string; args: Record<string, unknown> } | undefined {
-  const changed = tool === 'fleet.print' && planned?.first && changedPhrase(request, planned.args);
-  if (!(PRINT_READS.has(tool) || changed) || request.length > 500) return;
-  const parsed = parsePrintPartPhrase(request);
-  if (!parsed || LISTING.test(parsed.part ?? parsed.words ?? '')) return;
-  return ready() ? { tool: 'fleet.print', args: { phrase: request } } : undefined;
-}
-
 /** One granted read: the structured answer, or the parsed text; a tool error or no answer throws. */
 export type GrantedRead = (server: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
+
+/** The length `resultText` cuts a tool reply's text to. */
+const TEXT_CUT = 8000;
 
 export function grantedRead(tools: ToolsConfig | undefined, toolsProcess: () => ProcessClient): GrantedRead {
   return async (server, tool, args) => {
@@ -111,6 +70,8 @@ export function grantedRead(tools: ToolsConfig | undefined, toolsProcess: () => 
     try {
       return JSON.parse(out.text ?? '');
     } catch {
+      // The text is cut at TEXT_CUT: a reply that long lost its structured answer for its size.
+      if ((out.text ?? '').length >= TEXT_CUT) throw new Error(`${server}/${tool} sent an answer too large to read.`);
       throw new Error(`${server}/${tool} sent an answer NERV cannot read.`);
     }
   };
@@ -225,8 +186,6 @@ const maybePlural = (word: string, the: boolean) =>
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
 const OF = new Set('di del dei della dello delle degli of per for'.split(' '));
-/** Slicer input in order of preference; Blueprints may also keep drawings and photos beside it. */
-const PRINTABLE = ['.3mf', '.stl', '.obj', '.step'];
 const ask = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, needsAnswer: true, reply } });
 const notSliced = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, sliced: false, reply } });
 
@@ -355,7 +314,14 @@ export function wantedParts(text: string, one = false): Wanted[] {
 const LEADING_PLURAL = /^\s*(?:per\s+favore\s+)?stampa(?:mi|re)?\s+(i|gli|le)\s+/iu;
 const LEADING_DIGIT = /^(\s*(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+)(\d{1,3})\s+/iu;
 
-export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): Promise<Preparation> {
+/** B-497-T02: `answer` is the owner's reply to a question asked back about `phrase`: one plate holds every part. */
+export async function prepareBlueprintPrint(phrase: string, read: GrantedRead, answer?: string): Promise<Preparation> {
+  if (answer?.trim()) {
+    const out = await firstPrepared(answeredRequests(phrase, answer), (request) =>
+      prepareBlueprintPrint(request, read),
+    );
+    if (out) return out;
+  }
   // B-615: "2 piedini e la pinna": the digit counts the feet, as "due" does, not the whole plate.
   const digit = LEADING_DIGIT.exec(phrase);
   const parsed = parsePrintPartPhrase(digit ? phrase.replace(LEADING_DIGIT, '$1') : phrase);
@@ -364,7 +330,9 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       reply: {
         handled: false,
         reply:
-          'Not a print request for a printed part. Say "stampa il piede sinistro di <drone>" or "print <drone>\'s left foot".',
+          phraseLanguage(phrase) === 'it'
+            ? 'Non è una richiesta di stampa di un pezzo stampato. Scrivi "stampa il piede sinistro di <drone>" oppure "print <drone>\'s left foot".'
+            : 'Not a print request for a printed part. Say "stampa il piede sinistro di <drone>" or "print <drone>\'s left foot".',
       },
     };
   }
@@ -382,7 +350,11 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       drone = ((await read('fpvbuddy', 'get_drone', { drone: attempt.target })) as { drone: Drone }).drone;
     } catch (e) {
       if (/not found/i.test((e as Error).message)) continue;
-      return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
+      return notSliced(
+        phraseLanguage(phrase) === 'it'
+          ? `FPVBuddy non si può leggere: ${(e as Error).message} Non ho affettato niente.`
+          : `FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`,
+      );
     }
     if (parsed.face)
       return ask(
@@ -411,7 +383,12 @@ async function preparePlate(
   lang: 'it' | 'en',
 ): Promise<Preparation> {
   const it = lang === 'it';
-  if (!drone.blueprint) return notSliced(`${drone.name} names no blueprint in FPVBuddy, so it has no part files yet.`);
+  if (!drone.blueprint)
+    return notSliced(
+      it
+        ? `${drone.name} non ha un blueprint in FPVBuddy, quindi non ha ancora i file dei pezzi.`
+        : `${drone.name} names no blueprint in FPVBuddy, so it has no part files yet.`,
+    );
   const { id: blueprint, version } = drone.blueprint;
   const who = `${drone.name} (${blueprint} ${version})`;
   const target = { blueprint, version };
@@ -540,25 +517,36 @@ async function preparePlate(
     }
     const files: { path: string; sha256: string; content: Buffer; name: string }[] = [];
     for (const { part } of plate) {
-      const file = await readPartFile(part, target, who, read);
+      const file = await readPartFile(part, target, who, read, lang);
       if ('reply' in file) return file;
       files.push(file);
     }
     const first = plate[0]!.part;
-    const material = first.material ?? 'material not set';
+    const material = first.material ?? (it ? 'materiale non indicato' : 'material not set');
     // B-497-T05: outside data: a colour that is no text is no colour.
     const wanted = typeof drone.colour === 'string' ? drone.colour : '';
     const colour = wanted ? `, ${wanted}` : '';
     // F-121-T07: only PLA goes through the AMS; TPU and the rest print from the external spool.
     const externalSpool = !/^\s*pla\b/i.test(material);
-    const settings = `profile ${first.printProfile} (${material}${colour}, ${externalSpool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
+    const spool = externalSpool ? (it ? 'bobina esterna' : 'external spool') : 'AMS';
+    const settings = it
+      ? `profilo ${first.printProfile} (${material}${colour}, ${spool}, temperature dal profilo)`
+      : `profile ${first.printProfile} (${material}${colour}, ${spool}, temperatures from the profile)`;
     const single = plate.length === 1 && plate[0]!.copies === 1;
     const identity = (f: (typeof files)[number]) => ({ file: f.path, sha256: f.sha256, bytes: f.content.length });
     return {
       prepared: {
         plan: single
-          ? `${first.name} for ${who}: file ${files[0]!.name}, 1 print, ${settings}`
-          : `${what} for ${who}: one plate (${files.map((f) => f.name).join(', ')}), ${settings}`,
+          ? it
+            ? `${italianName(first)} per ${who}: file ${files[0]!.name}, 1 stampa, ${settings}`
+            : `${first.name} for ${who}: file ${files[0]!.name}, 1 print, ${settings}`
+          : it
+            ? `${listed(
+                plate.map((p) => `${italianName(p.part)} x${p.copies}`),
+                'e',
+              )} per ${who}: un piatto (${files.map((f) => f.name).join(', ')}), ${settings}`
+            : `${what} for ${who}: one plate (${files.map((f) => f.name).join(', ')}), ${settings}`,
+        lang,
         request: {
           version: 1,
           part: identity(files[0]!),
@@ -588,7 +576,11 @@ async function preparePlate(
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };
   } catch (e) {
-    return notSliced(`Blueprints could not be read: ${(e as Error).message} Nothing was sliced.`);
+    return notSliced(
+      it
+        ? `Blueprints non si può leggere: ${(e as Error).message} Non ho affettato niente.`
+        : `Blueprints could not be read: ${(e as Error).message} Nothing was sliced.`,
+    );
   }
 }
 
@@ -683,49 +675,28 @@ async function pickParts(
   return picked;
 }
 
-/** One part's printable file from Blueprints, its bytes checked against the SHA-256 Blueprints lists. */
-async function readPartFile(
-  part: PartFile,
-  target: { blueprint: string; version: string },
-  who: string,
-  read: GrantedRead,
-): Promise<{ reply: PrintPartReply } | { path: string; sha256: string; content: Buffer; name: string }> {
-  const file = PRINTABLE.map((ext) => part.files.find((f) => f.name.toLowerCase().endsWith(ext))).find(Boolean);
-  if (!file)
-    return notSliced(`${part.name} for ${who} has no printable file (.3mf, .stl, .obj or .step) in Blueprints.`);
-  if (!part.printProfile)
-    return notSliced(`${part.name} for ${who} has no print profile in Blueprints; name one there.`);
-  let path: string;
-  try {
-    path = validatePrintPath(`blueprints/${target.blueprint}/${file.name}`);
-  } catch (e) {
-    return notSliced(`${part.name} for ${who}: ${(e as Error).message}`);
-  }
-  let withBytes: PartFile;
-  try {
-    withBytes = (await read('blueprints', 'part_file', { ...target, part: part.part, bytesOf: file.name })) as PartFile;
-  } catch (e) {
-    // A file past the tools reply bound (4 MB as base64) arrives as a bound error, or with its structured answer
-    // dropped, so its text cannot be read: either way the owner reads the size, not the IPC wording.
-    if (/IPC bound|cannot read/.test((e as Error).message))
-      return notSliced(`${file.name} is too large to read through Blueprints (limit about 3 MB); nothing was sliced.`);
-    throw e;
-  }
-  const base64 = withBytes.files.find((f) => f.name === file.name)?.base64;
-  if (!base64) return notSliced(`Blueprints sent no bytes for ${file.name}; nothing was sliced.`);
-  const content = Buffer.from(base64, 'base64');
-  const sha256 = createHash('sha256').update(content).digest('hex');
-  if (`sha256:${sha256}` !== file.sha256)
-    return notSliced(`${file.name} from Blueprints does not match its SHA-256; nothing was sliced.`);
-  return { path, sha256, content, name: file.name };
-}
-
 /** F-121-T05: set only between the fleet.print executor and the coordinator, which reads the two servers. */
 export interface PendingBlueprintPrint {
   /** The base that slices: this one, or `prints.slicer`. */
   base: string;
   phrase: string;
+  /** B-497-T02: the owner's answer to the question fleet.print asked back about `phrase`. */
+  answer?: string;
 }
+
+/** The coordinator's read of a pending print: its phrase and the owner's answer to the question asked about it. */
+export const preparePending = (
+  pending: PendingBlueprintPrint,
+  tools: ToolsConfig | undefined,
+  client: () => ProcessClient,
+) => prepareBlueprintPrint(pending.phrase, grantedRead(tools, client), pending.answer);
+
+/** B-497-T02: the owner's answer, when the model gave a text one, comes along within the phrase's own limit. */
+export const pendingBlueprint = (base: string, phrase: string, answer: unknown): PendingBlueprintPrint => ({
+  base,
+  phrase,
+  ...(typeof answer === 'string' && answer.trim() ? { answer: answer.slice(0, 500) } : {}),
+});
 
 export function isPendingBlueprintPrint(
   value: unknown,

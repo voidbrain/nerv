@@ -50,6 +50,8 @@ export class Voice {
   readonly speaking = signal(false);
   /** The last answer is in the chat, but its voice failed. */
   readonly unread = signal(false);
+  /** How many answers were to be read: only the newest one's voice counts. */
+  private answers = 0;
   private readonly locale = computed(() => (this.language.lang() === 'it' ? 'it-IT' : 'en-US'));
   private readonly voices = signal<readonly SpeechSynthesisVoice[]>(window.speechSynthesis?.getVoices() ?? []);
   /** A voice of this computer for the language: one of the browser's others may read the reply on its maker's servers. */
@@ -172,13 +174,15 @@ export class Voice {
 
   private async speak(text: string): Promise<void> {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const answer = ++this.answers;
     this.unread.set(false);
     try {
       const { speech } = (await this.session.request('voice/speak', {
         method: 'POST',
         body: JSON.stringify({ text, language: this.language.lang() }),
       })) as { speech: { text: string; locale: string; rate: number } };
-      if (!speech.text || !this.aloud() || this.listening()) return;
+      // B-605-T02: a newer answer came meanwhile: this one would cut it off.
+      if (answer !== this.answers || !speech.text || !this.aloud() || this.listening()) return;
       window.speechSynthesis.cancel();
       const words = new SpeechSynthesisUtterance(speech.text);
       words.lang = speech.locale;
@@ -193,7 +197,7 @@ export class Voice {
       this.speaking.set(true);
       window.speechSynthesis.speak(words);
     } catch {
-      this.unread.set(true);
+      if (answer === this.answers) this.unread.set(true);
     }
   }
 

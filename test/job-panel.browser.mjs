@@ -364,6 +364,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('${li(running)} [data-testid="cj-stop"] button').click()`);
             await until(`!!window.letAnswer`, 10000);
           };
+          // The words are set before the request goes and show with the page's next render; the answer is held until then.
+          const sends = () => until(`${text(note)} === ${JSON.stringify(W.sending)}`, 5000);
           const answered = async () => {
             await evaluate(`window.letAnswer()`);
             // Stop can be pressed again once the answer is in.
@@ -371,7 +373,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await new Promise((done) => setTimeout(done, 300));
           };
           await pressStop({ outcome: 'approval' });
-          assert.equal(await evaluate(text(note)), W.sending);
+          await sends();
           await toggle(false);
           await toggle(true);
           await answered();
@@ -389,9 +391,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await toggle(true);
           assert.equal(await evaluate(text(note)), `${W.notTaken} ${why}`, 'until the next press');
           await pressStop({ outcome: 'approval' });
-          assert.equal(await evaluate(text(note)), W.sending);
+          await sends();
           await answered();
-          assert.equal(await evaluate(text(note)), W.waits);
+          await until(`${text(note)} === ${JSON.stringify(W.waits)}`, 5000);
         }
         assert.deepEqual(errors, []);
       });
