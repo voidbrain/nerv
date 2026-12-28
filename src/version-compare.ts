@@ -761,7 +761,7 @@ export interface CompareOptions {
 let running = 0;
 
 /** Runs one read with its time limit and its own folder, at most `MAX_RUNNING` at a time. */
-async function comparing<T>(
+export async function comparing<T>(
   repo: AllowedCodingRepo,
   { timeoutMs = COMPARE_TIMEOUT_MS, readMs = COMPARE_READ_MS, now = () => performance.now(), started }: CompareOptions,
   work: (state: Comparison) => Promise<T>,
