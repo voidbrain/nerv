@@ -108,11 +108,12 @@ for (const [language, words, month] of /** @type {const} */ ([
         );
       use(93);
       // The 30 days are long: the button itself says until which day the queue goes on.
-      const rome = (/** @type {Intl.DateTimeFormatOptions} */ parts, at = new Date()) =>
-        new Intl.DateTimeFormat('en-GB', { ...parts, timeZone: 'Europe/Rome' }).format(at);
+      // The River writes days in the browser's own time zone, which is this test's too.
+      const local = (/** @type {Intl.DateTimeFormatOptions} */ parts, at = new Date()) =>
+        new Intl.DateTimeFormat('en-GB', parts).format(at);
       // In December the day is in the next year, and says so.
-      const year = rome({ year: 'numeric' }, new Date(ends)) !== rome({ year: 'numeric' });
-      const day = rome({ day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }, new Date(ends));
+      const year = local({ year: 'numeric' }, new Date(ends)) !== local({ year: 'numeric' });
+      const day = local({ day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }, new Date(ends));
       const presses = words.press.map((name) => (month ? `${name} until ${day}` : name));
       const goes = (/** @type {number} */ q) =>
         store.queues().grants.goesOn(q, provider, { percent: 93, until: ends, read }, new Date());
