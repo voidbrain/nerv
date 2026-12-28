@@ -11,11 +11,16 @@ import { shippedSteps, type ShippedWork } from './queues.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { filesUnread, ShippedReader } from './shipped-work.ts';
 
+/** B-638: the statuses with no work left to start; a verify-and-close step still starts on `implemented`. */
+const FINISHED: ReadonlySet<string> = new Set(['implemented', 'verified', 'closed']);
+
 export interface TakenSteps {
   /** The open PRs, by the words that name their steps (`shippedSteps`). */
   prs: readonly ShippedWork[];
   /** The active claims of the repository's registry (docs/agents/claims.md), by step (repo:ID). */
   claims: ReadonlyMap<string, StepClaim>;
+  /** B-638: a step's status as its file on the default branch has it now, null when it has no file (absent: not asked). */
+  onMain?(step: string): Promise<string | null>;
 }
 
 /** Why GitHub was not read, for the queue to say in the owner's language: no answer in time, an HTTP error, or neither. */
@@ -43,24 +48,36 @@ export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<Take
   ]);
   const unread = open.unread[0];
   if (unread) throw new TakenUnread(unread.why, unread.why.includes('did not answer'), unread.cut);
-  return { prs: open.sources, claims };
+  return { prs: open.sources, claims, onMain: (step) => statusOnMain(step, gh) };
 }
 
-async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClaim>> {
-  let text: string;
+/** B-638: asked of GitHub, since the checkout the index reads, and its origin ref, may be older than the last merge. */
+async function statusOnMain(step: string, gh: GhRun): Promise<string | null> {
+  const [repo, id] = step.split(':');
+  const text = await readFile(`repos/voidbrain/${repo}/contents/docs/work/tasks/${id}.json`, gh);
+  if (text === null) return null;
   try {
-    text = await gh([
-      'api',
-      `repos/voidbrain/${repo}/contents/.harness-claims.json?ref=harness/claims-v1`,
-      '-H',
-      'Accept: application/vnd.github.raw',
-    ]);
+    return String((JSON.parse(text) as { status?: unknown }).status).toLowerCase();
+  } catch {
+    return null; // a broken file says nothing, and asking again would not help: the index's word stands
+  }
+}
+
+/** A file as GitHub has it now, null when it is not there; rejects with TakenUnread when it cannot be read. */
+async function readFile(path: string, gh: GhRun): Promise<string | null> {
+  try {
+    return await gh(['api', path, '-H', 'Accept: application/vnd.github.raw']);
   } catch (e) {
     const { stderr, message, killed } = e as { stderr?: string; message: string; killed?: boolean };
     const why = String(stderr || message).split('\n')[0]!;
-    if (why.includes('HTTP 404')) return new Map(); // no claims branch: nothing is claimed
+    if (why.includes('HTTP 404')) return null;
     throw new TakenUnread(why.slice(0, 120), killed);
   }
+}
+
+async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClaim>> {
+  const text = await readFile(`repos/voidbrain/${repo}/contents/.harness-claims.json?ref=harness/claims-v1`, gh);
+  if (text === null) return new Map(); // no claims branch: nothing is claimed
   const { claims } = JSON.parse(text) as {
     claims: { task: string; owner: string; branch?: string; state: string; expires: number }[];
   };
@@ -79,6 +96,29 @@ export function unreadPr(step: string, { prs, claims }: TakenSteps): number | un
   if (claims.has(step) || shippedSteps([step], prs).has(step)) return undefined;
   const pr = filesUnread(step, prs);
   return pr && Number(pr.ref.slice('PR #'.length));
+}
+
+/**
+ * B-638: why a queue does not start `step` although no open PR and no claim is known: a PR with a cut file list may do it,
+ * or main already has it as finished and the live index is behind (right after a merge). Null: nothing speaks against it.
+ */
+export async function unsureStart(
+  nodes: readonly WorkGraphNode[],
+  step: string,
+  taken: TakenSteps,
+  cutText: (step: string, pr: number) => string,
+  language: 'en' | 'it',
+): Promise<string | null> {
+  const cut = unreadPr(step, taken);
+  if (cut) return cutText(step, cut);
+  // An open PR holds it already (withTaken): main is not asked. A claim may have ended.
+  if (shippedSteps([step], taken.prs).has(step)) return null;
+  const status = await taken.onMain?.(step);
+  if (!status || !FINISHED.has(status) || status === nodes.find((n) => n.id === step)?.status.toLowerCase())
+    return null;
+  return language === 'it'
+    ? `${step} su main è già «${status}» e l’indice di NERV è rimasto indietro: non riparte`
+    : `${step} is already ${status} on main and NERV's index is behind: it does not start again`;
 }
 
 /** B-516-T03: a finished job's Open PR card that waits for the owner: its approval id and the job. */

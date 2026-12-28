@@ -71,6 +71,7 @@ import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, ty
 import {
   TakenUnread,
   unreadPr,
+  unsureStart,
   waitingJobCards,
   withTaken,
   type TakenSteps,
@@ -268,7 +269,7 @@ const WORDS = {
     takenFilesCut: (step: string, pr: number) =>
       `${step} may already be in PR #${pr}, which changes more files than GitHub lists: it waits until that PR merges or closes`,
     takenUnread: (repo: string, e: unknown) =>
-      `the open PRs and claims of ${repo} cannot be read: ${
+      `the open PRs, claims and steps of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
           ? 'GitHub did not answer in time'
           : e instanceof TakenUnread && e.status
@@ -409,7 +410,7 @@ const WORDS = {
     takenFilesCut: (step: string, pr: number) =>
       `${step} potrebbe essere già nella PR #${pr}, che cambia più file di quanti GitHub ne elenca: aspetta che quella PR sia unita o chiusa`,
     takenUnread: (repo: string, e: unknown) =>
-      `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
+      `le PR aperte, le rivendicazioni e i passi di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
           ? 'GitHub non ha risposto in tempo'
           : e instanceof TakenUnread && e.status
@@ -2119,7 +2120,7 @@ export class QueueSupervisor {
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
     // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
-    // leaves uncertain gives way too; its reason shows when nothing else can start.
+    // leaves uncertain, or (B-638) that main has as finished, gives way too; its reason shows when nothing else can start.
     let uncertain: string | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
@@ -2128,17 +2129,18 @@ export class QueueSupervisor {
       while (next.step && !asked.has(next.step)) {
         const step = next.step;
         const repo = step.slice(0, step.indexOf(':'));
+        let unsure: string | null;
         try {
           if (!taken.has(repo)) taken.set(repo, await this.deps.taken(repo));
+          unsure = await unsureStart(live, step, taken.get(repo)!, this.words.takenFilesCut, this.deps.language());
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
           return void (st.wait =
             e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
         }
-        const unread = unreadPr(step, taken.get(repo)!);
-        if (unread) {
-          uncertain ??= this.words.takenFilesCut(step, unread);
+        if (unsure) {
+          uncertain ??= unsure;
           batches.set(
             queue,
             batches.get(queue)!.filter((c) => c !== step),
