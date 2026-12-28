@@ -16,7 +16,10 @@
     "F-178-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "web/src/needs-panel.ts",
+    "web/src/update-prompt.ts",
+    "web/src/sign-in.ts",
+    "test/needs-panel.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
