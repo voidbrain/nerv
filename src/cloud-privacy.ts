@@ -1,3 +1,4 @@
+import { withoutKept } from './kept-requests.ts';
 import { ModelError, type CloudRoute } from './model.ts';
 import { CLOUD_CATEGORIES, cloudCategoryAllowed, type CloudCategory } from './cloud-categories.ts';
 export { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-categories.ts';
@@ -76,6 +77,7 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
   const context = conversation ? (input.context ?? []).filter((t) => !t.local && tainted(cloud, t)) : [];
   const out = {
     ...input,
+    history: input.history.map(withoutKept),
     memory,
     context,
     ...(cloudAllows(cloud, 'memory-summaries') ? { cloudSummaries: true } : {}),

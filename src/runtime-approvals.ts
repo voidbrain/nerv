@@ -1,3 +1,4 @@
+import { cloudJudges } from './cloud-judges.ts';
 import { sortieRef } from './brief.ts';
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
@@ -441,15 +442,19 @@ export class RuntimeApprovals {
     if (HEAD_BOUND_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
     const startsPrint =
       action.tool === 'printer.start' || (action.tool === 'kaji.run' && action.args.tool === 'printer.start');
-    const { pattern, effect, intent, cloudAllowed, plate, start } = (await this.host.nervous.call('actions.preview', {
-      sortieId,
-      tool: action.tool,
-      ...(startsPrint ? { args: action.args } : {}),
-    })) as {
+    const { pattern, effect, intent, cloudAllowed, asLocal, plate, start } = (await this.host.nervous.call(
+      'actions.preview',
+      {
+        sortieId,
+        tool: action.tool,
+        ...(startsPrint ? { args: action.args } : {}),
+      },
+    )) as {
       pattern: Pattern;
       effect: Effect;
       intent?: boolean;
       cloudAllowed?: boolean;
+      asLocal?: boolean;
       plate?: NamedPart[];
       start?: Record<string, unknown>;
     };
@@ -463,18 +468,10 @@ export class RuntimeApprovals {
     const matchingExtras = askCasper
       ? this.extraSeatSpecs.filter((s) => matchesExtraSeat(s, { tool: action.tool, effect, pattern, intent }))
       : [];
-    const poolExtras: ExtraSeatSpec[] =
-      askCasper && this.seatPool
-        ? this.seatPool.pool
-            .pick({ tool: action.tool, effect, cloudAllowed: cloudAllowed === true })
-            .picked.map((entry) => ({
-              seat: entry.id,
-              shadow: entry.shadow ?? true,
-              timeoutMs: this.seatPool!.timeoutMs,
-              ask: (ask, signal) => this.seatPool!.pool.ask(entry, ask, signal),
-            }))
-        : [];
-    const allExtras = [...matchingExtras, ...poolExtras];
+    const judged = { tool: action.tool, effect, cloudAllowed: cloudAllowed === true, asLocal: asLocal === true };
+    const { ask: allExtras, leftOut } = cloudJudges(askCasper ? this.seatPool : undefined, matchingExtras, judged, () =>
+      ownerLanguage(this.host.home),
+    );
     // Casper (and the other bases' seats) for anything not Green, and for every removal even when Green (B-009).
     // Extra seats (F-025-T01) and cloud seat pool (F-025-T02) run on matching actions.
     if (askIntent || allExtras.length > 0) {
@@ -583,6 +580,7 @@ export class RuntimeApprovals {
               stage: action.stage ?? 'production',
               ...(casper ? { casper } : {}),
               ...(extras.length ? { extras } : {}),
+              ...(leftOut ? { leftOut } : {}),
               ...(agency ? { agency } : {}),
               ...(agenda ? { agenda } : {}),
               ...(action.lane && !worker ? { lane: action.lane } : {}),
