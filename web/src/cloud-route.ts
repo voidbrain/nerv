@@ -3,6 +3,7 @@ import { BxButton, BxToggle } from '@voidbrain/bricks/components';
 import type { CloudCategories } from '../../src/cloud-categories.ts';
 import { cloudCodeRow } from '../../src/model-settings-view.ts';
 import { Language } from './language.ts';
+import { LOCAL_MEANS } from './local-means.ts';
 
 /**
  * F-216-T18: cloud route on/off and the `code` cloud privacy switch (denied by default) for ModelsPanel; a switch
@@ -40,6 +41,7 @@ import { Language } from './language.ts';
         >
         <p class="meta">{{ codeRow().description }}</p>
       </div>
+      <p class="meta" data-testid="local-means">{{ localMeans() }}</p>
     </div>
   `,
   styles: `
@@ -97,6 +99,8 @@ export class CloudRouteSection {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly codeRow = computed(() => cloudCodeRow(this.categories(), this.language.lang()));
+
+  protected readonly localMeans = computed(() => LOCAL_MEANS[this.language.lang()]);
 
   /** Asks for the change once and shows what is saved until it is; putting the switch back tells of a change too. */
   protected changeCode(kind: BxToggle, allow: boolean): void {

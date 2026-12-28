@@ -1,0 +1,119 @@
+// F-011-T20: a question sent as Local and the judges of what it leads to. A real Runtime, a stand-in local judge and a
+// stand-in cloud judge; the tool is a grant of an invented server that is never started. Invented data, no real call.
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ActReply, OwnerAction } from '../src/runtime-api.ts';
+import { Runtime } from '../src/runtime.ts';
+import { SeatPool } from '../src/seat-pool.ts';
+
+type Vote = 'approve' | 'reject';
+
+async function base(t: TestContext, options: { shadow: boolean; here?: Vote; language?: 'it' }) {
+  let cloud = 0;
+  const serve = async (vote: () => Vote) => {
+    const server = createServer((req, res) => {
+      req.resume().on('end', () => {
+        res.setHeader('content-type', 'application/json');
+        const content = JSON.stringify({ vote: vote(), reason: 'looked at it', confidence: 1 });
+        res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }));
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    t.after(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  };
+  const home = mkdtempSync(join(tmpdir(), 'nerv-local-judges-'));
+  const grant = { server: 'custom', effect: 'write-external', eva: '02', fingerprint: '0123456789abcdef' };
+  writeFileSync(
+    join(home, 'config.json'),
+    JSON.stringify({
+      ...(options.language ? { language: options.language } : {}),
+      models: { local: { baseUrl: await serve(() => options.here ?? 'approve'), model: 'invented-model' } },
+      tools: { mcp: [{ id: 'custom', command: 'node', args: [] }], grants: [{ ...grant, tool: 'note' }] },
+    }),
+  );
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  t.after(async () => {
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  await runtime.ready();
+  const entry = {
+    id: 'far',
+    provider: 'openrouter',
+    baseUrl: await serve(() => (cloud++, 'approve')),
+    model: 'invented',
+  };
+  runtime.useSeatPool(new SeatPool([{ ...entry, shadow: options.shadow }], () => 'invented-key'), 5000);
+  const judged = async (route?: string) => {
+    const sortieId = (await runtime.nervous.call('sorties.open', {
+      title: 'Write a note',
+      source: 'misato',
+    })) as string;
+    const payload = { text: 'Write a note', ...(route ? { route } : {}) };
+    await runtime.nervous.call('misato.note', { sortieId, kind: 'misato.request', payload });
+    const { approvalsController: gate } = runtime as unknown as {
+      approvalsController: { gate(id: string, action: OwnerAction): Promise<ActReply> };
+    };
+    return gate.gate(sortieId, { request: 'Write a note', tool: 'custom.note', args: { text: 'zanzibar' } });
+  };
+  return { judged, cloud: () => cloud, runtime };
+}
+
+test('a cloud judge that can say no is not asked about a Local question: the owner decides on a card', async (t) => {
+  const b = await base(t, { shadow: false });
+  const said = await b.judged('local');
+  assert.equal(said.outcome, 'approval');
+  assert.match(
+    said.reason,
+    /^A judge on Claude or another cloud was not asked, because you chose Local\. You decide\./,
+  );
+  assert.equal(b.cloud(), 0);
+});
+
+test('the card says it in Italian too', async (t) => {
+  const b = await base(t, { shadow: false, language: 'it' });
+  assert.match(
+    (await b.judged('local')).reason,
+    /^Un giudice su Claude o un altro cloud non è stato consultato, perché hai scelto Locale\. Decidi tu\./,
+  );
+});
+
+test('one that only observes is left out, and nothing else changes', async (t) => {
+  const b = await base(t, { shadow: true });
+  assert.equal((await b.judged('local')).outcome, 'grant');
+  assert.equal(b.cloud(), 0);
+});
+
+test("another judge's no still refuses, with no card in its place", async (t) => {
+  const b = await base(t, { shadow: false, here: 'reject' });
+  const said = await b.judged('local');
+  assert.deepEqual([said.outcome, b.cloud()], ['reject', 0]);
+});
+
+test("the judges on the owner's own bases are asked as before", async (t) => {
+  const b = await base(t, { shadow: true });
+  const asked: string[] = [];
+  const { approvalsController: gate } = b.runtime as unknown as { approvalsController: Record<string, unknown> };
+  gate.peerSeats = async (ask: { request: string }) => {
+    asked.push(ask.request);
+    return [{ seat: 'N-0002', shadow: false, verdict: Promise.resolve({ vote: 'reject', reason: 'no' }) }];
+  };
+  assert.equal((await b.judged('local')).outcome, 'reject');
+  assert.deepEqual(asked, ['Write a note']);
+});
+
+for (const route of [undefined, 'claude-api'])
+  test(`a question by ${route ?? "the base's own route"} is judged as before`, async (t) => {
+    const b = await base(t, { shadow: false });
+    assert.equal((await b.judged(route)).outcome, 'grant');
+    assert.equal(b.cloud(), 1);
+  });

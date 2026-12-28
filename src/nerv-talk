@@ -1,0 +1,3 @@
+#!/bin/sh
+# F-174-T41: the command of an agent's terminal window for the one other window the owner connected it with.
+exec "$NERV_TALK_NODE" --no-warnings "$(dirname -- "$0")/terminal-talk-helper.ts" "$@"

@@ -755,6 +755,8 @@
     {
       "id": "browser-workshop-ab",
       "files": [
+        "test/agents-talk.browser.mjs",
+        "test/selection-send.browser.mjs",
         "test/terminal-status.browser.mjs",
         "test/queue-buttons.browser.mjs",
         "test/queue-buttons-steps.browser.mjs",

@@ -41,7 +41,7 @@ export interface RoleParams {
 export interface ModelCatalogue {
   models: CatalogueModel[];
   roles: {
-    misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
+    misato: { route: 'local' | 'cloud' | 'subscription'; model: string; params?: RoleParams } | null;
     casper: { model: string } | null;
     consultant: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
   };
@@ -50,6 +50,8 @@ export interface ModelCatalogue {
     model: string;
     hasKey: boolean;
   };
+  /** F-154-T08: the owner's own Claude subscription: on or off, and why this base cannot use it. */
+  subscription: { enabled: boolean; notHere?: 'windows' };
   ollama: {
     reachable: boolean;
     url: string;

@@ -300,12 +300,15 @@ test(
       for (const args of READS[tool]!(doc)) {
         const id = open(store);
         let result: unknown;
+        let error: string | undefined;
         try {
           const r = store.runAction(id, { tool, args, stage: 'production' });
           result = r.pending ? await r.pending : r.result;
+          error = r.error;
         } catch {
           continue; // not connected in this test: it returned nothing
         }
+        assert.doesNotMatch(error ?? '', /^Malformed result/, `B-643: ${tool}'s own check takes what it returns`);
         if (!JSON.stringify(result ?? null).includes('zzmark')) continue;
         returned.set(tool, (returned.get(tool) ?? 0) + 1);
         assert.ok(

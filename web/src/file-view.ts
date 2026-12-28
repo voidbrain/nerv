@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { BxCodeView } from '@voidbrain/bricks/code-view';
+import { BxCodeView, type CodeSelection } from '@voidbrain/bricks/code-view';
 import { BxTabs } from '@voidbrain/bricks/components';
+import type { SelectedLines } from '../../src/code-selected.ts';
 import type { ChangedFile } from '../../src/file-texts.ts';
 import {
   fileViews,
@@ -10,8 +11,11 @@ import {
   type FileView as FileViewKind,
   type ShownTexts,
 } from '../../src/job-changes.ts';
+import type { SelectedCode } from '../../src/terminal-view.ts';
 import './code-worker.ts';
 import { Language } from './language.ts';
+import { SelectionSend } from './selection-send.ts';
+import { SELECTION_WORDS } from './selection-words.ts';
 
 /** The owner's chosen view, the same for every file on this device. */
 const VIEW_KEY = 'nerv.code.view';
@@ -24,8 +28,13 @@ const WIDE = 800;
  */
 @Component({
   selector: 'nerv-file-view',
-  imports: [BxCodeView, BxTabs],
+  imports: [BxCodeView, BxTabs, SelectionSend],
   template: `
+    <ng-template #send let-lines>
+      @if (sent(lines); as code) {
+        <nerv-selection-send [code]="code" />
+      }
+    </ng-template>
     @let f = file();
     @let s = texts();
     @if (wide() !== null) {
@@ -40,13 +49,13 @@ const WIDE = 800;
       <div role="tabpanel" [id]="viewId()" [attr.aria-labelledby]="bar.tabId(view())">
         @switch (view()) {
           @case ('original') {
-            <bx-code-view [label]="name() + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
           @case ('modified') {
-            <bx-code-view [label]="name() + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
           @default {
-            <bx-code-view [label]="name()" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name()" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [selectionBar]="sends() ? send : null" [labels]="barName()" [style.block-size.px]="height()" />
           }
         }
       </div>
@@ -93,7 +102,12 @@ export class FileView {
   /** F-216-T15: opens on a specific view (such as modified) without changing the device's kept choice. */
   readonly forceView = input<{ view: FileViewKind; seq: number } | null>(null);
 
-  protected readonly t = inject(Language).t;
+  /** F-174-T39: what selected lines are for an agent; without it none can be sent. */
+  readonly sends = input<((lines: SelectedLines) => SelectedCode) | null>(null);
+
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly barName = computed(() => ({ selectedLines: SELECTION_WORDS[this.language.lang()].selected }));
   protected readonly name = computed(() => plainName(this.file().path));
   /** Null until the first measure: the editor is not made for a width it does not have. */
   protected readonly wide = signal<boolean | null>(null);
@@ -118,6 +132,12 @@ export class FileView {
     const sized = new ResizeObserver(() => this.wide.set(host.clientWidth >= WIDE));
     sized.observe(host);
     inject(DestroyRef).onDestroy(() => sized.disconnect());
+  }
+
+  /** One text alone has no side of its own. */
+  protected sent(lines: CodeSelection): SelectedCode | undefined {
+    const alone = this.view() === 'original' ? 'before' : 'after';
+    return this.sends()?.({ ...lines, side: lines.side ?? alone });
   }
 
   protected choose(view: string): void {

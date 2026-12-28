@@ -1,4 +1,10 @@
-import { CLOUD_WINDOW_TOKENS, OLLAMA_DEFAULT_WINDOW, sizeHistory } from './chat-summary.ts';
+import {
+  CLOUD_WINDOW_TOKENS,
+  cloudSummaries,
+  OLLAMA_DEFAULT_WINDOW,
+  ownSummaries,
+  sizeHistory,
+} from './chat-summary.ts';
 import type { Ask, Models, RouteName } from './model.ts';
 import type { ExistingReminder, Recalled, Step, StepInput, ToolDoc, Turn } from './misato.ts';
 import type { SubjectIndexEntry } from './tool-index.ts';
@@ -17,6 +23,8 @@ export interface StepContext {
   personaName: string | null;
   route: RouteName;
   models: Models;
+  /** F-154-T08: the owner's subscription plans this step. */
+  subscribed?: boolean;
   /** Watch work stays local and writes no summary. */
   proactive: boolean;
   /** One local-only model call, given up when `stop` fires. */
@@ -28,15 +36,22 @@ export interface StepContext {
 export async function buildStepInput(c: StepContext): Promise<StepInput> {
   const { params } = c;
   const role = { ...c.models.local, ...c.models.roles?.misato };
-  const context = params.context as Turn[] | undefined;
+  const cloud = c.route === 'cloud';
+  // F-011-T20: what the owner sent as Local is not told to a cloud model later, nor is a summary of it.
+  // F-154-T08: nothing that another base wrote goes to the subscription; a memory summary may hold it without a mark.
+  const context = (params.context as Turn[] | undefined)?.filter(
+    (t) => !(cloud && t.local) && !(c.subscribed && t.peer),
+  );
+  const memory = (params.memory as Recalled[] | undefined)?.filter((m) => !c.subscribed || m.kind !== 'summary');
   // An answer to Misato's question carries only the exchanges of that question: all of them stay, from the first request.
   const answering = params.clarification === true;
   const stop = AbortSignal.timeout(SUMMARY_MS);
   const { historyChars, keep, summary } = await sizeHistory(
     context,
-    c.route === 'cloud' ? CLOUD_WINDOW_TOKENS : (role.numCtx ?? OLLAMA_DEFAULT_WINDOW),
+    cloud ? CLOUD_WINDOW_TOKENS : (role.numCtx ?? OLLAMA_DEFAULT_WINDOW),
     role.numPredict,
     c.proactive || answering ? undefined : (system, prompt) => c.local({ system, prompt }, stop),
+    c.subscribed ? ownSummaries : cloud ? cloudSummaries : undefined,
   );
   return {
     historyChars,
@@ -53,7 +68,7 @@ export async function buildStepInput(c: StepContext): Promise<StepInput> {
         : new Date().toISOString(),
     timeZone: c.timeZone,
     ...(context ? { context: answering ? context : keep } : {}),
-    ...(params.memory ? { memory: params.memory as Recalled[] } : {}),
+    ...(memory ? { memory } : {}),
     ...(Array.isArray(params.reminders) ? { reminders: params.reminders as ExistingReminder[] } : {}),
     ...(Array.isArray(params.bases) ? { bases: params.bases as { id: string; name: string }[] } : {}),
     ...(typeof params.advice === 'string' ? { advice: params.advice } : {}),

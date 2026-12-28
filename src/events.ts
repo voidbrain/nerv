@@ -2,6 +2,7 @@ import type { FileSaved } from './files-view.ts';
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
 import type { StepTokens } from './run-trace.ts';
+import type { SelectionRecord, TalkRecord } from './terminal-ledger.ts';
 /**
  * Sortie event schema (F-024): the one shape the ledger writes and every reader (CLI, REST, RPC, the F-019 dashboard,
  * a later OpenTelemetry export) consumes. Each stored event records the schema version it was written under.
@@ -77,10 +78,13 @@ export interface EventPayloads {
     forwarded?: { id: string; name: string };
     durationMs?: number;
   } & StepTokens;
-  'misato.answered': { text: string; questionSequence: number };
+  /** `route`: as in the request, when the owner first named one with this answer. */
+  'misato.answered': { text: string; questionSequence: number; route?: string };
   'misato.unanswered': { questionSequence: number };
-  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text. */
-  'misato.request': { text: string; conversation?: string; about?: string };
+  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text.
+      `route`: the one the owner chose for it (F-011-T20), kept for as long as the request goes on; a later NERV may
+      have written a name that this one does not know. */
+  'misato.request': { text: string; conversation?: string; about?: string; route?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;
@@ -161,6 +165,10 @@ export interface EventPayloads {
   };
   /** F-174-T72: the terminal host runs a terminal that this base did not open. */
   'terminal.unknown': { id: string; seenAt: string };
+  /** F-174-T41: the owner connected two agent windows, allowed more messages, or the connection ended; never a text. */
+  'terminal.talk': Omit<TalkRecord, 'sortieId'>;
+  /** F-174-T38: the owner pasted selected code at an agent's prompt: file, lines and window; never the text. */
+  'terminal.selection': Omit<SelectionRecord, 'sortieId'>;
   /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
   'db.connect': DatabaseLook;
   'db.query': DatabaseLook;
@@ -179,7 +187,8 @@ export interface EventPayloads {
 }
 export type EventKind = keyof EventPayloads;
 /** What the owner does by hand on the Coding page, noted with no action of its own. */
-export type OwnerUseKind = 'db.connect' | 'db.query' | 'db.write' | 'file.save';
+export type OwnerUseKind =
+  'db.connect' | 'db.query' | 'db.write' | 'file.save' | 'terminal.talk' | 'terminal.selection';
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
@@ -226,6 +235,8 @@ export const EVENT_KINDS = [
   'action.failed',
   'terminal.closed',
   'terminal.unknown',
+  'terminal.talk',
+  'terminal.selection',
   'db.connect',
   'db.query',
   'db.write',
