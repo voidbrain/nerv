@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { terminalGuard } from '../src/terminal-guard.ts';
 import { recordTerminalClosed, recordTerminalNote, recordTerminalOpen } from '../src/terminal-ledger.ts';
 import type { TalkRecord } from '../src/terminal-ledger.ts';
+import { tooLong } from '../src/terminal-talk-usage.ts';
 import type { TalkView, TerminalList } from '../src/terminal-view.ts';
 import { Terminals, type HostEvent, type HostRequest } from '../src/terminals.ts';
 import { startHostServer } from '../src/terminal-host-server.ts';
@@ -224,13 +225,12 @@ test('a long text goes on the standard input: the usage says so, and a long argu
   assert.match(usage, /longer text.*standard input/i);
   assert.match(usage, /ask - <<'END'/);
   const long = 'The relay reads its port from the settings. '.repeat(25);
-  const refused = await b.say(a, ['ask', long]);
-  assert.equal(refused.code, 1);
-  assert.match(refused.out, /too long for the command line.*standard input/i);
-  assert.equal((await b.view(a))?.with?.messages, 0);
-  const tooLong = await typed(long.repeat(10), 'ask', '-');
-  assert.equal(tooLong.code, 1);
-  assert.match(tooLong.out, /8 KB/);
+  // The words alone: no process is started with a long argument.
+  assert.match(tooLong('ask', [long]) ?? '', /too long for the command line.*standard input/i);
+  assert.equal(tooLong('ask', ['--for', '20', 'Which port?']), undefined);
+  const over = await typed(long.repeat(10), 'ask', '-');
+  assert.equal(over.code, 1);
+  assert.match(over.out, /8 KB/);
   assert.match((await typed(long.repeat(5), 'ask', '--for', '1', '-')).out, /no answer yet/i);
   assert.ok((await b.say(c, ['wait', '5'])).out.includes(long.repeat(5).trim()));
 });
@@ -442,4 +442,6 @@ test('after a restart of NERV a window can be connected again, but the connectio
   rmSync(dirname(env.NERV_TALK_AT!), { recursive: true });
   await second.talk.press(a, { do: 'connect', with: c }, 'dashboard');
   assert.match(await raw(env.NERV_TALK_AT!, list), /Qwen Code/);
+  await second.leave();
+  rmSync(dirname(env.NERV_TALK_AT!), { recursive: true, force: true });
 });

@@ -371,7 +371,7 @@ export class TerminalTalk {
         theirs.read = true;
         const waits = own ? '\nYour own question still waits: after your answer run "$NERV_TALK" wait.' : '';
         return yes(
-          `${this.from(other, 'A question')}\n${quoted(theirs.text)}\nReply with "$NERV_TALK" answer "…".${waits}`,
+          `${this.from(other, 'A question')}\n${quoted(theirs.text)}\nReply with "$NERV_TALK" answer "…"; a long text goes on the standard input: answer - <<'END'.${waits}`,
         );
       }
       const left = until - Date.now();
