@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-645-T01",
+  "parent": "B-645",
+  "title": "Failing test first: the cards of a row keep one height over a longer session line",
+  "goal": "Your turn looks even on every day, and its test does not depend on the date",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first in test/workshop-turn-cards.browser.mjs, with a session line made longer by the test.",
+    "Card, session line and paste text each share their height along a row (CSS subgrid in web/src/work-graph.ts).",
+    "2026-12-28, implemented. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-turn-cards.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
