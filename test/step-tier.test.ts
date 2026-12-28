@@ -83,32 +83,49 @@ describe('F-185-T25 the table', () => {
   });
 
   it('is within a Save of the agent’s default only, and only for that agent’s own table', () => {
-    assert.ok(coversModel({ runner: 'claude', model: 'default' }, { runner: 'claude', model: 'claude-opus-5-6' }));
-    assert.ok(coversModel({ runner: 'claude', model: 'default' }, { runner: 'claude', model: 'default' }));
+    assert.ok(
+      coversModel(
+        { runner: 'claude', model: 'default', told: 'claude-opus-5-6' },
+        { runner: 'claude', model: 'claude-opus-5-6' },
+      ),
+    );
+    assert.ok(coversModel({ runner: 'claude', model: 'default', told: null }, { runner: 'claude', model: 'default' }));
     for (const [saved, used] of [
       [
-        { runner: 'claude', model: 'claude-haiku-5-5' },
+        { runner: 'claude', model: 'claude-haiku-5-5', told: 'claude-opus-5-6' },
         { runner: 'claude', model: 'claude-opus-5-6' },
       ],
       [
-        { runner: 'claude', model: 'claude-haiku-5-5' },
+        { runner: 'claude', model: 'claude-haiku-5-5', told: 'claude-opus-5-6' },
         { runner: 'claude', model: 'default' },
       ],
       [
-        { runner: 'claude', model: 'default' },
+        { runner: 'claude', model: 'default', told: 'claude-opus-5-6' },
         { runner: 'claude', model: 'claude-opus-5-5' },
       ],
       [
-        { runner: 'claude', model: 'default' },
+        { runner: 'claude', model: 'default', told: 'claude-opus-5-6' },
         { runner: 'codex', model: 'gpt-6-luna' },
       ],
       [
-        { runner: 'claude', model: 'default' },
+        { runner: 'claude', model: 'default', told: 'claude-opus-5-6' },
         { runner: 'claude', model: 'gpt-6-luna' },
       ],
       [
-        { runner: 'opencode-local', model: 'default' },
+        { runner: 'opencode-local', model: 'default', told: null },
         { runner: 'opencode-local', model: 'invented:30b' },
+      ],
+      [
+        { runner: 'claude', model: 'default', told: null },
+        { runner: 'claude', model: 'claude-haiku-5-5' },
+      ],
+      [
+        { runner: 'claude', model: 'default', told: 'claude-sonnet-5-5' },
+        { runner: 'claude', model: 'claude-opus-5-6' },
+      ],
+      [
+        { runner: 'claude', model: 'default', told: 'claude-opus-5-5' },
+        { runner: 'claude', model: 'claude-haiku-5-5' },
       ],
     ] as const)
       assert.equal(coversModel(saved, used), false, JSON.stringify([saved, used]));

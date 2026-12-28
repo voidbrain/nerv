@@ -39,9 +39,24 @@ describe('F-185-T25 the words of a model tier', () => {
     assert.equal(lead('small', settings('codex'), 'en', 7).noteLead, 'small tier');
   });
 
-  it('a batch without a tier, or with a first line of its own, is as before', () => {
-    const own = { noteLead: 'Steps finished', note: 'lands soon' };
+  it('a batch without a tier is as before', () => {
     assert.deepEqual(lead(null, settings('claude')), { note: 'as it was' });
-    assert.deepEqual(withTier(own, { queue: 1, tier: 'small' }, settings('claude'), 0, 'en'), own);
+  });
+
+  it('a band whose first line is its own says the tier and the model on the next', () => {
+    const own = { noteLead: 'Steps finished', note: 'lands soon' };
+    assert.deepEqual(withTier(own, { queue: 1, tier: 'small' }, settings('claude'), 0, 'en'), {
+      noteLead: 'Steps finished',
+      note: 'small tier · claude-haiku-5-5 · lands soon',
+    });
+  });
+
+  it('a started batch says what its start card says, whatever the setting is now', () => {
+    const of = (card: { tier: 'small' | null; model: string } | undefined, told = true) =>
+      withTier({}, { queue: 1, tier: 'strong' }, settings('claude'), 0, 'en', { card, told }).noteLead;
+    assert.equal(of({ tier: 'small', model: 'claude-haiku-5-5' }), 'small tier · claude-haiku-5-5');
+    assert.equal(of({ tier: null, model: 'default' }), undefined);
+    assert.equal(of(undefined), 'strong tier · claude-opus-5-6');
+    assert.equal(of(undefined, false), "strong tier · the agent's default", 'its Save did not say the words');
   });
 });

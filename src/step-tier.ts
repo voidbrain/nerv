@@ -32,6 +32,13 @@ export function tierModel(runner: Runner, tier: StepTier): string {
   return model !== undefined && runnerModels(runner).includes(model) ? model : 'default';
 }
 
+/** The strongest model a step's tier may pick on the agent's default; null when the agent has none now. */
+export const tierTop = (runner: Runner): string | null =>
+  [...STEP_TIERS]
+    .reverse()
+    .map((t) => tierModel(runner, t))
+    .find((m) => m !== 'default') ?? null;
+
 /** A step's tier as the index gives it; anything else is none, and the step runs as one without a tier. */
 export const readTier = (value: unknown): StepTier | null => STEP_TIERS.find((t) => t === value) ?? null;
 

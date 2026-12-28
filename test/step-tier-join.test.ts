@@ -10,7 +10,7 @@ import type { RunnerChoice } from '../src/queue-runs.ts';
 import { startQueueStep, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { provideModelLists } from '../src/runner-models.ts';
-import type { StepTier } from '../src/step-tier.ts';
+import { tierTop, type StepTier } from '../src/step-tier.ts';
 import { Store } from '../src/store.ts';
 
 const id = (n: number) => `alpha:F-001-T0${n}`;
@@ -22,7 +22,13 @@ afterEach(() => {
 });
 
 /** Queue 1, saved by the owner on `choice`, with one batch: a step for each of `tiers` (undefined: it has none). */
-function queue(tiers: (StepTier | undefined)[], choice: RunnerChoice = { runner: 'claude', model: 'default' }) {
+function queue(
+  tiers: (StepTier | undefined)[],
+  choice: RunnerChoice = { runner: 'claude', model: 'default' },
+  /** The strongest model the page's words named beside Save; null: a page that said nothing of tiers. */
+  told: string | null = choice.model === 'default' ? tierTop(choice.runner) : null,
+  skipped: readonly number[] = [],
+) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-step-tier-'));
   const store = new Store(join(dir, 'nerv.db'));
   ends.push(() => {
@@ -65,9 +71,11 @@ function queue(tiers: (StepTier | undefined)[], choice: RunnerChoice = { runner:
       runs: [{ ...choice, start: 'now', queue: 1 }],
       seen: { ...rest, ...(n ? { queues: n } : {}), ...(runs?.length ? { runs } : {}) },
       save: [],
+      ...(told === null ? {} : { told: [{ queue: 1, model: told }] }),
     },
     'page',
   );
+  for (const n of skipped) queues.progress(1, id(n), { state: 'skipped', note: 'invented' }, NOW);
   const started: { step: string; model: string | undefined }[] = [];
   const supervisor = new QueueSupervisor({
     db: store.db,
@@ -154,31 +162,83 @@ describe('F-185-T25 a batch runs on its highest tier', () => {
     assert.deepEqual(h.started, [{ step: id(1), model: 'gpt-6-luna' }]);
   });
 
-  it('a retired name runs the agent’s default, and the start says so', async () => {
-    const model = (name: string, lifecycle: 'active' | 'retired') => ({
-      id: name,
-      name,
-      line: 'invented',
-      lifecycle,
-      retiresAt: null,
-      createdAt: '2030-01-01T00:00:00Z',
-      effort: null,
-      maxInputTokens: null,
-      maxTokens: null,
-    });
+  const listed = (name: string, lifecycle: 'active' | 'retired') => ({
+    id: name,
+    name,
+    line: 'invented',
+    lifecycle,
+    retiresAt: null,
+    createdAt: '2030-01-01T00:00:00Z',
+    effort: null,
+    maxInputTokens: null,
+    maxTokens: null,
+  });
+  const retireOpus = () =>
     provideModelLists(() => ({
       claude: {
         at: '2030-01-01T00:00:00Z',
-        models: [model('claude-sonnet-5-5', 'active'), model('claude-opus-5-6', 'retired')],
+        models: [listed('claude-sonnet-5-5', 'active'), listed('claude-opus-5-6', 'retired')],
         seen: [],
       },
     }));
+
+  it('a retired name runs the agent’s default, and the start says so', async () => {
     const h = queue(['strong']);
+    retireOpus();
     await h.supervisor.tick();
     assert.deepEqual(h.started, [{ step: id(1), model: undefined }]);
     assert.match(
       h.supervisor.status()[0]!.tierNote ?? '',
       /claude has no current model for the strong tier, so its default runs/,
     );
+  });
+
+  it('a name that retires after the start card falls back at the next step, and the job row carries what ran', async () => {
+    const h = queue(['strong', 'strong']);
+    await h.supervisor.tick();
+    h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+    h.queues.progress(1, id(1), { state: 'done', pr: 7 }, NOW);
+    retireOpus();
+    await h.supervisor.tick();
+    assert.deepEqual(h.started, [
+      { step: id(1), model: 'claude-opus-5-6' },
+      { step: id(2), model: undefined },
+    ]);
+    const jobs = h.queues.grants.jobs(1, h.queues.current(1)!.batch);
+    assert.deepEqual(
+      jobs.map((j) => j.model),
+      ['claude-opus-5-6', 'default'],
+    );
+    assert.match(h.supervisor.status()[0]!.tierNote ?? '', /no current model for the strong tier/);
+    const push = { branch: 'coding/job-2', worktreePath: '/invented/alpha.worktrees/job-job-2' };
+    assert.ok(h.queues.grants.pushCover('job-2', push, () => '/invented/alpha'));
+  });
+
+  it('a Save made without the words about tiers starts the default, and says how to change that', async () => {
+    const h = queue(['strong'], undefined, null);
+    await h.supervisor.tick();
+    assert.deepEqual(h.started, [{ step: id(1), model: undefined }]);
+    assert.match(h.supervisor.status()[0]!.tierNote ?? '', /your last Save did not say that a step's tier picks/);
+  });
+
+  it('a Save that named a weaker model covers no stronger one', async () => {
+    const h = queue(['strong'], undefined, 'claude-sonnet-5-5');
+    await h.supervisor.tick();
+    assert.deepEqual(h.started, [{ step: id(1), model: undefined }]);
+  });
+
+  it('a Save of the same setting that says the words covers the tiers from then on', async () => {
+    const h = queue(['strong'], undefined, null);
+    const { queues, runs } = h.store.forecastSettings().get();
+    const again = { queues: queues!, runs: runs!, seen: { queues, runs }, save: [] };
+    h.store.saveQueueSetting({ ...again, told: [{ queue: 1, model: 'claude-opus-5-6' }] }, 'page');
+    await h.supervisor.tick();
+    assert.deepEqual(h.started, [{ step: id(1), model: 'claude-opus-5-6' }]);
+  });
+
+  it('a skipped step’s tier does not choose for the others', async () => {
+    const h = queue(['strong', 'small'], undefined, undefined, [1]);
+    await h.supervisor.tick();
+    assert.deepEqual(h.started, [{ step: id(2), model: 'claude-haiku-5-5' }]);
   });
 });

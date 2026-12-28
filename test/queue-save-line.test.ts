@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { QueueRun } from '../src/queue-runs.ts';
-import { limitNote, saveKey, saveLines } from '../src/queue-save-line.ts';
+import { limitNote, queueChangeText, saveKey, saveLines } from '../src/queue-save-line.ts';
+import { queuesSetText } from '../src/queue-setting.ts';
 
 const NOW = Date.parse('2030-01-08T09:00:00.000Z');
 const run = (queue: number, until?: QueueRun['until']): QueueRun => ({
@@ -60,6 +61,48 @@ describe('B-604 the Save line', () => {
     assert.equal(
       lines({ 3: 'needs-save' }, 'it')[0]!.words,
       'Salva approva Q-03 (1 job, poi si ferma). Finché non lo premi non avvia niente; poi lavora senza carte.',
+    );
+  });
+
+  it('says that a step’s tier picks the model of a queue on its agent’s default, and up to which one', () => {
+    const of = (q: number, runner: QueueRun['runner'], model = 'default') => ({ ...run(q), runner, model });
+    const wait = { 1: 'needs-save', 2: 'needs-save', 3: 'needs-save' };
+    const runs = [of(1, 'claude'), of(2, 'codex'), of(3, 'claude')];
+    const [line] = lines(wait, 'en', { queues: 3, runs });
+    assert.equal(
+      line!.tiers,
+      "On the agent's default model, a step's tier picks the model: Q-01 and Q-03 up to claude-opus-5-6, Q-02 up to gpt-6-luna.",
+    );
+    assert.deepEqual(line!.told, [
+      { queue: 1, model: 'claude-opus-5-6' },
+      { queue: 2, model: 'gpt-6-luna' },
+      { queue: 3, model: 'claude-opus-5-6' },
+    ]);
+    assert.equal(
+      lines({ 1: 'approval-limit' }, 'it', { queues: 1, runs: [of(1, 'claude')] })[0]!.tiers,
+      "Con il modello predefinito dell'agente, il livello di un passo sceglie il modello: Q-01 fino a claude-opus-5-6.",
+    );
+    const own = lines({ 1: 'needs-save' }, 'en', { queues: 1, runs: [of(1, 'claude', 'claude-haiku-5-5')] })[0]!;
+    assert.deepEqual([own.tiers, own.told], ['', []], 'the model the owner chose is not changed by a tier');
+  });
+
+  it('the message after a Save, and the card of a queue asked in chat, say the same', () => {
+    const set = { queue: 1, runner: 'claude', model: 'default', base: null, jobUsd: null, dayUsd: null } as const;
+    const told = 'claude-opus-5-6';
+    assert.match(
+      queuesSetText([{ ...set, told }], 'en'),
+      /Q-01: claude \(a step's tier picks the model, up to claude-opus-5-6\)/,
+    );
+    assert.match(
+      queuesSetText([{ ...set, told }], 'it'),
+      /Q-01: claude \(il livello di un passo sceglie il modello, fino a claude-opus-5-6\)/,
+    );
+    assert.doesNotMatch(queuesSetText([set], 'en'), /tier/);
+    const card = { queue: 1, runner: 'claude', model: 'default', told, was: null, grant: null };
+    assert.match(queueChangeText(card, 'en', NOW), /A step's tier picks the model, up to claude-opus-5-6\./);
+    assert.match(
+      queueChangeText(card, 'it', NOW),
+      /Il livello di un passo sceglie il modello, fino a claude-opus-5-6\./,
     );
   });
 
