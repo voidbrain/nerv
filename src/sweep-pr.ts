@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { refWriteGitEnvAsync, SUBMODULES_TOO } from './coding-job-git-env.ts';
+import { refWriteGitEnvAsync } from './coding-job-git-env.ts';
 import { gitCommandEnv, protectedPushFiles, type AllowedCodingRepo } from './coding-job.ts';
 import { readConfig } from './config.ts';
 import { DRAFT_PR_CAP, OPEN_PR_LIMIT } from './queues.ts';
@@ -21,6 +21,7 @@ import { runRemoteGitAsync } from './remote-git.ts';
 import { RpcFault } from './rpc.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
+import { changedPaths, folderAt, rootFile, verifiedObject, type GitRead } from './verified-git.ts';
 
 /** The approval's source: the owner's standing answer of 2026-12-19 (F-185-T38). */
 export const SWEEP_SOURCE = 'decision:closing-sweep-pr';
@@ -36,6 +37,9 @@ const FINISHED = /^\d{4}-\d{2}-\d{2}\b.*[.:;)] Nothing is left to check\.$/s;
 /** And a record that says so beside one of these contradicts itself. */
 const LEFT_TO_SEE = /kept implemented|\bleft( open)?[:,]|\bstill to\b|\bnot (done|verified|built|met)\b|live service/i;
 const FETCH_MS = 60_000;
+/** For all the reads of one check together. */
+const READ_MS = 60_000;
+const TASKS = 'docs/work/tasks';
 
 /** `why`: what it waits for; the next look may find it gone. */
 export type SweepPrResult =
@@ -54,7 +58,7 @@ export const inFixedWords = <T>(answer: Promise<T>): Promise<T> =>
     throw new RpcFault(-32603, e instanceof SweepError ? e.message : landFailure(e));
   });
 
-const taskFile = (id: string): string => `docs/work/tasks/${id}.json`;
+const taskFile = (id: string): string => `${TASKS}/${id}.json`;
 const idOf = (step: string): string => step.slice(step.indexOf(':') + 1);
 
 /** The first path that is not the task file of one of `ids`, if any: such a commit is never pushed. */
@@ -176,12 +180,6 @@ async function fetchBase(repo: AllowedCodingRepo, git: Git): Promise<string> {
   return tip;
 }
 
-/** The file as `base` has it; null when it is missing or no plain file. */
-async function plainFile(git: Git, base: string, path: string): Promise<string | null> {
-  const is = await git(['ls-tree', base, '--', path]);
-  return is.startsWith('100644 blob ') ? git(['show', `${base}:${path}`]) : null;
-}
-
 async function commitFiles(
   git: Git,
   base: string,
@@ -210,17 +208,36 @@ async function commitFiles(
   }
 }
 
+/** B-436-T16: git reads that are certain (src/verified-git.ts); any that is not ends the sweep, in fixed words. */
+async function certain<T>(repo: AllowedCodingRepo, read: (git: GitRead) => Promise<T>): Promise<T> {
+  const cwd = resolve(repo.localPath);
+  try {
+    return await read({ cwd, env: await refWriteGitEnvAsync(cwd), signal: AbortSignal.timeout(READ_MS) });
+  } catch {
+    throw new SweepError('what main holds is not certain: nothing was pushed.');
+  }
+}
+
+/** The text of each step's task file as `base` has it; a step whose file is missing or no plain file is not in it. */
+async function taskTexts(git: GitRead, base: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const folder = await folderAt(git, base, TASKS);
+  const texts = new Map<string, string>();
+  for (const id of ids) {
+    const entry = folder.get(`${id}.json`);
+    if (entry?.mode === '100644') texts.set(id, (await verifiedObject(git, 'blob', entry.id)).toString('utf8'));
+  }
+  return texts;
+}
+
 /**
  * The rule of a push under a standing approval (`standingPushRefusal`), against the remote's own tip: no guard or
  * harness file, and beyond it no path but the closed steps' own files.
  */
-async function pushRefusal(git: Git, base: string, head: string, ids: readonly string[]): Promise<string | null> {
-  const files = (await git(['diff', ...SUBMODULES_TOO, '--no-renames', '--name-only', '-z', base, head, '--']))
-    .split('\0')
-    .filter(Boolean);
+async function pushRefusal(git: GitRead, base: string, head: string, ids: readonly string[]): Promise<string | null> {
+  const files = await changedPaths(git, base, head);
   const stray = strayFile(files, ids);
   if (stray !== undefined) return `the sweep would change ${stray}: nothing was pushed.`;
-  const harness = await plainFile(git, base, '.harness.json');
+  const harness = await rootFile(git, base, '.harness.json');
   return protectedPushFiles(files, harness).length ? 'the push guard refused it: nothing was pushed.' : null;
 }
 
@@ -280,12 +297,14 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   const closes: SweepRow[] = [];
   const left: (SweepRow & { why: string })[] = [];
   let stillOpen: number | undefined;
+  const steps = waiting.map((r) => idOf(r.step)).filter((id) => STEP.test(id));
+  const texts = await certain(repo, (g) => taskTexts(g, base, steps));
   for (const row of waiting) {
     if (closes.length === SWEEP_PR_STEPS) break;
     const id = idOf(row.step);
-    const raw = STEP.test(id) ? await plainFile(git, base, taskFile(id)) : null;
+    const raw = texts.get(id);
     const r =
-      raw === null
+      raw === undefined
         ? { left: 'main has no file of it' }
         : closeTask(raw, id, row.pr, numbers, now.toISOString().slice(0, 10));
     if ('closed' in r) prs.closed([row], now);
@@ -304,7 +323,7 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
   const title = `Closing sweep: ${ids.length} ${ids.length === 1 ? 'step' : 'steps'} closed on merged PRs`;
   const lines = closes.map((r) => `- ${idOf(r.step)}: #${r.pr} merged; CI on main passed on the first attempt`);
   const head = await commitFiles(git, base, files, `${title}\n\n${lines.join('\n')}`);
-  const refusal = await pushRefusal(git, base, head, ids);
+  const refusal = await certain(repo, (g) => pushRefusal(g, base, head, ids));
   if (refusal) throw new SweepError(refusal);
 
   const branch = `sweep/${randomBytes(4).toString('hex')}`;

@@ -24,7 +24,8 @@ const FOLDER = '40000';
 
 /** One object, read in a child process the event loop does not wait for (B-436-T13). */
 export async function verifiedObject(git: GitRead, type: ObjectType, id: string): Promise<Buffer> {
-  const { cwd, env, signal } = git;
+  const { cwd, signal } = git;
+  const env = { ...git.env, GIT_NO_REPLACE_OBJECTS: '1' };
   const raw = await new Promise<Buffer>((done, fail) => {
     const options = { cwd, env, encoding: 'buffer', maxBuffer: MAX, ...(signal ? { signal } : {}) } as const;
     execFile('git', [...GIT_GUARD, 'cat-file', type, id], options, (e, out) => (e ? fail(e) : done(out)));
@@ -80,6 +81,17 @@ export async function changedPaths(git: GitRead, before: string, after: string):
   const [a, b] = await Promise.all([rootTree(git, before), rootTree(git, after)]);
   await compare(a, b, '');
   return paths;
+}
+
+/** What a folder of a commit holds, by name; nothing when the commit has no such folder. */
+export async function folderAt(git: GitRead, commit: string, path: string): Promise<Map<string, TreeEntry>> {
+  let entries = await readTree(git, await rootTree(git, commit));
+  for (const name of path.split('/')) {
+    const next = entries.get(name);
+    if (next?.mode !== FOLDER) return new Map();
+    entries = await readTree(git, next.id);
+  }
+  return entries;
 }
 
 /** A file in a commit's root folder; null when that folder has none of this name. Anything but a plain file throws. */
