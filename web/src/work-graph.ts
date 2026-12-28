@@ -1971,8 +1971,7 @@ function readRiverLines(): boolean {
         flex: 1 1 calc(100% - 9em - 20px);
       }
     }
-    /* Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
-       project, step ID and hours, then the title, then kind and area, then why it is in its group. */
+    /* Your turn's cards, as many as fit: project, ID and hours, the title, kind and area, why it is in its group. */
     .wg-turn-cards {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
       row-gap: 14px;
@@ -1983,7 +1982,7 @@ function readRiverLines(): boolean {
       gap: 4px;
       min-width: 0;
     }
-    /* The step's session under its card: the words, the day and time, Keep and a day pick, near it (B-635). */
+    /* The step's session under its card: the words, the day and time, Keep and a day pick, near it. */
     .wg-turn-sess input {
       width: auto;
       margin: 0;

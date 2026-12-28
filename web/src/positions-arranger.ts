@@ -241,7 +241,7 @@ import { PositionsDraft } from './positions-draft.ts';
       gap: 2px;
       min-width: 0;
     }
-    /* B-635: the theme's colours, not the browser's. */
+    /* The theme's colours, not the browser's. */
     .pick select {
       min-width: 0;
       padding: 6px 8px;
