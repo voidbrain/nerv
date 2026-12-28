@@ -670,6 +670,39 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     );
   });
 
+  it('B-516-T16: an outage while the request limit is used up lets no queue go before the limit renews', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    h.github.renews = Date.parse('2030-01-08T09:40:00Z');
+    await h.tick(30);
+    h.github.renews = undefined;
+    h.github.count = null;
+    await h.tick(5);
+    assert.deepEqual(h.started, []);
+    assert.match(queueHealthWait(h.health()[0]!)!, /counted at 0?9:00; GitHub answers again at 0?9:40/);
+    await h.tick(6);
+    assert.deepEqual(h.started, [A, B], 'past the renewal an outage is an outage');
+    const unsaid = await queues({ start: 63 });
+    await unsaid.tick();
+    unsaid.github.renews = null;
+    await unsaid.tick(5);
+    unsaid.github.renews = undefined;
+    unsaid.github.count = null;
+    await unsaid.tick(50);
+    assert.deepEqual(unsaid.started, []);
+    await unsaid.tick(11);
+    assert.deepEqual(unsaid.started, [A, B], 'an hour at most when GitHub did not say');
+  });
+
+  it('B-516-T16: the notice of a long hold says when the count is an old one', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    h.github.renews = Date.parse('2030-01-08T10:30:00Z');
+    for (let i = 0; i < 13; i++) await h.tick(5);
+    assert.match(h.notes[0]!, /63 checks .*counted .*09:00.*request limit.*10:30/);
+    assert.doesNotMatch(h.notes[0]!, /look at the runners/);
+  });
+
   it('the limit is a setting', async () => {
     const h = await queues({ start: 41, limit: 100 });
     await h.tick();

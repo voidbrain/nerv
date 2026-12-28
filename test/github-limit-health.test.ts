@@ -100,3 +100,26 @@ it('the count of open PRs on the page stays as it was while the limit is short',
   await settled();
   assert.deepEqual(counts.get('alpha'), { open: 2 });
 });
+
+it("a refusal of the page's own count keeps the last one too", async () => {
+  let now = 0;
+  let refused = false;
+  const why = 'gh failed: GraphQL: API rate limit already exceeded for user ID 1.';
+  const counts = new OpenPrCounts(
+    async () => (refused ? { open: null, why } : { open: 4 }),
+    60_000,
+    () => now,
+    async () => true,
+  );
+  const settled = () => new Promise((done) => setTimeout(done, 5));
+  counts.get('alpha');
+  await settled();
+  refused = true;
+  now += 61_000;
+  counts.get('alpha');
+  await settled();
+  assert.deepEqual(counts.get('alpha'), { open: 4 });
+  counts.get('beta');
+  await settled();
+  assert.deepEqual(counts.get('beta'), { open: null, why }, 'with no count before, it says why');
+});

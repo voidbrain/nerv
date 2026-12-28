@@ -466,9 +466,9 @@ describe("B-516-T16 what is left of GitHub's limit", () => {
 
   it("a refusal of REST's own limit says nothing about this one", async () => {
     const { limit } = setup([says(4000, reset)]);
-    await assert.rejects(
-      limit.heard(async () => Promise.reject(refusal))(['api', '-i', 'repos/voidbrain/alpha/pulls']),
-    );
+    const rest = limit.heard(async () => Promise.reject(refusal));
+    await assert.rejects(rest(['api', '-i', 'repos/voidbrain/alpha/pulls']));
+    await assert.rejects(rest(['run', 'list', '--repo', 'voidbrain/alpha']));
     assert.equal(await limit.spare(), true);
   });
 
