@@ -8,7 +8,7 @@ import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { RunReason } from './instrumentality-runs.ts';
-import { parsePrices, type UsageObservation } from './model-usage.ts';
+import { parsePrices, readPrices, type UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
@@ -38,7 +38,6 @@ import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { startupWatch } from './startup-watch.ts';
 import { watchThisProcess } from './held-watch.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
@@ -84,14 +83,6 @@ const openStore = () => {
   }
 };
 const store = openStore();
-/** The owner's price snapshots as they are now; none readable means none. */
-const currentPrices = () => {
-  try {
-    return parsePrices(JSON.parse(readFileSync(join(process.argv[3]!, 'model-prices.json'), 'utf8')));
-  } catch {
-    return [];
-  }
-};
 provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
 // F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
 const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
@@ -348,8 +339,7 @@ process.on('message', (value: unknown) => {
         pieceModel.answered(params as unknown as PieceModelReply & { id: string });
         return {};
       case 'usage.cloudSpend':
-        // B-532-T01: a call recorded without a price is priced again with the snapshots as they are now.
-        return store.usage.cloudSpend(params.since as string, currentPrices());
+        return store.usage.cloudSpend(params.since as string, readPrices(process.argv[3]!));
       case 'usage.page':
         return store.usage.page(params.before as number | undefined, params.limit as number | undefined);
       case 'runtime.ping':

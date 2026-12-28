@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cloudBudgetLine, cloudBudgetRefusal, monthStart } from '../src/cloud-budget.ts';
 import { validateModels, type CloudRoute } from '../src/model.ts';
 import { planModels } from '../src/model-setup.ts';
-import { parsePrices, UsageStore, type UsageObservation } from '../src/model-usage.ts';
+import { parsePrices, readPrices, UsageStore, type UsageObservation } from '../src/model-usage.ts';
 // F-156-T01: a monthly euro limit checked before each cloud call. Invented prices and spend only.
 const prices = parsePrices([
   {
@@ -177,6 +180,16 @@ test('B-532-T01: an answer from an unpriced fallback model names the missing pri
   const added = parsePrices([...prices, { ...prices[0]!, model: 'fallback-model', input: 3 }]);
   assert.deepEqual(usage.cloudSpend(since, added), { USD: 3 }, "the month's call is priced again");
   assert.deepEqual(usage.unpricedCloudModels(since, added), []);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-prices-'));
+  try {
+    assert.deepEqual(readPrices(home), [], 'no file, no price');
+    writeFileSync(join(home, 'model-prices.json'), JSON.stringify(added));
+    assert.deepEqual(readPrices(home), added);
+    writeFileSync(join(home, 'model-prices.json'), '{');
+    assert.deepEqual(readPrices(home), [], 'an unreadable file prices nothing');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 test('across runtime, usage records and the brain: a cloud call is refused before any request when no limit is set or the month is spent', async () => {
   const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');

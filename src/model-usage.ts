@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { RouteName } from './model.ts';
 /** Null means unavailable, including after timeout. `estimated: true` marks a sent cloud call whose usage was not reported. */
 export interface UsageObservation {
@@ -195,6 +197,14 @@ export function parsePrices(value: unknown): Price[] {
     seen.add(key);
     return p as unknown as Price;
   });
+}
+/** The owner's price snapshots as they are now (B-532); none that can be read means none, and calls stay unpriced. */
+export function readPrices(home: string): Price[] {
+  try {
+    return parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')));
+  } catch {
+    return [];
+  }
 }
 export class UsageStore {
   private readonly db: DatabaseSync;

@@ -83,7 +83,7 @@ import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
 import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { parsePrices, type Price } from './model-usage.ts';
+import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
 
 import { OWNER_SOURCE, Store } from './store.ts';
@@ -1465,12 +1465,7 @@ export async function tryRunCliCommand(
       let unpriced: string[];
       try {
         const since = monthStart(new Date());
-        let prices: Price[] = [];
-        try {
-          prices = parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')));
-        } catch {
-          /* No readable snapshots: calls stay unpriced. */
-        }
+        const prices = readPrices(home);
         spend = store.usage.cloudSpend(since, prices);
         unpriced = store.usage.unpricedCloudModels(since, prices);
       } finally {
