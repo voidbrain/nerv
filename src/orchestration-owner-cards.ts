@@ -1,8 +1,7 @@
 /**
- * F-193-T06 (docs/decisions/specialist-orchestration.md §4): a piece blocked for the owner (owner_decision_required,
- * review_budget_exhausted, uncertain_effect, interrupted_during_mutation) reaches them once as a card with the piece,
- * its last output and the reviewer's notes. The owner resumes the piece, cancels it or cancels the run. Plain
- * TypeScript; Italian and English; it calls no model and decides nothing on its own.
+ * F-193-T06 (docs/decisions/specialist-orchestration.md §4): a blocked piece reaches the owner once as a card with the
+ * piece, why it stopped, its last output and the reviewer's notes. The owner resumes the piece, cancels it or cancels
+ * the run. Plain TypeScript; Italian and English; it calls no model and decides nothing on its own.
  */
 import type { DateLanguage } from './dates.ts';
 import type { OrchestrationStore, StopReason } from './orchestration-store.ts';
@@ -23,6 +22,9 @@ export interface OwnerCard {
   actions: OwnerDecision[];
 }
 
+/** Every reason that leaves a piece `blocked`: only the owner can move it on, so each has its words. */
+type OwnerReason = Exclude<StopReason, 'upstream_failed' | 'step_failed' | 'step_timeout'>;
+
 const WORDS = {
   en: {
     title: (id: string) => `Piece ${id} needs you`,
@@ -31,7 +33,11 @@ const WORDS = {
       review_budget_exhausted: 'the review rounds are used up',
       uncertain_effect: 'a change may or may not have happened',
       interrupted_during_mutation: 'the service stopped while it was changing something',
-    } as Partial<Record<StopReason, string>>,
+      call_limit_reached: 'this piece has used all its model answers',
+      action_limit_reached: 'this piece has used all its actions',
+      plan_call_limit_reached: 'the plan has used all its model answers',
+      cloud_limit_reached: 'the limit for cloud models is reached',
+    } satisfies Record<OwnerReason, string>,
     piece: 'Piece',
     why: 'Stopped because',
     output: 'Last output',
@@ -45,7 +51,11 @@ const WORDS = {
       review_budget_exhausted: 'i giri di revisione sono finiti',
       uncertain_effect: 'una modifica potrebbe essere stata fatta o no',
       interrupted_during_mutation: 'il servizio si è fermato mentre cambiava qualcosa',
-    } as Partial<Record<StopReason, string>>,
+      call_limit_reached: 'questo pezzo ha usato tutte le sue risposte del modello',
+      action_limit_reached: 'questo pezzo ha usato tutte le sue azioni',
+      plan_call_limit_reached: 'il piano ha usato tutte le sue risposte del modello',
+      cloud_limit_reached: 'il limite dei modelli nel cloud è raggiunto',
+    } satisfies Record<OwnerReason, string>,
     piece: 'Pezzo',
     why: 'Fermato perché',
     output: 'Ultimo risultato',
@@ -54,19 +64,11 @@ const WORDS = {
   },
 } satisfies Record<DateLanguage, unknown>;
 
-const OWNER_REASONS: StopReason[] = [
-  'owner_decision_required',
-  'review_budget_exhausted',
-  'uncertain_effect',
-  'interrupted_during_mutation',
-];
-
 /** The cards not announced yet; each one is added to `announced`, so a piece reaches the owner once per stop. */
 export function newOwnerCards(store: OrchestrationStore, language: DateLanguage, announced: Set<string>): OwnerCard[] {
   const w = WORDS[language];
   const cards: OwnerCard[] = [];
   for (const { runId, chunkId, reason } of store.blockedPieces()) {
-    if (!OWNER_REASONS.includes(reason)) continue;
     const handoffs = store.handoffs(runId, chunkId);
     const key = `${runId}/${chunkId}/${reason}/${handoffs.at(-1)?.seq ?? 0}`;
     if (announced.has(key)) continue;
@@ -74,7 +76,7 @@ export function newOwnerCards(store: OrchestrationStore, language: DateLanguage,
     const piece = store.plan(runId).pieces.find((p) => p.id === chunkId)?.goal ?? chunkId;
     const lastOutput = handoffs.findLast((h) => h.from === 'coder')?.summary ?? w.none;
     const reviewerNotes = handoffs.findLast((h) => h.from === 'reviewer')?.summary ?? w.none;
-    const why = w.reasons[reason] ?? reason;
+    const why = w.reasons[reason as OwnerReason] ?? reason;
     cards.push({
       key,
       runId,
@@ -91,7 +93,7 @@ export function newOwnerCards(store: OrchestrationStore, language: DateLanguage,
   return cards;
 }
 
-/** The owner's answer to a card. Resuming only reopens the run; whoever holds the runner calls `run` after it. */
+/** What the owner's answer changes in the store. `OrchestrationRunner.decide` calls it and carries the run on. */
 export function decideBlockedPiece(
   store: OrchestrationStore,
   input: { runId: string; chunkId: string; decision: OwnerDecision },

@@ -10,7 +10,7 @@
     "Tests failing first; Italian and English",
     "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first).",
     "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
-    "2026-12-22, #2368 (stays a draft): the cards, Resume, cancel the piece, cancel the run and the timed-out attempt's guard are built. Still open: Resume through the service's runner, clearing the items' uncertain mark first, and keeping which cards were sent across a restart (newOwnerCards takes the set from its caller, so a restart would send them again); they need the runner that F-193-T13 builds in the service."
+    "2026-12-28, #2368: built are the cards (also for a piece stopped at a limit), Resume, cancel the piece and cancel the run through the runner (OrchestrationRunner.decide), the uncertain mark cleared on Resume of an uncertain piece only, and the timed-out attempt's guard (F-193-T13). Still open, so the step stays planned: the service shows the cards in chat and the app with their three buttons and calls decide, and keeps which cards were sent across a restart (newOwnerCards takes that set from its caller)"
   ],
   "dependsOn": [
     "F-193-T03",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-28: 1 h left, for the cards in chat and the app.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
   },
