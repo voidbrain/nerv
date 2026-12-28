@@ -65,6 +65,8 @@ import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { hasPrCard } from './job-pr.ts';
+import { pushedJob, resumeGrantPushes, retryLimitedPushes, type GrantPushHost } from './grant-pushes.ts';
+import { nextTry } from './pr-limit.ts';
 import { PrThreads } from './pr-threads.ts';
 import type { ReviewClass } from './review-class.ts';
 import { StoreAlerts } from './store-alerts.ts';
@@ -119,11 +121,11 @@ import {
   CodingJobs,
   type CodingJobEnd,
   type CodingPrProposal,
-  type PackageCard,
   MIN_LEFT_USD,
   NotResumedError,
   codingJobsSchema,
 } from './coding-job-runner.ts';
+import type { PackageCard } from './package-request.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
 import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
@@ -189,7 +191,7 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { nearWhen } from './dates.ts';
+import { clockWhen, nearWhen } from './dates.ts';
 import * as hold from './window-hold.ts';
 import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
@@ -304,7 +306,6 @@ const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 /** The coding job whose branch an Open PR card pushes. */
-const pushedJob = (args: Record<string, unknown>): string => String(args.branch ?? '').replace(/^coding\//, '');
 export const OWNER_SOURCE = 'owner';
 /** F-169-T02: what comes before the owner's note in a coding job's prompt. */
 export const STEP_NOTE = "\n\nThe owner's note on this step (";
@@ -735,10 +736,19 @@ export class Store {
   }
   /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
-    const told = (error: string) =>
+    const told = (error: string) => {
+      // B-516-T15: the job's own line waits for the next try.
+      const next = nextTry(this.db, `coding/${jobId}`, error);
+      if (next) {
+        const zone = { now: new Date(), timeZone: this.reminderDefaults().timeZone };
+        const when = (at: string) => clockWhen(at, 'en', zone);
+        const line = `Coding job ${jobId}: its PR did not open yet: ${error.replace(/\S+$/, when)}. NERV tries again by itself after ${when(next.toISOString())}.`;
+        return this.addCodingJobNotice(line, undefined, undefined, 'info');
+      }
       this.settleGrantPush(jobId, 'failed', {
         error: `Its PR under a queue grant did not open: ${error.slice(0, 300)}${inOtherPr(error) ? '' : ' Open it from the job view.'}`,
       });
+    };
     const opened = (result: unknown) => {
       const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
       this.settleGrantPush(jobId, 'done', typeof prUrl === 'string' ? { prUrl } : undefined);
@@ -793,52 +803,33 @@ export class Store {
         );
     });
   }
-  /**
-   * F-185-T34, review of #1888: at start, a push a queue grant approved whose executor never ran (the service stopped
-   * in between) runs now, once, if its queue grant still holds; otherwise the owner is told once to open it from the
-   * job view. Re-review: its single-use ledger grant lives 60 s, so a later start finds it expired: the old action is
-   * revoked (the Spear) either way, freeing the branch for a new card, and a push that still holds runs on a fresh
-   * grant-approved action with the same arguments.
-   */
+  /** F-185-T34: at start, the approved pushes of queue grants that never ran (src/grant-pushes.ts). */
   resumeGrantPushes(): void {
-    const rows = this.db
-      .prepare(
-        "SELECT a.id, a.source, x.id AS actionId, x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id JOIN grants g ON g.action_id = x.id WHERE x.tool = 'coding.push_pr' AND a.decision = 'approve' AND a.source LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL",
-      )
-      .all() as { id: string; source: string; actionId: string; args: string; sortieId: string }[];
-    for (const r of rows) {
-      // B-436-T03: this process still has it in line.
-      if (this.ledger.waits(r.actionId)) continue;
-      const grant = r.source.slice('grant:'.length);
-      const args = this.ledger.argsOf(r.actionId, r.args);
-      const jobId = pushedJob(args);
-      // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop committed
-      // by the service either lands before the check (no push) or waits until the approval is written.
-      const fresh = transaction(this.db, () => {
+    resumeGrantPushes(this.grantPushHost());
+  }
+  /** B-516-T15: the pushes that met GitHub's request limit, once it renews. */
+  retryLimitedPushes(now = new Date()): void {
+    retryLimitedPushes(this.grantPushHost(), now);
+  }
+  private grantPushHost(): GrantPushHost {
+    return {
+      db: this.db,
+      ledger: this.ledger,
+      holds: (grant) => {
         const s = this.queues().grants.standingById(grant);
-        if (!this.queues().grants.coversPr(s) || this.queues().control(s.queue) === 'stopped') {
-          this.settleGrantPush(jobId, 'failed', {
-            error:
-              'Its PR under a queue grant was approved but not opened before the service stopped, and the queue was stopped or saved on another base. Open it from the job view.',
-          });
-          // Its single-use grant is revoked, so it is told once and never runs later.
-          this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
-          return null;
-        }
-        // B-598: what was approved held a secret NERV did not save: what is left of it is not what was approved.
-        if (this.ledger.secretLost(r.actionId)) {
-          this.settleGrantPush(jobId, 'failed', {
-            error:
-              'Its PR under a queue grant was approved but not opened before the service stopped, and its text held a secret, which NERV does not save. Open it from the job view.',
-          });
-          this.ledger.spear(r.sortieId, 'its hidden secret was lost in a restart');
-          return null;
-        }
-        this.ledger.spear(r.sortieId, 'replaced after a restart by a fresh grant-approved push');
-        return this.grantApproved(grant, 'coding.push_pr', args, jobId);
-      });
-      if (fresh) this.runGrantPush(fresh, grant, jobId);
-    }
+        return this.queues().grants.coversPr(s) && this.queues().control(s.queue) !== 'stopped';
+      },
+      settle: (jobId, error) => this.settleGrantPush(jobId, 'failed', { error }),
+      approve: (grant, args, jobId) => this.grantApproved(grant, 'coding.push_pr', args, jobId),
+      run: (approvalId, grant, jobId) => this.runGrantPush(approvalId, grant, jobId),
+      ask: (args, request) =>
+        void this.runAction(this.ledger.openSortie(OWNER_SOURCE, request, 'trusted'), {
+          tool: 'coding.push_pr',
+          stage: 'production',
+          args,
+          approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+        }),
+    };
   }
   private unrunHost(): UnrunHost {
     return {
@@ -857,6 +848,7 @@ export class Store {
   /** B-536-T02: due at start and after every loss of the main role: the tick does it once this base is the main one. */
   private unrunDue = true;
   private unrunRetryAt = 0;
+  private limitedDue = 0;
   /** B-536-T02: whether `expire` may close a request whose approved action has not run: only once the owner was told. */
   unrunSettled(): boolean {
     return !this.unrunDue && this.hasCoordinatorAuthority();
@@ -1389,6 +1381,14 @@ export class Store {
       } catch (e) {
         this.unrunRetryAt = now.getTime() + 30_000;
         console.error(`Approved actions that did not run not closed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (now.getTime() >= this.limitedDue) {
+      this.limitedDue = now.getTime() + 60_000;
+      try {
+        this.retryLimitedPushes(now);
+      } catch (e) {
+        console.error(`Pushes at GitHub's limit not tried again: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     // First: an unreadable config stops the rest of the tick, and the digest is what tells the owner.

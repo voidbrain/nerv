@@ -3,6 +3,7 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { approvedBeforeMerges, sameChange } from './queue-land.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -12,7 +13,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
-import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
+import { NoRoom, PrRows, readPrs } from './pr-rows.ts';
+import { failedChecks, parsePrState, type PrRepos } from './pr-state.ts';
 import type { ReviewClass } from './review-class.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
@@ -113,7 +115,6 @@ export type LandingZoneView =
 
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
-const LIST_FIELDS = `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`;
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
 /** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
@@ -304,19 +305,24 @@ export function landingTrains(
   ];
 }
 
-/** Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes. */
 /** gh off the service's event loop. */
-const ghListAsync = async (args: string[]): Promise<string> =>
-  (
-    await promisify(execFile)('gh', args, {
-      encoding: 'utf8',
-      env: gitCommandEnv(),
-      timeout: 20_000,
-      // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
-      maxBuffer: 64 * 1024 * 1024,
-    })
-  ).stdout;
+const ghListAsync = githubLimit.heard(
+  async (args) =>
+    (
+      await promisify(execFile)('gh', args, {
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+        timeout: 20_000,
+        // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
+        maxBuffer: 64 * 1024 * 1024,
+      })
+    ).stdout,
+);
 
+/**
+ * Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes; then only what
+ * changed is read again (src/pr-rows.ts).
+ */
 export class LandingZoneReader {
   /** B-368-T02: the gh lists are kept, not the trains: the running landers are read at every view. */
   private kept?: { at: number; view: { state: 'ready'; lists: RepoList[] } | LandingZoneView };
@@ -329,6 +335,8 @@ export class LandingZoneReader {
   /** F-241-T05: whether a PR changes the same at its approved commit and at its head, by both commits: it never changes. */
   private readonly same = new Map<string, boolean>();
   private readonly run: (args: string[]) => string | Promise<string>;
+  private readonly spare: () => Promise<boolean>;
+  private readonly rows: PrRows;
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
   private readonly own: () => OwnLanding[];
@@ -339,8 +347,12 @@ export class LandingZoneReader {
     held: (repo: string) => LanderHold | null = heldLanding,
     own: () => OwnLanding[] = () => [],
     classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
+    /** B-516-T16: whether GitHub's limit has room for a background read (src/github-limit.ts). */
+    spare: () => Promise<boolean> = async () => run !== ghListAsync || githubLimit.spare(),
   ) {
     this.run = run;
+    this.spare = spare;
+    this.rows = new PrRows(run, spare, now);
     this.now = now;
     this.held = held;
     this.own = own;
@@ -365,22 +377,24 @@ export class LandingZoneReader {
       wanted.add(key);
       let kept = this.viewed.get(key);
       const merged = String(kept?.row?.state ?? '').toUpperCase() === 'MERGED';
-      if (!kept || (!merged && now - kept.at >= (kept.row ? CACHE_MS : FAILED_CACHE_MS))) {
+      const due = !kept || (!merged && now - kept.at >= (kept.row ? CACHE_MS : FAILED_CACHE_MS));
+      if (due && (await this.spare())) {
         let row: Record<string, unknown> | null = null;
         try {
           const raw: unknown = JSON.parse(
-            await this.readPrs(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`]),
+            await readPrs(this.run, ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`]),
           );
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
           if (row) await this.holdsApproval(repo, row);
-        } catch {
-          /* kept as failed, read again after FAILED_CACHE_MS */
+        } catch (e) {
+          // kept as failed, read again after FAILED_CACHE_MS; B-516-T16: what is known outlives a refusal
+          if (refusedForLimit(e)) row = kept?.row ?? null;
         }
         kept = { at: now, row };
         this.viewed.set(key, kept);
       }
-      if (kept.row) rows.set(repo, [...(rows.get(repo) ?? []), kept.row]);
+      if (kept?.row) rows.set(repo, [...(rows.get(repo) ?? []), kept.row]);
     }
     for (const [key, v] of this.viewed) if (!wanted.has(key) && now - v.at >= DAY_MS) this.viewed.delete(key);
     return rows;
@@ -436,20 +450,6 @@ export class LandingZoneReader {
     };
   }
 
-  /**
-   * F-241-T08: PRs with their comments, for the verdict that sent one back (src/queue-land.ts). Anyone may comment on a
-   * public PR: when gh's answer is too large or too slow, it is asked again without them, so the zone still works.
-   */
-  private async readPrs(args: string[]): Promise<string> {
-    try {
-      return await this.run([...args, '--json', `comments,commits,${LIST_FIELDS}`]);
-    } catch (e) {
-      const { code, killed } = e as { code?: unknown; killed?: unknown };
-      if (code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && killed !== true) throw e;
-      return this.run([...args, '--json', LIST_FIELDS]);
-    }
-  }
-
   /** F-241-T05: writes `sameSince` into a PR's row when only merges of main came after its approval; unread is not the same. */
   private async holdsApproval(repo: string, row: Record<string, unknown>): Promise<void> {
     delete row.sameSince;
@@ -503,17 +503,7 @@ export class LandingZoneReader {
     const jobs = new Set<string>();
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
-        const out = await this.readPrs([
-          'pr',
-          'list',
-          '--repo',
-          `voidbrain/${repo}`,
-          '--state',
-          'all',
-          '--limit',
-          '30',
-        ]);
-        const list: unknown = JSON.parse(out);
+        const list = await this.rows.read(repo);
         for (const row of Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
           await this.holdsApproval(repo, row);
         // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted
@@ -549,6 +539,7 @@ export class LandingZoneReader {
         }
         lists.push([repo, list, runs]);
       } catch (e) {
+        if (e instanceof NoRoom) return this.keep(now, { state: 'failed', reason: e.message });
         const first = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
         return this.keep(now, { state: 'failed', reason: `gh failed for ${repo}: ${first.slice(0, 200)}` });
       }

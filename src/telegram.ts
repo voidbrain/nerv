@@ -305,7 +305,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.replaces === undefined ? '' : ` instead of ${String(c.args.replaces)}`}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
           : `${c.tool} ${shownArgs(c.tool, c.args, c.outside !== undefined)}`;
