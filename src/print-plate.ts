@@ -78,6 +78,19 @@ const LABEL = new RegExp(`^(?:${PLATE_TYPES.join('|')}), (?:\\d{1,3} °C|bed tem
 export const startsPrint = (tool: string, args: Record<string, unknown>): boolean =>
   tool === 'printer.start' || (tool === 'kaji.run' && args.tool === 'printer.start');
 
+const SLICED = {
+  en: ['Will be sliced', 'answer', 'The printer does not start: that has a card of its own.'],
+  it: ['Verrà preparato', 'risposta', 'La stampante non parte: per quello arriva un’altra card.'],
+} as const;
+
+/** What a print card says in plain words: what will be sliced (B-585-T08), or the lines of a printer.start. */
+export function printCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
+  if (tool !== 'fleet.print' || typeof args.phrase !== 'string') return startPrintText(tool, args, language);
+  const [head, answer, note] = SLICED[language];
+  const more = typeof args.answer === 'string' ? ` (${answer}: ${flat(args.answer, 500)})` : '';
+  return `${head}: ${flat(args.phrase, 500)}${more}\n${note}`;
+}
+
 /** The lines under a printer.start card, here or through kaji.run: estimate, plate, the slicer's warnings, colour; null for any other tool. */
 export function startPrintText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
   if (!startsPrint(tool, args)) return null;

@@ -115,8 +115,11 @@ describe('F-090-T08 the service runs coding jobs, never the CLI process', () => 
         ['github.land_pr', pr],
         ['github.train_add', pr],
         ['coding.approve_pr', { jobId: 'job-1' }],
+        // B-585-T08: the service reads the part and slices it.
+        ['fleet.print', { phrase: 'stampa la pinna di Smoke' }],
       ] as const) {
         const own = store.ledger.openSortie('owner', `An invented ${tool}`, 'trusted');
+        store.ledger.intake(own, 'tool:gmail.read', 'tainted');
         const { approvalId } = store.runAction(own, { tool, stage: 'production', args });
         await decideApproval(store, approvalId!, 'approve', viaService);
         assert.equal(sent.at(-1), `${approvalId}:approve`, tool);

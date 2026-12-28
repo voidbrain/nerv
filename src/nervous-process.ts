@@ -13,6 +13,7 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { decideCard } from './decide-card.ts';
 import {
   forgetOpenTerminal,
   forgetUnpairedLayouts,
@@ -449,12 +450,7 @@ process.on('message', (value: unknown) => {
       case 'batteries.register':
         return store.registerBattery(params as unknown as import('./batteries.ts').RegisterBatteryInput);
       case 'approvals.decide':
-        return settledOutcome(
-          store.decide(params.id as string, params.decision as 'approve' | 'reject' | 'edit', params.source as string, {
-            ...(params.useSuggestedFix === true ? { useSuggestedFix: true } : {}),
-            ...(typeof params.version === 'string' ? { version: params.version } : {}),
-          }),
-        );
+        return decideCard(store, params);
       case 'events.page':
         return store.events(
           params.sortieId as string,
