@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-436-T15",
+  "parent": "B-436",
+  "title": "Failing test, then fix: a check of a covered push that is not certain goes to the owner's card",
+  "goal": "A queue's standing approval covers a push only when every file it is judged by was read for certain",
+  "status": "implemented",
+  "acceptance": [
+    "From the review of B-436-T13 (2026-12-28), older than that step: the check of a push under a queue's standing approval took some answers of git for certain that are not",
+    "Failing test first (test/coding-job-pr-proposal.test.ts): whatever the check cannot read for certain goes to the owner's card; a base that keeps no .harness.json is still read as such, and a covered push still goes out",
+    "The check and the package check read a repository through one module, src/verified-git.ts",
+    "Two tests that were missing: a stopped call to a remote stops its git and what git started (test/remote-git.test.ts), and two empty diffs from GitHub do not keep an approval (test/review-state.test.ts)",
+    "After its review (2026-12-28): a folder list that git would not write is not certain either; test/verified-git.test.ts has what the reads take and what they refuse"
+  ],
+  "dependsOn": [
+    "B-436-T13"
+  ],
+  "resources": [
+    "src/verified-git.ts",
+    "src/coding-job.ts",
+    "src/package-request.ts",
+    "src/package-install.ts",
+    "test/coding-job-pr-proposal.test.ts",
+    "test/remote-git.test.ts",
+    "test/review-state.test.ts",
+    "test/verified-git.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -151,9 +151,80 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     },
   );
 
+  it('B-436-T15 a push the check is not certain of goes to the owner’s card', async () => {
+    const { repo } = setup([]);
+    writeFileSync(join(repo, '.harness.json'), JSON.stringify({ copied: ['guarded.txt'] }));
+    mkdirSync(join(repo, 'docs'));
+    writeFileSync(join(repo, 'docs', 'b.txt'), 'b\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-qm', 'harness');
+    const origin = join(dirs[0]!, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'push', '-q', 'origin', 'main');
+    const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
+    mkdirSync(dirname(worktree), { recursive: true });
+    git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+    const name = (rev: string) => git(worktree, 'rev-parse', rev).trim();
+    const save = (path: string, text: string) => {
+      mkdirSync(dirname(join(worktree, path)), { recursive: true });
+      writeFileSync(join(worktree, path), text);
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', path);
+      return name('HEAD');
+    };
+    const plain = save('docs/c.txt', 'c\n');
+    const head = save('guarded.txt', 'changed\n');
+    const ask = (at: string) => standingPushRefusal({ worktreePath: worktree, baseBranch: 'main', head: at });
+    assert.equal(await ask(plain), null, 'a file in a folder, nothing guarded: covered');
+    assert.match((await ask(head)) ?? 'covered', /guard or harness files \(guarded\.txt\)/);
+
+    const other = execFileSync('git', ['-C', repo, 'hash-object', '-w', '--stdin'], { input: '{}', encoding: 'utf8' });
+    const file = (id: string) => join(repo, '.git', 'objects', id.slice(0, 2), id.slice(2));
+    const list = name('main:.harness.json');
+    for (const [what, id, content] of [
+      ['case 1', list, null],
+      ['case 2', list, Buffer.from('no object')],
+      ['case 3', list, readFileSync(file(other.trim()))],
+      ['case 4', name('main^{tree}'), readFileSync(file(name(`${head}^{tree}`)))],
+      ['case 5', name(`${head}^{tree}`), readFileSync(file(name('main^{tree}')))],
+    ] as const) {
+      const kept = readFileSync(file(id));
+      rmSync(file(id), { force: true });
+      if (content) writeFileSync(file(id), content);
+      assert.match((await ask(head)) ?? 'covered', /could not be checked/, what);
+      rmSync(file(id), { force: true });
+      writeFileSync(file(id), kept);
+    }
+    assert.match((await ask(head)) ?? 'covered', /guarded\.txt/, 'and as before afterwards');
+  });
+
+  it('B-436-T15 an ordinary push stays covered, and a guard file still asks', async () => {
+    const { repo } = setup([]);
+    const origin = join(dirs[0]!, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'push', '-q', 'origin', 'main');
+    const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
+    mkdirSync(dirname(worktree), { recursive: true });
+    git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+    const ask = () => {
+      const head = git(worktree, 'rev-parse', 'HEAD').trim();
+      return standingPushRefusal({ worktreePath: worktree, baseBranch: 'main', head });
+    };
+    writeFileSync(join(worktree, 'a.txt'), '2\n');
+    git(worktree, 'commit', '-qam', 'two');
+    assert.equal(await ask(), null);
+    mkdirSync(join(worktree, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(worktree, '.github', 'workflows', 'x.yml'), 'x\n');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'three');
+    assert.match((await ask()) ?? 'covered', /\(\.github\/workflows\/x\.yml\)/);
+  });
+
   it(
     'B-436-T13 a check that was cut off goes to the owner’s card',
-    { skip: process.platform === 'win32' && 'the stand-in git is a shell script', timeout: 15_000 },
+    { skip: process.platform === 'win32' && 'the stand-in git is a shell script', timeout: 60_000 },
     async () => {
       const { repo } = setup([]);
       const root = dirs[0]!;
@@ -176,14 +247,16 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
       const bin = join(root, 'bin');
       mkdirSync(bin);
-      const script = `#!/bin/sh\nif [ "$1" = show ]; then touch '${reading}'; exec sleep 5; fi\nexec '${real}' "$@"\n`;
+      const script = `#!/bin/sh\ncase "$*" in show*|*'cat-file blob'*) touch '${reading}'; exec sleep 20;; esac\nexec '${real}' "$@"\n`;
       writeFileSync(join(bin, 'git'), script, { mode: 0o755 });
       const path = process.env.PATH;
       const stop = new AbortController();
       const timer = setInterval(() => existsSync(reading) && stop.abort(), 20);
       try {
         process.env.PATH = `${bin}:${path}`;
+        let began = Date.now();
         const refusal = await standingPushRefusal(request, undefined, stop.signal);
+        assert.ok(Date.now() - began < 15_000, 'the stop ends the read');
         assert.equal(existsSync(reading), true, 'the stand-in git was asked');
         assert.match(refusal ?? 'covered', /could not be checked/);
         assert.match(
@@ -191,6 +264,12 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
           /could not be checked/,
           'stopped before it began',
         );
+        rmSync(reading);
+        clearInterval(timer);
+        began = Date.now();
+        assert.match((await standingPushRefusal(request, 4_000)) ?? 'covered', /could not be checked/);
+        assert.equal(existsSync(reading), true, 'the stand-in git was asked again');
+        assert.ok(Date.now() - began < 15_000, 'the time limit ends the read');
       } finally {
         clearInterval(timer);
         process.env.PATH = path;
