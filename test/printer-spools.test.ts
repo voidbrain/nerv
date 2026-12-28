@@ -379,6 +379,72 @@ describe('F-087-T21: across the bases', () => {
     }
   });
 
+  it("a part of a drone's blueprint, sliced on the base with the printer: its own spools are read, and n2 is taken", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-spools-bp-'));
+    const stl = Buffer.from(cubeStl('foot'));
+    const grant = (server: string, tool: string) => ({
+      server,
+      tool,
+      effect: 'read',
+      fingerprint: 'a'.repeat(16),
+      eva: '00',
+    });
+    const foot = { part: 'foot', name: 'foot', qty: 1, positions: [], material: 'PLA' };
+    const file = { name: 'foot.stl', sha256: `sha256:${createHash('sha256').update(stl).digest('hex')}` };
+    const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
+      get_drone: () => ({ drone: { name: 'Wisp', blueprint: { id: 'kite', version: '1.0' } } }),
+      blueprint_lookup: () => ({ printed: [foot] }),
+      part_file: (args) => ({
+        ...foot,
+        side: 'none',
+        printProfile: 'Test PLA 0.4',
+        files: [{ ...file, ...(args.bytesOf ? { base64: stl.toString('base64') } : {}) }],
+      }),
+    };
+    try {
+      const config = {
+        base: { id: 'NERV-02', name: 'Printer' },
+        prints: { printer: PRINTER },
+        tools: {
+          mcp: ['fpvbuddy', 'blueprints'].map((id) => ({ id, url: 'http://127.0.0.1:1/mcp' })),
+          grants: [
+            grant('fpvbuddy', 'get_drone'),
+            grant('blueprints', 'blueprint_lookup'),
+            grant('blueprints', 'part_file'),
+          ],
+        },
+      };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+      const approvals = new RuntimeApprovals({
+        home,
+        toolsProcess: () => ({
+          call: async (_m: string, { tool, args }: { tool: string; args: Record<string, unknown> }) => ({
+            structured: answers[tool]!(args),
+          }),
+        }),
+      } as unknown as ConstructorParameters<typeof RuntimeApprovals>[0]) as unknown as {
+        basePrinter: () => Promise<PrinterReading>;
+        finishPrint(p: unknown): Promise<PrintPartReply>;
+      };
+      approvals.basePrinter = async () => ({
+        state: 'IDLE',
+        head: 255,
+        spools: [
+          { slot: 1, material: 'PLA', colour: '#161616' },
+          { slot: 2, material: 'PLA', colour: '#00AE42' },
+        ],
+      });
+      const { phrase, want } = spoolWords('stampa il foot di Wisp dalla bobina 2');
+      const asked = await approvals.finishPrint({ blueprint: { base: 'NERV-02', phrase } });
+      assert.equal(asked.needsAnswer, true, asked.reply);
+      const named = await approvals.finishPrint({ blueprint: { base: 'NERV-02', phrase, want } });
+      // No slicer runs in a test: the plan already names the spool.
+      assert.match(named.reply, /bobina AMS 2, PLA verde/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("another base's request keeps the spool on the card made here", () =>
     bench({ ...external('PLA', RED), ...ams([['PLA', GREEN]]) }, async ({ store, print }) => {
       const reply = await print('print cable clip from misc in PLA on spool 1');

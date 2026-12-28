@@ -9,7 +9,8 @@ import type { Reminder, ReminderInput } from './store.ts';
 import { changeQueue, type QueueBackend } from './queue-ask.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
 import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
-import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
+import { spoolWords } from './printer-spools.ts';
+import { printerStatusResult, type PendingPrinterStatus, type PrinterReading } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
@@ -27,6 +28,7 @@ import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { libraryOnlyPart, preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
+import type { PartSlicer } from './print-job.ts';
 import {
   controlBasePrinter,
   readBasePrinter,
@@ -35,7 +37,7 @@ import {
   tlsPrinterConnect,
   type PrinterConnect,
 } from './printer-lan.ts';
-import { PRINTER_START_ARGS, printerStartHash } from './printer-start-args.ts';
+import { PRINTER_START_ARGS, printerStartChecks } from './printer-start-args.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -888,8 +890,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'printer.start',
     effect: 'physical',
     about:
-      "Starts one print of a sliced .gcode.3mf on this base's LAN printer (external spool), after owner approval; refuses if it is busy or the material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings, "fileSha256"?: string as lanPrint gives it}',
+      "Starts one print of a sliced .gcode.3mf on this base's LAN printer, from the spool named, after owner approval; refuses if it is busy or the spool changed. Never retried.",
+    args: '{"gcode3mfPath": string, "material": string, "spool"?: string as lanPrint gives it, "parts"?, "drone"?, "sha256"?: label strings, "fileSha256"?: string as lanPrint gives it}',
   },
   {
     name: 'browser.click',
@@ -1567,26 +1569,24 @@ function executeRaw(
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
       // F-121-T05: with FPVBuddy and Blueprints granted, the coordinator reads the part from the drone's blueprint.
-      const phrase = text(args, 'phrase');
+      const { phrase, answer, want } = spoolWords(text(args, 'phrase'), args.answer);
       if (config && blueprintPrintReady(config.tools) && !libraryOnlyPart(backend.fleet, phrase)) {
         if (phrase.length > 500) throw new Error('Print phrase must contain 1–500 characters.');
         return {
           handled: true,
           sliced: false,
           reply: 'Reading the part from FPVBuddy and Blueprints.',
-          blueprint: pendingBlueprint(slicer ?? config.base.id, phrase, args.answer),
+          blueprint: pendingBlueprint(slicer ?? config.base.id, phrase, answer, want),
         };
       }
       if (slicer && slicer !== config.base.id) {
-        return preparePrintPartFor(backend.fleet, home, phrase, slicer);
+        return preparePrintPartFor(backend.fleet, home, phrase, slicer, want);
       }
-      return printPartByChat(
-        backend.fleet,
-        home,
-        phrase,
-        (request, content) => sliceLibraryPart(home!, request, content, backend.slicerExec),
-        Boolean(config?.prints?.printer),
-      );
+      const { fleet, slicerExec } = backend;
+      const slice: PartSlicer = (request, content) => sliceLibraryPart(home!, request, content, slicerExec);
+      const lan = Boolean(config?.prints?.printer);
+      const print = (reading?: PrinterReading) => printPartByChat(fleet, home, phrase, slice, lan, { want, reading });
+      return home && lan ? readBasePrinter(home, backend.printerConnect).then(print) : print();
     }
     case 'batteries.due':
       only(args, []);
@@ -2101,7 +2101,7 @@ function executeRaw(
     case 'printer.start': {
       // B-497-T01: colour, plate, warning, estimate, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
       only(args, PRINTER_START_ARGS);
-      const sliced = printerStartHash(args);
+      const sliced = printerStartChecks(args);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)

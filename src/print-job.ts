@@ -34,6 +34,7 @@ import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability, type Orientation } from './printability.ts';
 import { fileHash } from './printer-start-args.ts';
+import { filamentType, mappingText, spoolArg, withSpool, type Spool, type SpoolsNow } from './printer-spools.ts';
 import { approvalCard, slicedLine } from './print-reply-text.ts';
 
 /**
@@ -123,6 +124,8 @@ export interface PrintPartReply {
   lanPrint?: {
     gcode3mfPath: string;
     material: string;
+    /** F-087-T21: the spool it prints from; without it, the external one. */
+    spool?: string;
     colour?: string;
     parts?: string;
     drone?: string;
@@ -510,6 +513,9 @@ export interface PreparedPrint {
   /** The drone's colour as Blueprints' owner wrote it: free text, so a card shows only `knownColour` of it. */
   colour?: string;
   externalSpool: boolean;
+  /** F-087-T21: what the owner said of the spool, and the one the printer's report gave (`withSpool`). */
+  want?: SpoolsNow['want'];
+  spool?: Spool;
   /** F-087-T05: what the printability check found, in the owner's language. */
   check?: string;
   /** B-497-T01: the parts on the plate ("AOS 5 foot (left) x1 and …") and the drone, as printer.start names them. */
@@ -628,16 +634,6 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   };
 }
 
-/** B-497-T05: the filament types a LAN print may name, as Bambu Studio writes them in the sliced file (ASA Aero: ASA-AERO). */
-const FILAMENTS = new Set(['TPU', 'PLA', 'ASA-AERO', 'ASA', 'ABS', 'PETG']);
-const filamentType = (material: string): string | undefined => {
-  const type = material
-    .trim()
-    .toUpperCase()
-    .replace(/^ASA AERO$/, 'ASA-AERO');
-  return FILAMENTS.has(type) ? type : undefined;
-};
-
 /** The reply for a prepared print once its slicer answered (`slicedOn`: the base that sliced, when not this one). */
 export function finishPrintPart(
   prepared: PreparedPrint,
@@ -694,19 +690,20 @@ export function finishPrintPart(
     profileName: outcome.profileName,
     printTimeText: estimate.printTimeText,
     ...(estimate.filamentGrams !== undefined ? { filamentGrams: estimate.filamentGrams } : {}),
-    amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${filament})`,
+    amsMapping: mappingText(prepared, filament),
     sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
     ...(plate ? { plateType: plate } : {}),
   };
-  // F-087-T08: the printer starts from the external spool only, one print per approval.
+  // F-087-T08: one print per approval; without a reading of the spools (F-087-T21), from the external spool only.
   const material = filamentType(prepared.material);
   const colour = colours ? knownColour(prepared.colour) : undefined;
   const lanPrint =
-    outcome.lanPrinter && prepared.externalSpool && material
+    outcome.lanPrinter && (prepared.spool || prepared.externalSpool) && material
       ? {
           gcode3mfPath: outcome.outputPath,
           material,
+          ...(prepared.spool ? { spool: spoolArg(prepared.spool) } : {}),
           ...(colour ? { colour } : {}),
           ...(labels && plate ? { plate } : {}),
           ...(labels && plate && warnings.length ? { warning: warnings.join(', ') } : {}),
@@ -743,7 +740,7 @@ export function finishPrintPart(
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
     reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${warningLines(warnings, label?.parts, it ? 'it' : 'en')
       .map((line) => ` ${line}`)
-      .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament)}`,
+      .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament, prepared.spool)}`,
   };
 }
 
@@ -755,16 +752,19 @@ export function printPartByChat(
   slice: PartSlicer,
   /** F-087-T08: this base starts prints on its LAN printer. */
   lanPrinter = false,
+  spools: SpoolsNow = {},
 ): PrintPartReply {
-  const ready = preparePrintPart(fleet, home, phrase);
-  if ('reply' in ready) return ready.reply;
+  const found = preparePrintPart(fleet, home, phrase);
+  if ('reply' in found) return found.reply;
+  const chosen = withSpool({ ...found.prepared, want: spools.want }, spools.reading);
+  if ('reply' in chosen) return chosen.reply;
   let result: SliceResult;
   try {
-    result = slice(ready.prepared.request, ready.content);
+    result = slice(chosen.prepared.request, found.content);
   } catch (error) {
-    return finishPrintPart(ready.prepared, error as Error);
+    return finishPrintPart(chosen.prepared, error as Error);
   }
-  return finishPrintPart(ready.prepared, slicedHere(result, lanPrinter));
+  return finishPrintPart(chosen.prepared, slicedHere(result, lanPrinter));
 }
 
 /**
@@ -776,6 +776,7 @@ export function preparePrintPartFor(
   home: string | undefined,
   phrase: string,
   base: string,
+  want?: SpoolsNow['want'],
 ): PrintPartReply {
   const ready = preparePrintPart(fleet, home, phrase);
   if ('reply' in ready) return ready.reply;
@@ -783,7 +784,7 @@ export function preparePrintPartFor(
     handled: true,
     sliced: false,
     request: ready.prepared.request,
-    remote: { base, prepared: ready.prepared },
+    remote: { base, prepared: { ...ready.prepared, ...(want ? { want } : {}) } },
     reply: `${ready.prepared.plan}.${ready.prepared.check ? ` ${ready.prepared.check}` : ''} Sending it to ${base} to slice.`,
   };
 }

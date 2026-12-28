@@ -1,16 +1,24 @@
+import { spoolText, type Spool } from './printer-spools.ts';
+
 /** B-455-T02: the words of a sliced print's reply, in the language of the request. */
 
 /** What the owner's approval card does next: start on the printer (`lan`), or open Bambu Connect. */
-export function approvalCard(it: boolean, lan: boolean, slicedOn: string | undefined, filament: string): string {
+export function approvalCard(
+  it: boolean,
+  lan: boolean,
+  slicedOn: string | undefined,
+  filament: string,
+  spool?: Spool,
+): string {
   if (it) {
     if (lan)
-      return `L'avvio sulla stampante aspetta la tua scheda di approvazione (${slicedOn ? `kaji.run su ${slicedOn} con lo strumento printer.start` : 'printer.start'} e gli argomenti lanPrint): una stampa per approvazione; libera il piatto e carica ${filament} sulla bobina esterna prima.`;
+      return `L'avvio sulla stampante aspetta la tua scheda di approvazione (${slicedOn ? `kaji.run su ${slicedOn} con lo strumento printer.start` : 'printer.start'} e gli argomenti lanPrint): una stampa per approvazione; libera il piatto prima${spool ? `; stampa dalla ${spoolText(spool, 'it')}` : ` e carica ${filament} sulla bobina esterna`}.`;
     return slicedOn
       ? `Aprirlo in Bambu Connect su ${slicedOn} aspetta la tua scheda di approvazione (kaji.run su ${slicedOn} con lo strumento bambu.handoff e gli argomenti handoff); NERV non avvia la stampa.`
       : 'Aprirlo in Bambu Connect aspetta la tua scheda di approvazione (bambu.handoff con gli argomenti handoff); NERV non avvia la stampa.';
   }
   if (lan)
-    return `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`;
+    return `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate${spool ? ` first; it prints from ${spoolText(spool, 'en')}` : ` and load ${filament} on the external spool first`}.`;
   return slicedOn
     ? `Opening it in Bambu Connect on ${slicedOn} waits for your approval card (kaji.run on ${slicedOn} with tool bambu.handoff and the handoff arguments); NERV does not start the print.`
     : 'Opening it in Bambu Connect waits for your approval card (bambu.handoff with the handoff arguments); NERV does not start the print.';
