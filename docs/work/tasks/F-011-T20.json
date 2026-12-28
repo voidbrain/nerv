@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-011-T20",
+  "parent": "F-011",
+  "title": "A panel asks one question by a route it names",
+  "goal": "The owner chooses on the Mosaico who answers, this computer's model or Claude, without changing the base's own setting",
+  "status": "implemented",
+  "acceptance": [
+    "GET /api/panel lists the routes that are set up now (local, claude-api), and POST /api/panel/ask takes one by name: Misato plans that question by it, and the next one, any other place and config.json keep the base's own setting (test/panel-misato-route.test.ts, a real Runtime with two stand-in models)",
+    "Every rule of the cloud route still decides: off, no key, no or used-up monthly limit, a category that is not allowed; the answer is then the reason in plain Italian or English, and the local model is not asked",
+    "A name this NERV does not know, the fleet chat, the print requests and a question that another main base would answer are refused with their reason, never answered by another route; what already ran is named",
+    "The answer names the route that gave it, and none when NERV wrote it; the stored route decision says cloud-by-owner-choice",
+    "A question without a route is as before, so an older panel keeps working; an older NERV sends no list, which the panel tells as an update that NERV needs",
+    "Limit: tool results do not go to the cloud route until the owner allows them, so a question that needs a tool is refused with claude-api chosen. Which categories to allow is the owner's decision in F-156-T04",
+    "The route stays with the request after a card, a restart and an answer to Misato's question; one that is off or unknown then ends it with the reason in words, and a request that named none goes on by the base's own route",
+    "A question sent as local is not read by an adviser on a cloud model or on another base, nor told to a cloud model later as an earlier message, in its summary or in the digest",
+    "A cloud judge is never asked about a Local question or its action; where one that can say no is left out, the action waits for the owner's card with that reason in Italian or English, and a no of any other judge still refuses (test/local-question-judges.test.ts)",
+    "Misato's lists of requests and approvals tell a cloud model no words of a Local request or of one from another base; an answer to a Local question that changes topic and names no route stays local",
+    "The Models page says what Local means, in both languages",
+    "Limit: an action that the owner approves to run on another base is judged there by that base's own settings, a cloud judge included; the choice does not travel with it yet",
+    "Limit: a fact or summary that the local model has written into Misato's memory follows the owner's rule for memory, whichever question it came from",
+    "The Mosaico has the switch (its own repository)"
+  ],
+  "dependsOn": [
+    "F-011-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "The panel link and the device",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": []
+}

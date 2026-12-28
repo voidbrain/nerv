@@ -19,6 +19,7 @@ import { CloudRouteSection } from './cloud-route.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { SubscriptionRouteSection, subscriptionOptions } from './subscription-route.ts';
 import { ThemeService } from './theme.ts';
 import {
   BxCard,
@@ -38,6 +39,12 @@ interface PilotRow {
 }
 
 const CONSULTANT_OFF = '__off__';
+
+/** A picker's value, `route:model`, as the settings take it. */
+function routed(encoded: string): { route: string; model: string } {
+  const [, route = 'local', model = encoded] = /^(local|cloud|subscription):(.*)$/.exec(encoded) ?? [];
+  return { route, model };
+}
 
 function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: string): string | undefined {
   const parts: string[] = [];
@@ -72,7 +79,7 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [BxCard, BxCombobox, BxSelect, CloudRouteSection],
+  imports: [BxCard, BxCombobox, BxSelect, CloudRouteSection, SubscriptionRouteSection],
   template: `
     <bx-card class="nerv-panel" flow [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
       <span bx-card-meta class="meta">
@@ -220,6 +227,11 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
                 (toggleEnabled)="setCloud($event)"
                 (toggleCode)="setCloudCode($event)"
               />
+              <nerv-subscription-route
+                [catalogue]="catalogue()"
+                [disabled]="busy() !== ''"
+                (toggleEnabled)="saveModels('subscription', { subscription: { enabled: $event } })"
+              />
             }
           </section>
         </div>
@@ -296,7 +308,8 @@ export class ModelsPanel {
   private readonly theme = inject(ThemeService);
   private readonly feed = inject(LiveFeed);
   private readonly explains = inject(ChangeExplains);
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
 
   /** Why the models could not be read; empty once they were. */
@@ -444,11 +457,10 @@ export class ModelsPanel {
   }
 
   protected readonly misatoOptions = computed<ComboboxOption[]>(() => {
-    const opts = this.modelOptions();
+    const opts = [...this.modelOptions(), ...subscriptionOptions(this.catalogue(), this.language.lang())];
     const current = this.misatoValue();
     if (current && !opts.some((o) => o.value === current)) {
-      const colon = current.indexOf(':');
-      opts.unshift({ value: current, label: colon >= 0 ? current.slice(colon + 1) : current });
+      opts.unshift({ value: current, label: routed(current).model });
     }
     return opts;
   });
@@ -463,8 +475,7 @@ export class ModelsPanel {
     const opts: ComboboxOption[] = [{ value: CONSULTANT_OFF, label: off, group: off }];
     opts.push(...this.modelOptions());
     if (current && current !== CONSULTANT_OFF && !opts.some((o) => o.value === current)) {
-      const colon = current.indexOf(':');
-      opts.push({ value: current, label: colon >= 0 ? current.slice(colon + 1) : current });
+      opts.push({ value: current, label: routed(current).model });
     }
     return opts;
   });
@@ -487,10 +498,7 @@ export class ModelsPanel {
   }
 
   protected async setMisato(encoded: string): Promise<void> {
-    const colon = encoded.indexOf(':');
-    const route = colon >= 0 ? (encoded.slice(0, colon) as 'local' | 'cloud') : 'local';
-    const model = colon >= 0 ? encoded.slice(colon + 1) : encoded;
-    await this.saveModels('misato', { misato: { route, model } });
+    await this.saveModels('misato', { misato: routed(encoded) });
   }
 
   protected async setCasper(model: string): Promise<void> {
@@ -502,10 +510,7 @@ export class ModelsPanel {
       await this.saveModels('consultant', { consultant: null });
       return;
     }
-    const colon = encoded.indexOf(':');
-    const route = colon >= 0 ? (encoded.slice(0, colon) as 'local' | 'cloud') : 'local';
-    const model = colon >= 0 ? encoded.slice(colon + 1) : encoded;
-    await this.saveModels('consultant', { consultant: { route, model } });
+    await this.saveModels('consultant', { consultant: routed(encoded) });
   }
 
   protected async setKeepLoaded(choice: string): Promise<void> {
@@ -560,7 +565,7 @@ export class ModelsPanel {
     }
   }
 
-  private async saveModels(key: string, body: Record<string, unknown>): Promise<void> {
+  protected async saveModels(key: string, body: Record<string, unknown>): Promise<void> {
     this.busy.set(key);
     this.problem.set('');
     this.saved.set(false);

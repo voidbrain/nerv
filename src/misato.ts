@@ -418,7 +418,7 @@ export function filterConsultantInput<T extends { name: string }>(
   const deny = new Set(policy.deny);
   const localOnly = new Set(policy.localOnly ?? []);
   const tools = (input.tools ?? []).filter((t) => !deny.has(t.name) && (!remote || !localOnly.has(t.name)));
-  const context = (input.context ?? []).filter((t) => !remote || !t.tainted);
+  const context = (input.context ?? []).filter((t) => !remote || (!t.tainted && !t.local));
   const previousAdvice = remote && input.tainted ? undefined : input.previousAdvice;
   return {
     allowed: true,

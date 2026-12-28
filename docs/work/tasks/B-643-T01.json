@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-643-T01",
+  "parent": "B-643",
+  "title": "Failing test first: the list of recent requests passes the check of tool results",
+  "goal": "The owner can ask Misato what he asked before and what is still open",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first in test/read-tool-shapes.test.ts and test/panel-misato-route.test.ts.",
+    "The declared shape of sorties.explain is one request or the list; the planner reads \"Returns: object or array\", and the planner pack of the Gauntlet is built again.",
+    "In the list a title, a reason and a question are cut to 160 characters, so twenty requests fit into one step.",
+    "A cloud model reads no words of a Local request or of one from another base in the list.",
+    "test/outside-text-writes.test.ts, which runs every reading tool, now fails when the check refuses a result.",
+    "2026-12-28, implemented in src/executors.ts and src/why.ts. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/executors.ts",
+    "src/why.ts",
+    "evals/gauntlet/nerv-planner-v1.json",
+    "test/read-tool-shapes.test.ts",
+    "test/panel-misato-route.test.ts",
+    "test/outside-text-writes.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": []
+}

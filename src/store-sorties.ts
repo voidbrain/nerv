@@ -1,3 +1,5 @@
+import { markKept } from './kept-requests.ts';
+import { keptOf } from './ledger-approvals.ts';
 import { printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
@@ -1257,6 +1259,7 @@ export class StoreSorties {
           }
         }),
       });
+      raw = markKept(tool, raw, (id) => keptOf(this.host.db, id));
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
     }
