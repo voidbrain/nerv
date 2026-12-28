@@ -156,8 +156,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         </ul>
       </bx-disclosure>
       <!-- Each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
-      <details class="tl-sec tl-prov" data-testid="tl-sec-providers">
-        <summary class="tl-h">{{ t().tlProviders }}</summary>
+      <bx-disclosure class="tl-sec tl-prov" data-testid="tl-sec-providers" [summary]="t().tlProviders">
         <p class="meta tl-allow" data-testid="tl-allowances">
           @for (line of allowanceLines(); track line) {
             <span data-testid="tl-allowance">{{ line }}</span>
@@ -221,9 +220,8 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           }
         </p>
         <p class="meta">{{ t().tlAllowanceHint }}</p>
-      </details>
-      <details class="tl-sec" data-testid="tl-sec-forecast" open>
-        <summary class="tl-h">{{ t().tlLabel }}</summary>
+      </bx-disclosure>
+      <bx-disclosure class="tl-sec" data-testid="tl-sec-forecast" [summary]="t().tlLabel" [open]="true">
         <!-- The Gantt's group rows take no buttons: each queue's state and controls stand over it. -->
         <nerv-queue-rows class="tl-queues" />
         <!-- The section's title once (the Gantt draws none), every forecast control in the Gantt's bar, and the
@@ -256,9 +254,8 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         @if (landingOnGantt()) {
           <ng-container [ngTemplateOutlet]="landingPanel" />
         }
-      </details>
-      <details class="tl-sec" data-testid="tl-sec-calendar" open>
-      <summary class="tl-h">{{ t().tlCalendar }}</summary>
+      </bx-disclosure>
+      <bx-disclosure class="tl-sec" data-testid="tl-sec-calendar" [summary]="t().tlCalendar" [open]="true">
       <!-- Night queues are numbered queues marked night, each with its runner, model and From/To. -->
       <fieldset class="tl-week" data-testid="tl-nights">
         <legend>{{ t().tlNight }}</legend>
@@ -385,9 +382,8 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       </ng-template>
       <p class="meta" data-testid="tl-cal-hint">{{ t().tlMoveHint }}</p>
       <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
-      </details>
-      <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
-      <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
+      </bx-disclosure>
+      <bx-disclosure class="tl-sec" data-testid="tl-sec-unscheduled" [summary]="t().tlUnscheduled + ' (' + unscheduled().length + ')'" [open]="true">
       @if (unscheduled().length) {
         <p class="tl-bar">
           <label
@@ -420,9 +416,8 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           </p>
         }
       </ng-template>
-      </details>
-      <details class="tl-sec" data-testid="tl-sec-baseline" open>
-        <summary class="tl-h">{{ t().tlPva }}</summary>
+      </bx-disclosure>
+      <bx-disclosure class="tl-sec" data-testid="tl-sec-baseline" [summary]="t().tlPva" [open]="true">
         <p class="tl-bar">
           <button type="button" class="btn" data-testid="tl-save-baseline" (click)="saveBaseline()">
             {{ t().tlSaveBaseline }}
@@ -446,7 +441,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         } @else if (!baselines().length) {
           <p class="meta">{{ t().tlNoBaseline }}</p>
         }
-      </details>
+      </bx-disclosure>
       <p class="meta small">{{ t().tlLegend }}</p>
     </div>
   `,
@@ -539,11 +534,9 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
     .tl-week legend {
       color: var(--muted);
     }
-    .tl-h {
-      font-size: 0.9rem;
-      font-weight: 600;
+    .tl-sec {
       margin: 16px 0 8px;
-      cursor: pointer;
+      --bx-disclosure-indent: 0;
     }
     bx-gantt {
       --bx-gantt-max-height: none;

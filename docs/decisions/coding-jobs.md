@@ -319,7 +319,7 @@ the temp folder, and without NERV's deny list `~/.cache` and `~/Library/Caches` 
 `.git` inside the workspace, and the
 repository's own Git folder is outside it, so what contains the job's Git is a **Git folder of its own** (review of
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
-points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
+points the worktree's `.git` file at it and passes it with `--add-dir` (since B-493-T20 hidden from agy itself, below). The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
 folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. Commits that are in a pack made during the run, or need an object that is only there, are refused; so is a HEAD that gives no commit ID. The run then fails with a message, never in silence (B-493-T11). A new pack or a leftover of one does not fail a run that made no commit or whose commits are all loose (B-493-T12).
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: the job command list
@@ -454,6 +454,21 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   is a `setup: agy's sandbox self-check failed` error and the job does not run. The files are removed; agy keeps the
   check's conversation in its own history. The job log names agy's version. Linux's sandbox hides a folder instead of
   refusing it, so the check is expected to refuse there (not run).
+- **agy's own git finds no repository** (B-493-T20). agy's process is outside its sandbox and its program file holds calls
+  of `git status` and diffs; whether print mode makes them is not known. A filter from the job's config would then run on
+  the host, and closing that config by rule would stop git in the job too, because a deny rule also closes reads. So for
+  an agy job the lent Git folder is one level down, `job-<id>.git/repo`, and agy is given `job-<id>.git`; the worktree's
+  `.git` file names a folder that does not exist (the file stays, so that `git worktree prune` keeps the worktree). That
+  closes the config, a `commondir` file and a submodule's own config alike.
+  - The job's commands find the repository through a `git` of NERV's, first on agy's path and beside the mark, where the
+    job cannot write. It names the Git folder only where the mark's closed folder cannot be read, so in the sandbox, and
+    only in the worktree outside a repository of the job's own. A command that calls git by its full path finds none.
+  - Deny rules close `.git` in the worktree, and `.git` and `HEAD` in `job-<id>.git`. The self-check tries to write them,
+    to move both folders to `/tmp` and back (another folder in their place would escape the rules), and asks git in the
+    sandbox for the job's Git folder. When one of them does not end as it must, the job is refused. How the real agy
+    answers them is not known until its first run (B-493-T08).
+  - Known limit: an agy that itself looked for repositories below the worktree, and ran git in one the job made there,
+    would run that one's filters.
 - **Cost per job**: 21 to 25 s, inside the job's time limit, and about 37,000 tokens (input, output and cache reads) on
   `gemini-4-hydrogen-low`, almost all of it agy's own system prompt; they count in the job's tokens.
 - **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the

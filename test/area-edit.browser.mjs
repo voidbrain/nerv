@@ -125,8 +125,8 @@ test(
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(click('[data-testid="li-tab-graph"]'));
-        await until(`!!document.querySelector('[data-testid="wg-arrange"] .toggle')`, 30000);
-        await evaluate(click('[data-testid="wg-arrange"] .toggle'));
+        await until(`!!document.querySelector('[data-testid="wg-arrange"] summary')`, 30000);
+        await evaluate(click('[data-testid="wg-arrange"] summary'));
         await until(`!!document.querySelector('[data-testid="wg-arrange-area"]')`, 30000);
         await evaluate(pick('alpha:docs'));
         await until(`(${lane}).join() === 'alpha:F-001-T01,now:divider,alpha:F-001-T02'`, 30000);

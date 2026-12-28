@@ -72,8 +72,9 @@ async function choose(evaluate, index, value) {
 }
 const row = (id) =>
   `document.querySelector('nerv-modules-panel [data-key="${id}"]')?.innerText.replace(/\\s+/g, ' ').trim()`;
-const flip = (id) => `document.querySelector('nerv-modules-panel [data-key="${id}"] input').click()`;
-const checked = (id) => `document.querySelector('nerv-modules-panel [data-key="${id}"] input')?.checked`;
+const flip = (id) => `document.querySelector('nerv-modules-panel [data-key="${id}"] [role="switch"]').click()`;
+const checked = (id) =>
+  `JSON.parse(document.querySelector('nerv-modules-panel [data-key="${id}"] [role="switch"]')?.getAttribute('aria-checked') ?? 'null')`;
 
 test(
   'the Modules panel switches a module: config, offered tools, cards and calls follow; on needs no new grant',
@@ -127,10 +128,20 @@ test(
           'no backlog IDs in what the panel says',
         );
 
+        // F-178-T03: a change the service refuses leaves the switch as the module is.
+        await evaluate(`window.realFetch = window.fetch; window.fetch = (u, o) => o?.method === 'PUT'
+          ? Promise.resolve(new Response('{"error":"refused"}', { status: 500, headers: { 'content-type': 'application/json' } }))
+          : window.realFetch(u, o); 0`);
+        await evaluate(flip('grover'));
+        await until(`!!document.querySelector('nerv-modules-panel [role="alert"]')`, 10000);
+        await until(`${checked('grover')} === true`, 5000);
+        await evaluate(`window.fetch = window.realFetch; 0`);
+
         // Grover off: config keeps the grants, Misato is offered no Grover tool, the hub is not asked.
         await evaluate(flip('grover'));
         await until(`${checked('grover')} === false`, 10000);
-        assert.equal(await evaluate(row('grover')), 'Grover Off Not asked while off Tools: 1');
+        // The switch flips at once; its line follows when the service has answered.
+        await until(`${row('grover')} === 'Grover Off Not asked while off Tools: 1'`, 10000);
         const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
         assert.equal(config.tools.mcp.find((s) => s.id === 'grover').off, true);
         assert.deepEqual(config.tools.grants, JSON.parse(granted).tools.grants, 'grants kept');

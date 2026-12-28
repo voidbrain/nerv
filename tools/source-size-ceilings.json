@@ -1,5 +1,5 @@
 {
-  "src/agy-self-check.ts": 722,
+  "src/agy-self-check.ts": 679,
   "src/api-credit-proxy.ts": 656,
   "src/batch-river.ts": 1305,
   "src/batteries.ts": 920,
@@ -13,7 +13,7 @@
   "src/coding-job-history.ts": 673,
   "src/coding-job-output.ts": 741,
   "src/coding-job-runner.ts": 1395,
-  "src/coding-job.ts": 2349,
+  "src/coding-job.ts": 2273,
   "src/config.ts": 1097,
   "src/coordinator-promote.ts": 792,
   "src/coordinator-shipping.ts": 1082,

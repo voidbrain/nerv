@@ -124,6 +124,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`document.querySelectorAll('[data-testid="wg-turn-paste"] bx-copy-block button')[1].click()`);
           assert.deepEqual(await evaluate('window.__copied'), [LONG]);
+          // The round chat button floats over the page's end: bring the copied note out from under it.
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-turn-paste"] .bx-copy-note')].at(-1).scrollIntoView({ block: 'center' })`,
+          );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), NO_FINDINGS, 'axe on Your turn');
           assert.deepEqual(errors, [], 'no page errors');

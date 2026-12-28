@@ -172,7 +172,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(/Merge \S/.test(line) && !/merge\s+merge/i.test(line), `Merge, then its time: ${line}`);
           // The heading took the focus and scrolled the page: bring the section's heading out from under the sticky bar.
           await evaluate(
-            `${q('nerv-timeline [data-testid="tl-sec-calendar"] > .tl-h')}.scrollIntoView({ block: 'center' })`,
+            `${q('nerv-timeline [data-testid="tl-sec-calendar"] summary')}.scrollIntoView({ block: 'center' })`,
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(

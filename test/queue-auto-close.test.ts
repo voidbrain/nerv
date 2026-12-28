@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { LEDGER_SCHEMA } from '../src/ledger.ts';
 import { closeBatch } from '../src/queue-close.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import type { QueueNext } from '../src/queue-store.ts';
+import type { QueueJob } from '../src/queue-grants.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { sweepProposal, type StepEvidence } from '../src/queue-sweep.ts';
@@ -260,6 +262,37 @@ describe('F-185-T37 the automatic report', () => {
     const text = report(b, new Map([[A, closed]]));
     assert.match(text, /## Landed\n- none/);
     assert.match(text, /## Failed\n- alpha:F-001-T01 · #7 · closed without merging/);
+  });
+
+  it('B-516-T13: a done step whose PR did not open waits on the owner, with why and where its work is', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(LEDGER_SCHEMA);
+    db.exec('PRAGMA foreign_keys = OFF');
+    const action = db.prepare(
+      'INSERT INTO actions(id, sortie_id, tool, args, ballot, created) VALUES(?, ?, ?, ?, ?, ?)',
+    );
+    const event = db.prepare('INSERT INTO events(sortie_id, action_id, kind, payload, created) VALUES(?, ?, ?, ?, ?)');
+    let n = 0;
+    const push = (job: string, kind: string, payload: object) => {
+      const id = `x${++n}`;
+      action.run(id, 's', 'coding.push_pr', JSON.stringify({ branch: `coding/${job}` }), '{}', '2030-01-08T09:00:00Z');
+      event.run('s', id, kind, JSON.stringify(payload), '2030-01-08T09:00:00Z');
+    };
+    push('f-001-t01-0a1b2c3d', 'action.failed', { error: 'GitHub did not answer.\nMore words' });
+    push('f-001-t02-0a1b2c3d', 'action.failed', { error: 'GitHub did not answer.' });
+    push('f-001-t02-0a1b2c3d', 'action.done', {});
+    const job = (step: string, jobId: string) => ({ step, jobId, state: 'ended' }) as unknown as QueueJob;
+    const b = settled([[A, { state: 'done', pr: 7 }]]);
+    b.steps = [A, B, C].map((step) => ({ step, state: 'done', pr: null, note: null })) as unknown as typeof b.steps;
+    const jobs = [job(A, 'f-001-t01-0a1b2c3d'), job(B, 'f-001-t02-0a1b2c3d')];
+    const text = closeBatch(b, [], new Map(), jobs, db).report;
+    const part = (h: string) => text.split(`## ${h}\n`)[1]!.split('\n\n')[0]!;
+    assert.equal(
+      part('Waiting on the owner'),
+      `- ${A} · done, but its PR did not open: GitHub did not answer. Its work is on coding/f-001-t01-0a1b2c3d: Open PR on its job (Coding page) tries again.`,
+    );
+    assert.equal(part('Landed'), '- none', 'nothing without a PR reads as landed');
+    assert.equal(part('Done, no PR named'), `- ${B}\n- ${C}`);
   });
 
   it('a skip that names no owner action is Failed', () => {
