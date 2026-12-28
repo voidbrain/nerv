@@ -33,6 +33,8 @@ After a crash it is started once more for the same question; then the owner read
 
 ## Limits
 
+- Mac and Linux only. On Windows NERV does not look for the program and does not offer this way: starting, stopping and checking
+  it there was not tried.
 - The same rule as the queues: while the subscription's window is held (90%, `src/window-hold.ts`) the question is refused.
   At the provider's own limit too. The answer says so and when it renews; **no other route answers instead.**
 - The categories of the cloud route (F-156) count here too: it is Anthropic's cloud either way. The euro limit does not: no

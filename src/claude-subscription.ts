@@ -114,7 +114,8 @@ export function subscriptionEnv(env: NodeJS.ProcessEnv): Record<string, string> 
 }
 
 /** The owner's claude program, on PATH or where its installers put it. A test names a stand-in, and never finds the real one. */
-export function claudeProgram(env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function claudeProgram(env: NodeJS.ProcessEnv = process.env, on = process.platform): string | undefined {
+  if (on === 'win32') return undefined; // its start and end are not tried there
   if (underTestRunner()) return env.NERV_TEST_CLAUDE;
   const folders = (gitCommandEnv(env, toolDirs(env.HOME)).PATH ?? '').split(delimiter);
   return folders.map((f) => join(f, 'claude')).find((f) => existsSync(f));
