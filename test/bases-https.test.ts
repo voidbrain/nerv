@@ -21,7 +21,9 @@ const serves = (port: number, at = 443) =>
     Web: { [`nerv-01.${TAILNET}:${at}`]: { Handlers: { '/': { Proxy: `http://127.0.0.1:${port}` } } } },
   });
 
-test('B-644: Tailscale is asked as a command line, also from a service without a terminal', async () => {
+const posix = { skip: process.platform === 'win32' ? 'a shell script stands in for the macOS app' : false };
+
+test('B-644: Tailscale is asked as a command line, also from a service without a terminal', posix, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-tailscale-'));
   const program = join(dir, 'Tailscale');
   // As the macOS app's program: without this variable and without a terminal it tries to open its window.
