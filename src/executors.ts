@@ -926,7 +926,8 @@ const rawToolDocs: ToolDoc[] = [
   },
 ];
 export type ResultShapeField = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'object|null' | 'string|null';
-export type ResultShape = { kind: 'array' } | { kind: 'object'; required: Record<string, ResultShapeField> };
+export type ResultShape =
+  { kind: 'array' } | { kind: 'object'; required: Record<string, ResultShapeField>; orArray?: true };
 
 export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'reminders.list': { kind: 'array' },
@@ -940,7 +941,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
     kind: 'object',
     required: { ok: 'boolean', status: 'string', results: 'array', working: 'array', answer: 'string' },
   },
-  'sorties.explain': { kind: 'object', required: {} },
+  'sorties.explain': { kind: 'object', required: {}, orArray: true }, // B-643: without a ref, the list
   'approvals.list': { kind: 'object', required: { approvals: 'array', questions: 'array' } },
   'agency.status': { kind: 'object', required: { health: 'object' } },
   'work.agenda': {
@@ -981,7 +982,7 @@ export function validateToolResult(toolName: string, result: unknown): unknown {
     }
     return result;
   }
-  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+  if (!result || typeof result !== 'object' || (Array.isArray(result) && !shape.orArray)) {
     throw new Error(`Malformed result from ${toolName}: field "<root>" expected object.`);
   }
   const rec = result as Record<string, unknown>;
@@ -997,7 +998,7 @@ export function validateToolResult(toolName: string, result: unknown): unknown {
 export function formatResultShape(shape: ResultShape): string {
   if (shape.kind === 'array') return 'array';
   const entries = Object.entries(shape.required);
-  if (entries.length === 0) return 'object';
+  if (entries.length === 0) return shape.orArray ? 'object or array' : 'object';
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}: ${v}`).join(', ')}}`;
 }
 
