@@ -36,6 +36,7 @@ const TRAILING =
   /^(.+?)[,;]?\s+(?:(?:e|and|anche|also|in)\s+)*(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3}|[a-z]+)\s+(?:pezzi|copie|pieces|copies))$/iu;
 /** "di" and "of" also stand in a file's own name ("supporto di bobina"): after them only a filament is a material. */
 const FILAMENT = /^(?:tpu|pla|asa|abs|petg)\b/iu;
+const KNOWN = /^(?:tpu|pla|asa|abs|petg)$/iu;
 const MATERIAL = /^(.+?)[,;]?\s+(in|di|of)\s+([a-z][\w-]*)$/iu;
 const ARTICLE = /^(?:(?:il|lo|la|i|gli|le|the)\s+|l['’]\s*)/iu;
 const POLITE = /[\s,]+(?:per\s+favore|please)$/iu;
@@ -163,7 +164,7 @@ export function prepareLoosePrint(
   const read = deps.read(home, picked.file);
   // F-121-T14: the owner's word first, then the file's own.
   const own = misc.material || read.status !== 'ok' ? undefined : miscMaterial(home, name, read.content);
-  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material ?? own, language);
+  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material ?? own, language, !!own);
   if (profile.status === 'ask') {
     const why = own ? (it ? `Il filamento del file è ${own}. ` : `The file's filament is ${own}. `) : '';
     return say(`${picked.file}: ${why}${profile.question.replace('…', () => named(name))}`, {
@@ -283,14 +284,17 @@ export function pickMiscProfile(
   allowlist: readonly SlicerProfile[],
   material?: string,
   lang: 'it' | 'en' = 'en',
+  /** The file's own word: only the name of a filament NERV knows chooses. */
+  fromFile = false,
 ): MiscProfile {
   const it = lang === 'it';
   const names = allowlist.map((profile) => profile.name).join(', ') || '(none)';
-  const exact = allowlist.filter((profile) => material && key(profile.name) === key(material));
+  const usable = fromFile && !KNOWN.test(material!) ? [] : allowlist;
+  const exact = usable.filter((profile) => material && key(profile.name) === key(material));
   const candidates = exact.length
     ? exact
     : material
-      ? allowlist.filter((profile) =>
+      ? usable.filter((profile) =>
           key(profile.name)
             .split(/[^a-z0-9]+/u)
             .includes(key(material)),
@@ -298,7 +302,7 @@ export function pickMiscProfile(
       : allowlist;
   if (candidates.length === 1) {
     const profile = candidates[0]!;
-    const own = words(profile.name).find((word) => /^(?:tpu|pla|asa|abs|petg)$/iu.test(word));
+    const own = words(profile.name).find((word) => KNOWN.test(word));
     return { status: 'ok', profile, material: own?.toUpperCase() ?? material ?? profile.name };
   }
   return {
@@ -370,7 +374,7 @@ export function printWords(
   const profiles = readSlicerProfiles(home);
   // F-121-T14: a file that says its material was not asked about one.
   const own = material || !files.includes(name) ? undefined : fileMaterial(home, name);
-  if (pickMiscProfile(profiles, material ?? own).status === 'ask') {
+  if (pickMiscProfile(profiles, material ?? own, 'en', !!own).status === 'ask') {
     const used = telling(left);
     const exact = profiles.filter((p) => used.length && used.every((word) => words(key(p.name)).includes(word)));
     if (exact.length === 1) {

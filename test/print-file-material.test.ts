@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { execute } from '../src/executors.ts';
-import { keepModel, readModel } from '../src/model-file.ts';
+import { keepModel, miscMaterial, readModel } from '../src/model-file.ts';
 import { aboutModel } from '../src/model-view.ts';
 import type { PrintPartReply } from '../src/print-job.ts';
 import { Store } from '../src/store.ts';
@@ -44,6 +44,15 @@ describe('F-121-T14: the material written in a 3MF', () => {
     assert.equal(material(madeIn(['PLA', 'TPU'], [undefined, 2])), undefined);
     assert.equal(material(madeIn(['PLA', 'TPU'], [0, 2])), undefined);
     assert.equal(material(madeIn(['PLA', 'PLA'], [undefined, 2])), 'PLA');
+  });
+  it('is found in a moment in a file made to be slow: many objects that say nothing, many filaments', () => {
+    const settings = {
+      'Metadata/project_settings.config': JSON.stringify({ filament_type: Array(300_000).fill('PLA') }),
+      'Metadata/model_settings.config': '<object>'.repeat(300_000),
+    };
+    const start = performance.now();
+    assert.equal(miscMaterial('unused', 'x.3mf', storedZip(settings)), 'PLA');
+    assert.ok(performance.now() - start < 3000);
   });
   it('is said on the page, also one NERV does not know', () => {
     const { about } = readModel('x.3mf', madeIn(['PA-CF']));

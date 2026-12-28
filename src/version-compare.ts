@@ -305,6 +305,10 @@ async function worktreeAt(name: string, path: string, admin: string): Promise<Wo
   return { name, path, admin, head };
 }
 
+/** The project's own checkout. */
+export const checkoutOf = async (repoPath: string): Promise<Worktree> =>
+  worktreeAt('checkout', await realpath(repoPath), await realpath(join(repoPath, '.git')));
+
 /**
  * The project's worktrees in its own worktree folders. A coding job can write the entries of the shared Git folder, so
  * an entry that points anywhere else, or at a link, is none of them.
@@ -397,7 +401,7 @@ async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Compar
   }
   const tree =
     side.kind === 'checkout'
-      ? await worktreeAt('checkout', await realpath(repo.localPath), await realpath(join(repo.localPath, '.git')))
+      ? await checkoutOf(repo.localPath)
       : (await worktrees(repo.localPath)).find((w) => w.name === side.name);
   if (!tree) throw new CompareError(404, 'This project has no worktree with that name.');
   const commit =

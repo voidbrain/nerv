@@ -219,16 +219,23 @@ const projectOf = (zip: ReturnType<typeof archive>): Record<string, unknown> => 
 const plainMaterial = (value: unknown): string | undefined =>
   typeof value === 'string' && value && word(value) === value.toUpperCase() ? word(value) : undefined;
 
-/** F-121-T14: the one filament type the parts are set to; without such a setting, the only one of the project. */
+/** F-121-T14: the one filament type the parts are set to; where one says nothing, the only one of the project. */
 function partsMaterial(config: string | undefined, project: Record<string, unknown>): string | undefined {
-  const types = [project.filament_type].flat();
-  const set = [...(config ?? '').matchAll(/<metadata(\s[^<>]*)>/g)]
-    .filter(([, tag]) => attribute(tag!, 'key') === 'extruder')
-    .map(([, tag]) => Number(attribute(tag!, 'value')))
-    // 0: as the object it is in.
-    .filter((n) => n !== 0);
-  const used = new Set((set.length ? set.map((n) => types[n - 1]) : types).map(plainMaterial));
-  return used.size === 1 ? [...used][0] : undefined;
+  const types = [project.filament_type].flat().map(plainMaterial);
+  // An object that does not say may be in any of the project's.
+  const any = [...new Set(types)].slice(0, 2);
+  const used = new Set<string | undefined>();
+  const objects = (config ?? '').split(/<object(?=[\s>])/).slice(1);
+  for (const object of objects.length ? objects : ['']) {
+    const set = [...object.matchAll(/<metadata(\s[^<>]*)>/g)]
+      .filter(([, tag]) => attribute(tag!, 'key') === 'extruder')
+      .map(([, tag]) => Number(attribute(tag!, 'value')))
+      // 0: as the object it is in.
+      .filter((n) => n !== 0);
+    for (const type of set.length ? set.map((n) => types[n - 1]) : any) used.add(type);
+    if (used.size > 1) return undefined;
+  }
+  return [...used][0];
 }
 
 function read3mf(content: Buffer): {

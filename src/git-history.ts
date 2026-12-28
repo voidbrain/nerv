@@ -5,7 +5,7 @@
  */
 import { redactOutput } from './coding-job-output.ts';
 import { emptyTree, type AllowedCodingRepo } from './coding-job.ts';
-import { BRANCH, CompareError, comparing, worktrees, type CompareOptions } from './version-compare.ts';
+import { BRANCH, checkoutOf, CompareError, comparing, worktrees, type CompareOptions } from './version-compare.ts';
 
 /** How many commits can be asked for. */
 export const HISTORY_LIMITS = [500, 2000] as const;
@@ -70,12 +70,32 @@ export function gitHistory(
       return hash ? [{ hash, name: name!, remote: line.endsWith(` ${origin}`) }] : [];
     });
     const trees = await worktrees(repo.localPath);
-    const apart = trees.flatMap(({ name, head }) => (head && 'commit' in head ? [{ hash: head.commit, name }] : []));
-    let from = [...tips, ...apart].map((t) => t.hash);
+    const checkout = await checkoutOf(repo.localPath);
+    // A job can write its worktree's HEAD: only a commit this project has counts, by its whole number.
+    const heads = [...trees, checkout].flatMap(({ name, head }) =>
+      head && 'commit' in head ? [{ name, asked: head.commit }] : [],
+    );
+    const found = heads.length
+      ? await run.git(['cat-file', '--batch-check'], heads.map((h) => `${h.asked}^{commit}\n`).join(''))
+      : '';
+    const lines = found.split('\n');
+    const commitAt = new Map(
+      heads.flatMap((h, i) => {
+        const hash = /^([0-9a-f]+) commit /.exec(lines[i]!)?.[1];
+        return hash ? [[h.asked, hash]] : [];
+      }),
+    );
+    const apart = trees.flatMap(({ name, head }) => {
+      const hash = head && 'commit' in head && commitAt.get(head.commit);
+      return hash ? [{ hash, name }] : [];
+    });
+    const here = checkout.head && 'commit' in checkout.head ? commitAt.get(checkout.head.commit) : undefined;
+    let from = [...tips, ...apart].map((t) => t.hash).concat(here ?? []);
     if (asked !== null) {
-      const head = asked ? trees.find((w) => w.name === asked)?.head : { branch: repo.defaultBranch };
+      const head = (asked ? trees.find((w) => w.name === asked) : checkout)?.head;
       const own =
-        head && ('commit' in head ? head.commit : tips.find((t) => !t.remote && t.name === head.branch)?.hash);
+        head &&
+        ('commit' in head ? commitAt.get(head.commit) : tips.find((t) => !t.remote && t.name === head.branch)?.hash);
       if (!own) throw new CompareError(404, 'This project has no worktree with that name, or it has no commit.');
       const main = [repo.defaultBranch, `origin/${repo.defaultBranch}`];
       from = [own, ...tips.filter((t) => main.includes(t.name)).map((t) => t.hash)];
