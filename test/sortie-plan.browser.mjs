@@ -26,6 +26,7 @@ const WORDS = {
     answered: 'Answered on Neutral base. No actions ran on this base.',
     inspect: 'Inspect on Neutral base',
     again: 'Read again from Neutral base',
+    reading: 'Reading from Neutral base',
     there: /^Neutral base · done · Neutral why ?reminders\.list green · grant \(eva-02\) ?MELCHIOR: Neutral reason$/,
     failed: 'Could not inspect on Neutral base: The base did not answer.',
     unanswered: '1 request for another base has no answer yet.',
@@ -44,6 +45,7 @@ const WORDS = {
     answered: 'Ha risposto Neutral base. Nessuna azione su questa base.',
     inspect: 'Guarda su Neutral base',
     again: 'Rileggi da Neutral base',
+    reading: 'Leggo da Neutral base',
     there: /^Neutral base · fatta · Neutral why ?reminders\.list green · grant \(eva-02\) ?MELCHIOR: Neutral reason$/,
     failed: 'Non letta su Neutral base: The base did not answer.',
     unanswered: '1 richiesta per un’altra base non ha ancora risposta.',
@@ -61,10 +63,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const store = new Store(':memory:');
     const base = { id: 'NERV-02', name: 'Neutral base' };
     let answers = true;
+    /** The other base's answer waits for this. */
+    let held = Promise.resolve();
     Object.assign(store, {
       setLanguage: async (/** @type {string} */ l) => ({ language: l }),
       remoteSortie: async (/** @type {string} */ at, /** @type {string} */ id) => {
         assert.deepEqual([at, id], [base.id, REMOTE]);
+        await held;
         if (!answers) throw new Error('The base did not answer.');
         const ballot = { pattern: 'green', outcome: 'grant', executor: 'eva-02', reason: 'Neutral' };
         const verdicts = [{ seat: 'melchior', vote: 'approve', reason: 'Neutral reason' }];
@@ -165,7 +170,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await pick(away);
         await is(flat('sd-empty'), w.answered);
         await is(flat('sd-inspect'), w.inspect);
+        // While the answer is held back, a screen reader hears what runs, in the page's language.
+        let answer = () => {};
+        held = new Promise((done) => (answer = () => done(undefined)));
         await press('sd-inspect');
+        await is(`${plan}.querySelector('[data-testid=sd-inspect] .bx-button-said')?.textContent.trim()`, w.reading);
+        answer();
         await is(flat('sd-inspect'), w.again);
         assert.match(await evaluate(flat('sd-there')), w.there);
         await axe('read on the other base');
