@@ -83,7 +83,15 @@ const none = () => null;
 
 function setup(g: ReturnType<typeof github>, spare?: () => Promise<boolean>) {
   const clock = { now: START };
-  const make = () => new LandingZoneReader(g.run, () => clock.now, none, undefined, undefined, spare);
+  const make = () =>
+    new LandingZoneReader(
+      (args) => g.run(args),
+      () => clock.now,
+      none,
+      undefined,
+      undefined,
+      spare,
+    );
   const reader = make();
   return {
     clock,
@@ -178,6 +186,18 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
     assert.deepEqual(await z.next(), await z.whole());
   });
 
+  it('a read refused for the limit keeps what it has', async () => {
+    const g = github(pr(3, { state: 'OPEN' }), pr(2));
+    const z = setup(g);
+    const first = await z.read();
+    const { run } = g;
+    g.run = (args) => {
+      if (args[0] === 'api') return run(args);
+      throw Object.assign(new Error('gh'), { stderr: 'GraphQL: API rate limit already exceeded for user ID 1.' });
+    };
+    assert.deepEqual(await z.next(), first);
+  });
+
   it('below the reserve with nothing read yet it says why, in plain words', async () => {
     const g = github(pr(2));
     const view = await setup(g, async () => false).read();
@@ -240,6 +260,35 @@ describe("B-516-T16 what is left of GitHub's limit", () => {
     limit.note(says(4900, reset, 'core'));
     assert.equal(await limit.spare(), false);
     assert.equal(asked.length, 0);
+  });
+
+  it('GitHub answers from two counts with their own renewal: the lower one holds until it renews', async () => {
+    const { limit, asked, clock } = setup([says(4000, reset + 5 * 60_000)]);
+    limit.note(says(14, reset));
+    limit.note(says(2600, reset - 5 * 60_000));
+    assert.deepEqual(limit.short(), { remaining: 14, resetAt: reset });
+    assert.equal(await limit.spare(), false);
+    assert.equal(asked.length, 0);
+    clock.now = reset + 1;
+    assert.equal(await limit.spare(), true);
+  });
+
+  it('a read that GitHub refuses for its limit is not tried again before the limit renews', async () => {
+    const { limit, asked, clock } = setup([says(3000, reset), says(0, reset), says(5000, reset + 3_600_000)]);
+    let tried = 0;
+    const gh = limit.guard(async () => {
+      tried++;
+      throw Object.assign(new Error('gh'), { stderr: 'GraphQL: API rate limit already exceeded for user ID 1.' });
+    });
+    await assert.rejects(gh([]), /gh/);
+    for (let minute = 1; minute < 20; minute++) {
+      clock.now += 60_000;
+      await assert.rejects(gh([]), /nearly used up/);
+    }
+    assert.deepEqual([tried, asked.length], [1, 2]);
+    clock.now = reset + 1;
+    await assert.rejects(gh([]));
+    assert.equal(tried, 2);
   });
 
   it('holds nobody when GitHub does not say, and hears a refusal of gh', async () => {
