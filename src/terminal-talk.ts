@@ -57,6 +57,8 @@ interface Link {
   limit: number;
   /** The open question of each window. */
   asks: Map<string, Question>;
+  /** The ledger is writing ten more: a second press adds nothing. */
+  adding?: boolean;
 }
 interface Channel extends TalkPlace {
   /** As the other agent reads it: "Codex · relay". */
@@ -64,6 +66,8 @@ interface Channel extends TalkPlace {
   sortieId: string;
   server?: Server;
   link?: Link;
+  /** The ledger is writing a connection of this window: a second press makes no other one, and no record. */
+  joining?: boolean;
   wish?: true;
   /** No wish is taken before this time. */
   quietUntil: number;
@@ -88,7 +92,7 @@ const clean = (text: string): string =>
     text
       .replaceAll(/\r\n?/g, '\n')
       .replaceAll('\t', '  ')
-      .replaceAll(/(?!\n)[\p{Cc}\p{Cf}\u2028\u2029]/gu, ''),
+      .replaceAll(/(?!\n)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu, ''),
   );
 const quoted = (text: string): string => text.replaceAll(/^/gm, '> ');
 
@@ -186,10 +190,15 @@ export class TerminalTalk {
     else if (act === 'end') await this.end(link, 'owner', device);
     else {
       const { limit } = link;
-      if (link.messages < limit) throw new TerminalRefused(409, 'There are messages left.');
-      await this.note(link, 'more', { device });
       // Two pages that press at once give ten more, not twenty.
-      link.limit = limit + TALK_MESSAGES;
+      if (link.messages < limit || link.adding) throw new TerminalRefused(409, 'There are messages left.');
+      link.adding = true;
+      try {
+        await this.note(link, 'more', { device });
+        link.limit = limit + TALK_MESSAGES;
+      } finally {
+        link.adding = false;
+      }
       this.tell(link);
     }
   }
@@ -203,6 +212,8 @@ export class TerminalTalk {
         throw new TerminalRefused(404, 'One of the two windows has ended.');
     };
     free();
+    if (channel.joining || peer.joining)
+      throw new TerminalRefused(409, 'One of the two windows is being connected already.');
     const link: Link = {
       ids: [id, other as string],
       sortieId: channel.sortieId,
@@ -211,7 +222,12 @@ export class TerminalTalk {
       limit: TALK_MESSAGES,
       asks: new Map(),
     };
-    await this.note(link, 'connected', { device });
+    channel.joining = peer.joining = true;
+    try {
+      await this.note(link, 'connected', { device });
+    } finally {
+      channel.joining = peer.joining = false;
+    }
     try {
       free();
     } catch (e) {
@@ -332,15 +348,16 @@ export class TerminalTalk {
       return no(`Your last question is still open: run "$NERV_TALK" wait for its answer, then ask the next.`);
     if (act === 'answer' && (!theirs?.read || theirs.answer !== undefined))
       return no('There is no question to answer. "$NERV_TALK" wait brings the next one.');
-    if (typeof text !== 'string' || !text.trim()) return no('Send a text.');
+    const words = typeof text === 'string' ? clean(text) : '';
+    if (typeof text !== 'string' || !words.trim()) return no('Send a text.');
     if (Buffer.byteLength(text) > MAX_TEXT) return no('The text is longer than 8 KB. Send less, or name a file.');
     if (link.messages >= link.limit)
       return no(
         `Not sent: ${link.messages} messages were exchanged. The owner can allow ${TALK_MESSAGES} more on the Coding page.`,
       );
     link.messages++;
-    if (act === 'ask') link.asks.set(id, { text: clean(text) });
-    else theirs!.answer = clean(text);
+    if (act === 'ask') link.asks.set(id, { text: words });
+    else theirs!.answer = words;
     this.tell(link);
     return act === 'ask' ? this.wait(id, channel, link, seconds, gone) : yes('Your answer is on its way.');
   }
@@ -348,8 +365,11 @@ export class TerminalTalk {
   private wish(id: string, channel: Channel): Reply {
     if (channel.link) return yes(this.says(id, channel.link));
     if (this.now() < channel.quietUntil) return no('The owner said "not now". Ask again later, or ask the owner.');
-    channel.wish = true;
-    this.changed(id);
+    // Asked again, nothing changed: the pages need not read the list each time.
+    if (!channel.wish) {
+      channel.wish = true;
+      this.changed(id);
+    }
     return yes(
       'The owner sees your wish on the Coding page. Only the owner connects two windows, and picks the other one. "$NERV_TALK" list says whether it is done.',
     );
