@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { BxButton, BxSelect } from '@voidbrain/bricks/components';
+import { clockWhen } from '../../src/dates.ts';
 import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { TALK_WORDS } from './agents-talk-words.ts';
 import { Language } from './language.ts';
@@ -160,11 +161,7 @@ export class AgentsTalk {
   protected readonly connected = computed(() => {
     const link = this.talk()?.with;
     if (!link) return '';
-    const time = new Date(link.at).toLocaleTimeString(this.language.lang(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
+    const time = clockWhen(link.at, this.language.lang(), { now: new Date() });
     return this.w()
       .connected.replace('{name}', () => this.name(link.id))
       .replace('{time}', time);
