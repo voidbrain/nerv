@@ -52,5 +52,11 @@
   "category": "code",
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 2932,
+      "note": "opened by NERV from coding/f-158-t01-8db83aae"
+    }
   ]
 }
