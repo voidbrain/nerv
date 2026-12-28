@@ -9,7 +9,13 @@ import { dirname, join } from 'node:path';
 
 const IMPORT = /^import (?!type )(?:([^;]*?) from )?'(\.[^']+)';/gms;
 /** `{ type A, type B }`: nothing is loaded for it. */
-const onlyTypes = (names: string | undefined) => !!names && /^\{(\s*type [^,}]+,?)+\s*\}$/.test(names);
+const onlyTypes = (names: string | undefined) =>
+  !!names?.startsWith('{') &&
+  names
+    .slice(1, -1)
+    .split(',')
+    .map((name) => name.trim())
+    .every((name) => !name || name.startsWith('type '));
 
 /** The first circle through `from`, as the files on the way. */
 function circle(from: string, imports: ReadonlyMap<string, readonly string[]>): string[] | undefined {
