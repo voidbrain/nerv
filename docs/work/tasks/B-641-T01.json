@@ -20,6 +20,8 @@
     "web/src/live-feed.ts",
     "web/src/app.ts",
     "web/src/terminals-panel.ts",
+    "web/src/terminal-closing.ts",
+    "web/src/terminal-drop-words.ts",
     "web/src/terminal-window.ts",
     "web/src/i18n.ts",
     "test/stream-slots.test.ts",

@@ -121,7 +121,11 @@ test('a hidden page gives its stream back and goes on where it was once it is sh
   let refused = false;
   let offset = 0;
   try {
-    const reader = { offset: () => offset, refused: (on: boolean) => void (refused ||= on), event: () => {} };
+    const reader = {
+      offset: () => offset,
+      missing: (why: string) => void (refused ||= why === 'refused'),
+      event: () => {},
+    };
     const following = followJob(session, 'job', end.signal, reader, undefined);
     await soon();
     assert.equal(asked.length, 1);

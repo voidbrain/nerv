@@ -105,7 +105,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await call(
                 'Runtime.evaluate',
                 {
-                  expression: `document.querySelector('[data-testid="cj-waits"]')?.textContent.trim() ?? ''`,
+                  expression: `document.querySelector('[data-testid="cj-elsewhere"]')?.textContent.trim() ?? ''`,
                   returnByValue: true,
                 },
                 sessionId,

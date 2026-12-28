@@ -17,7 +17,7 @@ import {
 import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { dropRoots, findDropped, macMayAsk, quotePath, searchDropped } from '../src/terminal-drop.ts';
+import { dropRoots, findDropped, quotePath, saidSilent, searchDropped } from '../src/terminal-drop.ts';
 
 const ESC = '\x1b';
 
@@ -225,9 +225,9 @@ test('B-642: a date in whole seconds, as Safari gives it, still finds the file',
 });
 
 test('B-642: only a silent folder that macOS protects may be waiting for its question', () => {
-  assert.equal(macMayAsk(['~/code/relay', '~/Downloads'], 'darwin'), true);
-  assert.equal(macMayAsk(['~/code/relay'], 'darwin'), false);
-  assert.equal(macMayAsk(['~/Downloads'], 'linux'), false);
+  assert.equal(saidSilent(['~/code/relay', '~/Downloads'], 'darwin').asks, true);
+  assert.equal(saidSilent(['~/code/relay'], 'darwin').asks, undefined);
+  assert.equal(saidSilent(['~/Downloads'], 'linux').asks, undefined);
 });
 
 test('files found side by side come in the order of the folders, whichever answers first', async (t) => {

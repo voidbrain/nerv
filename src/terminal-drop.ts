@@ -70,9 +70,14 @@ export function dropRoots(folders: readonly TerminalFolder[], own: { path: strin
 const sameDate = (disk: number, said: number): boolean =>
   Math.abs(disk - said) < 2 || (said % 1000 === 0 && Math.floor(disk / 1000) * 1000 === said);
 
-/** B-642: whether one of these silent folders is one that macOS opens only after the owner's yes: it holds the read while it asks. */
-export const macMayAsk = (silent: readonly string[], platform = process.platform): boolean =>
-  platform === 'darwin' && ['~/Desktop', '~/Downloads', '~/Documents'].some((path) => silent.includes(path));
+/**
+ * What is said of the silent folders, at most five. `asks` when one is a folder that macOS opens only after the owner's
+ * yes: it holds the read while it asks (B-642).
+ */
+export function saidSilent(silent: readonly string[], platform = process.platform): { silent: string[]; asks?: true } {
+  const asks = ['~/Desktop', '~/Downloads', '~/Documents'].some((path) => silent.includes(path));
+  return { silent: silent.slice(0, 5), ...(platform === 'darwin' && asks && { asks }) };
+}
 
 export interface DropSearch {
   paths: string[];

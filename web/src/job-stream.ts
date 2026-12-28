@@ -8,10 +8,11 @@ const AGAIN_MS = 3000;
 export interface JobStreamReader {
   /** Where the output goes on after a break. */
   offset(): number;
-  /** Whether the service or the network did not give the stream; it is asked again. */
-  refused(on: boolean): void;
-  /** B-641: other NERV pages of this browser hold every stream; this one goes on when one gets free. */
-  waits?(on: boolean): void;
+  /**
+   * Why there is no stream now, if there is none: the service or the network did not give it, and it is asked again
+   * (`refused`), or other NERV pages of this browser hold them all and it waits for one (`elsewhere`, B-641).
+   */
+  missing(why: '' | 'refused' | 'elsewhere'): void;
   event(e: { event: string; data: unknown }): void;
 }
 
@@ -68,7 +69,7 @@ export async function followJob(
     });
     // A job the service no longer keeps has nothing more to say.
     if (response.status === 404) over = true;
-    reader.refused(!response.ok && response.status !== 404);
+    reader.missing(!response.ok && response.status !== 404 ? 'refused' : '');
     if (!response.ok || !response.body) return;
     const body = response.body.getReader();
     const decoder = new TextDecoder();
@@ -91,12 +92,12 @@ export async function followJob(
       await inNextPlace(
         JOB_STREAMS,
         page.signal,
-        (on) => reader.waits?.(on),
+        (on) => reader.missing(on ? 'elsewhere' : ''),
         () => read(page.signal),
         locks,
       );
     } catch {
-      if (!page.signal.aborted) reader.refused(true);
+      if (!page.signal.aborted) reader.missing('refused');
     } finally {
       page.done();
     }
