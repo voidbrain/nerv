@@ -1,5 +1,6 @@
 import { Component, DOCUMENT, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { SwUpdate } from '@angular/service-worker';
+import { BxButton } from '@voidbrain/bricks/components';
 import type { messages } from './i18n';
 import { UpdateWatch } from './update-watch.ts';
 
@@ -13,12 +14,13 @@ type Messages = { [K in keyof (typeof messages)['en']]: string };
  */
 @Component({
   selector: 'nerv-update-prompt',
+  imports: [BxButton],
   template: `<section class="update" [class.open]="shown() !== 'idle'" [attr.aria-label]="shown() !== 'idle' ? t().updateTitle : null">
     <p role="status">{{ shown() === 'broken' ? t().updateBroken : shown() === 'ready' ? t().updateReady : '' }}</p>
     @if (shown() !== 'idle') {
-      <button type="button" (click)="reload()" [disabled]="reloading()">{{ t().updateReload }}</button>
+      <bx-button variant="primary" (pressed)="reload()" [disabled]="reloading()">{{ t().updateReload }}</bx-button>
       @if (shown() === 'ready') {
-        <button type="button" class="quiet" (click)="later()">{{ t().updateLater }}</button>
+        <bx-button class="later" (pressed)="later()">{{ t().updateLater }}</bx-button>
       }
     }
   </section>`,
@@ -40,6 +42,21 @@ type Messages = { [K in keyof (typeof messages)['en']]: string };
       margin: 0;
       flex: 1 1 240px;
       color: var(--text);
+    }
+    bx-button {
+      --bx-control-height: 0;
+      --bx-control-letter-spacing: normal;
+      --bx-control-padding: 12px 17px;
+      --bx-control-radius: 5px;
+      --bx-font-size-md: 1em;
+      --bx-font-weight-medium: 600;
+    }
+    .later {
+      --bx-button-bg: transparent;
+      --bx-control-border: transparent;
+      --bx-control-padding: 8px;
+      --bx-font-size-md: 13px;
+      --bx-text: var(--muted);
     }
   `,
 })
