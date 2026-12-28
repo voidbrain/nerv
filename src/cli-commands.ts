@@ -1,3 +1,4 @@
+import { notHere } from './subscription-config.ts';
 import { createInterface } from 'node:readline/promises';
 import { markOwnServer, ownServers, unmarkOwnServer } from './own-servers.ts';
 import { parseQueueArg, queueName } from './queue-runs.ts';
@@ -1523,6 +1524,8 @@ export async function tryRunCliCommand(
                           'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models subscription on|off | models set misato subscription [haiku|sonnet|opus] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
                         );
                       })();
+      const refused = notHere(change);
+      if (refused) throw new Error(refused);
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));
       writeModels(
         home,

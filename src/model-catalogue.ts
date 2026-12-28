@@ -1,3 +1,4 @@
+import { subscriptionState } from './subscription-config.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -363,7 +364,7 @@ export async function buildModelCatalogue(
       model: models.cloud?.model ?? DEFAULT_OPUS,
       hasKey: cloudKey,
     },
-    subscription: { enabled: models.subscription?.enabled ?? false },
+    subscription: subscriptionState(models),
     ollama: {
       reachable: ollama.reachable,
       url: ollama.url,

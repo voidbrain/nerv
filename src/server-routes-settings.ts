@@ -1,3 +1,4 @@
+import { notHere } from './subscription-config.ts';
 import { CommonSettingsRefused } from './common-settings.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
@@ -240,6 +241,11 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
     const cloudCategories = cloud?.categories as Record<string, unknown> | undefined;
     if (root && cloudCategories?.code === 'allow') {
       reply(403, { error: 'Not allowed: turn Code on from the page or the phone, not with the admin token.' });
+      return true;
+    }
+    const refused = notHere(b as ModelChange);
+    if (refused) {
+      reply(400, { error: refused });
       return true;
     }
     const result = await store.changeModels(b as ModelChange);

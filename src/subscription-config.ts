@@ -17,6 +17,25 @@ export interface SubscriptionModels {
   subscription?: SubscriptionRoute;
 }
 
+/**
+ * Windows: the claude program was never tried there by NERV. The names it needs to find its sign-in are not passed to it, and
+ * its end would not reach what it started.
+ */
+const onWindows = (on: NodeJS.Platform) => on === 'win32';
+
+/** What a page is told: on or off, and why this computer cannot use it. */
+export const subscriptionState = (m: SubscriptionModels, on: NodeJS.Platform = process.platform) => ({
+  enabled: m.subscription?.enabled ?? false,
+  ...(onWindows(on) ? { notHere: 'windows' as const } : {}),
+});
+
+/** Why a change that turns it on is refused on this computer; undefined when it is not. */
+export const notHere = (
+  change: { subscription?: { enabled?: boolean } },
+  on: NodeJS.Platform = process.platform,
+): string | undefined =>
+  change.subscription?.enabled && onWindows(on) ? 'Your Claude subscription is not available on Windows.' : undefined;
+
 /** Reads `models.subscription`; `known` tells whether NERV may name a Claude model. */
 export function parseSubscription(value: unknown, known: (model: string) => boolean): SubscriptionRoute {
   const s = value as Record<string, unknown> | null;

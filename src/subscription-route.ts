@@ -9,7 +9,7 @@ import {
 import { nearWhen } from './dates.ts';
 import { effortFor, MODEL_TIMEOUT_MS, ModelError, type Models } from './model.ts';
 import type { UsageObservation } from './model-usage.ts';
-import { misatoModel } from './subscription-config.ts';
+import { misatoModel, subscriptionState } from './subscription-config.ts';
 import type { ThinkingRegistry, ThinkingStart } from './thinking.ts';
 import { readAllowances, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { sessionLimits, windowUse } from './window-hold.ts';
@@ -19,9 +19,13 @@ import { sessionLimits, windowUse } from './window-hold.ts';
  * may not or did not answer. It never answers by another route instead. The data categories are checked by the caller.
  */
 type Lang = 'it' | 'en';
-type Why = SubscriptionTrouble | 'off' | 'peer';
+type Why = SubscriptionTrouble | 'off' | 'peer' | 'windows';
 
 const WORDS: Record<Why, Record<Lang, string>> = {
+  windows: {
+    it: 'Il tuo abbonamento Claude non è disponibile su Windows.',
+    en: 'Your Claude subscription is not available on Windows.',
+  },
   off: {
     it: 'Il tuo abbonamento Claude è spento in NERV.',
     en: 'Your Claude subscription is off in NERV.',
@@ -110,6 +114,7 @@ export interface SubscriptionAsk {
   signal?: AbortSignal | undefined;
   /** For tests. */
   readings?: () => AllowanceSnapshot[];
+  on?: NodeJS.Platform;
 }
 
 /** One answer, or a ModelError in the owner's language. */
@@ -122,6 +127,7 @@ export async function askSubscription(
   const refuse = (why: Why, until?: number) =>
     new ModelError(subscriptionWhy(why, c.language, { until, timeZone: c.timeZone, now: Date.now() }));
   if (c.peer) throw refuse('peer');
+  if (subscriptionState(c.models, c.on).notHere) throw refuse('windows');
   if (!c.models.subscription?.enabled) throw refuse('off');
   const held = subscriptionHeld((c.readings ?? claudeReadings)(), Date.now());
   if (held) throw refuse('limit', held.until);

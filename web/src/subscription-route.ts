@@ -6,7 +6,7 @@ import { SUBSCRIPTION_WORDS as WORDS } from './subscription-words.ts';
 
 /** Misato's choices by the subscription once it is on: the cloud's Claude models, in a group and by a name of their own. */
 export function subscriptionOptions(catalogue: ModelCatalogue | null, lang: 'it' | 'en'): ComboboxOption[] {
-  if (!catalogue?.subscription?.enabled) return [];
+  if (!catalogue?.subscription?.enabled || catalogue.subscription.notHere) return [];
   const words = WORDS[lang];
   return catalogue.models
     .filter((m) => m.route === 'cloud' && m.name.startsWith('claude-'))
@@ -24,15 +24,17 @@ export function subscriptionOptions(catalogue: ModelCatalogue | null, lang: 'it'
   template: `
     <div class="row" data-setting="subscription">
       <p class="field-label">{{ w().name }}: {{ enabled() ? w().on : w().isOff }}</p>
-      <bx-button
-        size="sm"
-        variant="secondary"
-        [ariaLabel]="(enabled() ? w().turnOff : w().turnOn) + ': ' + w().name"
-        [disabled]="disabled() || inUse()"
-        (pressed)="toggleEnabled.emit(!enabled())"
-        >{{ enabled() ? w().turnOff : w().turnOn }}</bx-button
-      >
-      <p class="meta">{{ w().how }}{{ inUse() ? ' ' + w().inUse : '' }}</p>
+      @if (enabled() || !notHere()) {
+        <bx-button
+          size="sm"
+          variant="secondary"
+          [ariaLabel]="(enabled() ? w().turnOff : w().turnOn) + ': ' + w().name"
+          [disabled]="disabled() || inUse()"
+          (pressed)="toggleEnabled.emit(!enabled())"
+          >{{ enabled() ? w().turnOff : w().turnOn }}</bx-button
+        >
+      }
+      <p class="meta">{{ notHere() ? w().onWindows : w().how }}{{ inUse() ? ' ' + w().inUse : '' }}</p>
     </div>
   `,
   styles: `
@@ -69,6 +71,7 @@ export class SubscriptionRouteSection {
   readonly toggleEnabled = output<boolean>();
 
   protected readonly enabled = computed(() => !!this.catalogue()?.subscription?.enabled);
+  protected readonly notHere = computed(() => !!this.catalogue()?.subscription?.notHere);
   /** Misato answers by it now: turning it off would leave Misato without a route. */
   protected readonly inUse = computed(() => this.enabled() && this.catalogue()?.roles.misato?.route === 'subscription');
   private readonly language = inject(Language);

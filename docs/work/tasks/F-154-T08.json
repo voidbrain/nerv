@@ -17,7 +17,7 @@
     "Its calls are stored with their own route name and never count as euros",
     "Tests use a stand-in program; one trial with the real one is recorded in the decision",
     "Before a question the program tells its plan's limits, and a full one refuses the question; seen with the real program on 2026-12-28, after a repair of its environment",
-    "Limit: not offered on Windows, where the program was not tried"
+    "Not available on Windows, and the page, the panel's answer and nerv models say so there; a local model and the Claude API work as elsewhere"
   ],
   "dependsOn": [
     "F-011-T20",
