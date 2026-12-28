@@ -1715,7 +1715,7 @@ export class Store {
     id: string,
     decision: Decision,
     source = 'api',
-    options?: { useSuggestedFix?: boolean; version?: string },
+    options?: { useSuggestedFix?: boolean; version?: string; leavePrint?: boolean },
   ): DecideResult {
     // F-011-T08: only the waiting card the owner was shown. Nothing else runs between this and the decision.
     if (options?.version !== undefined) {

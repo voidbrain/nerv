@@ -40,6 +40,7 @@ import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
+import type { DecidedPrint } from './approved-print.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
 import {
@@ -568,9 +569,10 @@ export class Runtime implements StoreApi {
     const pending = await allApprovals(this).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
+    const tool = match?.card.tool;
     try {
       // B-132: an approved executor that answers later is awaited here, within its own bound (not the IPC default).
-      return (await this.itemLocks.withLock(keys, () =>
+      const decided = (await this.itemLocks.withLock(keys, () =>
         this.nervous.call(
           'approvals.decide',
           {
@@ -580,13 +582,11 @@ export class Runtime implements StoreApi {
             ...(options?.useSuggestedFix ? { useSuggestedFix: true } : {}),
             ...(options?.version ? { version: options.version } : {}),
           },
-          decision === 'approve' ? gateCallTimeoutMs(match?.card.tool) : undefined,
+          // A print has the longest bound: an answer given up on here would leave it open.
+          decision === 'approve' ? gateCallTimeoutMs(tool === 'fleet.print' ? undefined : tool) : undefined,
         ),
-      )) as {
-        decision: string;
-        result?: unknown;
-        error?: string;
-      };
+      )) as DecidedPrint;
+      return await this.approvalsController.finishApproved(decided);
     } finally {
       if (decision === 'approve' && match?.card.tool === 'queue.change')
         void this.queuesSaved(true).catch(() => console.error('Queue supervisor tick failed.'));
