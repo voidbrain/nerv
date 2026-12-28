@@ -1,3 +1,4 @@
+import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { ownerUseSchemas } from './rpc-schemas-owner.ts';
@@ -1180,7 +1181,7 @@ export const methodSchemas = {
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },
-      context: { type: 'array', maxItems: 3, items: { type: 'object' } },
+      context: { type: 'array', maxItems: CONVERSATION_EXCHANGES, items: { type: 'object' } },
       memory: { type: 'array', maxItems: 10, items: { type: 'object' } },
       reminders: { type: 'array', maxItems: 10, items: { type: 'object' } },
       remote: { type: 'array', maxItems: 10, items: { type: 'object' } },
