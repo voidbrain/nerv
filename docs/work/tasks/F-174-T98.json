@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T98",
+  "parent": "F-174",
+  "title": "🧑 Owner decision: may a database address be pasted with its password in it?",
+  "goal": "The owner decides how a password may be typed; nothing is built here",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision: a pasted address shows its password until Save, since that field is plain text. May it stay so, as decided 2026-12-19 and as built (a), or is an address with a password in it refused, so that a password is typed only in its own hidden field (b)? With (b) a small step is planned for it",
+    "Known either way: a browser may offer to keep what is typed in the Password field in its own store; the answer to that is no"
+  ],
+  "dependsOn": [
+    "F-174-T79"
+  ],
+  "resources": [
+    "docs/decisions/coding-database-panel.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-28. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
+    "ownerKind": "decision",
+    "ownerHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/coding-database-panel.md#open-questions-for-the-owner"
+}

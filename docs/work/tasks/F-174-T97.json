@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T97",
+  "parent": "F-174",
+  "title": "🧑 Owner: one real save and removal of a database password in the Keychain",
+  "goal": "NERV's saved connections are seen to work with the real Keychain, once",
+  "status": "planned",
+  "acceptance": [
+    "The owner follows docs/acceptance/f174-t97-keychain.md on the Mac: one Save and one Remove with invented values. \"Saved.\" means that the password was also read back; in Keychain Access the entry nerv-db is there after the first and gone after the second",
+    "If macOS shows a question of its own, or NERV says that the Keychain did not do it, the owner says which words. A repair then gets a step of its own before F-174-T80 closes, since F-174-T80 reads these passwords"
+  ],
+  "dependsOn": [
+    "F-174-T79"
+  ],
+  "resources": [
+    "docs/acceptance/f174-t97-keychain.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-28. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
+    "ownerKind": "procedure",
+    "ownerHours": 0.25
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/acceptance/f174-t97-keychain.md"
+}
