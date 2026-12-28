@@ -12,6 +12,13 @@ export interface AgentSays {
   line?: string;
 }
 
+/** F-174-T43: what an agent window is connected with, by the owner's press; empty while it is not. */
+export interface TalkView {
+  with?: { id: string; at: string; messages: number; limit: number };
+  /** Its agent asks for a connection. */
+  wish?: true;
+}
+
 export interface TerminalView {
   id: string;
   folder: string;
@@ -30,6 +37,8 @@ export interface TerminalView {
   /** F-174-T25: `ssh` runs, and the other side has not answered yet. */
   connecting?: true;
   says?: AgentSays;
+  /** F-174-T41: an agent window that can be connected with another one. */
+  talk?: TalkView;
   /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
   unknown?: true;
   /** F-174-T72: held by a host of another protocol number; listed and closable only, never shown. */

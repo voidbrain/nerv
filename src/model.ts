@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
 import { claudeModels, claudeShaped, effortRefusal, listedModel } from './runner-models.ts';
 import type { UsageObservation } from './model-usage.ts';
+import { misatoModel, parseSubscription, type SubscriptionModels } from './subscription-config.ts';
 import { CLOUD_CATEGORIES, type CloudCategories, type CloudCategory } from './cloud-privacy.ts';
 import {
   completeAnthropicCompatible,
@@ -97,7 +98,7 @@ export interface RemoteInferenceConfig {
 /** Which route and model each role uses. Casper is local only: it sees the action's arguments, which may be private. */
 export interface Roles {
   misato?: {
-    route: RouteName;
+    route: RouteName | 'subscription';
     model?: string;
     privacy?: Privacy;
     effort?: Effort;
@@ -115,7 +116,7 @@ export interface ModelConcurrency {
 }
 export type ModelCategory = 'general' | 'coding' | 'vision' | 'embedding';
 export const MODEL_CATEGORIES = ['general', 'coding', 'vision', 'embedding'] as const;
-export interface Models {
+export interface Models extends SubscriptionModels {
   local?: LocalRoute;
   cloud?: CloudRoute;
   roles?: Roles;
@@ -352,6 +353,9 @@ export function paramsText(p: { effort?: Effort } & LocalParams): string {
     ...(p.temperature !== undefined ? [`temperature ${p.temperature}`] : []),
   ].join(', ');
 }
+const MODEL_PARTS = 'local cloud subscription roles engines remote concurrency categories short shortDecided'.split(
+  ' ',
+);
 /**
  * Checks the models settings. `saved` (F-259-T03) is for settings read back from config.json: a cloud role's Claude
  * model that is no longer listed still reads, so a lost or changed list never stops NERV; a new choice is checked
@@ -360,28 +364,8 @@ export function paramsText(p: { effort?: Effort } & LocalParams): string {
 export function validateModels(value: unknown, saved = false): Models {
   if (value === undefined) return {};
   const v = value as Record<string, unknown>;
-  if (
-    !v ||
-    typeof v !== 'object' ||
-    Array.isArray(v) ||
-    Object.keys(v).some(
-      (k) =>
-        ![
-          'local',
-          'cloud',
-          'roles',
-          'engines',
-          'remote',
-          'concurrency',
-          'categories',
-          'short',
-          'shortDecided',
-        ].includes(k),
-    )
-  )
-    throw new Error(
-      'Invalid models: use local, cloud, roles, engines, remote, concurrency, categories, short and shortDecided.',
-    );
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !MODEL_PARTS.includes(k)))
+    throw new Error(`Invalid models: use ${MODEL_PARTS.join(', ')}.`);
   const out: Models = {};
   if (v.local !== undefined) {
     const l = v.local as Record<string, unknown>;
@@ -467,6 +451,7 @@ export function validateModels(value: unknown, saved = false): Models {
       out.cloud.categories = { ...(k as CloudCategories) };
     }
   }
+  if (v.subscription !== undefined) out.subscription = parseSubscription(v.subscription, claudeShaped);
   if (v.roles !== undefined) {
     const r = v.roles as Record<string, unknown>;
     const model = (x: unknown) => x === undefined || (typeof x === 'string' && x.length > 0 && x.length <= 200);
@@ -481,7 +466,7 @@ export function validateModels(value: unknown, saved = false): Models {
     // F-154: a cloud role picks a Claude model by name; a local role keeps any local name.
     const cloudModel = (role: string, m: Record<string, unknown>) => {
       if (
-        m.route === 'cloud' &&
+        (m.route === 'cloud' || m.route === 'subscription') &&
         m.model !== undefined &&
         !claudeModels().includes(m.model as string) &&
         !(saved && claudeShaped(m.model as string))
@@ -497,21 +482,21 @@ export function validateModels(value: unknown, saved = false): Models {
         !m ||
         typeof m !== 'object' ||
         Object.keys(m).some((k) => !['route', 'model', 'privacy', 'fallback', ...ROLE_PARAM_KEYS].includes(k)) ||
-        !['local', 'cloud'].includes(m.route as string) ||
+        !['local', 'cloud', 'subscription'].includes(m.route as string) ||
         !model(m.model) ||
         (m.privacy !== undefined && !PRIVACY_CLASSES.includes(m.privacy as Privacy)) ||
         (m.fallback !== undefined && typeof m.fallback !== 'boolean')
       )
         throw new Error(
-          'Invalid models.roles.misato: route local or cloud, optional model, privacy and fallback (a boolean).',
+          'Invalid models.roles.misato: route local, cloud or subscription, optional model, privacy and fallback (a boolean).',
         );
       cloudModel('misato', m);
       roles.misato = {
-        route: m.route as RouteName,
+        route: m.route as RouteName | 'subscription',
         ...(m.model ? { model: m.model as string } : {}),
         ...(m.privacy ? { privacy: m.privacy as Privacy } : {}),
         ...(m.fallback !== undefined ? { fallback: m.fallback as boolean } : {}),
-        ...roleParams('misato', m, m.route as RouteName),
+        ...roleParams('misato', m, m.route === 'local' ? 'local' : 'cloud'),
       };
     }
     if (r.casper !== undefined) {
@@ -1164,7 +1149,7 @@ export function forRole(models: Models, role: keyof Roles): Models {
       : role === 'consultant'
         ? (models.roles?.consultant?.route ?? 'local')
         : 'local';
-  if (!pick) return models;
+  if (!pick || route === 'subscription') return models;
   if (route === 'cloud') {
     if (!models.cloud) return models;
     const effort = pick.effort ?? models.cloud.effort;
@@ -1193,7 +1178,7 @@ export function describe(
   return {
     roles: {
       misato: misato
-        ? `${misato.route} (${misato.model ?? (misato.route === 'cloud' ? models.cloud?.model : models.local?.model) ?? 'route not configured'}${paramsText(misato) ? `; ${paramsText(misato)}` : ''})`
+        ? `${misato.route} (${misatoModel(models, misato.route) ?? 'route not configured'}${paramsText(misato) ? `; ${paramsText(misato)}` : ''})`
         : 'not set',
       casper: models.local
         ? `local (${casperModel})`

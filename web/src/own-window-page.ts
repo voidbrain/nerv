@@ -5,6 +5,7 @@ import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { NO_FOLDER } from '../../src/terminal-windows.ts';
 import { AgentSaysLine, AgentState } from './agent-says.ts';
+import { AgentsTalk } from './agents-talk.ts';
 import { CompareView } from './compare-view.ts';
 import { DatabaseWindow } from './database-window.ts';
 import { FileWindow } from './file-window.ts';
@@ -43,6 +44,7 @@ const LAYOUT_RETRY_MS = 250;
   imports: [
     AgentSaysLine,
     AgentState,
+    AgentsTalk,
     BxBadge,
     BxButton,
     BxIconButton,
@@ -157,6 +159,7 @@ const LAYOUT_RETRY_MS = 250;
               @if (told(); as s) {
                 <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
               }
+              <nerv-agents-talk [terminal]="w.id" [list]="list()" [windows]="windows()" (changed)="refresh()" />
             </nerv-terminal-window>
           }
         }
@@ -261,7 +264,7 @@ export class OwnWindowPage {
   private readonly id = signal(parseOwnWindowId(this.route.snapshot.queryParamMap.get('window')) ?? '');
   protected readonly isCompare = this.id() === COMPARE_WINDOW_ID;
   protected readonly list = signal<TerminalList | null>(null);
-  private readonly windows = signal<SavedWindow[]>([]);
+  protected readonly windows = signal<SavedWindow[]>([]);
   protected readonly loading = signal(!this.isCompare);
   protected readonly leaving = signal(false);
   protected readonly busy = signal(false);

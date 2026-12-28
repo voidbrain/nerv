@@ -39,6 +39,22 @@ export const terminalSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T41: two connected agent windows: who, when and how many messages, never a text.
+  'terminal.talk': {
+    type: 'object',
+    required: ['sortieId', 'what', 'id', 'other', 'at', 'messages'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      what: { enum: ['connected', 'more', 'ended'] },
+      id: { type: 'string', minLength: 36, maxLength: 36 },
+      other: { type: 'string', minLength: 36, maxLength: 36 },
+      at: { type: 'string', minLength: 20, maxLength: 30 },
+      messages: { type: 'integer', minimum: 0 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      why: { enum: ['owner', 'closed', 'service'] },
+    },
+    additionalProperties: false,
+  },
   'terminal.openList': { type: 'object', properties: {}, additionalProperties: false },
   'terminal.openSave': {
     type: 'object',

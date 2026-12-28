@@ -52,7 +52,7 @@ export async function handleTerminalRoute(
     if (!signIn()) throw new TerminalRefused(403, SIGN_IN);
     return value;
   };
-  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket|\/drop|\/confirm)?$/.exec(path);
+  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket|\/drop|\/confirm|\/talk)?$/.exec(path);
   try {
     if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list(here));
     else if (path === '/api/terminals' && req.method === 'POST')
@@ -67,7 +67,10 @@ export async function handleTerminalRoute(
       reply(200, await terminals.dropped(one[1]!, await input(), here));
     else if (one?.[2] === '/confirm' && req.method === 'POST')
       reply(200, await terminals.confirm(one[1]!, await input(), page));
-    else if (one?.[2] === '/ticket' && req.method === 'POST') {
+    else if (one?.[2] === '/talk' && req.method === 'POST') {
+      await terminals.talk.press(one[1]!, await input(), who.device);
+      reply(200, { ok: true });
+    } else if (one?.[2] === '/ticket' && req.method === 'POST') {
       // Only the window of one without the guard sends a body.
       const { key } = Number(req.headers['content-length'] ?? 0) ? await input() : {};
       reply(200, terminals.ticket(one[1]!, who.bearer, here, key));

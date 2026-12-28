@@ -1,4 +1,5 @@
 import { toolDocs } from './executors.ts';
+import type { MisatoRoute } from './misato-routes.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { ChatReply } from './runtime-api.ts';
 import type { WatchWork } from './watch.ts';
@@ -6,11 +7,17 @@ import type { WatchWork } from './watch.ts';
 /**
  * F-011-T18: a chat request that can be taken back. The caller spears the sortie that `opened` told last, then aborts
  * `signal`: from there nothing of the request runs, asks the model again or leaves a reply. One without a sortie yet does
- * not start.
+ * not start. It goes with the request everywhere, also into a new one it opens.
  */
 export interface ChatStop {
   signal: AbortSignal;
   opened: (sortieId: string) => void;
+  /** F-011-T20: the owner wants this one request planned on this route, or not at all; else the base's own setting. */
+  route?: MisatoRoute;
+  /** Told the route of each planning call; the last one gave the answer. */
+  answered?: (route: MisatoRoute) => void;
+  /** Told when NERV writes the answer itself, after what a model planned. */
+  byNerv?: () => void;
 }
 
 /** What comes with a message to Misato. */
@@ -45,6 +52,8 @@ export interface LoopOptions {
   alone?: string;
   /** B-598-T02: a secret in what is given here is hidden and gone: a tool never gets the mark in its place. */
   secretGone?: boolean;
+  /** F-011-T20: the route that the request keeps, by the name stored with it; before the one in `stop`. */
+  route?: string;
   stop?: ChatStop;
 }
 

@@ -53,6 +53,8 @@ export function saidBefore(
 /** What the nervous process reads of the conversations with Misato, by method. */
 export function readConversation(ledger: Ledger, method: string, params: Record<string, unknown>): unknown {
   switch (method) {
+    case 'misato.answer':
+      return answerIn(ledger, params);
     case 'misato.question':
       return ledger.question(params.conversation as string);
     case 'misato.context':
@@ -63,6 +65,16 @@ export function readConversation(ledger: Ledger, method: string, params: Record<
       return ledger.said(params.sortieId as string, params.after as number | undefined);
   }
 }
+
+/** `misato.answer`: the owner's answer to the question that waits, with the route he named for it (F-011-T20). */
+const answerIn = (ledger: Ledger, { conversation, sequence, text, route }: Record<string, unknown>) =>
+  ledger.answer(
+    conversation as string,
+    sequence as number,
+    text as string,
+    undefined,
+    typeof route === 'string' ? route : undefined,
+  );
 
 type Nervous = Pick<ProcessClient, 'call'>;
 

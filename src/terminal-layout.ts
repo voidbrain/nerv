@@ -10,6 +10,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from './sqlite-transaction.ts';
 import { isConversation } from './terminal-conversation.ts';
 import type { SavedWindow } from './terminal-view.ts';
+import { isTalkPlace, type TalkPlace } from './terminal-talk.ts';
 import { HAIR, MAX_FILES, NO_FOLDER } from './terminal-windows.ts';
 
 /** F-174-T73: `unguarded` came later; a terminal from before it has the guard. */
@@ -161,6 +162,8 @@ export interface TerminalNote {
   started: string;
   sortieId: string;
   mains: Record<string, string>;
+  /** F-174-T41: the channel of an agent window, in the host's memory only. */
+  talk?: TalkPlace;
 }
 
 export function encodeNote(note: TerminalNote): string {
@@ -203,6 +206,7 @@ export function parseNote(text: string): TerminalNote | undefined {
       started: v.started,
       sortieId: v.sortieId,
       mains,
+      ...(isTalkPlace(v.talk) && { talk: { at: v.talk.at, secret: v.talk.secret } }),
     };
   } catch {
     return undefined;

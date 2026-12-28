@@ -3,7 +3,7 @@
  * chosen and stored as it was, never recomputed from the config of a later day. It holds names and codes only: no
  * prompt, no reply, no tool argument.
  */
-import type { UsageObservation } from './model-usage.ts';
+import type { UsageObservation, UsedRoute } from './model-usage.ts';
 
 export const ROUTE_REASONS = [
   'cloud-enabled-for-role',
@@ -11,6 +11,8 @@ export const ROUTE_REASONS = [
   'local-budget-used-up',
   'local-category-denied',
   'local-by-owner-choice',
+  'cloud-by-owner-choice',
+  'subscription-by-owner-choice',
   'casper-always-local',
   'fallback-after-failure',
 ] as const;
@@ -28,7 +30,7 @@ export interface RouteDecision {
   request: string;
   pilot: string;
   role: string;
-  route: 'local' | 'cloud';
+  route: UsedRoute;
   model: string;
   hops: RouteHop[];
 }
@@ -38,7 +40,7 @@ export interface RouteChoice {
   request: string;
   pilot: string;
   role: string;
-  route: 'local' | 'cloud';
+  route: UsedRoute;
   model: string;
   cloudEnabledForRole?: boolean;
   /** The pilot's model is the cheapest one that passed its tests (F-155). */
@@ -46,23 +48,29 @@ export interface RouteChoice {
   budgetUsedUp?: boolean;
   categoryDenied?: boolean;
   fallbackAfterFailure?: boolean;
+  /** F-011-T20: the owner asked for this route for this one request. */
+  chosen?: boolean;
 }
 
 /** One decision from what the router knew at that moment. */
 export function decideRouteHops(c: RouteChoice): RouteDecision {
-  if (c.role === 'casper' && c.route === 'cloud') throw new Error('Casper is always local.');
+  if (c.role === 'casper' && c.route !== 'local') throw new Error('Casper is always local.');
   const route: RouteReason =
     c.role === 'casper'
       ? 'casper-always-local'
       : c.fallbackAfterFailure
         ? 'fallback-after-failure'
-        : c.route === 'cloud'
-          ? 'cloud-enabled-for-role'
-          : c.budgetUsedUp
-            ? 'local-budget-used-up'
-            : c.categoryDenied
-              ? 'local-category-denied'
-              : 'local-by-owner-choice';
+        : c.route === 'subscription'
+          ? 'subscription-by-owner-choice'
+          : c.route === 'cloud'
+            ? c.chosen
+              ? 'cloud-by-owner-choice'
+              : 'cloud-enabled-for-role'
+            : c.budgetUsedUp
+              ? 'local-budget-used-up'
+              : c.categoryDenied
+                ? 'local-category-denied'
+                : 'local-by-owner-choice';
   const model: RouteReason = c.fallbackAfterFailure
     ? 'fallback-after-failure'
     : c.selectedByCost
@@ -117,6 +125,7 @@ export function routed(
         route: o.route,
         model: o.returnedModel ?? o.requestedModel,
         fallbackAfterFailure: role === 'misato' && params.fallbackRoute === 'cloud',
+        chosen: role === 'misato' && params.route !== undefined,
       }),
     };
   } catch {
@@ -135,7 +144,7 @@ export function parseRouteDecision(value: unknown): RouteDecision | null {
   const names = [d.request, d.pilot, d.role, d.model];
   if (names.some((n) => typeof n !== 'string' || !NAME.test(n))) return null;
   if (d.sortieId !== null && (typeof d.sortieId !== 'string' || !NAME.test(d.sortieId))) return null;
-  if (d.route !== 'local' && d.route !== 'cloud') return null;
+  if (d.route !== 'local' && d.route !== 'cloud' && d.route !== 'subscription') return null;
   if (!Array.isArray(d.hops) || d.hops.length !== 2) return null;
   const hops: RouteHop[] = [];
   for (const h of d.hops as Record<string, unknown>[]) {
