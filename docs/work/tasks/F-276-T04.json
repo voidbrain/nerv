@@ -62,5 +62,10 @@
       "why": "B-368-T04 shows an outside agent while it runs, one per step; this step keeps its times after the end and lets agents without a step register"
     }
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2967,
+      "note": "planned"
+    }
+  ]
 }

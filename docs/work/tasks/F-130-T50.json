@@ -47,6 +47,10 @@
     {
       "pr": 2905,
       "note": "built"
+    },
+    {
+      "pr": 2967,
+      "note": "checked on main and closed"
     }
   ]
 }
