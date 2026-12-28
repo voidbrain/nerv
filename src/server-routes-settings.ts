@@ -191,9 +191,14 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
         entries.length === 1 && entries[0]![0] === 'code' && (entries[0]![1] === 'allow' || entries[0]![1] === 'deny')
       );
     };
+    const validSwitch = (v: unknown) =>
+      typeof v === 'object' &&
+      v !== null &&
+      Object.keys(v).join() === 'enabled' &&
+      typeof (v as { enabled: unknown }).enabled === 'boolean';
     if (
       !Object.keys(b).length ||
-      Object.keys(b).some((k) => !['misato', 'casper', 'cloud', 'consultant', 'warm'].includes(k)) ||
+      Object.keys(b).some((k) => !['misato', 'casper', 'cloud', 'subscription', 'consultant', 'warm'].includes(k)) ||
       (warm !== undefined &&
         (typeof warm !== 'object' ||
           !warm ||
@@ -211,8 +216,9 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
         (typeof misato !== 'object' ||
           !misato ||
           Object.keys(misato).some((k) => !['route', 'model'].includes(k)) ||
-          !['local', 'cloud'].includes(misato.route as string) ||
+          !['local', 'cloud', 'subscription'].includes(misato.route as string) ||
           (misato.model !== undefined && !str(misato.model)))) ||
+      (b.subscription !== undefined && !validSwitch(b.subscription)) ||
       (casper !== undefined &&
         (typeof casper !== 'object' ||
           !casper ||
@@ -229,7 +235,7 @@ export async function handleSettingsRoutes(c: RouteContext): Promise<boolean> {
           (cloud.categories !== undefined && !validCloudCategories(cloud.categories))))
     )
       throw new Error(
-        'Give misato {route, model?}, casper {model}, consultant {route?, model} or null, cloud {enabled?, model?, categories?}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
+        'Give misato {route, model?}, casper {model}, consultant {route?, model} or null, cloud {enabled?, model?, categories?}, subscription {enabled}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
       );
     const cloudCategories = cloud?.categories as Record<string, unknown> | undefined;
     if (root && cloudCategories?.code === 'allow') {

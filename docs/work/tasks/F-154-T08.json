@@ -4,7 +4,7 @@
   "parent": "F-154",
   "title": "Misato answers through the owner's own Claude subscription",
   "goal": "The owner can choose their Claude subscription for Misato, beside the local model and the Claude API, with no API credit used",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Off until the owner turns it on; local stays the default. The owner can choose it for one question (the panel's list) or as Misato's own route (Models page, nerv models)",
     "NERV runs the unmodified claude program that is signed in on this computer, and never reads, stores or passes the sign-in. Its environment is an allow-list, so no API key reaches it",

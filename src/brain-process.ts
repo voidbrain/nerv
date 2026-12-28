@@ -1,5 +1,8 @@
 import { STAYS_HERE } from './chosen-route.ts';
-import { brainRoute, type MisatoRoute } from './misato-routes.ts';
+import { ClaudeSubscription } from './claude-subscription.ts';
+import { subscriptionSeat } from './subscription-route.ts';
+import type { MisatoRoute } from './misato-routes.ts';
+import { plannedOn } from './subscription-config.ts';
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
 import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -206,6 +209,11 @@ async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
     }
   }
 }
+/** F-154-T08: the owner's own Claude subscription; one program at most, running between questions. */
+const subscription = new ClaudeSubscription();
+const bySubscription = subscriptionSeat(subscription, () => ({ models, home: home!, language, timeZone }), {
+  ...{ accounting, thinkingFor, thinking, changed: announceThinking },
+});
 /** F-193-T13: the piece calls in flight, and those given up before they arrived here. */
 const pieceCalls = new Map<string, AbortController>();
 const gaveUp = new Set<string>();
@@ -330,6 +338,7 @@ process.on('message', (value: unknown) => {
       }
       if (method === 'models.reload') {
         const result = load();
+        if (!models.subscription?.enabled) subscription.release();
         configured();
         void probe();
         return { ...result, models: configError ? { error: configError } : describe(models, !!key) };
@@ -352,13 +361,7 @@ process.on('message', (value: unknown) => {
         // F-155-T03: the runtime's one cloud re-ask after a measurable local failure; every F-156 check below still
         // runs on it (the categories filter here, the monthly limit in run), and watch work stays local.
         const chosen = params.route as MisatoRoute | undefined; // F-011-T20: for this one request
-        const route = proactive
-          ? 'local'
-          : params.fallbackRoute === 'cloud'
-            ? 'cloud'
-            : chosen
-              ? brainRoute(chosen)
-              : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
+        const { route, subscribed } = plannedOn(models, params);
         if (!route)
           return {
             error:
@@ -428,7 +431,7 @@ process.on('message', (value: unknown) => {
             proactive && proactive.model && models.local
               ? { ...models, local: { ...models.local, model: proactive.model } }
               : forRole(models, 'misato');
-          const reply = await run(ask, on);
+          const reply = subscribed && ask.route === 'cloud' ? await bySubscription(ask, params) : await run(ask, on);
           const plan = parsePlan(reply.text);
           return plan
             ? { plan, model: reply.model, promptMetrics }
@@ -534,8 +537,7 @@ process.on('message', (value: unknown) => {
       if (method === 'instrumentality.digest') {
         // Same route and model as Misato: the digest reads the owner's own conversations.
         if (configError) return { error: configError };
-        const route =
-          models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined);
+        const { route, subscribed } = plannedOn(models);
         if (!route) return { error: "No model route for Instrumentality (it uses Misato's)." };
         // F-156-T02: the digest reads whole conversations; on the cloud route only when the owner allows them.
         if (route === 'cloud' && !cloudAllows(models.cloud, 'conversation'))
@@ -544,10 +546,8 @@ process.on('message', (value: unknown) => {
               'Cloud route refused: conversations may not be sent to the cloud (nerv models cloud allow conversation).',
           };
         try {
-          const reply = await run(
-            digestAsk(params.exchanges as Exchange[], language, route),
-            forRole(models, 'misato'),
-          );
+          const asked = digestAsk(params.exchanges as Exchange[], language, route);
+          const reply = subscribed ? await bySubscription(asked) : await run(asked, forRole(models, 'misato'));
           const digest = parseDigest(reply.text, factLimit((params.exchanges as Exchange[]).length));
           return digest ? { digest } : { error: 'The digest reply was not readable.' };
         } catch (e) {
@@ -627,6 +627,7 @@ function stop() {
   if (process.connected) process.disconnect();
 }
 process.on('disconnect', () => {
+  void subscription.close();
   process.exitCode = 0;
 });
 process.once('SIGTERM', stop);

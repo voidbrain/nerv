@@ -22,7 +22,7 @@ export function runtimeBom(
 ) {
   const components: ModelComponent[] = [];
   const property = (name: string, value: string): Property => ({ name: 'nerv:' + name, value });
-  const model = (role: string, route: 'local' | 'cloud', name: string, enabled = true) => {
+  const model = (role: string, route: 'local' | 'cloud' | 'subscription', name: string, enabled = true) => {
     const normalized = (n: string) => (n.includes(':') ? n : n + ':latest');
     const digest =
       route === 'local' && found.reachable
@@ -50,7 +50,7 @@ export function runtimeBom(
       'misato',
       roles.misato.route,
       roles.misato.model,
-      roles.misato.route === 'local' ? !!m.local : !!m.cloud?.enabled,
+      !!{ local: m.local, cloud: m.cloud?.enabled, subscription: m.subscription?.enabled }[roles.misato.route],
     );
   if (roles.casper) model('casper', 'local', roles.casper.model);
   if (roles.consultant) model('consultant', 'local', roles.consultant.model);

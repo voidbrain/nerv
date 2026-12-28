@@ -624,7 +624,7 @@ export class RuntimePlanning {
       let cloud: CloudRoute | undefined;
       try {
         const models = readConfig(home).models;
-        enabled = models.roles?.misato?.fallback === true;
+        enabled = models.roles?.misato?.fallback === true && models.roles.misato.route !== 'subscription';
         cloud = models.cloud;
       } catch {
         return false;
@@ -682,6 +682,7 @@ export class RuntimePlanning {
           'misato.step',
           {
             sortieId,
+            ...(followup?.conversation?.startsWith('kaji:') ? { peer: true } : {}),
             ...(followup?.stop?.route
               ? { route: followup.stop.route }
               : pendingCloud

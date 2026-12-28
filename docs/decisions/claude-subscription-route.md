@@ -41,6 +41,23 @@ After a crash it is started once more for the same question; then the owner read
   route stops until the window renews.
 - It is for the owner of this base only, never for another person or base.
 
+## The trial (2026-12-28)
+
+Four short, invented questions to the real program (2.1.358, on the owner's Mac) through NERV's own runner, with a prompt of
+about 7,800 characters. Few runs: an indication, not a benchmark.
+
+| | Haiku 5.5 | Opus 5.6 |
+| --- | --- | --- |
+| Start of the program until it is ready | 0.2–0.7 s | 0.2–0.7 s |
+| First word, first question | 2.3 s | 1.4 s |
+| First word, next question | 1.8 s | 1.4 s |
+| Whole answer | 2.3–2.4 s | 1.6–2.3 s |
+
+- Memory while it waits: 135–145 MB before a question, 156–160 MB after one. Clearing takes 8–19 ms.
+- The program reported no tool, no MCP server and no API key. The second question knew nothing of the first, a file named
+  with `@` was not attached, and the working folder stayed empty.
+- Keeping it alive saves the start, 0.2–0.7 s a question, for about 160 MB. The model's own time is the rest.
+
 ## Terms
 
 [Claude Code's legal page](https://code.claude.com/docs/en/legal-and-compliance), read 2026-12-28: a person may sign in to the

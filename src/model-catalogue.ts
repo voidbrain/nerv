@@ -325,7 +325,7 @@ export async function buildModelCatalogue(
   // F-154-T03: the picker offers the Claude models by name, plus any other configured cloud model that is not retired.
   const cloudNames = new Set<string>(claudeModels());
   if (models.cloud?.model) cloudNames.add(models.cloud.model);
-  if (models.roles?.misato?.route === 'cloud' && models.roles.misato.model) {
+  if (models.roles?.misato && models.roles.misato.route !== 'local' && models.roles.misato.model) {
     cloudNames.add(models.roles.misato.model);
   }
   if (models.roles?.consultant?.route === 'cloud' && models.roles.consultant.model) {
@@ -363,6 +363,7 @@ export async function buildModelCatalogue(
       model: models.cloud?.model ?? DEFAULT_OPUS,
       hasKey: cloudKey,
     },
+    subscription: { enabled: models.subscription?.enabled ?? false },
     ollama: {
       reachable: ollama.reachable,
       url: ollama.url,

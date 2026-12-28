@@ -1,3 +1,4 @@
+import { claudeProgram } from './claude-subscription.ts';
 import { readConfig, readModelKey } from './config.ts';
 import { MISATO_ROUTES, type MisatoRoute } from './misato-routes.ts';
 
@@ -12,6 +13,7 @@ export async function offeredRoutes(home: string, main?: () => Promise<string | 
   const offered: Record<MisatoRoute, boolean> = {
     local: !!models.local,
     'claude-api': !!models.cloud?.enabled && !!readModelKey(home),
+    'claude-subscription': !!models.subscription?.enabled && !!claudeProgram(),
   };
   return MISATO_ROUTES.filter((name) => offered[name]);
 }
