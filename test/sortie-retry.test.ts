@@ -56,6 +56,23 @@ const link = (store: Store, sortie: string) =>
 const waiting = (store: Store, sortie: string) => store.approvals().find((a) => a.card.sortieId === sortie)!.card;
 
 describe('F-257-T01: a failed sortie is sent again', () => {
+  it('F-257-T02: a sortie says that it can be sent again only while it can', async () => {
+    await withStore(async (store) => {
+      const again = (id: string) => store.sortie(id)?.story.again;
+      const first = await failedMail(store);
+      assert.equal(again(first), true);
+      const retry = (await store.retrySortie(first))!;
+      assert.equal(again(first), undefined, 'its new attempt waits');
+      assert.equal(again(retry.sortieId), undefined, 'the attempt has not failed');
+      await approve(store, retry.approvalId!);
+      assert.equal(again(retry.sortieId), true, 'the last attempt failed in its turn');
+      const done = store.ledger.openSortie(OWNER_SOURCE, 'Neutral done', 'trusted');
+      store.ledger.close(done, 'done');
+      assert.equal(again(done), undefined);
+      assert.equal(again(await failedMail(store, 'Neutral failure.', 'watch')), undefined, "NERV's own work");
+    });
+  });
+
   it('as a new sortie linked to the first, with the same action, on a card that says it is a repeat', async () => {
     await withStore(async (store) => {
       const first = await failedMail(store);
