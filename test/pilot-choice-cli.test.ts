@@ -51,6 +51,7 @@ test('F-155-T02: the proposal joins ledger, prices and mapping; it never writes 
         entry('reminders', 'r1', sha(localProfile), 'passed', '2026-11-29T00:00:00.000Z'),
         entry('reminders', 'r2', sha(localProfile), 'passed', '2026-11-29T00:01:00.000Z'),
         entry('tool-use', 't1', sha(localProfile), 'failed', '2026-11-29T00:02:00.000Z'),
+        entry('tool-use', 't1', sha(cloudProfile), 'passed', '2026-11-29T00:03:00.000Z'),
         entry('tool-use', 't2', sha(cloudProfile), 'passed', '2026-11-29T00:03:00.000Z'),
       ],
     }),
@@ -71,6 +72,43 @@ test('F-155-T02: the proposal joins ledger, prices and mapping; it never writes 
   assert.match(text, /^reminders\s+reminders\s+local gemma4:12b\s+100 %\s+2026-11-29/m);
   assert.match(text, /^printer\s+tool-use\s+cloud claude-haiku-5-5\s+100 %\s+2026-11-29/m);
   assert.match(text, /nothing is applied without the owner's yes/);
+  rmSync(home, { recursive: true, force: true });
+});
+
+test('F-155-T13: a run that stopped partway is not proposed from the one case that passed', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-partial-'));
+  const ledgerDir = join(home, 'gauntlet');
+  const profilesDir = join(ledgerDir, 'profiles');
+  mkdirSync(profilesDir, { recursive: true });
+  const profile = { schemaVersion: 1, id: 'q27', model: 'qwen-test:27b' };
+  writeFileSync(join(profilesDir, 'q27.json'), JSON.stringify(profile));
+  const entry = (c: string, status: string) => ({
+    pack: 'printer-pack',
+    case: c,
+    profileHash: sha(profile),
+    status,
+    finished: '2026-11-29T00:00:00.000Z',
+    modelDigest: null,
+  });
+  const ledgerPath = join(ledgerDir, 'ledger.json');
+  writeFileSync(
+    ledgerPath,
+    JSON.stringify({
+      schemaVersion: 2,
+      entries: [entry('c1', 'passed'), ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'].map((c) => entry(c, 'timeout'))],
+    }),
+  );
+  const { text } = runPilotChoice({
+    ledgerPath,
+    profilesDir,
+    pricesPath: join(home, 'model-prices.json'),
+    map: 'printer:printer-pack',
+    threshold: '0.9',
+    maxAgeDays: '30',
+    now: '2026-12-02T12:00:00.000Z',
+  });
+  assert.doesNotMatch(text, /local qwen-test:27b/);
+  assert.match(text, /qwen-test:27b: incomplete run, 1 of 8 cases/);
   rmSync(home, { recursive: true, force: true });
 });
 
