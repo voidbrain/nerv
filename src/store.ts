@@ -351,8 +351,8 @@ export class Store {
   readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
-  /** F-143-T02: web image candidates; T05 wires the search into chat. */
-  readonly openverse = new OpenverseClient();
+  /** F-143-T02: web image candidates; F-143-T05 searches them from chat (tests may stand in a fake server). */
+  openverse = new OpenverseClient();
   private readonly cooking: CookingStoreSlice;
   readonly policySource: string;
   pushFetch: typeof fetch = fetch;

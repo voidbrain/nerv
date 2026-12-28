@@ -589,6 +589,8 @@ process.on('message', (value: unknown) => {
           name: d.title,
           imageCount: store.photos.list('recipe', d.id).length,
         }));
+      case 'openverse.search': // F-143-T05: web image candidates for chat; only thumbnails come later
+        return store.openverse.searchForChat(params.query as string);
       case 'kaji.bases':
         return registry().bases();
       case 'kaji.records':

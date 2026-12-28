@@ -133,6 +133,44 @@ export function itemLookupReply(request: ItemRequest, lookup: ItemLookup): strin
   }
 }
 
+/**
+ * F-143-T05: "trovane qualcuna" / "find some" asks for web images of the item found just before (or named in the same
+ * message: "la ricetta del ragù non ha foto, trovane qualcuna"). The words end the message; they never open a lookup alone.
+ */
+const FIND_SOME =
+  /(?:^|[,;]\s*|\be\s+|\band\s+)(?:trovane\s+(?:qualcuna|alcune)|cercane\s+(?:qualcuna|alcune)|find\s+some(?:\s+(?:images?|photos?|pictures?))?(?:\s+(?:on\s+the\s+web|online))?)$/i;
+
+export function asksForWebImages(message: string): boolean {
+  return FIND_SOME.test(message.trim().replace(/[.!?]+$/, ''));
+}
+
+/** What Openverse answered, as the chat sees it: candidates, a busy signal with its wait, or an error. */
+export type WebImageSearch = { candidates: readonly unknown[] } | { busy: number } | { error: string };
+
+/**
+ * The owner's words about a web image search. Only counts and the item's own name are written here: a candidate's
+ * title, creator, attribution and URLs are outside data (sortie-taint rule) and travel only in the reply's
+ * `imageCandidates`, which no model reads in this path.
+ */
+export function webImagesReply(request: Pick<ItemRequest, 'it'>, name: string, result: WebImageSearch): string {
+  const { it } = request;
+  const quoted = `«${name.slice(0, 80)}»`;
+  if ('busy' in result)
+    return it
+      ? `Openverse è occupato: riprova tra ${result.busy} s.`
+      : `Openverse is busy: try again in ${result.busy} s.`;
+  if ('error' in result)
+    return it ? `Non riesco a cercare su Openverse: ${result.error}` : `Cannot search Openverse: ${result.error}`;
+  const n = result.candidates.length;
+  if (!n)
+    return it
+      ? `Openverse non ha immagini con licenza libera per ${quoted}.`
+      : `Openverse has no openly licensed images for ${quoted}.`;
+  return it
+    ? `Ho trovato ${n} ${n === 1 ? 'immagine' : 'immagini'} su Openverse per ${quoted}. Non salvo niente finché non ne accetti una.`
+    : `Found ${n} image${n === 1 ? '' : 's'} on Openverse for ${quoted}. Nothing is saved until you accept one.`;
+}
+
 const HOBO = 'hobo';
 
 /** Hobo's places whose name contains `query`, through the owner's read grant on `hobo/list_places`. */
