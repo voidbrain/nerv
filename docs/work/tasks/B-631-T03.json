@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-631-T03",
+  "parent": "B-631",
+  "title": "Failing test first: a test browser that does not come up in time is ended and started once more",
+  "goal": "One slow start of Chrome does not fail a whole CI run",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first with a stand-in program (test/browser-start.test.ts): a start silent for the whole wait is ended with its profile folder and one more is started; a second silent one fails with the end of what it said; one that ends by itself fails at once; a failing page or test starts nothing again",
+    "Seen 2026-12-28 in CI on #2954: Chrome was silent for 45 s in test/panels-phone.browser.mjs, while the other tests of the same job passed. The first wait is 20 s and the second 45 s, as before: a browser group has 150 s for all its files",
+    "2026-12-28: built in test/fixtures/browser-start.ts, used by test/fixtures/browser.mjs. The three tests that start Chrome by themselves (angular, browser-click, diyfpv-read) are as before"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/browser-start.ts",
+    "test/fixtures/browser.mjs",
+    "test/browser-start.test.ts",
+    "docs/work/tasks/B-631-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

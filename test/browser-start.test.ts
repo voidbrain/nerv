@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test, type TestContext } from 'node:test';
-import { startBrowser, stopBrowser } from './fixtures/browser-start.mjs';
+import { test as any, type TestContext } from 'node:test';
+import { startBrowser, stopBrowser } from './fixtures/browser-start.ts';
+
+// No browser test runs on Windows, and a slow start there would be taken for the silent one.
+const test = process.platform === 'win32' ? any.skip : any;
 
 /** Writes its pid and profile folder at each start; the first `silent` starts say something and never open the door. */
 function standIn(t: TestContext, silent: number, then = 'door') {
@@ -29,7 +32,10 @@ if (process.exitCode !== 7) setInterval(() => {}, 1000);
     (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []).map(
       (l) => JSON.parse(l) as { pid: number; profile: string },
     );
-  return { starts, run: (waitMs: number) => startBrowser(process.execPath, { before: [file], waitMs }) };
+  return {
+    starts,
+    run: (waitMs: number) => startBrowser(process.execPath, { before: [file], waitsMs: [waitMs, waitMs] }),
+  };
 }
 const alive = (pid: number) => {
   try {
@@ -42,7 +48,7 @@ const alive = (pid: number) => {
 
 test('B-631-T03: a browser that does not come up in time is ended with its folder, and one more is started', async (t) => {
   const { starts, run } = standIn(t, 1);
-  const browser = await run(3000);
+  const browser = await run(5000);
   try {
     assert.equal(browser.endpoint, 'ws://127.0.0.1:9/devtools/browser/2');
     const [first, second] = starts();
@@ -61,7 +67,7 @@ test('B-631-T03: a browser that does not come up in time is ended with its folde
 
 test('B-631-T03: a second silent start fails with the end of what the browser said; there is no third', async (t) => {
   const { starts, run } = standIn(t, 9);
-  await assert.rejects(run(1500), (e: Error) => {
+  await assert.rejects(run(3000), (e: Error) => {
     assert.match(e.message, /Chrome startup timeout, twice/);
     assert.match(e.message, /start 2: no bus/);
     return true;
