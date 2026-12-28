@@ -155,7 +155,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
-import { StepTierMark } from './step-tier-mark.ts';
+import { StepTierLine } from './step-tier-line.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
@@ -328,7 +328,7 @@ function readRiverLines(): boolean {
   host: { '[class.fill]': 'fill()' },
   imports: [
     StepNote,
-    StepTierMark,
+    StepTierLine,
     MockCompare,
     BxCopyBlock,
     BxDialog,
@@ -822,7 +822,7 @@ function readRiverLines(): boolean {
                     }
                     @if (r.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }<nerv-step-tier [tier]="r.node.tier" />
+                    }
                     <span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">@for (part of titleParts(r.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                     @if (roleOf(r.node.id); as role) {
@@ -1320,7 +1320,7 @@ function readRiverLines(): boolean {
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
                     @if (p.node.category; as c) {
                       <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }<nerv-step-tier [tier]="p.node.tier" />
+                    }
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
                       @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
@@ -2114,8 +2114,7 @@ function readRiverLines(): boolean {
       flex: 1 1 0;
       min-width: 0;
     }
-    /* The done steps Show done hides, counted in the Done column head with the switch in place: on its own line under
-       the column's name, so the name stays whole. */
+    /* The done steps that Show done hides, counted on a line of their own, so the Done column's name stays whole. */
     .wg-done-hidden {
       flex-basis: 100%;
       display: inline-flex;

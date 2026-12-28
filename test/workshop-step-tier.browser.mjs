@@ -1,6 +1,5 @@
 // @ts-check
-// F-185-T25: a step's model tier stands as three bars on its card in the graph, with its words on hover and for screen
-// readers; on the River the step's card says it and the batch's head names the model it runs on. A step without a tier
+// F-185-T25: a step's model tier stands in words in its panel (its bars on the cards come with Bricks); on the River the step's card says it and the batch's head names the model it runs on. A step without a tier
 // draws nothing new. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,27 +69,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
 
         await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
-        const mark = `nerv-step-tier [role="img"]`;
-        await until(`!!document.querySelector('${mark}')`, 15000);
-        const marks = await evaluate(
-          `Object.fromEntries([...document.querySelectorAll('.wg-node-box[data-node-id]')].filter((c) => c.querySelector('${mark}')).map((c) => { const m = c.querySelector('${mark}'); return [c.dataset.nodeId, [m.getAttribute('aria-label'), m.getAttribute('title'), m.querySelectorAll('[data-on]').length, m.querySelectorAll('rect').length]]; }))`,
-        );
-        const drawn = (/** @type {string} */ word, /** @type {number} */ on) => [w.title + word, w.title + word, on, 3];
-        assert.deepEqual(marks, {
-          'alpha:F-001-T05': drawn(w.small, 1),
-          'alpha:F-001-T08': drawn(w.strong, 3),
-          'alpha:F-001-T12': drawn(w.middle, 2),
-        });
-        // The bars are small and of one colour: no rule of the page reaches them.
-        const look = await evaluate(
-          `[...document.querySelectorAll('${mark}')].map((m) => { const s = [...m.querySelectorAll('rect')].map((r) => getComputedStyle(r)); return [Math.round(m.getBoundingClientRect().width), new Set(s.map((c) => c.stroke)).size, s.filter((c) => c.fill !== 'none').length]; })`,
-        );
-        assert.deepEqual(look, [
-          [14, 1, 1],
-          [14, 1, 3],
-          [14, 1, 2],
-        ]);
-        assert.deepEqual(await evaluate(axeRun('nerv-step-tier')), { violations: [], undecided: [] });
+        const node = (/** @type {number} */ n) =>
+          `document.querySelector('.wg-node-box[data-node-id="alpha:F-001-T${String(n).padStart(2, '0')}"] .wg-node')`;
+        const words = `document.querySelector('[data-testid="wg-tier"]')?.textContent.trim() ?? null`;
+        await until(`!!${node(8)}`, 15000);
+        for (const [n, word] of /** @type {const} */ ([
+          [5, w.small],
+          [8, w.strong],
+          [12, w.middle],
+        ])) {
+          await evaluate(`${node(n)}.click()`);
+          await until(`${words} === ${JSON.stringify(w.title + word)}`, 5000);
+        }
+        // A step without a tier says nothing.
+        await evaluate(`${node(6)}.click()`);
+        await until(`document.querySelector('[data-testid="wg-detail"]')?.textContent.includes('F-001-T06')`, 5000);
+        assert.equal(await evaluate(words), null);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="wg-detail"]')), { violations: [], undecided: [] });
         assert.deepEqual(errors, []);
       });
     } finally {
