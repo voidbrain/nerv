@@ -29,7 +29,9 @@ for await (const text of createInterface({ input: process.stdin })) {
   if (request) {
     log({ request });
     if (m.usage === 'silent') continue;
-    const said = m.usage ? { subtype: 'success', response: { rate_limits: m.usage } } : { subtype: 'error', error: 'unknown' };
+    // The real program (2.1.358) keeps its limits to itself when all traffic but the question is off.
+    const told = !process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC;
+    const said = m.usage ? { subtype: 'success', response: { rate_limits: told ? m.usage : null } } : { subtype: 'error', error: 'unknown' };
     say({ type: 'control_response', response: { request_id, ...said } });
     continue;
   }
