@@ -164,7 +164,13 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="li-summary-areas"]')), NO_FINDINGS, 'axe on the areas');
 
-        await page('Emulation.clearDeviceMetricsOverride');
+        // A desktop window: in 800x600 the side list ends in the middle of a text, and axe cannot judge half a text.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
 
         // Your turn: each row draws its step's face, hidden from screen readers, beside its kind in words.
         await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
