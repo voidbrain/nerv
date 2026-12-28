@@ -27,12 +27,13 @@
   "id": "F-256-T03",
   "title": "Schedule store and runner with a fake clock, inside the job limits",
   "goal": "Schedule store and runner with a fake clock, inside the job limits",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test committed first with a fake clock: a daily and a weekly schedule start their job at the set Europe/Rome time across a DST change; a run past the 90 % share or the 5-dollar day does not start and says why; a missed run follows the approved rule; deleting or pausing a schedule stops its next run",
     "Schedules live in SQLite through a validated interface, with tests for invalid input (bad time, unknown job kind, empty name)",
     "As docs/design/F-256.md says, for requests and checks: a one-time or weekly run missed at 23:55 by a sleeping Mac still runs once; a scheduled request that tries a write is still refused; schedules and watches run only on the active main base. docs/guides/channels-and-watches.md says that watches of a base that is not the main one stop, and that after a takeover the new main base runs the watches in its own config.json. Code jobs start in F-256-T11",
-    "2026-12-28, part built (PR #2946): the store, the `when` rules, missed runs, the limits and `tick` in src/schedules.ts, not used by the service yet. Left: start it in the service on the active main base only (`interruptRuns` at a start), one run at a time with the watches, the same main-base check before `Watch.admit`, the takeover test, a started request or check as a proactive sortie in `watch_runs` so a write is refused, and then the guide's words about which base runs watches"
+    "2026-12-28, part built (PR #2946): the store, the `when` rules, missed runs, the limits and `tick` in src/schedules.ts, not used by the service yet. Left: start it in the service on the active main base only (`interruptRuns` at a start), one run at a time with the watches, the same main-base check before `Watch.admit`, the takeover test, a started request or check as a proactive sortie in `watch_runs` so a write is refused, and then the guide's words about which base runs watches",
+    "2026-12-28, implemented (branch coding/f-256-t03-749d9c56): `Store.schedules`; `StoreWatch.syncWatch` admits watches and starts due schedules only on the active main base (`Watch.admitScheduled`: a request or a check becomes a prototype-stage proactive run in `watch_runs`, so a write is refused and the watches' one-run-at-a-time claim covers it); `Schedules.settle` frees a schedule when its run ends, which also reports a run a restart cut off as interrupted (so `interruptRuns` is not called); test/store-schedules.test.ts covers the poll, the takeover and the pause/delete; the guide says which base runs watches. Code jobs start in F-256-T11. Nothing is left to check."
   ],
   "dependsOn": [
     "F-256-T02"
@@ -54,6 +55,6 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-21 at 3 h, 3.5 h on 2026-12-22 with the main-base check for watches; 2 h left on 2026-12-28. Not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 2
+    "agentHours": 0
   }
 }
