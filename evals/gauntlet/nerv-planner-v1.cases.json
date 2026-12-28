@@ -661,6 +661,38 @@
       }
     },
     {
+      "id": "print-misc-it",
+      "scenario": "print-misc",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "stampa pick storage da misc",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
+      "id": "print-misc-en",
+      "scenario": "print-misc",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "fleet"
+      ],
+      "request": "print pick storage from misc",
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
+    },
+    {
       "id": "print-feet-switched-off-it",
       "scenario": "print-feet-switched-off",
       "language": "it",

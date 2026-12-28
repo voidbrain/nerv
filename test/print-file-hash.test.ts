@@ -11,7 +11,7 @@ import { PRINTER } from './fixtures/fake-printer.ts';
 import { cubeStl } from './fixtures/print-meshes.ts';
 
 // B-497-T04: a plate this base slices itself names the hash of its file too, not only one another base sliced.
-test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced file in lanPrint', () => {
+test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced file in lanPrint', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-print-hash-'));
   const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
   store.slicerExec = (_bin, args) => {
@@ -40,7 +40,7 @@ test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced f
     );
     mkdirSync(join(home, 'prints', 'misc'), { recursive: true });
     writeFileSync(join(home, 'prints', 'misc', 'clip.stl'), cubeStl('clip'));
-    const reply = execute(store, 'fleet.print', { phrase: 'print clip from misc' }) as PrintPartReply;
+    const reply = (await execute(store, 'fleet.print', { phrase: 'print clip from misc' })) as PrintPartReply;
     assert.ok(reply.lanPrint, reply.reply);
     assert.equal(
       (reply.lanPrint as { fileSha256?: string }).fileSha256,

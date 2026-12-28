@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "The full dashboard shows a running request by itself, and what moved is no longer said to be on the old page",
   "goal": "/full follows the request that runs, as the old page did",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found on 2026-12-27 while comparing both pages for docs/acceptance/f130-old-dashboard-moved.md: with nothing picked, the old page picks the running sortie and lets it go when it ends, and it picks the sortie of a request just sent from Comms (owner 2026-11-05: by default the dashboard shows the real state). On /full only a click picks one, so the Sephirot and the plan stay empty while NERV works",
     "On /full the same: a sortie the owner picked stays; after the owner lets one go, nothing is picked by itself until the next request is sent; the pick does not scroll the page or move the focus",
@@ -12,7 +12,8 @@
     "Failing first: a browser test across the service and the page; Italian and English, axe clean, 390 px",
     "2026-12-27, set ready: F-130-T07 is closed",
     "2026-12-27, built: with nothing picked the page shows the sortie that runs and lets it go at its end; the one of a request just sent is picked, also after the owner let one go; one picked by hand stays, whatever is sent; no scroll, no replay, no focus moved. A sortie the page picked does not become the chat's About line. test/sortie-follow.browser.mjs (service and page, en/it, Simple/Eva, light/dark, 1440/390 px, axe) and test/dashboard-view.test.ts, both failing first. The Moving here card names only what B-405-T03 brings",
-    "2026-12-27: a queue built this step too (#2890, coding/f-130-t49-af0e9a19). The two were compared and #2890 was left out: it replaces a sortie the owner picked by hand when a request goes out, and it makes a sortie that the page picked by itself the subject of the next chat message"
+    "2026-12-27: a queue built this step too (#2890, coding/f-130-t49-af0e9a19). The two were compared and #2890 was left out: it replaces a sortie the owner picked by hand when a request goes out, and it makes a sortie that the page picked by itself the subject of the next chat message",
+    "2026-12-28, closed by a reader who did not build it, on main 252ec6449 (#2954; CI run 52321665967 passed). test/dashboard-view.test.ts (8) and test/sortie-follow.browser.mjs (4: English and Italian, Simple and Eva, light and dark, 1440 and 390 px, axe) pass. When a request just sent takes the place of a sortie the owner picked by hand, both fail."
   ],
   "dependsOn": [
     "F-130-T07"
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -58,6 +59,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 2967,
+      "note": "checked on main and closed"
     }
   ],
   "areas": [

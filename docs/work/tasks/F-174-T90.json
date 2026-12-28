@@ -2,17 +2,20 @@
   "version": 1,
   "id": "F-174-T90",
   "parent": "F-174",
-  "title": "Owner: review docs/decisions/web-terminals.md",
-  "goal": "Owner: review docs/decisions/web-terminals.md",
+  "title": "🧑 Owner: three tries on the Coding page, and a review of docs/decisions/web-terminals.md",
+  "goal": "What no test can do in these terminals is seen once by the owner, who also says whether their rules are right",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/decisions/web-terminals.md, written by F-174-T73 on branch coding/f-174-t73-2610d389, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes."
+    "The owner reads docs/decisions/web-terminals.md, written by F-174-T73 on branch coding/f-174-t73-2610d389, and answers ok, changes or no in chat; the answer and its date go in F-174's Notes.",
+    "2026-12-28, three tries join this step (F-174 has no step number left), all in docs/acceptance/coding-owner-checks.md: a real Claude conversation in a guarded terminal (from F-174-T12); a terminal without the guard with a real yes at the Mac, `nerv --help`, `sudo -v` and `claude agents` in it (from F-174-T73); Own window in the installed app, where what comes is written down (from F-174-T45). Each may be answered alone; \"not installed\" is an answer too",
+    "What does not work gets a repair of its own. No step that is built waits for this one"
   ],
   "dependsOn": [
     "F-174-T73"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/acceptance/coding-owner-checks.md",
+    "docs/decisions/web-terminals.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -27,11 +30,11 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Added by NERV when the job ended. Not a measurement.",
-    "reviewed": "2026-12-27",
+    "basis": "Estimated 2026-12-28: about 8 minutes of tries and the page. Not a measurement.",
+    "reviewed": "2026-12-28",
     "agentHours": 0,
-    "ownerHours": 0,
-    "ownerKind": "decision"
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "category": "owner-check",
   "prs": [
@@ -42,7 +45,14 @@
     {
       "pr": 2905,
       "note": "recorded"
+    },
+    {
+      "pr": 2967,
+      "note": "recorded"
     }
   ],
-  "ownerLink": "docs/decisions/web-terminals.md"
+  "ownerLink": "docs/acceptance/coding-owner-checks.md",
+  "areas": [
+    "coding-agents"
+  ]
 }

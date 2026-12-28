@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "A terminal for work on NERV itself, without the guard, opened on purpose",
   "goal": "The owner can do everything in NERV's terminals that they do in herdr, and mistakes stay as hard as today everywhere else",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-25 in chat, on moving from herdr: \"An update or restart of NERV ends every terminal: can we do something? keep / save / restore?\"; on the protected folders: \"we did to avoid unintentional actions but this must not block working and migration\"; on the limit of 8 and on the agent view and --bg: \"can raise\"",
     "The guard stays the default for every terminal and every launch button. A second, separate choice when a terminal is opened, never remembered and never the first one, opens it without the guard: nerv commands, git pull in the primary checkouts, sudo, and Claude's agent view and --bg work there",
@@ -12,7 +12,8 @@
     "Its window says all the time, in words and not by colour alone, that nothing is protected there. The ledger marks it",
     "Security review. English and Italian, browser test with axe",
     "2026-12-27, built on branch coding/job-f-174-t73-2610d389: src/terminal-routes.ts (who may), src/terminals.ts, src/terminal-layout.ts (the mark), web/src/terminals-panel.ts. test/terminal-unguarded.test.ts has a test for each refused caller; test/terminal-unguarded.browser.mjs, English and Italian with axe, runs in CI and was not run in the job, which starts no browser, so there is no screenshot yet; the web build did not run there either (its sandbox closes the home folder), CI does it. The security review by a reader who did not build it is still to do, on the PR. The launch buttons stay guarded: Claude is typed by hand there. Not tried: sudo, nerv and Claude's agent view in a real one",
-    "2026-12-27, after the security review: each opening, and each showing on another page or after a restart, needs a yes at the Mac in the dialog of macOS (Touch ID or the Mac's password), asked by the service (src/owner-confirm.ts, native/owner-confirm.js) and refused when nobody is at the Mac; the page and the dialog show the same code. Merged with main: saved SSH hosts and folders of the Files window open guarded only. The page says before the opening that this terminal reaches NERV's program and data. Evidence: test/terminal-unguarded.test.ts, test/terminal-unguarded.browser.mjs. Not checked: a real yes in the dialog, which only the owner can give; the call itself was run with the dialog switched off and macOS answered no."
+    "2026-12-27, after the security review: each opening, and each showing on another page or after a restart, needs a yes at the Mac in the dialog of macOS (Touch ID or the Mac's password), asked by the service (src/owner-confirm.ts, native/owner-confirm.js) and refused when nobody is at the Mac; the page and the dialog show the same code. Merged with main: saved SSH hosts and folders of the Files window open guarded only. The page says before the opening that this terminal reaches NERV's program and data. Evidence: test/terminal-unguarded.test.ts, test/terminal-unguarded.browser.mjs. Not checked: a real yes in the dialog, which only the owner can give; the call itself was run with the dialog switched off and macOS answered no.",
+    "2026-12-28, closed by a reader who did not build it, on main 252ec6449 (#2954; CI run 52321665967 passed). test/terminal-unguarded.test.ts (19, one test for each refused caller) and test/terminal-unguarded.browser.mjs (2) pass. With the check of \"on this Mac\" taken out three tests fail. The second look of the security review, by the same reader, on src/terminal-unguarded.ts, src/owner-confirm.ts, native/owner-confirm.js, src/terminal-routes.ts and their places in src/terminals.ts: no finding. The place of the page is checked at the opening, the ticket and the socket; the digits are the service's, for one sign-in, one folder and one use; the yes is asked by the service and any other answer is a no; the page is asked again after it. The limits are those that docs/decisions/web-terminals.md names. A real yes at the Mac, and sudo, nerv and the agent view in a real one, only the owner can do: F-174-T90."
   ],
   "dependsOn": [
     "F-174-T29"
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h remaining: a second look of the security review, a real yes at the Mac, and sudo, nerv and the agent view tried in a real one",
-    "basis": "Estimated 2026-12-27 at agent speed, after the build. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-27 at agent speed, after the build. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
     "estimateAgentHours": 3
   },
   "category": "code",
@@ -60,6 +61,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 2967,
+      "note": "checked on main and closed"
     }
   ],
   "areas": [
