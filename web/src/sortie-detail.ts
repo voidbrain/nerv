@@ -10,7 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { BxCard } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import type { Speared } from '../../src/speared.ts';
 import {
@@ -41,7 +41,7 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-sortie-detail',
-  imports: [BxCard],
+  imports: [BxButton, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().sdTitle" headingId="dash-detail" id="detail">
       @if (!sortie()) {
@@ -63,7 +63,7 @@ import { ThemeService } from './theme.ts';
         @if (s.forwarded; as f) {
           @let fw = farOf(f.name);
           <p class="sd-acts">
-            <button type="button" class="nd-btn" data-testid="sd-inspect" [attr.aria-disabled]="reading()" (click)="inspect(f.id, f.sortieId, fw.failed)">{{ far() ? fw.again : fw.inspect }}</button>
+            <bx-button class="nerv-act" size="sm" data-testid="sd-inspect" [busy]="reading()" [busyLabel]="fw.reading" (pressed)="inspect(f.id, f.sortieId, fw.failed)">{{ far() ? fw.again : fw.inspect }}</bx-button>
           </p>
           <div role="status">
             @if (farProblem(); as why) {
@@ -153,12 +153,12 @@ import { ThemeService } from './theme.ts';
         @if (w && asked() === sortie()) {
           <p data-testid="sd-spear-ask" id="sd-spear-ask">{{ w.ask }}</p>
           <p class="sd-acts" role="group" aria-labelledby="sd-spear-ask">
-            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear-yes" [disabled]="busy()" (click)="spear()">{{ w.yes }}</button>
-            <button type="button" class="nd-btn" data-testid="sd-spear-no" [disabled]="busy()" (click)="ask(false)">{{ w.no }}</button>
+            <bx-button class="nerv-act danger" size="sm" data-testid="sd-spear-yes" [disabled]="busy()" (pressed)="spear()">{{ w.yes }}</bx-button>
+            <bx-button class="nerv-act" size="sm" data-testid="sd-spear-no" [disabled]="busy()" (pressed)="ask(false)">{{ w.no }}</bx-button>
           </p>
         } @else if (w) {
           <p class="sd-acts">
-            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear" (click)="ask(true)">{{ w.button }}</button>
+            <bx-button class="nerv-act danger" size="sm" data-testid="sd-spear" (pressed)="ask(true)">{{ w.button }}</bx-button>
           </p>
         }
         <p role="status" tabindex="-1" data-testid="sd-spear-note" [class.sd-danger]="note()?.bad">{{ note()?.id === sortie() ? note()?.text : '' }}</p>
@@ -218,21 +218,8 @@ import { ThemeService } from './theme.ts';
       gap: 6px;
       margin: 8px 0 0;
     }
-    .nd-btn {
-      min-height: 24px;
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .nd-btn:hover,
-    .nd-btn:focus-visible {
-      border-color: var(--accent);
-    }
-    .nd-btn.nd-danger {
-      color: var(--danger);
+    .sd-acts bx-button {
+      --bx-control-height-sm: 24px;
     }
     .sd-actions {
       margin: 0;
@@ -379,9 +366,15 @@ export class SortieDetail {
   }
 
   private focus(name: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-testid=${name}]`)?.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-testid=${name}] button, p[data-testid=${name}]`)
+          ?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
   }
 
   protected async spear(): Promise<void> {

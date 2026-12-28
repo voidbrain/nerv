@@ -112,7 +112,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['new conversation', '#chat-new', 'nerv-comms-panel .fresh', PART],
   ['debrief text', '#away > .small', 'nerv-away-panel .aw-summary', TEXT],
   ['health row', '#health .health-row', 'nerv-health-panel .row dt', [...TEXT, 'line-height']],
-  ['title bar button', '#btn-doctor', '[data-testid=hl-run-doctor]', PART],
+  ['title bar button', '#btn-doctor', '[data-testid=hl-run-doctor] button', PART],
   ['settings label', '#settings .field-grid > span', 'nerv-settings-panel .grid > span', TEXT],
   [
     'settings field',

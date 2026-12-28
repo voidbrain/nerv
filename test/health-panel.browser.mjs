@@ -100,7 +100,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`[...${panel}.querySelectorAll('.diag-card h3')].map((h) => h.textContent.trim())`),
             [w.sample, w.link],
           );
-          await evaluate(`${panel}.querySelector('[data-testid="hl-run-doctor"]').click()`);
+          await evaluate(`${panel}.querySelector('[data-testid="hl-run-doctor"] button').click()`);
           await until(`!!${panel}.querySelector('[data-testid="hl-chat-line"]')`, 10000);
           assert.match(
             await evaluate(`${panel}.querySelector('[data-testid="hl-chat-line"]').textContent.trim()`),

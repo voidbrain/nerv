@@ -1,5 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
-import { BxComposer } from '@voidbrain/bricks/components';
+import { BxButton, BxComposer } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 
 /**
@@ -9,15 +9,15 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-step-note',
-  imports: [BxComposer],
+  imports: [BxButton, BxComposer],
   template: `
     <section class="note" data-testid="wg-note" [attr.aria-label]="t().wgNote">
       <strong>{{ t().wgNote }}</strong>
       @if (note()) {
         <p class="text" data-testid="wg-note-text">{{ note() }}</p>
-        <button type="button" class="remove" data-testid="wg-note-remove" (click)="remove.emit()">
+        <bx-button class="remove" size="sm" data-testid="wg-note-remove" (pressed)="remove.emit()">
           {{ t().wgNoteRemove }}
-        </button>
+        </bx-button>
       }
       <bx-composer
         [label]="t().wgNote"
@@ -27,9 +27,9 @@ import { Language } from './language.ts';
         (send)="save.emit($event)"
       />
       @if (count()) {
-        <button type="button" class="remove" data-testid="wg-notes-commit" [disabled]="!!waits()" (click)="commit.emit()">
+        <bx-button class="remove" size="sm" data-testid="wg-notes-commit" [disabled]="!!waits()" (pressed)="commit.emit()">
           {{ t().wgNotesCommit.replace('{n}', '' + count()) }}
-        </button>
+        </bx-button>
       }
       <p class="state" role="status" aria-live="polite" data-testid="wg-notes-state">{{ waits() || commitState() }}</p>
     </section>
@@ -61,11 +61,15 @@ import { Language } from './language.ts';
     }
     .remove {
       justify-self: start;
-      padding: 4px 10px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
-      font-size: var(--control-font);
+      --bx-button-bg: transparent;
+      --bx-control-border: var(--border);
+      --bx-control-height-sm: 0;
+      --bx-control-letter-spacing: normal;
+      --bx-control-padding-sm: 4px 10px;
+      --bx-control-radius: 5px;
+      --bx-font-size-sm: var(--control-font);
+      --bx-font-weight-medium: 600;
+      --bx-line-height-tight: normal;
     }
   `,
 })

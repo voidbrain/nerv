@@ -95,6 +95,7 @@ const WORDS = {
         `${status === 'failed' ? 'No answer received from' : status === 'active' || status === 'waiting' ? 'Waiting for' : 'Answered on'} ${base}. No actions ran on this base.`,
       inspect: (base: string) => `Inspect on ${base}`,
       again: (base: string) => `Read again from ${base}`,
+      reading: (base: string) => `Reading from ${base}`,
       failed: (base: string) => `Could not inspect on ${base}:`,
       none: (base: string) => `No tool actions ran on ${base}.`,
     },
@@ -172,6 +173,7 @@ const WORDS = {
         `${status === 'failed' ? `Nessuna risposta da ${base}` : status === 'active' || status === 'waiting' ? `Aspetta ${base}` : `Ha risposto ${base}`}. Nessuna azione su questa base.`,
       inspect: (base: string) => `Guarda su ${base}`,
       again: (base: string) => `Rileggi da ${base}`,
+      reading: (base: string) => `Leggo da ${base}`,
       failed: (base: string) => `Non letta su ${base}:`,
       none: (base: string) => `Nessuno strumento usato su ${base}.`,
     },
@@ -418,7 +420,13 @@ export interface FarSortie {
 
 export function farWords(base: string, language: DateLanguage) {
   const w = WORDS[language].story;
-  return { inspect: w.inspect(base), again: w.again(base), failed: w.failed(base), none: w.none(base) };
+  return {
+    inspect: w.inspect(base),
+    again: w.again(base),
+    reading: w.reading(base),
+    failed: w.failed(base),
+    none: w.none(base),
+  };
 }
 
 export function farView(f: FarSortie, language: DateLanguage, eva = false) {

@@ -141,6 +141,26 @@ html [data-bx-theme][data-bx-mode] {
 :where(.nerv-panel) [bx-card-meta] {
   font-size: 10px;
 }
+/* F-178-T09: a panel's small button: Bricks' own, with the size and the ground the panels had. */
+.nerv-act {
+  --bx-button-bg: var(--panel2);
+  --bx-control-border: var(--border);
+  --bx-control-height-sm: 0;
+  --bx-control-letter-spacing: normal;
+  --bx-control-padding-sm: 2px 8px;
+  --bx-control-radius: 4px;
+  --bx-font-size-sm: 1em;
+  --bx-font-weight-medium: 600;
+  &.danger {
+    --bx-text: var(--danger);
+  }
+  & button.bx-button {
+    line-height: inherit;
+  }
+  & button:is(:hover:not(:disabled), :focus-visible) {
+    border-color: var(--accent);
+  }
+}
 .nerv-panel :is(.li-body, .cards, bx-surface) {
   --bx-card-radius: var(--nerv-card-radius);
   --bx-card-glow: var(--nerv-card-glow);
