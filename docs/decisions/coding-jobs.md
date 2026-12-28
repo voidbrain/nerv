@@ -1,7 +1,9 @@
 # Headless coding jobs (F-090 stages 1 and 2)
 
-Status: proposed 2026-12-02 (F-090-T05). Owner direction 2026-11-27 (chat, PR #889): coding agents run "all in NERV",
-headless jobs and a job view first, web terminals later.
+Status: accepted on the owner's direction of 2026-11-27 (chat, PR #889): coding agents run "all in NERV", headless jobs
+and a job view first, web terminals later. Written as a proposal 2026-12-02 (F-090-T05) and built since; the owner's
+later decisions are dated where they stand (B-375, F-216-T11, F-224, F-268). Still open: one assumption marked "owner to
+confirm" under "Stage 2: the job view" (F-090-T12, the two approve cards).
 
 ## What a job is
 
