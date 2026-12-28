@@ -183,6 +183,8 @@ test('F-004-T09 join: delivery decision → push → service-worker receipt or d
     await until(() => t.telegrams('Portare fuori il cane') === 1);
     await device.receive(t.push.received[1]!);
     await device.tap(device.shown[1]!.data);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(missed).telegram?.state === 'sent');
     await wait(400);
     const both = t.store.deliveryState(missed);
     assert.equal(both.push?.state, 'opened');

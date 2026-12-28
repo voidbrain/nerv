@@ -107,6 +107,8 @@ test('F-133 join: a brief and an update notice go to the phone first; a tap or a
     assert.equal(read.status, 200);
 
     await until(() => t.telegrams('Update 1a2b3c4 applied.') === 1);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(update.id).telegram?.state === 'sent');
     await wait(500);
     assert.equal(t.telegrams('Update 1a2b3c4 applied.'), 1, 'once');
     assert.equal(t.telegrams('⏰ Update'), 0, 'a brief keeps its own text on Telegram, no reminder clock');
@@ -154,6 +156,8 @@ test('F-133 review: a notice written just before NERV stops goes to Telegram at 
       beforeStop: true,
     });
     await until(() => t.telegrams('Update 9a8b7c6 started') === 1);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(notice.id).telegram?.state === 'sent');
     await wait(200);
     assert.equal(t.push.received.length, 0, 'not pushed: the service may be gone before the push leaves');
     assert.deepEqual(Object.keys(t.store.deliveryState(notice.id)), ['telegram']);
