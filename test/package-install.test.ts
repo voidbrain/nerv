@@ -722,6 +722,7 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     assert.match(JSON.stringify(await install(r, w, '1.3.0', '1.2.9')), /differs from main/);
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- package files as the job may write them
   type Json = Record<string, any>;
   /** The job commits another package.json and lockfile on its branch. */
   const change = (wt: string, edit: (pkg: Json, lock: Json) => void) => {
@@ -786,6 +787,8 @@ describe('B-640-T02 a newer version of a dependency', { skip }, () => {
     const w = worktree(r.repo, r.root);
     change(w.wt, branches.first!);
     git(w.wt, 'update-ref', `refs/heads/${w.branch}`, 'HEAD');
+    // Its own commit: the same change with the same words in the same second would be the job's commit itself.
+    git(r.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
     change(r.repo, branches.first!);
     git(r.repo, 'push', '-q', 'origin', 'main');
     assert.match(JSON.stringify(await install(r, w, '1.3.0', undefined)), /differs from main|start commit/);

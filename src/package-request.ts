@@ -141,6 +141,24 @@ export function knownPackages(lockTexts: readonly string[]): KnownPackages {
 const MAX = 64 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 30_000;
 
+/** The commit `origin` names for a branch; undefined when it names none. */
+export async function remoteHead(
+  repoPath: string,
+  branch: string,
+  signal?: AbortSignal,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<string | undefined> {
+  const repo = resolve(repoPath);
+  const rawHead = await remoteGitText([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
+    outputBound: MAX,
+    env: besideJobsGitEnv(repo),
+    timeoutMs,
+    ...(signal ? { signal } : {}),
+  });
+  const head = rawHead.split(/\s/)[0] ?? '';
+  return /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) ? head : undefined;
+}
+
 /**
  * A root file as it landed: the commit `origin` names for the branch (not the local ref, which a job can move), read
  * through objects that each hash to their name. Undefined when it cannot be read that way.
@@ -154,14 +172,8 @@ export async function landedFile(
 ): Promise<string | undefined> {
   const repo = resolve(repoPath);
   try {
-    const rawHead = await remoteGitText([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
-      outputBound: MAX,
-      env: besideJobsGitEnv(repo),
-      timeoutMs,
-      ...(signal ? { signal } : {}),
-    });
-    const head = rawHead.split(/\s/)[0] ?? '';
-    if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head)) return undefined;
+    const head = await remoteHead(repo, branch, signal, timeoutMs);
+    if (!head) return undefined;
     const git = { cwd: repo, env: besideJobsGitEnv(repo), ...(signal ? { signal } : {}) };
     return (await rootFile(git, head, file)) ?? undefined;
   } catch {
