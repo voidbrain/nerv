@@ -112,8 +112,9 @@ function setup() {
   };
   const calls = () =>
     readFileSync(join(root, 'calls.jsonl'), 'utf8')
-      .trim()
       .split('\n')
+      // What stands after the last line break is still being written.
+      .slice(0, -1)
       .map((l) => JSON.parse(l) as { args: string[]; cwd: string; secret: string | null });
   /** Commands that went round the job: there must be none. */
   const bare: string[][] = [];
