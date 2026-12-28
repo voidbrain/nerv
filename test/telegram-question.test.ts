@@ -134,6 +134,8 @@ test('F-193-T06: a question the phone did not open comes to Telegram with its bu
     await channel.start(30);
     const { id } = store.addInboxQuestion('A part of the plan needs your decision.', question());
     await until(() => bot.sent.length === 1);
+    // Telegram's row comes after the bot's answer; one written later would undo what follows.
+    await until(() => !!store.deliveryState(id).telegram?.sentAt);
     // The phone had it first: what the fallback hands over carries the same question.
     store.db
       .prepare("INSERT OR REPLACE INTO delivery_channels(delivery_id,channel,created) VALUES(?,'push',?)")
