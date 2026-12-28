@@ -486,3 +486,48 @@ test(
       });
     }),
 );
+
+test('B-605-T02: an answer whose voice comes late is not read over a newer one', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    store.chat = async (/** @type {string} */ message) => ({
+      sortieId: '',
+      reply: `Done: ${message}`,
+      steps: [],
+      waiting: [],
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+      // The first answer's voice waits here until it is let go; the second one's comes at once.
+      await page('Page.addScriptToEvaluateOnNewDocument', {
+        source: `{ const send = window.fetch; window.fetch = async (...a) => {
+          const answer = await send(...a);
+          if (String(a[0]).includes('/api/voice/speak') && !window.__letGo) await new Promise((go) => (window.__letGo = go));
+          return answer; }; }`,
+      });
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+      await evaluate(press('nerv-home-chat .aloud'));
+      const ask = async (/** @type {string} */ words) => {
+        await evaluate(`window.__say = ${JSON.stringify(words)}`);
+        await evaluate(press('nerv-home-chat .speak'));
+        await until(`!!${card('nerv-home-chat .heard .yes')}`);
+        await evaluate(press('nerv-home-chat .heard .yes'));
+        await until(`${SAID}.some((l) => l.includes(${JSON.stringify(`Done: ${words}`)}))`);
+      };
+      await ask('Water the plants');
+      await until(`!!window.__letGo`);
+      await ask('Feed the cat');
+      await until(`window.__spoken.length === 1`);
+      const stopped = await evaluate(`window.__stopped`);
+      await evaluate(`window.__letGo()`);
+      await new Promise((done) => setTimeout(done, 500));
+      assert.deepEqual(
+        await evaluate(`window.__spoken`),
+        ['en-US Done: Feed the cat'],
+        'the newest answer is the one read',
+      );
+      assert.equal(await evaluate(`window.__stopped`), stopped, 'and it is read to its end');
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
