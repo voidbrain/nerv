@@ -13,7 +13,7 @@ import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { standInClaude } from './fixtures/stand-in-claude.ts';
 
-const T = { timeout: 60_000 };
+const T = { timeout: 60_000, skip: process.platform === 'win32' && 'no Claude subscription on Windows yet' };
 
 async function ended(program: ReturnType<typeof standInClaude>) {
   for (let i = 0; i < 100 && program.running().length; i++) await new Promise((done) => setTimeout(done, 50));

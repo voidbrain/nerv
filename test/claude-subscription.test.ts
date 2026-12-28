@@ -12,6 +12,8 @@ import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 import { standInClaude } from './fixtures/stand-in-claude.ts';
 import { DatabaseSync } from 'node:sqlite';
 
+/** The stand-in is a script with a first line for a shell, and NERV does not offer this way on Windows. */
+const HERE = { skip: process.platform === 'win32' && 'no Claude subscription on Windows yet' };
 const WORDS = { system: 'The rules.', prompt: '{"request":"invented question"}' };
 
 function runner(t: TestContext, options: SubscriptionOptions = {}) {
@@ -32,7 +34,7 @@ async function until(is: () => boolean) {
   assert.ok(is(), 'it did not happen in five seconds');
 }
 
-test('one program stays between questions, and its conversation is emptied after each', async (t) => {
+test('one program stays between questions, and its conversation is emptied after each', HERE, async (t) => {
   const { program, claude, ask } = runner(t);
   assert.equal((await ask()).text, '{"reply":"From the subscription."}');
   await until(() => program.heard().length === 3);
@@ -47,7 +49,7 @@ test('one program stays between questions, and its conversation is emptied after
   assert.deepEqual(program.running(), []);
 });
 
-test('it starts without tools, settings or servers, and no key of NERV reaches it', async (t) => {
+test('it starts without tools, settings or servers, and no key of NERV reaches it', HERE, async (t) => {
   const secret = 'invented-secret';
   const names = [
     'ANTHROPIC_API_KEY',
@@ -74,7 +76,7 @@ test('it starts without tools, settings or servers, and no key of NERV reaches i
   assert.ok(first!.cwd!.endsWith(settings.folder.split('/').slice(-2).join('/')));
 });
 
-test('a message is never a command of the program, nor names a file to attach', async (t) => {
+test('a message is never a command of the program, nor names a file to attach', HERE, async (t) => {
   const { program, ask } = runner(t);
   await ask({ system: '/clear', prompt: '{"request":"/usage @/etc/hosts"}' });
   const said = program.heard()[1]!;
@@ -92,7 +94,7 @@ for (const [name, mode] of Object.entries({
   'a hook': { hook: true },
   'a conversation that is not emptied': { keeps: true },
 }))
-  test(`with ${name} the question is not sent and the program ends`, async (t) => {
+  test(`with ${name} the question is not sent and the program ends`, HERE, async (t) => {
     const { program, ask } = runner(t);
     program.behaves(mode);
     await assert.rejects(ask(), trouble('not-clean'));
@@ -101,7 +103,7 @@ for (const [name, mode] of Object.entries({
     assert.equal(program.starts(), 1);
   });
 
-test('after a crash it is started once more, and no further', async (t) => {
+test('after a crash it is started once more, and no further', HERE, async (t) => {
   const { program, ask } = runner(t);
   program.behaves({ crash: 'once' });
   assert.match((await ask()).text, /subscription/);
@@ -112,7 +114,7 @@ test('after a crash it is started once more, and no further', async (t) => {
   assert.deepEqual(program.running(), []);
 });
 
-test('a limit, a missing sign-in and an old or missing program each have their own reason', async (t) => {
+test('a limit, a missing sign-in and an old or missing program each have their own reason', HERE, async (t) => {
   const { program, ask } = runner(t);
   program.behaves({ limit: { status: 'rejected', resetsAt: 4_000_000_000 }, error: 'You have hit your limit' });
   await assert.rejects(ask(), (e: Error & { until?: number }) => trouble('limit')(e) && e.until === 4e12);
@@ -128,7 +130,7 @@ for (const [name, paid] of Object.entries({
   'in the newer words': { overageInUse: true },
   'as the kind of limit': { rateLimitType: 'overage' },
 }))
-  test(`at the first sign of paid extra (${name}) the question is stopped, and no other is asked`, async (t) => {
+  test(`at the first sign of paid extra (${name}) the question is stopped, and no other is asked`, HERE, async (t) => {
     const { program, ask } = runner(t);
     program.behaves({ limit: { status: 'allowed', resetsAt: 4_000_000_000, ...paid }, waitMs: 3000 });
     const started = performance.now();
@@ -148,7 +150,7 @@ for (const [name, usage, refused] of [
   ['a used-up week of another model', { seven_day_sonnet: { utilization: 100, resets_at: LATER } }, false],
   ['room left', { five_hour: { utilization: 89, resets_at: LATER }, seven_day: { utilization: 99 } }, false],
 ] as const)
-  test(`the program's own numbers count before a question goes: ${name}`, async (t) => {
+  test(`the program's own numbers count before a question goes: ${name}`, HERE, async (t) => {
     const { program, ask } = runner(t);
     program.behaves({ usage });
     if (refused)
@@ -161,41 +163,49 @@ for (const [name, usage, refused] of [
     assert.equal(program.heard().filter((h) => h !== '/clear').length, refused ? 0 : 1);
   });
 
-test('a program that does not tell its numbers is asked all the same', async (t) => {
+test('a program that does not tell its numbers is asked all the same', HERE, async (t) => {
   const { program, ask } = runner(t, { usageMs: 50 });
   program.behaves({ usage: 'silent' });
   assert.match((await ask()).text, /subscription/);
 });
 
-test('a question that waited too long, or was stopped while it waited, is never sent and ends nothing', async (t) => {
-  const { program, claude, settings, ask } = runner(t);
-  program.behaves({ waitMs: 500 });
-  const stop = new AbortController();
-  const first = ask();
-  const late = claude.ask({ prompt: 'late' }, settings, { timeoutMs: 200 });
-  const stopped = claude.ask({ prompt: 'stopped' }, settings, { timeoutMs: 5000, signal: stop.signal });
-  stop.abort();
-  await Promise.all([first, assert.rejects(late, trouble('slow')), assert.rejects(stopped)]);
-  await ask();
-  assert.equal(program.starts(), 1);
-  assert.ok(!program.heard().some((h) => /late|stopped/.test(h)));
-});
+test(
+  'a question that waited too long, or was stopped while it waited, is never sent and ends nothing',
+  HERE,
+  async (t) => {
+    const { program, claude, settings, ask } = runner(t);
+    program.behaves({ waitMs: 500 });
+    const stop = new AbortController();
+    const first = ask();
+    const late = claude.ask({ prompt: 'late' }, settings, { timeoutMs: 200 });
+    const stopped = claude.ask({ prompt: 'stopped' }, settings, { timeoutMs: 5000, signal: stop.signal });
+    stop.abort();
+    await Promise.all([first, assert.rejects(late, trouble('slow')), assert.rejects(stopped)]);
+    await ask();
+    assert.equal(program.starts(), 1);
+    assert.ok(!program.heard().some((h) => /late|stopped/.test(h)));
+  },
+);
 
-test('a program that never gets ready is given up in the time of the question, or when it is stopped', async (t) => {
-  const { program, claude, settings } = runner(t);
-  program.behaves({ neverReady: true });
-  const started = performance.now();
-  await assert.rejects(claude.ask(WORDS, settings, { timeoutMs: 700 }), trouble('slow'));
-  const stop = new AbortController();
-  const asked = claude.ask(WORDS, settings, { timeoutMs: 5000, signal: stop.signal });
-  await until(() => program.heard().length === 2);
-  stop.abort();
-  await assert.rejects(asked, /aborted/);
-  assert.ok(performance.now() - started < 4000);
-  assert.deepEqual(program.running(), []);
-});
+test(
+  'a program that never gets ready is given up in the time of the question, or when it is stopped',
+  HERE,
+  async (t) => {
+    const { program, claude, settings } = runner(t);
+    program.behaves({ neverReady: true });
+    const started = performance.now();
+    await assert.rejects(claude.ask(WORDS, settings, { timeoutMs: 700 }), trouble('slow'));
+    const stop = new AbortController();
+    const asked = claude.ask(WORDS, settings, { timeoutMs: 5000, signal: stop.signal });
+    await until(() => program.heard().length === 2);
+    stop.abort();
+    await assert.rejects(asked, /aborted/);
+    assert.ok(performance.now() - started < 4000);
+    assert.deepEqual(program.running(), []);
+  },
+);
 
-test('a helper that the program leaves behind does not hold the next question', async (t) => {
+test('a helper that the program leaves behind does not hold the next question', HERE, async (t) => {
   const { program, claude, settings, ask } = runner(t);
   program.behaves({ helper: true, silent: true });
   const started = performance.now();
@@ -205,7 +215,7 @@ test('a helper that the program leaves behind does not hold the next question', 
   assert.ok(performance.now() - started < 3500);
 });
 
-test('never two programs: questions wait for each other, and a changed model ends the first', async (t) => {
+test('never two programs: questions wait for each other, and a changed model ends the first', HERE, async (t) => {
   const { program, ask } = runner(t);
   program.behaves({ waitMs: 30 });
   await Promise.all([ask(), ask(), ask(WORDS, { model: 'claude-haiku-5-5' })]);
@@ -214,7 +224,7 @@ test('never two programs: questions wait for each other, and a changed model end
   assert.deepEqual(order.slice(0, 3), ['start', 'end', 'start']);
 });
 
-test('it ends when idle, and after a turn that NERV did not ask for', async (t) => {
+test('it ends when idle, and after a turn that NERV did not ask for', HERE, async (t) => {
   const { program, ask } = runner(t, { idleMs: 60 });
   await ask();
   await until(() => program.running().length === 0);
@@ -224,7 +234,7 @@ test('it ends when idle, and after a turn that NERV did not ask for', async (t) 
   await until(() => other.program.running().length === 0);
 });
 
-test('a question that is stopped, or takes too long, ends the program', async (t) => {
+test('a question that is stopped, or takes too long, ends the program', HERE, async (t) => {
   const { program, claude, settings } = runner(t);
   program.behaves({ silent: true });
   const stop = new AbortController();
@@ -235,6 +245,11 @@ test('a question that is stopped, or takes too long, ends the program', async (t
   assert.deepEqual(program.running(), []);
   await assert.rejects(claude.ask(WORDS, settings, { timeoutMs: 400 }), trouble('slow'));
   assert.deepEqual(program.running(), []);
+});
+
+test('on Windows the program is not looked for, so this way is not offered there', () => {
+  assert.equal(claudeProgram({ NERV_TEST_CLAUDE: 'stand-in' }, 'win32'), undefined);
+  assert.equal(claudeProgram({ NERV_TEST_CLAUDE: 'stand-in' }, 'darwin'), 'stand-in');
 });
 
 test('a test never finds the real program', () => {
@@ -260,7 +275,7 @@ test("the queues' limit holds the questions too, and so does a used-up week", ()
   assert.deepEqual(subscriptionHeld(read(1, 100), NOW), { until: Date.parse('2026-12-31T08:00:00Z') });
 });
 
-test('off, another base and a held window are told in plain words, and nothing starts', async (t) => {
+test('off, another base and a held window are told in plain words, and nothing starts', HERE, async (t) => {
   const { program, claude } = runner(t);
   const on = { subscription: { enabled: true } };
   const ask = (c: object) =>
