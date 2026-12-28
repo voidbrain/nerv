@@ -70,7 +70,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
         const node = (/** @type {number} */ n) =>
-          `document.querySelector('.wg-node-box[data-node-id="alpha:F-001-T${String(n).padStart(2, '0')}"] .wg-node')`;
+          `document.querySelector('.wg-node-box[data-node-id="alpha:F-001-T${String(n).padStart(2, '0')}"]')`;
         const words = `document.querySelector('[data-testid="wg-tier"]')?.textContent.trim() ?? null`;
         await until(`!!${node(8)}`, 15000);
         for (const [n, word] of /** @type {const} */ ([
