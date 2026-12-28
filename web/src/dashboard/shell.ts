@@ -337,7 +337,7 @@ function wideScreen() {
           </div>
           <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
             <nerv-sortie-flow [sortie]="picked()" [quiet]="pick().by !== 'owner'" />
-            <nerv-sortie-detail [sortie]="picked()" />
+            <nerv-sortie-detail [sortie]="picked()" (opened)="pick.choose($event)" />
             <div class="later">
               <nerv-coming-up />
               @if (modules.shown('fpvbuddy')) {
