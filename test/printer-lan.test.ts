@@ -2,7 +2,7 @@
 // The test runner can never reach a real printer: the real connection refuses under it, and every test injects this one.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -295,6 +295,8 @@ describe('F-087-T08: printer.start through the gate', () => {
         parts: 'motor foot x1',
         drone: 'Wisp (Kite 5.1)',
         sha256: reply.request!.part.sha256,
+        // B-497-T04: sliced on this base, and still the hash of the sliced file.
+        fileSha256: createHash('sha256').update(readFileSync(reply.lanPrint!.gcode3mfPath)).digest('hex'),
       });
       assert.match(reply.reply, /printer\.start/);
 

@@ -28,7 +28,13 @@ test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced f
     writeFileSync(
       join(home, 'slicer-profiles.json'),
       JSON.stringify([
-        { name: 'Test TPU 0.4', machineProfile: 'm.json', materialProfile: 'tpu.json', processProfile: 'p.json' },
+        {
+          name: 'Test TPU 0.4',
+          machineProfile: 'm.json',
+          materialProfile: 'tpu.json',
+          processProfile: 'p.json',
+          plateType: 'Textured PEI Plate',
+        },
       ]),
     );
     mkdirSync(join(home, 'prints', 'misc'), { recursive: true });

@@ -540,9 +540,7 @@ export const slicedHere = (result: SliceResult, lanPrinter: boolean): SlicedPlat
   outputPath: result.outputPath,
   profileName: result.profile.name,
   estimate: result.estimate,
-  plate: result.plate,
-  warnings: result.warnings,
-  ...fileHash(result.outputPath),
+  ...{ plate: result.plate, warnings: result.warnings, ...fileHash(result.outputPath) },
   ...(lanPrinter ? { lanPrinter: true as const } : {}),
 });
 
