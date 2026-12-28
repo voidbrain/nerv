@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-516-T15",
+  "parent": "B-516",
+  "title": "Failing test first: a PR that did not open says why in gh's own words, and one stopped by GitHub's request limit is tried again once the limit renews",
+  "goal": "Finished work is not left on this Mac because GitHub's request limit was used up",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-28: two finished jobs' PRs did not open. The saved error was the first 500 characters of the command with the PR's whole text, so gh's own reason was cut away; it was most likely GitHub's request limit",
+    "Failing test first: the saved and shown error is the command's name and what gh said, with secrets hidden, never an argument or the PR's text",
+    "GitHub's request limit is told apart from a refusal and says when it renews (gh api rate_limit; an hour when GitHub does not say). A refusal is told as before and not tried again",
+    "Once the limit has renewed the push runs again by itself, three times in all and within a day, with the same commit, title and text. An approval is used once: a push that a queue's grant approved gets a fresh one under the same grant if that still holds; otherwise, and when the owner approved the card himself, a new card asks him. A newer card or push of the branch takes its place, and it survives a restart",
+    "2026-12-28, implemented in src/pr-limit.ts and src/grant-pushes.ts (which also holds the resume at start, moved from src/store.ts). The closing sweep's own PR keeps its next look. Limits: a limit met by the git push itself, or by the search for another PR of the step, is as before; the messages are in English, as the other lines of a job"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "src/grant-pushes.ts",
+    "src/pr-limit.ts",
+    "src/store.ts",
+    "test/pr-limit.test.ts",
+    "test/pr-worker.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T15.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
