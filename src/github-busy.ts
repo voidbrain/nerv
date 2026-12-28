@@ -18,6 +18,8 @@ export const BUSY_GAP_MS = 10 * 60_000;
 
 const FRESH_MS = 3 * 60_000;
 const KEPT_MS = 10 * 60_000;
+/** GitHub's request limit renews within an hour. */
+const LIMIT_MS = 60 * 60_000;
 const PART = 2;
 /** Open PRs a page: GitHub's price goes by what a question may open, and few repositories have more (B-516-T16). */
 const PAGE = 10;
@@ -112,8 +114,11 @@ export class WaitingChecks {
   private readonly last = new Map<string, Omit<Waiting, 'unread'> & { at: number }>();
   private failed: unknown;
   private readonly renews: () => Promise<number | null>;
-  /** B-516-T16: GitHub refused the last read for its request limit, and when that renews, if it says. */
-  private refused: { renews: number | null } | null = null;
+  /**
+   * B-516-T16: GitHub refused a read for its request limit: when that renews, if it says, and until when the last counts
+   * hold (an hour at most when it does not say), even when a later read fails for another reason.
+   */
+  private refused: { renews: number | null; until: number } | null = null;
 
   constructor(
     gh: GhRun = githubLimit.heard(ghLater),
@@ -136,18 +141,23 @@ export class WaitingChecks {
     if (this.now() - this.asked >= FRESH_MS) {
       const at = (this.asked = this.now());
       let refused = false;
+      let failed = false;
       await Promise.all(
         parts.map((part) =>
           countWaiting(part, this.gh).then(
             (count) => void this.last.set(part.join(), { ...count, at }),
             (e: unknown) => {
               this.failed = e;
+              failed = true;
               refused ||= refusedForLimit(e);
             },
           ),
         ),
       );
-      this.refused = refused ? { renews: await this.renews() } : null;
+      if (refused) {
+        const renews = await this.renews();
+        this.refused = { renews, until: renews ?? at + LIMIT_MS };
+      } else if (!failed || (this.refused && this.refused.until <= at)) this.refused = null;
     }
     const total: Waiting = { count: 0, oldest: null, unread: [] };
     for (const part of parts) {
@@ -157,7 +167,7 @@ export class WaitingChecks {
         continue;
       }
       if (this.refused && last.at < this.asked)
-        total.kept = { at: Math.min(last.at, total.kept?.at ?? Infinity), ...this.refused };
+        total.kept = { at: Math.min(last.at, total.kept?.at ?? Infinity), renews: this.refused.renews };
       total.count += last.count;
       if (last.oldest !== null) total.oldest = Math.min(last.oldest, total.oldest ?? Infinity);
     }

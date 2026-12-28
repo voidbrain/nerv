@@ -2,7 +2,7 @@
  * F-185-T11: a repository's open PR count from the GitHub CLI, the agent's own PRs and the others', so a queue takes no
  * new step while merging lags behind. Plain TypeScript.
  */
-import { githubLimit } from './github-limit.ts';
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -84,9 +84,10 @@ const ghLater = (args: string[]): Promise<string> =>
 /** F-185-T12: the same count without blocking the service while gh runs. */
 export function countOpenPrsLater(repo: string): Promise<OpenPrCount> {
   return new Promise((done) =>
-    execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) =>
-      done(e ? failed(Object.assign(e, { stderr })) : parsed(out)),
-    ),
+    execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) => {
+      if (e && refusedForLimit({ stderr })) githubLimit.refuse();
+      done(e ? failed(Object.assign(e, { stderr })) : parsed(out));
+    }),
   );
 }
 
@@ -122,7 +123,9 @@ export class OpenPrCounts {
       void this.spare()
         .then((room) => (room || !k ? this.count(repo) : k.count)) // B-516-T16: the last count while the limit is short
         .catch((e: unknown) => ({ open: null, why: e instanceof Error ? e.message : 'the count failed' }))
-        .then((count) => {
+        .then((read) => {
+          // B-516-T16: a refusal for the limit keeps the last count too
+          const count = k && read.open === null && refusedForLimit({ message: read.why }) ? k.count : read;
           this.known.set(repo, { count, at: this.now() });
           this.pending.delete(repo);
         });

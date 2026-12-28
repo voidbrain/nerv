@@ -91,6 +91,12 @@ export class GithubLimit {
     return this.short()?.resetAt ?? null;
   }
 
+  /** GitHub refused a read for the limit. */
+  refuse(): void {
+    this.refused = this.now();
+    this.answered = false;
+  }
+
   /**
    * gh for a background reader: a refusal for the limit is heard. It has no headers, so what is left is asked next; and
    * it holds the readers for a while even when that answer, from GitHub's other count, shows room.
@@ -100,11 +106,9 @@ export class GithubLimit {
       try {
         return await gh(args);
       } catch (e) {
-        // REST has a limit of its own.
-        if (refusedForLimit(e) && !(args[0] === 'api' && args[1] !== 'graphql')) {
-          this.refused = this.now();
-          this.answered = false;
-        }
+        // REST has a limit of its own, and gh reads workflow runs from it too.
+        const rest = args[0] === 'run' || (args[0] === 'api' && args[1] !== 'graphql');
+        if (!rest && refusedForLimit(e)) this.refuse();
         throw e;
       }
     };
