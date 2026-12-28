@@ -40,7 +40,7 @@ test('B-644: Tailscale is asked as a command line, also from a service without a
 
 test('B-644: a base says its tailnet address only while Tailscale serves NERV there; phone.url wins', async () => {
   let now = 0;
-  let configured: string | undefined;
+  let configured: string | undefined = undefined;
   let serve: string | Error = serves(4317);
   let status: string | Error = STATUS;
   const own = ownDashboard({
@@ -107,7 +107,7 @@ function controller(asked: () => typeof names | undefined) {
 }
 
 test('B-644: the list says why a base has no address: not asked, not accepted, or not on there', async () => {
-  let asked: typeof names | undefined;
+  let asked: typeof names | undefined = undefined;
   const { bases, of } = controller(() => asked);
   const health = (gap?: 'off' | 'unknown') =>
     bases.notePeerHealth('NERV-02', {

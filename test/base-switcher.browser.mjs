@@ -74,12 +74,12 @@ test(
             ],
             path,
           );
-          // Each base in its own colour, as this page's theme draws it: orange, ochre and green by their ids.
+          // Each base in its own colour, as this page's theme draws it: orange, ochre, green and orange by their ids.
           assert.deepEqual(
             await evaluate(
               `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
             ),
-            ['orange', 'ochre', 'green'].map((accent) =>
+            ['orange', 'ochre', 'green', 'orange'].map((accent) =>
               rgb(palette({ ...DEFAULT_THEME, mode: 'dark', accent: /** @type {any} */ (accent) }).accent),
             ),
             `the colours on ${path}`,
