@@ -196,6 +196,8 @@ import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
 import { SshHostStore } from './ssh-hosts.ts';
+import { DatabaseConnections } from './database-connections.ts';
+import { keychainOf } from './database-keychain.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -2182,6 +2184,12 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.sshHostStore ??= new SshHostStore(this.healthDb!);
     return this.sshHostStore;
+  }
+  private connectionStore?: DatabaseConnections;
+  /** F-174-T79: the saved database connections, on the same connection as the order draft; passwords in the Keychain. */
+  databaseConnections(): DatabaseConnections {
+    this.orderDrafts();
+    return (this.connectionStore ??= new DatabaseConnections(this.healthDb!, keychainOf()));
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */

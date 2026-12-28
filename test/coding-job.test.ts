@@ -2688,3 +2688,149 @@ describe('B-412-T04 a push card from before commit binding says so in plain word
     );
   });
 });
+
+// F-191-T09: Send to an agent pushes its resolution onto the open PR's own branch.
+describe('F-191-T09 coding.push_pr onto an existing PR branch', () => {
+  const PR = 'https://github.com/voidbrain/nerv/pull/90';
+  const setup = () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', '-b', 'main', remotePath);
+    git('init', '-q', '-b', 'main', repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'push', '-q', 'origin', 'main');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'feature');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 2;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'feature work');
+    git('-C', repoPath, 'push', '-q', 'origin', 'feature');
+    const first = git('-C', repoPath, 'rev-parse', 'HEAD');
+    return { git, repoPath, remotePath, first };
+  };
+  const requestOf = (repoPath: string, head: string, branch = 'feature') => ({
+    worktreePath: repoPath,
+    repoPath,
+    branch,
+    baseBranch: 'main',
+    title: 'Resolve the conflict',
+    head,
+    existingPrUrl: PR,
+  });
+  /** GitHub's answer for the PR, instead of gh. */
+  const answer =
+    (head: string, more: Record<string, unknown> = {}) =>
+    () =>
+      JSON.stringify({
+        ...{ url: PR, state: 'OPEN', isDraft: false, isCrossRepository: false },
+        ...{
+          headRefName: 'feature',
+          headRefOid: head,
+          baseRefName: 'main',
+          headRepositoryOwner: { login: 'voidbrain' },
+        },
+        ...more,
+      });
+  const push = (request: Parameters<typeof pushBranchAndOpenPr>[0], read: () => string) =>
+    pushBranchAndOpenPr(request, noOpener, undefined, read);
+  const noOpener = () => {
+    throw new Error('no PR may be opened for an existing PR');
+  };
+
+  it('pushes a fast-forward onto the PR branch without opening a PR', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    git('-C', repoPath, 'merge', '-q', '--no-edit', 'main');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 3;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'resolve');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const pushed = push(requestOf(repoPath, head), answer(first));
+    assert.equal(pushed.prUrl, PR);
+    assert.equal(pushed.head, head);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), head);
+  });
+
+  it('never force-pushes: a head that does not contain the remote branch is refused and the remote stays', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    git('-C', repoPath, 'reset', '-q', '--hard', 'main');
+    writeFileSync(join(repoPath, 'other.ts'), 'export const other = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'unrelated');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => push(requestOf(repoPath, head), answer(first)), /git push/);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), first);
+  });
+
+  it('never pushes to the base branch or main', () => {
+    const { git, repoPath, remotePath } = setup();
+    git('-C', repoPath, 'checkout', '-q', 'main');
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 9;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'on main');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => push(requestOf(repoPath, head, 'main'), answer(head)), /main/);
+    assert.notEqual(git('-C', remotePath, 'rev-parse', 'refs/heads/main'), head);
+  });
+
+  it('pushes only onto the own branch of the open PR it names, as GitHub says', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 3;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'resolve');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    git('-C', repoPath, 'branch', 'other', first);
+    git('-C', repoPath, 'push', '-q', 'origin', 'other');
+    git('-C', repoPath, 'branch', '-f', 'other', head);
+    git('-C', repoPath, 'branch', 'new', head);
+    const refused = (read: () => string, why: RegExp, branch?: string) => {
+      const before = git('-C', remotePath, 'for-each-ref');
+      assert.throws(() => push(requestOf(repoPath, head, branch), read), why);
+      assert.equal(git('-C', remotePath, 'for-each-ref'), before);
+    };
+    refused(answer(first), /not the pull request of other/, 'other');
+    refused(answer(first, { headRefName: 'new' }), /another head/, 'new');
+    refused(answer(first, { url: `${PR}1` }), /not the pull request GitHub/);
+    for (const state of ['MERGED', 'CLOSED']) refused(answer(first, { state }), /not open/);
+    refused(answer(first, { isDraft: true }), /draft/);
+    refused(answer(first, { isCrossRepository: true }), /own branch/);
+    refused(answer(first, { headRepositoryOwner: { login: 'invented' } }), /own branch/);
+    refused(answer(first, { baseRefName: 'release' }), /does not go to main/);
+    refused(answer(head), /another head/);
+    refused(() => '', /could not be checked/);
+    refused(() => {
+      throw new Error('gh: not logged in');
+    }, /not logged in/);
+    git('-C', remotePath, 'symbolic-ref', 'HEAD', 'refs/heads/feature');
+    refused(answer(first), /default branch/);
+  });
+
+  it('asks gh for the PR by its URL', { skip: process.platform === 'win32' }, () => {
+    const { git, repoPath, remotePath, first } = setup();
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 3;\n', 'utf8');
+    git('-C', repoPath, 'commit', '-q', '-am', 'resolve');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const bin = join(repoPath, '..', 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\n[ "$1 $2 $3" = "pr view ${PR}" ] && echo '${answer(first)()}'\n`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const saved = process.env.PATH;
+    process.env.PATH = `${bin}:${saved}`;
+    try {
+      pushBranchAndOpenPr(requestOf(repoPath, head), noOpener);
+    } finally {
+      process.env.PATH = saved;
+    }
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), head);
+  });
+
+  it('keeps the PR branch on the remote when the push fails', () => {
+    const { git, repoPath, remotePath, first } = setup();
+    git('-C', repoPath, 'reset', '-q', '--hard', 'main');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    assert.throws(() => push(requestOf(repoPath, head), answer(first)), /git push/);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/feature'), first);
+  });
+});

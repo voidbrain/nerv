@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-585-T07",
+  "parent": "B-585",
+  "title": "A summary past its year keeps the list of its requests, without its words",
+  "goal": "A conversation that recalled an old summary of the owner's own words does not count as text from outside once that summary is a year old",
+  "status": "planned",
+  "acceptance": [
+    "src/retention.ts takes the text of a summary past its year out of the row and out of recall, and keeps the row with its `requests`; the last summary stays whole, as now",
+    "A conversation that recalled such a summary asks for a card only when one of those requests held text from outside, also in the summaries written later; a row deleted before this change still counts as outside",
+    "The card of a mail whose words the prune blanked says that they are no longer kept, in place of `mail \"…\" from \"…\"`",
+    "Failing tests first, with invented data; a security review in a fresh context before it lands",
+    "Planned 2026-12-27 from the review of B-585-T05. No hurry: the first summaries reach the limit of 365 days in November 2027"
+  ],
+  "dependsOn": [
+    "B-585-T05"
+  ],
+  "resources": [
+    "src/retention.ts",
+    "src/memory.ts",
+    "src/outside-records.ts",
+    "src/outside-text.ts",
+    "test/**",
+    "docs/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed, from the code: one rule of the prune, the recall, one card text and their tests. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

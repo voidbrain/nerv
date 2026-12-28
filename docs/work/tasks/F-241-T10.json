@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-241-T10",
+  "parent": "F-241",
+  "title": "The River says \"review running\" on a PR, as the owner decided in F-241-T09",
+  "goal": "A PR under review says so on the landing board and in the batch landing line, or the state is dropped, as F-241-T09 answers",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-241-T03: with a start comment, a PR's line on the landing board and the batch landing line say \"review running\" from the start of a review of the current head until its verdict, en and it, only from the repository's own account; a start with no verdict stops counting after a time, and one on an older head does not count. Browser tests en and it, axe, 390 and 1440 px. With answer (c): the wording is dropped from the feature and this step closes."
+  ],
+  "dependsOn": [
+    "F-241-T09"
+  ],
+  "resources": [
+    "src/queue-land.ts",
+    "src/landing-board.ts",
+    "src/batch-landing.ts",
+    "tools/post-review.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

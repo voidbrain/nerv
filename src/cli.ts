@@ -932,6 +932,7 @@ try {
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
             databases: { roots: () => ({ ...fileRoots(), data: home, installs }), record: records.database },
+            connections: () => runtime.databaseConnections(),
             // F-174-T16: git in the projects and their worktrees; never in an install.
             git: { folders: gitPlaces, record: records.git },
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.

@@ -10,6 +10,8 @@ header{gap:12px;flex-wrap:wrap}
 @media(max-width:850px),(pointer:coarse){input,select,textarea{font-size:var(--control-font)}}
 /* B-182-T04: on iOS a date-time field keeps its own minimum width and pokes out of the card; let it shrink to the column and match the text fields' height. */
 input[type=datetime-local]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:calc(1.25em + 28px)}
+/* The rule for fields above shows a hidden one too, such as the file field behind a bx-file-button. */
+input[hidden]{display:none}
 /* B-187: checkboxes must not inherit text-field width:100% and UA left margin, which pushes one 4 px outside its card. */
 input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-color:var(--accent)}
 

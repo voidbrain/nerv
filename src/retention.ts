@@ -121,6 +121,7 @@ const RULES: readonly { table: string; key: string; days: number; due: string }[
   },
   { table: 'eva_jobs', key: 'id', days: RETENTION.workDays, due: `ended < ? AND NOT ${HELD_JOB}` },
   { table: 'outside_agent_runs', key: 'id', days: RETENTION.workDays, due: 'COALESCE(ended, beat) < ?' },
+  { table: 'outside_agents', key: 'step', days: RETENTION.workDays, due: 'beat < ?' },
   { table: 'list_items', key: 'id', days: RETENTION.workDays, due: 'updated < ? AND done=1' },
   { table: 'pantry_purchases', key: 'id', days: RETENTION.pantryDays, due: 'purchased_at < ?' },
   {
@@ -155,7 +156,7 @@ function withoutText(value: unknown, keep: ReadonlySet<string> = new Set(), key 
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutText(v, keep, k)]));
 }
 
-/** An action's values: which document an edit was for (Ledger.savedDocument) and a pilot's name for the Chronicle stay. */
+/** An action's values: which document an edit was for (savedDocument in src/outside-records.ts) and a pilot's name for the Chronicle stay. */
 function argsWithoutText(tool: string, args: unknown): unknown {
   const keep = tool === 'docs.edit' ? ['id'] : tool === 'pilots.create' ? ['id', 'name', 'domain'] : [];
   // `expired`: never the same values as a new action's, whatever those are (Ledger.sentAgain).

@@ -8,6 +8,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import type { UpdateControl } from './server-update.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
+import type { DatabaseConnections } from './database-connections.ts';
 import type { Databases } from './database.ts';
 import type { FileSave } from './files-view.ts';
 import type { FileRoots } from './files.ts';
@@ -73,6 +74,8 @@ export type ServerOptions = {
   fileSaves?: Recorder<FileSave>;
   /** F-174-T18: the SQLite databases the Coding page may read. */
   databases?: Databases;
+  /** F-174-T79: the saved connections of the Database window; none by default, so no test reaches the owner's Keychain. */
+  connections?: () => DatabaseConnections;
   /** F-174-T16: the projects of the Coding page's Git window, and the ledger of what it does there. */
   git?: GitApi;
   /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */

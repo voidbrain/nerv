@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-559-T04",
+  "parent": "B-559",
+  "title": "The nightly clean-up also keeps Node's and npm's caches small, for every project NERV runs jobs in",
+  "goal": "Turn on the harness's two caches in NERV, so that no package a project needs for an offline install goes",
+  "status": "planned",
+  "acceptance": [
+    "NERV has the harness release with project-harness:F-151-T04; both of its files (tools/worktree-sweep.mjs and tools/cache-sweep.mjs) are copied together",
+    "Before worktreeSweep.caches.npm is turned on in .harness.json, its list of repositories is compared with every repository NERV runs jobs in, and with every other one on this Mac whose installs run offline; the comparison is written here with its date. A test fails when a repository NERV runs jobs in is not on the list, or, when the list comes from elsewhere, the clean-up removes nothing of npm's cache while one is missing",
+    "The owner was promised in these words that \"the nightly clean-up will never remove a package that our projects need\": on the night it is turned on, one dry run on the Mac says what would go and how much, and its counts are recorded here before the first night with --apply",
+    "~/.npm/_npx stays: it needs the owner's own yes"
+  ],
+  "dependsOn": [
+    "project-harness:F-151-T04",
+    "B-559-T02"
+  ],
+  "resources": [
+    ".harness.json",
+    "tools/worktree-sweep.mjs",
+    "tools/cache-sweep.mjs",
+    "test/queue-disk-sweep.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2923,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

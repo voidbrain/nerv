@@ -139,6 +139,26 @@ describe('F-276-T01 outside agents keep their times', () => {
   );
 
   it(
+    'the night deletes the rows of the older table after 30 days too, and the table stays',
+    inHome(async (_home, store) => {
+      store.db.exec(
+        'CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL)',
+      );
+      const old = store.db.prepare('INSERT INTO outside_agents VALUES(?,?,?,?,?,?)');
+      old.run('beta:F-002-T01', 'external', 'old', null, at(0).toISOString(), at(0).toISOString());
+      old.run('beta:F-002-T02', 'external', 'new', null, at(0).toISOString(), days(5).toISOString());
+      await pruneRetention(store.db, days(31));
+      assert.deepEqual(
+        store.db
+          .prepare('SELECT what FROM outside_agents')
+          .all()
+          .map((r) => r.what),
+        ['new'],
+      );
+    }),
+  );
+
+  it(
     'a late end or beat never reaches an older, lost record',
     inHome((_home, store) => {
       const agents = store.outsideAgents();

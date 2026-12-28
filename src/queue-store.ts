@@ -21,11 +21,12 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
+import { freeSkip, realSkip, RELEASED_NOTE, RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { QueueGrants } from './queue-grants.ts';
+import { releaseOpenSteps, releaseUnstarted } from './queue-release.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { toVerify } from './step-state.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
@@ -317,16 +318,15 @@ export class QueueStore {
     transaction(this.db, () => {
       this.setControl(queue, 'stopped', now);
       this.db.prepare('UPDATE queue_controls SET removed = 1 WHERE queue = ?').run(queue);
-      const b = this.current(queue);
-      for (const s of b?.steps ?? []) {
-        if (s.state !== 'open') continue;
-        this.db
-          .prepare(
-            "UPDATE queue_steps SET state = 'skipped', note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?",
-          )
-          .run(REMOVED_NOTE, now.toISOString(), queue, b!.batch, s.step);
-        this.db.prepare('DELETE FROM queue_skip_marks WHERE step = ?').run(s.step);
-      }
+      releaseOpenSteps(this.db, this.current(queue), REMOVED_NOTE, now);
+    });
+  }
+
+  /** F-251-T01: a Stop: the steps nobody started go back to the order. */
+  stop(queue: number, now = new Date()): void {
+    transaction(this.db, () => {
+      if (this.control(queue) !== 'stopped') releaseUnstarted(this, this.db, queue, now);
+      this.setControl(queue, 'stopped', now);
     });
   }
 
@@ -962,17 +962,17 @@ export class QueueStore {
     for (const other of this.batches().keys()) {
       if (other === queue) continue;
       const cur = this.current(other)!;
-      // A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free.
+      // A stopped queue holds only its open steps; its skips are free, and so is a step a Stop released (F-251-T01).
       const stopped = this.control(other) === 'stopped';
       const hold = (step: string) => {
         taken.add(step);
         if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
       };
-      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) hold(s.step);
+      const skips = (s: QueueBatchStep) => s.state === 'skipped' && !freeSkip(s, stopped);
+      for (const s of cur.steps) if (s.state === 'open' || skips(s)) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
-      if (cur.batch > 1 && !stopped)
-        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') hold(s.step);
+      if (cur.batch > 1) for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (skips(s)) hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
@@ -1093,7 +1093,7 @@ export class QueueStore {
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
-      const twice = before?.steps.some((b) => b.step === s.step && b.state === 'skipped');
+      const twice = realSkip(s) && before?.steps.some((b) => b.step === s.step && realSkip(b));
       if (s.state === 'skipped' && unchanged.has(s.step))
         notes.push(
           twice
@@ -1422,12 +1422,12 @@ export class QueueStore {
     return (
       this.db
         .prepare(
-          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s ' +
-            'JOIN queue_steps p ON p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step ' +
-            "WHERE s.state = 'skipped' AND p.state = 'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l " +
-            'WHERE l.queue = s.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
+          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s JOIN queue_steps p ON p.queue = s.queue ' +
+            "AND p.batch = s.batch - 1 AND p.step = s.step WHERE s.state = 'skipped' AND p.state = 'skipped' AND ? NOT " +
+            "IN (ifnull(s.note, ''), ifnull(p.note, '')) AND NOT EXISTS (SELECT 1 FROM queue_steps l WHERE l.queue = " +
+            's.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
         )
-        .all() as { queue: number; batch: number; step: string; reason: string | null }[]
+        .all(RELEASED_NOTE) as { queue: number; batch: number; step: string; reason: string | null }[]
     ).map((r) => ({ ...r, reason: hide(r.reason) }));
   }
 
