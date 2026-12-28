@@ -22,7 +22,10 @@ import { GIT_GUARD } from './verified-git.ts';
  */
 export const PUBLIC_REGISTRY = 'https://registry.npmjs.org';
 
-export type InstallOutcome = { ok: true; commit: string } | { ok: false; why: string; owner?: string[] };
+export type InstallOutcome =
+  | { ok: true; commit: string }
+  /** `again` (B-640-T01): the package is not what stopped it, so asking the job again can help. */
+  | { ok: false; why: string; owner?: string[]; again?: true };
 
 export interface InstallInput {
   repoPath: string;

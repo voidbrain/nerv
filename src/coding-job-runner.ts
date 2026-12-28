@@ -43,8 +43,10 @@ import {
   parsePackageRequest,
   readKnownPackages,
   type GateVerdict,
+  type PackageCard,
   type PackageRequest,
 } from './package-request.ts';
+import { packageMissing } from './ended-job.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
@@ -138,18 +140,6 @@ export interface CodingPrProposal {
    * or the branch already had one.
    */
   line?: CodingJobLine;
-}
-
-/** F-228-T05: the `coding.install_package` card: what the owner sees and what the install is bound to. */
-export interface PackageCard {
-  runId: string;
-  jobId: string;
-  repoId: string;
-  branch: string;
-  name: string;
-  version: string;
-  dev: boolean;
-  why: string;
 }
 
 type Hider = <T>(value: T) => T;
@@ -878,12 +868,13 @@ export class CodingJobs {
           const skippedNote = skipped ? (skipped.note ? `skipped: ${skipped.note}` : 'skipped') : null;
           const sentBack = refusal?.reason ?? null;
           const state = res.limit ? 'failed' : res.status;
+          const missing = packageMissing(asked, installed);
           const came = jobCameTo(res, skippedNote ?? detail, sentBack, work, before);
           this.jobEnded(
             queueRow,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
-            sentBack ?? skippedNote ?? limited ?? `${res.status}: ${res.testResult.summary}`,
-            refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
+            sentBack ?? skippedNote ?? limited ?? missing ?? `${res.status}: ${res.testResult.summary}`,
+            refusal ? { cause: refusal.cause } : missing ? { cause: 'package' } : jobEnd(input.agent, res, limited),
             input.agent,
           );
           if (limited) {
@@ -1045,12 +1036,16 @@ export class CodingJobs {
     const id = `${pkg.name}@${pkg.version}`;
     const no = this.noRestart(input, res);
     if (no)
-      return { ok: false, why: `${no}, so the job cannot start again with it; ask for changes on its page to go on` };
+      return {
+        ok: false,
+        again: true,
+        why: `${no}, so the job cannot start again with it; ask for changes on its page to go on`,
+      };
     try {
       const repos = this.deps.allowlist();
       const repo = repos.find((r) => r.id === input.repoId)!;
       const known = await readKnownPackages(repos, repo.id, undefined, signal);
-      if (signal.aborted) return { ok: false, why: 'the job was stopped during the install' };
+      if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       const allow = this.deps.packageAllowlist?.() ?? [];
       // F-228-T05: the owner's tap covers this package at this version only; the gate's refusal stands, others ask too.
       const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
@@ -1063,7 +1058,7 @@ export class CodingJobs {
       if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
       const restarts = this.packageRestarts.get(input.jobId) ?? 0;
       if (restarts >= MAX_PACKAGE_RESTARTS)
-        return { ok: false, why: `the job was already restarted ${restarts} times for packages` };
+        return { ok: false, again: true, why: `the job was already restarted ${restarts} times for packages` };
       const out = await (this.deps.installPackage ?? installApprovedPackage)({
         repoPath: repo.localPath,
         worktreePath: res.worktreePath,
@@ -1073,7 +1068,7 @@ export class CodingJobs {
         gate,
         signal,
       });
-      if (signal.aborted) return { ok: false, why: 'the job was stopped during the install' };
+      if (signal.aborted) return { ok: false, again: true, why: 'the job was stopped during the install' };
       if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
       return out;
     } catch (e) {

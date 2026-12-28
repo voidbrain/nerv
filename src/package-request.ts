@@ -16,6 +16,18 @@ export interface PackageRequest {
   why: string;
 }
 
+/** F-228-T05: the `coding.install_package` card: what the owner sees and what the install is bound to. */
+export interface PackageCard {
+  runId: string;
+  jobId: string;
+  repoId: string;
+  branch: string;
+  name: string;
+  version: string;
+  dev: boolean;
+  why: string;
+}
+
 export const PACKAGE_REQUEST_MARK = 'NERV-PACKAGE-REQUEST';
 
 /** npm's rule for a package name (lowercase, optional scope, at most 214 characters). */
