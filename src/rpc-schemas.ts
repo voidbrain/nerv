@@ -313,6 +313,8 @@ export const methodSchemas = {
         ],
       },
       prices: { type: 'array', maxItems: 100, items: { type: 'object', maxProperties: 10 } },
+      // F-158-T01: the router's decision; the store checks every field again (parseRouteDecision).
+      decision: { type: 'object', maxProperties: 8 },
     },
     additionalProperties: false,
   },

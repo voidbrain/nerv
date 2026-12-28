@@ -57,7 +57,13 @@ export async function callModelWithUsage(options: {
     string,
     number
   >;
-  type BrainReply = { value?: unknown; failure?: string; accounting?: UsageObservation | null };
+  type BrainReply = {
+    value?: unknown;
+    failure?: string;
+    accounting?: UsageObservation | null;
+    /** F-158-T01: what the router decided for this call, when it decided. */
+    decision?: unknown;
+  };
   const finishUsage = async (reply: BrainReply): Promise<void> => {
     if (!('accounting' in reply)) return;
     let prices: Price[] = [];
@@ -74,6 +80,7 @@ export async function callModelWithUsage(options: {
       id,
       observation,
       prices: prices.filter((p) => p.route === observation?.route && p.model === billedModel),
+      ...(reply.decision ? { decision: reply.decision } : {}),
     });
     options.onUsage?.(observation);
   };
