@@ -631,13 +631,21 @@ test(
   { skip },
   async () => {
     const b = await bench();
-    // The fake gh waits for this process: one blocked on that gh could not answer, and the push would go on after 10 s.
+    // The fake gh waits for this process: one blocked on that gh could not answer, and the push would go on after 5 s.
     const timer = setInterval(() => {
       if (!existsSync(join(b.root, 'searched'))) return;
       writeFileSync(
         join(b.root, 'others.new'),
         JSON.stringify([
-          { number: 645, title: 'F-900-T06: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+          {
+            number: 645,
+            url: 'https://github.com/voidbrain/sample/pull/645',
+            title: 'F-900-T06: done',
+            state: 'OPEN',
+            headRefName: 'x',
+            files: [],
+            mergeCommit: null,
+          },
         ]),
       );
       // Whole at once: the fake gh reads the file as soon as it is there, and found it empty once (B-444-T15).

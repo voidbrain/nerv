@@ -19,6 +19,7 @@
     "src/coding-job.ts",
     "test/coding-job-other-pr.test.ts",
     "test/queue-standing-grant.test.ts",
+    "test/pr-worker.test.ts",
     "docs/work/records/B-516.md"
   ],
   "capabilities": [
