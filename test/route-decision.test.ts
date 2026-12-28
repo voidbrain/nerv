@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { decideRouteHops, parseRouteDecision, ROUTE_REASONS } from '../src/route-decision.ts';
+import { decideRouteHops, parseRouteDecision, routed, ROUTE_REASONS } from '../src/route-decision.ts';
 import { callModelWithUsage } from '../src/model-call-usage.ts';
 import { cloudBudgetRefusal } from '../src/cloud-budget.ts';
 import { misatoCloudFallback } from '../src/model-fallback.ts';
@@ -162,4 +162,17 @@ test('a decision that is not a valid one is dropped, never stored', async () => 
   const [stored] = usage.page().items;
   assert.equal(stored!.decision, undefined);
   assert.equal(JSON.stringify(stored).includes('private sentinel'), false);
+});
+
+test('a pilot whose name has an accent keeps its decision', () => {
+  const d = decideRouteHops({ ...base, pilot: 'Perché 二号', route: 'cloud' });
+  assert.deepEqual(parseRouteDecision(d), d);
+  assert.equal(parseRouteDecision({ ...d, pilot: 'two\nlines' }), null);
+});
+
+test('watch work is local by a rule, so no choice of the owner is recorded for it', () => {
+  const local = { observation: { ...observation, route: 'local' as const } };
+  const who = { pilot: 'Misato', sortieId: 'sortie-1' };
+  assert.equal(routed('misato.step', who, {}, local).decision?.hops[0]?.reason, 'local-by-owner-choice');
+  assert.equal(routed('misato.step', who, { watch: { readOnly: true } }, local).decision, undefined);
 });
