@@ -41,6 +41,10 @@
     {
       "pr": 2049,
       "note": "code in part: blueprint-print questions in Italian; card summary and not-sliced errors still English"
+    },
+    {
+      "pr": 2942,
+      "note": "opened by NERV from coding/b-455-t02-cd2fa101"
     }
   ],
   "areas": [
