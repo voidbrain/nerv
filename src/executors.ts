@@ -51,7 +51,7 @@ import { STAGES, applyPilotToolChange, mergePilots, nextStage, splitPilot, updat
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { explainRecord, type WhyRecord } from './why.ts';
 import { OFFER_NAME, descriptorVersion, type ToolDescriptor } from './mcp.ts';
-import { blueprintPrintReady } from './blueprint-print.ts';
+import { blueprintPrintReady, pendingBlueprint } from './blueprint-print.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { TOOL_SUBJECT_SUMMARIES, subjectDocs } from './tool-index.ts';
 import {
@@ -741,7 +741,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-local',
     about:
       'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
-    args: '{"phrase": the owner\'s Italian or English print request}',
+    args: '{"phrase": the owner\'s Italian or English print request, "answer": optional, only after fleet.print asked back: keep the original phrase whole and give the owner\'s answer here, so one plate holds every part}',
   },
   {
     name: 'batteries.due',
@@ -1560,7 +1560,7 @@ function executeRaw(
       return edit.handled ? edit : handleFleetChat(backend.fleet, backend.batteries, phrase);
     }
     case 'fleet.print': {
-      only(args, ['phrase']);
+      only(args, ['phrase', 'answer']);
       if (!backend.fleet) throw new Error('Fleet registry is not available here.');
       const home = backend.home;
       // F-121-T04: with `prints.slicer` naming another base, the coordinator sends the part there to slice.
@@ -1574,7 +1574,7 @@ function executeRaw(
           handled: true,
           sliced: false,
           reply: 'Reading the part from FPVBuddy and Blueprints.',
-          blueprint: { base: slicer ?? config.base.id, phrase },
+          blueprint: pendingBlueprint(slicer ?? config.base.id, phrase, args.answer),
         };
       }
       if (slicer && slicer !== config.base.id) {
