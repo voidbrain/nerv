@@ -166,11 +166,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               rows.some((r) => r.includes(LONG) && /\b15 min\b|0\.25 h/.test(r)),
               `${at}: ${JSON.stringify(rows)}`,
             );
-            assert.deepEqual(
-              await evaluate(axeRun('[data-testid="rv-plan"]')),
-              { violations: [], undecided: [] },
-              `${at}: axe`,
-            );
+            // Nothing lies over a line of the plan that is in view; what does is named with its place.
+            const covered = await evaluate(`(() => {
+              const say = (e) => { const b = e.getBoundingClientRect(); return e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + JSON.stringify([b.x, b.y, b.width, b.height].map(Math.round)); };
+              const out = new Set();
+              for (const line of ${plan}.querySelectorAll('*')) {
+                if (![...line.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || !line.checkVisibility({ visibilityProperty: true })) continue;
+                const b = line.getBoundingClientRect(), box = ${plan}.getBoundingClientRect();
+                if (b.width < 2 || b.y < box.y || b.bottom > Math.min(box.bottom, innerHeight)) continue;
+                for (let i = 1; i < 20; i++) {
+                  const top = document.elementFromPoint(b.x + (b.width * i) / 20, b.y + b.height / 2);
+                  if (top && !${plan}.contains(top)) out.add(say(line) + ' under ' + say(top) + ', scrolled ' + [scrollY, ${plan}.scrollTop]);
+                }
+              }
+              return [...out];
+            })()`);
+            assert.deepEqual(covered, [], `${at}: a line is covered`);
+            // On a phone the plan is fixed over the page, so no box around it cuts it and nothing behind it shows. axe
+            // still cuts its text at each such box with a hidden overflow, and counts what lies behind: it skipped the
+            // lines outside and called one on the edge overlapped. So it measures the plan alone, as it is drawn.
+            if (size.width < 900)
+              await evaluate(`(() => {
+                const alone = document.createElement('style');
+                alone.id = 'plan-alone';
+                alone.textContent = ':has([data-testid="rv-plan"]) { overflow: visible !important } body :not(:has([data-testid="rv-plan"]), [data-testid="rv-plan"], [data-testid="rv-plan"] *) { visibility: hidden !important }';
+                document.head.append(alone);
+              })()`);
+            const axe = await evaluate(axeRun('[data-testid="rv-plan"]'));
+            await evaluate(`document.getElementById('plan-alone')?.remove()`);
+            assert.deepEqual(axe, { violations: [], undecided: [] }, `${at}: axe ${JSON.stringify(axe)}`);
             // Back returns to the plan.
             await evaluate(
               `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`,
