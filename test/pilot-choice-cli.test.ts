@@ -74,6 +74,46 @@ test('F-155-T02: the proposal joins ledger, prices and mapping; it never writes 
   rmSync(home, { recursive: true, force: true });
 });
 
+test('F-155-T13: a run that stopped partway is not proposed from the one case that passed', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-partial-'));
+  const ledgerDir = join(home, 'gauntlet');
+  const profilesDir = join(ledgerDir, 'profiles');
+  mkdirSync(profilesDir, { recursive: true });
+  const profile = { schemaVersion: 1, id: 'q27', model: 'qwen-test:27b' };
+  writeFileSync(join(profilesDir, 'q27.json'), JSON.stringify(profile));
+  const entry = (c: string, status: string) => ({
+    pack: 'printer-pack',
+    case: c,
+    profileHash: sha(profile),
+    status,
+    finished: '2026-11-29T00:00:00.000Z',
+    modelDigest: null,
+  });
+  const ledgerPath = join(ledgerDir, 'ledger.json');
+  writeFileSync(
+    ledgerPath,
+    JSON.stringify({
+      schemaVersion: 2,
+      entries: [
+        entry('c1', 'passed'),
+        ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'].map((c) => entry(c, 'timeout')),
+      ],
+    }),
+  );
+  const { text } = runPilotChoice({
+    ledgerPath,
+    profilesDir,
+    pricesPath: join(home, 'model-prices.json'),
+    map: 'printer:printer-pack',
+    threshold: '0.9',
+    maxAgeDays: '30',
+    now: '2026-12-02T12:00:00.000Z',
+  });
+  assert.doesNotMatch(text, /local qwen-test:27b/);
+  assert.match(text, /qwen-test:27b: incomplete run, 1 of 8 cases/);
+  rmSync(home, { recursive: true, force: true });
+});
+
 test('F-155-T02: a bad mapping or threshold refuses with a plain message', () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-bad-'));
   const ledgerDir = join(home, 'gauntlet');
