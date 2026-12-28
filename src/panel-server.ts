@@ -6,7 +6,8 @@
  */
 import type { RegistryPort } from './kaji-link.ts';
 import { unknownRoute } from './chosen-route.ts';
-import { isMisatoRoute, offeredRoutes } from './misato-routes.ts';
+import { isMisatoRoute } from './misato-routes.ts';
+import { offeredRoutes } from './offered-routes.ts';
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage } from 'node:http';
