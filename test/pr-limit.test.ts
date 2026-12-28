@@ -83,19 +83,20 @@ describe('B-516-T15 why a PR did not open', { skip: process.platform === 'win32'
     const said = refused('GraphQL: API rate limit already exceeded for user ID 1.', quota(0, reset));
     const at = new Date(reset * 1000).toISOString();
     assert.equal(said, `gh pr create failed: GitHub's request limit is used up, and it renews at ${at}`);
-    for (const tries of [1, 2, 3]) assert.equal(limitTryAt(said, tries)?.toISOString(), at);
-    assert.equal(limitTryAt(said, 4), null, 'not without an end');
+    for (const tries of [1, 2, 3, 4]) assert.equal(limitTryAt(said, tries)?.toISOString(), at);
+    assert.equal(limitTryAt(said, 5), null, 'not without an end');
   });
 
-  it('waits a little, then longer, when the answer says that requests are left', () => {
+  // GitHub answers from two counts that renew at different times: the one that refused may be used up for a whole hour.
+  it('waits a little, then longer, past a whole hour, when the answer says that requests are left', () => {
     const said = refused(
       'You have exceeded a secondary rate limit.',
       quota(3833, Math.floor(Date.now() / 1000) + 1200),
     );
     assert.match(said, /^gh pr create failed: GitHub refused it for its request limit, with requests left, at \S+Z$/);
-    const waits = [1, 2, 3].map((n) => Math.round((limitTryAt(said, n)!.getTime() - Date.now()) / 60_000));
-    assert.deepEqual(waits, [1, 3, 10]);
-    assert.equal(limitTryAt(said, 4), null, 'not without an end');
+    const waits = [1, 2, 3, 4].map((n) => Math.round((limitTryAt(said, n)!.getTime() - Date.now()) / 60_000));
+    assert.deepEqual(waits, [1, 3, 10, 60]);
+    assert.equal(limitTryAt(said, 5), null, 'not without an end');
   });
 
   it('takes an hour when GitHub does not say when, or names a time gone by', () => {
