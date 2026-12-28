@@ -215,7 +215,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { OutsideAgents } from './outside-agents.ts';
-import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { QueueSupervisor, verifyWiring, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import type { GoOn } from './window-hold.ts';
@@ -2344,6 +2344,7 @@ export class Runtime implements StoreApi {
         }>,
       // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
       sweepEvidence: (batch) => readSweepEvidence(batch),
+      ...verifyWiring(() => this.landingDb()),
       next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),

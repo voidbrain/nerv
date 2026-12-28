@@ -78,6 +78,8 @@ import {
 } from './step-taken.ts';
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
+import { doneStepPrs } from './verify-job.ts';
+export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
 
@@ -165,7 +167,9 @@ export interface QueueSupervisorDeps {
   /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
   landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
   /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
-  startVerify?(job: { repo: string; steps: string[] }): Promise<void>;
+  startVerify?(job: { repo: string; steps: string[] }, prs: ReadonlyMap<string, number>): Promise<void>;
+  /** F-240-T05: the lander rows that exist at the first pass count as handled (the running service sets it). */
+  verifyFromNow?: boolean;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
   /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
@@ -1053,17 +1057,20 @@ export class QueueSupervisor {
   private async verifyLanded(): Promise<void> {
     const { landings, startVerify } = this.deps;
     if (!landings || !startVerify) return;
+    const all = landings();
     const seen = this.store.verifiedLandings();
+    if (this.deps.verifyFromNow && !seen.has(0)) {
+      this.store.markVerified([0, ...all.map((l) => l.id)]);
+      return;
+    }
     const byRepo = new Map<string, { id: number; pr: number }[]>();
-    for (const l of landings())
+    for (const l of all)
       if (l.state === 'merged' && !seen.has(l.id)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
     for (const [repo, rows] of byRepo) {
-      const steps = this.store.doneStepsOfPrs(
-        repo,
-        rows.map((r) => r.pr),
-      );
+      const prs = rows.map((r) => r.pr);
+      const steps = this.store.doneStepsOfPrs(repo, prs);
       try {
-        if (steps.length) await startVerify({ repo, steps });
+        if (steps.length) await startVerify({ repo, steps }, doneStepPrs(this.deps.db, repo, prs));
         this.store.markVerified(rows.map((r) => r.id));
       } catch (e) {
         console.error(
