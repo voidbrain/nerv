@@ -62,6 +62,10 @@
     {
       "pr": 2981,
       "note": "closed after a check on main"
+    },
+    {
+      "pr": 2974,
+      "note": "lands it, twenty-third group; contains #2981"
     }
   ],
   "areas": [
