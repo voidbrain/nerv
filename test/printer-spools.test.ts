@@ -112,15 +112,15 @@ describe('F-087-T21: the spool is found by its material', () => {
       const reply = await print('print cable clip from misc in PLA');
       assert.equal(reply.sliced, true, reply.reply);
       assert.equal(reply.lanPrint!.spool, 'AMS spool 1, PLA, #00AE42');
-      assert.match(reply.reply, /AMS spool 1, green PLA/);
+      assert.match(reply.reply, /AMS spool 1, the printer lists green PLA/);
       assert.doesNotMatch(reply.reply, /external spool/);
       assert.match(
         startPrintText('printer.start', { ...reply.lanPrint }, 'en')!,
-        /^Spool: AMS spool 1, green PLA \(checked again just before the start\)$/m,
+        /^Spool: AMS spool 1, the printer lists green PLA \(checked again just before the start\)$/m,
       );
       assert.match(
         startPrintText('kaji.run', { base: 'NERV-02', tool: 'printer.start', args: { ...reply.lanPrint } }, 'it')!,
-        /^Bobina: bobina AMS 1, PLA verde \(controllata di nuovo subito prima dell'avvio\)$/m,
+        /^Bobina: bobina AMS 1, la stampante segna PLA verde \(controllata di nuovo subito prima dell'avvio\)$/m,
       );
       const done = await start(reply);
       assert.equal(done.error, undefined);
@@ -134,7 +134,7 @@ describe('F-087-T21: the spool is found by its material', () => {
     bench({ ...external('PLA'), ...ams([['PETG', GREEN], undefined], '254') }, async ({ print, start, printer }) => {
       const reply = await print('stampa cable clip da misc in PLA');
       assert.equal(reply.lanPrint!.spool, 'External spool, PLA, #161616');
-      assert.match(reply.reply, /bobina esterna, PLA nero/);
+      assert.match(reply.reply, /bobina esterna, la stampante segna PLA nero/);
       assert.equal((await start(reply)).error, undefined);
       assert.equal(printer.starts[0]!.use_ams, false);
       assert.equal(printer.starts[0]!.ams_mapping, '');
@@ -145,11 +145,11 @@ describe('F-087-T21: the spool is found by its material', () => {
       const reply = await print('print cable clip from misc in PLA');
       assert.equal(reply.sliced, false);
       assert.equal(reply.lanPrint, undefined);
-      assert.match(reply.reply, /No spool holds PLA/);
-      assert.match(reply.reply, /external spool, black TPU; AMS spool 2, red PETG/);
+      assert.match(reply.reply, /The printer lists no PLA/);
+      assert.match(reply.reply, /The printer lists: external spool, black TPU; AMS spool 2, red PETG/);
       assert.equal(slices.length, 0);
       assert.equal(printer.files.size, 0);
-      assert.match((await print('stampa cable clip da misc in PLA')).reply, /Nessuna bobina ha PLA/);
+      assert.match((await print('stampa cable clip da misc in PLA')).reply, /La stampante non segna PLA/);
     }));
 
   it('two spools of the material: NERV asks once, and "n2", "la verde" or the colour in the phrase decide', () =>
@@ -202,9 +202,9 @@ describe('F-087-T21: the spool is found by its material', () => {
   it('a spool that is named but holds something else, or nothing, is refused in words', () =>
     bench({ ...external('TPU'), ...ams([['PLA', GREEN], ['PETG', RED], undefined]) }, async ({ print, slices }) => {
       const other = await print('print cable clip from misc in PLA on spool 2');
-      assert.match(other.reply, /AMS spool 2 holds red PETG, the plate needs PLA/);
+      assert.match(other.reply, /On AMS spool 2 the printer lists red PETG, the plate needs PLA/);
       const empty = await print('stampa cable clip da misc in PLA su n3');
-      assert.match(empty.reply, /bobina AMS 3 è vuota/);
+      assert.match(empty.reply, /bobina AMS 3 la stampante non segna niente/);
       assert.equal(slices.length, 0);
     }));
 
@@ -217,32 +217,40 @@ describe('F-087-T21: the spool is found by its material', () => {
 });
 
 describe('F-087-T21: the filament in the print head', () => {
-  it('external filament still in the head and an AMS spool wanted: refused, with what to unload, before slicing', () =>
-    bench({ ...external('TPU'), ...ams([['PLA', GREEN]], '254') }, async ({ print, slices, printer }) => {
-      const en = await print('print cable clip from misc in PLA');
-      assert.equal(en.lanPrint, undefined);
-      assert.match(en.reply, /external spool's filament \(black TPU\) is still in the print head/);
-      assert.match(en.reply, /unload it on the printer/i);
+  // Seen on a real print, 2026-12-28: the owner had put spool 1's PLA in the head and the printer still said "external".
+  it('the printer says the external filament is in the head: a warning on the card, and the owner may go on', () =>
+    bench({ ...external('TPU'), ...ams([['PLA', GREEN]], '254') }, async ({ print, start, printer }) => {
+      const reply = await print('print cable clip from misc in PLA');
+      assert.equal(reply.lanPrint!.spool, 'AMS spool 1, PLA, #00AE42, head external spool');
       assert.match(
-        (await print('stampa cable clip da misc in PLA')).reply,
-        /il filamento della bobina esterna \(TPU nero\) è ancora nella testina.*toglilo/i,
+        startPrintText('printer.start', { ...reply.lanPrint }, 'en')!,
+        /^The printer says the external spool's filament is in the print head\. Go on if the head already has the filament of AMS spool 1; if not, unload it first/m,
       );
-      assert.equal(slices.length, 0);
-      assert.equal(printer.files.size, 0);
+      assert.match(
+        startPrintText('printer.start', { ...reply.lanPrint }, 'it')!,
+        /^La stampante dice che nella testina c'è il filamento della bobina esterna\. Vai avanti se la testina ha già quello della bobina AMS 1; se no, prima scaricalo/m,
+      );
+      assert.equal((await start(reply)).error, undefined);
+      assert.equal(printer.starts[0]!.use_ams, true);
+      assert.deepEqual(printer.starts[0]!.ams_mapping, [0]);
     }));
 
   it('loaded between the card and the start: nothing is sent', () =>
     bench({ ...external('TPU'), ...ams([['PLA', GREEN]]) }, async ({ print, start, printer }) => {
       const reply = await print('print cable clip from misc in PLA');
       const done = await start(reply, () => printer.set('IDLE', ams([['PLA', GREEN]], '254')));
-      assert.match(String(done.error), /still in the print head.*nothing was sent/i);
+      assert.match(
+        String(done.error),
+        /external spool's filament is in the print head, which the card did not say.*nothing was sent/i,
+      );
       assert.equal(printer.files.size, 0);
       assert.equal(printer.starts.length, 0);
     }));
 
-  it("another AMS spool's filament in the head and the external spool wanted: refused", () =>
+  it("another AMS spool's filament in the head and the external spool wanted: the same warning", () =>
     bench({ ...external('TPU'), ...ams([['PLA', GREEN]], '0') }, async ({ print }) => {
-      assert.match((await print('print cable clip from misc in TPU')).reply, /AMS spool 1.*still in the print head/);
+      const { lanPrint } = await print('print cable clip from misc in TPU');
+      assert.equal(lanPrint!.spool, 'External spool, TPU, #161616, head AMS spool 1');
     }));
 
   it('a report that cannot tell what is in the head is said on the card', () =>
@@ -369,7 +377,7 @@ describe('F-087-T21: across the bases', () => {
     assert.deepEqual(good.sent!.spool, pla);
     const none = await remote({ state: 'IDLE', spools: [{ slot: 'external', material: 'TPU' }], head: 255 });
     assert.equal(none.sent, undefined);
-    assert.match(none.reply.reply, /No spool holds PLA/);
+    assert.match(none.reply.reply, /The printer lists no PLA/);
   });
 
   it('an older base, or a printer that cannot be read, works as before', async () => {
