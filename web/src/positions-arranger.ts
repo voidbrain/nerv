@@ -4,7 +4,7 @@ import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
-import { BxDialog, BxDraftBar, BxSortableList, type SortableItem } from '@voidbrain/bricks/components';
+import { BxDialog, BxDisclosure, BxDraftBar, BxSortableList, type SortableItem } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { PositionsDraft } from './positions-draft.ts';
@@ -17,12 +17,11 @@ import { PositionsDraft } from './positions-draft.ts';
  */
 @Component({
   selector: 'nerv-positions-arranger',
-  imports: [BxSortableList, BxDialog, BxDraftBar],
+  imports: [BxSortableList, BxDialog, BxDisclosure, BxDraftBar],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
-      <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="toggle()">
-        {{ t().wgArrange }}
-      </button>
+      <bx-disclosure [summary]="t().wgArrange" [open]="open()" (openChange)="setOpen($event)">
+      <div class="body">
       <p class="what">{{ t().wgArrangeWhat }}</p>
       @if (open()) {
         @switch (view()?.state) {
@@ -185,6 +184,8 @@ import { PositionsDraft } from './positions-draft.ts';
           }
         }
       }
+      </div>
+      </bx-disclosure>
     </section>
   `,
   styles: `
@@ -193,12 +194,15 @@ import { PositionsDraft } from './positions-draft.ts';
       min-width: 0;
     }
     .arrange {
+      min-width: 0;
+      --bx-disclosure-indent: 0;
+    }
+    .body {
       display: grid;
       gap: 6px;
       min-width: 0;
     }
     /* Own tokens, not the theme's default button: Eva light gives a plain button too little contrast. */
-    .toggle,
     .edit-list button,
     [bx-dialog-actions] button,
     .actions button {
@@ -211,18 +215,12 @@ import { PositionsDraft } from './positions-draft.ts';
       border-radius: 4px;
       cursor: pointer;
     }
-    .toggle {
-      justify-self: start;
-    }
-    .toggle:hover,
-    .toggle:focus-visible,
     .actions button:hover,
     .actions button:focus-visible,
     .edit-list button:hover,
     .edit-list button:focus-visible,
     [bx-dialog-actions] button:hover,
-    [bx-dialog-actions] button:focus-visible,
-    .toggle[aria-expanded='true'] {
+    [bx-dialog-actions] button:focus-visible {
       border-color: var(--accent);
     }
     .actions button:disabled {
@@ -378,10 +376,10 @@ export class PositionsArranger {
     return v?.state === 'failed' ? v.reason : '';
   }
 
-  protected toggle(): void {
-    this.open.update((o) => !o);
-    setSectionOpen('arrange', this.open());
-    if (this.open() && !this.view()) void this.positionsDraft.load();
+  protected setOpen(open: boolean): void {
+    this.open.set(open);
+    setSectionOpen('arrange', open);
+    if (open && !this.view()) void this.positionsDraft.load();
   }
 
   protected pickArea(ev: Event): void {

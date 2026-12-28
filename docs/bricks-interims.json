@@ -1,4 +1,4 @@
 {
-  "count": 60,
+  "count": 54,
   "note": "F-178-T11: the number of `- interim:` lines in docs/work/records/F-178.md. It only goes down: lower it in the same change that removes an interim; raising it needs an owner decision quoted on the new line."
 }

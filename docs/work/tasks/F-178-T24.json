@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-178-T24",
+  "parent": "F-178",
+  "title": "The last hand-built disclosures come from Bricks",
+  "goal": "No hand-built disclosure in NERV",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-178-T03 on 2026-12-27: bx-disclosure (a chevron, a heading line, content under it; tokens for its colour and indent only) cannot draw these as it is. web/src/changed-file.ts: a row with its own ground and padding when open (🧱 Bricks F-006-T32). web/src/live-index-card.ts: the button that narrows the side column to a rail. web/src/summary-panel.ts: a count inside a sentence that lists its items, and Inspect among a finding's buttons. web/src/work-graph.ts: the Tree's rows and the stacks, which go with the move to bx-work-graph (F-235).",
+    "Bricks first: for each one, the Bricks part or option that draws it is named or gets a Bricks step before NERV changes it; no local workaround",
+    "Each replaced one loses its interim line in F-178.md and lowers docs/bricks-interims.json; English and Italian; axe clean"
+  ],
+  "dependsOn": [
+    "F-178-T03"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-178.md",
+    "docs/bricks-interims.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "The touched browser tests, in CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed, without the Bricks steps. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

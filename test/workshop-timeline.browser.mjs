@@ -212,7 +212,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         // Each section collapses.
         for (const id of ['tl-sec-forecast', 'tl-sec-calendar', 'tl-sec-unscheduled'])
-          assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"]')?.open`), true, id);
+          assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"] details')?.open`), true, id);
         await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
         await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
