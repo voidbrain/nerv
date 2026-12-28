@@ -162,8 +162,25 @@ html [data-bx-theme][data-bx-mode] {
 /* The Workshop's content is one part of its card: it takes the height left and scrolls to the frame's edge. */
 nerv-live-index-card.page .nerv-panel {
   --bx-card-padding: 0;
+  /* It stands in a grid cell of the card, so it says itself that no text makes it wider than the card. What scrolls has
+     the panel's background, as when the panel itself scrolled: a text's contrast can be measured where it is cut. */
   & .li-body {
+    min-width: 0;
     padding: 0 16px 16px;
+    border-radius: 0 0 7px 7px;
+    background: var(--panel);
+  }
+  /* Bricks' `fill` reaches the cards inside a filled card too, and each became a scroll area no key could reach. */
+  & .li-body bx-card > .bx-card {
+    display: block;
+    & > .bx-card-body {
+      flex: initial;
+      min-block-size: auto;
+      overflow: visible;
+    }
+    & > .bx-card-body > .bx-card-grow {
+      display: contents;
+    }
   }
 }
 nerv-job-page bx-stat {
