@@ -101,6 +101,9 @@ test('F-173-T07: invalid asks and forwarded requests are refused', async () => {
       { 'x-forwarded-for': '100.64.0.2' },
     );
     assert.equal(forwarded.status, 403);
+    // A page on any origin can send text/plain without a preflight, and this server grants no preflight.
+    const page = await t.ask({ repo: 'example/sample', prs: [7], timeoutSeconds: 1 }, { 'content-type': 'text/plain' });
+    assert.equal(page.status, 415);
     assert.deepEqual(t.store.prThreads.open(), []);
   } finally {
     await t.close();
@@ -124,7 +127,7 @@ test('F-173-T07: only a repository NERV works in may be watched; for another the
   );
   const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
   const asked: unknown[] = [];
-  Object.assign(runtime, { nervous: { call: async (_: string, p: unknown) => (asked.push(p), '0') } });
+  runtime.nervous.call = async (_method: string, p?: unknown) => (asked.push(p), '0');
   try {
     for (const repo of ['someone/alpha', 'voidbrain/other'])
       await assert.rejects(runtime.prWatch(repo, [7], 1000), /not one of codingRepos/);

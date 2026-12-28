@@ -39,6 +39,7 @@ import {
 } from './queue-runs.ts';
 import {
   cardRequest,
+  ownCardLimits,
   ownCardNote,
   QUEUE_PROMPT,
   type StartBatchCard,
@@ -164,11 +165,14 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** F-185-T39: the nervous RPC `queue.openSweepPr`: one records-only PR for a repository's finished steps (absent: none). */
   openSweepPr?(repo: string): Promise<SweepPrResult>;
-  /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
-  landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
+  /**
+   * F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts; null:
+   * not read, the next pass asks again).
+   */
+  landings?(): readonly { id: number; repo: string; pr: number; state: string }[] | null;
   /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
   startVerify?(job: { repo: string; steps: string[] }, prs: ReadonlyMap<string, number>): Promise<void>;
-  /** F-240-T05: the lander rows that exist at the first pass count as handled (the running service sets it). */
+  /** F-240-T05: the lander rows already merged at the first pass count as handled (the running service sets it). */
   verifyFromNow?: boolean;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
@@ -1058,9 +1062,10 @@ export class QueueSupervisor {
     const { landings, startVerify } = this.deps;
     if (!landings || !startVerify) return;
     const all = landings();
+    if (!all) return;
     const seen = this.store.verifiedLandings();
     if (this.deps.verifyFromNow && !seen.has(0)) {
-      this.store.markVerified([0, ...all.map((l) => l.id)]);
+      this.store.markVerified([0, ...all.filter((l) => l.state === 'merged').map((l) => l.id)]);
       return;
     }
     const byRepo = new Map<string, { id: number; pr: number }[]>();
@@ -1493,12 +1498,13 @@ export class QueueSupervisor {
     const open = b.steps.some((s) => s.state === 'open');
     if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
     // B-602-T03: a queue on opencode-local runs on its own cards, but its end and its job limit hold as any queue's: once
-    // they do, no job starts and no card is made, until the owner saves it again. F-268-T11: so does a batch the owner
-    // approved with the card that offers another agent.
+    // they do, no job starts and no card is made, until the owner saves it again. F-268-T11: the end also holds a batch
+    // the owner approved with the card that offers another agent.
     const terms = this.queueTerms(queue, ctx.settings, ctx.now);
     if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
-      if (this.jobsLeft(queue, ctx.now) === 0) {
+      // The switch's card says that the step limit does not count its steps.
+      if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
         st.causes = ['approval-limit'];
         st.agent = terms.runner;
         return void (st.wait = this.words.jobsUsed);
@@ -1882,12 +1888,13 @@ export class QueueSupervisor {
         .cancelCard?.(id)
         .catch(() => console.error(`The start card of ${queueName(queue)} from before its Save was not declined.`));
     };
+    const local = this.queueTerms(queue, ctx.settings, ctx.now).runner === 'opencode-local';
     // B-581: the card of an earlier try whose answer came late is this batch's card.
     const made = this.lateCard(card, ctx.now);
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
+        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });

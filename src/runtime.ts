@@ -454,8 +454,13 @@ export class Runtime implements StoreApi {
   async reminderDone(id: string) {
     return (await this.nervous.call('reminders.done', { id })) as boolean;
   }
-  /** F-173-T07: a lander waits on these PRs; see Store.prWatch. */
+  /**
+   * F-173-T07: a lander waits on these PRs (PrThreads.leasePrs). Who asks holds no token and a thread is read from
+   * GitHub until its PR ends, so only the repositories NERV works in may be named.
+   */
   async prWatch(repo: string, prs: number[], ttlMs: number) {
+    const own = this.home ? (readConfig(this.home).codingRepos ?? []) : [];
+    if (!own.some((r) => `voidbrain/${r.id}` === repo)) throw new Error(`${repo} is not one of codingRepos.`);
     return (await this.nervous.call('prs.watch', { repo, prs, ttlMs })) as string;
   }
   async showList(name: string) {

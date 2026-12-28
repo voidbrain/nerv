@@ -252,7 +252,10 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
     if (
       !options.native &&
       req.method === 'POST' &&
-      (path === '/api/session/exchange' || path === '/api/device/pair' || path === '/api/push/opened') &&
+      (path === '/api/session/exchange' ||
+        path === '/api/device/pair' ||
+        path === '/api/push/opened' ||
+        path === PR_WAIT_PATH) &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
       options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
@@ -366,7 +369,7 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         return;
       }
       try {
-        const answer = await waitForPrEvent(store, await body(req, 4096));
+        const answer = await waitForPrEvent(store, await body(req, 4096), () => res.destroyed);
         reply(answer.status, answer.value);
       } catch {
         reply(400, { error: 'Invalid request.' });

@@ -72,9 +72,14 @@ export function readOwnLandings(db: DatabaseSync | null): OwnLanding[] {
   }
 }
 
-/** F-240-T05: every row of NERV's landings table (id, repo, PR, state), for the verify trigger; none before the table. */
-export function readLandingRows(db: DatabaseSync | null): { id: number; repo: string; pr: number; state: string }[] {
-  if (!db) return [];
+/**
+ * F-240-T05: every row of NERV's landings table (id, repo, PR, state), for the verify trigger: none before the table,
+ * null when they could not be read, which is not the same.
+ */
+export function readLandingRows(
+  db: DatabaseSync | null,
+): { id: number; repo: string; pr: number; state: string }[] | null {
+  if (!db) return null;
   try {
     return db.prepare('SELECT id, repo, pr, state FROM landings ORDER BY id').all() as unknown as {
       id: number;
@@ -82,8 +87,8 @@ export function readLandingRows(db: DatabaseSync | null): { id: number; repo: st
       pr: number;
       state: string;
     }[];
-  } catch {
-    return [];
+  } catch (e) {
+    return /no such table/.test(String(e)) ? [] : null;
   }
 }
 

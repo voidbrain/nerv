@@ -116,8 +116,8 @@ export function cardRequest(card: StartBatchCard, language: 'en' | 'it'): string
   const n = card.steps.length;
   const letter = queueName(card.queue);
   return language === 'it'
-    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione. La fine della coda vale anche per questo lotto; il limite di passi conta solo per una coda su opencode-local.`
-    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card. The queue’s end time holds for this batch; its step limit counts only on a queue that runs on opencode-local.`;
+    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
+    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
 }
 
 interface Stores {
@@ -174,6 +174,17 @@ export function ownCardNote(language: 'en' | 'it'): string {
   return language === 'it'
     ? 'opencode-local gira senza sandbox: chiede con le sue carte.'
     : 'opencode-local runs unsandboxed: it asks with its own cards.';
+}
+
+/** F-268-T11: what the queue's end and step limit do for a batch with a card of its own; `counts`: the limit holds too. */
+export function ownCardLimits(language: 'en' | 'it', counts: boolean): string {
+  if (language === 'it')
+    return counts
+      ? 'La fine della coda e il suo limite di passi valgono anche per questo lotto.'
+      : 'La fine della coda vale anche per questo lotto; il suo limite di passi non conta questi passi.';
+  return counts
+    ? 'The queue’s end time and its step limit hold for this batch.'
+    : 'The queue’s end time holds for this batch; its step limit does not count these steps.';
 }
 
 /** F-185-T34: every step of the card runs on the queue grant's runner and model. */

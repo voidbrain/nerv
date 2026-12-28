@@ -9,7 +9,8 @@
     "tools/merge-when-green.mjs asks the service (an RPC or local endpoint) to watch its PRs and waits on their thread events; with the service down it falls back to its own poll and says so",
     "Found 2026-12-15 while implementing F-173-T03 (Queue CA): the threads exist, the lander still polls",
     "Tests committed failing first",
-    "Owner 2026-12-21 in chat (option a): the service-event wait goes in the Harness template for every project, as an optional setting (🧰 Harness:F-160, landing.waitService); this step then turns it on for NERV through the harness reconcile and wires the service endpoint it needs, not a NERV-only fork of merge-when-green.mjs"
+    "Owner 2026-12-21 in chat (option a): the service-event wait goes in the Harness template for every project, as an optional setting (🧰 Harness:F-160, landing.waitService); this step then turns it on for NERV through the harness reconcile and wires the service endpoint it needs, not a NERV-only fork of merge-when-green.mjs",
+    "2026-12-28, review of #2919: the lander reads GitHub itself after each wait, so the route can wake it and never land anything. Repaired, tests first: only a repository in codingRepos may be watched (the route takes no token, and each thread is read from GitHub until its PR ends), only JSON is taken, so no web page can ask (a text/plain POST was answered before), at most 8 waits at once, and a wait ends when the lander is gone; a refusal makes the lander poll. Known: the lander waits for --every (60 s) and NERV reads GitHub every 60 s, so it seldom lands sooner than by polling"
   ],
   "dependsOn": [
     "F-173-T03",
