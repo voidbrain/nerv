@@ -96,10 +96,10 @@ test(
         const session = `[...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-turn-session"]')]`;
         assert.equal(
           await evaluate(
-            `(() => { const s = ${session}; s[0].firstElementChild.textContent = 'invented words '.repeat(8); s[1].firstElementChild.textContent = 'one'; return s[0].getBoundingClientRect().height > s[1].getBoundingClientRect().height; })()`,
+            `(() => { const [s] = ${session}; const before = s.getBoundingClientRect().height; s.firstElementChild.textContent = 'invented words '.repeat(8); return s.getBoundingClientRect().height > before; })()`,
           ),
           true,
-          'one session line is taller',
+          'the session line grew',
         );
         assert.equal(await evaluate(oneHeight), 0, 'one height per row, also over a longer session line');
         assert.deepEqual(
