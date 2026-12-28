@@ -66,7 +66,7 @@ test('F-193-T06: the card is in Italian or English', () => {
   const en = newOwnerCards(store, 'en', new Set())[0]!;
   const it = newOwnerCards(store, 'it', new Set())[0]!;
   assert.match(en.title, /needs you/i);
-  assert.match(it.title, /ti serve/i);
+  assert.match(it.title, /aspetta una tua decisione/i); // "ti serve" said that the piece is useful to the owner
   assert.notEqual(en.body, it.body);
   assert.match(it.body, /Fix the name/);
 });
