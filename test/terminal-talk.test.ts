@@ -90,12 +90,12 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
   const press = (id: string, value: unknown, bearer?: string) =>
     call('POST', `/api/terminals/${id}/talk`, value, bearer);
   /** The helper as an agent runs it in that window; `command` wraps it, in the guard say. */
-  const say = (id: string, args: string[], wrap = (c: string[]) => c, env = envOf(id)) =>
+  const say = (id: string, args: string[], wrap = (c: string[]) => c, env = envOf(id), input = '') =>
     new Promise<{ code: number; out: string }>((done) => {
       const [program, ...rest] = wrap(['/bin/sh', '-c', '"$NERV_TALK" "$@"', 'sh', ...args]);
       execFile(program!, rest, { env }, (e, stdout, stderr) =>
         done({ code: e ? Number(e.code ?? 1) : 0, out: stdout + stderr }),
-      );
+      ).stdin!.end(input);
     });
   const connect = async (a: string, b: string) =>
     assert.equal((await press(a, { do: 'connect', with: b })).status, 200);
@@ -214,6 +214,26 @@ test(
     assert.match(long, /"ok":false.*8 KB/);
   },
 );
+
+test('a long text goes on the standard input: the usage says so, and a long argument is refused', posix, async (t) => {
+  const b = await base(t);
+  const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
+  await b.connect(a, c);
+  const typed = (text: string, ...args: string[]) => b.say(a, args, undefined, undefined, text);
+  const { out: usage } = await b.say(a, []);
+  assert.match(usage, /longer text.*standard input/i);
+  assert.match(usage, /ask - <<'END'/);
+  const long = 'The relay reads its port from the settings. '.repeat(25);
+  const refused = await b.say(a, ['ask', long]);
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /too long for the command line.*standard input/i);
+  assert.equal((await b.view(a))?.with?.messages, 0);
+  const tooLong = await typed(long.repeat(10), 'ask', '-');
+  assert.equal(tooLong.code, 1);
+  assert.match(tooLong.out, /8 KB/);
+  assert.match((await typed(long.repeat(5), 'ask', '--for', '1', '-')).out, /no answer yet/i);
+  assert.ok((await b.say(c, ['wait', '5'])).out.includes(long.repeat(5).trim()));
+});
 
 test('one open question in each direction, and an answer only to a question that was read', posix, async (t) => {
   const b = await base(t);
