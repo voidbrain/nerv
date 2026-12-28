@@ -739,8 +739,7 @@
         "test/base-update.browser.mjs",
         "test/timeline-trains.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/eva-old-look.browser.mjs",
-        "test/panels-phone.browser.mjs"
+        "test/eva-old-look.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -749,7 +748,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 16
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-ab",
@@ -816,14 +815,15 @@
         "test/database-diagram.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/own-window.browser.mjs",
-        "test/workshop-holds-up.browser.mjs"
+        "test/workshop-holds-up.browser.mjs",
+        "test/panels-phone.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 8
+      "minimumTests": 9
     },
     {
       "id": "script-plans",
