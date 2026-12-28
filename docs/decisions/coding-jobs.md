@@ -533,6 +533,14 @@ times per job.
   - The limit of this: a program on this computer that can read the admin token can make itself a dashboard session and
     press, as it could approve cards before. This neither opens nor closes that.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
+- **A job for an open PR** (F-191-T27, `src/job-on-pr.ts`): Send to an agent on a conflict starts a job with `pr`, the
+  number of that PR. NERV asks GitHub for it, refuses one that is closed, a draft, from a fork or on another base, and
+  makes the worktree at the head of the PR's own branch, with the default branch fetched. The agent merges and commits;
+  it never pushes. Its card adds to that PR: the PR, its branch and base, the commits that neither the PR nor the
+  default branch had, the files they change, and the whole PR after it. NERV takes the PR from the start the owner
+  approved (`coding_job_prs`), also when the push is asked for from the job view or in a chat. No new commit, no card. On
+  approval the checks of F-191-T09 run; a refusal says why and pushes nothing. No second PR is opened or followed, and
+  no step is named. A later change of the same job makes a new card for the same PR.
 - **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
   no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
   so the owner approves one card instead of pressing Open PR first. Nothing pushes before that approval. A failed,

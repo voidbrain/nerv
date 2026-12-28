@@ -63,6 +63,8 @@ export interface CodingJobRetry {
   stepId?: string;
   prompt: string;
   steps?: string[];
+  /** F-191-T27: the open PR it worked for. */
+  pr?: number;
 }
 
 /**

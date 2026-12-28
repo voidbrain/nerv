@@ -90,7 +90,8 @@ describe('F-191-T08 Send to an agent', () => {
     const text = conflictPrompt(pr({ status: 'conflict' }));
     assert.match(text, /alpha#12/);
     assert.match(text, /feature\/x/);
-    assert.match(text, /merge main into it/);
+    assert.match(text, /merge origin\/main into it/i);
+    assert.match(text, /never push/i);
     assert.match(text, /never rebase/);
     assert.match(text, /both sides/);
   });

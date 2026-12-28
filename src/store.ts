@@ -564,18 +564,17 @@ export class Store {
     return this.lanes.list().map((lane) => ({ lane, spentUsd: spend.laneUsed(lane.id) }));
   }
   /**
-   * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
-   * tool, so it always waits for the owner. One live card per job branch, read from the ledger so a follow-up or a
-   * restart adds none while one waits or was approved; after a rejected or expired card the next finished run proposes
-   * again. Returns the card's approval id, or undefined when the branch already has one.
+   * F-224: a finished job's Open PR card, through the gate; `coding.push_pr` always waits for the owner. One live card
+   * per job branch, read from the ledger: none is added while one waits or was approved (F-191-T27: onto an open PR,
+   * approved for this very commit). Returns the card's approval id, or undefined when the branch already has one.
    */
   proposeCodingPr(proposal: CodingPrProposal): string | undefined {
     const { args } = proposal;
     const proposed = this.db
       .prepare(
-        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND (a.decision IS NULL OR json_extract(x.args,'$.existingPrUrl') IS NULL OR json_extract(x.args,'$.head')=?) AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
       )
-      .get(args.branch, args.worktreePath);
+      .get(args.branch, args.worktreePath, args.head);
     // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
     if (proposed) {
       if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'done'));
@@ -1806,6 +1805,7 @@ export class Store {
     // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
     if (proposal.tool === 'coding.start_job') return { ...proposal, args: this.withStepNote(proposal.args) };
     if (proposal.tool === 'queue.change') return { ...proposal, args: { ...bindQueueChange(this, proposal.args) } };
+    if (proposal.tool === 'coding.push_pr') return this.codingJobs?.onPrs.ownPush(proposal) ?? proposal;
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     try {

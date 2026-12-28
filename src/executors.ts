@@ -792,7 +792,7 @@ const rawToolDocs: ToolDoc[] = [
       "Replays a local desktop recording 3 s after the owner's approval card; refuses unless display, front app and window match it; stops on owner input or a focus change.",
     args: '{"id": recording name}',
   },
-  // F-191-T09: `existingPrUrl` is left out: only NERV's own card for Send to an agent names it.
+  // F-191-T09, F-191-T27: `existingPrUrl` and `prBranch` are left out: only NERV's own card for Send to an agent names them.
   {
     name: 'coding.push_pr',
     effect: 'write-external',
@@ -2007,7 +2007,8 @@ function executeRaw(
       return backend.queueGoOn(args, context.approvalId);
     }
     case 'coding.start_job': {
-      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);
+      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef', 'pr']);
+      if (args.pr !== undefined && typeof args.pr !== 'number') throw new Error('pr must be a whole number above 0.');
       if (args.steps !== undefined && (!Array.isArray(args.steps) || args.steps.some((x) => typeof x !== 'string')))
         throw new Error('steps must be a list of step instructions.');
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
@@ -2026,6 +2027,7 @@ function executeRaw(
               ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
               ...(args.steps !== undefined ? { steps: args.steps as string[] } : {}),
               ...(laneId ? { laneId, startRef: text(args, 'startRef') } : {}),
+              ...(args.pr !== undefined ? { pr: args.pr } : {}),
             },
             context.sortieId!,
           );
