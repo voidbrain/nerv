@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { BaseSwitch, type ListedBase } from './base-switch.ts';
+import { baseNote } from './base-words.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -8,7 +9,7 @@ import { ThemeService } from './theme.ts';
 /**
  * F-163-T01: the base switcher in the page header: a Bricks bx-menu of the enrolled bases. Choosing one that is on opens
  * its own address and its own pairing; this base, one that is off and one with no https address are listed, not
- * choosable. Each with the version it runs (F-163-T02), written as the header writes its own, and its colour before its
+ * choosable, the last with its reason (B-644). Each with the version it runs (F-163-T02), written as the header writes its own, and its colour before its
  * name (F-163-T07). Not shown while this base knows no other.
  */
 @Component({
@@ -47,7 +48,8 @@ import { ThemeService } from './theme.ts';
   `,
 })
 export class BaseSwitcher {
-  protected readonly t = inject(Language).t;
+  private readonly lang = inject(Language);
+  protected readonly t = this.lang.t;
   protected readonly session = inject(Session);
   protected readonly bases = inject(BaseSwitch);
   private readonly theme = inject(ThemeService);
@@ -72,8 +74,7 @@ export class BaseSwitcher {
 
   private label(b: ListedBase): string {
     const name = [b.baseId, b.name, b.version && `v${b.version}`].filter(Boolean).join(' · ');
-    const t = this.t();
-    const note = { here: t.baseHere, on: '', off: t.baseOff, 'no-address': t.baseNoAddress }[b.state];
+    const note = baseNote(b, this.lang.lang() === 'it' ? 'it' : 'en');
     return note ? `${name} (${note})` : name;
   }
 }

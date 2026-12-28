@@ -51,9 +51,6 @@ export const messages = {
     updateLater: 'Più tardi',
     updateClose: 'Chiudi',
     baseSwitcher: 'Basi',
-    baseHere: 'questa base',
-    baseOff: 'spenta',
-    baseNoAddress: 'nessun indirizzo https',
     baseOfferText: '{off} è spenta, {up} è accesa.',
     baseOfferOpen: 'Apri {up}',
     baseOfferNote:
@@ -2341,9 +2338,6 @@ export const messages = {
     updateLater: 'Later',
     updateClose: 'Close',
     baseSwitcher: 'Bases',
-    baseHere: 'this base',
-    baseOff: 'off',
-    baseNoAddress: 'no https address',
     baseOfferText: '{off} is off, {up} is up.',
     baseOfferOpen: 'Open {up}',
     baseOfferNote:
