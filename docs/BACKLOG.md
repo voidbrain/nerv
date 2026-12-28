@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 8 | 3 |
+| **This week** | 0 | 1 | 8 | 5 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 153 |
+| **Open** | 136 | 151 |
 | **Require Human 🧑** | 28 | 7 |
 
 ### Require Human 🧑
@@ -6509,102 +6509,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-639-T01: [PR #2953](https://github.com/voidbrain/nerv/pull/2953) built. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-28 |
-| Verification | Pending |
-| Reviewed | 2026-12-28 |
-
-</details>
-
----
-
-### <a id="b-641"></a>[🐞 B-641](#top)
-
-**With NERV open in more than one tab, Close on a terminal does nothing and says nothing**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | — | — | — |
-
-💻 **→** Next: all steps closed; verify and close the record.
-
-| | |
-|---|---|
-| **Issue** | Seen by the owner on 2026-12-28 on the Coding page: the × of three terminal windows did nothing, also after a reload. The terminals went on, the ledger has no end of them, and the page said nothing. A browser holds six requests to one site at a time, over all its tabs and windows. Each NERV page kept one for the dashboard's stream and one for each job it shows live, up to three, also while it was hidden. With six in use every other press waits, without an error and without a word. A refused Close was said only in the note at the top of the section, which can be out of view. |
-| **Reproduce** | In one browser open the Coding page twice while two jobs run, then press × on a terminal window. Reproduced on 2026-12-28 in WebKit, the engine of Safari, with an isolated NERV: no DELETE reaches it. With one page, or one job, × works. |
-| **Check** | - With three NERV pages of one browser open and three jobs running, × closes a terminal. - A page that holds no stream says why, and goes on when one gets free. A hidden page holds none. - A Close that waits, or that NERV refuses, says so in its own window, in English and Italian. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
-|---|---|---|---|---|---|---|
-| — | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 1 of 1 completed | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-641-t01"></a>B-641-T01 — Failing test first: the NERV pages of a browser share few streams, and Close says in its window when it waits or is refused | — | 0 h | Completed | [PR #2979](https://github.com/voidbrain/nerv/pull/2979) built; [PR #2974](https://github.com/voidbrain/nerv/pull/2974) lands it, twenty-third group |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-641.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-641-T01: [PR #2979](https://github.com/voidbrain/nerv/pull/2979) built; [PR #2974](https://github.com/voidbrain/nerv/pull/2974) lands it, twenty-third group. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-28 |
-| Verification | Pending |
-| Reviewed | 2026-12-28 |
-
-</details>
-
----
-
-### <a id="b-642"></a>[🐞 B-642](#top)
-
-**A file dropped from Safari on a terminal is not found, though it lies in Downloads**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | — | — | — |
-
-💻 **→** Next: all steps closed; verify and close the record.
-
-| | |
-|---|---|
-| **Issue** | Seen by the owner on 2026-12-28: a file from Downloads dropped on a terminal. First "No answer from ~/Downloads, so NERV did not look there", then, on another terminal, only that it was not found. Safari tells a page a file's date in whole seconds. NERV compared it with the date on the disk to 2 ms, so from Safari almost no file was found. The first message is another thing: macOS holds a read of Downloads while it asks the owner for permission, and the words did not say so. |
-| **Reproduce** | In WebKit read `lastModified` of a file whose date on the disk ends in .734 s: it ends in .000. Drop such a file on a terminal: "was not found". |
-| **Check** | - A dropped file whose date comes in whole seconds is found by name, size and that second; a date with milliseconds still has to match them. - When Desktop, Downloads or Documents gives no answer on a Mac, the words say that macOS may be asking, and where to allow it, in English and Italian. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
-|---|---|---|---|---|---|---|
-| — | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 1 of 1 completed | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-642-t01"></a>B-642-T01 — Failing test first: find a dropped file by the date in whole seconds that Safari gives, and say when macOS may be asking | — | 0 h | Completed | [PR #2979](https://github.com/voidbrain/nerv/pull/2979) built; [PR #2974](https://github.com/voidbrain/nerv/pull/2974) lands it, twenty-third group |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-642.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-642-T01: [PR #2979](https://github.com/voidbrain/nerv/pull/2979) built; [PR #2974](https://github.com/voidbrain/nerv/pull/2974) lands it, twenty-third group. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-28 |

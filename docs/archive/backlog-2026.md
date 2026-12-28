@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 3 |
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 5 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22327,6 +22327,78 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-27 |
 | Verification | 2026-12-28, by a reader who did not build it, on main 252ec6449: test/workshop-backlog.browser.mjs passes: one project, and All projects, are still picked after a reload. |
 | Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
+### B-641
+
+**With NERV open in more than one tab, Close on a terminal does nothing and says nothing**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: PR #2974 merged on 2026-12-28 with merge train #2996 (30f2685ff); CI run 52380965694 green; test/terminal-close.browser.mjs, test/stream-slots.test.ts and test/live-feed.test.ts pass, and fail with each part of the repair taken out. Remaining limits: over plain HTTP from another device pages share no places, and two long answers at once can still make a press wait.
+
+| | |
+|---|---|
+| **Issue** | Seen by the owner on 2026-12-28 on the Coding page: the × of three terminal windows did nothing, also after a reload. The terminals went on, the ledger has no end of them, and the page said nothing. A browser holds six requests to one site at a time, over all its tabs and windows. Each NERV page kept one for the dashboard's stream and one for each job it shows live, up to three, also while it was hidden. With six in use every other press waits, without an error and without a word. A refused Close was said only in the note at the top of the section, which can be out of view. |
+| **Reproduce** | In one browser open the Coding page twice while two jobs run, then press × on a terminal window. Reproduced on 2026-12-28 in WebKit, the engine of Safari, with an isolated NERV: no DELETE reaches it. With one page, or one job, × works. |
+| **Check** | - With three NERV pages of one browser open and three jobs running, × closes a terminal. - A page that holds no stream says why, and goes on when one gets free. A hidden page holds none. - A Close that waits, or that NERV refuses, says so in its own window, in English and Italian. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: PR #2974 merged on 2026-12-28 with merge train #2996 (30f2685ff); CI run 52380965694 green; test/terminal-close.browser.mjs, test/stream-slots.test.ts and test/live-feed.test.ts pass, and fail with each part of the repair taken out. Remaining limits: over plain HTTP from another device pages share no places, and two long answers at once can still make a press wait. 2026-12-28: that the owner had a second NERV page open is likely and not proven: the browser was Safari and two jobs were running, but nobody counted the pages. 2026-12-28, limit: the pages share the places through the browser's Web Locks, which exist only over HTTPS or on the computer NERV runs on. On a page opened over plain HTTP from another device only the hidden page's rule holds.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-28 |
+| Verification | Pending |
+| Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+### B-642
+
+**A file dropped from Safari on a terminal is not found, though it lies in Downloads**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: PR #2974 merged on 2026-12-28 with merge train #2996 (30f2685ff); CI run 52380965694 green; test/terminal-drop.test.ts passes and fails with each rule taken out; test/terminal-drop.browser.mjs passes in English and Italian. Safari itself was not tried.
+
+| | |
+|---|---|
+| **Issue** | Seen by the owner on 2026-12-28: a file from Downloads dropped on a terminal. First "No answer from ~/Downloads, so NERV did not look there", then, on another terminal, only that it was not found. Safari tells a page a file's date in whole seconds. NERV compared it with the date on the disk to 2 ms, so from Safari almost no file was found. The first message is another thing: macOS holds a read of Downloads while it asks the owner for permission, and the words did not say so. |
+| **Reproduce** | In WebKit read `lastModified` of a file whose date on the disk ends in .734 s: it ends in .000. Drop such a file on a terminal: "was not found". |
+| **Check** | - A dropped file whose date comes in whole seconds is found by name, size and that second; a date with milliseconds still has to match them. - When Desktop, Downloads or Documents gives no answer on a Mac, the words say that macOS may be asking, and where to allow it, in English and Italian. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: PR #2974 merged on 2026-12-28 with merge train #2996 (30f2685ff); CI run 52380965694 green; test/terminal-drop.test.ts passes and fails with each rule taken out; test/terminal-drop.browser.mjs passes in English and Italian. Safari itself was not tried. 2026-12-28: that macOS was asking at that moment is likely and not proven. No macOS setting was changed.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-28 |
+| Verification | Pending |
+| Reviewed | 2026-12-28 |
 
 </details>
 
