@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-585-T08",
+  "parent": "B-585",
+  "title": "A print the owner approves on its card is sliced after the approval",
+  "goal": "A print request that waits for a card, because text from outside is in its conversation, is sliced once the owner approves it",
+  "status": "implemented",
+  "acceptance": [
+    "After the approval the coordinator reads the part from FPVBuddy and Blueprints and slices it here, or sends it to the slicing base, exactly as for a granted print and with the approved phrase; before, NERV answered that nothing was printed and to start a new conversation, which recalled the same text and asked again",
+    "The request goes on only after the print has its end, reads it and asks for no second print card; a second approval slices nothing more; when NERV stops in between, the next start says that it does not know whether the print took effect, and slices nothing",
+    "The printer keeps a card of its own; what counts as text from outside is unchanged (B-585)",
+    "The card says what will be sliced and that the printer does not start",
+    "`nerv approve` on a print card goes through the service, which must be running",
+    "2026-12-28, implemented: src/approved-print.ts, src/decide-card.ts, src/runtime-approvals.ts, src/store-sorties.ts, src/print-plate.ts. test/approved-print.test.ts, test/misato.test.ts and test/coding-job-start.test.ts, failing before. Not covered: a print card that a request from another base raises here still slices nothing after the approval. Left to check: a real print request on the owner's Mac"
+  ],
+  "dependsOn": [
+    "B-585-T05"
+  ],
+  "resources": [
+    "src/approved-print.ts",
+    "src/decide-card.ts",
+    "src/runtime-approvals.ts",
+    "src/store-sorties.ts",
+    "src/print-plate.ts",
+    "test/approved-print.test.ts",
+    "test/misato.test.ts",
+    "docs/work/tasks/B-585-T08.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-28 at agent speed, from the code. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv",
+    "security"
+  ]
+}
