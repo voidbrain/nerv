@@ -829,6 +829,8 @@ export class QueueStore {
     verify = false,
     /** B-602: the jobs the queue may still start (jobsLeft); a batch holds no more steps. Null: no limit. */
     limit: number | null = null,
+    /** F-223-T11: the steps a live lane holds; a freeze leaves them out. */
+    lanes: Iterable<string> = [],
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
@@ -863,6 +865,7 @@ export class QueueStore {
       openPrs,
       undoable,
       size,
+      lanes,
     );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -938,7 +941,10 @@ export class QueueStore {
       last = null,
       openPrs = new Map(),
       isNamed = () => false,
+      lanes = [],
     }: {
+      /** F-223-T11: the steps (repo:ID) a live lane holds (`Lanes.held()`). */
+      lanes?: Iterable<string>;
       queue?: number;
       last?: QueueBatch | null;
       openPrs?: ReadonlyMap<string, number>;
@@ -999,6 +1005,11 @@ export class QueueStore {
       if (!held.has(n.id)) held.set(n.id, { kind: 'pr', step: n.id, pr });
       if (!takenBy.has(n.id)) takenBy.set(n.id, `taken: open PR #${pr} names it`);
     }
+    // F-223-T11: a step a live lane holds (active, or waiting for the owner's approval) is the lane's to start.
+    for (const id of lanes) {
+      taken.add(id);
+      if (!takenBy.has(id)) takenBy.set(id, 'taken: a lane holds it');
+    }
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[]) {
       taken.add(step);
@@ -1037,10 +1048,17 @@ export class QueueStore {
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     size = BATCH_SIZE,
+    lanes: Iterable<string> = [],
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
-    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, { queue, last, openPrs, isNamed });
+    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, {
+      queue,
+      last,
+      openPrs,
+      isNamed,
+      lanes,
+    });
     const carry: string[] = [];
     const notes: string[] = [];
     const earlier = new Set(
@@ -1534,55 +1552,7 @@ export function batchPrWait(
   return prWait(repo, count(repo), limit);
 }
 
-/** The batch as the queue file showed it: one line per step, [x] done with its PR, [skipped] with why; then its closing. */
-export function queueBatchText(
-  b: QueueBatch | null,
-  queue: number,
-  wait: PrWait | null = null,
-  closing: QueueClosing | null = null,
-  agent: QueueAgent | null = null,
-): string {
-  if (!b) return `${queueName(queue)} has no batch.`;
-  const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
-  const waiting = !wait
-    ? []
-    : wait.open === null
-      ? [
-          `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
-        ]
-      : wait.draftCap !== undefined
-        ? [
-            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open.`,
-          ]
-        : [
-            `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
-          ];
-  return [
-    `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
-    // F-185-T07: the freeze's batch note and each step's brief.
-    ...(b.note ? [`Note: ${b.note}`] : []),
-    ...waiting,
-    // B-368-T02: the agent outside NERV's runner on this batch.
-    ...(agent
-      ? [`Agent: ${agent.runner} on ${agent.step} since ${agent.since}${agent.ended ? `, ended ${agent.ended}` : ''}`]
-      : []),
-    // F-185-T09: the instructions step opens the batch, before its first step.
-    `0. Instructions: read \`nerv queue ${queue} brief\` before step 1`,
-    ...b.steps.map(
-      (s, i) =>
-        `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}${s.brief ? ` · brief: ${s.brief}` : ''}`,
-    ),
-    // F-185-T05: the closing after the steps; the report's first line once written.
-    ...(closing
-      ? [
-          `Closing sweep: ${closing.sweep}${closing.note ? ` · ${closing.note}` : ''}`,
-          `Report: ${closing.report ? closing.report.trim().split('\n')[0] : 'not written'}`,
-          // F-185-T14: a closed latest batch has no next one yet (the service was down, or nothing could start).
-          ...(closing.sweep !== 'open' && closing.report ? [`Next batch not frozen: nerv queue ${queue} next`] : []),
-        ]
-      : []),
-  ].join('\n');
-}
+export { queueBatchText } from './queue-batch-text.ts';
 
 /**
  * B-435-T04: why nothing was frozen, for each step an agent could start but for NERV's own rules (held, in a PR, a

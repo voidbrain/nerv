@@ -114,6 +114,7 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readOpenPrSteps,
   readQueueConfirm,
   readQueueNext,
   readQueuePreview,
@@ -677,6 +678,8 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
+  /** F-223-T11: the steps an open PR names (title or branch), as the queue's freeze reads them. */
+  openPrSteps = readOpenPrSteps;
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
   private async freezeLane({ next, ...rest }: Parameters<Runtime['proposeLane']>[0]) {
@@ -687,7 +690,9 @@ export class Runtime implements StoreApi {
       if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
       const taken = new Set([
         ...runningStepIds(await this.codingJobList()),
-        ...this.queues().heldSteps(view.graph.nodes, new Date()).taken,
+        ...this.queues().heldSteps(view.graph.nodes, new Date(), {
+          openPrs: await this.openPrSteps(view.graph.nodes),
+        }).taken,
         ...new Lanes(this.laneDb()).held(),
       ]);
       const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
@@ -2285,6 +2290,7 @@ export class Runtime implements StoreApi {
         const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
         return jobsLeft(terms, q.grants, queue, now);
       },
+      () => new Lanes(this.laneDb()).held(),
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
