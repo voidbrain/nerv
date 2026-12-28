@@ -301,6 +301,7 @@
         "test/pilots-panel.browser.mjs",
         "test/needs-land-swipe.browser.mjs",
         "test/comms-trace.browser.mjs",
+        "test/recipe-card.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/paste-blocks-phone.browser.mjs",
         "test/dashboard-dates.browser.mjs",
@@ -314,7 +315,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 34
+      "minimumTests": 36
     },
     {
       "id": "browser-workshop-f",
