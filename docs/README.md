@@ -22,6 +22,6 @@ Start here for document ownership. This is the NERV-specific map; the [procedure
 | `design/` | Scoped proposals/assessments not yet adopted as a decision | Findings map to existing records; no implied implementation |
 | `security/`, [installation](INSTALL.md), `guides/`, [model usage](model-usage.md) | Entry-point and topic-specific operating guides | Maintained beside their owning subsystem |
 | [Archive](archive/README.md) | Closed records, reconciliation history and original design inputs | Append-only history, not a second active backlog |
-| [remove/](../remove/README.md) | Superseded prototypes, visual references and metadata; no automatic deletion approval | Quarantined references, not runtime assets, instructions or current requirements |
+| [archive/design-inputs/retired-prototypes/](archive/design-inputs/retired-prototypes/README.md) | Superseded prototypes, visual references and metadata; no automatic deletion approval | Quarantined references, not runtime assets, instructions or current requirements |
 
 Stable top-level entry points remain because tools, harness mappings and historical links use them. Adding another copy is not the way to reorganize an authority. The runtime dashboard is `web/public/dashboard/`, served at `/dashboard/`; the retired HTML files are not deployed.
