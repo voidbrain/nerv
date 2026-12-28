@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
 
@@ -110,5 +113,65 @@ test('F-256-T03: a changed config.json watch definition never cancels a schedule
     assert.equal(runs(store)[0]?.state, 'running');
   } finally {
     store.close();
+  }
+});
+
+test('F-256-T03: a code job never starts here: it waits, with no run written (F-256-T11 starts it)', () => {
+  const store = new Store(':memory:');
+  try {
+    const job = { kind: 'code', repo: 'alpha', instruction: 'Invented work' } as const;
+    schedulesOf(store).add({ ...morning, job }, at('2030-01-01T06:00:00Z'));
+    store.watchPoll(at('2030-01-01T07:00:30Z'));
+    assert.deepEqual(runs(store), []);
+    assert.deepEqual(schedulesOf(store).runs(), []);
+  } finally {
+    store.close();
+  }
+});
+
+test('F-256-T03: a base that lost the main role runs nothing it had admitted before', () => {
+  const store = new Store(':memory:');
+  try {
+    mode(store, 'active');
+    schedulesOf(store).add(morning, at('2030-01-01T06:00:00Z'));
+    store.watchPoll(at('2030-01-01T07:00:30Z'));
+    assert.equal(runs(store)[0]?.state, 'pending');
+    mode(store, 'standby');
+    assert.equal(store.watchClaim(), null);
+    assert.equal(runs(store)[0]?.state, 'pending');
+    mode(store, 'active');
+    assert.equal(store.watchClaim()?.request, request.request);
+  } finally {
+    store.close();
+  }
+});
+
+test('F-256-T03: two schedules at the same time each start once', () => {
+  const store = new Store(':memory:');
+  try {
+    schedulesOf(store).add(morning, at('2030-01-01T06:00:00Z'));
+    schedulesOf(store).add({ ...morning, name: 'Other' }, at('2030-01-01T06:00:00Z'));
+    store.watchPoll(at('2030-01-01T07:00:30Z'));
+    assert.equal(runs(store).length, 2);
+  } finally {
+    store.close();
+  }
+});
+
+test('F-256-T03: a watch whose pilot is gone reports its error and does not stop the schedules', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-schedules-'));
+  const trigger = { id: 'invented', schedule: { at: '09:00' }, request: 'Invented', pilot: 'gone' };
+  writeFileSync(
+    join(home, 'config.json'),
+    JSON.stringify({ watch: { triggers: [{ ...trigger, maxActions: 1, maxSteps: 2 }] } }),
+  );
+  const store = new Store(join(home, 'nerv.sqlite'));
+  try {
+    schedulesOf(store).add(morning, at('2030-01-01T06:00:00Z'));
+    assert.throws(() => store.watchPoll(at('2030-01-01T07:00:30Z')), /pilot is missing/);
+    assert.equal(runs(store).length, 1);
+  } finally {
+    store.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });
