@@ -4,9 +4,10 @@
   "parent": "B-497",
   "title": "printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused",
   "goal": "printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The slicing base hashes the .gcode.3mf it wrote, the slice answer and the fleet.print result carry that hash, and printer.start refuses a file whose hash differs before anything is sent; a base that predates the field still works; failing test first."
+    "The slicing base hashes the .gcode.3mf it wrote, the slice answer and the fleet.print result carry that hash, and printer.start refuses a file whose hash differs before anything is sent; a base that predates the field still works; failing test first.",
+    "2026-12-28, implemented on branch coding/job-b-497-t04-b9ccd60d: the slicing base hashes the .gcode.3mf it wrote (fileSha256 in its answer), fleet.print's lanPrint carries it for a base that takes the labels, and printer.start refuses a file whose hash differs before it connects; a base without the field still works. Tests: test/printer-lan.test.ts, test/print-transfer.test.ts. Nothing is left to check."
   ],
   "dependsOn": [
     "B-497-T03"
@@ -31,7 +32,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
