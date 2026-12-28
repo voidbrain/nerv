@@ -11,7 +11,8 @@
     "A failing test first. One function in src/ builds the text: file, first and last line, version (branch and commit, or \"as on disk\"; in a comparison also which side and what it is compared with) and the lines themselves",
     "Secrets are hidden with redactOutput before the text leaves; over 400 lines or 32 KB it passes the file and the lines without the text, and says so",
     "It goes to one terminal session, by bracketed paste (terminal-paste.ts), without Enter: a test proves that no line break outside the paste reaches the pty. A program that did not turn bracketed paste on gets file and lines on one line, without the text",
-    "Nothing is sent because something is selected: only the owner's press sends. The ledger keeps file, line numbers and window, never the text"
+    "Nothing is sent because something is selected: only the owner's press sends. The ledger keeps file, line numbers and window, never the text",
+    "2026-12-28, built on branch coding/f-174-t38-dc3faa66 (test first, then src/code-selection-context.ts, test/code-selection-context.test.ts, 8 pass): the text with file, lines, version and comparison side, redactOutput, the 400-line and 32 KB bound, the paste by PasteMode (inside the marks without Enter, or the place on one line without the text), and the ledger note without the text. Not built: the Code and Compare panels' press that calls it and the page compared with coding-selection-1440.png, and the ledger write at the press"
   ],
   "dependsOn": [
     "F-174-T02",
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 1.5
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed; the function is built 2026-12-28, the panel press remains. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.75
   },
   "category": "code",
   "prs": [

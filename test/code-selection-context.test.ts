@@ -35,9 +35,7 @@ test('the context names file, lines, version and carries the lines', () => {
 
 test('a file as on disk and a comparison say so', () => {
   assert.match(selectionContext(selection({ version: { kind: 'disk' } })).text, /as on disk/);
-  const compared = selectionContext(
-    selection({ compare: { side: 'right', against: 'main @ 9f9f9f9' } }),
-  ).text;
+  const compared = selectionContext(selection({ compare: { side: 'right', against: 'main @ 9f9f9f9' } })).text;
   assert.match(compared, /right side/);
   assert.match(compared, /compared with main @ 9f9f9f9/);
 });
