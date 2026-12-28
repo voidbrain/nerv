@@ -1,4 +1,5 @@
 import type { KeyObject } from 'node:crypto';
+import type { AddressGap, HttpsGap } from './address-gap.ts';
 import { baseAccent } from './dashboard-theme.ts';
 import { join } from 'node:path';
 import { announceRefusal, BASE_DASHBOARDS_FILE, BaseDashboards } from './base-dashboards.ts';
@@ -60,9 +61,12 @@ export class RuntimeBases {
   private ownChannel: () => ChannelState = () => ({ mode: 'unknown', checkedAt: new Date().toISOString() });
   private remoteSortieLoader?: RemoteSortieLoader;
   private readonly dashboardsHeard: BaseDashboards;
+  /** B-644: why the address a base announced last was not taken. */
+  private readonly notTaken = new Map<string, AddressGap>();
   private readonly refusalLogged = new Map<string, number>();
   private readonly log: (line: string) => void;
   private ownDashboard: () => string | undefined = () => undefined;
+  private ownGap: () => HttpsGap | undefined = () => undefined;
   private tailnetNames?: () => Promise<TailnetNames | undefined>;
   private enrolledRead?: { at: number; done: Promise<boolean> };
   private enrolled?: BaseEntry[];
@@ -149,10 +153,16 @@ export class RuntimeBases {
   /**
    * F-163-T01: how this base reads its own dashboard origin (config phone.url, else its tailnet name), and how it asks
    * whose a tailnet name is. The service gives both; without `names` a peer's address is only checked for its form.
+   * `gap` is why it has none (B-644).
    */
-  setDashboardOrigin(read: () => string | undefined, names?: () => Promise<TailnetNames | undefined>): void {
+  setDashboardOrigin(
+    read: () => string | undefined,
+    names?: () => Promise<TailnetNames | undefined>,
+    gap: () => HttpsGap | undefined = () => undefined,
+  ): void {
     this.ownDashboard = read;
     this.tailnetNames = names;
+    this.ownGap = gap;
   }
 
   /** This base's own dashboard origin, validated; undefined when none is known. */
@@ -176,6 +186,8 @@ export class RuntimeBases {
     const kept = this.dashboardsHeard.get(baseId);
     if (names && kept && refusal(kept)) this.dashboardsHeard.drop(baseId);
     const why = origin ? refusal(origin) : 'it is not a plain https address';
+    if (why) this.notTaken.set(baseId, this.tailnetNames && !names && origin ? 'cannot-ask' : 'refused');
+    else this.notTaken.delete(baseId);
     if (origin && !why) {
       if (this.dashboardsHeard.has(base, origin)) return;
       // Asking Tailscale takes seconds: a base revoked meanwhile, or a registry that fails now, keeps nothing (F-163-T08).
@@ -243,6 +255,8 @@ export class RuntimeBases {
 
   notePeerHealth(baseId: string, health: HeardHealth): void {
     this.heard.set(baseId, health);
+    // B-644: nothing answers on its address any more.
+    if (health.https === 'off') this.dashboardsHeard.drop(baseId);
   }
 
   notePeerReachable(baseId: string, peers: string[], at = new Date().toISOString()): void {
@@ -256,11 +270,13 @@ export class RuntimeBases {
       ...new Set([...(h.processes.brainAlive === false ? ['brain process not alive'] : []), ...h.degraded]),
     ].slice(0, 3);
     const accent = this.configuredBase()?.accent;
+    const https = this.ownGap();
     return {
       state: reasons.length ? 'degraded' : 'online',
       reasons,
       version: buildInfo().version,
       ...(accent ? { accent } : {}),
+      ...(https ? { https } : {}),
     };
   }
 
@@ -311,12 +327,13 @@ export class RuntimeBases {
               : null;
       const dashboard =
         b.status !== 'enrolled' ? undefined : self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
+      const addressGap = b.status !== 'enrolled' || self ? undefined : (heard?.https ?? this.notTaken.get(b.baseId));
       // F-163-T02: a base that is offline keeps the version it said last.
       const version = b.status !== 'enrolled' ? undefined : self ? buildInfo().version : heard?.version;
       return {
         ...b,
         ...(version ? { version } : {}),
-        ...(dashboard ? { dashboard } : {}),
+        ...(dashboard ? { dashboard } : addressGap ? { addressGap } : {}),
         // F-163-T07: its dashboards' default colour, as its config says it (a peer's: as heard last), else by its id.
         accent: baseAccent(b.baseId, self ? this.configuredBase()?.accent : heard?.accent),
         channel,

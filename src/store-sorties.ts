@@ -1,4 +1,4 @@
-import { printEnded, type DecideOptions } from './approved-print.ts';
+import { leftPrint, printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
@@ -648,7 +648,7 @@ export class StoreSorties {
       console.error(`${tool} in ${sortieId}: ${what}: ${e instanceof Error ? e.message : String(e)}`);
     this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
-      this.runningActions.delete(actionId);
+      if (!('result' in outcome && leftPrint(outcome.result))) this.runningActions.delete(actionId); // B-585-T09: sliced now
       if ('elsewhere' in outcome || this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);

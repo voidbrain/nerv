@@ -1975,12 +1975,13 @@ function readRiverLines(): boolean {
     /* Your turn's cards, as many as fit: project, ID and hours, the title, kind and area, why it is in its group. */
     .wg-turn-cards {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-      row-gap: 14px;
+      row-gap: 4px;
     }
     .wg-turn-cards > li {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      display: grid;
+      grid: subgrid / minmax(0, 1fr); /* Card, session and paste text each keep one height along a row. */
+      grid-row: span 3;
+      margin-block-end: 10px;
       min-width: 0;
     }
     /* The step's session under its card: the words, the day and time, Keep and a day pick, near it. */
@@ -2000,7 +2001,6 @@ function readRiverLines(): boolean {
       font-weight: 600;
     }
     .wg-turn-cards .wg-list-row {
-      flex: 1;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
