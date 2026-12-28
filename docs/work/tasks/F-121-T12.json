@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-121-T12",
+  "parent": "F-121",
+  "title": "A dropped STL or 3MF lands in the misc folder, and \"print this\" means the last one",
+  "goal": "The owner gives NERV a file and says \"print this\", with a material and a count",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-28 in chat: \"i need to be able to say nerv / blueprint such this: print this, material, etc. maybe a drop zone with viewer\". That day they gave a 3MF from their downloads and \"pla ready on n1\" (AMS spool 1), and it was printed by hand",
+    "A file sent from NERV's own page (STL or 3MF, not a sliced file) is saved in the print library's misc folder under a safe name; an existing name is never overwritten. Only the owner's signed-in session may send one: another base, a worker or a page of another origin is refused. A step for the window is F-121-T13",
+    "The file is outside data. Its size, the size and number of its unpacked entries and the number of triangles have limits, checked before anything is kept; no path in the archive is used to read or write a file; no start G-code, command, script, thumbnail or link in it is used. NERV slices its geometry and, from a 3MF, an allowlist of settings: walls, infill, supports, orientation, each in a set range",
+    "The answer names the size in millimetres, the parts and which of the designer's settings are kept and which are not. A 3MF made for another printer (seen that day: the A1 mini) is said plainly: made for which printer, sliced anew for the A1",
+    "'print this', 'stampa questo in PLA', with a count and a spool, mean the last file sent, and the reply names it; none sent: NERV says so. An older file still prints by name (F-121-T10)",
+    "Then the same way as the chat: the same slicing check, profile list, transfer to the slicing base and approval card; nothing starts without the card. Failing tests first: Italian and English, limits, a wrong archive, another printer's 3MF, sign-in",
+    "2026-12-28, the coordinator sliced the owner's file of that day through this path on the slicing base with the real Bambu Studio (Generic PLA): 60 layers, 26m 9s, 7.64 g, 12.00 mm high, no supports, 4 walls, gyroid, arachne, elephant foot 0, sliced for the A1 on the textured plate at 65 °C: the same as the print made by hand that day. Sliced only, not printed through this path."
+  ],
+  "dependsOn": [
+    "F-121-T10",
+    "F-087-T21"
+  ],
+  "resources": [
+    "src/print-misc.ts",
+    "src/model-file.ts",
+    "src/model-view.ts",
+    "src/print-job.ts",
+    "src/print-reply-text.ts",
+    "src/print-transfer.ts",
+    "src/slicer.ts",
+    "src/executors.ts",
+    "src/server-routes-prints.ts",
+    "src/server-routes.ts",
+    "src/server-route-context.ts",
+    "src/cli.ts",
+    "test/model-file.test.ts",
+    "test/print-drop.test.ts",
+    "evals/gauntlet/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens, printer addresses or personal data in Git. Fixtures are invented; no test contacts a printer.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

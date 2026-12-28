@@ -742,8 +742,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s part ("stampa il foot sx di Smoke", "print the AOS feet") or a misc-folder file by name ("stampa pick storage da misc in PLA"); use it, not fpvbuddy.get_drone, for print requests. Finds file and profile, slices (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model, part, file or material is unclear; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval.',
-    args: '{"phrase": the owner\'s print request, "answer": optional, only after fleet.print asked back: keep the phrase whole and give every answer so far here, so one plate holds every part}',
+      'Prints a drone\'s or model\'s part ("stampa il foot sx di Smoke"), a misc-folder file by name ("stampa pick storage da misc in PLA") or, for "print this"/"stampa questo in PLA", the last file dropped in the Print window: pass those words. Use it, not fpvbuddy.get_drone. Finds file and profile, slices (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when unclear; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval.',
+    args: '{"phrase": the owner\'s print request, "answer": optional, only after it asked back: keep the phrase whole and give every answer so far here, so one plate holds all}',
   },
   {
     name: 'batteries.due',
