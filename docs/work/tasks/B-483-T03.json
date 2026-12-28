@@ -16,7 +16,7 @@
     "B-483-T02"
   ],
   "resources": [
-    "src/blueprint-print.ts",
+    "src/print-route.ts",
     "src/runtime-planning.ts",
     "test/blueprint-print.test.ts",
     "docs/work/tasks/B-483-T03.json"

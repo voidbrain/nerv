@@ -178,6 +178,10 @@ export class ProcessClient {
           ...(process.env.NERV_WORK_USAGE_STORE ? { NERV_WORK_USAGE_STORE: process.env.NERV_WORK_USAGE_STORE } : {}),
           // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
           ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
+          // F-143-T05: a test's own Openverse, which src/test-drivers.ts takes only under the test runner.
+          ...(process.env.NODE_TEST_CONTEXT && process.env.NERV_TEST_OPENVERSE_API
+            ? { NERV_TEST_OPENVERSE_API: process.env.NERV_TEST_OPENVERSE_API }
+            : {}),
         },
         execArgv: [...NODE_FLAGS],
       });

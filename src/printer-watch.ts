@@ -31,14 +31,14 @@ const STATES: Record<string, PanelPrinterState> = {
 const CANCELLED = '0300-400C';
 
 /** The printer says FAILED also for a print the owner stopped: it failed only when the printer reports an error of its own. */
-const failed = ({ state, faults }: PrinterReading): boolean =>
+export const printFailed = ({ state, faults }: PrinterReading): boolean =>
   state === 'FAILED' && Boolean(faults?.length) && !faults!.includes(CANCELLED);
 
 /** Only the state, the share and the minutes: no name of a print, address or error text goes to the panel. */
 export function panelPrinter(reading: PrinterReading | undefined, ageMs: number): PanelPrinter {
   if (!reading || reading.state === 'NONE') return { printer: null, printerState: null };
   // A base that does not answer says nothing about its printer: that is "unknown".
-  const known = failed(reading) ? 'failed' : Object.hasOwn(STATES, reading.state) && STATES[reading.state];
+  const known = printFailed(reading) ? 'failed' : Object.hasOwn(STATES, reading.state) && STATES[reading.state];
   const state = ageMs > OLD ? 'unknown' : known || 'unknown';
   const { percent, minutesLeft } = reading;
   const part = state === 'printing' || state === 'paused';

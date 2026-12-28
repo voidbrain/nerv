@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-277-T03",
+  "parent": "F-277",
+  "title": "Owner: start with what the owner already knows and what a fact rests on?",
+  "goal": "The owner says when these two ideas start",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-27 in chat: \"For NERV: ideas plan for later\". Not before the River, the Coding page and the old dashboard's move: F-181-T58, F-174-T06 and F-130-T13 close first",
+    "Then the owner answers one question: start F-277-T01 and F-277-T02 now, or keep them for later?"
+  ],
+  "dependsOn": [
+    "F-130-T13",
+    "F-174-T06",
+    "F-181-T58"
+  ],
+  "resources": [
+    "docs/work/records/F-277.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The owner answers in chat; the answer and its date go in this step"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-28: one question. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "category": "owner-check",
+  "areas": [
+    "assistant-skills"
+  ]
+}

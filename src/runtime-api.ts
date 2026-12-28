@@ -1,6 +1,7 @@
 import type { ChatOptions } from './chat-options.ts';
 import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
+import { slicedPlateRefusal } from './print-answer.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
@@ -656,9 +657,7 @@ export interface StoreApi extends ChatHistoryApi {
   ask?(ask: Ask): Promise<Reply>;
 }
 
-/**
- * F-046: guard against exact-duplicate memory/reminder adds and enrich memory.edit with oldText.
- */
+/** F-046: guard against exact-duplicate memory/reminder adds and enrich memory.edit with oldText. */
 export function guardActionDuplicates(
   tool: string,
   args: Record<string, unknown>,
@@ -666,6 +665,7 @@ export function guardActionDuplicates(
   steps: readonly Step[],
   pendingReminders: readonly Reminder[],
 ): { error: string } | { args: Record<string, unknown> } {
+  if (slicedPlateRefusal(tool, steps)) return { error: slicedPlateRefusal(tool, steps)! };
   const knownFacts = [
     ...memory.map((m) => ({ id: m.id, text: m.text })),
     ...steps.flatMap((s) =>

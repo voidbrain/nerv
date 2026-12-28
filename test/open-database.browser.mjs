@@ -212,7 +212,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // F-174-T79: saved connections; the password is nowhere in the page once it is sent.
           await evaluate(AXE_SOURCE);
-          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          /**
+           * Presses the summary and waits until the page took it: a second press before that is lost, as the browser and
+           * the page then undo each other's change. The page's own listener and frame come first, so one frame is enough.
+           */
+          const toggle = () =>
+            evaluate(`new Promise((done) => {
+              const box = ${at('dc-saved')}.querySelector('details');
+              box.addEventListener('toggle', () => requestAnimationFrame(() => done(true)), { once: true });
+              box.querySelector('summary').click();
+            })`);
+          /** Save is off while the list is read, and until the page took what was typed: a press then does nothing. */
+          const save = async () => {
+            await until(`!${at('dc-save')}.querySelector('button').disabled`, 10000);
+            await press('dc-save');
+          };
+          await toggle();
           // The browser is told not to remember what is typed: an address may hold a password.
           assert.equal(await evaluate(`${at('dc-saved')}.querySelector('form').autocomplete`), 'off');
           const fill = async (/** @type {string} */ id, /** @type {string} */ value) => {
@@ -222,14 +237,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const rows = `[...${at('dc-saved')}.querySelectorAll('bx-list-row')].length`;
           await fill('dc-name', 'Parts');
           await fill('dc-address', 'postgres://reader:Invented-9@db.example.test/parts');
-          await press('dc-save');
+          await save();
           await until(`${rows} === 1`, 10000);
           assert.equal(await connections.password('Parts'), 'Invented-9');
           const shown = `document.body.innerText + [...document.querySelectorAll('input')].map((x) => x.value).join()`;
           assert.ok(!(await evaluate(shown)).includes('Invented-9'));
           await fill('dc-name', 'Relay');
           await fill('dc-address', join(home, 'code/relay/data/parts.db'));
-          await press('dc-save');
+          await save();
           await until(`${rows} === 2`, 10000);
           await picture('database-connections');
           await clean('saved connections');
@@ -240,11 +255,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(passwords.size, 0);
           // A base without a Keychain says so and has no field for a password.
           onMac = false;
-          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
-          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await toggle();
+          await toggle();
           await until(`!!${at('dc-no-keychain')} && !${at('dc-password')}`, 10000);
           await clean('saved connections without a Keychain');
-          await evaluate(`${at('dc-saved')}.querySelector('summary').click()`);
+          await toggle();
 
           // From the Files window.
           await press('tm-files');

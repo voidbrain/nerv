@@ -2,7 +2,7 @@
 // The test runner can never reach a real printer: the real connection refuses under it, and every test injects this one.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -120,6 +120,26 @@ describe('F-087-T08: printer.start over the LAN', () => {
       writeFileSync(twoPlates, slicedPlate(['TPU'], { plates: 2 }));
       await assert.rejects(start(home, twoPlates, printer), /exactly one plate/);
       assert.deepEqual(printer.ports, []);
+    }));
+
+  it('B-497-T04: a file changed after the slice is refused before anything is sent; a start without the hash still works', () =>
+    withHome(async (home, plate) => {
+      const sliced = createHash('sha256')
+        .update(slicedPlate(['TPU']))
+        .digest('hex');
+      const run = (printer: FakePrinter, fileSha256?: string) =>
+        startLanPrint(
+          { home, gcode3mfPath: plate, material: 'TPU', ...(fileSha256 ? { fileSha256 } : {}) },
+          { config: PRINTER, accessCode: CODE, connect: printer.connect, confirmMs: 200 },
+        );
+      const changed = fakePrinter({ after: 'PREPARE' });
+      await assert.rejects(run(changed, 'a'.repeat(64)), /changed since it was sliced: nothing was sent/);
+      assert.deepEqual(changed.ports, []);
+      assert.equal(changed.starts.length, 0);
+      const same = fakePrinter({ after: 'PREPARE' });
+      assert.equal((await run(same, sliced)).printStarted, true);
+      const older = fakePrinter({ after: 'PREPARE' });
+      assert.equal((await run(older)).printStarted, true);
     }));
 
   it('F-087-T16: a start changes what a resume card is tied to, as a pause does', () =>
@@ -275,6 +295,8 @@ describe('F-087-T08: printer.start through the gate', () => {
         parts: 'motor foot x1',
         drone: 'Wisp (Kite 5.1)',
         sha256: reply.request!.part.sha256,
+        // B-497-T04: sliced on this base, and still the hash of the sliced file.
+        fileSha256: createHash('sha256').update(readFileSync(reply.lanPrint!.gcode3mfPath)).digest('hex'),
       });
       assert.match(reply.reply, /printer\.start/);
 

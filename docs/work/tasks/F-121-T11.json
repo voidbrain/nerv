@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-121-T11",
+  "parent": "F-121",
+  "title": "A file in the misc folder that is already sliced prints as it is",
+  "goal": "A file in the misc folder that is already sliced prints as it is",
+  "status": "planned",
+  "acceptance": [
+    "'print <name> from misc' with a sliced .gcode.3mf goes to the same hand-off card or printer.start card as a part, without slicing: its plate, material, time and grams are read from the file, a file for another printer is refused, and the approved start checks the file's hash; the slicing base gets the file over the Kaji line when it is another one; tests in Italian and English, failing first. Left out of F-121-T10, which refuses such a file."
+  ],
+  "dependsOn": [
+    "F-121-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-605-T02",
+  "parent": "B-605",
+  "title": "Failing test first: an answer whose voice comes late is not read over a newer one",
+  "goal": "With Read replies aloud on, the owner hears the newest answer to its end",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first (test/home-voice.browser.mjs): two answers are given, the voice of the first comes after the second is being read. The second is read to its end and the first is not read. Before, the first one cut the second off",
+    "The failure of an older answer's voice does not say that the newest was not read",
+    "The test 'cooking by voice' waits until an answer is read before it presses Speak again. It failed once in CI on 2026-12-28 with two answers read instead of three: an answer that comes while the microphone is open is not read, by B-605-T01, and with that answer's voice let go just while it is open the test fails in the same line",
+    "Not checked: a real voice"
+  ],
+  "dependsOn": [
+    "B-605-T01"
+  ],
+  "resources": [
+    "web/src/voice.ts",
+    "test/home-voice.browser.mjs",
+    "docs/work/records/B-605.md",
+    "docs/work/tasks/B-605-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "voice"
+  ],
+  "prs": [
+    {
+      "pr": 2953,
+      "note": "eighteenth and nineteenth groups"
+    }
+  ]
+}

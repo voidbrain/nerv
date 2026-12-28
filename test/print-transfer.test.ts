@@ -269,6 +269,8 @@ test('F-087-T08: a slicing base with a LAN printer says so, and the reply propos
           parts: 'motor foot x1',
           drone: 'Wisp (Kite 5.1)',
           sha256: reply.request!.part.sha256,
+          // B-497-T04: the hash of the sliced file the base wrote.
+          fileSha256: sha(readFileSync(String(reply.handoff!.gcode3mfPath))),
         });
         assert.match(reply.reply, /kaji\.run on NERV-02 with tool printer\.start/);
       } else {
@@ -841,7 +843,7 @@ test('B-497-T01: the printer.start labels go only to a slicing base that says pr
       assert.deepEqual(
         Object.keys(reply.lanPrint!).sort(),
         peerLabels
-          ? ['drone', 'estimate', 'gcode3mfPath', 'material', 'parts', 'plate', 'sha256']
+          ? ['drone', 'estimate', 'fileSha256', 'gcode3mfPath', 'material', 'parts', 'plate', 'sha256']
           : ['gcode3mfPath', 'material'],
       );
     } finally {

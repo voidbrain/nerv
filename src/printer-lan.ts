@@ -6,6 +6,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
 import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
+import { refuseChangedFile } from './printer-start-args.ts';
 import { printerReading, type PausedPrint, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
@@ -522,14 +523,13 @@ async function fullReport(reader: MqttReader, publish: (command: object) => void
  * report the job.
  */
 export async function startLanPrint(
-  input: { home: string; gcode3mfPath: string; material: string },
+  input: { home: string; gcode3mfPath: string; material: string; fileSha256?: string },
   printer: LanPrinter & { confirmMs?: number },
 ): Promise<LanPrintResult> {
   const t0 = Date.now();
   const plate = readPlate(input.home, input.gcode3mfPath);
-  const material = slicedPlateMaterial(plate.content);
-  const asked = input.material.trim().toUpperCase();
-  if (asked !== material)
+  const material = (refuseChangedFile(plate.content, input.fileSha256), slicedPlateMaterial(plate.content));
+  if (input.material.trim().toUpperCase() !== material)
     throw new Error(`The card says ${input.material}, but the file was sliced for ${material}: nothing was sent.`);
   const name = `nerv-${createHash('sha256').update(plate.content).digest('hex').slice(0, 16)}.gcode.3mf`;
   const { mqtt, reader, publish, close } = await openPrinter(printer);

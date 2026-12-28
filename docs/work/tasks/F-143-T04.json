@@ -8,10 +8,12 @@
   "acceptance": [
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "After F-143-T03 finds the item, an image the owner sends in the same Telegram conversation (the existing photo intake in src/telegram.ts and src/photos.ts limits) becomes the single candidate in the image-choice surface; \"usa questa\" / \"use this one\" works in Italian and English",
-    "No vision: NERV does not read or describe the image, it stores the sent image with the item (a recipe's photos; a place through hobo:F-018) after the owner's approval; owner decision 2026-11-26 in chat: \"undo the F-143 dependency\" on F-142"
+    "No vision: NERV does not read or describe the image, it stores the sent image with the item (a recipe's photos; a place through hobo:F-018) after the owner's approval; owner decision 2026-11-26 in chat: \"undo the F-143 dependency\" on F-142",
+    "2026-12-28: comes after F-143-T06 (the image-choice surface) and F-143-T07 (the save after approval), which it uses; F-143-T06 waited on this step instead, so neither could be done as written (a job skipped this step for that)"
   ],
   "dependsOn": [
-    "F-143-T03"
+    "F-143-T03",
+    "F-143-T07"
   ],
   "resources": [
     "src/runtime-chat.ts",

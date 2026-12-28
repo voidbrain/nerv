@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-639-T01",
+  "parent": "B-639",
+  "title": "Failing test first: an answer that breaks off is a failed request, not an empty one",
+  "goal": "No page works on an answer that never fully arrived",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first, with a body that breaks off because the connection breaks and because the page ends it, for a read and for a change.",
+    "A whole answer without JSON stays an empty one, and a refusal cut halfway keeps its status.",
+    "2026-12-28, implemented in web/src/session.ts, where every page's requests pass."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/B-639.json",
+    "docs/work/records/B-639.md",
+    "docs/work/tasks/B-639-T01.json",
+    "web/src/session.ts",
+    "test/session-cut-answer.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2953,
+      "note": "built"
+    }
+  ]
+}
