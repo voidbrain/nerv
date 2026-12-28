@@ -7,10 +7,10 @@
   "status": "implemented",
   "acceptance": [
     "2026-12-28: GitHub's hourly GraphQL limit (5,000 points, shared by NERV, its queues and every agent on the Mac) was used up at 09:20. The Landing zone read the 30 newest PRs of each repository whole every 5 minutes, with every commit's authors, merged ones too",
-    "Failing test first: after the first read, a free REST look with an ETag says which PRs changed; only those are read whole, open ones have their checks read again, merged ones are kept. The answer is the one a full read gives; the existing tests are unchanged",
-    "What is left is read from the headers of GitHub's own answers, in one place (src/github-limit.ts); below 1,000 points the Landing zone, the count of waiting checks and the page's count of open PRs keep their last answer. Opening a PR, landing and the check before a queue starts a step never wait",
-    "A read that GitHub refuses for the limit is not tried again each minute: what is left is asked first, and the read waits for the renewal. GitHub answers from two counts with their own renewal; the lower one decides",
-    "The count of waiting checks asks for 10 open PRs a page instead of 30: 12 points a read by GitHub's price instead of 30, the same count",
+    "Failing test first: after the first read, a free REST look with an ETag says which PRs changed; only those and the open ones are read, each whole, so a verdict or an edited comment is never missed; a merged one is kept once its checks ended, or after a day. The answer is the one a full read gives, proved over 60 rounds of invented changes; the existing tests are unchanged",
+    "What is left is read from the headers of GitHub's own answers, in one place (src/github-limit.ts); below 1,000 points the Landing zone and the page's count of open PRs keep their last answer. Opening a PR, landing and the check before a queue starts a step never wait",
+    "A read that GitHub refuses for the limit holds the background reads for 10 minutes and, when GitHub says so, until the renewal; what was known stays. GitHub answers from two counts with their own renewal; the lower one decides. REST has a limit of its own: a look it refuses keeps the rows and asks no full list",
+    "The count of waiting checks asks for 10 open PRs a page instead of 30: 12 points a read by GitHub's price instead of 30, the same count, so it goes on inside the reserve. When GitHub refuses it, the last count holds until GitHub can be read again (coordinator, 2026-12-28), and the queue's waiting line says when it was counted and when GitHub answers again",
     "Health has one line while the limit is short, with what is left and when it renews; English and Italian",
     "Measured 2026-12-28 with GitHub's own rateLimit{cost}: a full list is 31 points with `commits` and 1 without; 12 repositories every 5 minutes were up to 4,464 points an hour. After: about 30 points a round, one for each open or changed PR, so about 360 an hour. A full list is read at the start and after more than 8 changes at once"
   ],
@@ -18,6 +18,9 @@
     "B-516-T15"
   ],
   "resources": [
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T16.json",
+    "src/github-busy-text.ts",
     "src/github-busy.ts",
     "src/github-limit-view.ts",
     "src/github-limit.ts",
@@ -25,12 +28,12 @@
     "src/landing-zone.ts",
     "src/open-prs.ts",
     "src/pr-rows.ts",
+    "src/queue-supervisor.ts",
     "src/redact-secrets.ts",
     "src/runtime-routes.ts",
     "test/github-limit-health.test.ts",
     "test/landing-reads.test.ts",
-    "docs/work/records/B-516.md",
-    "docs/work/tasks/B-516-T16.json"
+    "test/queue-github-busy.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

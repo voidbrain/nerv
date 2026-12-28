@@ -3,7 +3,7 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
-import { githubLimit } from './github-limit.ts';
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { approvedBeforeMerges, sameChange } from './queue-land.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -352,7 +352,7 @@ export class LandingZoneReader {
   ) {
     this.run = run;
     this.spare = spare;
-    this.rows = new PrRows(run, spare);
+    this.rows = new PrRows(run, spare, now);
     this.now = now;
     this.held = held;
     this.own = own;
@@ -387,8 +387,9 @@ export class LandingZoneReader {
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
           if (row) await this.holdsApproval(repo, row);
-        } catch {
-          /* kept as failed, read again after FAILED_CACHE_MS */
+        } catch (e) {
+          // kept as failed, read again after FAILED_CACHE_MS; B-516-T16: what is known outlives a refusal
+          if (refusedForLimit(e)) row = kept?.row ?? null;
         }
         kept = { at: now, row };
         this.viewed.set(key, kept);
