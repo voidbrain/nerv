@@ -260,13 +260,11 @@ process.on('message', (value: unknown) => {
         return store.openEventCursors();
       case 'usage.begin':
         return store.usage.begin(params.operation as string);
-      case 'usage.finish':
-        store.usage.finish(
-          params.id as string,
-          params.observation as UsageObservation | null,
-          parsePrices(params.prices),
-        );
+      case 'usage.finish': {
+        const { id, observation, prices, decision } = params;
+        store.usage.finish(id as string, observation as UsageObservation | null, parsePrices(prices), decision);
         return true;
+      }
       case 'lanes.next':
         // F-223-T06: the lane starter's next starts (expired lanes stop here).
         return store.prepareLaneStarts().then(() => store.laneStarts());
