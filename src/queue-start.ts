@@ -15,7 +15,7 @@ import { BATCH_SIZE } from './queues.ts';
 import { promptHash } from './session-limit-resume.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { coversModel, STEP_TIERS, tierNote, type StepTier } from './step-tier.ts';
+import { coversModel, startsNow, STEP_TIERS, tierNote, type StepTier } from './step-tier.ts';
 import { waitingJobCards } from './step-taken.ts';
 
 /** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
@@ -42,7 +42,7 @@ const MODEL_MAX = 100;
 const BRIEF_MAX = 6000;
 
 /** A queue.start_batch card's arguments, checked. */
-export function parseStartBatchCard(value: unknown): StartBatchCard {
+export function parseStartBatchCard(value: unknown, kept = false): StartBatchCard {
   const v = value as Record<string, unknown> | null;
   const keys = ['queue', 'batch', 'frozen', 'template', 'brief', 'steps'];
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
@@ -57,7 +57,12 @@ export function parseStartBatchCard(value: unknown): StartBatchCard {
   if (!Array.isArray(v.steps) || !v.steps.length || v.steps.length > BATCH_SIZE)
     throw new Error(`steps lists 1 to ${BATCH_SIZE} steps.`);
   const steps = v.steps.map((raw: unknown): CardStep => {
-    const s = raw as Record<string, unknown> | null;
+    const given = raw as Record<string, unknown> | null;
+    // F-185-T25: a card already made still starts once its tier's model is gone, on the agent's default.
+    const s =
+      kept && given && STEP_TIERS.includes(given.tier as StepTier) && RUNNERS.includes(given.runner as Runner)
+        ? { ...given, ...startsNow(given as unknown as CardStep) }
+        : given;
     if (
       !s ||
       typeof s !== 'object' ||
@@ -182,8 +187,11 @@ export function ownCardNote(language: 'en' | 'it'): string {
     : 'opencode-local runs unsandboxed: it asks with its own cards.';
 }
 
-/** F-185-T34: every step of the card runs on the queue grant's runner and model; F-185-T25: or its tier's model. */
-export function onGrantRunner(s: Pick<StandingGrant, 'runner' | 'model'>, steps: readonly CardStep[]): boolean {
+/** F-185-T34: every step of the card runs on the queue grant's runner and model; F-185-T25: or a tier's its Save named. */
+export function onGrantRunner(
+  s: Pick<StandingGrant, 'runner' | 'model' | 'told'>,
+  steps: readonly CardStep[],
+): boolean {
   return steps.every((x) => coversModel(s, x));
 }
 
@@ -250,7 +258,7 @@ export function startQueueStep(
       )
       .get(approval) as { args: string; sortieId: string } | undefined;
     if (!row) throw new Error(`No approved start card ${approval}.`);
-    const card = parseStartBatchCard(JSON.parse(row.args));
+    const card = parseStartBatchCard(JSON.parse(row.args), true);
     const entry = card.steps.find((s) => s.step === step);
     if (!entry) throw new Error(`${step} is not on the card.`);
     // F-185-T34: a batch started under a queue grant takes a step only while that grant holds, on its runner and model.

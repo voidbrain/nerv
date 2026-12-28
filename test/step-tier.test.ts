@@ -9,7 +9,15 @@ import { RUNNERS, runnerModels, type Runner } from '../src/queue-runs.ts';
 import { cardRequest, parseStartBatchCard, QUEUE_PROMPT } from '../src/queue-start.ts';
 import { freezeBatch } from '../src/queues.ts';
 import { provideModelLists, type ListedModel } from '../src/runner-models.ts';
-import { batchTier, coversModel, STEP_TIERS, TIER_MODELS, tierModel, type StepTier } from '../src/step-tier.ts';
+import {
+  servedTiers,
+  batchTier,
+  coversModel,
+  STEP_TIERS,
+  TIER_MODELS,
+  tierModel,
+  type StepTier,
+} from '../src/step-tier.ts';
 
 const node = (n: number, tier?: StepTier | null, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -199,9 +207,38 @@ describe('F-185-T25 the start card', () => {
   it('says when the agent has no current model for the tier', () => {
     const said = (step: Record<string, unknown>, language: 'en' | 'it' = 'en') =>
       cardRequest(parseStartBatchCard(card(step)), language);
-    assert.match(said({ tier: 'strong' }), /claude has no current model for the strong tier, so its default runs/);
-    assert.match(said({ tier: 'strong' }, 'it'), /claude non ha un modello attuale per il livello forte/);
+    assert.match(
+      said({ runner: 'codex', tier: 'small' }),
+      /codex has no current model for the small tier, so its default runs/,
+    );
+    assert.match(
+      said({ runner: 'codex', tier: 'small' }, 'it'),
+      /codex non ha un modello attuale per il livello piccolo/,
+    );
     assert.doesNotMatch(said({ tier: 'strong', model: 'claude-opus-5-6' }), /no current model/);
     assert.doesNotMatch(said({}), /tier/);
+  });
+});
+
+describe('F-185-T25 what the River reads beside a batch', () => {
+  const step = (model: string, tier?: StepTier) => ({
+    step: 'alpha:F-001-T01',
+    repo: 'alpha',
+    runner: 'claude' as const,
+    model,
+    ...(tier ? { tier } : {}),
+  });
+  it('is a started batch’s own card, and whether its Save said the words', () => {
+    const live = { model: 'default', told: 'claude-opus-5-6' };
+    assert.deepEqual(servedTiers({ state: 'approved', steps: [step('claude-opus-5-6', 'strong')] }, live), {
+      card: { tier: 'strong', model: 'claude-opus-5-6' },
+      told: true,
+    });
+    assert.deepEqual(servedTiers({ state: 'approved', steps: [step('default')] }, { ...live, told: null }), {
+      card: { tier: null, model: 'default' },
+      told: false,
+    });
+    assert.deepEqual(servedTiers({ state: 'proposed', steps: [step('default')] }, null), { told: true });
+    assert.deepEqual(servedTiers(null, { model: 'claude-haiku-5-5', told: null }), { told: true });
   });
 });

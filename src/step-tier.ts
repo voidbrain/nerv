@@ -47,15 +47,20 @@ export function batchTier(tiers: readonly (StepTier | null | undefined)[]): Step
   return [...STEP_TIERS].reverse().find((t) => tiers.includes(t)) ?? null;
 }
 
-/** Whether the owner's Save of a queue covers this agent and model: his own choice, or a tier's model on the default. */
+/**
+ * Whether a queue's Save covers a job on this runner and model: the Save's own pair; or, saved on the agent's default, a
+ * model of that agent's table no stronger than the one the words beside Save named (`told`; null: they named none).
+ */
 export function coversModel(
-  saved: { runner: string; model: string },
+  saved: { runner: string; model: string; told?: string | null },
   used: { runner: string; model: string },
 ): boolean {
   if (saved.runner !== used.runner) return false;
   if (saved.model === used.model) return true;
-  const models = Object.hasOwn(TIER_MODELS, used.runner) ? Object.values(TIER_MODELS[used.runner as Runner]) : [];
-  return saved.model === 'default' && models.includes(used.model);
+  if (saved.model !== 'default' || !saved.told || !Object.hasOwn(TIER_MODELS, used.runner)) return false;
+  const table = TIER_MODELS[used.runner as Runner];
+  const rank = (model: string) => STEP_TIERS.findIndex((t) => table[t] === model);
+  return rank(used.model) >= 0 && rank(used.model) <= rank(saved.told);
 }
 
 /** A step as its start card lists it: the repository, the agent and model it starts with, the owner's note. */
@@ -78,24 +83,55 @@ export function batchModels(
   { runner, model }: { runner: Runner; model: string },
   steps: readonly { step: string; state: string }[],
   nodes: readonly { id: string; tier?: StepTier | null }[],
+  /** Whether the owner's Save covers a model; one it does not cover leaves the step on the default. */
+  covers: (model: string) => boolean = () => true,
 ): (step: string) => Pick<CardStep, 'runner' | 'model' | 'tier'> {
   const tiers = new Map(nodes.map((n) => [n.id, n.tier]));
   const follows = model === 'default' && runner !== 'opencode-local';
   const top = follows ? batchTier(steps.filter((s) => s.state !== 'skipped').map((s) => tiers.get(s.step))) : null;
-  return (step) => (top && tiers.get(step) ? { runner, model: tierModel(runner, top), tier: top } : { runner, model });
+  const picked = top && tierModel(runner, top);
+  return (step) =>
+    top && tiers.get(step) ? { runner, model: covers(picked!) ? picked! : 'default', tier: top } : { runner, model };
 }
+
+/** A start card's step as it starts now: a model its tier chose that is gone since is the agent's default. */
+export const startsNow = <T extends { runner: Runner; model: string; tier?: StepTier }>(s: T): T =>
+  s.tier && !runnerModels(s.runner).includes(s.model) ? { ...s, model: 'default' } : s;
 
 export const TIER_WORDS = {
   en: { small: 'small', middle: 'middle', strong: 'strong' },
   it: { small: 'piccolo', middle: 'medio', strong: 'forte' },
 } as const;
 
-/** What to say when the tier's model is not there and the agent's default runs instead; null when nothing is missing. */
+/** What to say when the agent's default runs instead of the tier's model, and why; null when nothing is missing. */
 export function tierNote(steps: readonly CardStep[], language: 'en' | 'it'): string | null {
-  const s = steps.find((x) => x.tier && x.model === 'default');
+  const s = steps.map(startsNow).find((x) => x.tier && x.model === 'default');
   if (!s) return null;
   const tier = TIER_WORDS[language][s.tier!];
+  if (tierModel(s.runner, s.tier!) !== 'default')
+    return language === 'it'
+      ? `il lotto chiede il livello ${tier}, ma il tuo ultimo Salva non diceva che il livello di un passo sceglie il modello, quindi gira il predefinito di ${s.runner}; per cambiarlo, salva di nuovo la durata della coda`
+      : `the batch asks for the ${tier} tier, but your last Save did not say that a step's tier picks the model, so ${s.runner}'s default runs; to change that, save the queue's length again`;
   return language === 'it'
     ? `${s.runner} non ha un modello attuale per il livello ${tier}, quindi gira il suo predefinito`
     : `${s.runner} has no current model for the ${tier} tier, so its default runs`;
+}
+
+/** Said before and after a Save of a queue on its agent's default: a step's tier picks the model, up to this one. */
+export const tierPicks = (model: string, language: 'en' | 'it'): string =>
+  language === 'it'
+    ? `il livello di un passo sceglie il modello, fino a ${model}`
+    : `a step's tier picks the model, up to ${model}`;
+
+/** What the River needs beside a batch: a started one's tier and model from its card, and whether its Save covers a tier's. */
+export function servedTiers(
+  own: { state: string; steps: readonly CardStep[] } | null,
+  live: { model: string; told: string | null } | null,
+): { card?: { tier: StepTier | null; model: string }; told: boolean } {
+  const steps = own?.state === 'approved' ? own.steps.map(startsNow) : [];
+  const s = steps.find((x) => x.tier) ?? steps[0];
+  return {
+    ...(s ? { card: { tier: s.tier ?? null, model: s.model } } : {}),
+    told: !live || live.model !== 'default' || live.told !== null,
+  };
 }

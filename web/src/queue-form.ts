@@ -1,4 +1,6 @@
 import { modelLabel } from './model-label.ts';
+import { tierHint } from './step-tier-words.ts';
+import { toldTiers } from '../../src/queue-save-line.ts';
 import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { BxButton, BxDialog, BxFormField, BxInput, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
@@ -39,6 +41,9 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
         <bx-form-field [label]="t().qfModel">
           <bx-select data-testid="qf-model" [options]="models()" [(value)]="model" />
         </bx-form-field>
+        @if (when() === 'now' && tiers(runner(), model()); as words) {
+          <p class="qf-tiers" data-testid="qf-tiers">{{ words }}</p>
+        }
         <bx-form-field [label]="t().qfWhen">
           <bx-select data-testid="qf-when" [options]="whenOptions()" [(value)]="when" />
         </bx-form-field>
@@ -86,6 +91,10 @@ import { localTime, QueueLength, runErrorText } from './queue-length.ts';
       display: grid;
       gap: var(--bx-space-3);
     }
+    .qf-tiers {
+      margin: 0;
+      color: var(--muted);
+    }
     .qf-pair {
       display: flex;
       flex-wrap: wrap;
@@ -119,6 +128,8 @@ export class QueueForm {
   // F-213-T06: a claude-sdk queue's total dollar cap ($1 to $1000); empty: only the job and day caps apply.
   protected readonly cap = signal('');
 
+  /** F-185-T25: beside the Save of a queue on its agent's default. */
+  protected readonly tiers = tierHint(this.lang.lang);
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly models = computed<SelectOption[]>(() =>
     runnerModels(this.runner()).map((m) => ({ value: m, label: modelLabel(this.runner(), m, this.t()) })),
@@ -166,7 +177,8 @@ export class QueueForm {
     }
     try {
       const [checked] = parseQueueRuns([run]);
-      this.store.keep(addRun(this.store.saved(), checked!));
+      const next = addRun(this.store.saved(), checked!);
+      this.store.keep(next, checked!.start === 'now' ? toldTiers(next, [next.queues], Date.now()) : []);
       const lang = this.lang.lang() === 'it' ? 'it' : 'en';
       const t = this.t();
       const start = checked!.start;

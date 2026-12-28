@@ -2518,8 +2518,7 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
-    /* On the card's bottom edge: the 4px under its buttons and the 8px to a card below hold it, clear of that one's rank,
-       so it covers nothing; on a list row, on its top edge (B-634). */
+    /* Between a card's buttons and the card below, clear of its rank, so it covers nothing; a list row's top edge (B-634). */
     .wg-role {
       position: absolute;
       bottom: -8px;

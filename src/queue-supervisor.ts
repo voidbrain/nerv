@@ -47,7 +47,7 @@ import {
 } from './queue-start.ts';
 import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
-import { batchModels, tierNote } from './step-tier.ts';
+import { batchModels, coversModel, tierNote } from './step-tier.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
@@ -1710,7 +1710,7 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
-    const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
+    const card = this.card(queue, b, nodes, ctx.settings, ctx.now, undefined, s);
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
     if (!this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now))
       return void (st.wait = this.words.card);
@@ -1809,12 +1809,15 @@ export class QueueSupervisor {
     now: Date,
     /** F-221-T02: every step on this runner instead (the switch the owner is offered while its own is limited). */
     switchTo?: Runner,
+    /** F-185-T25: the Save it starts under, with no card to read: it bounds the model a tier picks. */
+    under?: StandingGrant,
   ): StartBatchCard {
     // F-268-T04: the queue's runner for every step; the one a task file names (an agent writes it) chooses nothing.
     const choice = switchTo
       ? { runner: switchTo, model: switchTo === 'opencode-local' ? (this.deps.localModel() ?? 'default') : 'default' }
       : this.queueTerms(queue, settings, now);
-    const runsOn = batchModels(choice, b.steps, nodes);
+    const covers = (model: string) => !under || coversModel(under, { runner: choice.runner, model });
+    const runsOn = batchModels(choice, b.steps, nodes, covers);
     return {
       queue,
       batch: b.batch,

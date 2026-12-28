@@ -48,6 +48,9 @@ describe('B-604 the Save line', () => {
         used: false,
         words:
           'Save approves Q-01 (28 jobs, then it stops), Q-02 (no job limit) and Q-03 (1 job, then it stops). They start nothing until you press it, and then work with no cards.',
+        tiers:
+          "On the agent's default model, a step's tier picks the model: Q-01, Q-02 and Q-03 up to claude-opus-5-6.",
+        told: [1, 2, 3].map((queue) => ({ queue, model: 'claude-opus-5-6' })),
       },
     ]);
     assert.equal(

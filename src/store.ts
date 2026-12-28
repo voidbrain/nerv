@@ -11,6 +11,7 @@ import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
+import { tierTop } from './step-tier.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
@@ -2189,7 +2190,7 @@ export class Store {
     input: QueueSetting,
     by: 'page' | 'phone' | 'card',
   ): { settings: Partial<ForecastSettings>; approved: number[] } {
-    const { queues, runs, seen, save } = parseQueueSetting(input);
+    const { queues, runs, seen, save, told = [] } = parseQueueSetting(input);
     const now = this.queueNow();
     return transaction(this.db, () => {
       this.assertActiveCoordinator();
@@ -2204,7 +2205,7 @@ export class Store {
       const credit = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
       const grants = this.queues().grants;
       const set: QueueSetAction[] = [];
-      const touched = new Set([...changedQueues(before, settings, now), ...save.map((s) => s.queue)]);
+      const touched = new Set([...changedQueues(before, settings, now), ...[...save, ...told].map((s) => s.queue)]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
       // B-604-T02: config queueRunner may have changed since the line was drawn. The throw undoes the settings above.
@@ -2236,11 +2237,15 @@ export class Store {
           continue;
         }
         const live = grants.standing(queue);
+        // F-185-T25: what the page said a step's tier may pick, while it is still so.
+        const top = t.model === 'default' ? tierTop(t.runner) : null;
+        const tier = top && told.some((x) => x.queue === queue && x.model === top) ? top : null;
         if (
           grants.standingLive(live, now) &&
           // Its last job may still run: the Save allows the next ones.
           (live.steps === null || grants.stepsUsed(live.id).length < live.steps) &&
           t.capUsd === was.capUsd &&
+          (!tier || live.told === tier) &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
@@ -2257,6 +2262,7 @@ export class Store {
           model: t.model,
           ...(t.until ? { until: t.until } : {}),
           ...(t.steps ? { steps: t.steps } : {}),
+          ...(tier ? { told: tier } : {}),
           base: this.baseId(),
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }

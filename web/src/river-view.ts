@@ -139,7 +139,7 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts';
-import { cardWords, withTier } from './step-tier-words.ts';
+import { cardWords, withTier, type ServedTiers } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -198,6 +198,8 @@ interface ServedBatch extends ServedLane {
   note?: string;
   /** F-185-T12: the open PR wait before its next step. */
   prWait?: PrWait | null;
+  /** F-185-T25: its card's tier and model, and whether its Save covers a tier's. */
+  tiers?: ServedTiers;
   /** B-368-T02: the agent outside NERV's runner on it. */
   agent?: QueueAgent | null;
   /** B-602: what its queue still needs from the owner (ownerApproval). */
@@ -969,6 +971,7 @@ export class RiverView {
       }),
     );
   }
+  private readonly tiers = computed(() => this.byQueue((b) => b.tiers));
   /** F-181-T07: the steps of each batch on its lane, by queue. */
   private readonly kept = computed((): ReadonlyMap<number, readonly KeptStep[]> => this.byQueue((b) => b.steps));
   /** F-241-T08: whether the last read of the queue state answered. */
@@ -1833,12 +1836,13 @@ export class RiverView {
     const h = changing ? undefined : this.health().get(queue);
     if (state && (!h || !this.onPhone())) {
       if (this.onPhone()) return {};
-      const why = h && queueHealthWait(h);
+      const why = [h && queueHealthWait(h), h?.tierNote].filter(Boolean).join(' · ');
       return { status: { text: state, tone: h ? queueHealthTone(h) : 'waiting', ...(why ? { detail: why } : {}) } };
     }
     if (!h) return {};
     // F-185-T21: a queue that works says its job; one that starts nothing, why.
-    const detail = h.job ? jobText(h.job, this.t()) : queueHealthWait(h);
+    const said = h.job ? jobText(h.job, this.t()) : queueHealthWait(h);
+    const detail = [said, h.tierNote].filter(Boolean).join(' · ');
     const day = (iso: string) => {
       const { short } = formatDate(iso, this.language());
       return isoDay(Date.parse(iso)) === this.today ? null : short;
@@ -2125,6 +2129,7 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
+      const note = this.note(b, plan, times.steps, through, count);
       return {
         id: b.id,
         label: this.label(b),
@@ -2137,7 +2142,7 @@ export class RiverView {
               ...(b.zone === 'running' || noEnd.has(b.queue) ? {} : { time: this.clock(start) }),
               ...(noEnd.has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
-        ...withTier(this.note(b, plan, times.steps, through, count), b, this.store.saved(), this.now, this.language()),
+        ...withTier(note, b, this.store.saved(), this.now, this.language(), this.tiers().get(b.queue)),
         queue: this.queueName(b.queue),
         zone: b.zone,
         done: b.done,
@@ -2369,8 +2374,9 @@ export class RiverView {
     const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
-    else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
-    else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
+    else if (action === 'model') this.store.keepRun(n, changeQueueModel(this.runSettings(), n, model!, this.now));
+    else if (action === 'agent')
+      this.store.keepRun(n, changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
     else if (action === 'length') this.changeLength(n, until);
     else if (action === 'remove' && !this.queueNames().includes(queue))
       this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
@@ -2381,7 +2387,7 @@ export class RiverView {
   /** F-185-T44: saved, or the menu's dialog says why not. */
   private changeLength(queue: number, until: RunUntil | undefined): void {
     try {
-      this.store.keep(changeQueueLength(this.runSettings(), queue, until, Date.now()));
+      this.store.keepRun(queue, changeQueueLength(this.runSettings(), queue, until, Date.now()));
     } catch (e) {
       this.queueMenu()?.error.set(runErrorText(e, this.t()));
     }
@@ -2403,7 +2409,8 @@ export class RiverView {
   protected async saveQueues(save: readonly PressedSave[]): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
-    if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
+    const told = this.waitForSave().flatMap((l) => l.told.filter((t) => save.some((s) => s.queue === t.queue)));
+    if (await this.store.saveQueues(save, told)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
     this.saving.set(false);
     this.reading.readSoon();
   }

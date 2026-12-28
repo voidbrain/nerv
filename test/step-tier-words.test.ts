@@ -52,10 +52,15 @@ describe('F-185-T25 the words of a model tier', () => {
   });
 
   it('a started batch says what its start card says, whatever the setting is now', () => {
-    const of = (card: { tier: 'small' | null; model: string } | undefined, told = true) =>
-      withTier({}, { queue: 1, tier: 'strong' }, settings('claude'), 0, 'en', { card, told }).noteLead;
+    const of = (card: { tier: 'small' | null; model: string } | undefined, told = true, zone = 'running') =>
+      withTier({}, { queue: 1, tier: 'strong', zone }, settings('claude'), 0, 'en', { card, told }).noteLead;
     assert.equal(of({ tier: 'small', model: 'claude-haiku-5-5' }), 'small tier · claude-haiku-5-5');
     assert.equal(of({ tier: null, model: 'default' }), undefined);
+    assert.equal(
+      of({ tier: 'small', model: 'claude-haiku-5-5' }, true, 'queued'),
+      'strong tier · claude-opus-5-6',
+      'the card is not the next batch’s',
+    );
     assert.equal(of(undefined), 'strong tier · claude-opus-5-6');
     assert.equal(of(undefined, false), "strong tier · the agent's default", 'its Save did not say the words');
   });
