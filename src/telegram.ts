@@ -17,6 +17,7 @@ import { printCardText } from './print-plate.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import { allApprovals } from './approval-pages.ts';
+import { choiceTap, questionButtons } from './telegram-choices.ts';
 import type { AuthFailures } from './auth-failures.ts';
 import { digestLine, codingNoticeHtml, codingNoticeText, type CodingJobNotice } from './coding-job-notice.ts';
 /**
@@ -59,7 +60,7 @@ interface Update {
     message?: { message_id: number; chat: { id: number }; reply_markup?: { inline_keyboard?: Button[][] } };
   };
 }
-interface Button {
+export interface Button {
   text: string;
   callback_data: string;
 }
@@ -1001,27 +1002,11 @@ export class TelegramChannel {
         await this.sendLocal(`🛰 ${far[1]} · ${outcome}`);
         return;
       }
-      const spearMatch = /^spear:(confirm|cancel):([a-f0-9-]{36})$/.exec(q.data ?? '');
-      if (spearMatch) {
-        const [, action, sortieId] = spearMatch;
-        if (action === 'cancel') {
-          await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Cancelled.' });
-          if (q.message) await this.markup(q.message.message_id, []).catch(() => {});
-          await this.sendLocal('Spear cancelled.');
-          return;
-        }
-        if (!this.store.spear) {
-          await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Spear unavailable.' });
-          return;
-        }
-        const ended = !!(await this.store.spear(sortieId!, 'telegram:/spear'))?.ended;
-        await this.api.call('answerCallbackQuery', {
-          callback_query_id: q.id,
-          text: ended ? 'It had already ended.' : 'Stopped.',
-        });
-        if (q.message) await this.markup(q.message.message_id, []).catch(() => {});
-        const ref = `S-${sortieId!.slice(0, 4).toUpperCase()}`;
-        await this.sendLocal(ended ? `${ref} had already ended.` : `🔱 Stopped ${ref}.`);
+      const tap = await choiceTap(q, this.store);
+      if (tap) {
+        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: tap.toast });
+        if (q.message && tap.done) await this.markup(q.message.message_id, []).catch(() => {});
+        if (tap.said) await this.sendLocal(tap.said);
         return;
       }
       const match = /^([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
@@ -1290,6 +1275,7 @@ export class TelegramChannel {
               urgent: item.kind === 'reminder' || item.urgent === true,
               line: item.digest ? item.message : this.line(item.message, item.notice),
               ...(item.digest ? { digest: true as const } : {}),
+              ...(this.isNight() ? {} : questionButtons(item)),
             };
             let sent: boolean;
             try {
@@ -1438,6 +1424,7 @@ export class TelegramChannel {
             id: item.id,
             urgent: item.kind === 'reminder' || item.urgent === true,
             line: this.line(item.message),
+            ...(this.isNight() ? {} : questionButtons(item)),
           });
           if (sent) await this.recordDelivery(item.id, 'sent');
         } catch (e) {

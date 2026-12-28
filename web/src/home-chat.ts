@@ -21,6 +21,7 @@ import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
+import { OwnerQuestions } from './owner-questions.ts';
 import { Session } from './session.ts';
 import { Voice } from './voice.ts';
 
@@ -37,7 +38,7 @@ interface Tick {
  */
 @Component({
   selector: 'nerv-home-chat',
-  imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle],
+  imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle, OwnerQuestions],
   template: `
     <bx-card heading="Misato" [headingLevel]="2" [stretch]="true">
       @if (chat.more()) {
@@ -63,6 +64,7 @@ interface Tick {
             <bx-message who="Maya" data-who="memory">{{ memory()?.text }}</bx-message>
           }
         </bx-message-log>
+        <nerv-owner-questions />
         <p class="muted wait" role="status">
           @if (chat.pending()) {
             {{ chat.queued()?.text ?? t().wcPending }}

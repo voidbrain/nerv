@@ -103,6 +103,12 @@ export const routes: Routes = [
     loadComponent: () => import('./app-opening.ts').then((m) => m.AppOpening),
     title: 'NERV · Apps',
   },
+  {
+    // F-121-T13: drop a model, see it and ask for its print.
+    path: 'print',
+    loadComponent: () => import('./print-page.ts').then((m) => m.PrintPage),
+    title: 'NERV · Print',
+  },
   { path: '**', redirectTo: '' },
 ];
 
