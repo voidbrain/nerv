@@ -319,6 +319,11 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     }
   });
 
+  it('B-638: a claim that ended does not hide what main says', async () => {
+    const claims = [claim('F-001-T01', { expires: Date.now() - 1000 })];
+    assert.deepEqual((await pass([T(1)], { claims, main: { 'F-001-T01': 'implemented' } })).started, []);
+  });
+
   it('B-638: with no other step it starts nothing and says why, in en and it', async () => {
     const main = { 'F-001-T01': 'implemented' };
     const en = await pass([T(1)], { main });
@@ -330,7 +335,7 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
   });
 
   it('B-638: a step that main has as open work, or does not have yet, starts', async () => {
-    for (const main of [{ 'F-001-T01': 'planned' }, { 'F-001-T01': 'ready' }, {}])
+    for (const main of <Record<string, string>[]>[{ 'F-001-T01': 'planned' }, { 'F-001-T01': 'ready' }, {}])
       assert.deepEqual((await pass([T(1)], { main })).started, [T(1)]);
   });
 
@@ -343,7 +348,7 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
   it('B-638: a verify-and-close step starts while main has it as implemented, not once it is closed', async () => {
     const implemented = { ...node(T(1)), status: 'implemented' };
     const on = (status: string) =>
-      unsureStart(implemented, { prs: [], claims: new Map(), onMain: async () => status }, () => '', 'en');
+      unsureStart([implemented], T(1), { prs: [], claims: new Map(), onMain: async () => status }, () => '', 'en');
     assert.equal(await on('implemented'), null);
     assert.match((await on('closed'))!, /F-001-T01 is already closed on main/);
   });

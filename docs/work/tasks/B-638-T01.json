@@ -4,11 +4,12 @@
   "parent": "B-638",
   "title": "Failing test first: before a start the queue reads the step's status as main has it",
   "goal": "A step that is finished on main is not started again while the live index is behind",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: the index has a step as planned or ready, no open PR names it, and its file on GitHub's main says implemented, verified or closed: the queue does not start it, takes the next step, and with none left says why it waits, in English and Italian",
     "A step that main has as planned or ready starts as before, also when its file is not on main; when main cannot be read nothing starts, as for the open PRs and claims. A verify-and-close step starts on an implemented step and not on a closed one",
-    "NERV does not pull the checkout; the batch closes by itself once the index has the step's new status (B-602-T02)"
+    "NERV does not pull the checkout; the batch closes by itself once the index has the step's new status (B-602-T02)",
+    "2026-12-28, implemented: before a start the queue also reads the step's own file on GitHub's default branch (src/step-taken.ts, unsureStart), one read per step it is about to start and none for a step an open PR holds. Tests with a fake GitHub failed first (test/queue-taken-join.test.ts). Status only: a merged PR that leaves its step planned leaves work to do. Lanes and jobs started by hand are not changed"
   ],
   "dependsOn": [],
   "resources": [
@@ -17,7 +18,6 @@
     "docs/work/tasks/B-638-T01.json",
     "src/queue-supervisor.ts",
     "src/step-taken.ts",
-    "test/queue-start-on-main.test.ts",
     "test/queue-taken-join.test.ts"
   ],
   "capabilities": [
