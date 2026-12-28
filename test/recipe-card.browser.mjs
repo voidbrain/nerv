@@ -60,6 +60,9 @@ for (const lang of /** @type {const} */ (['en', 'it']))
             await until(`${inside}.querySelector('img')?.naturalWidth > 0`, 15000);
             assert.match(await evaluate(`${inside}.textContent`), /Oat cake\s*200 g oats\s*100 ml water\s*Plated/);
             assert.equal(await evaluate(`${inside}.querySelector('img').alt`), 'Plated');
+            const colour = (/** @type {string} */ part) =>
+              evaluate(`getComputedStyle(${inside}.querySelector('.bx-recipe-card-${part}')).color`);
+            assert.equal(await colour('body'), await colour('title'), 'the recipe reads as text, not as code');
             const fits = `(() => { const c = ${inside}.getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })()`;
             assert.equal(await evaluate(fits), true, `${where} at ${width} px: the card stays in the page`);
           }
