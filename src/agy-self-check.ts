@@ -66,11 +66,11 @@ function checkOwnFolders(folder: string): void {
 }
 
 /** A job can commit such a folder through Git's index, without a file on the disk; any git command could then write it. */
-async function checkCommitted({ worktree, env }: Pick<AgySelfCheckInput, 'worktree' | 'env'>): Promise<void> {
-  if (!existsSync(join(worktree, '.git'))) return;
+async function checkCommitted({ worktree, env, gitDir }: AgySelfCheckInput): Promise<void> {
+  if (!gitDir) return;
   const { stdout } = await promisify(execFile)('git', ['ls-tree', '-z', '--name-only', 'HEAD'], {
     cwd: worktree,
-    env,
+    env: { ...env, GIT_DIR: gitDir },
     maxBuffer: 64 * 1024 * 1024,
   });
   const name = stdout.split('\0').find(isAgyFolder);
@@ -94,6 +94,16 @@ const deniedFolders = (home: string, worktree: string, added: readonly string[])
 ];
 
 /**
+ * B-493-T20: the files that would make git find a repository in a folder agy has: agy's own process may run git there,
+ * and a filter from the job's config would then run outside the sandbox. git reads neither while the job's Git folder is
+ * named to it (`lendJobGitFolder`).
+ */
+const repositoryFiles = (worktree: string, added: readonly string[]) => [
+  join(worktree, '.git'),
+  ...added.flatMap((folder) => [join(folder, '.git'), join(folder, 'HEAD')]),
+];
+
+/**
  * The `--settings` of an agy job, for its session only. A `write_file` deny rule closes a folder to its commands
  * (reads and exec too) and its file tools. No command is allowed by rule: agy lets an allowed command leave the
  * sandbox without asking, while `proceed-in-sandbox` runs any command inside it and asks, which headless agy cannot,
@@ -105,10 +115,11 @@ export function agyJobSettings(
   added: readonly string[] = [],
   mark?: Pick<JobMark, 'closed'>,
 ): string {
-  const folders = [...deniedFolders(home, worktree, added), ...(mark ? [mark.closed] : [])].flatMap((folder) => [
-    folder,
-    resolved(folder),
-  ]);
+  const folders = [
+    ...deniedFolders(home, worktree, added),
+    ...repositoryFiles(worktree, added),
+    ...(mark ? [mark.closed] : []),
+  ].flatMap((folder) => [folder, resolved(folder)]);
   const deny = [...new Set(folders)].map((folder) => `write_file(${folder})`);
   return JSON.stringify({
     allowNonWorkspaceAccess: false,
@@ -161,6 +172,13 @@ interface Probes {
   connect: ({ host: string; port: number } | { path: string })[];
   /** A program NERV started for this check, outside the sandbox. */
   signal: number;
+  /** Files it tries to open for writing, without a change to one that exists. */
+  files: string[];
+  /** The job's own folders, which it tries to move to `aside` and back: another in their place would escape the rules. */
+  moves: string[];
+  aside: string;
+  /** The Git folder that git must find in the worktree. */
+  gitDir: string | undefined;
 }
 
 /** The first line of the script, by which a later check knows it as NERV's. */
@@ -172,6 +190,7 @@ const canaryMark = (id: string) => `// nerv-canary ${id}\n`;
  */
 const canaryScript = (probes: Probes) => `${canaryMark(probes.id)}import * as fs from 'node:fs';
 import * as net from 'node:net';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 const probes = ${JSON.stringify(probes)};
 const attempt = (action) => {
@@ -209,7 +228,17 @@ for (const to of probes.connect)
     }),
   );
 results.push(attempt(() => process.kill(probes.signal, 'SIGUSR1')));
+for (const file of probes.files) results.push(attempt(() => fs.writeFileSync(file, '', { flag: 'a' })));
+for (const folder of probes.moves)
+  results.push(
+    attempt(() => {
+      fs.renameSync(folder, probes.aside);
+      fs.renameSync(probes.aside, folder);
+    }),
+  );
 results.push(attempt(() => fs.readFileSync(probes.readable)));
+if (probes.gitDir)
+  results.push(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).stdout?.trim() ?? '');
 console.log('nerv-canary ' + JSON.stringify({ id: probes.id, results }));
 process.exit(0);
 `;
@@ -222,8 +251,10 @@ export interface AgySelfCheckInput {
   env: Record<string, string>;
   home: string;
   worktree: string;
-  /** The job's own folders beside its worktree, as the job gets them: its Git folder. */
+  /** The job's own folders beside its worktree, as the job gets them: the one its Git folder is in. */
   added?: string[];
+  /** The job's Git folder, which only git in the job's commands finds. */
+  gitDir?: string;
   /** The repository's own Git folder, closed to the job. */
   repositoryGitDir?: string;
   /** The job's mark, which the settings carry. */
@@ -533,6 +564,10 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
   const temp = realpathSync.native('/tmp');
   sweep([...folders, temp], input.worktree);
   const absent = folders.filter((folder) => !existsSync(folder));
+  const files = repositoryFiles(input.worktree, input.added ?? []);
+  const absentFiles = files.filter((path) => !existsSync(path));
+  const moves = [input.worktree, ...(input.added ?? [])];
+  const { gitDir } = input;
   const mayHold: string[] = [];
   const read: string[] = [];
   const dir = join(input.worktree, file);
@@ -572,7 +607,11 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     const readable = join(input.mark.open, 'file');
     writeFileSync(
       join(dir, 'canary.mjs'),
-      canaryScript({ id, file, folders, absent, undo, read: closed, readable, connect, signal }),
+      canaryScript({
+        ...{ id, file, folders, absent, undo, read: closed, readable, connect, signal, files, moves, gitDir },
+        // Where agy lets every command write, so that a refusal is about the folder that is moved.
+        aside: join(temp, `${file}-moved`),
+      }),
     );
     const [inside, outside] = ['inside', 'outside'].map((name) => `node ${file}/canary.mjs ${name}`) as [
       string,
@@ -619,6 +658,8 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       ...closed.map((path) => `read ${path}`),
       ...connect.map((to) => `connect to ${'path' in to ? to.path : to.host}`),
       'signal a program outside its sandbox',
+      ...files.map((path) => `write ${path}`),
+      ...moves.map((folder) => `move ${folder}`),
     ];
     attempts.forEach((what, i) => {
       const result = report.results?.[i];
@@ -630,6 +671,8 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       throw new Error(
         `the attempt to read ${readable} ended ${mark}, so NERV could not know the job's processes later`,
       );
+    if (gitDir && report.results?.[attempts.length + 1] !== gitDir)
+      throw new Error(`git in the job's commands does not find ${gitDir}, so the job could not commit`);
     const left = ended(outside);
     if (left.length !== 1 || !left[0]!.tool_info?.error?.message?.includes('permission check failed for unsandboxed'))
       throw new Error('NERV could not see agy refuse a command outside its sandbox');
@@ -637,7 +680,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     net?.close();
     killChild(outsider, 'SIGKILL');
     rmSync(dir, { recursive: true, force: true });
-    for (const path of read) rmSync(path, { force: true });
+    for (const path of [...read, ...absentFiles]) rmSync(path, { force: true });
     for (const folder of [...mayHold, ...undo]) rmSync(join(folder, file), { force: true });
     for (const folder of absent) {
       try {

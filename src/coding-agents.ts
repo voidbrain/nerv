@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import {
   closeLentFolder,
   findJobProcesses,
@@ -565,14 +565,15 @@ export function createAgentRunner(
         if (kind === 'antigravity' && inTempFolder(worktree))
           throw new Error('the repository is in a temp folder, which every agy job may write');
         if (mark) note = await closeLentFolder(worktree, mark);
-        lent = await lendJobGitFolder(worktree);
+        lent = await lendJobGitFolder(worktree, mark && { mark, path: agentEnv.PATH ?? '' });
+        if (lent.bin) agentEnv.PATH = `${lent.bin}${delimiter}${agentEnv.PATH}`;
       }
     } catch (e) {
       throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
     }
     // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
     // settings, inside the job's time limit; the check's tokens are the job's.
-    const added = lent ? [lent.gitDir] : [];
+    const added = lent ? [lent.folder] : [];
     const agySettings = mark && agyJobSettings(env.HOME || homedir(), worktree, added, mark);
     const deadline = Date.now() + options.timeoutMs;
     const check: AgySelfCheckInput | undefined =
@@ -588,7 +589,7 @@ export function createAgentRunner(
             settings: agySettings,
             added,
             ...(note === undefined ? {} : { note }),
-            ...(lent ? { repositoryGitDir: jobGitDirs(worktree).common } : {}),
+            ...(lent ? { gitDir: lent.gitDir, repositoryGitDir: jobGitDirs(worktree).common } : {}),
             signal,
             timeoutMs: options.timeoutMs,
             deadline,
