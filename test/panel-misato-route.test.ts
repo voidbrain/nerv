@@ -151,10 +151,7 @@ async function base(
     return started;
   };
   let runtime = await start();
-  t.after(async () => {
-    await runtime.close();
-    rmSync(home, { recursive: true, force: true });
-  });
+  t.after(() => runtime.close());
   /** NERV ends and starts again, perhaps with other settings. */
   const restart = async (change?: (models: { cloud: { enabled: boolean } }) => void) => {
     await runtime.close();
@@ -166,7 +163,10 @@ async function base(
     runtime = await start();
     return runtime;
   };
-  return { runtime, restart, plans, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
+  const ask = await link(t, runtime as unknown as StoreApi, home);
+  // Last, when the panel's own keys are closed too: Windows removes no open file.
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  return { runtime, restart, plans, heard, home, config, ask };
 }
 
 test(
