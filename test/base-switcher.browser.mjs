@@ -42,6 +42,7 @@ test(
       base('NERV-01', 'Alpha', { self: true, version: '1.482' }),
       base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin, version: '1.401' }),
       base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
+      base('NERV-04', 'Delta', { addressGap: 'off' }),
     ];
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -60,7 +61,7 @@ test(
           await page('Page.navigate', { url: `${origin}${path}#code=${login.code}` });
           await until(`!!${BUTTON}`, 30000);
           await evaluate(`${BUTTON}.click()`);
-          await until(`${ITEMS}.length === 3`, 10000);
+          await until(`${ITEMS}.length === 4`, 10000);
           assert.deepEqual(
             await evaluate(
               `${ITEMS}.map((i) => [i.textContent.trim(), i.getAttribute('aria-disabled') === 'true' || !!i.disabled])`,
@@ -69,15 +70,16 @@ test(
               ['NERV-01 · Alpha · v1.482 (this base)', true],
               ['NERV-02 · Beta · v1.401', false],
               ['NERV-03 · Gamma (off)', true],
+              ['NERV-04 · Delta (https is not switched on there)', true],
             ],
             path,
           );
-          // Each base in its own colour, as this page's theme draws it: orange, ochre and green by their ids.
+          // Each base in its own colour, as this page's theme draws it: orange, ochre, green and orange by their ids.
           assert.deepEqual(
             await evaluate(
               `${ITEMS}.map((i) => getComputedStyle(i.querySelector('.bx-menu-mark') ?? document.head).backgroundColor)`,
             ),
-            ['orange', 'ochre', 'green'].map((accent) =>
+            ['orange', 'ochre', 'green', 'orange'].map((accent) =>
               rgb(palette({ ...DEFAULT_THEME, mode: 'dark', accent: /** @type {any} */ (accent) }).accent),
             ),
             `the colours on ${path}`,
@@ -99,7 +101,7 @@ test(
           betaOn = false;
           await escape();
           await evaluate(`${BUTTON}.focus(), ${BUTTON}.click()`);
-          await until(`${ITEMS}.length === 3 && ${enabled} === 0`, 10000); // the list is read again on opening
+          await until(`${ITEMS}.length === 4 && ${enabled} === 0`, 10000); // the list is read again on opening
           await escape();
           await evaluate(`${BUTTON}.click()`);
           await until(`document.activeElement === document.querySelector('nerv-base-switcher [role="menu"]')`, 5000);
@@ -111,7 +113,7 @@ test(
           assert.equal(await evaluate(`${BUTTON}.getAttribute('aria-haspopup')`), 'menu', path);
           betaOn = true;
           await evaluate(`${BUTTON}.click()`);
-          await until(`${ITEMS}.length === 3 && ${enabled} === 1`, 10000);
+          await until(`${ITEMS}.length === 4 && ${enabled} === 1`, 10000);
           assert.equal(await evaluate('location.origin'), origin);
           assert.deepEqual(seen, [], 'nothing reached the other base before the choice');
         }
@@ -128,7 +130,7 @@ test(
         );
         await until(`${ITEMS}.length === 0`, 5000);
         await evaluate(`${BUTTON}.click()`);
-        await until(`${ITEMS}.length === 3`, 5000);
+        await until(`${ITEMS}.length === 4`, 5000);
         for (const el of [BUTTON, `${ITEMS}[1]`])
           await until(`(({ left, right }) => left >= 0 && right <= 390)(${el}.getBoundingClientRect())`, 5000);
         await evaluate(`${ITEMS}[1].click()`);

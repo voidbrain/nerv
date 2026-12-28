@@ -4,12 +4,13 @@
   "parent": "B-585",
   "title": "A slow approved print still gets its result message on Telegram",
   "goal": "The owner who approves on Telegram reads the result also when the action takes longer than Telegram waits for the answer to a tap",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When Telegram refuses the answer to a tap because it comes late, the buttons of the card still go and the result message is still sent; the same for every slow action approved there",
     "A print approved right after NERV starts, before its first scheduled look, is not told as \"NERV does not know\" while it is still being sliced",
     "Failing tests first, with invented data",
-    "Planned 2026-12-28 from the review of B-585-T08, by reading src/telegram.ts and src/store-sorties.ts. Not measured: how long Telegram waits, and how long the time before the first look is"
+    "Planned 2026-12-28 from the review of B-585-T08, by reading src/telegram.ts and src/store-sorties.ts. Not measured: how long Telegram waits, and how long the time before the first look is",
+    "2026-12-28, implemented on branch coding/b-585-t09-b591f0d0 (PR #2952 held only the plan): src/telegram.ts (the answer to a tap, plain or from another base, is tried and its refusal ignored, so the buttons go and the result is sent), src/store-sorties.ts (an approved print left to the coordinator stays a running action until its end is written, so the first look does not close it as unknown; a print left by an earlier run still does). test/b436-t08-tap-retry.test.ts and test/approved-print.test.ts, failing before. Left to check: a real slow approval on the phone"
   ],
   "dependsOn": [
     "B-585-T08"
@@ -41,16 +42,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-28 at agent speed, from the code: one call of the Telegram channel, the first look after a start and their tests. Not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2947,
       "note": "recorded"
+    },
+    {
+      "pr": 2969,
+      "note": "opened by NERV from coding/b-585-t09-b591f0d0"
+    },
+    {
+      "pr": 2992,
+      "note": "lands it, twenty-fourth group"
     }
   ],
   "areas": [

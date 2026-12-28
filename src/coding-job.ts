@@ -63,6 +63,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 export { branchStep, inOtherPr };
 export {
   toolDirs,
+  emptyTree,
   gitCommandEnv,
   jobRepoPath,
   repositoryGitEnv,

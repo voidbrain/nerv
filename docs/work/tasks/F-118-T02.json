@@ -8,7 +8,8 @@
   "acceptance": [
     "The sign-in box accepts the short code and pairs only in the installed app, which keeps the device credential in persistent storage",
     "Browser tabs keep session behaviour and refuse a pairing code before any request (review of #707)",
-    "Browser test of pair → reload → still signed in"
+    "Browser test of pair → reload → still signed in",
+    "2026-12-28, test only: the browser test revoked the pairing while the page was open; when that page's own first read met the refusal first, it said so and forgot the pairing, and the reload had nothing left to say. Proven by holding that read back; the test now revokes while the app is closed"
   ],
   "dependsOn": [
     "F-118-T01"
@@ -34,6 +35,15 @@
     "regression-design"
   ],
   "privacy": "Neutral fixtures only; no personal data.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2974,
+      "train": 2996,
+      "commit": "ef5f0fdd5714bbb764c2e4e4293f989a92065375"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test"
@@ -56,6 +66,10 @@
   "prs": [
     {
       "pr": 707
+    },
+    {
+      "pr": 2974,
+      "note": "test only, twenty-third group"
     }
   ]
 }

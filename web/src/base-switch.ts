@@ -1,4 +1,5 @@
 import { computed, signal, type Signal } from '@angular/core';
+import { isAddressGap, type AddressGap } from '../../src/address-gap.ts';
 import { baseVersion } from '../../src/base-version.ts';
 import { baseAccent, type Accent } from '../../src/dashboard-theme.ts';
 import { pairingBase } from '../../src/pairing-address.ts';
@@ -29,6 +30,8 @@ export interface KnownBase {
 /** One base in the switcher: the one that served this page, one a tap opens, one that is off, or one with no https address. */
 export interface ListedBase extends KnownBase {
   state: 'here' | 'on' | 'off' | 'no-address';
+  /** B-644: why it has no https address, if this page's base knows. */
+  gap?: AddressGap;
   /** F-163-T02: the version it runs, as the list said it; not kept on the device. */
   version?: string;
 }
@@ -96,6 +99,7 @@ export class BaseSwitch {
         ...base,
         state: base.self ? 'here' : !this.opens(base) ? 'no-address' : b.online === false ? 'off' : 'on',
         ...(version ? { version } : {}),
+        ...(isAddressGap(b.addressGap) ? { gap: b.addressGap } : {}),
       });
     }
     this.list.set(listed);

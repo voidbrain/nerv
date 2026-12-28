@@ -38,8 +38,9 @@ async function telegram(
     tap: (data: string, from?: number) => void;
     keyboard: (n: number) => Keyboard;
   }) => Promise<void>,
+  replyMs = 0,
 ) {
-  const bot = await fakeBotApi(TOKEN);
+  const bot = await fakeBotApi(TOKEN, replyMs);
   const home = mkdtempSync(join(tmpdir(), 'nerv-tg-question-'));
   const store = new Store(':memory:');
   let night = false;
@@ -133,6 +134,8 @@ test('F-193-T06: a question the phone did not open comes to Telegram with its bu
     await channel.start(30);
     const { id } = store.addInboxQuestion('A part of the plan needs your decision.', question());
     await until(() => bot.sent.length === 1);
+    // Telegram's row comes after the bot's answer; one written later would undo what follows.
+    await until(() => !!store.deliveryState(id).telegram?.sentAt);
     // The phone had it first: what the fallback hands over carries the same question.
     store.db
       .prepare("INSERT OR REPLACE INTO delivery_channels(delivery_id,channel,created) VALUES(?,'push',?)")
@@ -141,8 +144,8 @@ test('F-193-T06: a question the phone did not open comes to Telegram with its bu
     await until(() => bot.sent.length === 2);
     assert.equal(bot.sent[1], bot.sent[0]);
     assert.equal(keyboard(1)?.inline_keyboard.length, 2);
-  }));
-
+    // The bot answers late, as on a loaded machine.
+  }, 400));
 test('F-193-T06: a choice NERV cannot carry out yet is told with its reason, and the buttons stay', () =>
   telegram(async ({ store, bot, channel, tap, keyboard }) => {
     await channel.start(30);

@@ -34,7 +34,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 - `src/server-update.ts`: `GET /api/update`, `POST /api/update/apply`, `POST /api/update/auto`, `GET, POST /api/update/policy`, `GET /api/update/status`, `POST /api/update/status/dismiss`
 - `src/server.ts`: `GET /api/alive`, `GET /api/clients`, `DELETE /api/clients/*`, `ANY /api/databases(/|$)`, `ANY /api/databases/connections`, `POST /api/device/pair`, `ANY /api/files(/|$)`, `ANY /api/git(/|$)`, `POST /api/pairing/claim`, `POST /api/pairing/panel-tickets`, `POST /api/pairing/renew`, `POST /api/pairing/tickets`, `POST /api/push/opened`, `POST /api/session/exchange`, `ANY /api/ssh-(config|hosts)`, `ANY /api/terminals(/|$)`, `ANY /api/terminals/end`, `ANY /api/terminals/working`
 - `src/terminal-routes.ts`: `GET, POST /api/terminals`, `GET, PUT /api/terminals/layout`, `POST /api/terminals/question`
-- `src/version-compare-routes.ts`: `GET /api/coding/compare`, `GET /api/coding/compare/file`, `GET /api/coding/compare/projects`, `GET /api/coding/compare/sides`
+- `src/version-compare-routes.ts`: `GET /api/coding/compare`, `GET /api/coding/compare/file`, `GET /api/coding/compare/history`, `GET /api/coding/compare/projects`, `GET /api/coding/compare/sides`
 
 ### Runners
 

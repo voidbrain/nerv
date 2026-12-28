@@ -2,6 +2,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { AllowedCodingRepo } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { gitHistory, HISTORY_LIMITS, type GitHistory, type HistoryRequest } from './git-history.ts';
 import {
   checkSides,
   compareFile,
@@ -19,6 +20,8 @@ export interface CompareApi {
   projects(): string[];
   /** The branches and worktrees of one project, to choose two sides from. */
   sides(repo: string): Promise<CompareSides>;
+  /** F-174-T08: the project's commits for its graph. */
+  history(repo: string, request: HistoryRequest): Promise<GitHistory>;
   /** `after`: the list this follows by itself, because a side changed meanwhile. */
   versions(repo: string, request: CompareRequest, after?: string): Promise<VersionComparison>;
   file(repo: string, request: CompareRequest & { list: string; n: number }): Promise<FileComparison>;
@@ -45,6 +48,7 @@ export function compareApi(
   return {
     projects: () => repos().map((r) => r.id),
     sides: async (repo) => compareSides(project(repo)),
+    history: async (repo, request) => gitHistory(project(repo), request),
     versions: async (repo, request, after = '') => {
       const found = project(repo);
       checkSides(request);
@@ -117,6 +121,13 @@ export async function handleCompareRoute(
     };
   else if (req.method === 'GET' && path === '/api/coding/compare/sides')
     answer = (compare) => compare.sides(asked(query, ['repo']).repo);
+  else if (req.method === 'GET' && path === '/api/coding/compare/history')
+    answer = (compare) => {
+      const { repo, show, limit } = asked(query, ['repo', 'show', 'limit']);
+      if (!HISTORY_LIMITS.some((n) => String(n) === limit))
+        throw new CompareError(400, `limit is ${HISTORY_LIMITS.join(' or ')}.`);
+      return compare.history(repo, { show, limit: Number(limit) });
+    };
   else return false;
   try {
     if (api) reply(200, await answer(api));

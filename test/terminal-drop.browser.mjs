@@ -24,6 +24,7 @@ const WORDS = {
     unread:
       'NERV could not read ~/Desktop. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     silent: 'No answer from ~/code/relay, so NERV did not look there.',
+    asks: 'No answer from ~/Downloads, so NERV did not look there. macOS may be asking for your permission: answer its question, or allow it in System Settings, Privacy & Security, Files and Folders. Then drop the file again.',
     files: 'Only a file can be dropped here.',
     closed: 'This terminal is not connected, so nothing was pasted.',
     busy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
@@ -41,6 +42,7 @@ const WORDS = {
     unread:
       'NERV non ha potuto leggere ~/Desktop. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     silent: 'Nessuna risposta da ~/code/relay: lì NERV non ha cercato.',
+    asks: 'Nessuna risposta da ~/Downloads: lì NERV non ha cercato. Forse macOS sta chiedendo il tuo permesso: rispondi alla sua domanda, oppure permettilo in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle. Poi lascia di nuovo il file.',
     files: 'Qui si può lasciare solo un file.',
     closed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
     busy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
@@ -186,17 +188,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await drop(put('Downloads/third.stl'));
         await until(`${said} === ${JSON.stringify(words.silent)}`, 10000);
         assert.equal((await pasted(4)).length, 1);
+        // B-642: one that macOS protects may be waiting for the owner's answer.
+        await evaluate(`{
+          const real = window.fetch;
+          window.fetch = async (...asked) => {
+            if (!String(asked[0]?.url ?? asked[0]).endsWith('/drop')) return real(...asked);
+            window.fetch = real;
+            const found = await (await real(...asked)).json();
+            return Response.json({ ...found, silent: ['~/Downloads'], asks: true });
+          };
+        }`);
+        await drop(put('Desktop/fourth.stl'));
+        await until(`${said} === ${JSON.stringify(words.asks)}`, 10000);
+        assert.equal((await pasted(5)).length, 1);
         const many = Array.from({ length: 21 }, (_, i) => put(`Downloads/many/n${i}.stl`));
         await drop(...many);
         await until(`${said} === ${JSON.stringify(words.many)}`, 20000);
-        assert.equal((await pasted(5))[0].split(home).length - 1, 20);
+        assert.equal((await pasted(6))[0].split(home).length - 1, 20);
         await drop(join(home, 'Desktop'));
         await until(`${said} === ${JSON.stringify(words.folder)}`, 10000);
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004l\r\nold> ') });
         await until(`document.querySelector('.xterm-rows').textContent.includes('old>')`, 10000);
         await drop(first);
         await until(`${said} === ${JSON.stringify(words.plain)}`, 10000);
-        assert.equal(typed.length, 5, 'none of the refused typed anything');
+        assert.equal(typed.length, 6, 'none of the refused typed anything');
 
         // On a narrow page the terminal joins anew under its tab, and gets its marks back.
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004h') });
@@ -221,7 +236,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await drop(first);
         await until(`${said} === ${JSON.stringify(words.closed)}`, 4000).catch(() => drop(first));
         await until(`${said} === ${JSON.stringify(words.closed)}`, 10000);
-        assert.equal(typed.length, 5);
+        assert.equal(typed.length, 6);
         assert.deepEqual(errors, []);
       });
     } finally {

@@ -10,7 +10,8 @@
     "Tests failing first; Italian and English",
     "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first).",
     "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
-    "2026-12-28, implemented (#2368): a stopped part of a plan (also one stopped at a limit) is one inbox question with three choices, in the chat with Misato on Home and on the Dashboard, named in Needs you, and with buttons in Telegram, in the owner's language (src/plan-cards.ts). The table orchestration_owner_cards remembers what was asked and settled across a restart. The answer goes through OrchestrationRunner.decide. Left: a person sees one with a real plan, which F-193-T05 starts"
+    "2026-12-28, implemented (#2368): a stopped part of a plan (also one stopped at a limit) is one inbox question with three choices, in the chat with Misato on Home and on the Dashboard, named in Needs you, and with buttons in Telegram, in the owner's language (src/plan-cards.ts). The table orchestration_owner_cards remembers what was asked and settled across a restart. The answer goes through OrchestrationRunner.decide. Left: a person sees one with a real plan, which F-193-T05 starts",
+    "2026-12-28, test only: the question the phone did not open was looked for after deleting a row that a slow bot had not caused yet; the test waits for that row now, and three tests of test/push-first.test.ts and test/push-first-briefs.test.ts wait for Telegram's record in the same way"
   ],
   "dependsOn": [
     "F-193-T03",
@@ -30,6 +31,13 @@
       "pr": 2963,
       "train": 2975,
       "commit": "0c94dafa0fcbacfa5771671a5f1c168962982aba"
+    },
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2974,
+      "train": 2996,
+      "commit": "ef5f0fdd5714bbb764c2e4e4293f989a92065375"
     }
   ],
   "validation": [
@@ -68,6 +76,10 @@
     {
       "pr": 2963,
       "note": "lands it, twenty-first group; replaces #2368"
+    },
+    {
+      "pr": 2974,
+      "note": "its Telegram test no longer races"
     }
   ],
   "areas": [

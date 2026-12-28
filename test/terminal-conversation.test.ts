@@ -193,6 +193,16 @@ test('a conversation its program no longer finds is said, and nothing else is op
   }
 });
 
+test('a page that connects after the program said so hears it too', async () => {
+  const { terminals } = base();
+  const { id } = await terminals.open({ folder: 'home', agent: 'claude', conversation: OTHER }, 'dashboard');
+  // The page read the list before, and its connection comes late, as on a loaded machine.
+  while (!(await terminals.list()).terminals[0]!.gone) await new Promise((done) => setTimeout(done, 5));
+  const heard = page(terminals, id);
+  await until(() => heard.includes('{"gone":true}'));
+  await terminals.stop();
+});
+
 test('the program’s words count only for the very ID that was asked, and only when one was', async () => {
   const says = (agent: string, ...pieces: (string | Buffer)[]) => {
     const look = lookForGone(agent, OTHER);
