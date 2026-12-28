@@ -2008,7 +2008,6 @@ function executeRaw(
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef', 'pr']);
-      if (args.pr !== undefined && typeof args.pr !== 'number') throw new Error('pr must be a whole number above 0.');
       if (args.steps !== undefined && (!Array.isArray(args.steps) || args.steps.some((x) => typeof x !== 'string')))
         throw new Error('steps must be a list of step instructions.');
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
@@ -2027,7 +2026,7 @@ function executeRaw(
               ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
               ...(args.steps !== undefined ? { steps: args.steps as string[] } : {}),
               ...(laneId ? { laneId, startRef: text(args, 'startRef') } : {}),
-              ...(args.pr !== undefined ? { pr: args.pr } : {}),
+              ...(args.pr !== undefined ? { pr: args.pr as number } : {}), // checked by onPrOnly
             },
             context.sortieId!,
           );
