@@ -17,7 +17,7 @@ import {
 import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { dropRoots, findDropped, quotePath, searchDropped } from '../src/terminal-drop.ts';
+import { dropRoots, findDropped, macMayAsk, quotePath, searchDropped } from '../src/terminal-drop.ts';
 
 const ESC = '\x1b';
 
@@ -211,6 +211,23 @@ test('a dropped file is found by name, size and date where NERV may look, and no
     [],
     'another date',
   );
+});
+
+test('B-642: a date in whole seconds, as Safari gives it, still finds the file', async (t) => {
+  const m = mac(t);
+  const at = m.put('Downloads/part.3mf');
+  const roots = dropRoots(m.folders, m.folders[0]!);
+  const second = Date.parse('2026-12-01T10:00:00.000Z');
+  const paths = async (modified: number) => (await findDropped({ ...m.dropped('part.3mf'), modified }, roots)).paths;
+  assert.deepEqual(await paths(second), [at]);
+  assert.deepEqual(await paths(second + 1000), [], 'the next second is another file');
+  assert.deepEqual(await paths(second + 100), [], 'a date with milliseconds still has to match them');
+});
+
+test('B-642: only a silent folder that macOS protects may be waiting for its question', () => {
+  assert.equal(macMayAsk(['~/code/relay', '~/Downloads'], 'darwin'), true);
+  assert.equal(macMayAsk(['~/code/relay'], 'darwin'), false);
+  assert.equal(macMayAsk(['~/Downloads'], 'linux'), false);
 });
 
 test('files found side by side come in the order of the folders, whichever answers first', async (t) => {
