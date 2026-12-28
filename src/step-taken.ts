@@ -16,6 +16,8 @@ export interface TakenSteps {
   prs: readonly ShippedWork[];
   /** The active claims of the repository's registry (docs/agents/claims.md), by step (repo:ID). */
   claims: ReadonlyMap<string, StepClaim>;
+  /** B-638: a step's status as its file on the default branch has it now, null when it has no file (absent: not asked). */
+  onMain?(step: string): Promise<string | null>;
 }
 
 /** Why GitHub was not read, for the queue to say in the owner's language: no answer in time, an HTTP error, or neither. */
@@ -79,6 +81,20 @@ export function unreadPr(step: string, { prs, claims }: TakenSteps): number | un
   if (claims.has(step) || shippedSteps([step], prs).has(step)) return undefined;
   const pr = filesUnread(step, prs);
   return pr && Number(pr.ref.slice('PR #'.length));
+}
+
+/**
+ * B-638: why a queue does not start `n` although no open PR and no claim is known: a PR with a cut file list may do it,
+ * or main already has it as finished and the live index is behind (right after a merge). Null: nothing speaks against it.
+ */
+export async function unsureStart(
+  n: WorkGraphNode,
+  taken: TakenSteps,
+  cutText: (step: string, pr: number) => string,
+  _language: 'en' | 'it',
+): Promise<string | null> {
+  const cut = unreadPr(n.id, taken);
+  return cut ? cutText(n.id, cut) : null;
 }
 
 /** B-516-T03: a finished job's Open PR card that waits for the owner: its approval id and the job. */

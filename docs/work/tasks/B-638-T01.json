@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-638-T01",
+  "parent": "B-638",
+  "title": "Failing test first: before a start the queue reads the step's status as main has it",
+  "goal": "A step that is finished on main is not started again while the live index is behind",
+  "status": "ready",
+  "acceptance": [
+    "Failing test first: the index has a step as planned or ready, no open PR names it, and its file on GitHub's main says implemented, verified or closed: the queue does not start it, takes the next step, and with none left says why it waits, in English and Italian",
+    "A step that main has as planned or ready starts as before, also when its file is not on main; when main cannot be read nothing starts, as for the open PRs and claims. A verify-and-close step starts on an implemented step and not on a closed one",
+    "NERV does not pull the checkout; the batch closes by itself once the index has the step's new status (B-602-T02)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/B-638.json",
+    "docs/work/records/B-638.md",
+    "docs/work/tasks/B-638-T01.json",
+    "src/queue-supervisor.ts",
+    "src/step-taken.ts",
+    "test/queue-start-on-main.test.ts",
+    "test/queue-taken-join.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

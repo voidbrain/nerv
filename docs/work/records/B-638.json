@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-638",
+  "kind": "bug",
+  "title": "A queue starts a step again that main already has as implemented",
+  "priority": "P1",
+  "opened": "2026-12-28",
+  "reviewed": "2026-12-28"
+}
