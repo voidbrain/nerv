@@ -82,6 +82,33 @@ test('nobody waits any more: it never reads, and holds no place', async () => {
   assert.equal(await inFreePlace(of, async () => {}), true);
 });
 
+test('nobody waits any more while it looks for a free place: it ends at once and says nothing', async () => {
+  const of = places('early');
+  const [a, b] = [held(), held()];
+  const page = new AbortController();
+  const one = inFreePlace(of, a.read);
+  await soon();
+  const two = inFreePlace(of, b.read);
+  await soon();
+  const said: boolean[] = [];
+  let ended = false;
+  const third = inNextPlace(
+    of,
+    page.signal,
+    (on) => said.push(on),
+    async () => {},
+  ).then(() => (ended = true));
+  // The page is hidden before the browser has answered whether a place is free.
+  page.abort();
+  await soon();
+  const inTime = ended;
+  a.end();
+  b.end();
+  await Promise.all([one, two, third]);
+  assert.equal(inTime, true, 'it does not wait for the places of others');
+  assert.equal(said.includes(true), false);
+});
+
 test('without Web Locks a page reads as before; a failed read is told', async () => {
   let ran = 0;
   const none = undefined as unknown as Locks;

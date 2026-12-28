@@ -76,6 +76,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const token = 'k'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals });
+    // Stands for a request that takes long, as Misato's answer does.
+    const [serve] = server.listeners('request');
+    server.removeAllListeners('request');
+    let long = 0;
+    server.on('request', (req, res) => (req.url === '/api/long' ? void long++ : serve?.call(server, req, res)));
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const words = WORDS[language];
@@ -114,8 +119,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (let i = 0; i < 300 && !(await says()); i++) await new Promise((done) => setTimeout(done, 100));
           assert.equal(await says(), words.elsewhere, 'a page without a stream says why');
         }
+        // The old dashboard shares the places too, and one long answer still leaves a request for the press.
+        const old = (await address()).replace('/coding#', '/dashboard/#');
+        const { targetId } = await call('Target.createTarget', { url: old });
+        targets.push(targetId);
+        const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+        const inOld = async (/** @type {string} */ expression) =>
+          (await call('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value;
+        for (
+          let i = 0;
+          i < 300 && !(await inOld(`document.querySelector('#chat-in')?.placeholder.startsWith('Ask Misato')`));
+          i++
+        )
+          await new Promise((done) => setTimeout(done, 100));
+        await new Promise((done) => setTimeout(done, 1000));
+        await inOld(`void fetch('/api/long')`);
         await evaluate(`${closes}[2].click()`);
         await until(`${closes}.length === 2`, 5000);
+        assert.equal(long, 1, 'the long request reached NERV');
 
         // The next answers to a close, in turn: late, a refusal, none.
         await evaluate(`{
