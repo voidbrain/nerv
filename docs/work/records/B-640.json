@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-640",
+  "kind": "bug",
+  "title": "A queue says it waits for the owner when nothing the owner can press would help",
+  "priority": "P2",
+  "opened": "2026-12-28",
+  "reviewed": "2026-12-28"
+}

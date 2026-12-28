@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-640-T02",
+  "parent": "B-640",
+  "title": "Failing test first: a job's package request may name a newer version of a dependency, which the owner approves on the package card",
+  "goal": "A step that needs a newer version of a package goes on after the owner's yes",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: a request for a newer version of a package that package.json already names makes the owner's package card, with the old and the new version, also when another repository already uses the new version or it is on the package allowlist. A same or older version is refused before any card.",
+    "The old version is the one the repository's default branch has on GitHub. A job branch that says otherwise is refused, and so is an approval whose old version no longer holds.",
+    "Every check of the install stays: only the named package changes in package.json, in the same list, and in the lockfile; its entry comes from the registry with an integrity and passes the gate; no install script runs.",
+    "The job rules tell a job that it may ask for a newer version; docs/decisions/package-requests.md says how it is decided."
+  ],
+  "dependsOn": [
+    "B-640-T01"
+  ],
+  "resources": [
+    "docs/decisions/package-requests.md",
+    "docs/work/records/B-640.md",
+    "docs/work/tasks/B-640-T02.json",
+    "src/coding-job-runner.ts",
+    "src/executors.ts",
+    "src/job-commands.ts",
+    "src/package-install.ts",
+    "src/package-request.ts",
+    "src/telegram.ts",
+    "test/package-card.test.ts",
+    "test/package-install.test.ts",
+    "test/package-request.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
