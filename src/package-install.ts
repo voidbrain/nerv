@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
-import { landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
+import { lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
 import { branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
 
 /**
@@ -160,13 +160,11 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   } catch {
     return { ok: false, why: `the job branch has no readable package.json and npm lockfile (v2 or v3)` };
   }
-  const listed = DEP_KEYS.some((k) => (pkg[k] as Record<string, unknown> | undefined)?.[req.name] !== undefined);
   // B-640-T02: read again here, so that what the owner approved is what changes.
-  const upgrade = listed
-    ? upgradeOf(req, before, await landedFiles(repoPath, input.baseBranch, input.signal))
-    : undefined;
+  const landed = await landedFiles(repoPath, input.branch, input.baseBranch, input.signal);
+  const upgrade = upgradeOf(req, before, landed);
   if (upgrade && 'why' in upgrade) return { ok: false, why: upgrade.why };
-  if (listed && (!upgrade || input.replaces === undefined))
+  if (upgrade && input.replaces === undefined)
     return { ok: false, why: `${req.name} is already a dependency in package.json` };
   if (upgrade?.replaces !== input.replaces)
     return { ok: false, why: `${req.name} is in use at ${upgrade?.replaces ?? 'no version'}, not ${input.replaces}` };
@@ -193,13 +191,9 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       }
     }
   }
-  let base = new Map<string, unknown>();
-  try {
-    const landed = await landedFile(repoPath, input.baseBranch, 'package-lock.json', undefined, input.signal);
-    if (landed) base = new Map(Object.entries((JSON.parse(landed) as { packages?: object }).packages ?? {}));
-  } catch {
-    // An unreadable base: every entry of the branch goes through the gate.
-  }
+  // No lockfile on main: every entry of the branch goes through the gate.
+  const landedLock = JSON.parse(landed?.main['package-lock.json'] || '{}') as { packages?: object };
+  const base = new Map<string, unknown>(Object.entries(landedLock.packages ?? {}));
   const branchLock = checkLock(before['package-lock.json']!, base, registry, input.gate);
   if (branchLock) return { ok: false, ...branchLock };
 
