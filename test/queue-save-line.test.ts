@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { QueueRun } from '../src/queue-runs.ts';
-import { saveKey, saveLines } from '../src/queue-save-line.ts';
+import { limitNote, saveKey, saveLines } from '../src/queue-save-line.ts';
 
 const NOW = Date.parse('2030-01-08T09:00:00.000Z');
 const run = (queue: number, until?: QueueRun['until']): QueueRun => ({
@@ -46,24 +46,24 @@ describe('B-604 the Save line', () => {
         ],
         used: false,
         words:
-          'Save approves Q-01 (28 jobs), Q-02 (no job limit) and Q-03 (1 job). They start nothing until you press it, and then work with no cards.',
+          'Save approves Q-01 (28 jobs, then it stops), Q-02 (no job limit) and Q-03 (1 job, then it stops). They start nothing until you press it, and then work with no cards.',
       },
     ]);
     assert.equal(
       lines(wait, 'it')[0]!.words,
-      'Salva approva Q-01 (28 job), Q-02 (nessun limite di job) e Q-03 (1 job). Finché non lo premi non avviano niente; poi lavorano senza carte.',
+      'Salva approva Q-01 (28 job, poi si ferma), Q-02 (nessun limite di job) e Q-03 (1 job, poi si ferma). Finché non lo premi non avviano niente; poi lavorano senza carte.',
     );
     assert.equal(
       lines({ 3: 'needs-save' }, 'en')[0]!.words,
-      'Save approves Q-03 (1 job). It starts nothing until you press it, and then works with no cards.',
+      'Save approves Q-03 (1 job, then it stops). It starts nothing until you press it, and then works with no cards.',
     );
     assert.equal(
       lines({ 3: 'needs-save' }, 'it')[0]!.words,
-      'Salva approva Q-03 (1 job). Finché non lo premi non avvia niente; poi lavora senza carte.',
+      'Salva approva Q-03 (1 job, poi si ferma). Finché non lo premi non avvia niente; poi lavora senza carte.',
     );
   });
 
-  it('a queue with its jobs used up has a line and a Save of its own, so no other Save renews it', () => {
+  it('the queues with their jobs used up share one line and one Save, apart from the queues that wait for theirs', () => {
     const got = lines({ 1: 'needs-save', 3: 'approval-limit' }, 'en');
     assert.deepEqual(
       got.map((l) => [l.save.map((x) => x.queue), l.used]),
@@ -72,11 +72,32 @@ describe('B-604 the Save line', () => {
         [[3], true],
       ],
     );
-    assert.equal(got[1]!.words, 'Q-03 has used up its jobs. Save approves it again (1 job).');
+    assert.equal(got[1]!.words, 'Q-03 (1 job, then it stops) has used up its jobs. Save approves it again.');
+    const both = { 1: 'approval-limit', 3: 'approval-limit' };
+    assert.deepEqual(
+      lines(both, 'en').map((l) => [l.save.map((x) => x.queue), l.words]),
+      [
+        [
+          [1, 3],
+          'Q-01 (28 jobs, then it stops) and Q-03 (1 job, then it stops) have used up their jobs. Save approves them all again.',
+        ],
+      ],
+    );
+    assert.equal(
+      lines(both, 'it')[0]!.words,
+      'Q-01 (28 job, poi si ferma) e Q-03 (1 job, poi si ferma) hanno finito i loro job. Salva le approva tutte di nuovo.',
+    );
     assert.equal(
       lines({ 3: 'approval-limit' }, 'it')[0]!.words,
-      'Q-03 ha finito i suoi job. Salva la approva di nuovo (1 job).',
+      'Q-03 (1 job, poi si ferma) ha finito i suoi job. Salva la approva di nuovo.',
     );
+  });
+
+  it('beside Save, a number of jobs says that the queue stops after them and what the limit now leaves', () => {
+    assert.equal(limitNote(1, 0, 'en'), '1 job, then it stops. Left now: 0.');
+    assert.equal(limitNote(28, null, 'en'), '28 jobs, then it stops.');
+    assert.equal(limitNote(1, 0, 'it'), '1 job, poi si ferma. Ne restano adesso: 0.');
+    assert.equal(limitNote(NaN, 0, 'en'), '');
   });
 
   it('a run that ends at a time says until when, with the day when it is not today', () => {
@@ -104,13 +125,13 @@ describe('B-604 the Save line', () => {
     const runs = [run(1, { steps: 28 }), paid(2, 20), paid(3)];
     const wait = { 1: 'needs-save', 2: 'needs-save', 3: 'needs-save' };
     assert.deepEqual(money(runs, wait, 'en'), [
-      "Save approves Q-01 (28 jobs), Q-02 (no job limit, up to $20.00 in all) and Q-03 (no job limit). They start nothing until you press it, and then work with no cards. Paid API work: at most $5.00 a day for all queues and lanes together, set in NERV's settings.",
+      "Save approves Q-01 (28 jobs, then it stops), Q-02 (no job limit, up to $20.00 in all) and Q-03 (no job limit). They start nothing until you press it, and then work with no cards. Paid API work: at most $5.00 a day for all queues and lanes together, set in NERV's settings.",
     ]);
     assert.deepEqual(money(runs, wait, 'it'), [
-      'Salva approva Q-01 (28 job), Q-02 (nessun limite di job, fino a $20.00 in tutto) e Q-03 (nessun limite di job). Finché non lo premi non avviano niente; poi lavorano senza carte. Lavoro con API a pagamento: al massimo $5.00 al giorno per tutte le code e le corsie insieme, dalle impostazioni di NERV.',
+      'Salva approva Q-01 (28 job, poi si ferma), Q-02 (nessun limite di job, fino a $20.00 in tutto) e Q-03 (nessun limite di job). Finché non lo premi non avviano niente; poi lavorano senza carte. Lavoro con API a pagamento: al massimo $5.00 al giorno per tutte le code e le corsie insieme, dalle impostazioni di NERV.',
     ]);
     assert.deepEqual(money(runs, { 2: 'approval-limit' }, 'en', 2.5), [
-      "Q-02 has used up its jobs. Save approves it again (no job limit, up to $20.00 in all). Paid API work: at most $2.50 a day for all queues and lanes together, set in NERV's settings.",
+      "Q-02 (no job limit, up to $20.00 in all) has used up its jobs. Save approves it again. Paid API work: at most $2.50 a day for all queues and lanes together, set in NERV's settings.",
     ]);
   });
 

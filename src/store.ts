@@ -1,6 +1,7 @@
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
+import { bindQueueChange } from './queue-ask.ts';
 import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
@@ -1703,14 +1704,13 @@ export class Store {
   expiredApprovals(since: string) {
     return this.sortiesController.expiredApprovals(since);
   }
-  /** The grant ID stays inside the coordinator: callers learn only the outcome. */
-  /** Applies the owner's decision; an approval of a tool with an executor runs it once, here, with the grant it issued. */
   assertWorkerAuthority(owner: string, key: string, ownerKey: string): void {
     this.sortiesController.assertWorkerAuthority(owner, key, ownerKey);
   }
   releaseWorker(id: string, reason: string, confirmedStopped: boolean): void {
     this.sortiesController.releaseWorker(id, reason, confirmedStopped);
   }
+  /** The owner's decision; an approval runs the tool once, here. Callers learn only the outcome, not the grant's ID. */
   decide(
     id: string,
     decision: Decision,
@@ -1805,6 +1805,7 @@ export class Store {
     }
     // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
     if (proposal.tool === 'coding.start_job') return { ...proposal, args: this.withStepNote(proposal.args) };
+    if (proposal.tool === 'queue.change') return { ...proposal, args: { ...bindQueueChange(this, proposal.args) } };
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     try {
@@ -2178,7 +2179,7 @@ export class Store {
     return { queue: set.queue, approved: true };
   }
   /**
-   * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
+   * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page, phone or card (`by`, set
    * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
    * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
    * nothing, nor does a press on a queue approved, or given another agent, since its line was drawn (B-604). One message
@@ -2186,7 +2187,7 @@ export class Store {
    */
   saveQueueSetting(
     input: QueueSetting,
-    by: 'page' | 'phone',
+    by: 'page' | 'phone' | 'card',
   ): { settings: Partial<ForecastSettings>; approved: number[] } {
     const { queues, runs, seen, save } = parseQueueSetting(input);
     const now = this.queueNow();
@@ -2234,13 +2235,12 @@ export class Store {
           if (!goesOn) endOwnBatch(queue);
           continue;
         }
-        const cap = was.capUsd;
         const live = grants.standing(queue);
         if (
           grants.standingLive(live, now) &&
           // Its last job may still run: the Save allows the next ones.
           (live.steps === null || grants.stepsUsed(live.id).length < live.steps) &&
-          t.capUsd === cap &&
+          t.capUsd === was.capUsd &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
@@ -2261,7 +2261,7 @@ export class Store {
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }
             : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
-          ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
+          ...(t.capUsd !== null || was.capUsd !== null ? { capUsd: t.capUsd } : {}),
         };
         endOwnBatch(queue);
         this.approveOwner('queue.set', `${queueName(queue)} saved on the ${by}`, action, by);
@@ -2314,7 +2314,7 @@ export class Store {
     return action;
   }
   /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
-  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: 'page' | 'phone'): void {
+  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: string): void {
     const sortieId = this.ledger.openSortie(OWNER_SOURCE, request, 'trusted');
     const p = this.ledger.propose(sortieId, { tool, stage: 'production', args: { ...args } });
     if (p.ballot.outcome !== 'approval' || !p.approvalId)

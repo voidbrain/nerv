@@ -113,6 +113,7 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { runErrorText } from './queue-length.ts';
+import { QueueSaveLines } from './queue-save-lines.ts';
 import { QueueStop } from './queue-stop.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
@@ -240,6 +241,7 @@ interface ServedBatch extends ServedLane {
     PlanColumn,
     QueueForm,
     QueueMenu,
+    QueueSaveLines,
     QueueStop,
     RunBlock,
   ],
@@ -366,16 +368,7 @@ interface ServedBatch extends ServedLane {
               </span>
             </bx-alert>
           }
-          @for (line of waitForSave(); track line.used ? line.save[0]!.queue : 0) {
-            <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
-              {{ line.words }}
-              <span bx-alert-actions>
-                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.save)">{{
-                  t().rvModelSave
-                }}</bx-button>
-              </span>
-            </bx-alert>
-          }
+          <nerv-queue-save-lines [lines]="waitForSave()" [saving]="saving()" (save)="saveQueues($event)" />
           @if (store.queuesRefused(); as refused) {
             <bx-alert tone="danger" announce="assertive" data-testid="rv-queues-refused">
               {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
@@ -2500,6 +2493,7 @@ export class RiverView {
       ...queueControls(settings, queue, this.now, controls, above, this.health().get(queue)?.state === 'working'),
       known: this.store.controlsRead() === true || pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
+      left: this.runLimits().get(queue) ?? null,
     };
   }
   /**

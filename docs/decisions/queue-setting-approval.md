@@ -37,7 +37,7 @@ River).
 
 The Telegram tap was there because an agent with a shell on this Mac can read the admin token and act as the owner's
 page ([lane approval](lane-approval.md), "An agent approving its own lane"). Without the tap, such an agent can set a
-queue. The code can keep out chat, models' tools, MCP calls, other bases and sandboxed jobs, which cannot read the token.
+queue. The code can keep out chat (it only proposes, see Details), models' tools, MCP calls, other bases and sandboxed jobs, which cannot read the token.
 It cannot tell a program that runs as the owner, outside the sandbox, from the owner.
 
 ## Details
@@ -60,6 +60,10 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - A higher number of queues approves none: the number names no agent. The added queue has NERV's default agent and
   waits for its Save on the River, whose line names the queue and any paid work (B-604-T03). A queue added with an agent
   the owner chose for it is approved by that Save.
+- A queue the owner asks for in chat is a card (F-185-T31, `queue.change`): Misato proposes it, and nothing is saved
+  before it is approved on the signed-in page or the paired phone, which then saves that one queue as the River's Save
+  does, with source `owner-setting:card`. Telegram, the admin token, the CLI, a wall panel and another base can only
+  refuse it. The card binds what the queue was: when it changed since, nothing is saved.
 - Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an
   old page can send old values.
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.

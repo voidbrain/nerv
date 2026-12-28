@@ -123,7 +123,7 @@ test('a press approves a queue once, with a real pass behind the page', { timeou
       }`);
       const press = `${q('rv-save-queues')}?.querySelector('button')?.click()`;
 
-      await until(`${text('rv-needs-save')}.includes('Save approves Q-01 (1 job).')`, 15000);
+      await until(`${text('rv-needs-save')}.includes('Save approves Q-01 (1 job, then it stops).')`, 15000);
       await evaluate(press);
       await until(`!${q('rv-needs-save')}`, 5000);
       await pause(500);
@@ -133,7 +133,7 @@ test('a press approves a queue once, with a real pass behind the page', { timeou
 
       // Its job ends: the line for used-up jobs, pressed twice, gives one more job.
       await finish();
-      await until(`${text('rv-jobs-used')}.includes('Q-01 has used up its jobs.')`, 45000);
+      await until(`${text('rv-jobs-used')}.includes('Q-01 (1 job, then it stops) has used up its jobs.')`, 45000);
       await evaluate(press);
       await until(`!${q('rv-jobs-used')}`, 5000);
       await pause(500);
@@ -148,7 +148,7 @@ test('a press approves a queue once, with a real pass behind the page', { timeou
 
       // Another page presses first: this one saves nothing, says so, and its line goes once it is read again.
       await finish();
-      await until(`${text('rv-jobs-used')}.includes('Q-01 has used up its jobs.')`, 45000);
+      await until(`${text('rv-jobs-used')}.includes('Q-01 (1 job, then it stops) has used up its jobs.')`, 45000);
       const seen = store.forecastSettings().get();
       store.saveQueueSetting(
         {
