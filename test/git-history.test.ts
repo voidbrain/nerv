@@ -8,6 +8,7 @@ import { afterEach, describe, it } from 'node:test';
 import { gitHistory } from '../src/git-history.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { compareFile, compareVersions } from '../src/version-compare.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -150,6 +151,19 @@ describe('F-174-T08 the commits of a project', () => {
     execFileSync('git', ['init', '-q', '-b', 'main', empty]);
     const got = await gitHistory({ ...p.allowed, localPath: empty }, { show: 'all', limit: 500 });
     assert.deepEqual([got.commits, got.more], [[], false]);
+  });
+
+  it('gives the side before the first commit, which every file of it differs from', async () => {
+    const p = project();
+    const { nothing } = await gitHistory(p.allowed, { show: 'all', limit: 500 });
+    const asked = { from: nothing, to: `commit:${p.ids.start}`, way: 'everything' as const };
+    const got = await compareVersions(p.allowed, asked);
+    assert.deepEqual(
+      got.files.map((f) => [f.path, f.change]),
+      [['a.txt', 'added']],
+    );
+    const file = await compareFile(p.allowed, { ...asked, list: got.list, n: 0 });
+    assert.match(JSON.stringify(file), /start/);
   });
 
   it('answers over the service to a signed-in reader only, for a configured project and a listed size', async () => {
