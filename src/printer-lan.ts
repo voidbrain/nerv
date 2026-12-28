@@ -6,7 +6,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
 import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
-import { refuseChangedFile } from './printer-start-args.ts';
+import { recordStartedPrint, refuseChangedFile } from './printer-start-args.ts';
 import { printerReading, type PausedPrint, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
@@ -580,7 +580,7 @@ export async function startLanPrint(
         ams_mapping: '',
       },
     });
-    // Sent once. Watching for the start never sends it again.
+    recordStartedPrint(input.home, plate.content); // F-087-T07: the end notice says the slice's grams. Sent once; never again.
     const until = Math.min(Date.now() + (printer.confirmMs ?? 30_000), t0 + END_BY_MS);
     try {
       for (;;) {
