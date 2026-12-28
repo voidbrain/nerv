@@ -25,12 +25,13 @@ import { showOlder } from './older-scroll.ts';
 import { OwnerQuestions } from './owner-questions.ts';
 import { PixelMark } from './pixel-mark.ts';
 import { Session } from './session.ts';
+import { surfacePhotos } from './surface-photos.ts';
 import { ThemeService } from './theme.ts';
 
 /**
  * F-130-T26: the trace of Misato and Maya (the live feed's sortie events, src/comms-trace.ts) joins the chat lines in
- * one log, with the All, This sortie and Chat only filter of live.js; a reply shows its checklist (bx-surface), and a
- * request queued behind others says how many are ahead, with Cancel.
+ * one log, with the All, This sortie and Chat only filter of live.js; a reply shows its checklist or recipe
+ * (bx-surface), and a request queued behind others says how many are ahead, with Cancel.
  *
  * B-405-T03: under Eva as on the old page: its title, the filters in the title bar, each line on one row with the
  * speaker's portrait (web/src/eva-dashboard.css). The log and the field are the same elements in every theme.
@@ -86,7 +87,7 @@ import { ThemeService } from './theme.ts';
               <button type="button" class="fresh" data-testid="cm-cancel" (click)="chat.cancel($any(m))">{{ t().cmCancel }}</button>
             }
             @if (m.surface) {
-              <bx-surface [surface]="m.surface" (checklistToggle)="toggle($event)" />
+              <bx-surface [surface]="m.surface" [photoSources]="photos()" (checklistToggle)="toggle($event)" />
             }
           </bx-message>
         } @empty {
@@ -249,6 +250,7 @@ export class CommsPanel {
         return { ...l, exchange, from: l.chat ? from.get(exchange) : undefined };
       });
   });
+  protected readonly photos = surfacePhotos(() => this.lines().map((l) => l.surface));
   protected readonly memory = computed(() => (this.find().trim() ? null : this.chat.memory(this.lines())));
   protected readonly found = computed(() => searchNote(this.find(), this.lines().length, this.lang()));
   protected readonly empty = computed(() => traceEmpty(this.filter(), this.lang()));
