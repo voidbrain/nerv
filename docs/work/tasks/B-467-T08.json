@@ -38,5 +38,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2958,
+      "note": "opened by NERV from coding/b-467-t08-5346ed7a"
+    }
   ]
 }
