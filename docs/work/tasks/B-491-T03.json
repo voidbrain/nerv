@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-491-T03",
+  "parent": "B-491",
+  "title": "An opencode job writes only in its own folders",
+  "goal": "An opencode job writes only in its own folders",
+  "status": "planned",
+  "acceptance": [
+    "The sandbox of an opencode job allows writes only to its worktree, its lent Git folder, a temp folder of its own and opencode's own data, and starts nothing outside itself; a real opencode run with a local model still completes; tests on macOS and on Linux, failing first. Details are in the owner's private notes, not here."
+  ],
+  "dependsOn": [
+    "B-491-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

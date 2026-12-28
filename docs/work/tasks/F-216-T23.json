@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-216-T23",
+  "parent": "F-216",
+  "title": "The job panel's browser test waits for the page's render before it reads that a press is being sent",
+  "goal": "A slow machine no longer fails a test of a page that is right",
+  "status": "implemented",
+  "acceptance": [
+    "test/job-panel.browser.mjs read the note in the moment between the press and the page's next render, and failed once in CI on 2026-12-28 with the answer to the press before. It now waits for the words, while the answer to the press is held back",
+    "The page is right: it sets the words before it sends the request, so with the answer still held they show at the next render. Seen with every render put off by 0.4 s"
+  ],
+  "dependsOn": [
+    "F-216-T20"
+  ],
+  "resources": [
+    "test/job-panel.browser.mjs",
+    "docs/work/records/F-216.md",
+    "docs/work/tasks/F-216-T23.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 2953,
+      "note": "eighteenth and nineteenth groups"
+    }
+  ]
+}

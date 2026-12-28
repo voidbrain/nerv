@@ -35,6 +35,7 @@ import {
   tlsPrinterConnect,
   type PrinterConnect,
 } from './printer-lan.ts';
+import { PRINTER_START_ARGS, printerStartHash } from './printer-start-args.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -50,7 +51,7 @@ import { STAGES, applyPilotToolChange, mergePilots, nextStage, splitPilot, updat
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { explainRecord, type WhyRecord } from './why.ts';
 import { OFFER_NAME, descriptorVersion, type ToolDescriptor } from './mcp.ts';
-import { blueprintPrintReady } from './blueprint-print.ts';
+import { blueprintPrintReady, pendingBlueprint } from './blueprint-print.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { TOOL_SUBJECT_SUMMARIES, subjectDocs } from './tool-index.ts';
 import {
@@ -740,7 +741,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-local',
     about:
       'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
-    args: '{"phrase": the owner\'s Italian or English print request}',
+    args: '{"phrase": the owner\'s Italian or English print request, "answer": optional, only after fleet.print asked back: keep the original phrase whole and give the owner\'s answer here, so one plate holds every part}',
   },
   {
     name: 'batteries.due',
@@ -888,7 +889,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'physical',
     about:
       "Starts one print of a sliced .gcode.3mf on this base's LAN printer (external spool), after owner approval; refuses if it is busy or the material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings}',
+    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings, "fileSha256"?: string as lanPrint gives it}',
   },
   {
     name: 'browser.click',
@@ -1559,7 +1560,7 @@ function executeRaw(
       return edit.handled ? edit : handleFleetChat(backend.fleet, backend.batteries, phrase);
     }
     case 'fleet.print': {
-      only(args, ['phrase']);
+      only(args, ['phrase', 'answer']);
       if (!backend.fleet) throw new Error('Fleet registry is not available here.');
       const home = backend.home;
       // F-121-T04: with `prints.slicer` naming another base, the coordinator sends the part there to slice.
@@ -1573,7 +1574,7 @@ function executeRaw(
           handled: true,
           sliced: false,
           reply: 'Reading the part from FPVBuddy and Blueprints.',
-          blueprint: { base: slicer ?? config.base.id, phrase },
+          blueprint: pendingBlueprint(slicer ?? config.base.id, phrase, args.answer),
         };
       }
       if (slicer && slicer !== config.base.id) {
@@ -2099,10 +2100,8 @@ function executeRaw(
     }
     case 'printer.start': {
       // B-497-T01: colour, plate, warning, estimate, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
-      only(args, ['gcode3mfPath', 'material', 'colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256']);
-      for (const key of ['colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256'])
-        if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
-          throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
+      only(args, PRINTER_START_ARGS);
+      const sliced = printerStartHash(args);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)
@@ -2110,7 +2109,7 @@ function executeRaw(
       const accessCode = readPrinterAccessCode(home);
       if (!accessCode) throw new Error("The printer's LAN access code is not set: run nerv printer code on this base.");
       return startLanPrint(
-        { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
+        { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material'), ...sliced },
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
     }

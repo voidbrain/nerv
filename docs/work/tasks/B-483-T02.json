@@ -8,13 +8,13 @@
   "acceptance": [
     "When the planner proposes fleet.print with a phrase other than the request, and the request alone reads as a print phrase for the same drone, fleet.print gets the request's words (\"stampa la pinna e le antenne di Smoke\", never \"stampa la pinna di Smoke\")",
     "The planner's phrase stays when it knows more than the words: a request that refers to something said before, parts of two drones, more after the drone's name, the answer to a question, a later fleet.print of the same request",
-    "2026-12-28, implemented: printRequestRoute in src/blueprint-print.ts and its call in src/runtime-planning.ts; test/blueprint-print.test.ts and test/misato.test.ts, failing before. Left to check: a real print request on the owner's Mac"
+    "2026-12-28, implemented: printRequestRoute in src/print-route.ts and its call in src/runtime-planning.ts; test/blueprint-print.test.ts and test/misato.test.ts, failing before. Left to check: a real print request on the owner's Mac"
   ],
   "dependsOn": [
     "B-483-T01"
   ],
   "resources": [
-    "src/blueprint-print.ts",
+    "src/print-route.ts",
     "src/runtime-planning.ts",
     "test/blueprint-print.test.ts",
     "docs/work/tasks/B-483-T02.json"

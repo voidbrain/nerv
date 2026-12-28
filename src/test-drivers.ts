@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
+import { OpenverseClient } from './openverse.ts';
 import { underTestRunner } from './slicer.ts';
 import type { Store } from './store.ts';
 
@@ -18,4 +19,7 @@ export function useTestDrivers(store: Store, argv: readonly string[]): void {
   if (argv.includes('--browser-cdp-test') && underTestRunner()) {
     store.browserDriver = (port) => createCdpBrowserDriver({ port, settleMs: 1 });
   }
+  // F-143-T05: under the test runner only, a test's Runtime searches a fake Openverse instead of api.openverse.org.
+  const openverse = process.env.NERV_TEST_OPENVERSE_API;
+  if (openverse && underTestRunner()) store.openverse = new OpenverseClient({ baseUrl: openverse });
 }

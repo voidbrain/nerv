@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-639",
+  "kind": "bug",
+  "title": "A page takes an answer that broke off halfway as a good empty one and fails on it",
+  "priority": "P2",
+  "opened": "2026-12-28",
+  "reviewed": "2026-12-28"
+}

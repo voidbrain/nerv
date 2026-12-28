@@ -67,7 +67,7 @@ import {
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
 import { asksForSecret, cutText, hasSecretMark, hideParts, hideSecrets, secretParts } from './chat-secrets.ts';
 import { withContext } from './comms-view.ts';
-import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
+import { blueprintPrintReady, printRequestRoute } from './print-route.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
