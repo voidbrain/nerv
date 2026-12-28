@@ -4,7 +4,7 @@
   "parent": "B-532",
   "title": "Name the missing price, and price the month's calls again once it is added",
   "goal": "Name the missing price, and price the month's calls again once it is added",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed."
   ],

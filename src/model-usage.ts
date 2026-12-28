@@ -237,17 +237,32 @@ export class UsageStore {
   }
   /** F-156: estimated cloud spend by currency since `since`; null when a finished cloud call has no cost (never guessed).
    * A call that failed without being estimated was not billed; a sent call recorded as an estimate counts toward spend. */
-  cloudSpend(since: string): Record<string, number> | null {
-    const rows = this.db.prepare('SELECT record FROM model_usage WHERE started>=?').all(since) as { record: string }[];
+  cloudSpend(since: string, prices: readonly Price[] = []): Record<string, number> | null {
     const spend: Record<string, number> = {};
-    for (const row of rows) {
-      const r = JSON.parse(row.record) as UsageRecord;
-      if (r.observation?.route !== 'cloud') continue;
+    for (const r of this.cloudCalls(since, prices)) {
       if (r.cost.status === 'estimated')
         spend[r.cost.price.currency] = (spend[r.cost.price.currency] ?? 0) + r.cost.amount;
-      else if (r.observation.outcome !== 'error' || r.observation.estimated) return null;
+      else if (r.observation!.outcome !== 'error' || r.observation!.estimated) return null;
     }
     return spend;
+  }
+  /** B-532-T01: the models of this month's billed cloud calls that have no price yet, so the owner can add them. */
+  unpricedCloudModels(since: string, prices: readonly Price[] = []): string[] {
+    const models = new Set<string>();
+    for (const r of this.cloudCalls(since, prices)) {
+      const o = r.observation!;
+      if (r.cost.status === 'unavailable' && (o.outcome !== 'error' || o.estimated))
+        models.add(o.returnedModel ?? o.requestedModel);
+    }
+    return [...models];
+  }
+  /** The month's cloud calls; one recorded without a cost is priced again with the snapshots as they are now. */
+  private cloudCalls(since: string, prices: readonly Price[]): UsageRecord[] {
+    const rows = this.db.prepare('SELECT record FROM model_usage WHERE started>=?').all(since) as { record: string }[];
+    return rows
+      .map((row) => JSON.parse(row.record) as UsageRecord)
+      .filter((r) => r.observation?.route === 'cloud')
+      .map((r) => (r.cost.status === 'unavailable' ? { ...r, cost: usageCost(r.observation, prices) } : r));
   }
   page(
     before = Number.MAX_SAFE_INTEGER,
