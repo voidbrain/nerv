@@ -460,6 +460,43 @@ test(
           const { keepAlive, alwaysLoaded } = readConfig(home).models.local ?? {};
           assert.deepEqual({ keepAlive, alwaysLoaded }, saved, `Keep loaded ${value} is in config.json`);
         }
+        // F-154-T08: Claude by the owner's subscription is off until it is turned on; then Misato alone can use it.
+        const misatoOption = (part) =>
+          `[...document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]')].find((n) => n.textContent.includes('${part}'))`;
+        const openMisato = `(() => { const el = document.querySelector('nerv-models-panel [data-role="misato"] input'); if (!document.querySelector('nerv-models-panel [data-role="misato"] .bx-combobox-popup')) { el.blur(); el.focus(); } })()`;
+        const idle = `!document.querySelector('nerv-models-panel [data-role="misato"] input').disabled`;
+        const chooseMisato = async (part) => {
+          await until(`(() => { ${openMisato}; return !!${misatoOption(part)}; })()`, 8000);
+          await evaluate(`${misatoOption(part)}.click()`);
+        };
+        assert.match(await textOf('subscription'), /Claude with your subscription: off/);
+        await evaluate(`document.querySelector('${setting('subscription', 'button')}').click()`);
+        await until(
+          `/subscription: on/.test(document.querySelector('${setting('subscription')}')?.textContent)`,
+          10000,
+        );
+        assert.deepEqual(readConfig(home).models.subscription, { enabled: true });
+        await chooseMisato('claude-haiku-5-5 (subscription)');
+        await until(`document.querySelector('${setting('subscription', 'button')}').disabled && ${idle}`, 10000);
+        const { route, model } = readConfig(home).models.roles?.misato ?? {};
+        assert.deepEqual([route, model], ['subscription', 'claude-haiku-5-5']);
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').value`),
+          'claude-haiku-5-5 (subscription)',
+        );
+        await choose(evaluate, SELECT.lang, 'it');
+        assert.match(await textOf('subscription'), /abbonamento: accesa.*scegli prima un altro modello per Misato/);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS);
+        await choose(evaluate, SELECT.lang, 'en');
+        await chooseMisato('z-coder:27b');
+        await until(`!document.querySelector('${setting('subscription', 'button')}').disabled && ${idle}`, 10000);
+        await evaluate(`document.querySelector('${setting('subscription', 'button')}').click()`);
+        await until(
+          `/subscription: off/.test(document.querySelector('${setting('subscription')}')?.textContent)`,
+          10000,
+        );
+        assert.equal(readConfig(home).models.roles?.misato?.model, 'z-coder:27b');
         await evaluate(`document.querySelector('${setting('cloud', 'button')}').click()`);
         await until(`/Cloud route: off/.test(document.querySelector('${setting('cloud')}')?.textContent)`, 10000);
         assert.equal(readConfig(home).models.cloud?.enabled, false);

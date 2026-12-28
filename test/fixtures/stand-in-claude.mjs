@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // F-154-T08: a stand-in for the claude program, never the real one. `mode.json` beside it says how it behaves; it writes
 // what it was given to `log.jsonl` there.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -8,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mode = () => (existsSync(join(here, 'mode.json')) ? JSON.parse(readFileSync(join(here, 'mode.json'), 'utf8')) : {});
-const log = (entry) => appendFileSync(join(here, 'log.jsonl'), JSON.stringify({ pid: process.pid, ...entry }) + '\n');
-const say = (line) => process.stdout.write(JSON.stringify(line) + '\n');
+const log = (/** @type {object} */ entry) => appendFileSync(join(here, 'log.jsonl'), JSON.stringify({ pid: process.pid, ...entry }) + '\n');
+const say = (/** @type {object} */ line) => process.stdout.write(JSON.stringify(line) + '\n');
 log({ start: process.argv.slice(2), env: process.env, cwd: process.cwd() });
 process.on('exit', () => log({ end: true }));
 process.on('SIGTERM', () => process.exit(143));
