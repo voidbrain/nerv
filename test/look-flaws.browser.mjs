@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { homeService } from './fixtures/home.mjs';
 
@@ -103,9 +103,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               assert.ok(next > own && next >= 12, `${width}: ${own} px to its own card, ${next} px to the next one`);
             assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `${width}`);
             await picture(page, `turn-${width}-${language}`);
+            // On a phone the list scrolls in a box of its own, and axe cannot place the text the box clips.
+            await evaluate(AXE_SOURCE);
+            /** @type {Record<string, string>} */
+            const clipped = width === 390 ? { '.wg-turn-cards': 'measured by textContrast in the same step' } : {};
+            assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]', clipped)), CLEAN, `axe, ${width}`);
+            assert.deepEqual(await evaluate(textContrast('.wg-turn-cards :is(span, time)')), [], `contrast, ${width}`);
           }
-          await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), CLEAN);
           assert.deepEqual(errors, [], 'no page errors');
         });
       }, language),
