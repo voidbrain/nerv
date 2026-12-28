@@ -157,7 +157,6 @@ export class LiveFeed {
     if (this.running) return;
     this.running = true;
     if (this.paused) return;
-    void this.refresh();
     void this.watch(true);
   }
 
@@ -182,7 +181,6 @@ export class LiveFeed {
     if (!this.running) return;
     this.readFailures = 0;
     this.streamFailures = 0;
-    void this.refresh();
     void this.watch(true);
   }
 
@@ -359,17 +357,24 @@ export class LiveFeed {
     this.pollTimer = this.timers.set(() => void this.refresh(), backoff(base, this.readFailures));
   }
 
-  /** B-300-T01: `withRead` when a read of every page started with this connect: the stream's first refresh (it always
-   * sends one, the client has no revision yet) then reads nothing more, unless that read failed. */
+  /** B-300-T01: `withRead` also reads every page, at the moment of this connect: the stream's first refresh (it always
+   * sends one, the client has no revision yet) then reads nothing more, unless that read failed. B-641: not before the
+   * stream has its place, or a change in between is missed. */
   private async watch(withRead = false): Promise<void> {
     if (!this.active() || this.stream) return;
     const token = this.session.token();
     if (!token) return;
     const controller = new AbortController();
     this.stream = controller;
+    let first = withRead;
+    const readFirst = () => {
+      if (first && !controller.signal.aborted) void this.refresh();
+      first = false;
+    };
     try {
       // B-641: with every place taken by other NERV pages, this one polls.
       await this.place(async () => {
+        readFirst();
         // B-300-T02: with the history page's `since`, each refresh names the parts whose page changed.
         const response = await this.fetcher('/api/dashboard/stream?since=' + encodeURIComponent(this.since), {
           headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
@@ -403,6 +408,7 @@ export class LiveFeed {
     } catch {
       /* the fallback poll keeps the values current while the stream is down */
     } finally {
+      readFirst();
       if (this.stream === controller) this.stream = null;
       if (this.active()) {
         this.mode.set('poll');

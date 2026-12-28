@@ -110,6 +110,35 @@ async function feedWith(fetcher: typeof fetch, timers: FeedTimers = noTimers) {
   return { session, feed: new LiveFeed(session, fetcher, timers, '2026-11-25T00:00:00.000Z') };
 }
 
+test('B-641: the first read starts with the stream, not before its place is given; without a place it still reads', async () => {
+  for (const given of [true, false]) {
+    const asked: string[] = [];
+    const http: typeof fetch = async (input) => {
+      asked.push(String(input).split('?')[0]!);
+      return new Response('[]', { status: String(input).includes('/stream') ? 503 : 200 });
+    };
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn('t'.repeat(32));
+    let give = () => {};
+    const turn = new Promise<void>((done) => (give = done));
+    const place = async (read: () => Promise<void>) => {
+      await turn;
+      if (given) await read();
+    };
+    const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z', place);
+    asked.length = 0;
+    feed.start();
+    await settle();
+    // What changes between an earlier read and the stream's start would be missed: its first word reads nothing.
+    assert.deepEqual(asked, [], 'nothing is read before the stream can start');
+    give();
+    await settle();
+    assert.ok(asked.includes('/api/approvals'));
+    assert.equal(asked.includes('/api/dashboard/stream'), given);
+    feed.stop();
+  }
+});
+
 test("B-300-T01: a page load reads each page once: the stream's first refresh does not read again", async () => {
   const store = new Store(':memory:');
   const token = 'f'.repeat(32);

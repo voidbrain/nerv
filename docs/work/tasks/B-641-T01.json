@@ -9,6 +9,7 @@
     "Failing test first, with real pages in one browser: test/terminal-close.browser.mjs.",
     "The jobs' streams of all pages share four places and the dashboard's one, so one of the browser's six requests is free. A dashboard without its place reads every few seconds instead.",
     "A job without a place says that other NERV pages show jobs live, and goes on when one is closed or hidden. A hidden page gives its jobs' places back.",
+    "The page's first read starts together with the dashboard's stream, once its place is given, so no change between the two is missed: test/live-feed.test.ts.",
     "After 2 s without an answer the terminal window says that NERV has not answered yet; after a refusal it says that it was not closed, and why.",
     "2026-12-28, implemented in web/src/stream-slots.ts. Left: CI, and a review by someone who did not build it"
   ],
@@ -25,7 +26,8 @@
     "web/src/terminal-window.ts",
     "web/src/i18n.ts",
     "test/stream-slots.test.ts",
-    "test/terminal-close.browser.mjs"
+    "test/terminal-close.browser.mjs",
+    "test/live-feed.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
