@@ -166,16 +166,31 @@ test('F-258-T02: a per-repository section: jobs, median and p90 tokens, share, A
     const report = analyse(findTranscripts(projects, 14).map(readJob));
     // demo: F-001-T01 9,330 and B-002-T03 1,110 tokens; other: F-003-T02 4,220; 14,660 in all
     assert.deepEqual(report.repos, [
-      { repo: 'demo', jobs: 2, median: 5220, p90: 9330, share: 71, agentsOpened: 50, checkFastFailed: 100 },
-      { repo: 'other', jobs: 1, median: 4220, p90: 4220, share: 29, agentsOpened: 0, checkFastFailed: null },
+      {
+        repo: 'demo',
+        jobs: 2,
+        median: 5220,
+        p90: 9330,
+        share: 71,
+        agentsOpened: 50,
+        checkFastFailed: 100,
+        subagentTokens: 0,
+      },
+      {
+        repo: 'other',
+        jobs: 1,
+        median: 4220,
+        p90: 4220,
+        share: 29,
+        agentsOpened: 0,
+        checkFastFailed: null,
+        subagentTokens: 0,
+      },
     ]);
     const text = render(report, 14);
     assert.match(text, /Per repository/);
     assert.match(text, /Covers: NERV queue jobs with a Claude Code transcript/);
-    assert.match(
-      text,
-      /Not covered: agy, codex and opencode jobs, sub-agents of jobs and sessions, interactive sessions/,
-    );
+    assert.match(text, /Not covered: agy, codex and opencode jobs; interactive sessions and their sub-agents/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
