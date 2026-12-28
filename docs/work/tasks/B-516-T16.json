@@ -32,6 +32,7 @@
     "src/redact-secrets.ts",
     "src/runtime-routes.ts",
     "test/github-limit-health.test.ts",
+    "test/github-limit-load.test.ts",
     "test/landing-reads.test.ts",
     "test/queue-github-busy.test.ts"
   ],

@@ -48,7 +48,8 @@ export class GithubLimit {
   private answered = false;
   private asking: Promise<void> | null = null;
 
-  constructor(gh: GhRun = ghLater, now: () => number = Date.now) {
+  // ghLater by name, not by value: its module may be the one that loads this one, and then has not set it yet.
+  constructor(gh: GhRun = (...args) => ghLater(...args), now: () => number = Date.now) {
     this.gh = gh;
     this.now = now;
   }
