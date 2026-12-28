@@ -53,8 +53,7 @@ import { readConversation } from './conversation-reads.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { startCodexUsage } from './codex-usage.ts';
-import { PrPoller } from './pr-threads.ts';
-import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
+import { startPrPoller } from './pr-poller-start.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { AUTO_LAND_MS } from './auto-land.ts';
 import { inFixedWords } from './sweep-pr.ts';
@@ -127,12 +126,7 @@ try {
 }
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
 // B-438-T02: it also tries again to name, in its step's record, a PR NERV opened but could not name.
-const prPoller = new PrPoller(store.prThreads, undefined, {
-  name: (naming) => nameOpenedPrAsync(naming),
-  transient: transientPushError,
-  notify: (message) => store.addCodingJobNotice(message, undefined, undefined, 'info'),
-});
-prPoller.start();
+const prPoller = startPrPoller(store);
 // F-191-T11: automatic landing, now and every few minutes, one pass at a time.
 let landing = false;
 const autoLand = () => {
@@ -393,6 +387,8 @@ process.on('message', (value: unknown) => {
         return store.cancel(params.id as string);
       case 'reminders.done':
         return store.reminderDone(params.id as string);
+      case 'prs.watch':
+        return store.prThreads.leasePrs(params as { repo: string; prs: number[]; ttlMs: number });
       case 'push.key':
         return store.pushPublicKey();
       case 'push.subscribe':

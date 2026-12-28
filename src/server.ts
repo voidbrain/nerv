@@ -25,6 +25,7 @@ import { workUsageStore } from './usage-allowance.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { handleAreaRoutes } from './server-routes.ts';
 import { pageLanguage } from './server-routes-status.ts';
+import { isOwnMachine, PR_WAIT_PATH, waitForPrEvent } from './pr-wait.ts';
 import type { RouteContext, ServerOptions } from './server-route-context.ts';
 
 export async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
@@ -355,6 +356,21 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
       const origin = req.headers.origin;
       if (origin && known.origins.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
       reply(200, { ok: true, base: known.self });
+      return;
+    }
+    // F-173-T07: the lander (Harness `landing.waitService`) waits here on PR events. It holds no token, so only this
+    // machine itself may ask, and the answer is only that something happened.
+    if (!options.native && req.method === 'POST' && path === PR_WAIT_PATH) {
+      if (!isOwnMachine(req)) {
+        reply(403, { error: 'Only this machine itself may wait on PR events.' });
+        return;
+      }
+      try {
+        const answer = await waitForPrEvent(store, await body(req, 4096));
+        reply(answer.status, answer.value);
+      } catch {
+        reply(400, { error: 'Invalid request.' });
+      }
       return;
     }
     const supplied = Buffer.from(req.headers.authorization ?? '');

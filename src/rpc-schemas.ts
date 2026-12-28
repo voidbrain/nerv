@@ -426,6 +426,16 @@ export const methodSchemas = {
     properties: { id: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
+  'prs.watch': {
+    type: 'object',
+    required: ['repo', 'prs', 'ttlMs'],
+    properties: {
+      repo: { type: 'string', pattern: '^[\\w.-]+/[\\w.-]+$', maxLength: 140 },
+      prs: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'integer', minimum: 1 } },
+      ttlMs: { type: 'integer', minimum: 1000, maximum: 600000 },
+    },
+    additionalProperties: false,
+  },
   'push.key': empty,
   'push.subscribe': {
     type: 'object',

@@ -421,6 +421,7 @@ export interface StoreApi extends ChatHistoryApi {
   cancel(id: string): boolean | Promise<boolean>;
   /** B-170: the owner marked a delivered reminder done; false when it is not delivered, cancelled or unknown. */
   reminderDone?(id: string): boolean | Promise<boolean>;
+  prWatch?(repo: string, prs: number[], ttlMs: number): string | Promise<string>;
   showList?(name: string): ListView | null | Promise<ListView | null>;
   toggleListItem?(
     itemId: string,
