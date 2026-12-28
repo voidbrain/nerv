@@ -852,3 +852,118 @@ test('B-436-T03: a PR worker that crashes leaves its outcome unknown, not a know
     return true;
   });
 });
+
+/** A bench whose gh is at GitHub's request limit until `renew`; `pr create` works after it. */
+async function limited() {
+  const b = await bench();
+  const gh = join(b.root, 'bin', 'gh');
+  renameSync(gh, `${gh}-open`);
+  const reset = Math.floor(Date.now() / 1000) + 1200;
+  writeFileSync(join(b.root, 'limit'), '');
+  writeFileSync(
+    gh,
+    `#!/bin/sh\nif [ "$1" = api ]; then echo ${reset}; exit 0; fi\nif [ "$2" = create ] && [ -e '${b.root}/limit' ]; then echo 'GraphQL: API rate limit already exceeded for user ID 1.' >&2; exit 1; fi\nexec '${gh}-open' "$@"\n`,
+  );
+  chmodSync(gh, 0o755);
+  const failed = () =>
+    b.store.db.prepare("SELECT count(*) AS n FROM events WHERE kind='action.failed'").get() as { n: number };
+  return {
+    ...b,
+    failed: () => failed().n,
+    renew: () => rmSync(join(b.root, 'limit')),
+    before: new Date((reset - 60) * 1000),
+    after: new Date((reset + 120) * 1000),
+    opened: () => {
+      const file = join(b.root, 'opened');
+      return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
+    },
+    waiting: () => b.store.ledger.pendingApprovals(new Date(), 20).filter((a) => a.card.tool === 'coding.push_pr'),
+  };
+}
+
+test(
+  "B-516-T15: a covered push that met GitHub's request limit runs again by itself after it, once, under its queue's grant",
+  { skip },
+  async () => {
+    const b = await limited();
+    try {
+      const job = 'f-902-t01-0a1b2c3d';
+      b.go(job);
+      const [args] = await covered(b, [job]);
+      await b.until(() => b.failed() === 1);
+      await b.until(() => told(b.store, job).length === 1);
+      assert.match(told(b.store, job)[0]!, /request limit is used up.*renews at .*NERV tries again by itself/);
+      assert.equal(lines(b.store), 1, "the job's own line waits for the PR");
+      b.renew();
+      b.store.retryLimitedPushes(b.before);
+      await wait(300);
+      assert.deepEqual(b.opened(), [], 'not before it renews');
+      b.store.retryLimitedPushes(b.after);
+      b.store.retryLimitedPushes(b.after);
+      await b.until(() => lines(b.store) === 0);
+      assert.deepEqual(b.opened(), [args!.branch]);
+      assert.equal(told(b.store, job).at(-1), `Coding job ${job} completed.`);
+      assert.deepEqual(b.waiting(), []);
+      b.store.retryLimitedPushes(b.after);
+      await wait(300);
+      assert.deepEqual(b.opened(), [args!.branch]);
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test(
+  "B-516-T15: when the queue's grant no longer holds, or the owner approved the card himself, a new card asks after the limit",
+  { skip },
+  async () => {
+    for (const byOwner of [false, true]) {
+      const b = await limited();
+      try {
+        const job = 'f-902-t02-0a1b2c3d';
+        b.go(job);
+        if (byOwner) {
+          const said = await b.approve((await b.card(job)).approvalId);
+          assert.match(String(said.error), /request limit is used up/);
+        } else {
+          await covered(b, [job]);
+          await b.until(() => b.failed() === 1);
+          b.store.queues().setControl(1, 'stopped');
+        }
+        b.renew();
+        b.store.retryLimitedPushes(b.before);
+        assert.equal(b.waiting().length, 0);
+        b.store.retryLimitedPushes(b.after);
+        b.store.retryLimitedPushes(b.after);
+        const asked = b.waiting();
+        assert.equal(asked.length, 1, 'one card, and nothing pushed without it');
+        assert.equal(asked[0]!.card.args.branch, `coding/${job}`);
+        await wait(300);
+        assert.deepEqual(b.opened(), []);
+        assert.equal((await b.approve(asked[0]!.id)).error, undefined);
+        assert.deepEqual(b.opened(), [`coding/${job}`]);
+      } finally {
+        await b.close();
+      }
+    }
+  },
+);
+
+test('B-516-T15: a real refusal is told as before and never tried again', { skip }, async () => {
+  const b = await limited();
+  try {
+    b.renew();
+    const job = 'f-902-t03-0a1b2c3d';
+    writeFileSync(join(b.root, 'bin', 'gh'), "#!/bin/sh\necho 'GraphQL: Something is wrong' >&2\nexit 1\n");
+    b.go(job);
+    await covered(b, [job]);
+    await b.until(() => told(b.store, job).length === 1);
+    assert.match(told(b.store, job)[0]!, /did not open: gh pr create failed: GraphQL: Something is wrong Open it from/);
+    b.store.retryLimitedPushes(b.after);
+    await wait(300);
+    assert.equal(b.failed(), 1);
+    assert.deepEqual(b.waiting(), []);
+  } finally {
+    await b.close();
+  }
+});
