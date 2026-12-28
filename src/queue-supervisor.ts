@@ -2064,8 +2064,7 @@ export class QueueSupervisor {
           this.deps.localModel() !== undefined,
         )[0];
         if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
-        // F-268-T11: after the queue's end no card is asked.
-        const over = this.queueTerms(queue, ctx.settings, ctx.now).until;
+        const over = this.queueTerms(queue, ctx.settings, ctx.now).until; // F-268-T11: then no card is asked
         if (over !== null && over <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
         this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';

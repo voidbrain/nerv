@@ -2519,7 +2519,7 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
-    /* Between a card's buttons and the card below, clear of its rank, so it covers nothing; a list row's top edge (B-634). */
+    /* Between a card's buttons and the card below, clear of its rank, so it covers nothing; a list row's top edge. */
     .wg-role {
       position: absolute;
       bottom: -8px;
