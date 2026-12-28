@@ -4,6 +4,7 @@
  * call (ten in one call go over GitHub's resource limit); job by job, the same count takes a REST call for every
  * unfinished run. Plain TypeScript.
  */
+import { githubLimit } from './github-limit.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 
 /** A queue starts no new step while more check jobs than this wait (config.json queueWaitingChecksLimit). Owner 2026-12-22. */
@@ -107,7 +108,7 @@ export class WaitingChecks {
   private readonly last = new Map<string, Omit<Waiting, 'unread'> & { at: number }>();
   private failed: unknown;
 
-  constructor(gh: GhRun = ghLater, now: () => number = Date.now) {
+  constructor(gh: GhRun = githubLimit.guard(ghLater), now: () => number = Date.now) {
     this.gh = gh;
     this.now = now;
   }

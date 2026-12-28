@@ -63,7 +63,15 @@ export class GithubLimit {
         .finally(() => (this.asking = null)));
     return !this.short();
   }
+
+  /** A background reader's gh: while the limit is short it is not run, and the reader keeps what it has. */
+  guard(gh: GhRun): GhRun {
+    return async (args) => {
+      if (await this.spare()) return gh(args);
+      throw new Error("GitHub's hourly request limit is nearly used up");
+    };
+  }
 }
 
-/** The one of this process. */
+/** The one of this process: what a job's push meets in its own worker is not known here, and is asked for. */
 export const githubLimit = new GithubLimit();

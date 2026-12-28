@@ -2,6 +2,7 @@
  * F-185-T11: a repository's open PR count from the GitHub CLI, the agent's own PRs and the others', so a queue takes no
  * new step while merging lags behind. Plain TypeScript.
  */
+import { githubLimit } from './github-limit.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -100,11 +101,15 @@ export class OpenPrCounts {
   private readonly count: (repo: string) => Promise<OpenPrCount>;
   private readonly maxAgeMs: number;
   private readonly now: () => number;
+  private readonly spare: () => Promise<boolean>;
   constructor(
     count: (repo: string) => Promise<OpenPrCount> = countOpenPrsLater,
     maxAgeMs = 60_000,
     now: () => number = Date.now,
+    /** B-516-T16: a count of the caller's own is never held. */
+    spare: () => Promise<boolean> = async () => count !== countOpenPrsLater || githubLimit.spare(),
   ) {
+    this.spare = spare;
     this.count = count;
     this.maxAgeMs = maxAgeMs;
     this.now = now;
@@ -114,7 +119,8 @@ export class OpenPrCounts {
     const k = this.known.get(repo);
     if ((!k || this.now() - k.at > this.maxAgeMs) && !this.pending.has(repo)) {
       this.pending.add(repo);
-      void this.count(repo)
+      void this.spare()
+        .then((room) => (room || !k ? this.count(repo) : k.count)) // B-516-T16: the last count while the limit is short
         .catch((e: unknown) => ({ open: null, why: e instanceof Error ? e.message : 'the count failed' }))
         .then((count) => {
           this.known.set(repo, { count, at: this.now() });

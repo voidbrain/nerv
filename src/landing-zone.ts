@@ -3,6 +3,7 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
+import { githubLimit } from './github-limit.ts';
 import { approvedBeforeMerges, sameChange } from './queue-land.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -345,7 +346,7 @@ export class LandingZoneReader {
     own: () => OwnLanding[] = () => [],
     classOf: (repo: string, pr: number) => ReviewClass | undefined = () => undefined,
     /** B-516-T16: whether GitHub's limit has room for a background read (src/github-limit.ts). */
-    spare: () => Promise<boolean> = async () => true,
+    spare: () => Promise<boolean> = async () => run !== ghListAsync || githubLimit.spare(),
   ) {
     this.run = run;
     this.spare = spare;
