@@ -51,6 +51,7 @@ test('F-155-T02: the proposal joins ledger, prices and mapping; it never writes 
         entry('reminders', 'r1', sha(localProfile), 'passed', '2026-11-29T00:00:00.000Z'),
         entry('reminders', 'r2', sha(localProfile), 'passed', '2026-11-29T00:01:00.000Z'),
         entry('tool-use', 't1', sha(localProfile), 'failed', '2026-11-29T00:02:00.000Z'),
+        entry('tool-use', 't1', sha(cloudProfile), 'passed', '2026-11-29T00:03:00.000Z'),
         entry('tool-use', 't2', sha(cloudProfile), 'passed', '2026-11-29T00:03:00.000Z'),
       ],
     }),
@@ -94,10 +95,7 @@ test('F-155-T13: a run that stopped partway is not proposed from the one case th
     ledgerPath,
     JSON.stringify({
       schemaVersion: 2,
-      entries: [
-        entry('c1', 'passed'),
-        ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'].map((c) => entry(c, 'timeout')),
-      ],
+      entries: [entry('c1', 'passed'), ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'].map((c) => entry(c, 'timeout'))],
     }),
   );
   const { text } = runPilotChoice({
