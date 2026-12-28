@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path';
 import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fleet.ts';
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
+import { parseMiscPhrase, prepareLoosePrint } from './print-misc.ts';
 import {
   duration,
   readSlicerProfiles,
@@ -188,7 +189,7 @@ export const phraseLanguage = (phrase: string): 'it' | 'en' =>
 /** Parse a print request; undefined when the phrase is not one. */
 export function parsePrintPartPhrase(phrase: string): PrintPartPhrase | undefined {
   const verb = VERB.exec(phrase.trim());
-  if (!verb) return undefined;
+  if (!verb || parseMiscPhrase(phrase)) return undefined;
   let rest = verb[1]!.trim();
   const face = FACES.find(([, words]) => words.test(rest));
   if (face) rest = rest.replace(face[1], '');
@@ -546,7 +547,7 @@ type Preparation = { reply: PrintPartReply } | { prepared: PreparedPrint; conten
 /** F-087: whether the phrase names a part of a library model that is no drone's, which no blueprint can have. */
 export function libraryOnlyPart(fleet: FleetStore, phrase: string): boolean {
   const parsed = parsePrintPartPhrase(phrase);
-  if (!parsed) return false;
+  if (!parsed) return Boolean(parseMiscPhrase(phrase));
   const resolved = resolvePart(fleet, parsed);
   return (
     resolved.status === 'ok' &&
@@ -559,17 +560,7 @@ export function libraryOnlyPart(fleet: FleetStore, phrase: string): boolean {
 export function preparePrintPart(fleet: FleetStore, home: string | undefined, phrase: string): Preparation {
   if (!phrase.trim() || phrase.trim().length > 500) throw new Error('Print phrase must contain 1–500 characters.');
   const parsed = parsePrintPartPhrase(phrase);
-  if (!parsed) {
-    return {
-      reply: {
-        handled: false,
-        reply:
-          phraseLanguage(phrase) === 'it'
-            ? 'Non è una richiesta di stampa di un pezzo stampato. Scrivi "stampa i piedini di <drone>" oppure "print the <part> for <model>".'
-            : 'Not a print request for a printed part. Say "stampa i piedini di <drone>" or "print the <part> for <model>".',
-      },
-    };
-  }
+  if (!parsed) return prepareLoosePrint(home, phrase, { read: readLibraryPart, maxCopies: MAX_PLATE_COPIES });
   const resolved = resolvePart(fleet, parsed);
   if (resolved.status === 'ask') return { reply: { handled: true, needsAnswer: true, reply: resolved.question } };
   const { part } = resolved;
