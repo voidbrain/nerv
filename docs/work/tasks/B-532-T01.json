@@ -4,7 +4,7 @@
   "parent": "B-532",
   "title": "Name the missing price, and price the month's calls again once it is added",
   "goal": "Name the missing price, and price the month's calls again once it is added",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed."
   ],
@@ -36,6 +36,14 @@
     {
       "pr": 2375,
       "note": "recorded"
+    },
+    {
+      "pr": 2929,
+      "note": "opened by NERV from coding/b-532-t01-d22dfb4a"
+    },
+    {
+      "pr": 2931,
+      "note": "joined in the thirteenth group"
     }
   ],
   "areas": [

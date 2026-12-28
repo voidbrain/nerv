@@ -20,6 +20,7 @@ import {
   type RunUntil,
 } from './queue-runs.ts';
 import type { QueueChange } from './queue-save-line.ts';
+import { tierTop } from './step-tier.ts';
 import type { Store } from './store.ts';
 
 export type QueueBackend = Pick<Store, 'home' | 'forecastSettings' | 'queues' | 'queueNow' | 'saveQueueSetting'>;
@@ -93,12 +94,14 @@ export function bindQueueChange(store: QueueBackend, args: Record<string, unknow
   const run = runOf(next, next.queue, now)!;
   if (run.until && 'at' in run.until && run.until.at <= now)
     throw new Error(`${queueName(next.queue)} has reached its end: ask for its new limit (jobs, until or noLimit).`);
+  const told = run.model === 'default' ? tierTop(run.runner) : null;
   return {
     queue: next.queue,
     runner: run.runner,
     model: run.model,
     ...(run.until && 'steps' in run.until ? { jobs: run.until.steps } : {}),
     ...(run.until && 'at' in run.until ? { until: new Date(run.until.at).toISOString() } : {}),
+    ...(told ? { told } : {}),
     ...(run.capUsd === undefined ? {} : { capUsd: run.capUsd }),
     ...(run.runner === 'claude-sdk'
       ? { dayUsd: ((store.home && readConfig(store.home).apiCredit) || DEFAULT_API_CREDIT_CAPS).dayUsd }
@@ -109,14 +112,22 @@ export function bindQueueChange(store: QueueBackend, args: Record<string, unknow
 }
 
 /** F-257-T01: what was proposed, without what {@link bindQueueChange} added. */
-export function asAsked({ was, grant: _grant, capUsd: _cap, dayUsd: _day, queue, ...asked }: Record<string, unknown>) {
+export function asAsked({
+  was,
+  grant: _grant,
+  capUsd: _cap,
+  dayUsd: _day,
+  told: _told,
+  queue,
+  ...asked
+}: Record<string, unknown>) {
   const limited = asked.jobs !== undefined || asked.until !== undefined;
   return { ...asked, ...(was === null ? {} : { queue }), ...(limited ? {} : { noLimit: true }) };
 }
 
 /** The approved card: saves the queue, unless it changed since the card was made. */
 export function changeQueue(store: QueueBackend, args: Record<string, unknown>): { queue: string; saved: true } {
-  const { was, grant, queue } = args as unknown as QueueChange;
+  const { was, grant, queue, told } = args as unknown as QueueChange;
   const now = store.queueNow().getTime();
   const before = store.forecastSettings().get();
   const settings = settingsOf(store);
@@ -134,6 +145,7 @@ export function changeQueue(store: QueueBackend, args: Record<string, unknown>):
       runs,
       seen: { queues: seenQueues, runs: seenRuns },
       save: [{ queue, grant, agent: (args as unknown as QueueChange).runner }],
+      ...(told ? { told: [{ queue, model: told }] } : {}),
     },
     'card',
   );

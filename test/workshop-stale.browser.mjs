@@ -123,13 +123,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Writing the notes into their records opens a PR: it waits, and says why.
           await until(`!!${q('wg-notes-commit')}`, 10000);
-          assert.equal(await evaluate(`${q('wg-notes-commit')}.disabled`), true, 'the notes PR waits');
+          assert.equal(
+            await evaluate(`${q('wg-notes-commit')}.querySelector('button').disabled`),
+            true,
+            'the notes PR waits',
+          );
           assert.equal(await evaluate(`${q('wg-notes-state')}.textContent.trim()`), words.waits);
-          await evaluate(`${q('wg-notes-commit')}.click()`);
+          await evaluate(`${q('wg-notes-commit')}.querySelector('button').click()`);
           assert.equal(proposed.length, 0, 'nothing is sent or queued');
 
           // The note goes again (a local change too), so axe reads the page as it was.
-          await evaluate(`${q('wg-note-remove')}.click()`);
+          await evaluate(`${q('wg-note-remove')}.querySelector('button').click()`);
           await until(`!${q('wg-note-text')}`, 10000);
 
           // The order's PR waits too, saying so.

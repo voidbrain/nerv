@@ -108,7 +108,7 @@ for (const language of ['en', 'it']) {
         await evaluate(`${card}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-note-remove"]')`, 10000);
         // F-169-T04: Write the notes into their records asks for the owner's card with the saved notes, words and date.
-        const send = `document.querySelector('[data-testid="wg-notes-commit"]')`;
+        const send = `document.querySelector('[data-testid="wg-notes-commit"] button')`;
         assert.match(
           await evaluate(`${send}.textContent`),
           language === 'it' ? /nei record \(1\)/ : /into their records \(1\)/,
@@ -126,7 +126,7 @@ for (const language of ['en', 'it']) {
         assert.match(notes[0].updated, /^\d{4}-\d{2}-\d{2}T/);
         assert.equal(acted[0].tool, 'solution.notes_pr');
         assert.deepEqual(acted[0].args, { notes });
-        await evaluate(`document.querySelector('[data-testid="wg-note-remove"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-note-remove"] button').click()`);
         await until(`!${mark}`, 10000);
         assert.deepEqual(store.stepNotes().list(), []);
         await evaluate(AXE_SOURCE);

@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
   "goal": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner, Sat 12 Dec ~23:15 (in chat): \"should go with the best fitting not wasting, like you do, possible?\"; ~23:25: \"it's decided at runtime? should be already evaluated in the step?\"; ~23:35: \"model tier should be nice to be visible. some level / icons?\" · \"decided when the step is written. can change at runtime?\"; ~23:40: \"so it's not just your memory. it's nerv? harness?\"",
     "Decided when the step is written: each step record carries a model tier (small, middle, strong), set with its estimate; the field, new.mjs prompt, check:backlog rule and record docs are a Harness step (to be recorded by Queue B: harness:<to be recorded by queue B>; written here as a note, not a dependsOn, until its ID exists). NERV reads the tier from the live index for every project",
@@ -15,13 +15,39 @@
     "Backfill: open steps get a tier from their category and acceptance in the same PR, listed for review; Italian and English; axe; unit and browser tests committed failing first",
     "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. Antigravity's tier map is now small → gemini-4-hydrogen-medium, middle → gemini-4-neon-medium, strong → gemini-4-carbon-high (src/queue-runs.ts, Queue A batch 53)",
     "Owner 2026-12-19 (\"ok\", folded from F-248-T06): the tier maps to a runner and model in the owner's pay order (credit that expires first, then subscriptions within their limits, then the pay-per-token API), steps down a tier when a credit grant runs low, and shows the choice and its reason on the job; a queue set to a fixed runner and model keeps it as an override",
-    "Open owner question, 2026-12-22 (\"do we also auto effort for each or can change it?\"): should a step's tier also choose the effort level, or only the model? Until the owner answers, no effort is chosen automatically by difficulty; the owner sets it by hand (F-259-T09 to F-259-T14)."
+    "Open owner question, 2026-12-22 (\"do we also auto effort for each or can change it?\"): should a step's tier also choose the effort level, or only the model? Until the owner answers, no effort is chosen automatically by difficulty; the owner sets it by hand (F-259-T09 to F-259-T14).",
+    "2026-12-27, service side built, tests committed failing first (test/step-tier.test.ts, test/step-tier-join.test.ts); not finished. src/step-tier.ts is the one table from tier to each agent's model. A queue on its agent's default gives each step that has a tier the model of the batch's highest tier (skipped steps left out); a step without a tier, and a queue whose model the owner chose, run exactly as before. A name that is retired or no longer listed, or a tier the agent has no model for, runs the agent's default, and the queue's health and an owner's start card say so (tierNote). A batch takes steps of one tier. The River's plan gives each step's tier and each batch's. No queue's setting changes.",
+    "Stopped at the template: the field cannot stand in a step's file yet. tools/work-items.mjs is copied from the Harness and refuses a field it does not know, so the field (`tier`: small, middle or strong), its check, the new.mjs prompt and the record docs are a Harness step, ⚙️ Harness:F-172-T01 (written on a branch there, waits for the owner's yes); the coordinator's index must then pass `tier` on (its work_graph answer). NERV reads it from there (src/live-index.ts); until both are there no step has a tier and nothing changes.",
+    "Assumptions, cheap to change: Claude's strong is the Opus he chose (DEFAULT_OPUS); codex has no small, claude-sdk no strong, opencode-local none (docs/design/F-248.md).",
+    "2026-12-27, the page, tests committed failing first (test/step-tier-words.test.ts, test/workshop-step-tier.browser.mjs): three bars with the words \"Model tier: strong\" on the cards of the graph and the tree and in the step's panel (web/src/step-tier-mark.ts); on the River a step's card says its tier in words, and a batch says its tier and the model its queue runs it on (the owner's own model where he chose one). A step without a tier shows nothing new.",
+    "Needs 🧱 Bricks:F-102-T01 (bx-level-bars, and `level` on the step card, the band and the pool chip): bx-step-card and bx-batch-band have no place for a level, so the River's cards and heads say the tier in words and the treemap's tiles, the pool's chips and the past batches do not show it. With a place there, those bars replace the words.",
+    "Left here: that place in Bricks, the tier changed from the card menu, the step up once after a failure, the tiers of the open steps, and the pay order (F-273-T15 and F-274-T03 build on this table). The effort level stays the owner's open question above: no effort is chosen.",
+    "2026-12-28, after an independent review, tests committed failing first. The owner is told before he saves: for a queue on its agent's default the Save line, the queue's menu, + Queue, the card of a queue asked in chat and the message after the Save say that a step's tier picks the model, up to which one. The approval keeps that name (`queue_standing.told`), and it covers a tier's model only up to it: a Save without those words, one from before this change among them, goes on with the default and the queue says why and how to change it. A name that retires after the start card was made falls back to the default at the next start, and the job row carries the model that ran. A started batch says its card's tier and model; a band whose first line is its own says them on the next.",
+    "2026-12-28, at the join of the thirteenth group: the three hand-drawn bars are out, since a drawing of NERV's own needs an exception (test/bricks-first.test.ts) and Bricks has the part in review (Bricks PR #733, Bricks:F-102-T01). The step's panel says the tier in words; the cards of the graph and the tree say nothing yet. The bars come back on the cards, the bands and the pool chips with the Bricks version that has them"
   ],
   "dependsOn": [
     "F-185-T24"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/design/F-248.md",
+    "docs/work/tasks/F-185-T25.json",
+    "src/batch-river.ts",
+    "src/live-index.ts",
+    "src/queue-grants.ts",
+    "src/queue-setting.ts",
+    "src/queue-start.ts",
+    "src/queue-store.ts",
+    "src/queue-supervisor.ts",
+    "src/queues.ts",
+    "src/step-tier.ts",
+    "test/step-tier.test.ts",
+    "test/step-tier-join.test.ts",
+    "test/step-tier-words.test.ts",
+    "test/workshop-step-tier.browser.mjs",
+    "web/src/river-view.ts",
+    "web/src/step-tier-line.ts",
+    "web/src/step-tier-words.ts",
+    "web/src/work-graph.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -38,7 +64,7 @@
     "estimate": "6 h agent",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
     "reviewed": "2026-12-12",
-    "agentHours": 6
+    "agentHours": 4
   },
   "category": "code",
   "prs": [
@@ -61,6 +87,10 @@
     {
       "pr": 2402,
       "note": "recorded"
+    },
+    {
+      "pr": 2931,
+      "note": "joined in the thirteenth group"
     }
   ],
   "areas": [

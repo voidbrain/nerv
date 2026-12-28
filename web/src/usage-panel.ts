@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { BxCard } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { USAGE_PAGE, usageView, type UsagePage } from '../../src/coming-up-view.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -53,7 +53,7 @@ export class ModelUsage {
 /** F-130-T09: Model usage on /full: the page's accounting line and each call (live.js renderBudget), read again on each feed change. */
 @Component({
   selector: 'nerv-usage-panel',
-  imports: [BxCard],
+  imports: [BxButton, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().muTitle" headingId="dash-usage" id="usage">
       <span bx-card-meta class="mu-muted">{{
@@ -81,17 +81,16 @@ export class ModelUsage {
         }
       </ul>
       <nav class="mu-pager" [attr.aria-label]="t().muPages">
-        <button type="button" class="mu-btn" [disabled]="!usage.back().length || usage.busy()" (click)="usage.newer()">
+        <bx-button class="nerv-act" size="sm" [disabled]="!usage.back().length || usage.busy()" (pressed)="usage.newer()">
           {{ t().muNewer }}
-        </button>
-        <button
-          type="button"
-          class="mu-btn"
+        </bx-button>
+        <bx-button
+          class="nerv-act" size="sm"
           [disabled]="usage.page()?.next == null || usage.busy()"
-          (click)="usage.older()"
+          (pressed)="usage.older()"
         >
           {{ t().muOlder }}
-        </button>
+        </bx-button>
       </nav>
     </bx-card>
   `,
@@ -119,18 +118,6 @@ export class ModelUsage {
     .mu-pager {
       display: flex;
       gap: 6px;
-    }
-    .mu-btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .mu-btn:hover:not(:disabled),
-    .mu-btn:focus-visible {
-      border-color: var(--accent);
     }
   `,
 })

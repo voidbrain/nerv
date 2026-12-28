@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { BxCard } from '@voidbrain/bricks/components';
+import { BxButton, BxCard } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { queuedLine, remindersLine, type QueueStatus } from '../../src/coming-up-view.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -16,7 +16,7 @@ import { RemindersPanel } from './reminders-panel.ts';
  */
 @Component({
   selector: 'nerv-coming-up',
-  imports: [BxCard, RemindersPanel],
+  imports: [BxButton, BxCard, RemindersPanel],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().cuTitle" headingId="dash-next" id="next">
       <span bx-card-meta class="cu-muted">{{ line() }}</span>
@@ -28,9 +28,9 @@ import { RemindersPanel } from './reminders-panel.ts';
               <span
                 ><b>{{ q.title }}</b> <span class="cu-muted">{{ ahead(q.ahead) }}</span></span
               >
-              <button type="button" class="cu-btn" [disabled]="busy()" [attr.aria-label]="t().cuCancel + ': ' + q.title" (click)="cancel(q.id)">
+              <bx-button class="nerv-act" size="sm" [disabled]="busy()" [ariaLabel]="t().cuCancel + ': ' + q.title" (pressed)="cancel(q.id)">
                 {{ t().cuCancel }}
-              </button>
+              </bx-button>
             </li>
           }
         </ul>
@@ -46,9 +46,9 @@ import { RemindersPanel } from './reminders-panel.ts';
                 >
                 {{ r.title }}</span
               >
-              <button type="button" class="cu-btn" [disabled]="busy()" [attr.aria-label]="t().cuDone + ': ' + r.title" (click)="done(r.id)">
+              <bx-button class="nerv-act" size="sm" [disabled]="busy()" [ariaLabel]="t().cuDone + ': ' + r.title" (pressed)="done(r.id)">
                 {{ t().cuDone }}
-              </button>
+              </bx-button>
             </li>
           }
         </ul>
@@ -89,18 +89,6 @@ import { RemindersPanel } from './reminders-panel.ts';
       gap: 8px;
       padding: 3px 0;
       overflow-wrap: anywhere;
-    }
-    .cu-btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .cu-btn:hover:not(:disabled),
-    .cu-btn:focus-visible {
-      border-color: var(--accent);
     }
   `,
 })

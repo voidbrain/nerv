@@ -474,6 +474,17 @@ const releases = new ReleaseReader();
 const shippedWork = new ShippedReader();
 
 /**
+ * F-223-T11: the steps an agent can start that an open PR names by its title or head branch, with the PR's number: the
+ * queue's freeze rule (B-445-T05), which a lane proposal follows. A repository whose open PRs cannot be read adds none.
+ */
+export async function readOpenPrSteps(nodes: readonly WorkGraphNode[]): Promise<Map<string, number>> {
+  const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
+  const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
+  const open = await shippedWork.readOpen(repos);
+  return new Map([...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]));
+}
+
+/**
  * B-441-T09: how long POST /api/queues/N/next waits on a freeze before it answers "still freezing": under the
  * server's 15 s socket timeout, which otherwise drops the request with an empty reply.
  */
@@ -503,6 +514,8 @@ export async function readQueueNext(
   verify = false,
   /** B-602: the jobs the queue may still start, read as it freezes. */
   limit: () => number | null = () => null,
+  /** F-223-T11: the steps (repo:ID) a live lane holds, read as it freezes. */
+  lanes: () => readonly string[] = () => [],
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -551,6 +564,7 @@ export async function readQueueNext(
         undoableSteps(ready, texts),
         verify,
         limit(),
+        lanes(),
       );
       const cutFiles = new Set(
         ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),

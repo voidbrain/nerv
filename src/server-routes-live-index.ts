@@ -5,6 +5,7 @@ import { RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { readConfig } from './config.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
+import { servedTiers } from './step-tier.ts';
 import { stepLandings } from './step-landing.ts';
 import type { RouteContext } from './server-route-context.ts';
 
@@ -262,6 +263,7 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
           ...(after ? { approvalAfter: after } : {}),
           ...(grants ? { limit } : {}),
           ...(grants && whole ? { whole: true } : {}),
+          ...(grants ? { tiers: servedTiers(own, standingLive ? standing : null) } : {}),
         };
       }),
       past: store.queuePast?.() ?? [],

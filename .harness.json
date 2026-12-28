@@ -770,6 +770,9 @@
       "validate"
     ]
   },
+  "landing": {
+    "waitService": "http://127.0.0.1:4317/api/pr-events/wait"
+  },
   "ciStatus": {
     "workflow": "CI",
     "browserJobs": "e2e|browser",

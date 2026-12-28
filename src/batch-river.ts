@@ -13,11 +13,13 @@ import {
   skipMarkHolds,
   waitsOnPrerequisite,
 } from './queues.ts';
-import type { DateLanguage } from './dates.ts';
 import { isoDay } from './forecast.ts';
 import { freeSkip, realSkip, type QueueControlState } from './queue-runs.ts';
 import type { PrLanding } from './step-landing.ts';
+import { batchTier, type StepTier } from './step-tier.ts';
 import type { StepBlock } from './workshop-runway.ts';
+
+export { APPROVAL_NEXT, JOBS_USED, NEEDS_SAVE, STOPS_AFTER } from './river-words.ts';
 
 export interface RiverPlanStep {
   id: string;
@@ -44,6 +46,8 @@ export interface RiverPlanStep {
   waitsOnOwner: boolean;
   /** F-181-T40: its kind of work (code, docs, owner check…), said on its card; null when the index gives none. */
   category: StepCategory | null;
+  /** F-185-T25: its model tier; null when it has none. */
+  tier?: StepTier | null;
 }
 
 export interface RiverPlanBatch {
@@ -57,6 +61,8 @@ export interface RiverPlanBatch {
   /** B-368: a store batch whose steps are all done or skipped is done, even before its sweep. */
   status: 'running' | 'waiting' | 'done';
   steps: RiverPlanStep[];
+  /** F-185-T25: the highest tier of its steps, the skipped ones left out: what its queue's model follows. */
+  tier?: StepTier | null;
   /** F-181-T07: how many of its steps are done. */
   done: number;
   /** B-294: the open steps' remaining estimates only. */
@@ -215,18 +221,6 @@ export function ownerApproval(
   return standingLive ? null : 'save';
 }
 
-/** B-602: the words for a card NERV has yet to make (opencode-local). */
-export const APPROVAL_NEXT: Record<DateLanguage, string> = {
-  en: 'asks for your approval next',
-  it: 'sta per chiedere la tua approvazione',
-};
-
-/** B-602: the queue's own words when it waits for the owner's Save (src/queue-supervisor.ts `needsSave`). */
-export const NEEDS_SAVE: Record<DateLanguage, string> = {
-  en: 'waits for your Save: press Save in the River',
-  it: 'aspetta il tuo Salva: premi Salva nel River',
-};
-
 /**
  * B-602: the jobs each limited queue up to `lanes` may still start: NERV's count (`limit`), else the run's setting
  * (`fromRuns`). A batch that runs `whole` (its own card, or an outside agent) keeps all its open steps while it is on
@@ -253,28 +247,6 @@ export function servedLimits(
   }
   return limits;
 }
-
-/** B-602: the same for a queue's head, where no card of it is drawn. */
-export const JOBS_USED: Record<DateLanguage, string> = { en: 'jobs used up', it: 'job finiti' };
-
-/**
- * B-602: that a queue stops after the `n` jobs its limit leaves of a larger batch; with none left, the queue's own words
- * for it (src/queue-supervisor.ts `jobsUsed`, B-604): only a Save gives it new ones.
- */
-export const STOPS_AFTER: Record<DateLanguage, (n: number) => string> = {
-  en: (n) =>
-    n === 0
-      ? 'its jobs are used up: a Save in the River gives it new ones'
-      : n === 1
-        ? 'stops after this job'
-        : `stops after these ${n} jobs`,
-  it: (n) =>
-    n === 0
-      ? 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi'
-      : n === 1
-        ? 'si ferma dopo questo job'
-        : `si ferma dopo questi ${n} job`,
-};
 
 /**
  * B-435-T02: the served batches split for the lanes: each queue's batch number; the open ones, which run on their
@@ -785,7 +757,9 @@ export function riverPlan(
               return !!p && isOwnersStep(p) && !isDone(p);
             }),
           category: n.category,
+          tier: n.tier ?? null,
         })),
+        tier: batchTier(own.filter((n) => !(round === 1 && skipped.has(n.id))).map((n) => n.tier)),
         done: own.filter((n) => isDone(n) && !(round === 1 && skipped.has(n.id))).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,

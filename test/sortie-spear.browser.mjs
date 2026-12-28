@@ -55,7 +55,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const w = WORDS[language];
     const plan = `document.querySelector('nerv-sortie-detail')`;
-    const at = (/** @type {string} */ name) => `${plan}.querySelector('[data-testid=${name}]')`;
+    const at = (/** @type {string} */ name) =>
+      `${plan}.querySelector('[data-testid=${name}] > button, [data-testid=${name}]:not(bx-button)')`;
     const text = (/** @type {string} */ name) => `${at(name)}?.textContent.replace(/\\s+/g, ' ').trim()`;
     const status = () =>
       /** @type {{ status: string }} */ (store.ledger.db.prepare('SELECT status FROM sorties WHERE id=?').get(id))
