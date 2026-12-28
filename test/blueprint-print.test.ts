@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import {
-  grantedRead,
-  prepareBlueprintPrint,
-  printRequestRoute,
-  wantedParts,
-  type GrantedRead,
-} from '../src/blueprint-print.ts';
+import { grantedRead, prepareBlueprintPrint, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
+import { printRequestRoute } from '../src/print-route.ts';
 import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart } from '../src/print-job.ts';
 import { askedStart, readyPlate, startQuestion } from '../src/print-question.ts';
