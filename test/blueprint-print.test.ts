@@ -492,6 +492,52 @@ test('B-483-T02: the first fleet.print of a request carries the words of the own
   );
 });
 
+// B-483-T03: a courtesy, a question or a wish around the print sentence loses no part, and a wish NERV does not follow
+// is told.
+test('B-483-T03: words around a print sentence reach fleet.print with every part named', () => {
+  const ready = () => true;
+  const route = (request: string, phrase = 'stampa la pinna di Smoke', tool = 'fleet.print') =>
+    printRequestRoute(request, tool, ready, { args: { phrase }, first: true });
+  const fin = 'stampa la pinna e le antenne di Smoke';
+  for (const [request, phrase] of [
+    [`ok ${fin}`, fin],
+    [`puoi stampare la pinna e le antenne di Smoke?`, 'stampare la pinna e le antenne di Smoke'],
+    [`${fin} grazie`, fin],
+    [`ciao, ${fin}, per favore`, fin],
+    ["can you print Smoke's fin and two left feet please", "print Smoke's fin and two left feet"],
+  ] as const)
+    assert.deepEqual(route(request, "print Smoke's fin"), { tool: 'fleet.print', args: { phrase } }, request);
+  // The raw reads of the planner give way to the cleaned sentence too.
+  assert.deepEqual(route('ok stampa la pinna di Smoke', undefined, 'fpvbuddy.get_drone'), {
+    tool: 'fleet.print',
+    args: { phrase: 'stampa la pinna di Smoke' },
+  });
+  // A wish NERV does not follow is cut from the phrase and told, even when the planner's phrase had every part.
+  for (const [request, phrase, told] of [
+    [`${fin} in nero`, fin, /«in nero»/],
+    [`${fin} con le ultime revisioni`, fin, /«con le ultime revisioni»/],
+    [`${fin} in nero grazie`, fin, /«in nero»/],
+    ['stampa la pinna di Smoke in nero', 'stampa la pinna di Smoke', /«in nero»/],
+    ['print the fin and the antennas of Smoke in black', 'print the fin and the antennas of Smoke', /"in black"/],
+    ['print the fin of Smoke with the latest revisions', 'print the fin of Smoke', /"with the latest revisions"/],
+  ] as const) {
+    const routed = route(request);
+    assert.deepEqual(routed?.args, { phrase }, request);
+    assert.match(routed?.told ?? '', told, request);
+  }
+  assert.equal(route(fin)?.told, undefined);
+  // The requests that stay with the planner stay with it.
+  for (const request of [
+    'ok stampa anche quella di Butter',
+    'puoi stampare la pinna di Smoke e due piedini di Butter?',
+    'ok quali parti ha Smoke?',
+    'ok stampa la lista dei droni di Marco',
+  ])
+    assert.equal(route(request), undefined, request);
+  // The same words with nothing around them and nothing changed need no route.
+  assert.equal(route('stampa la pinna di Smoke'), undefined);
+});
+
 test('B-483 review: a print request in the listing sense keeps the raw reads the planner chose', () => {
   for (const phrase of ['stampa la lista dei droni di Marco', 'print the parts list of Smoke', 'print my drones list'])
     for (const tool of ['fpvbuddy.get_drone', 'fpvbuddy.list_drones', 'blueprints.blueprint_lookup'])
