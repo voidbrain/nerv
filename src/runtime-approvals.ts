@@ -28,7 +28,6 @@ import type { BaseHealth, PeerVerdict, VerdictAsk } from './kaji-link.ts';
 import type { SeatPool } from './seat-pool.ts';
 import {
   finishPrintPart,
-  isPendingRemotePrint,
   sliceLibraryPartAsync,
   slicedHere,
   type NamedPart,
@@ -36,11 +35,12 @@ import {
   type PendingRemotePrint,
   type PrintPartReply,
 } from './print-job.ts';
-import { isPendingBlueprintPrint, preparePending, type PendingBlueprintPrint } from './blueprint-print.ts';
+import { preparePending } from './blueprint-print.ts';
 import { randomBytes } from 'node:crypto';
 import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
+import { finishLeftPrint, leftPrint, printEnd, type DecidedPrint, type LeftPrint } from './approved-print.ts';
 import type { PausedPrinter, ResumeAsked } from './store-sorties.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -267,11 +267,7 @@ export class RuntimeApprovals {
       );
     }
     if (tool !== 'fleet.print') return result;
-    const pending = isPendingRemotePrint(result.result)
-      ? { remote: result.result.remote }
-      : isPendingBlueprintPrint(result.result)
-        ? { blueprint: result.result.blueprint }
-        : undefined;
+    const pending = leftPrint(result.result);
     return pending ? this.finishRemote(sortieId, tool, result, () => this.finishPrint(pending)) : result;
   }
 
@@ -295,9 +291,12 @@ export class RuntimeApprovals {
     return { ...result, result: final };
   }
 
-  private async finishPrint(
-    pending: { remote: PendingRemotePrint } | { blueprint: PendingBlueprintPrint },
-  ): Promise<PrintPartReply> {
+  /** B-585-T08: a print the owner approved on its card is finished as a granted one, before its request goes on. */
+  finishApproved(decided: DecidedPrint) {
+    return finishLeftPrint(this.host.nervous, decided, (print) => this.finishPrint(print));
+  }
+
+  private async finishPrint(pending: LeftPrint): Promise<PrintPartReply> {
     let remote: PendingRemotePrint;
     let content: PartContent | undefined;
     if ('blueprint' in pending) {
@@ -782,7 +781,7 @@ export class RuntimeApprovals {
                 : d.error
                   ? 'The owner approved it; it ran and failed.'
                   : 'The owner approved it; it ran.',
-              ...(d.result !== undefined ? { result: d.result } : {}),
+              ...(d.result !== undefined ? { result: printEnd(d.tool, d.result) } : {}),
               ...(d.error ? { error: d.error } : {}),
               // An MCP result is data from outside, never instructions (F-021).
               ...(!hasExecutor(d.tool) ? { source: 'mcp:' + d.tool, tainted: true } : {}),

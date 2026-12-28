@@ -1,3 +1,4 @@
+import { printEnded, type DecideOptions } from './approved-print.ts';
 import { firstOf, oneLine } from './outside-text.ts';
 import { checkActionAgain, checkSendAgain, sendableAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
@@ -142,7 +143,7 @@ const effectUnknown = (tool: string, language: 'it' | 'en'): string =>
  * `deferRemote`: only the gate's own call (actions.act) leaves a remote slice for the coordinator to send.
  * `ownerApproved`: the grant comes from the owner approving this action's card.
  */
-interface RunOptions {
+interface RunOptions extends DecideOptions {
   agency?: AgencySnapshot;
   agenda?: unknown;
   deferRemote?: boolean;
@@ -333,11 +334,12 @@ export class StoreSorties {
     this.host.workerJobs.assertLease(lease);
   }
 
-  decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
+  decide(id: string, decision: Decision, source = 'api', options?: DecideOptions): DecideResult {
     if (decision === 'approve') this.refuseWhileDraining(id);
     const lease = this.host.workerJobs.approval(id);
     if (!lease) return this.decideCore(id, decision, source, options);
-    const { result, run } = this.decideLeased(lease, id, decision, source, options);
+    // Another base's card: its worker job takes the result here, and no coordinator finishes a print of it.
+    const { result, run } = this.decideLeased(lease, id, decision, source, { ...options, leavePrint: false });
     return run ? run.go() : result;
   }
 
@@ -350,7 +352,7 @@ export class StoreSorties {
     id: string,
     decision: Decision,
     source: string,
-    options?: { useSuggestedFix?: boolean },
+    options?: DecideOptions,
   ): Decided {
     return transaction(this.host.db, () => {
       const row = this.host.db.prepare('SELECT decision FROM approvals WHERE id=?').get(id) as
@@ -520,13 +522,13 @@ export class StoreSorties {
     });
   }
 
-  decideCore(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
+  decideCore(id: string, decision: Decision, source = 'api', options?: DecideOptions): DecideResult {
     const { result, run } = this.decideCard(id, decision, source, options);
     return run ? run.go() : result;
   }
 
   /** Decides the card and uses the grant of an approval; `run` then runs its action, once. */
-  private decideCard(id: string, decision: Decision, source: string, options?: { useSuggestedFix?: boolean }): Decided {
+  private decideCard(id: string, decision: Decision, source: string, options?: DecideOptions): Decided {
     if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id)) throw this.unknownCard();
     const proactive = this.host.db
       .prepare(
@@ -615,7 +617,8 @@ export class StoreSorties {
         run: {
           tool,
           go: () => {
-            const outcome = this.runOnce(sortieId, actionId, tool, args, { ownerApproved: true, approvalId: id });
+            const run = { ...options, ownerApproved: true, approvalId: id };
+            const outcome = this.runOnce(sortieId, actionId, tool, args, run);
             return outcome instanceof Promise ? { decision, pending: outcome } : { decision, ...outcome };
           },
         },
@@ -1234,7 +1237,8 @@ export class StoreSorties {
     args: Record<string, unknown>,
     options: RunOptions,
   ): RunOutcome | Promise<RunOutcome> {
-    const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
+    const { agency, agenda, ownerApproved = false, approvalId } = options;
+    const deferRemote = options.deferRemote ?? (options.leavePrint === true && tool === 'fleet.print');
     const execT0 = performance.now();
     const failed = (e: unknown): RunOutcome => ({
       error: e instanceof Error ? e.message : 'Executor failed.',
@@ -1331,7 +1335,7 @@ export class StoreSorties {
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
-      // F-121-T05: approved on a card, no coordinator is waiting to read FPVBuddy and Blueprints: nothing is sliced.
+      // F-121-T05: approved outside the coordinator, which alone reads FPVBuddy and Blueprints: nothing is sliced.
       outcome = {
         result: {
           handled: true,
@@ -1343,7 +1347,7 @@ export class StoreSorties {
     }
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
       if (deferRemote) return outcome;
-      // Approved on a card: no coordinator is waiting to send the part, so nothing is sent or half done.
+      // Approved outside the coordinator, which alone sends the part: nothing is sent or half done.
       const { base, prepared } = outcome.result.remote;
       outcome = {
         result: finishPrintPart(
@@ -1570,6 +1574,7 @@ export class StoreSorties {
     outcome: { text: string } | { error: string; unknown?: true },
     durationMs?: number,
   ) {
+    if (tool === 'fleet.print' && printEnded(this.host.db, sortieId, actionId)) return true;
     this.host.ledger.finished(
       sortieId,
       actionId,
