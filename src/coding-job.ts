@@ -2,8 +2,8 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
-import { shippedSteps } from './queues.ts';
-import { findAgy } from './agy-program.ts';
+import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
+import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import { killChild } from './kill-child.ts';
 import { inTurn, joinSharedConfig, replaceAdminFile, type SharedConfigJob } from './shared-git-config.ts';
 import {
@@ -59,6 +59,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
+export { branchStep, inOtherPr };
 export {
   toolDirs,
   gitCommandEnv,
@@ -233,8 +234,6 @@ export const GH_MISSING =
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
 const GH_TIMEOUT_MS = 60_000;
-/** B-516-T02: the look for another PR of the step holds the nervous loop too, so it gives up soon. */
-const OTHER_PR_TIMEOUT_MS = 10_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
 function timedOut(what: string, ms: number, e: unknown): unknown {
@@ -271,91 +270,6 @@ export function defaultPrOpener(
     if (open) return open;
     throw timedOut('gh pr create', timeoutMs, e);
   }
-}
-
-/** B-516-T02: whether a push's error says that another PR has the job's step (refuseStepInOtherPr): a retry says it again. */
-export const inOtherPr = (error: string): boolean => /^PR #\d+ already has /.test(error);
-
-/** The step a queue job's branch names (`coding/<id>-<8 hex>`), or undefined. */
-export const branchStep = (branch: string) =>
-  /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
-
-/**
- * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
- * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
- * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
- * B-516-T12: no OR in a search (gh 2.82 sends it without brackets: half of it had no repository), and only own rows.
- */
-function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
-  const step = branchStep(branch);
-  if (!step) return;
-  type Listed = {
-    number: number;
-    url: string;
-    title: string;
-    state: string;
-    headRefName: string;
-    mergeCommit: { oid: string } | null;
-    files: { path: string }[];
-  };
-  const repo = basename(repoPath);
-  let prs: Listed[];
-  try {
-    const { GH_REPO: _repo, GH_HOST: _host, ...env } = repositoryGitEnv(repoPath);
-    const list = (search: string) =>
-      JSON.parse(
-        execFileSync(
-          'gh',
-          [
-            ...['pr', 'list', '--repo', `voidbrain/${repo}`, '--state', 'all', '--limit', '50', '--search', search],
-            ...['--json', 'number,url,title,state,headRefName,mergeCommit,files'],
-          ],
-          {
-            cwd: repoPath,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            encoding: 'utf8',
-            env,
-            timeout: OTHER_PR_TIMEOUT_MS / 2, // two searches
-          },
-        ),
-      ) as Listed[];
-    const here = `https://github.com/voidbrain/${repo}/pull/`.toLowerCase();
-    // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
-    prs = [...list(`"${step.replace(/-T\d+$/, '')}" in:title`), ...list(`head:coding/${step.toLowerCase()}-`)].filter(
-      (p) => p.url.toLowerCase().startsWith(here),
-    );
-  } catch (e) {
-    console.error(
-      `${branch}: other PRs of ${step} not checked: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
-    );
-    return;
-  }
-  const atStart = (oid: string) => {
-    try {
-      execFileSync('git', ['merge-base', '--is-ancestor', oid, head], {
-        cwd: repoPath,
-        stdio: 'ignore',
-        env: repositoryGitEnv(repoPath),
-      });
-      return true;
-    } catch {
-      return false; // not in the job's history, or a commit this repository does not have yet
-    }
-  };
-  const other = prs.find(
-    (p) =>
-      p.headRefName !== branch &&
-      (p.state === 'OPEN' || (p.state === 'MERGED' && !(p.mergeCommit && atStart(p.mergeCommit.oid)))) &&
-      !(p.files.length && p.files.every((f) => /^docs\/(work|archive)\//.test(f.path))) &&
-      shippedSteps(
-        [`${repo}:${step}`],
-        [{ repo, ref: `PR #${p.number}`, text: `${p.title}\n${p.headRefName.toUpperCase()}` }],
-      ).size > 0,
-  );
-  if (other)
-    throw new Error(
-      `PR #${other.number} already has ${step} (${other.state === 'OPEN' ? 'open' : 'merged'}): nothing was pushed and no PR was opened. This job's work stays on ${branch}.`,
-    );
 }
 
 /**
@@ -671,7 +585,7 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  */
 export async function lendJobGitFolder(
   worktreePath: string,
-  hide?: { mark: { closed: string; open: string }; path: string },
+  hide?: HiddenGit,
 ): Promise<{ gitDir: string; folder: string; bin?: string; giveBack: (take?: boolean) => Promise<void> }> {
   if (process.platform === 'win32')
     throw new Error('No Git folder is lent on Windows: a link in it could be followed.');
@@ -719,15 +633,7 @@ export async function lendJobGitFolder(
       return [name, { ino, size }];
     }),
   );
-  let bin: string | undefined;
-  if (hide) {
-    const git = findAgy(hide.path, 'git');
-    if (!git) throw new Error('git is not on PATH');
-    // Beside the mark, where the job can write nothing.
-    bin = join(hide.mark.open, 'bin');
-    mkdirSync(bin);
-    writeFileSync(join(bin, 'git'), jobGitCommand(git, hide.mark.closed, worktree, gitDir), { mode: 0o755 });
-  }
+  const bin = hide && makeJobGit(hide, worktree, gitDir);
   // The file stays, so that `git worktree prune` keeps the worktree; the folder it names never exists.
   pointGitFile(worktree, hide ? join(hide.mark.closed, 'none') : gitDir);
   const endLoan = async (take: boolean) => {
@@ -851,42 +757,6 @@ export async function lendJobGitFolder(
   };
   let given: Promise<void> | undefined;
   return { gitDir, folder, ...(bin ? { bin } : {}), giveBack: (take = true) => (given ??= endLoan(take)) };
-}
-
-/**
- * B-493-T20: the `git` an agy job finds first on its path. In agy's sandbox, which alone cannot read the mark's closed
- * folder, it names the job's Git folder for a call in the worktree that finds no repository of its own there. Anywhere
- * else, so for agy's own process, it is plain git. macOS's sh reads a case in `$(…)` only with both its parentheses.
- */
-function jobGitCommand(git: string, closed: string, worktree: string, gitDir: string): string {
-  const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
-  return `#!/bin/sh
-git=${quoted(git)}
-plain() { exec "$git" "$@"; }
-[ -r ${quoted(join(closed, 'file'))} ] && plain "$@"
-[ -n "\${GIT_DIR+set}" ] && plain "$@"
-here=$(
-  next=
-  for word in "$@"; do
-    case $next in
-      (folder) cd "$word" 2>/dev/null || exit; next=; continue ;;
-      (value) next=; continue ;;
-    esac
-    case $word in
-      (-C) next=folder ;;
-      (-c | --namespace | --config-env) next=value ;;
-      (--git-dir* | --work-tree* | --bare | init | clone) exit ;;
-      (-*) ;;
-      (*) break ;;
-    esac
-  done
-  case "$(pwd -P)/" in (${quoted(`${worktree}/`)}*) ;; (*) exit ;; esac
-  "$git" rev-parse --git-dir >/dev/null 2>&1 || echo job
-)
-[ "$here" = job ] || plain "$@"
-export GIT_DIR=${quoted(gitDir)} GIT_WORK_TREE=${quoted(worktree)}
-plain "$@"
-`;
 }
 
 const execFileAsync = promisify(execFile);

@@ -16,6 +16,7 @@
     "B-516-T02"
   ],
   "resources": [
+    "src/other-pr.ts",
     "src/coding-job.ts",
     "test/coding-job-other-pr.test.ts",
     "test/queue-standing-grant.test.ts",
