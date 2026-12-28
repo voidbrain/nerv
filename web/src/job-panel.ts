@@ -161,6 +161,8 @@ interface JobView {
       <div class="body" [id]="bodyId()">
         @if (refused()) {
           <p class="meta" role="status" data-testid="cj-refused">{{ t().jpRefused }}</p>
+        } @else if (waits()) {
+          <p class="meta" role="status" data-testid="cj-waits">{{ t().jpElsewhere }}</p>
         }
         <ng-content />
         <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
@@ -484,6 +486,8 @@ export class JobPanel {
   protected readonly ended = signal(false);
   /** The service or the network did not give the job's stream: asked again until it does. */
   protected readonly refused = signal(false);
+  /** B-641: other NERV pages hold the browser's streams. */
+  protected readonly waits = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
   /** F-216-T20: the note is a refusal: it stays while the panel is hidden, until the next press. */
@@ -667,6 +671,7 @@ export class JobPanel {
     await followJob(this.session, jobId, signal, {
       offset: () => this.offset,
       refused: (on) => this.refused.set(on),
+      waits: (on) => this.waits.set(on),
       event: (e) => {
         if (e.event === 'output') {
           const out = e.data as OutputRead;

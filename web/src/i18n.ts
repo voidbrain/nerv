@@ -484,6 +484,8 @@ export const messages = {
     tmFolderGone: 'La cartella {folder} non c’è più, quindi non è partito niente.',
     tmLeave: 'Maiusc+Esc esce dal terminale',
     tmClose: 'Chiudi',
+    tmCloseWaits: 'NERV non ha ancora risposto. Il terminale si chiude quando risponde.',
+    tmCloseFailed: 'Non è stato chiuso.',
     tmAgain: 'Collega di nuovo',
     tmWatch: 'Un’altra vista scrive qui e decide la dimensione.',
     tmTake: 'Scrivi qui',
@@ -727,6 +729,8 @@ export const messages = {
     tmDropUnread:
       'NERV non ha potuto leggere {folders}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     tmDropSilent: 'Nessuna risposta da {folders}: lì NERV non ha cercato.',
+    tmDropAsks:
+      'Forse macOS sta chiedendo il tuo permesso: rispondi alla sua domanda, oppure permettilo in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle. Poi lascia di nuovo il file.',
     tmDropFiles: 'Qui si può lasciare solo un file.',
     tmDropClosed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
     tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
@@ -905,6 +909,8 @@ export const messages = {
     jpNoActions: 'Nessuna azione.',
     jpWaiting: 'Nessuna azione ancora.',
     jpRefused: 'Questo lavoro non si legge ora. NERV continua a provare.',
+    jpElsewhere:
+      'Altre pagine di NERV in questo browser mostrano già dei lavori dal vivo. Questo riprende quando ne chiudi o ne nascondi una.',
     jpEarlier: '{n} azioni precedenti non sono più tenute.',
     jpEarlierOne: 'Un’azione precedente non è più tenuta.',
     cjOutput: 'Output del lavoro',
@@ -2787,6 +2793,8 @@ export const messages = {
     tmFolderGone: 'The folder {folder} is no longer there, so nothing was started.',
     tmLeave: 'Shift+Esc leaves the terminal',
     tmClose: 'Close',
+    tmCloseWaits: 'NERV has not answered yet. The terminal closes when it does.',
+    tmCloseFailed: 'It was not closed.',
     tmAgain: 'Connect again',
     tmWatch: 'Another view types here and sets the size.',
     tmTake: 'Type here',
@@ -3025,6 +3033,8 @@ export const messages = {
     tmDropUnread:
       'NERV could not read {folders}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     tmDropSilent: 'No answer from {folders}, so NERV did not look there.',
+    tmDropAsks:
+      'macOS may be asking for your permission: answer its question, or allow it in System Settings, Privacy & Security, Files and Folders. Then drop the file again.',
     tmDropFiles: 'Only a file can be dropped here.',
     tmDropClosed: 'This terminal is not connected, so nothing was pasted.',
     tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
@@ -3202,6 +3212,8 @@ export const messages = {
     jpNoActions: 'No actions.',
     jpWaiting: 'No actions yet.',
     jpRefused: 'This job cannot be read now. NERV keeps trying.',
+    jpElsewhere:
+      'Other NERV pages in this browser already show jobs live. This one goes on when you close or hide one of them.',
     jpEarlier: '{n} earlier actions are no longer kept.',
     jpEarlierOne: '1 earlier action is no longer kept.',
     cjOutput: 'Job output',

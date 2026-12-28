@@ -102,6 +102,7 @@ const REFUSED = [4401, 1013, 1003];
         }
       </div>
     }
+    <p class="said" role="status" data-testid="tm-close-said">{{ closing() }}</p>
     <p class="said" role="status" data-testid="tm-drop">{{ said() }}</p>
     <p class="said" role="status" data-testid="tm-input-lost">{{ inputLost() ? t().tmInputLost : '' }}</p>
     @if (choice(); as c) {
@@ -198,6 +199,8 @@ export class TerminalWindow {
   /** Whether it took the focus as a new one. */
   private focused = false;
   readonly busy = input(false);
+  /** B-641: what came of a press on Close that did not end it. */
+  readonly closing = input('');
   /** F-174-T25: this terminal ended because `ssh` refused the host's key. */
   readonly hostKey = input<HostKeyTrouble>();
   /** F-174-T73: a terminal without the guard; `key` is the owner's yes at the Mac, which only this page holds. */
@@ -531,7 +534,7 @@ export class TerminalWindow {
     }
   }
   private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
-    const { found, partial, unread, silent, unsafe } = (await this.session.request(
+    const { found, partial, unread, silent, asks, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
@@ -541,6 +544,7 @@ export class TerminalWindow {
     if (this.gone) return undefined;
     if (unsafe) said.add(this.t().tmDropUnsafe);
     if (silent.length) said.add(this.t().tmDropSilent.replace('{folders}', () => silent.join(', ')));
+    if (asks) said.add(this.t().tmDropAsks);
     if (unread.length) said.add(this.t().tmDropUnread.replace('{folders}', () => unread.join(', ')));
     if (!found.length) {
       if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));

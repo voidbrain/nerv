@@ -117,7 +117,17 @@ export class LiveFeed {
   private readonly stale = new Set<DashboardPart>();
   private streamFailures = 0;
 
-  constructor(session: Session, fetcher: typeof fetch, timers: FeedTimers, since: string) {
+  private readonly place: (read: () => Promise<void>) => Promise<unknown>;
+
+  constructor(
+    session: Session,
+    fetcher: typeof fetch,
+    timers: FeedTimers,
+    since: string,
+    /** Runs the stream if this page may hold one now. */
+    place: (read: () => Promise<void>) => Promise<unknown> = (read) => read(),
+  ) {
+    this.place = place;
     this.session = session;
     this.fetcher = fetcher;
     this.timers = timers;
@@ -358,35 +368,38 @@ export class LiveFeed {
     const controller = new AbortController();
     this.stream = controller;
     try {
-      // B-300-T02: with the history page's `since`, each refresh names the parts whose page changed.
-      const response = await this.fetcher('/api/dashboard/stream?since=' + encodeURIComponent(this.since), {
-        headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.body) return;
-      this.streamFailures = 0;
-      this.mode.set('stream');
-      this.schedule();
-      const reader = response.body.getReader(),
-        decoder = new TextDecoder();
-      let pending = '';
-      try {
-        for (;;) {
-          const next = await reader.read();
-          if (next.done) break;
-          const read = readStream(pending, decoder.decode(next.value, { stream: true }));
-          pending = read.pending;
-          if (read.updater) this.updaterMoved.update((n) => n + 1);
-          if (read.queues) this.queuesMoved.update((n) => n + 1);
-          if (read.parts.length) {
-            // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
-            if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);
-            withRead = false;
+      // B-641: with every place taken by other NERV pages, this one polls.
+      await this.place(async () => {
+        // B-300-T02: with the history page's `since`, each refresh names the parts whose page changed.
+        const response = await this.fetcher('/api/dashboard/stream?since=' + encodeURIComponent(this.since), {
+          headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) return;
+        this.streamFailures = 0;
+        this.mode.set('stream');
+        this.schedule();
+        const reader = response.body.getReader(),
+          decoder = new TextDecoder();
+        let pending = '';
+        try {
+          for (;;) {
+            const next = await reader.read();
+            if (next.done) break;
+            const read = readStream(pending, decoder.decode(next.value, { stream: true }));
+            pending = read.pending;
+            if (read.updater) this.updaterMoved.update((n) => n + 1);
+            if (read.queues) this.queuesMoved.update((n) => n + 1);
+            if (read.parts.length) {
+              // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
+              if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);
+              withRead = false;
+            }
           }
+        } finally {
+          await reader.cancel().catch(() => {});
         }
-      } finally {
-        await reader.cancel().catch(() => {});
-      }
+      });
     } catch {
       /* the fallback poll keeps the values current while the stream is down */
     } finally {

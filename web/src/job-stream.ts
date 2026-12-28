@@ -1,5 +1,6 @@
 import { readOutputEvents } from '../../src/coding-job-output.ts';
 import { SW_BYPASS, type Session } from './session.ts';
+import { inNextPlace, JOB_STREAMS, pageLocks } from './stream-slots.ts';
 
 /** A running job's stream that broke off is opened again after this long. */
 const AGAIN_MS = 3000;
@@ -9,21 +10,58 @@ export interface JobStreamReader {
   offset(): number;
   /** Whether the service or the network did not give the stream; it is asked again. */
   refused(on: boolean): void;
+  /** B-641: other NERV pages of this browser hold every stream; this one goes on when one gets free. */
+  waits?(on: boolean): void;
   event(e: { event: string; data: unknown }): void;
+}
+
+const hidden = (): boolean => typeof document !== 'undefined' && document.hidden;
+
+/** Resolves once the page is visible, or nobody asks any more. */
+function shown(signal: AbortSignal): Promise<void> {
+  if (!hidden() || signal.aborted) return Promise.resolve();
+  return new Promise((done) => {
+    const look = () => {
+      if (hidden() && !signal.aborted) return;
+      document.removeEventListener('visibilitychange', look);
+      signal.removeEventListener('abort', look);
+      done();
+    };
+    document.addEventListener('visibilitychange', look);
+    signal.addEventListener('abort', look);
+  });
+}
+
+/** A signal that also ends when the page is hidden. */
+function whileShown(signal: AbortSignal): { signal: AbortSignal; done: () => void } {
+  const page = new AbortController();
+  const end = () => page.abort();
+  const look = () => hidden() && end();
+  if (signal.aborted) end();
+  signal.addEventListener('abort', end);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', look);
+  return {
+    signal: page.signal,
+    done: () => {
+      signal.removeEventListener('abort', end);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', look);
+    },
+  };
 }
 
 /**
  * F-216-T02: follows a job's own stream (its words, its actions, its end) from the start of what the service keeps, until
- * it ends, the service no longer keeps it, or `signal` stops it.
+ * it ends, the service no longer keeps it, or `signal` stops it. A hidden page holds no stream (B-641).
  */
 export async function followJob(
   session: Session,
   jobId: string,
   signal: AbortSignal,
   reader: JobStreamReader,
+  locks = pageLocks(),
 ): Promise<void> {
   let over = false;
-  const read = async (): Promise<void> => {
+  const read = async (signal: AbortSignal): Promise<void> => {
     const response = await fetch(`/api/coding/jobs/${encodeURIComponent(jobId)}/output?after=${reader.offset()}`, {
       headers: { Authorization: 'Bearer ' + session.token(), ...SW_BYPASS },
       signal,
@@ -47,11 +85,23 @@ export async function followJob(
     }
   };
   while (!signal.aborted && !over) {
+    await shown(signal);
+    const page = whileShown(signal);
     try {
-      await read();
+      await inNextPlace(
+        JOB_STREAMS,
+        page.signal,
+        (on) => reader.waits?.(on),
+        () => read(page.signal),
+        locks,
+      );
     } catch {
-      if (!signal.aborted) reader.refused(true);
+      if (!page.signal.aborted) reader.refused(true);
+    } finally {
+      page.done();
     }
-    if (!signal.aborted && !over) await new Promise((done) => setTimeout(done, AGAIN_MS));
+    // Hidden, not broken: shown again it goes on at once.
+    if (page.signal.aborted) continue;
+    if (!over) await new Promise((done) => setTimeout(done, AGAIN_MS));
   }
 }

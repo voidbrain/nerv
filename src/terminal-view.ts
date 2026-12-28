@@ -89,6 +89,8 @@ export interface DropAnswer {
   unread: string[];
   /** Folders that did not answer, at most five; every other one was searched. */
   silent: string[];
+  /** B-642: one of them is a folder for which macOS asks the owner, and it holds the read until the answer. */
+  asks?: true;
   /** A match has a name that cannot be written safely at a prompt; it is left out. */
   unsafe: boolean;
 }

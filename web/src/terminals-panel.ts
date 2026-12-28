@@ -90,6 +90,8 @@ import { WindowsText } from './windows-text.ts';
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
+/** A close without an answer for this long says so. */
+const CLOSE_SLOW_MS = 2000;
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -369,6 +371,7 @@ interface Opens {
                       [terminal]="w.id"
                       [label]="title(w)"
                       [running]="runs(w.id)"
+                      [closing]="closeSays()[w.id] ?? ''"
                       [(fresh)]="fresh"
                       [busy]="shut()"
                       [hostKey]="hostKey(w.id)"
@@ -845,8 +848,12 @@ export class TerminalsPanel {
     const status = e instanceof RequestError ? e.status : 0;
     // Session.request leaves 401 to callers; ending here signs out and closes own windows before LiveFeed polls.
     if (status === 401) return this.session.end();
+    this.note.set(this.why(e));
+  }
+  private why(e: unknown): string {
+    const status = e instanceof RequestError ? e.status : 0;
     // Only the admin token gets a 403 here; the refusal of an action carries the server's own words.
-    this.note.set(status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message);
+    return status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message;
   }
 
   protected launch(agent?: string): Promise<void> {
@@ -1044,19 +1051,29 @@ export class TerminalsPanel {
     this.text.leaves(id, () => void this.close(id));
   }
 
+  /** B-641: what each window says of a Close that waits or was refused. */
+  protected readonly closeSays = signal<Readonly<Record<string, string>>>({});
   /** Ends a terminal; false when the base did not. */
   private async end(id: string): Promise<boolean> {
     this.closing.add(id);
+    const says = (words: string) => this.closeSays.update((all) => ({ ...all, [id]: words }));
+    says('');
+    const slow = setTimeout(() => says(this.t().tmCloseWaits), CLOSE_SLOW_MS);
     try {
       await this.session.request(`terminals/${id}`, { method: 'DELETE' });
     } catch (e) {
       // Gone already is what was asked; anything else leaves the window as it is.
       if (!(e instanceof RequestError && e.status === 404)) {
         this.closing.delete(id);
-        this.failed(e);
+        // In the window itself: the note at the top may be out of view.
+        says(`${this.t().tmCloseFailed} ${this.why(e)}`);
+        if (e instanceof RequestError && e.status === 401) this.session.end();
         return false;
       }
+    } finally {
+      clearTimeout(slow);
     }
+    says('');
     return true;
   }
   protected async close(id: string): Promise<void> {

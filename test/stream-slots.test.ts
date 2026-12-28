@@ -1,6 +1,8 @@
 // B-641: the NERV pages of a browser share few streams, so a press always finds a free request. With Node's own Web Locks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { followJob } from '../web/src/job-stream.ts';
+import type { Session } from '../web/src/session.ts';
 import { inFreePlace, inNextPlace, type Locks } from '../web/src/stream-slots.ts';
 
 const places = (name: string) => ({ name: `${name}-${process.pid}`, places: 2 });
@@ -97,4 +99,46 @@ test('without Web Locks a page reads as before; a failed read is told', async ()
     inFreePlace(places('none'), async () => Promise.reject(new Error('broke')), none),
     /broke/,
   );
+});
+
+test('a hidden page gives its stream back and goes on where it was once it is shown', async () => {
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  Object.defineProperty(globalThis, 'document', { value: page, configurable: true });
+  const turn = (hidden: boolean) => {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event('visibilitychange'));
+  };
+  const asked: { url: string; signal: AbortSignal }[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const signal = init.signal!;
+    asked.push({ url, signal });
+    const body = new ReadableStream({ start: (c) => signal.addEventListener('abort', () => c.error(signal.reason)) });
+    return new Response(body);
+  }) as typeof fetch;
+  const session = { token: () => 'a' } as unknown as Session;
+  const end = new AbortController();
+  let refused = false;
+  let offset = 0;
+  try {
+    const reader = { offset: () => offset, refused: (on: boolean) => void (refused ||= on), event: () => {} };
+    const following = followJob(session, 'job', end.signal, reader, undefined);
+    await soon();
+    assert.equal(asked.length, 1);
+    offset = 7;
+    turn(true);
+    await soon();
+    assert.equal(asked[0]!.signal.aborted, true);
+    assert.equal(asked.length, 1, 'nothing is asked while it is hidden');
+    turn(false);
+    await soon();
+    assert.equal(asked.length, 2);
+    assert.match(asked[1]!.url, /after=7$/);
+    assert.equal(refused, false, 'hidden is no failure');
+    end.abort();
+    await following;
+  } finally {
+    globalThis.fetch = real;
+    Reflect.deleteProperty(globalThis, 'document');
+  }
 });
