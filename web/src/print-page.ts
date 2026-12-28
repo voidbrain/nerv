@@ -80,7 +80,7 @@ import { SignIn } from './sign-in.ts';
                 <bx-alert tone="danger" announce="assertive" data-testid="pr-refused">{{ why === 'failed' ? w().failed : w().refused[why] }}</bx-alert>
               }
               @if (model(); as m) {
-                <bx-model-viewer [label]="w().view.replace('{name}', m.about.file)" [fileName]="m.about.file" [data]="m.stl" />
+                <bx-model-viewer [labels]="w().viewer" [label]="w().view.replace('{name}', m.about.file)" [fileName]="m.about.file" [data]="m.stl" />
                 <p data-testid="pr-about" role="status">{{ w().saved.replace('{name}', m.about.file) }} {{ about(m.about) }} {{ w().bed }}</p>
                 <bx-alert data-testid="pr-check" [tone]="m.check.ok ? 'info' : 'danger'" announce="polite">{{ m.check.text[lang()] }}</bx-alert>
                 @let c = choices();

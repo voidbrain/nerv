@@ -1,3 +1,4 @@
+import type { ModelViewerLabels } from '@voidbrain/bricks/model-viewer';
 import type { ModelRefusal } from '../../src/model-view.ts';
 
 interface PrintWords {
@@ -12,6 +13,8 @@ interface PrintWords {
   reading: string;
   failed: string;
   view: string;
+  /** The model view's own words; Bricks has the English ones. */
+  viewer: Partial<ModelViewerLabels>;
   saved: string;
   bed: string;
   material: string;
@@ -40,6 +43,17 @@ export const PRINT_WORDS: Record<'it' | 'en', PrintWords> = {
     reading: 'Leggo il file…',
     failed: 'NERV non ha preso il file. Riprova.',
     view: 'Anteprima di {name}',
+    viewer: {
+      hint: 'Trascina o usa i tasti freccia per ruotare, la rotella o + e − per lo zoom, 0 per tornare alla vista iniziale.',
+      reset: 'Vista iniziale',
+      wrongKind: 'non è un file STL, 3MF o GLB',
+      unreadable: 'non si legge come',
+      noWebGl: 'letto, ma questo browser non può disegnare in 3D (manca WebGL)',
+      noGeometry: 'nessuna forma',
+      tooManyEntries: 'troppi file al suo interno',
+      tooLarge: 'troppo grande da estrarre',
+      outsideFile: 'richiama un file esterno, non letto',
+    },
     saved: 'Salvato come {name}.',
     bed: 'Sta sul piatto della A1 (256 x 256 mm).',
     material: 'Filamento',
@@ -75,6 +89,7 @@ export const PRINT_WORDS: Record<'it' | 'en', PrintWords> = {
     reading: 'Reading the file…',
     failed: 'NERV did not take the file. Try again.',
     view: 'Preview of {name}',
+    viewer: {},
     saved: 'Saved as {name}.',
     bed: 'It fits the plate of the A1 (256 x 256 mm).',
     material: 'Filament',
