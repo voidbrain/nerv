@@ -4,7 +4,7 @@
   "parent": "F-121",
   "title": "A dropped STL or 3MF lands in the misc folder, and \"print this\" means the last one",
   "goal": "The owner gives NERV a file and says \"print this\", with a material and a count",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-28 in chat: \"i need to be able to say nerv / blueprint such this: print this, material, etc. maybe a drop zone with viewer\". That day they gave a 3MF from their downloads and \"pla ready on n1\" (AMS spool 1), and it was printed by hand",
     "A file sent from NERV's own page (STL or 3MF, not a sliced file) is saved in the print library's misc folder under a safe name; an existing name is never overwritten. Only the owner's signed-in session may send one: another base, a worker or a page of another origin is refused. A step for the window is F-121-T13",
@@ -19,9 +19,20 @@
   ],
   "resources": [
     "src/print-misc.ts",
-    "src/print-upload.ts",
-    "src/panel-server.ts",
-    "test/**"
+    "src/model-file.ts",
+    "src/model-view.ts",
+    "src/print-job.ts",
+    "src/print-reply-text.ts",
+    "src/print-transfer.ts",
+    "src/slicer.ts",
+    "src/executors.ts",
+    "src/server-routes-prints.ts",
+    "src/server-routes.ts",
+    "src/server-route-context.ts",
+    "src/cli.ts",
+    "test/model-file.test.ts",
+    "test/print-drop.test.ts",
+    "evals/gauntlet/**"
   ],
   "capabilities": [
     "typescript",
