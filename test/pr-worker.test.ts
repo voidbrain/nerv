@@ -24,6 +24,7 @@ import { openPr, workerAnswer } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
+import { SWEEP_SOURCE } from '../src/sweep-pr.ts';
 import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { removeDir, scope } from './fixtures/teardown.ts';
 
@@ -930,6 +931,7 @@ test(
           await b.until(() => b.failed() === 1);
           b.store.queues().setControl(1, 'stopped');
         }
+        const before = told(b.store, job).length;
         b.renew();
         b.store.retryLimitedPushes(b.before);
         assert.equal(b.waiting().length, 0);
@@ -938,6 +940,10 @@ test(
         const asked = b.waiting();
         assert.equal(asked.length, 1, 'one card, and nothing pushed without it');
         assert.equal(asked[0]!.card.args.branch, `coding/${job}`);
+        const said = told(b.store, job).slice(before);
+        if (byOwner) assert.deepEqual(said, []);
+        else assert.match(said.join('\n'), /completed\. .*queue no longer covers it: a new card asks you/);
+        assert.equal(lines(b.store), 0);
         await wait(300);
         assert.deepEqual(b.opened(), []);
         assert.equal((await b.approve(asked[0]!.id)).error, undefined);
@@ -963,6 +969,23 @@ test('B-516-T15: a real refusal is told as before and never tried again', { skip
     await wait(300);
     assert.equal(b.failed(), 1);
     assert.deepEqual(b.waiting(), []);
+  } finally {
+    await b.close();
+  }
+});
+
+test("B-516-T15: the closing sweep's own PR keeps its own next look, and asks on no card", { skip }, async () => {
+  const b = await limited();
+  try {
+    const job = 'f-902-t04-0a1b2c3d';
+    b.go(job);
+    const { approvalId } = await b.card(job);
+    const said = await settledOutcome(b.store.decide(approvalId, 'approve', SWEEP_SOURCE));
+    assert.match(String(said.error), /request limit is used up/);
+    b.renew();
+    b.store.retryLimitedPushes(b.after);
+    assert.deepEqual(b.waiting(), []);
+    assert.deepEqual(b.opened(), []);
   } finally {
     await b.close();
   }
