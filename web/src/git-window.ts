@@ -43,6 +43,9 @@ import { TerminalOpener } from './terminal-opener.ts';
 /** The window's folder while the owner has not picked a project. */
 export const NO_PROJECT = 'git';
 
+/** Several Git windows can be open. */
+let windows = 0;
+
 /** What went wrong, in words, with what git said and whether a terminal can help. */
 interface Trouble {
   words: string;
@@ -102,10 +105,11 @@ interface Trouble {
         }
       </bx-alert>
     }
+    <div [id]="panel" [attr.role]="place() === none ? null : 'tabpanel'" [attr.aria-labelledby]="tabs()?.tabId(view()) ?? null">
     @if (history(); as kind) {
-      <nerv-git-history id="git-view" role="tabpanel" [attr.aria-labelledby]="tabs()?.tabId('history')" [place]="place()" [primary]="kind === 'primary'" [branch]="status()?.branch ?? null" [fresh]="fresh()" />
+      <nerv-git-history [place]="place()" [primary]="kind === 'primary'" [branch]="status()?.branch ?? null" [fresh]="fresh()" />
     } @else if (status(); as s) {
-      <div class="body" id="git-view" role="tabpanel" [attr.aria-labelledby]="tabs()?.tabId('changes')">
+      <div class="body">
         <p class="branch">
           <span class="meta">{{ t().gitBranch }}</span>
           <strong data-testid="git-branch">{{ s.branch ?? t().gitNoBranch }}</strong>
@@ -189,6 +193,7 @@ interface Trouble {
         }
       </div>
     }
+    </div>
   `,
   styles: `
     :host {
@@ -298,9 +303,10 @@ export class GitWindow {
   /** F-174-T08: the folder's changes, or the project's commits. */
   protected readonly view = signal('changes');
   protected readonly fresh = signal(0);
+  protected readonly panel = `git-view-${++windows}`;
   protected readonly tabs = viewChild<BxTabs>('views');
   protected readonly viewTabs = computed(() =>
-    (['changes', 'history'] as const).map((id) => ({ id, label: this.w()[id], controls: 'git-view' })),
+    (['changes', 'history'] as const).map((id) => ({ id, label: this.w()[id], controls: this.panel })),
   );
   /** The kind of the folder whose commits are shown; null while its changes are, or before the folders are read. */
   protected readonly history = computed(() =>

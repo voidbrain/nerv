@@ -183,8 +183,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         };
 
         await until(`!!${at('tm-git')}`, 30000);
-        await pickByTyping(on, 'tm-folder', 'lane', 'relay · lane');
         await press('tm-git');
+        await pickByTyping(on, 'git-place', 'lane', 'relay · lane');
         await tab(words.history);
         await until(`${rows}.length === 5`, 15000);
         assert.deepEqual(await evaluate(`${rows}.map((r) => r.querySelector('.bx-gg-subject').textContent)`), [
