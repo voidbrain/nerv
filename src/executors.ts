@@ -9,7 +9,7 @@ import type { Reminder, ReminderInput } from './store.ts';
 import { changeQueue, type QueueBackend } from './queue-ask.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
 import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
-import { spoolWords } from './printer-spools.ts';
+import { printWords } from './print-misc.ts';
 import { printerStatusResult, type PendingPrinterStatus, type PrinterReading } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
@@ -742,8 +742,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
-    args: '{"phrase": the owner\'s Italian or English print request, "answer": optional, only after fleet.print asked back: keep the original phrase whole and give the owner\'s answer here, so one plate holds every part}',
+      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet") or a file of the misc folder by its name ("stampa pick storage da misc", "print pick storage from misc in PLA"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model, part, file or material is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
+    args: '{"phrase": the owner\'s Italian or English print request, "answer": optional, only after fleet.print asked back: keep the original phrase whole and give the owner\'s answers so far here, so one plate holds every part}',
   },
   {
     name: 'batteries.due',
@@ -1569,7 +1569,7 @@ function executeRaw(
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
       // F-121-T05: with FPVBuddy and Blueprints granted, the coordinator reads the part from the drone's blueprint.
-      const { phrase, answer, want } = spoolWords(text(args, 'phrase'), args.answer);
+      const { phrase, answer, want } = printWords(home, text(args, 'phrase'), args.answer);
       if (config && blueprintPrintReady(config.tools) && !libraryOnlyPart(backend.fleet, phrase)) {
         if (phrase.length > 500) throw new Error('Print phrase must contain 1–500 characters.');
         return {

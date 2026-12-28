@@ -185,6 +185,36 @@ describe('F-087-T21: the spool is found by its material', () => {
       },
     ));
 
+  it('a file, a material and a spool in the answers each reach their own place', () =>
+    bench(
+      {
+        ...external('TPU'),
+        ...ams([
+          ['PLA', BLACK],
+          ['PLA', GREEN],
+        ]),
+      },
+      async ({ print, home }) => {
+        for (const n of [1, 2]) writeFileSync(join(home, 'prints', 'misc', `hook-${n}.stl`), cubeStl());
+        const [first, second] = ['AMS spool 1, PLA, #161616', 'AMS spool 2, PLA, #00AE42'];
+        for (const [phrase, answer, file, spool] of [
+          // "la 2" answers which file here, not which spool.
+          ['stampa hook da misc in PLA', 'la 2', 'hook-2', undefined],
+          ['stampa hook da misc in PLA', 'la 1, n2', 'hook-1', second],
+          ['stampa hook da misc', 'hook-2, PLA, bobina 1', 'hook-2', first],
+          ['print hook from misc', 'hook-1 in green PLA', 'hook-1', second],
+          ['print hook-1 from misc', 'PLA on spool 2', 'hook-1', second],
+          ['print hook-1 from misc', 'PLA verde', 'hook-1', second],
+          ['print hook from misc in PLA from spool 2', 'hook-1', 'hook-1', second],
+          ['print hook-1 from misc in PLA', 'n2', 'hook-1', second],
+        ] as const) {
+          const reply = await print(phrase, answer);
+          assert.equal(reply.request?.part.file ?? reply.reply, `misc/${file}.stl`, `${phrase} / ${answer}`);
+          assert.equal(reply.lanPrint?.spool, spool, `${phrase} / ${answer}: ${reply.reply}`);
+        }
+      },
+    ));
+
   it('two spools of the same material and colour: asked, never guessed', () =>
     bench(
       {

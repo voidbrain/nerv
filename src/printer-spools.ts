@@ -247,7 +247,11 @@ function spoolAnswer(answer: string): WantedSpool | undefined {
     .replace(/[.!?,]/gu, ' ')
     .split(/\s+/u)
     .filter(
-      (w) => w && !/^(?:l[aoe]|il|the|quell[ao]|one|us[ae]|from|on|da|dalla|su|sulla|ams|slot|spool|bobina)$/u.test(w),
+      (w) =>
+        w &&
+        !/^(?:l[aoe]|il|the|quell[ao]|one|us[ae]|from|in|on|da|dalla|su|sulla|ams|slot|spool|bobina|tpu|pla|asa|abs|petg)$/u.test(
+          w,
+        ),
     )
     .join(' ');
   const place = /^n?\s?(\d{1,2})$/u.exec(said);

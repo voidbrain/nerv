@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
 import { checkPrintability } from './printability.ts';
+import { spoolWords, type WantedSpool } from './printer-spools.ts';
 import {
   NUMBER_WORDS,
   phraseLanguage,
@@ -37,10 +38,16 @@ const MATERIAL = /^(.+?)[,;]?\s+(in|di|of)\s+([a-z][\w-]*)$/iu;
 const ARTICLE = /^(?:(?:il|lo|la|i|gli|le|the)\s+|l['’]\s*)/iu;
 const POLITE = /[\s,]+(?:per\s+favore|please)$/iu;
 
+const QUOTED = /["“]([^"“”]+)["”]/gu;
+
 /** Parse a misc print request; undefined when the phrase does not end in "da misc" / "from misc". */
 export function parseMiscPhrase(phrase: string): MiscPhrase | undefined {
-  const found = MISC.exec(phrase.trim());
+  // A name in quotes is taken whole, whatever words it holds ("hook in pla.stl").
+  const quoted: string[] = [];
+  const plain = phrase.trim().replace(QUOTED, (_all, text: string) => `quoted${quoted.push(text) - 1}`);
+  const found = MISC.exec(plain);
   if (!found) return undefined;
+  const whole = (text: string) => text.replace(/^quoted(\d+)$/iu, (all, n: string) => quoted[Number(n)] ?? all);
   // Options may stand before or after "misc": "2 copie di clip da misc", "clip da misc, 2 copie in PLA".
   let rest = `${found[1]!.trim()}${found[2]!.replace(/[\s.!?]+$/u, '')}`.replace(POLITE, '');
   let count: number | undefined;
@@ -65,7 +72,11 @@ export function parseMiscPhrase(phrase: string): MiscPhrase | undefined {
     rest = trailing[1]!;
   }
   takeMaterial();
-  return { name: rest.replace(ARTICLE, '').trim(), ...(count ? { count } : {}), ...(material ? { material } : {}) };
+  return {
+    name: whole(rest.replace(ARTICLE, '').trim()),
+    ...(count ? { count } : {}),
+    ...(material ? { material: whole(material) } : {}),
+  };
 }
 
 const EXTENSIONS = ['.stl', '.3mf', '.obj', '.step'];
@@ -124,7 +135,10 @@ export function prepareLoosePrint(
       { sliced: false },
     );
   const profile = pickMiscProfile(readSlicerProfiles(home), misc.material, language);
-  if (profile.status === 'ask') return say(`${picked.file}: ${profile.question}`, { needsAnswer: true });
+  if (profile.status === 'ask')
+    return say(`${picked.file}: ${profile.question.replace('…', () => named(picked.file.slice('misc/'.length)))}`, {
+      needsAnswer: true,
+    });
   const spool = profile.material === 'TPU';
   const plan = it
     ? `${picked.file} da misc: ${copies} ${copies === 1 ? 'copia' : 'copie'}, ` +
@@ -168,19 +182,36 @@ export function prepareLoosePrint(
 
 export type MiscFile = { status: 'ok'; file: string } | { status: 'ask'; question: string };
 
-/** The files of `prints/misc` (not its folders), by name; the closest match, a question when several match or none does. */
-export function pickMiscFile(home: string, name: string, lang: 'it' | 'en' = 'en'): MiscFile {
-  const it = lang === 'it';
+/** The model files of `prints/misc` (not its folders), by name. */
+function miscFiles(home: string): string[] {
   const folder = join(printLibraryRoot(home), 'misc');
-  let files: string[];
   try {
-    files = readdirSync(folder)
+    return readdirSync(folder)
       .filter((file) => EXTENSIONS.some((ext) => file.toLowerCase().endsWith(ext)))
       .filter((file) => statSync(join(folder, file)).isFile())
       .sort();
   } catch {
-    files = [];
+    return [];
   }
+}
+
+/** The one that is called `name`, else each that has all its words (or their beginnings). */
+function matching(files: string[], name: string): string[] {
+  const wanted = key(name);
+  const exact = files.filter((file) => key(file) === wanted || stem(file) === wanted);
+  if (exact.length) return exact;
+  const wantedWords = words(wanted);
+  return files.filter((file) => {
+    const have = words(stem(file));
+    return wantedWords.length > 0 && wantedWords.every((word) => have.some((h) => h.startsWith(word)));
+  });
+}
+
+/** The closest match in the misc folder, or a question when several match or none does. */
+export function pickMiscFile(home: string, name: string, lang: 'it' | 'en' = 'en'): MiscFile {
+  const it = lang === 'it';
+  const folder = join(printLibraryRoot(home), 'misc');
+  const files = miscFiles(home);
   if (!files.length)
     return {
       status: 'ask',
@@ -188,15 +219,7 @@ export function pickMiscFile(home: string, name: string, lang: 'it' | 'en' = 'en
         ? `La cartella misc è vuota o manca (${folder}). Metti prima lì il file.`
         : `The misc folder is empty or missing (${folder}). Put the file there first.`,
     };
-  const wanted = key(name);
-  const exact = files.filter((file) => key(file) === wanted || stem(file) === wanted);
-  const wantedWords = words(wanted);
-  const matches = exact.length
-    ? exact
-    : files.filter((file) => {
-        const have = words(stem(file));
-        return wantedWords.length > 0 && wantedWords.every((word) => have.some((h) => h.startsWith(word)));
-      });
+  const matches = matching(files, name);
   if (matches.length === 1) return { status: 'ok', file: `misc/${matches[0]!}` };
   const listed = (matches.length ? matches : files).join(', ');
   return {
@@ -222,13 +245,16 @@ export function pickMiscProfile(
 ): MiscProfile {
   const it = lang === 'it';
   const names = allowlist.map((profile) => profile.name).join(', ') || '(none)';
-  const candidates = material
-    ? allowlist.filter((profile) =>
-        key(profile.name)
-          .split(/[^a-z0-9]+/u)
-          .includes(key(material)),
-      )
-    : allowlist;
+  const exact = allowlist.filter((profile) => material && key(profile.name) === key(material));
+  const candidates = exact.length
+    ? exact
+    : material
+      ? allowlist.filter((profile) =>
+          key(profile.name)
+            .split(/[^a-z0-9]+/u)
+            .includes(key(material)),
+        )
+      : allowlist;
   if (candidates.length === 1) {
     const profile = candidates[0]!;
     const own = words(profile.name).find((word) => /^(?:tpu|pla|asa|abs|petg)$/iu.test(word));
@@ -247,5 +273,76 @@ export function pickMiscProfile(
       : it
         ? `Quale materiale? Profili ammessi: ${names}. Scrivi "stampa … da misc in <materiale>".`
         : `Which material? Allowed profiles: ${names}. Say "print … from misc in <material>".`,
+  };
+}
+
+// --- The owner's answers ------------------------------------------------------------------------------------------------
+
+const TYPE = /(?<![\p{L}\p{N}])(?:tpu|pla|asa|abs|petg)(?![\p{L}\p{N}])/iu;
+/** Words around an answer ("the a one", "quella b", "spool holder a, please"): they name nothing. */
+const AROUND =
+  /^(?:il|lo|la|l|i|gli|le|the|quell[aoe]|quelli|one|this|that|use|us[ai]|file|profil[eo]?|please|per|favore|in|of|di|from|da|misc)$/u;
+const telling = (text: string) => words(key(text).replace(/[“”"]/gu, ' ')).filter((word) => !AROUND.test(word));
+/** `text` without the first of each word, so what named the file does not name a spool too. */
+const without = (text: string, used: string[]) =>
+  used
+    .reduce((left, word) => {
+      const at = left.toLowerCase().indexOf(word);
+      return at < 0 ? left : `${left.slice(0, at)} ${left.slice(at + word.length)}`;
+    }, text)
+    .replace(/(?<=^|\s)[^\p{L}\p{N}\s,]+(?=\s|$)/gu, ' ')
+    .trim();
+/** A name as a print phrase can carry it. */
+const named = (name: string) => (/^[\p{L}\p{N}._-]+$/u.test(name) ? name : `"${name}"`);
+
+/**
+ * What fleet.print was asked: the words that say what to print, the answer, and the spool. The answer to a question
+ * about a misc file ("which one?", "which material?", "which spool?", or several of them at once) goes into the request:
+ * first the file while the request names none, then the material, then the spool.
+ */
+export function printWords(
+  home: string | undefined,
+  phrase: string,
+  answer?: unknown,
+): { phrase: string; answer?: string; want: WantedSpool } {
+  const asked = spoolWords(phrase);
+  const misc = phrase.length <= 500 ? parseMiscPhrase(asked.phrase) : undefined;
+  if (!home || !misc || typeof answer !== 'string' || !answer.trim()) return spoolWords(phrase, answer);
+  let left = answer.slice(0, 500);
+  let { name, material } = misc;
+  const files = miscFiles(home);
+  const several = matching(files, name);
+  if (several.length !== 1) {
+    // The whole answer first ("la 2" is the file here), then without the spool, the material and its colour.
+    const placed = spoolWords(`print ${left}`).phrase.replace(/^print\s+/u, '');
+    for (const text of [left, placed, placed.split(TYPE)[0]!, placed.split(/[,;]|\s(?:in|di|of)\s/iu)[0]!]) {
+      const used = telling(text);
+      const found = matching(several.length ? several : files, /\.\w+$/u.test(text.trim()) ? text : used.join(' '));
+      if (found.length !== 1) continue;
+      name = found[0]!;
+      left = without(left, used);
+      break;
+    }
+  } else name = several[0]!;
+  const profiles = readSlicerProfiles(home);
+  if (pickMiscProfile(profiles, material).status === 'ask') {
+    const used = telling(left);
+    const exact = profiles.filter((p) => used.length && used.every((word) => words(key(p.name)).includes(word)));
+    if (exact.length === 1) {
+      material = exact[0]!.name;
+      left = without(left, used);
+    }
+  }
+  const type = TYPE.exec(left)?.[0];
+  if (type) material = type;
+  const count = misc.count ?? parseMiscPhrase(`print x from misc ${left}`)?.count;
+  const it = phraseLanguage(phrase) === 'it';
+  const { want } = spoolWords(phrase, left);
+  return {
+    phrase:
+      `${it ? 'stampa' : 'print'} ${named(name)} ${it ? 'da' : 'from'} misc` +
+      (count ? `, ${count} ${it ? 'copie' : 'copies'}` : '') +
+      (material ? ` in ${named(material)}` : ''),
+    want,
   };
 }
