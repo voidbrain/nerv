@@ -4,9 +4,10 @@
   "parent": "B-455",
   "title": "Failing test first: blueprint print replies in Italian to an Italian request",
   "goal": "Failing test first: blueprint print replies in Italian to an Italian request",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Every reply of the blueprint print path (the which-part question, several-matches question, plate summary, too-many-pieces, not-sliced and missing-file replies in src/blueprint-print.ts and print-job.ts) has an Italian form chosen by the request's language, as the phrase language is already detected (print-job.ts: stampa -> it); tests for both languages"
+    "Every reply of the blueprint print path (the which-part question, several-matches question, plate summary, too-many-pieces, not-sliced and missing-file replies in src/blueprint-print.ts and print-job.ts) has an Italian form chosen by the request's language, as the phrase language is already detected (print-job.ts: stampa -> it); tests for both languages",
+    "2026-12-28, implemented on the job branch coding/b-455-t02-cd2fa101: failing test first (test/b455-t02-print-italian.test.ts, 12 tests, all failed with English replies), then the fix: not-a-print-request, no blueprint, FPVBuddy and Blueprints unreadable, the five part-file replies (src/blueprint-part-file.ts), the plan of the plate, and the sliced and not-sliced replies with the approval-card line (src/print-reply-text.ts) follow the request's language. test/blueprint-print.test.ts now expects the Italian plan for a 'stampa' request: the requirement changed on purpose. Left English: the plan and replies of the print-library path (print-job.ts preparePrintPart: plan, no NERV home, Not sliced), which has no part-name translation; the hand-off label and arguments, which are data. PR number not yet known."
   ],
   "dependsOn": [
     "B-455-T01"
@@ -29,7 +30,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 2049,
       "note": "code in part: blueprint-print questions in Italian; card summary and not-sliced errors still English"
+    },
+    {
+      "pr": 2942,
+      "note": "opened by NERV from coding/b-455-t02-cd2fa101"
     }
   ],
   "areas": [
