@@ -16,12 +16,26 @@ export interface PackageRequest {
   why: string;
 }
 
+/** F-228-T05: the `coding.install_package` card: what the owner sees and what the install is bound to. */
+export interface PackageCard {
+  runId: string;
+  jobId: string;
+  repoId: string;
+  branch: string;
+  name: string;
+  version: string;
+  dev: boolean;
+  why: string;
+  /** B-640-T02: the version in use that it replaces; absent for a new package. */
+  replaces?: string;
+}
+
 export const PACKAGE_REQUEST_MARK = 'NERV-PACKAGE-REQUEST';
 
 /** npm's rule for a package name (lowercase, optional scope, at most 214 characters). */
 const NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 /** An exact semantic version: no range, tag, URL or path. */
-const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+export const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 /**
  * The last request line of an agent's final text, checked; undefined when the job asked for nothing. `hide` hides a

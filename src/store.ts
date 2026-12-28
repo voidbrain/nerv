@@ -121,11 +121,11 @@ import {
   CodingJobs,
   type CodingJobEnd,
   type CodingPrProposal,
-  type PackageCard,
   MIN_LEFT_USD,
   NotResumedError,
   codingJobsSchema,
 } from './coding-job-runner.ts';
+import type { PackageCard } from './package-request.ts';
 import { freeGB } from './disk-guard.ts';
 import { nearLimit } from './queue-health.ts';
 import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';

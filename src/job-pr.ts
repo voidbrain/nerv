@@ -16,6 +16,28 @@ import type { CodingJobDeps } from './coding-job-runner.ts';
 import type { JobsOnPrs } from './job-on-pr.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
 
+/** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
+export interface CodingPrProposal {
+  jobId: string;
+  args: {
+    worktreePath: string;
+    branch: string;
+    baseBranch: string;
+    title: string;
+    body: string;
+    draft?: true;
+    diffSummary: string;
+    head: string;
+    existingPrUrl?: string;
+    prBranch?: string;
+  };
+  /**
+   * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
+   * or the branch already had one.
+   */
+  line?: CodingJobLine;
+}
+
 const MAX_TITLE = 200;
 /** What is read of a report: far more than a card holds, so no pattern below ever meets an endless text. */
 const MAX_READ = 20_000;

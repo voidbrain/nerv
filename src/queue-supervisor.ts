@@ -67,7 +67,8 @@ import type { QueueStatus } from './queue-status.ts';
 import { Sweeps } from './queue-sweeps.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { BesideJobs } from './queue-beside.ts';
-import { busyText, jobWaitText } from './job-rules.ts';
+import { endedJob, endedWords, type EndedWait } from './ended-job.ts';
+import { busyText, jobWaitText, prWaitText } from './job-rules.ts';
 import { nextInQueue, type OpenPrCount, type PrWait } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import {
@@ -285,17 +286,7 @@ const WORDS = {
             ? `GitHub answered HTTP ${e.status}`
             : 'GitHub could not be asked'
       }`,
-    prs: (w: PrWait) =>
-      w.open === null
-        ? `the open PRs of ${w.repo} cannot be counted`
-        : w.draftCap !== undefined
-          ? `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some`
-          : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`,
-    tried: 'job ended, step still open: waits for you',
-    unreported: (letter: string, step: string) =>
-      `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
-    fromPr: (letter: string, step: string, pr: number) =>
-      `${letter}: the job on ${step} ended without reporting; marked done from its PR #${pr}.`,
+    ...endedWords.en,
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
@@ -426,17 +417,7 @@ const WORDS = {
             ? `GitHub ha risposto HTTP ${e.status}`
             : 'non è stato possibile interrogare GitHub'
       }`,
-    prs: (w: PrWait) =>
-      w.open === null
-        ? `le PR aperte di ${w.repo} non si contano`
-        : w.draftCap !== undefined
-          ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine`
-          : `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`,
-    tried: 'job finito, passo ancora aperto: aspetta te',
-    unreported: (letter: string, step: string) =>
-      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
-    fromPr: (letter: string, step: string, pr: number) =>
-      `${letter}: il job su ${step} è finito senza riportare; segnato fatto dalla sua PR #${pr}.`,
+    ...endedWords.it,
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
@@ -1930,6 +1911,7 @@ export class QueueSupervisor {
     // queue as Stuck with one inbox message.
     const retry = new Set<string>();
     let left = false;
+    const asks = new Map<string, EndedWait>();
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       // B-614: also a job of an earlier round that waits to go on after its usage limit.
@@ -1938,20 +1920,28 @@ export class QueueSupervisor {
       // B-582: a job of any round reached its use limit since the step was last opened: the step is left out and the
       // batch goes on without it.
       const spent = every.find((j) => j.step === s.step && j.cause === 'use-limit' && j.ended! >= (s.updated ?? ''));
-      if (spent) {
-        const why = this.failure(spent)[this.deps.language()].reason;
-        this.store.progress(
-          queue,
-          s.step,
-          { state: 'skipped', note: `${why} (coding/${spent.jobId})` },
-          ctx.now,
-          (await ctx.graph()) ?? undefined,
-        );
+      // B-640-T01: so is one whose package NERV could not add; opened again since, it starts again.
+      const ended =
+        last?.state === 'ended'
+          ? endedJob(this.deps.db, last, ctx.now, this.deps.language(), this.keepsApprovals())
+          : null;
+      const missing = ended && 'leave' in ended;
+      const reopened = missing && last!.ended! < (s.updated ?? '');
+      if (spent || (missing && !reopened)) {
+        const note = spent
+          ? `${this.failure(spent)[this.deps.language()].reason} (coding/${spent.jobId})`
+          : (ended as { leave: string }).leave;
+        const nodes = (await ctx.graph()) ?? undefined;
+        this.store.progress(queue, s.step, { state: 'skipped', note }, ctx.now, nodes);
         left = true;
         continue;
       }
+      if (ended && !missing) {
+        asks.set(s.step, ended);
+        continue;
+      }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
-      if (last?.state === 'failed' && last.stopped && last.cause === 'cancelled') {
+      if (reopened || (last?.state === 'failed' && last.stopped && last.cause === 'cancelled')) {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
@@ -2225,7 +2215,7 @@ export class QueueSupervisor {
       st.grant = 'ended';
     }
     if (next.prWait) {
-      waits.push(w.prs(next.prWait));
+      waits.push(prWaitText(next.prWait, this.deps.language()));
       causes.add('pr-limit');
       this.landOverLimit(queue, next.prWait, ctx.now);
     }
@@ -2263,7 +2253,12 @@ export class QueueSupervisor {
         causes.add('not-ready');
       }
     }
-    if (open.some((s) => tried.has(s.step))) {
+    for (const a of asks.values()) {
+      waits.push(a.wait);
+      causes.add(a.cause);
+      st.approval ??= a.approval;
+    }
+    if (open.some((s) => tried.has(s.step) && !asks.has(s.step))) {
       waits.push(w.tried);
       causes.add('other');
     }
@@ -2301,7 +2296,10 @@ export class QueueSupervisor {
   }
 
   private cause(job: QueueJob): RunFailure['cause'] {
-    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
+    const known =
+      job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' && job.cause !== 'package'
+        ? job.cause
+        : null;
     return known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
   }
 
