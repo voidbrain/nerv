@@ -863,7 +863,7 @@ async function limited() {
   writeFileSync(join(b.root, 'limit'), '');
   writeFileSync(
     gh,
-    `#!/bin/sh\nif [ "$1" = api ]; then echo ${reset}; exit 0; fi\nif [ "$2" = create ] && [ -e '${b.root}/limit' ]; then echo 'GraphQL: API rate limit already exceeded for user ID 1.' >&2; exit 1; fi\nexec '${gh}-open' "$@"\n`,
+    `#!/bin/sh\nif [ "$1 $2" = 'api graphql' ]; then printf 'HTTP/2.0 200 OK\\nX-Ratelimit-Remaining: 0\\nX-Ratelimit-Reset: ${reset}\\n\\n'; exit 0; fi\nif [ "$1" = api ]; then exit 0; fi\nif [ "$2" = create ] && [ -e '${b.root}/limit' ]; then echo 'GraphQL: API rate limit already exceeded for user ID 1.' >&2; exit 1; fi\nexec '${gh}-open' "$@"\n`,
   );
   chmodSync(gh, 0o755);
   const failed = () =>
