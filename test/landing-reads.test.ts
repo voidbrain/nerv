@@ -194,7 +194,7 @@ describe('B-516-T16 the Landing zone reads what changed', () => {
           author: { login: 'voidbrain' },
           authorAssociation: 'OWNER',
           createdAt: updatedAt,
-          body: buildComment({ verdict: word, head, kind: 'code', findings: `Invented finding ${cycle}.` }),
+          body: buildComment({ verdict: word, head, kind: 'quick', findings: `Invented finding ${cycle}.` }),
         });
         const change = [
           { statusCheckRollup: [running, pr(1).statusCheckRollup][pick(2)] }, // no new time: GitHub gives none
