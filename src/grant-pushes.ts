@@ -75,8 +75,8 @@ export function resumeGrantPushes(host: GrantPushHost): void {
 /**
  * B-516-T15: once GitHub's limit has renewed, each push that met it runs again with the same arguments: the approved
  * commit, title and text. An approval is used once, so one a queue grant gave gets a fresh one under the same grant, if
- * that still holds, in one write transaction as above. The owner's own yes covered the first push only: he is asked
- * again on a new card, and so when the grant no longer holds.
+ * that still holds, in one write transaction as above. The owner's own yes covered the first push only: the owner
+ * is asked again on a new card, and so when the grant no longer holds.
  */
 export function retryLimitedPushes(host: GrantPushHost, now: Date): void {
   for (const r of limitedPushes(host.db, now)) {
