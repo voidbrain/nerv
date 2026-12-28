@@ -68,6 +68,18 @@ test('B-585-T08: NERV stops while an approved print is prepared: the next start 
     assert.equal(store.decide(id, 'approve', 'telegram', { leavePrint: true }).result, undefined);
   }));
 
+test('B-585-T09: a print approved right after the start, while it is sliced, is not told as unknown by the first look', () =>
+  withHome((open) => {
+    const store = open();
+    const { sortie, id, actionId } = waiting(store);
+    store.decide(id, 'approve', 'telegram', { leavePrint: true });
+    store.expire();
+    assert.deepEqual(store.ledger.resumable(), [], 'still being sliced');
+    store.finishedExternal(sortie, actionId, 'fleet.print', { text: '{"handled":true,"sliced":false,"reply":"No."}' });
+    const claim = store.claimResume(sortie)!;
+    assert.doesNotMatch(claim.decisions[0]!.error ?? '', /does not know|non sa/);
+  }));
+
 test('B-585-T08: the card says what will be sliced, and that the printer waits for its own card', () =>
   withHome((open) => {
     const store = open();

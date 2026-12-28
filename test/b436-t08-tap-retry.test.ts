@@ -11,15 +11,20 @@ import { TelegramChannel } from '../src/telegram.ts';
 const OWNER = 1111;
 const APPROVAL = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
-const tapOn = async (decide: (calls: number) => unknown, tapRetryMs = 3000) => {
+const tapOn = async (decide: (calls: number) => unknown, tapRetryMs = 3000, lateAnswer = false) => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-b436-t08-'));
   const answers: string[] = [];
   const markups: unknown[] = [];
+  const sent: string[] = [];
   let decides = 0;
   const api = {
-    send: async () => ({ message_id: 1 }),
+    send: async (_chat: number, text: string) => (sent.push(text), { message_id: 1 }),
     call: async (method: string, body: Record<string, unknown>) => {
-      if (method === 'answerCallbackQuery') answers.push(String(body.text));
+      if (method === 'answerCallbackQuery') {
+        // B-585-T09: Telegram refuses the answer to a tap that comes late.
+        if (lateAnswer) throw new Error('Telegram answerCallbackQuery failed: query is too old');
+        answers.push(String(body.text));
+      }
       if (method === 'editMessageReplyMarkup') markups.push(body);
       return { message_id: 1 };
     },
@@ -53,7 +58,7 @@ const tapOn = async (decide: (calls: number) => unknown, tapRetryMs = 3000) => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  return { answers, markups, decides: () => decides };
+  return { answers, markups, sent, decides: () => decides };
 };
 
 const full = () => new RpcFault(-32004, 'Process queue is full.');
@@ -75,6 +80,12 @@ test('a queue that stays full answers as before and keeps the buttons', async ()
   assert.ok(r.decides() > 1);
   assert.deepEqual(r.answers, ['Could not apply it.']);
   assert.equal(r.markups.length, 0);
+});
+
+test('B-585-T09: a late answer Telegram refuses still lets the buttons go and the result be sent', async () => {
+  const r = await tapOn(() => ({ decision: 'approve', result: 'ok' }), 3000, true);
+  assert.equal(r.markups.length, 1);
+  assert.equal(r.sent.length, 1);
 });
 
 test('a timeout (-32001) or any other error is never tried again', async () => {
