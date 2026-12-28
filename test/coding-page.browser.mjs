@@ -102,7 +102,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const nav = `document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`;
           // Owner 2026-12-14 ("Workshop link yes"): the Dashboard and the Coding page link to the Workshop.
           const workshopLink = `document.querySelector('nerv-dashboard nav [data-testid="nav-workshop"]')?.getAttribute('href') ?? ''`;
+          // F-121-T13: and to the Print window, in the owner's language.
+          const printLink = `(() => { const a = document.querySelector('nerv-dashboard nav a[href="/print"]'); return a && a.textContent.trim(); })()`;
+          const printName = language === 'it' ? 'Stampa' : 'Print';
           assert.equal(await evaluate(workshopLink), '/workshop', 'Workshop link on the Dashboard');
+          assert.equal(await evaluate(printLink), printName, 'Print link on the Dashboard');
           assert.equal(await evaluate(`${nav}?.textContent.trim()`), WORDS[language].nav);
           await evaluate(`${nav}.click()`);
           await until(
@@ -126,6 +130,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             false,
           );
           assert.equal(await evaluate(workshopLink), '/workshop', 'Workshop link on the Coding page');
+          assert.equal(await evaluate(printLink), printName, 'Print link on the Coding page');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('nerv-dashboard main')),

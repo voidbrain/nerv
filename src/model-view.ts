@@ -38,6 +38,8 @@ export interface ModelAbout {
   project: boolean;
   /** The printer it was made for, when it is not the A1. */
   madeFor?: string;
+  /** The filament its parts are set to, as the file writes it: "PLA". */
+  material?: string;
   settings: KeptSettings;
   /** The parts did not lie on one plate: NERV moved them together. */
   moved?: true;
@@ -85,6 +87,9 @@ export function aboutModel(about: ModelAbout, language: 'it' | 'en', sliced?: Ke
         ? `È fatto per la ${about.madeFor}: è affettato di nuovo per la A1.`
         : `It was made for the ${about.madeFor}: it is sliced anew for the A1.`,
     );
+  // In the chat the plan names the filament.
+  if (about.material && !sliced)
+    out.push(it ? `Il filamento del file è ${about.material}.` : `The file's filament is ${about.material}.`);
   if (about.moved)
     out.push(
       it

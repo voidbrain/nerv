@@ -66,6 +66,7 @@ import { EvaCagesPanel } from '../eva-cages-panel.ts';
 import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { EvaColumns } from './eva-columns.ts';
+import { PageLinks } from './page-links.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
@@ -130,6 +131,7 @@ function wideScreen() {
     ToolsPanel,
     CrtOverlay,
     EvaColumns,
+    PageLinks,
     ModelsPanel,
     ModulesPanel,
     LilithPanel,
@@ -222,26 +224,7 @@ function wideScreen() {
           <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
           <nerv-base-switcher />
         }
-        <nav [attr.aria-label]="t().dashViews">
-          @if (workshop || coding || gauntlet || apps) {
-            <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
-          }
-          @if (!workshop) {
-            <!-- Owner 2026-12-14: "Workshop link yes". -->
-            <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
-          }
-          @if (!coding) {
-            <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
-          }
-          @if (!apps) {
-            <a routerLink="/apps" data-testid="nav-apps">{{ t().appsBrand }}</a>
-          }
-          @if (!gauntlet) {
-            <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
-          }
-          <a routerLink="/">{{ t().hmBrand }}</a>
-          <a href="/dashboard/">{{ t().oldDashboard }}</a>
-        </nav>
+        <nav nervPageLinks [workshop]="workshop" [coding]="coding" [gauntlet]="gauntlet" [apps]="apps"></nav>
       </ng-template>
       <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
            colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
@@ -502,15 +485,6 @@ function wideScreen() {
       margin: 0;
       font-size: 13px;
     }
-    /* The global nav rule puts 65 px above every nav; the header's sits on its line. */
-    nav {
-      display: flex;
-      gap: 12px;
-      margin: 0;
-    }
-    nav a {
-      color: inherit;
-    }
     /* The Workshop's snapshot line and its Refresh icon button sit on the header line. */
     .ws-status {
       display: flex;
@@ -535,12 +509,9 @@ function wideScreen() {
       border-color: var(--accent);
       color: var(--brand-fg);
     }
-    /* The glyphs are drawn, not read: the button and the link are named in words. */
+    /* The glyph is drawn, not read: the button is named in words. */
     .ws-refresh::before {
       content: '↻' / '';
-    }
-    .ws-back::before {
-      content: '← ' / '';
     }
     :host(.ws) .dash-head {
       gap: 8px 12px;
