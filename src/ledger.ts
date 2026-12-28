@@ -863,7 +863,6 @@ export class Ledger {
   }
   private exchange(sortieId: string, requestPayload: string): Turn & { about?: string } {
     const asLocal = this.db.prepare(AS_LOCAL).get(sortieId);
-    const peer = this.db.prepare(FROM_PEER).get(sortieId);
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -880,7 +879,7 @@ export class Ledger {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
       ...(asLocal ? { local: true as const } : {}),
-      ...(peer ? { peer: true as const } : {}),
+      ...(this.db.prepare(FROM_PEER).get(sortieId) ? { peer: true as const } : {}),
       request: text,
       ...(about ? { about } : {}),
       ...(reply ? { reply: (JSON.parse(reply.payload) as { text: string }).text } : {}),
