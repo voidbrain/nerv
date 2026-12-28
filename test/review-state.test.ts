@@ -103,6 +103,7 @@ describe('F-241-T03 where a PR stands with its review', () => {
         [change('mine'), change('mine', 3, 'diff --git a/evil.ts b/evil.ts\nnew file mode 100644\n')],
         [change('mine'), ''],
         [picture('2'), picture('3')],
+        ['', ''],
       ] as const)
         assert.equal(await state([first, merge(HEAD)], both(before, after)), 'outdated');
     });

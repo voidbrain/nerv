@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
 import { cloudAllows, cloudRefusal, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
+import { routed } from './route-decision.ts';
 const accounting = new AsyncLocalStorage<{
   observation: UsageObservation | null;
   cloudSpend?: CloudSpend;
@@ -609,11 +610,11 @@ process.on('message', (value: unknown) => {
     return marked(() =>
       accounting.run(context, async () => {
         try {
-          return { value: await execute(), accounting: context.observation };
+          return { value: await execute(), ...routed(method, who, params, context) };
         } catch (e) {
           return {
             failure: e instanceof RpcFault ? e.message : 'Model route failed.',
-            accounting: context.observation,
+            ...routed(method, who, params, context),
           };
         } finally {
           calls.delete(id);

@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { besideJobsGitEnv, commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
-import { GIT_GUARD, landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
+import { landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
+import { GIT_GUARD } from './verified-git.ts';
 
 /**
  * F-228-T04: installs an approved package for a coding job, outside the job's sandbox and never in its worktree.

@@ -45,7 +45,7 @@
   "src/printer-lan.ts": 761,
   "src/queue-grants.ts": 689,
   "src/queue-store.ts": 1637,
-  "src/queue-supervisor.ts": 2368,
+  "src/queue-supervisor.ts": 2337,
   "src/reminder-time.ts": 706,
   "src/root-migration.ts": 733,
   "src/rpc-schemas.ts": 1471,

@@ -81,7 +81,7 @@ import {
 } from './step-taken.ts';
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
-import { doneStepPrs } from './verify-job.ts';
+import { VerifyJobs } from './verify-job.ts';
 export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
@@ -562,6 +562,7 @@ export class QueueSupervisor {
   private readonly started: string;
   private readonly weeks: WeekNotices;
   private readonly sweepPrs: SweepPrAsks;
+  private readonly verifyJobs: VerifyJobs;
 
   private readonly beside: BesideJobs;
   constructor(deps: QueueSupervisorDeps) {
@@ -573,6 +574,7 @@ export class QueueSupervisor {
     });
     this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db, () => deps.base ?? null);
+    this.verifyJobs = new VerifyJobs(this.store);
     new EvaJobs(deps.db);
     this.sweepPrs = new SweepPrAsks(deps.db);
     this.weeks = new WeekNotices(deps.db);
@@ -833,7 +835,7 @@ export class QueueSupervisor {
     }
     await this.lateSweep(now, graph);
     if (this.deps.openSweepPr) this.sweepPrs.ask(this.deps.openSweepPr, now, this.deps.log);
-    await this.verifyLanded();
+    this.verifyJobs.pass(this.deps);
     this.trackHolds(out, now);
     this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
@@ -1054,39 +1056,6 @@ export class QueueSupervisor {
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
-  }
-
-  /**
-   * F-240-T02: after a train landed, one verify job per repository starts for the queue steps whose PRs it merged
-   * (docs/decisions/verify-job.md). Each lander row is handled once, kept across restarts; a merged row whose PR belongs
-   * to no queue step is marked with the rest and starts nothing. A job that fails to start leaves its rows unmarked,
-   * so the next pass tries again.
-   */
-  private async verifyLanded(): Promise<void> {
-    const { landings, startVerify } = this.deps;
-    if (!landings || !startVerify) return;
-    const all = landings();
-    if (!all) return;
-    const seen = this.store.verifiedLandings();
-    if (this.deps.verifyFromNow && !seen.has(0)) {
-      this.store.markVerified([0, ...all.filter((l) => l.state === 'merged').map((l) => l.id)]);
-      return;
-    }
-    const byRepo = new Map<string, { id: number; pr: number }[]>();
-    for (const l of all)
-      if (l.state === 'merged' && !seen.has(l.id)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
-    for (const [repo, rows] of byRepo) {
-      const prs = rows.map((r) => r.pr);
-      const steps = this.store.doneStepsOfPrs(repo, prs);
-      try {
-        if (steps.length) await startVerify({ repo, steps }, doneStepPrs(this.deps.db, repo, prs));
-        this.store.markVerified(rows.map((r) => r.id));
-      } catch (e) {
-        console.error(
-          `Verify job for ${repo} did not start: ${e instanceof Error ? e.message : String(e)}; tried again.`,
-        );
-      }
-    }
   }
 
   /**

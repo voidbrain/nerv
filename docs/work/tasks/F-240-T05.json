@@ -12,14 +12,18 @@
     "Owner 2026-12-21 in chat: \"F-240-T05 ok\" (the 6 h scope growth from F-240-T02 confirmed, may be queued)",
     "2026-12-28, part done (branch coding/f-240-t05-1f08fa3c, job f-240-t05): src/verify-job.ts (runVerify, verifyWiring) and the runtime now give the supervisor `landings` and `startVerify`; the first pass after the wiring takes past rows as handled; test/verify-job.test.ts covers the three outcomes, a retry after a failed start, the per-repository filter and the join. Left: the flake-history and live-wiring checks have no source yet (the job names that and closes nothing), and the job reports to the service log: it writes no dated line, owner step or closure into the records yet.",
     "From #2260's review: the first pass after wiring must not treat every past merged lander row as new (one verify job per repository would take every historical done step, against the design's ~30 a night): start from the rows after the wiring, with a test; also test a retry after a failed start and the per-repository filter",
-    "2026-12-28, review of #2925: it starts nothing but reads through gh, and writes only which lander rows it has handled and a report in the service log. Repaired, tests first: a train still on its way at the first pass gets its job once it lands, and rows that could not be read are not taken for none, which would have made all history new. Left, beside the two checks and the writing: a train is looked at once, right after it lands, when CI on main has hardly begun, so its steps read \"CI on main is still running\" and are not looked at again; the job must wait for that run or come back"
+    "2026-12-28, review of #2925: it starts nothing but reads through gh, and writes only which lander rows it has handled and a report in the service log. Repaired, tests first: a train still on its way at the first pass gets its job once it lands, and rows that could not be read are not taken for none, which would have made all history new. Left, beside the two checks and the writing: a train is looked at once, right after it lands, when CI on main has hardly begun, so its steps read \"CI on main is still running\" and are not looked at again; the job must wait for that run or come back",
+    "2026-12-28, part done (branch coding/f-240-t05-41a6b668, job f-240-t05-41a6b668): runVerify now waits for CI on main (up to 40 looks, 60 s apart) and judges a step again while its reason is \"CI on main is still running\"; test first, in test/verify-job.test.ts. Left: the flake-history and live-wiring checks have no source yet, and the job writes no dated line, owner step or closure into the records yet.",
+    "2026-12-28, review of #2937, repaired with tests first: the supervisor's pass waited for the whole job, so waiting for CI would have held every queue. The job runs beside the pass now (VerifyJobs in src/verify-job.ts), one at a time per repository; its lander rows are marked when it ends, so a restart in the middle runs it again. It looks up to 12 times, 5 min apart, instead of every minute, to spare GitHub's limit. The step stays open: the flake-history and live-wiring checks have no source, and nothing is written into the records"
   ],
   "dependsOn": [
     "F-240-T02"
   ],
   "resources": [
     "AGENTS.md",
-    "docs/decisions/verify-job.md"
+    "docs/decisions/verify-job.md",
+    "src/queue-supervisor.ts",
+    "test/queue-verify-trigger.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -47,6 +51,14 @@
     {
       "pr": 2931,
       "note": "recorded in the thirteenth group"
+    },
+    {
+      "pr": 2937,
+      "note": "opened by NERV from coding/f-240-t05-41a6b668"
+    },
+    {
+      "pr": 2938,
+      "note": "joined in the fifteenth group"
     }
   ],
   "areas": [

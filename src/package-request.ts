@@ -1,7 +1,7 @@
-import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { besideJobsGitEnv } from './coding-job.ts';
 import { remoteGitText } from './remote-git.ts';
+import { GIT_GUARD, rootFile } from './verified-git.ts';
 
 /**
  * F-228-T03: a coding job that needs an npm package stops with a structured request instead of installing it (a job
@@ -124,27 +124,7 @@ export function knownPackages(lockTexts: readonly string[]): KnownPackages {
   return known;
 }
 
-/** Git options for every read NERV does in a repository a job touched: no fsmonitor, no automatic maintenance. */
-export const GIT_GUARD = ['-c', 'core.fsmonitor=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
-
 const MAX = 64 * 1024 * 1024;
-/** One git call as a child process the event loop does not wait for (B-436-T13). */
-const gitOut = (repo: string, args: string[], input?: Buffer) =>
-  new Promise<Buffer>((done, fail) => {
-    const options = { encoding: 'buffer', maxBuffer: MAX, env: besideJobsGitEnv(repo) } as const;
-    const child = execFile('git', [...GIT_GUARD, '-C', repo, ...args], options, (e, out) => (e ? fail(e) : done(out)));
-    child.stdin?.on('error', () => undefined);
-    child.stdin?.end(input);
-  });
-
-/** An object whose content hashes to its name: a swapped loose file or pack (B-392) reads as missing. */
-async function verifiedObject(repo: string, type: 'commit' | 'tree' | 'blob', name: string): Promise<Buffer> {
-  const raw = await gitOut(repo, ['cat-file', type, name]);
-  if ((await gitOut(repo, ['hash-object', '-t', type, '--stdin'], raw)).toString().trim() !== name)
-    throw new Error(`${name} does not match its content`);
-  return raw;
-}
-
 const FETCH_TIMEOUT_MS = 30_000;
 
 /**
@@ -168,20 +148,8 @@ export async function landedFile(
     });
     const head = rawHead.split(/\s/)[0] ?? '';
     if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head)) return undefined;
-    const tree = /^tree ([0-9a-f]+)$/m.exec((await verifiedObject(repo, 'commit', head)).toString('utf8'))?.[1];
-    if (!tree) return undefined;
-    const raw = await verifiedObject(repo, 'tree', tree);
-    const size = head.length / 2;
-    for (let i = 0; i < raw.length;) {
-      const space = raw.indexOf(0x20, i);
-      const nul = raw.indexOf(0, space);
-      const mode = raw.subarray(i, space).toString();
-      const name = raw.subarray(space + 1, nul).toString('utf8');
-      const id = raw.subarray(nul + 1, nul + 1 + size).toString('hex');
-      i = nul + 1 + size;
-      if (name === file)
-        return mode === '100644' ? (await verifiedObject(repo, 'blob', id)).toString('utf8') : undefined;
-    }
+    const git = { cwd: repo, env: besideJobsGitEnv(repo), ...(signal ? { signal } : {}) };
+    return (await rootFile(git, head, file)) ?? undefined;
   } catch {
     // No origin, no such branch, an object missing or not matching its name.
   }
