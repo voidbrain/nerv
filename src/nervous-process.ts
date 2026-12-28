@@ -8,7 +8,7 @@ import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { RunReason } from './instrumentality-runs.ts';
-import { parsePrices, type UsageObservation } from './model-usage.ts';
+import { parsePrices, readPrices, type UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
@@ -340,7 +340,7 @@ process.on('message', (value: unknown) => {
         pieceModel.answered(params as unknown as PieceModelReply & { id: string });
         return {};
       case 'usage.cloudSpend':
-        return store.usage.cloudSpend(params.since as string);
+        return store.usage.cloudSpend(params.since as string, readPrices(process.argv[3]!));
       case 'usage.page':
         return store.usage.page(params.before as number | undefined, params.limit as number | undefined);
       case 'runtime.ping':
