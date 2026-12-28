@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-585-T09",
+  "parent": "B-585",
+  "title": "A slow approved print still gets its result message on Telegram",
+  "goal": "The owner who approves on Telegram reads the result also when the action takes longer than Telegram waits for the answer to a tap",
+  "status": "planned",
+  "acceptance": [
+    "When Telegram refuses the answer to a tap because it comes late, the buttons of the card still go and the result message is still sent; the same for every slow action approved there",
+    "A print approved right after NERV starts, before its first scheduled look, is not told as \"NERV does not know\" while it is still being sliced",
+    "Failing tests first, with invented data",
+    "Planned 2026-12-28 from the review of B-585-T08, by reading src/telegram.ts and src/store-sorties.ts. Not measured: how long Telegram waits, and how long the time before the first look is"
+  ],
+  "dependsOn": [
+    "B-585-T08"
+  ],
+  "resources": [
+    "src/telegram.ts",
+    "src/store-sorties.ts",
+    "test/b436-t08-tap-retry.test.ts",
+    "docs/work/tasks/B-585-T09.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed, from the code: one call of the Telegram channel, the first look after a start and their tests. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
