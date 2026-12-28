@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PrintEndWatch, printEndText } from '../src/printer-end.ts';
+import type { PrinterReading } from '../src/printer-status.ts';
+
+const MIN = 60_000;
+
+/** A fake A1: each look gives the next reading (an Error is a printer that does not answer). */
+function watch(readings: (PrinterReading | Error)[], language: 'it' | 'en' = 'en') {
+  const told: string[] = [];
+  let clock = 0;
+  const queue = [...readings];
+  const w = new PrintEndWatch({
+    read: async () => {
+      const next = queue.shift()!;
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    notify: (text) => told.push(text),
+    language: () => language,
+    now: () => clock,
+  });
+  return {
+    told,
+    /** Looks once, `afterMin` minutes after the last look. */
+    async look(afterMin: number) {
+      clock += afterMin * MIN;
+      await w.tick();
+    },
+  };
+}
+
+test('a print seen from its start and then finished is told once, with its time against the estimate', async () => {
+  const w = watch([
+    { state: 'RUNNING', percent: 1, minutesLeft: 99 },
+    { state: 'RUNNING', percent: 50, minutesLeft: 50 },
+    { state: 'FINISH', percent: 100, minutesLeft: 0 },
+    { state: 'FINISH', percent: 100, minutesLeft: 0 },
+  ]);
+  await w.look(5);
+  await w.look(50);
+  assert.deepEqual(w.told, []);
+  await w.look(50);
+  assert.deepEqual(w.told, ['The print is finished. Took 100 min, estimated 100.']);
+  await w.look(5);
+  assert.equal(w.told.length, 1);
+});
+
+test('a print that fails with an error of its own is told as failed, in Italian too', async () => {
+  const w = watch(
+    [
+      { state: 'RUNNING', percent: 2, minutesLeft: 49 },
+      { state: 'FAILED', percent: 30, faults: ['0300-4001'] },
+    ],
+    'it',
+  );
+  await w.look(1);
+  await w.look(15);
+  assert.deepEqual(w.told, ['La stampa è fallita. Durata 15 min, stimati 50.']);
+});
+
+test('a print cancelled at the printer is told as stopped, not failed', async () => {
+  const w = watch([
+    { state: 'RUNNING', percent: 10, minutesLeft: 60 },
+    { state: 'FAILED', percent: 12, faults: ['0300-400C'] },
+  ]);
+  await w.look(1);
+  await w.look(5);
+  assert.match(w.told[0]!, /^The print was stopped\./);
+});
+
+test('a print seen only in the middle says no time, and one never seen running says nothing', async () => {
+  const w = watch([{ state: 'RUNNING', percent: 60, minutesLeft: 20 }, { state: 'FINISH' }, { state: 'FINISH' }]);
+  await w.look(1);
+  await w.look(20);
+  assert.deepEqual(w.told, ['The print is finished.']);
+  await w.look(5);
+  assert.equal(w.told.length, 1);
+});
+
+test('a printer that does not answer neither ends nor loses the print being watched', async () => {
+  const w = watch([
+    { state: 'RUNNING', percent: 1, minutesLeft: 10 },
+    new Error('connection'),
+    { state: 'OFFLINE' },
+    { state: 'FINISH' },
+  ]);
+  await w.look(1);
+  await w.look(1);
+  await w.look(1);
+  await w.look(1);
+  assert.deepEqual(w.told, ['The print is finished. Took 3 min, estimated 10.']);
+});
+
+test('the printer is asked once a minute while a print runs, and every five minutes otherwise', async () => {
+  const w = watch([{ state: 'IDLE' }, { state: 'RUNNING', percent: 1, minutesLeft: 10 }, { state: 'FINISH' }]);
+  await w.look(0);
+  await w.look(4); // too soon: not read
+  await w.look(1);
+  await w.look(0.5); // too soon: not read
+  await w.look(1);
+  assert.equal(w.told.length, 1);
+});
+
+test('the notice has its Italian and English words', () => {
+  assert.equal(printEndText({ end: 'finished' }, 'it'), 'La stampa è finita.');
+  assert.equal(printEndText({ end: 'stopped', tookMin: 3 }, 'en'), 'The print was stopped. Took 3 min.');
+});
