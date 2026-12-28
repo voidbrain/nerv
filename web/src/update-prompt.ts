@@ -50,6 +50,7 @@ type Messages = { [K in keyof (typeof messages)['en']]: string };
       --bx-control-radius: 5px;
       --bx-font-size-md: 1em;
       --bx-font-weight-medium: 600;
+      --bx-line-height-tight: normal;
     }
     .later {
       --bx-button-bg: transparent;
