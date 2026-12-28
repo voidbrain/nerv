@@ -67,19 +67,21 @@ async function base(
   cloud: object,
   plans: { local?: object[]; cloud?: object[] } = {},
   route: 'local' | 'cloud' = 'local',
+  misato: object = { route },
 ) {
-  const heard = { local: [] as string[], cloud: [] as string[] };
+  const heard = { local: [] as string[], cloud: [] as string[], models: [] as string[] };
   const serve = async (route: 'local' | 'cloud') => {
     const server = createServer((req, res) => {
       let body = '';
       req
         .on('data', (c) => (body += c))
         .on('end', () => {
-          const asked = JSON.parse(body || '{}') as { messages?: { content: unknown }[] };
+          const asked = JSON.parse(body || '{}') as { model: string; messages?: { content: unknown }[] };
           const last = asked.messages?.at(-1)?.content;
           const words = typeof last === 'string' ? last : JSON.stringify(last ?? '');
           if (!words.includes('request')) return void res.writeHead(404).end('{}');
           heard[route].push(words);
+          heard.models.push(asked.model);
           const text = JSON.stringify(plans[route]?.shift() ?? { reply: `From the ${route} model.` });
           res.setHeader('content-type', 'application/json');
           res.end(
@@ -117,7 +119,7 @@ async function base(
     models: {
       local: { baseUrl: `${await serve('local')}/v1`, model: 'invented-model' },
       cloud: { provider: 'anthropic', enabled: true, model: CLOUD, monthlyLimitEur: 10, eurPerUsd: 1, ...cloud },
-      roles: { misato: { route } },
+      roles: { misato },
     },
   });
   writeFileSync(join(home, 'config.json'), config);
@@ -184,6 +186,46 @@ test(
     assert.equal(stops.length, 3);
   },
 );
+
+test('an answer that NERV wrote names no route: a card that waits', async (t) => {
+  const said: Partial<ChatReply>[] = [
+    { waiting: [{ id: 'card-1' }] as unknown as ChatReply['waiting'] },
+    { question: { text: 'Which one?' } as unknown as NonNullable<ChatReply['question']> },
+  ];
+  const ask = await link(t, {
+    chat: (async (_message, _conversation, options) => {
+      options!.stop!.answered?.('claude-api');
+      return { sortieId: 'sortie-a', steps: [], waiting: [], ...said.shift() };
+    }) as Chat,
+  } as unknown as StoreApi);
+  const card = await ask({ question: 'Do it', route: 'claude-api' });
+  assert.deepEqual([card.value.answer, card.value.by], ['This needs your approval.', undefined]);
+  const question = await ask({ question: 'Do it', route: 'claude-api' });
+  assert.deepEqual([question.value.answer, question.value.by], ['Which one?', 'claude-api']);
+});
+
+for (const [set, misato, asked] of [
+  ['local', { route: 'local', model: 'small-invented', think: false }, 'claude-api'],
+  ['cloud', { route: 'cloud', model: CLOUD, effort: 'low' }, 'local'],
+] as const)
+  test(`Misato's own ${set} model never goes along to the other route`, { timeout: 60_000 }, async (t) => {
+    const b = await base(t, {}, {}, set, misato);
+    const { value } = await b.ask({ question: 'What is a relay?', route: asked });
+    assert.equal(value.by, asked);
+    assert.deepEqual(b.heard.models, [asked === 'local' ? 'invented-model' : CLOUD]);
+  });
+
+test('two questions at once, by two routes: each keeps its own', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, {});
+  const chat = (route: 'local' | 'claude-api', conversation: string) => {
+    const by: string[] = [];
+    const stop = { signal: new AbortController().signal, opened: () => {}, answered: (r: string) => by.push(r), route };
+    return b.runtime.chat('What is a relay?', conversation, { stop }).then((said) => [said.reply, by]);
+  };
+  const [here, there] = await Promise.all([chat('local', 'panel:a'), chat('claude-api', 'panel:b')]);
+  assert.deepEqual(here, ['From the local model.', ['local']]);
+  assert.deepEqual(there, ['From the cloud model.', ['claude-api']]);
+});
 
 test('one question goes to the cloud model, the next one to the local model', { timeout: 60_000 }, async (t) => {
   const b = await base(t, {});
