@@ -211,7 +211,8 @@ import { UpdatePrompt } from './update-prompt';
     @media (min-width: 701px) and (min-height: 600px) {
       :host {
         flex: 1;
-        min-height: 0;
+        /* Down to the field to write in; with less room than this the page scrolls. */
+        min-height: 500px;
         position: relative;
         overflow: hidden;
       }
