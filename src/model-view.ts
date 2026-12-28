@@ -12,6 +12,18 @@ export interface KeptSettings {
   /** Whether any are made; the kind only for automatic ones the slicer knows by name. */
   supports?: boolean;
   supportType?: 'normal(auto)' | 'tree(auto)';
+  /** Bambu Studio's own words, from src/slice-settings.ts's lists. */
+  pattern?: string;
+  brim?: string;
+  wallGenerator?: string;
+  /** Millimetres. */
+  brimWidth?: number;
+  firstLayer?: number;
+  elephantFoot?: number;
+  /** Millimetres a second; used only where the profile is faster. */
+  outerWallSpeed?: number;
+  firstLayerSpeed?: number;
+  firstLayerInfillSpeed?: number;
   /** It is printed the way it lies in the file (a 3MF); without it NERV chooses the way up. */
   asLaid?: true;
 }
@@ -55,7 +67,8 @@ export type ModelRefusal = keyof typeof MODEL_REFUSALS;
 
 const list = (words: string[]) => words.join(', ');
 /** What was read and what is kept of its designer, in one or two sentences: the same on the page and in the chat. */
-export function aboutModel(about: ModelAbout, language: 'it' | 'en', used: KeptSettings = about.settings): string {
+export function aboutModel(about: ModelAbout, language: 'it' | 'en', sliced?: KeptSettings): string {
+  const used = sliced ?? about.settings;
   const it = language === 'it';
   const size = `${about.size.join(' x ')} mm`;
   const parts = about.parts === 1 ? '' : it ? `, ${about.parts} pezzi` : `, ${about.parts} parts`;
@@ -86,13 +99,39 @@ export function aboutModel(about: ModelAbout, language: 'it' | 'en', used: KeptS
       'normal(auto)': it ? 'supporti normali automatici' : 'automatic normal supports',
       'tree(auto)': it ? 'supporti ad albero automatici' : 'automatic tree supports',
     }[used.supportType];
+  const pattern = used.pattern ? ` ${used.pattern}` : '';
+  const speeds: [string, number | undefined][] = [
+    [it ? 'parete esterna' : 'outer wall', used.outerWallSpeed],
+    [it ? 'primo strato' : 'first layer', used.firstLayerSpeed],
+    [it ? 'riempimento del primo strato' : 'first layer infill', used.firstLayerInfillSpeed],
+  ];
+  const slow = speeds.flatMap(([what, speed]) => (speed === undefined ? [] : [`${what} ${speed} mm/s`]));
   const kept = [
     ...(used.walls !== undefined ? [it ? `${used.walls} pareti` : `${used.walls} walls`] : []),
-    ...(used.infill !== undefined ? [it ? `riempimento ${used.infill}%` : `${used.infill}% infill`] : []),
+    ...(used.infill !== undefined
+      ? [it ? `riempimento ${used.infill}%${pattern}` : `${used.infill}%${pattern} infill`]
+      : []),
     ...(used.supports !== undefined
       ? [used.supports ? (kind ?? (it ? 'supporti' : 'supports')) : it ? 'niente supporti' : 'no supports']
       : []),
     ...(used.asLaid ? [it ? 'verso sul piatto' : 'the way it lies'] : []),
+    ...(used.infill === undefined && pattern ? [it ? `riempimento${pattern}` : `${used.pattern} infill`] : []),
+    ...(used.wallGenerator ? [it ? `pareti ${used.wallGenerator}` : `${used.wallGenerator} walls`] : []),
+    ...(used.brim === 'no_brim'
+      ? [it ? 'senza brim' : 'no brim']
+      : used.brim || used.brimWidth !== undefined
+        ? [used.brim !== 'auto_brim' ? 'brim' : it ? 'brim automatico' : 'automatic brim']
+        : []),
+    ...(used.firstLayer !== undefined
+      ? [it ? `primo strato ${used.firstLayer} mm` : `first layer ${used.firstLayer} mm`]
+      : []),
+    ...(used.elephantFoot !== undefined
+      ? [it ? `piede d’elefante ${used.elephantFoot} mm` : `elephant foot ${used.elephantFoot} mm`]
+      : []),
+    // Before the slice the profile's speeds are not known here.
+    ...(sliced || !slow.length
+      ? slow
+      : [it ? 'velocità più basse dove il profilo è più veloce' : 'slower speeds where the profile is faster']),
   ];
   if (kept.length)
     out.push(

@@ -1,4 +1,4 @@
-import { checkedSettings } from './model-file.ts';
+import { checkedSettings } from './slice-settings.ts';
 import { fileHash } from './printer-start-args.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

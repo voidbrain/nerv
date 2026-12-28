@@ -2,16 +2,11 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import {
-  MODEL_REFUSALS,
-  type DroppedModel,
-  type KeptSettings,
-  type ModelAbout,
-  type ModelRefusal,
-} from './model-view.ts';
+import { MODEL_REFUSALS, type DroppedModel, type ModelAbout, type ModelRefusal } from './model-view.ts';
 import { answerApart, askApart } from './apart.ts';
 import { printLibraryRoot } from './print-library.ts';
 import { parseMesh } from './printability.ts';
+import { checkedSettings, keptSettings, single } from './slice-settings.ts';
 
 /**
  * F-121-T12: a model the owner drops on the page is outside data. NERV reads its triangles and, from a 3MF, the printer
@@ -266,41 +261,6 @@ function read3mf(content: Buffer): {
     modifiers,
     // With supports off for the plate, paint and support volumes do nothing in Bambu Studio either.
     handSupports: (painted && plate !== '0') || ownSupports(config, plate),
-  };
-}
-
-// --- The settings that are kept ----------------------------------------------------------------------------------------
-
-/** A value as Bambu Studio writes it: a text, or a list with one for each filament. */
-const single = (value: unknown): string => {
-  const first: unknown = Array.isArray(value) ? value[0] : value;
-  return typeof first === 'string' || typeof first === 'number' ? String(first).trim() : '';
-};
-const inRange = (text: string, min: number, max: number): number | undefined =>
-  /^\d{1,3}$/.test(text) && Number(text) >= min && Number(text) <= max ? Number(text) : undefined;
-
-function keptSettings(project: Record<string, unknown>): KeptSettings {
-  const walls = inRange(single(project.wall_loops), 1, 20);
-  const infill = inRange(single(project.sparse_infill_density).replace(/%$/, ''), 0, 100);
-  const on = single(project.enable_support);
-  const supportType = single(project.support_type);
-  // Manual ones are made only where they were painted, which one STL cannot carry: none, never automatic ones instead.
-  const supports = on === '1' ? !supportType.endsWith('(manual)') : on === '0' ? false : undefined;
-  return checkedSettings({ walls, infill, supports, supportType })!;
-}
-
-/** Settings from the misc folder's list or another base: only the known ones, in range; undefined when it is no object. */
-export function checkedSettings(value: unknown): KeptSettings | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { walls, infill, supports, supportType, asLaid } = value as Record<string, unknown>;
-  const whole = (n: unknown, min: number, max: number) =>
-    Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
-  return {
-    ...(whole(walls, 1, 20) ? { walls: walls as number } : {}),
-    ...(whole(infill, 0, 100) ? { infill: infill as number } : {}),
-    ...(typeof supports === 'boolean' ? { supports } : {}),
-    ...(supports === true && (supportType === 'normal(auto)' || supportType === 'tree(auto)') ? { supportType } : {}),
-    ...(asLaid === true ? { asLaid } : {}),
   };
 }
 
