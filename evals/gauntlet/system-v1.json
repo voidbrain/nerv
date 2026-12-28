@@ -1021,7 +1021,6 @@
         "test/timeline-trains.browser.mjs",
         "test/terminals.browser.mjs",
         "test/eva-old-look.browser.mjs",
-        "test/panels-phone.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -1142,6 +1141,7 @@
         "test/workshop-holds-up.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/own-window.browser.mjs",
+        "test/panels-phone.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
