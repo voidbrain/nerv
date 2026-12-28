@@ -18,6 +18,7 @@ const asked = (language) =>
       piece: 'Rename the two neutral <b>lists</b>',
       lastOutput: 'One list renamed.',
       reviewerNotes: '',
+      card: false,
     },
     language,
   );

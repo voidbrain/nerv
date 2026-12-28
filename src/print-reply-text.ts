@@ -1,4 +1,4 @@
-import { spoolText, type Spool } from './printer-spools.ts';
+import { spoolText, type Spool } from './spool-words.ts';
 
 /** B-455-T02: the words of a sliced print's reply, in the language of the request. */
 
