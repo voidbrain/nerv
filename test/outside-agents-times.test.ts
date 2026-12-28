@@ -2,7 +2,7 @@
 // one step stand side by side, and a start, an end and how it ended stay 30 days. Invented data only, a fake clock.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -12,6 +12,7 @@ import { pruneRetention } from '../src/retention.ts';
 import { agentLabel, runningAgents } from '../src/running-agents.ts';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
+import { rehearseUpgrade } from '../src/upgrade-rehearsal.ts';
 
 const T0 = new Date('2031-06-15T10:00:00.000Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -138,6 +139,26 @@ describe('F-276-T01 outside agents keep their times', () => {
   );
 
   it(
+    'the night deletes the rows of the older table after 30 days too, and the table stays',
+    inHome(async (_home, store) => {
+      store.db.exec(
+        'CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL)',
+      );
+      const old = store.db.prepare('INSERT INTO outside_agents VALUES(?,?,?,?,?,?)');
+      old.run('beta:F-002-T01', 'external', 'old', null, at(0).toISOString(), at(0).toISOString());
+      old.run('beta:F-002-T02', 'external', 'new', null, at(0).toISOString(), days(5).toISOString());
+      await pruneRetention(store.db, days(31));
+      assert.deepEqual(
+        store.db
+          .prepare('SELECT what FROM outside_agents')
+          .all()
+          .map((r) => r.what),
+        ['new'],
+      );
+    }),
+  );
+
+  it(
     'a late end or beat never reaches an older, lost record',
     inHome((_home, store) => {
       const agents = store.outsideAgents();
@@ -216,7 +237,7 @@ describe('F-276-T01 outside agents keep their times', () => {
     const path = databasePath(home);
     const tables = () => {
       const db = new DatabaseSync(path);
-      const names = db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'outside_agent%'").all();
+      const names = db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'outside_agent%' ORDER BY name").all();
       db.close();
       return names.map((r) => r.name);
     };
@@ -225,7 +246,8 @@ describe('F-276-T01 outside agents keep their times', () => {
       assert.deepEqual(tables(), ['outside_agent_runs']);
       const older = new DatabaseSync(path);
       older.exec(
-        'CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL)',
+        'DROP TABLE outside_agent_runs;' +
+          'CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL)',
       );
       older
         .prepare('INSERT INTO outside_agents VALUES(?,?,?,?,?,?)')
@@ -236,11 +258,39 @@ describe('F-276-T01 outside agents keep their times', () => {
       const [run] = store.outsideAgents().history(at(0), at(3));
       store.close();
       assert.deepEqual([run!.step, run!.what, run!.pr, run!.how], ['beta:F-002-T01', 'reviews it', 7, 'finished']);
-      assert.deepEqual(tables(), ['outside_agent_runs']);
+      // The older table stays, also for a NERV that goes back a version, and its rows are taken over once.
+      assert.deepEqual(tables(), ['outside_agent_runs', 'outside_agents']);
+      const again = new Store(path);
+      assert.equal(again.outsideAgents().history(at(0), at(3)).length, 1);
+      again.close();
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
   });
+
+  it(
+    'the trial an update makes on a copy of the data accepts the older table',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-outside-update-')));
+      const backup = join(root, 'backup');
+      mkdirSync(backup, { mode: 0o700 });
+      try {
+        const store = new Store(join(root, 'live.sqlite'));
+        store.db.exec(
+          'DROP TABLE outside_agent_runs;' +
+            'CREATE TABLE outside_agents(step TEXT PRIMARY KEY, runner TEXT NOT NULL, what TEXT NOT NULL, pr INTEGER, since TEXT NOT NULL, beat TEXT NOT NULL);' +
+            `INSERT INTO outside_agents VALUES('beta:F-002-T01', 'external', 'reviews it', 7, '${at(0).toISOString()}', '${at(1).toISOString()}');`,
+        );
+        store.db.prepare('VACUUM INTO ?').run(join(backup, 'database.sqlite'));
+        store.close();
+        chmodSync(join(backup, 'database.sqlite'), 0o600);
+        assert.deepEqual((await rehearseUpgrade(backup)).blockers, []);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it(
     'the command takes a name in place of a step, says how it ended and lists the last day',

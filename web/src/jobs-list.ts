@@ -81,7 +81,7 @@ const TYPING_MS = 300;
           }
         </ul>
       } @else if (of()) {
-        <bx-data-table data-testid="jl-table" [label]="t().cjTitle" [columns]="columns()" [rows]="rows()" [selectable]="true" (rowSelect)="show($event)" />
+        <bx-data-table data-testid="jl-table" [label]="t().jlTable" [columns]="columns()" [rows]="rows()" [selectable]="true" (rowSelect)="show($event)" />
       }
       @if (next()) {
         <bx-button class="older" variant="secondary" size="sm" data-testid="jl-older" (pressed)="older()">{{ t().jlOlder }}</bx-button>

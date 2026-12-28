@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-635-T03",
+  "parent": "B-635",
+  "title": "Arrange and the Save line keep an ID whole at its hyphen",
+  "goal": "Arrange and the Save line keep an ID whole at its hyphen",
+  "status": "implemented",
+  "acceptance": [
+    "Q-02 and F-001-T01 stay on one line in Arrange and in the Save line at 390 px, in both languages; a browser check that failed first. Seen in docs/evaluations/2026-12-27-look-checks/F-130-T20-arrange-simple.png and docs/evaluations/2026-12-27-look-checks/B-604-T01-390-en.png",
+    "2026-12-28, implemented: in Arrange a line may break after the project, never at the ID's hyphens. The Save line's part is built with F-185-T31 (web/src/queue-save-lines.ts). test/look-flaws.browser.mjs, failing first, English and Italian"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-28 at agent speed.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2927,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

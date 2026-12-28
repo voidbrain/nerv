@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.ts';
-import { pruneRetention, RETENTION } from '../src/retention.ts';
+import { pruneDue, pruneRetention, RETENTION } from '../src/retention.ts';
 
 // F-137-T03: the daily prune keeps each table within the limit the owner chose in F-137-T02 (option A everywhere).
 // A fake clock fixes "now"; each test puts one row past its limit, one inside it and, where a running job could still
@@ -84,34 +84,61 @@ test('actions and approvals: tool arguments and card text of a sortie closed ove
   assert.equal(one('SELECT card FROM approvals WHERE id=?', 'p-running'), '{"reason":"Card text"}');
 });
 
-test('episodes: summaries over a year old go with their search entry; the newest one stays as the consolidation cursor', async () => {
+test('episodes: a summary over a year old loses its words everywhere and keeps its row with its requests; the newest one stays whole', async () => {
   const f = fixture();
-  const add = (id: string, days: number) => {
+  const add = (id: string, days: number, summary = 'we talked', exchanges = 1) => {
     f.db
       .prepare(
-        "INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created) VALUES(?,?,?,'we talked',1,0,?)",
+        'INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created,requests) VALUES(?,?,?,?,?,0,?,?)',
       )
-      .run(id, ago(days + 1), ago(days), ago(days));
-    f.db.prepare("INSERT INTO episodes_fts(summary,episode_id) VALUES('we talked',?)").run(id);
+      .run(
+        id,
+        ago(days + 1),
+        ago(days),
+        summary,
+        exchanges,
+        ago(days),
+        exchanges ? JSON.stringify([`of ${id}`]) : null,
+      );
+    f.db.prepare('INSERT INTO episodes_fts(summary,episode_id) VALUES(?,?)').run(summary, id);
   };
   add('ancient', 500);
   add('old', 400);
+  add('empty', 390, '', 0);
   add('fresh', 10);
-  await f.prune();
+  // Forgetting and restoring a summary writes its words into the history as well.
+  f.store.memory.forgetEpisode('old', 'owner');
+  f.store.memory.restoreEpisode('old', 'owner');
+  f.store.memory.forgetEpisode('fresh', 'owner');
+  f.store.memory.restoreEpisode('fresh', 'owner');
+  assert.equal(pruneDue(f.db, NOW).episodes, 3);
+  assert.equal((await f.prune()).episodes, 3);
   assert.deepEqual(
     f.db
-      .prepare('SELECT id FROM episodes ORDER BY until')
+      .prepare('SELECT id,summary,requests FROM episodes ORDER BY until')
       .all()
-      .map((r) => r.id),
+      .map((r) => [r.id, r.summary, r.requests]),
+    [
+      ['ancient', '…', '["of ancient"]'],
+      ['old', '…', '["of old"]'],
+      ['fresh', 'we talked', '["of fresh"]'],
+    ],
+    'a day without a conversation has no request to keep',
+  );
+  assert.deepEqual(
+    f.store.memory.recallEpisodes('we talked', 5).map((e) => e.id),
     ['fresh'],
   );
   assert.equal(f.count('episodes_fts'), 1);
+  assert.deepEqual([f.store.memory.historyOf('old').length, f.store.memory.historyOf('fresh').length], [0, 2]);
+  assert.equal(pruneDue(f.db, NOW).episodes, 0);
+  assert.equal((await f.prune()).episodes, undefined, 'nothing on a repeat run');
   const lone = fixture();
   lone.db
     .prepare("INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created) VALUES('only',?,?,'x',1,0,?)")
     .run(ago(401), ago(400), ago(400));
   await lone.prune();
-  assert.equal(lone.count('episodes'), 1);
+  assert.equal(lone.count("episodes WHERE summary='x'"), 1);
 });
 
 test('fact history: the history of a fact forgotten over 30 days ago goes; active facts keep theirs', async () => {

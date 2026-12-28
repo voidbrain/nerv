@@ -229,6 +229,7 @@
         "test/workshop-river-blockers.browser.mjs",
         "test/workshop-river-pool.browser.mjs",
         "test/workshop-river-queue-form.browser.mjs",
+        "test/queue-cap-line.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
@@ -775,6 +776,7 @@
         "test/workshop-done-area.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/git-window.browser.mjs",
+        "test/look-flaws.browser.mjs",
         "test/home-page.browser.mjs"
       ],
       "families": [
@@ -784,7 +786,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 20
+      "minimumTests": 26
     },
     {
       "id": "browser-workshop-ad",
@@ -810,13 +812,16 @@
       "id": "browser-workshop-ae",
       "files": [
         "test/database-diagram.browser.mjs",
-        "test/file-upload.browser.mjs"
+        "test/file-upload.browser.mjs",
+        "test/own-window.browser.mjs",
+        "test/workshop-holds-up.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
-        "accessibility"
+        "accessibility",
+        "workshop-graph"
       ],
-      "minimumTests": 4
+      "minimumTests": 8
     },
     {
       "id": "script-plans",

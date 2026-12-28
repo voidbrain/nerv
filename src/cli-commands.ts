@@ -83,6 +83,7 @@ import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
 import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readPrices } from './model-usage.ts';
 import { DatabaseSync } from 'node:sqlite';
 
 import { OWNER_SOURCE, Store } from './store.ts';
@@ -1461,12 +1462,16 @@ export async function tryRunCliCommand(
       // F-156: the month's estimated cloud spend, read from this machine's usage records.
       const store = new Store(databasePath(home), readScrolls(home), { home });
       let spend: CloudSpend;
+      let unpriced: string[];
       try {
-        spend = store.usage.cloudSpend(monthStart(new Date()));
+        const since = monthStart(new Date());
+        const prices = readPrices(home);
+        spend = store.usage.cloudSpend(since, prices);
+        unpriced = store.usage.unpricedCloudModels(since, prices);
       } finally {
         store.close();
       }
-      console.log(modelsReport(config.models, key, found, cloudBudgetLine(config.models.cloud, spend)));
+      console.log(modelsReport(config.models, key, found, cloudBudgetLine(config.models.cloud, spend, unpriced)));
     } else if (sub === 'cloud' && a1 === 'categories' && !a2) {
       console.log(cloudCategoriesReport(config.models.cloud));
     } else if (sub === 'pilot-choice') {

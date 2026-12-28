@@ -45,6 +45,8 @@ function brief(b: Batch, job: boolean): string {
     job
       ? '- When its acceptance is met, mark the step implemented in its record with the hours that remain, and commit. Do not push: NERV pushes, opens the PR and adds its number. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message.'
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
+    // F-185-T39: the one sentence that lets NERV close the step by itself (src/sweep-pr.ts).
+    '- End the step\'s last dated line with "Nothing is left to check." only when that is true: no look, device, owner, live service, unfinished part or later step it waits for. NERV closes such a step by itself once its PR merged on green CI; any other step waits for a person.',
     // F-252-T01 (review of #2170): a verify step never closes or reopens on an owner check its acceptance names.
     ...(b.steps.some((s) => s.brief?.startsWith('verify and close'))
       ? [

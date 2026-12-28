@@ -29,7 +29,8 @@ import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
 import { PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
-import { gateCallTimeoutMs } from './executors.ts';
+import { gateCallTimeoutMs, PR_WORKER_MS } from './executors.ts';
+import type { SweepPrResult } from './sweep-pr.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
@@ -196,6 +197,8 @@ import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
 import { SshHostStore } from './ssh-hosts.ts';
+import { DatabaseConnections } from './database-connections.ts';
+import { keychainOf } from './database-keychain.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -224,8 +227,7 @@ import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
 import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
-import type { OpenPrCount } from './queues.ts';
-import type { PrWait } from './queues.ts';
+import type { OpenPrCount, PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
@@ -237,8 +239,8 @@ import { ChangeExplanations, explainChange } from './change-explain.ts';
 import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
-import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
-import { featureHeard } from './kaji-link.ts';
+import { featureHeard, type PeerVerdict, type RunItem, type VerdictAsk } from './kaji-link.ts';
+import type { BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -583,6 +585,8 @@ export class Runtime implements StoreApi {
         error?: string;
       };
     } finally {
+      if (decision === 'approve' && match?.card.tool === 'queue.change')
+        void this.queuesSaved(true).catch(() => console.error('Queue supervisor tick failed.'));
       // Resume the sorties waiting on this card even when the call timed out or failed.
       this.approvalsController.sweepIfResuming();
     }
@@ -2106,8 +2110,7 @@ export class Runtime implements StoreApi {
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
   workshopViews(): WorkshopViewStore {
     this.orderDrafts();
-    this.workshopViewStore ??= new WorkshopViewStore(this.healthDb!);
-    return this.workshopViewStore;
+    return (this.workshopViewStore ??= new WorkshopViewStore(this.healthDb!));
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
@@ -2152,50 +2155,49 @@ export class Runtime implements StoreApi {
   /** F-164-T26: the positions draft, on the same connection as the order draft. */
   positionsDrafts(): PositionsDraftStore {
     this.orderDrafts();
-    this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!);
-    return this.positionsDraftStore;
+    return (this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!));
   }
   private stepNoteStore?: StepNoteStore;
   /** F-169-T02: the owner's notes on steps, on the same connection as the order draft. */
   stepNotes(): StepNoteStore {
     this.orderDrafts();
-    this.stepNoteStore ??= new StepNoteStore(this.healthDb!);
-    return this.stepNoteStore;
+    return (this.stepNoteStore ??= new StepNoteStore(this.healthDb!));
   }
   private gapDecisionStore?: GapDecisionStore;
   /** F-166-T17: the owner's decisions on Gap review proposals, on the same connection as the order draft. */
   gapDecisions(): GapDecisionStore {
     this.orderDrafts();
-    this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
-    return this.gapDecisionStore;
+    return (this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!));
   }
   private findingDecisionStore?: FindingDecisionStore;
   /** F-166-T18: the owner's decisions on review findings, on the same connection as the order draft. */
   findingDecisions(): FindingDecisionStore {
     this.orderDrafts();
-    this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
-    return this.findingDecisionStore;
+    return (this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!));
   }
   private sshHostStore?: SshHostStore;
   /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
   sshHosts(): SshHostStore {
     this.orderDrafts();
-    this.sshHostStore ??= new SshHostStore(this.healthDb!);
-    return this.sshHostStore;
+    return (this.sshHostStore ??= new SshHostStore(this.healthDb!));
+  }
+  private connectionStore?: DatabaseConnections;
+  /** F-174-T79: the saved database connections, on the same connection as the order draft; passwords in the Keychain. */
+  databaseConnections(): DatabaseConnections {
+    this.orderDrafts();
+    return (this.connectionStore ??= new DatabaseConnections(this.healthDb!, keychainOf()));
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
   indexCache(): LiveIndexCache {
     this.orderDrafts();
-    this.indexCacheStore ??= new LiveIndexCache(this.healthDb!);
-    return this.indexCacheStore;
+    return (this.indexCacheStore ??= new LiveIndexCache(this.healthDb!));
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, on the same connection as the order draft. */
   forecastSettings(): ForecastSettingsStore {
     this.orderDrafts();
-    this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!);
-    return this.forecastSettingsStore;
+    return (this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!));
   }
   private queueStore?: QueueStore;
   /** B-283-T02: the queues that ran (from `nerv queue`, in the same database), for the forecast's speed per queue. */
@@ -2348,6 +2350,9 @@ export class Runtime implements StoreApi {
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
       // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
       landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
+      // F-185-T39: it reads GitHub, fetches and pushes, one PR at a time; nothing waits on this.
+      openSweepPr: (repo) =>
+        this.nervous.call('queue.openSweepPr', { repo }, 2 * PR_WORKER_MS) as Promise<SweepPrResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
@@ -2398,10 +2403,8 @@ export class Runtime implements StoreApi {
       .tick()
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
-  /**
-   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
-   * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
-   */
+  /** F-185-T04: the owner saved the queues: the supervisor ticks at once; a new count, or a save while one is Stuck
+   * (F-221-T01), lets a refused card be asked again. */
   async queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
   }
@@ -2506,15 +2509,13 @@ export class Runtime implements StoreApi {
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
   baselines(): BaselineStore {
     this.orderDrafts();
-    this.baselineStore ??= new BaselineStore(this.healthDb!);
-    return this.baselineStore;
+    return (this.baselineStore ??= new BaselineStore(this.healthDb!));
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, on the same connection as the order draft. */
   reviewMarks(): ReviewMarkStore {
     this.orderDrafts();
-    this.reviewMarkStore ??= new ReviewMarkStore(this.healthDb!);
-    return this.reviewMarkStore;
+    return (this.reviewMarkStore ??= new ReviewMarkStore(this.healthDb!));
   }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {

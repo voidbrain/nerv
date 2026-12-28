@@ -4,11 +4,13 @@
   "parent": "F-191",
   "title": "coding.push_pr onto an existing PR branch, for Send to an agent",
   "goal": "coding.push_pr onto an existing PR branch, for Send to an agent",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-191-T02 (docs/design/F-191-T02.md, build part 5): coding.push_pr can push an agent's resolution onto the open PR's own branch (never a force-push, never main), behind the same card; the two comments that say it never does are updated; tests committed failing first",
     "2026-12-27 (#2915), implemented: tests committed failing first (describe 'F-191-T09' in test/coding-job.test.ts). coding.push_pr takes an optional existingPrUrl (the open PR's GitHub URL): pushBranchAndOpenPr then pushes the approved head onto the branch as a plain push (git refuses a non-fast-forward; never forced), refuses main, master and the base, opens, names and deletes nothing, and the executor adds no watch or step naming; still the same owner card (card: true). The comments in src/executors.ts (No tool merges) and src/coding-job-runner.ts (Pushing stays coding.push_pr) are updated. The job's sandbox could not run the new tests; the review did. Nothing sets existingPrUrl yet: the Send to an agent job's own card is not wired to propose it. 0 h remain on this step.",
-    "2026-12-27, review of #2915: just before the push NERV asks GitHub for the PR the card names: it is voidbrain's, open, no draft, not from a fork, goes from this branch to the card's base, and the remote has the branch at the PR's head; the remote's default branch takes no push, whatever its name; the card's remote is a name only; an empty URL is refused. Without an answer nothing is pushed (test/push-existing-pr.test.ts). Such a push counts for automatic landing only when an approved push opened that PR (test/auto-land.test.ts). existingPrUrl is not in Misato's tool text: only NERV's own card for Send to an agent is to name it."
+    "2026-12-27, review of #2915: just before the push NERV asks GitHub for the PR the card names: it is voidbrain's, open, no draft, not from a fork, goes from this branch to the card's base, and the remote has the branch at the PR's head; the remote's default branch takes no push, whatever its name; the card's remote is a name only; an empty URL is refused. Without an answer nothing is pushed (test/push-existing-pr.test.ts). Such a push counts for automatic landing only when an approved push opened that PR (test/auto-land.test.ts). existingPrUrl is not in Misato's tool text: only NERV's own card for Send to an agent is to name it.",
+    "2026-12-28: the tests' bare repository names its default branch, so they pass where git's own default is not main",
+    "2026-12-28, closed by a reader who did not build it, on main 93ec76bfc (#2923; CI run 52189918026 on the same tree, green on Linux, Windows and in all browser groups). test/push-existing-pr.test.ts and test/auto-land.test.ts pass (27) and the 6 tests of this step in test/coding-job.test.ts. Tests fail with each of these taken out: the PR is open, no draft, from the repository itself, of this branch, to this base, at the remote's head; the default branch; the remote as a name only; no force; the return before a PR is opened; an approved push that opened the PR, for automatic landing. Without the refusal of main by name, the check of the default branch still refuses it. No test fails when such a push would also start a watch on the PR: this and NERV's own card, which nothing makes yet, are F-191-T27"
   ],
   "dependsOn": [
     "F-191-T08"
@@ -32,9 +34,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-28.",
+    "reviewed": "2026-12-28",
     "agentHours": 0
   },
   "category": "code",
@@ -46,6 +48,14 @@
     {
       "pr": 2915,
       "note": "opened by NERV from coding/f-191-t09-23e12dfd"
+    },
+    {
+      "pr": 2923,
+      "note": "joined"
+    },
+    {
+      "pr": 2927,
+      "note": "joined"
     }
   ],
   "areas": [

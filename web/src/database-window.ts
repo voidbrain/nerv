@@ -21,6 +21,7 @@ import {
   PAGE_ROWS,
   type DatabasePlace,
   type DatabaseTable,
+  type FoundAnywhere,
   type FoundDatabases,
   type QueryResult,
   type ReadOnlyWhy,
@@ -28,6 +29,7 @@ import {
   type WriteResult,
 } from '../../src/database-view.ts';
 import './code-worker.ts';
+import { DatabaseConnectionsList } from './database-connections.ts';
 import { DatabaseDiagram } from './database-diagram.ts';
 import { DatabaseField } from './database-field.ts';
 import { suggestIn } from './database-suggestions.ts';
@@ -61,12 +63,14 @@ type View = 'tables' | 'query';
     BxSelect,
     BxTabs,
     BxToggle,
+    DatabaseConnectionsList,
     DatabaseDiagram,
     DatabaseField,
     DatabaseWriteCard,
   ],
   template: `
     <nerv-database-field (picked)="pick($event.place, $event.path)" />
+    <nerv-database-connections (open)="openSaved($event)" />
     <div class="bar">
       <bx-combobox
         class="place"
@@ -376,6 +380,12 @@ export class DatabaseWindow {
     this.open.emit({ place, path });
   }
 
+  /** F-174-T79: a saved file opens by its path, under the rules of the field. */
+  protected async openSaved(path: string): Promise<void> {
+    const got = await this.read<FoundAnywhere>('databases/find', { text: path }, path);
+    if (got?.files[0]) this.pick(got.files[0].place, got.files[0].path);
+  }
+
   private async look(place: string): Promise<void> {
     this.found.set(null);
     this.others.set([]);
@@ -574,7 +584,7 @@ export class DatabaseWindow {
   }
 
   /** Undefined when it could not be read: the note says why. */
-  private async read<T>(path: string, asked?: object): Promise<T | undefined> {
+  private async read<T>(path: string, asked?: object, name?: string): Promise<T | undefined> {
     const { signal } = this.asking;
     try {
       const init = asked && { method: 'POST', body: JSON.stringify(asked), signal };
@@ -582,7 +592,7 @@ export class DatabaseWindow {
       if (path !== 'databases') this.note.set('');
       return got;
     } catch (e) {
-      if (!signal.aborted) this.note.set(dbWords.databaseProblem(this.t(), e, this.path()));
+      if (!signal.aborted) this.note.set(dbWords.databaseProblem(this.t(), e, this.path(), name));
       return undefined;
     }
   }

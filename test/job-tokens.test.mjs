@@ -6,7 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { analyse, commandName, findTranscripts, readJob, render } from '../tools/job-tokens.mjs';
+import {
+  analyse,
+  analyseSessions,
+  commandName,
+  findTranscripts,
+  readJob,
+  render,
+  renderSessions,
+} from '../tools/job-tokens.mjs';
 
 const TOOL = fileURLToPath(new URL('../tools/job-tokens.mjs', import.meta.url));
 const SECRET = 'invented-private-prompt-text';
@@ -158,16 +166,31 @@ test('F-258-T02: a per-repository section: jobs, median and p90 tokens, share, A
     const report = analyse(findTranscripts(projects, 14).map(readJob));
     // demo: F-001-T01 9,330 and B-002-T03 1,110 tokens; other: F-003-T02 4,220; 14,660 in all
     assert.deepEqual(report.repos, [
-      { repo: 'demo', jobs: 2, median: 5220, p90: 9330, share: 71, agentsOpened: 50, checkFastFailed: 100 },
-      { repo: 'other', jobs: 1, median: 4220, p90: 4220, share: 29, agentsOpened: 0, checkFastFailed: null },
+      {
+        repo: 'demo',
+        jobs: 2,
+        median: 5220,
+        p90: 9330,
+        share: 71,
+        agentsOpened: 50,
+        checkFastFailed: 100,
+        subagentTokens: 0,
+      },
+      {
+        repo: 'other',
+        jobs: 1,
+        median: 4220,
+        p90: 4220,
+        share: 29,
+        agentsOpened: 0,
+        checkFastFailed: null,
+        subagentTokens: 0,
+      },
     ]);
     const text = render(report, 14);
     assert.match(text, /Per repository/);
     assert.match(text, /Covers: NERV queue jobs with a Claude Code transcript/);
-    assert.match(
-      text,
-      /Not covered: agy, codex and opencode jobs, sub-agents of jobs and sessions, interactive sessions/,
-    );
+    assert.match(text, /Not covered: agy, codex and opencode jobs; interactive sessions and their sub-agents/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -192,6 +215,98 @@ test('F-258-T02: --repo keeps one repository folder; a missing value is refused'
       const bad = spawnSync(process.execPath, [TOOL, ...args], { env, encoding: 'utf8' });
       assert.equal(bad.status, 2);
       assert.match(bad.stderr, /Usage/);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// A sub-agent transcript and its meta file, where Claude Code keeps them: <project>/<session>/subagents/.
+// The meta description is prompt text: it carries the invented secret and must never reach a report.
+function subagent(projects, dir, id, turns, agentType, model) {
+  const folder = join(projects, dir, 'session', 'subagents');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `agent-${id}.jsonl`), transcript({ step: `s-${id}`, repo: 'demo', turns, model }));
+  writeFileSync(
+    join(folder, `agent-${id}.meta.json`),
+    JSON.stringify({ agentType, model, description: `${SECRET} describe` }),
+  );
+}
+
+function sessionFixture() {
+  const { home, projects } = fixture();
+  const job = '-invented-demo-worktrees-job-f-001-t01-abc123',
+    chat = '-invented-chat-session';
+  subagent(projects, job, 'a1', 1, 'Explore', 'model-b');
+  subagent(projects, job, 'a2', 2, 'Plan', 'model-a');
+  // The interactive session runs in a plain folder, not a job worktree.
+  writeFileSync(
+    join(projects, chat, 'session.jsonl'),
+    transcript({ step: 'f-010-t01', repo: 'chat', turns: 4 }).replaceAll(
+      '/invented/chat.worktrees/job-f-010-t01-abc123',
+      '/invented/chat',
+    ),
+  );
+  subagent(projects, chat, 'c1', 1, 'Explore', 'model-b');
+  subagent(projects, chat, 'c2', 1, 'Explore', 'model-b');
+  subagent(projects, chat, 'c3', 1, 'Plan', 'model-a');
+  return { home, projects };
+}
+
+test('F-258-T04: a job counts its sub-agents apart from its own tokens; the repository row gets the column', () => {
+  const { home, projects } = sessionFixture();
+  try {
+    const files = findTranscripts(projects, 14);
+    const one = readJob(files.find((f) => f.includes('f-001-t01')) ?? '');
+    assert.equal(one.total, 9330, 'the main thread alone');
+    assert.equal(one.subagentTokens, 1110 + 4220);
+    const report = analyse(files.map(readJob));
+    assert.deepEqual(
+      report.repos.map((r) => [r.repo, r.subagentTokens]),
+      [
+        ['demo', 5330],
+        ['other', 0],
+      ],
+    );
+    assert.match(render(report, 14), /sub-agents/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-258-T04: --sessions reports interactive sessions: main thread vs sub-agents, by agent type and model', () => {
+  const { home, projects } = sessionFixture();
+  try {
+    const files = findTranscripts(projects, 14, Date.now(), true);
+    assert.equal(files.length, 1, 'only the folder without job-');
+    const report = analyseSessions(files.map(readJob));
+    assert.equal(report.sessions, 1);
+    assert.equal(report.mainTokens, 4 * 1110 + 2000 * (0 + 1 + 2 + 3));
+    assert.equal(report.subagentTokens, 3 * 1110);
+    assert.deepEqual(report.rows, [{ folder: 'chat', main: 16440, subagents: 3330, agents: 3 }]);
+    assert.deepEqual(report.byAgent, [
+      { agentType: 'Explore', model: 'model-b', agents: 2, tokens: 2220 },
+      { agentType: 'Plan', model: 'model-a', agents: 1, tokens: 1110 },
+    ]);
+    const text = renderSessions(report, 14);
+    assert.match(text, /Explore/);
+    assert.match(text, /model-b/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-258-T04: the --sessions command prints aggregates and names only', () => {
+  const { home } = sessionFixture();
+  try {
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    const text = execFileSync(process.execPath, [TOOL, '--sessions'], { env, encoding: 'utf8' });
+    const json = execFileSync(process.execPath, [TOOL, '--sessions', '--json'], { env, encoding: 'utf8' });
+    assert.match(text, /Interactive sessions, last 14 days: 1 /);
+    assert.equal(JSON.parse(json).sessions, 1);
+    for (const out of [text, json]) {
+      assert.doesNotMatch(out, new RegExp(SECRET));
+      assert.doesNotMatch(out, /\/invented\//);
     }
   } finally {
     rmSync(home, { recursive: true, force: true });

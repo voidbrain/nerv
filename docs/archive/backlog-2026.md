@@ -11,6 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
+| [2026-12-28 – 2027-01-03](#archive-week-2026-12-28) | 1 | 0 |
 | [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
@@ -22179,6 +22180,45 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-26 |
 | Verification | Pending |
 | Reviewed | 2026-12-26 |
+
+</details>
+
+---
+
+<a id="archive-week-2026-12-28"></a>
+## Closed 2026-12-28
+
+### F-251
+
+**Stop hands a queue's unstarted batch steps back to the Workshop order**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-28: PR #2923 merged on 2026-12-28 (93ec76bfc); CI run 52189918026 green; test/queue-controls.test.ts passes, and its tests fail with each part of the release taken out.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-20 in chat ("yes"; asked: when we stop a queue, not pause, should it release its tasks so others can pick them?). Today a Stop keeps the whole batch taken: QueueSupervisor.control (src/queue-supervisor.ts ~410) stores the control, and the freeze (QueueStore plan and freeze, src/queue-store.ts ~560 and ~700) holds every open step of a stopped queue's current batch, so no other queue can take steps that never started. |
+| **Reproduce** | Two queues; queue 1's batch has three open steps, its job runs the first; Stop queue 1; queue 2 closes its batch and freezes the next: none of queue 1's two unstarted steps can enter it. |
+| **Check** | After a Stop, the steps of the stopped queue's batch that never started go back to the order and another queue's freeze can take them; the stopped job's step (the one running, with work on its branch) stays with the queue and Resume continues it; done and skipped steps stay as they are; Pause keeps everything as today. A test across the supervisor and the store, failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-28: PR #2923 merged on 2026-12-28 (93ec76bfc); CI run 52189918026 green; test/queue-controls.test.ts passes, and its tests fail with each part of the release taken out. 2026-12-20: opened on the owner's answer in chat ("yes (keeping the stopped? the already started?)": keeper's reading of that answer: the step whose job was stopped stays with the queue; steps that never started go back). Today's rule is in QueueStore.plan: "A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free" (B-435); this record narrows it to the stopped job's step. Not the Stop buttons (F-221-T03 to T05) nor F-164-T93's stored controls, which stay. Next: F-251-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
 
 </details>
 
