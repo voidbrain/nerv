@@ -26,6 +26,8 @@ interface Pr {
   /** 'start': merged before the job began, so the job's branch holds it; 'later': merged after. */
   merged?: 'start' | 'later';
   files?: string[];
+  /** The project the PR is in; this job's own when left out. */
+  repo?: string;
 }
 
 /** Approves the job's card while GitHub has `prs` (null: gh cannot list them); what the owner reads, and what happened. */
@@ -56,6 +58,7 @@ async function approve(prs: Pr[] | null) {
   assert.equal(job.branch, BRANCH);
   const listed = prs?.map((p) => ({
     number: p.number,
+    url: `https://github.com/voidbrain/${p.repo ?? 'Alpha'}/pull/${p.number}`,
     title: p.title,
     state: p.state,
     headRefName: p.headRefName ?? 'agent-work',
@@ -64,12 +67,14 @@ async function approve(prs: Pr[] | null) {
   }));
   const bin = join(root, 'bin');
   const created = join(root, 'created');
+  const asked = join(root, 'asked');
   mkdirSync(bin);
   writeFileSync(
     join(bin, 'gh'),
     `#!/usr/bin/env node
 const a = process.argv.slice(2).join(' ');
 // GitHub's search: words of the title, or the start of the head branch; a branch is not found by the words in it.
+if (a.startsWith('pr list')) require('node:fs').appendFileSync(${JSON.stringify(asked)}, JSON.stringify({ args: process.argv.slice(2), env: [process.env.GH_REPO, process.env.GH_HOST] }) + '\\n');
 const search = process.argv[process.argv.indexOf('--search') + 1];
 const words = /"([^"]+)" in:title/.exec(search)?.[1];
 const head = /head:(\\S+)/.exec(search)?.[1];
@@ -85,6 +90,7 @@ else if (a.startsWith('pr create')) {
   const store = new Store(join(root, 'nerv.db'));
   const path = process.env.PATH;
   process.env.PATH = bin + delimiter + path;
+  Object.assign(process.env, { GH_REPO: 'someone/else', GH_HOST: 'example.invalid' });
   try {
     const card = store.runAction(store.ledger.openSortie('owner', 'Invented', 'trusted'), {
       tool: 'coding.push_pr',
@@ -103,10 +109,18 @@ else if (a.startsWith('pr create')) {
       error: decided.error ?? '',
       opened: existsSync(created) ? readFileSync(created, 'utf8') : null,
       pushed: git(repo, 'ls-remote', '--heads', 'origin', BRANCH) !== '',
+      asked: existsSync(asked)
+        ? readFileSync(asked, 'utf8')
+            .trim()
+            .split('\n')
+            .map((l) => JSON.parse(l) as { args: string[]; env: unknown[] })
+        : [],
       kept: git(repo, 'rev-parse', '--verify', BRANCH) !== start,
     };
   } finally {
     process.env.PATH = path;
+    delete process.env.GH_REPO;
+    delete process.env.GH_HOST;
     store.close();
   }
 }
@@ -174,5 +188,39 @@ describe(
         assert.equal(r.error, '');
         assert.match(r.opened ?? '', new RegExp(`--head ${BRANCH}`));
       });
+
+    // B-516-T12: gh before 2.83 limits only the last half of an OR to the repository, so rows of anyone's project came.
+    const elsewhere: Pr = {
+      number: 762,
+      title: 'fix(F-001): F-001-T01 of another project',
+      state: 'MERGED',
+      merged: 'later',
+      headRefName: 'coding/f-001-t01-0825b2fd',
+      repo: 'beta',
+    };
+    it('a PR of another project with the same ID stops nothing', async () => {
+      const r = await approve([elsewhere]);
+      assert.equal(r.error, '');
+      assert.match(r.opened ?? '', new RegExp(`--head ${BRANCH}`));
+    });
+
+    it("among PRs of two projects, this project's own is the one that stops it", async () => {
+      const r = await approve([
+        elsewhere,
+        { number: 645, title: 'F-001-T01: the fix', state: 'MERGED', merged: 'later' },
+      ]);
+      assert.match(r.error, /^PR #645 /);
+      assert.equal(r.pushed, false);
+    });
+
+    it('GitHub is asked about this repository by name, one search at a time', async () => {
+      const { asked } = await approve([]);
+      assert.equal(asked.length, 2);
+      for (const { args, env } of asked) {
+        assert.equal(args[args.indexOf('--repo') + 1], 'voidbrain/alpha');
+        assert.doesNotMatch(args[args.indexOf('--search') + 1]!, /\bOR\b/);
+        assert.deepEqual(env, [null, null], 'GH_REPO and GH_HOST would name another place');
+      }
+    });
   },
 );
