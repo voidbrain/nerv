@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process';
 import { besideJobsGitEnv } from './coding-job.ts';
 
 /** What a job cannot do itself. */
-export type UndoableNeed = 'owner' | 'check' | 'package';
+export type UndoableNeed = 'owner' | 'check' | 'package' | 'later' | 'model' | 'through';
 
 /** The task file fields the rule reads. */
 export interface TaskText {
@@ -19,6 +19,8 @@ export interface TaskText {
   acceptance?: unknown;
   notes?: unknown;
   validation?: unknown;
+  notBefore?: unknown;
+  dependsOn?: unknown;
 }
 
 /** The freeze note's words for each need. */
@@ -26,6 +28,9 @@ export const UNDOABLE_WORDS: Record<UndoableNeed, string> = {
   owner: 'needs an owner decision or approval first',
   check: 'needs a browser, visual, live, device or printer check a job cannot make',
   package: 'needs a new package or a Bricks part first',
+  later: 'says in its own words that it is not to start yet, with no day and no step it waits on',
+  model: 'needs a run with a real model a job cannot make',
+  through: 'opens only through another record or step that is still open and not in its dependsOn',
 };
 
 const OWNER_CATEGORIES = new Set(['owner-check', 'purchase', 'night-run']);
@@ -65,8 +70,44 @@ const BRICKS_STEP = /\bbricks:[BF]-\d{3}/i;
 const lines = (v: unknown): string[] =>
   typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
-/** B-467: what the step's task file says a job cannot do, or undefined for a step a job can finish. */
-export function undoableNeed(task: TaskText): UndoableNeed | undefined {
+// B-467-T07: a wait that stands only in words. A line that says the wait is over, or that the part moved to another
+// step, holds nothing.
+const WAIT_OVER =
+  /\b(moved (to|from|into)|(wait|waiting) is over|no longer waits?|now (closed|done|merged)|(has|have) (closed|merged))\b/i;
+const NOT_YET = [/\bnot before\b/i, /\bfor later\b/i];
+const REAL_MODEL = /\breal model\b/i;
+const ONLY_THROUGH = /\bonly (?:through|after)\s+([^.;]*)/gi;
+const RECORD_ID = /\b[A-Z]-\d{3}(?:-T\d{2})?\b/g;
+
+/** A line's records and steps named after "only through" or "only after" that are open and not in dependsOn. */
+function waitsOnOpen(l: string, dependsOn: readonly string[], isOpen: (id: string) => boolean): boolean {
+  const covered = (id: string): boolean => dependsOn.some((d) => d === id || d.startsWith(`${id}-T`));
+  return [...l.matchAll(ONLY_THROUGH)].some((m) =>
+    (m[1]?.match(RECORD_ID) ?? []).some((id) => isOpen(id) && !covered(id)),
+  );
+}
+
+/** B-467-T07: the first wait that stands only in the words of the task file, or undefined. */
+function waitInWords(
+  text: readonly string[],
+  task: TaskText,
+  isOpen: ((id: string) => boolean) | undefined,
+): UndoableNeed | undefined {
+  const live = text.filter((l) => !WAIT_OVER.test(l));
+  const dependsOn = lines(task.dependsOn);
+  const hasDay = typeof task.notBefore === 'string' && task.notBefore !== '';
+  if (!hasDay && dependsOn.length === 0 && live.some((l) => NOT_YET.some((re) => re.test(l)))) return 'later';
+  if (live.some((l) => REAL_MODEL.test(l))) return 'model';
+  if (isOpen && live.some((l) => waitsOnOpen(l, dependsOn, isOpen))) return 'through';
+  return undefined;
+}
+
+/**
+ * B-467: what the step's task file says a job cannot do, or undefined for a step a job can finish. `isOpen` says whether
+ * a record or step ID (of the step's own repository) still has open work: without it, a line that opens something only
+ * through another record cannot be told from a finished wait, and holds nothing.
+ */
+export function undoableNeed(task: TaskText, isOpen?: (id: string) => boolean): UndoableNeed | undefined {
   const category = typeof task.category === 'string' ? task.category : '';
   if (OWNER_CATEGORIES.has(category)) return 'owner';
   if (category === 'hardware') return 'check';
@@ -80,18 +121,23 @@ export function undoableNeed(task: TaskText): UndoableNeed | undefined {
   if (text.some((l) => check(l) || (category !== 'code' && SCREENSHOT.test(l)))) return 'check';
   if (text.some((l) => PACKAGE.some((re) => re.test(l)) || (BRICKS_FIRST.test(l) && !BRICKS_STEP.test(l))))
     return 'package';
-  return undefined;
+  return waitInWords(text, task, isOpen);
 }
 
-/** B-467: each of `steps` (repo:ID) whose task file in `tasks` a job cannot finish, with why. */
+/**
+ * B-467: each of `steps` (repo:ID) whose task file in `tasks` a job cannot finish, with why. B-467-T07: `isOpen` is
+ * asked with the step's repository and an ID it names.
+ */
 export function undoableSteps(
   steps: readonly string[],
   tasks: ReadonlyMap<string, TaskText>,
+  isOpen?: (repo: string, id: string) => boolean,
 ): Map<string, UndoableNeed> {
   const out = new Map<string, UndoableNeed>();
   for (const step of steps) {
     const task = tasks.get(step);
-    const need = task && undoableNeed(task);
+    const repo = step.slice(0, step.indexOf(':'));
+    const need = task && undoableNeed(task, isOpen && ((id) => isOpen(repo, id)));
     if (need) out.set(step, need);
   }
   return out;
