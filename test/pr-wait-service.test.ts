@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Runtime } from '../src/runtime.ts';
+import type { StoreApi } from '../src/runtime-api.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { PR_WAIT_PATH } from '../src/pr-wait.ts';
+import { MAX_WAITS, PR_WAIT_PATH, waitForPrEvent } from '../src/pr-wait.ts';
 import type { PrSnapshot } from '../src/pr-threads.ts';
 
 // F-173-T07: tools/merge-when-green.mjs (Harness `landing.waitService`) POSTs { repo, prs, timeoutSeconds } to a local
@@ -110,4 +114,39 @@ test('F-173-T07: NERV turns the lander onto its own endpoint', () => {
   const url = new URL(harness.landing?.waitService ?? 'http://invalid');
   assert.equal(url.hostname, '127.0.0.1');
   assert.equal(url.pathname, PR_WAIT_PATH);
+});
+
+test('F-173-T07: only a repository NERV works in may be watched; for another the lander polls', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pr-wait-'));
+  writeFileSync(
+    join(home, 'config.json'),
+    JSON.stringify({ codingRepos: [{ id: 'alpha', localPath: '/invented/alpha', defaultBranch: 'main' }] }),
+  );
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  const asked: unknown[] = [];
+  Object.assign(runtime, { nervous: { call: async (_: string, p: unknown) => (asked.push(p), '0') } });
+  try {
+    for (const repo of ['someone/alpha', 'voidbrain/other'])
+      await assert.rejects(runtime.prWatch(repo, [7], 1000), /not one of codingRepos/);
+    assert.deepEqual(asked, []);
+    assert.equal(await runtime.prWatch('voidbrain/alpha', [7], 1000), '0');
+  } finally {
+    await runtime.close?.();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-173-T07: a few waits at once; one more is refused, and a lander that left frees its place', async () => {
+  let asked = 0;
+  const store = { prWatch: () => String((asked++, 0)) } as unknown as StoreApi;
+  const ask = (gone: () => boolean, timeoutSeconds = 600) =>
+    waitForPrEvent(store, { repo: 'example/sample', prs: [7], timeoutSeconds }, gone);
+  let left = false;
+  const waits = Array.from({ length: MAX_WAITS }, () => ask(() => left));
+  assert.equal((await ask(() => false, 1)).status, 429);
+  left = true;
+  await Promise.all(waits);
+  const before = asked;
+  assert.equal((await ask(() => false, 1)).status, 200);
+  assert.ok(asked - before <= 2, 'nothing of the waits that left goes on');
 });

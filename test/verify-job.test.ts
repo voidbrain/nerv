@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { readLandingRows } from '../src/landing-zone.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import type { StepEvidence } from '../src/queue-sweep.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -90,6 +91,7 @@ function world(opts: { fromNow: boolean; failStarts?: number }) {
   const landings: Landing[] = [];
   const outcomes: VerifyOutcome[][] = [];
   let failStarts = opts.failStarts ?? 0;
+  let unread = false;
   const ev = new Map<string, StepEvidence>([
     [A, green()],
     [B, green('code', ['Works on the phone.'])],
@@ -108,7 +110,7 @@ function world(opts: { fromNow: boolean; failStarts?: number }) {
     approval: () => null,
     act: async () => ({ approvalId: 'ap-1', outcome: 'approval', reason: 'invented' }),
     startStep: async () => ({ state: 'failed', reason: 'not in this test' }),
-    landings: () => landings,
+    landings: () => (unread ? null : landings),
     verifyFromNow: opts.fromNow,
     startVerify: async (job, prs) => {
       if (failStarts-- > 0) throw new Error('gh is down');
@@ -121,7 +123,7 @@ function world(opts: { fromNow: boolean; failStarts?: number }) {
   q.progress(1, B, { state: 'done', pr: 8 }, now);
   q.progress(1, C, { state: 'done', pr: 9 }, now);
   q.progress(1, OTHER, { state: 'done', pr: 7 }, now);
-  return { supervisor, landings, outcomes };
+  return { supervisor, landings, outcomes, unread: (v: boolean) => (unread = v) };
 }
 
 describe('F-240-T05 across lander rows, supervisor and job', () => {
@@ -153,6 +155,37 @@ describe('F-240-T05 across lander rows, supervisor and job', () => {
     );
     await w.supervisor.tick();
     assert.equal(w.outcomes.length, 1, 'once');
+  });
+
+  it('a train still on its way at the first pass gets its job once it lands', async () => {
+    const w = world({ fromNow: true });
+    w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'running' });
+    await w.supervisor.tick();
+    w.landings[0]!.state = 'merged';
+    await w.supervisor.tick();
+    assert.deepEqual(
+      w.outcomes.flat().map((o) => o.step),
+      [A],
+    );
+  });
+
+  it('rows that could not be read at the first pass are not taken for none: history still starts no job', async () => {
+    const w = world({ fromNow: true });
+    w.landings.push({ id: 1, repo: 'alpha', pr: 7, state: 'merged' });
+    w.unread(true);
+    await w.supervisor.tick();
+    w.unread(false);
+    await w.supervisor.tick();
+    await w.supervisor.tick();
+    assert.equal(w.outcomes.length, 0);
+  });
+
+  it('the lander’s table: none before it exists, unread when the database does not answer', () => {
+    const db = new DatabaseSync(':memory:');
+    assert.deepEqual(readLandingRows(db), []);
+    assert.equal(readLandingRows(null), null);
+    db.close();
+    assert.equal(readLandingRows(db), null);
   });
 
   it('a job that failed to start is tried again on the next pass', async () => {
