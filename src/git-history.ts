@@ -4,7 +4,7 @@
  * nothing is fetched or written, no program of the repository runs, and it ends after the comparison's time.
  */
 import { redactOutput } from './coding-job-output.ts';
-import type { AllowedCodingRepo } from './coding-job.ts';
+import { emptyTree, type AllowedCodingRepo } from './coding-job.ts';
 import { BRANCH, CompareError, comparing, worktrees, type CompareOptions } from './version-compare.ts';
 
 /** How many commits can be asked for. */
@@ -39,6 +39,8 @@ export interface GitHistory {
   more: boolean;
   /** How many branches and worktrees have no name here, because it holds a secret value or a sign NERV does not take. */
   hidden: number;
+  /** The side of the comparison with no file in it, which the first commit is compared with. */
+  nothing: string;
 }
 
 /** One line of text with secrets hidden, cut at `max`. */
@@ -55,7 +57,7 @@ export function gitHistory(
   const asked = /^worktree:([^]+)$/.exec(show)?.[1] ?? (show === 'checkout' ? '' : null);
   if (asked === null && show !== 'all')
     return Promise.reject(new CompareError(400, 'show is all, checkout or worktree:<name>.'));
-  return comparing(repo, options, async ({ run }) => {
+  return comparing(repo, options, async ({ run, algorithm }) => {
     const origin = `refs/remotes/origin/${repo.defaultBranch}`;
     const list = await run.git([
       'for-each-ref',
@@ -111,6 +113,12 @@ export function gitHistory(
         refs: refs.get(hash) ?? [],
       });
     }
-    return { repo: repo.id, commits: commits.slice(0, limit), more: commits.length > limit, hidden };
+    return {
+      repo: repo.id,
+      commits: commits.slice(0, limit),
+      more: commits.length > limit,
+      hidden,
+      nothing: `commit:${emptyTree(algorithm)}`,
+    };
   });
 }

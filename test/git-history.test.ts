@@ -159,7 +159,7 @@ describe('F-174-T08 the commits of a project', () => {
     const asked = { from: nothing, to: `commit:${p.ids.start}`, way: 'everything' as const };
     const got = await compareVersions(p.allowed, asked);
     assert.deepEqual(
-      got.files.map((f) => [f.path, f.change]),
+      got.files.map((f) => [f.path, f.state]),
       [['a.txt', 'added']],
     );
     const file = await compareFile(p.allowed, { ...asked, list: got.list, n: 0 });

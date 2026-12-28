@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   BxAlert,
@@ -20,6 +21,7 @@ import {
   BxFormField,
   BxInput,
   BxSelect,
+  BxTabs,
 } from '@voidbrain/bricks/components';
 import {
   MAX_BRANCH,
@@ -32,6 +34,8 @@ import {
   type GitWhy,
 } from '../../src/git-view.ts';
 import { folderOptions } from './folder-options.ts';
+import { GitHistoryView } from './git-history.ts';
+import { GIT_HISTORY_WORDS } from './git-history-words.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -52,7 +56,19 @@ interface Trouble {
  */
 @Component({
   selector: 'nerv-git-window',
-  imports: [BxAlert, BxBadge, BxButton, BxCheckbox, BxCombobox, BxFormField, BxInput, BxSelect, NgTemplateOutlet],
+  imports: [
+    BxAlert,
+    BxBadge,
+    BxButton,
+    BxCheckbox,
+    BxCombobox,
+    BxFormField,
+    BxInput,
+    BxSelect,
+    BxTabs,
+    GitHistoryView,
+    NgTemplateOutlet,
+  ],
   template: `
     <div class="bar">
       <bx-combobox
@@ -68,8 +84,11 @@ interface Trouble {
         [disabled]="!!doing()"
         (valueChange)="pick($event)"
       />
-      <bx-button size="sm" variant="ghost" data-testid="git-refresh" [disabled]="!!doing() || place() === none" (pressed)="read()">{{ t().gitRefresh }}</bx-button>
+      <bx-button size="sm" variant="ghost" data-testid="git-refresh" [disabled]="!!doing() || place() === none" (pressed)="again()">{{ t().gitRefresh }}</bx-button>
     </div>
+    @if (place() !== none) {
+      <bx-tabs #views [tablistOnly]="true" [label]="w().view" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="view.set($event)" />
+    }
     <p class="meta" role="status" data-testid="git-said">{{ said() }}</p>
     @if (trouble(); as wrong) {
       <bx-alert tone="warn" announce="polite" data-testid="git-trouble">
@@ -83,8 +102,10 @@ interface Trouble {
         }
       </bx-alert>
     }
-    @if (status(); as s) {
-      <div class="body">
+    @if (history(); as kind) {
+      <nerv-git-history id="git-view" role="tabpanel" [attr.aria-labelledby]="tabs()?.tabId('history')" [place]="place()" [primary]="kind === 'primary'" [branch]="status()?.branch ?? null" [fresh]="fresh()" />
+    } @else if (status(); as s) {
+      <div class="body" id="git-view" role="tabpanel" [attr.aria-labelledby]="tabs()?.tabId('changes')">
         <p class="branch">
           <span class="meta">{{ t().gitBranch }}</span>
           <strong data-testid="git-branch">{{ s.branch ?? t().gitNoBranch }}</strong>
@@ -186,6 +207,7 @@ interface Trouble {
     }
     :host > .bar,
     :host > p,
+    :host > bx-tabs,
     :host > bx-alert {
       margin: 8px;
     }
@@ -271,6 +293,19 @@ export class GitWindow {
   readonly message = model('');
 
   protected readonly none = NO_PROJECT;
+  private readonly lang = inject(Language).lang;
+  protected readonly w = computed(() => GIT_HISTORY_WORDS[this.lang()]);
+  /** F-174-T08: the folder's changes, or the project's commits. */
+  protected readonly view = signal('changes');
+  protected readonly fresh = signal(0);
+  protected readonly tabs = viewChild<BxTabs>('views');
+  protected readonly viewTabs = computed(() =>
+    (['changes', 'history'] as const).map((id) => ({ id, label: this.w()[id], controls: 'git-view' })),
+  );
+  /** The kind of the folder whose commits are shown; null while its changes are, or before the folders are read. */
+  protected readonly history = computed(() =>
+    this.view() === 'history' ? (this.places().find((p) => p.id === this.place())?.kind ?? null) : null,
+  );
   protected readonly maxMessage = MAX_MESSAGE;
   protected readonly maxName = MAX_BRANCH;
   private readonly places = signal<GitPlace[]>([]);
@@ -347,6 +382,11 @@ export class GitWindow {
     } catch (e) {
       this.fail(e);
     }
+  }
+
+  protected again(): void {
+    this.fresh.update((n) => n + 1);
+    void this.read();
   }
 
   protected async read(said = ''): Promise<void> {

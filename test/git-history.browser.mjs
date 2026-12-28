@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { recordGitEnd, recordGitStart } from '../src/git-ledger.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser, pickByTyping } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -121,7 +122,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       terminals,
       git: {
         folders: p.folders,
-        record: { start: async () => {}, end: async () => {} },
+        record: {
+          start: async (use) => recordGitStart(store.ledger, use),
+          end: async (use) => recordGitEnd(store.ledger, use),
+        },
       },
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
