@@ -22,8 +22,8 @@ import { RpcFault } from './rpc.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { OWNER_SOURCE, settledOutcome, type Store } from './store.ts';
 
-/** The approval's source: the step that holds the owner's answer. */
-export const SWEEP_SOURCE = 'decision:F-185-T38';
+/** The approval's source: the owner's standing answer of 2026-12-19 (F-185-T38). */
+export const SWEEP_SOURCE = 'decision:closing-sweep-pr';
 /** NERV's own sweep PRs, and the closing PRs the coordinator opens: one of them open holds the next. */
 const SWEEP_BRANCH = /^(sweep\/|bot\/close-steps-)/;
 const STEP = /^[A-Z]-\d{3,}-T\d{2,}$/;
@@ -92,7 +92,7 @@ export function closeTask(raw: string, id: string, pr: number, openPrs: Readonly
   if (`${JSON.stringify(task, null, 2)}\n` !== raw) return { left: 'its file would not come back as it was written' };
   const still = prs.find((p) => typeof p?.pr === 'number' && openPrs.has(p.pr))?.pr as number | undefined;
   if (still !== undefined) return { waits: still };
-  const line = `${date}, closed by NERV (closing sweep, F-185-T39): #${pr} merged; CI on main passed on the first attempt`;
+  const line = `${date}, closed by NERV (closing sweep): #${pr} merged; CI on main passed on the first attempt`;
   const closed = {
     ...task,
     status: 'closed',
@@ -315,7 +315,7 @@ export async function openSweepPr(host: SweepPrHost, repoId: string, now = new D
     branch,
     baseBranch: repo.defaultBranch,
     title,
-    body: `Opened by NERV when the queues' batches closed (F-185-T39; the owner's answer in F-185-T38). Records only: each step below read implemented on main and changes only its own task file.\n\n${lines.join('\n')}`,
+    body: `Opened by NERV when the queues' batches closed (the owner's decision of 2026-12-19). Records only: each step below read implemented on main and changes only its own task file.\n\n${lines.join('\n')}`,
     head,
     diffSummary: `${files.size} task files in docs/work/tasks`,
   };
