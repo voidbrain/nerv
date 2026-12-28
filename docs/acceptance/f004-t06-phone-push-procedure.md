@@ -10,7 +10,13 @@ Goal: install the NERV PWA on a phone over HTTPS, subscribe to web push, and com
 
 The Mac and the phone must be on the same tailnet (Tailscale app signed in on both).
 
-1. Enable HTTPS certificates: in the Tailscale admin console open DNS, make sure MagicDNS is on, and under **HTTPS Certificates** choose **Enable HTTPS**. Expected: the Mac has a name like `<machine>.<tailnet>.ts.net`; `tailscale status` lists it.
+The macOS app puts no `tailscale` command on the PATH. If the shell does not find it, run this first in the same Terminal window:
+
+```zsh
+alias tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+```
+
+1. Enable HTTPS certificates: in the Tailscale admin console open DNS, make sure MagicDNS is on, and under **HTTPS Certificates** choose **Enable HTTPS**. Expected: the Mac has a name like `<machine>.<tailnet>.ts.net`; `tailscale status` lists it. The certificate puts this name, not NERV's content, in a public log: choose a machine name that says nothing about you or your employer.
 2. Serve NERV over HTTPS on the Mac (tailnet only, not the public internet: use `serve`, never `funnel`):
    ```zsh
    tailscale serve --bg --https=443 http://127.0.0.1:4317

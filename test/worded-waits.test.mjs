@@ -1,3 +1,4 @@
+// @ts-check
 // B-467-T07: check:work warns of the steps a queue leaves out for a wait that stands only in their words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -165,7 +165,7 @@ test('F-256-T03: a watch whose pilot is gone reports its error and does not stop
     join(home, 'config.json'),
     JSON.stringify({ watch: { triggers: [{ ...trigger, maxActions: 1, maxSteps: 2 }] } }),
   );
-  const store = new Store(join(home, 'nerv.sqlite'));
+  const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
   try {
     schedulesOf(store).add(morning, at('2030-01-01T06:00:00Z'));
     assert.throws(() => store.watchPoll(at('2030-01-01T07:00:30Z')), /pilot is missing/);
