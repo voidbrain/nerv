@@ -324,6 +324,8 @@ test(
         // While it cooks a whole command runs at once, and a result given twice moves one step.
         await say('first step');
         await said('Step 1/3: Whisk the flour.');
+        // An answer that comes while the microphone is open is not read, so it is read before Speak is pressed again.
+        await until(`window.__spoken.length === 2`);
         await say('next step', 2);
         await said('Step 2/3: Rest it.');
         await new Promise((done) => setTimeout(done, 500));
