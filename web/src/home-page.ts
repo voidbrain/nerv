@@ -207,12 +207,12 @@ import { UpdatePrompt } from './update-prompt';
       gap: 16px;
       min-width: 0;
     }
-    /* On a desktop window the page is the window's height; each column scrolls when it holds more. */
+    /* On a desktop window the page takes the height the lines above it leave (styles.css); each column scrolls when it holds more. */
     @media (min-width: 701px) and (min-height: 600px) {
       :host {
-        height: 100vh;
-        height: 100dvh;
-        min-height: 0;
+        flex: 1;
+        /* Down to the field to write in; with less room than this the page scrolls. */
+        min-height: 500px;
         position: relative;
         overflow: hidden;
       }

@@ -60,7 +60,7 @@ can fold it into an `episodes` summary. No `facts` row is written from mail with
 
 Ids, digests, fences, counters and settings only: `actions`' sibling `grants` (argument hash), `sortie_controls`,
 `provenance_migrations`, `battery_storage_reminders`, `daily_briefs`, `approval_deliveries`, `push_vapid` (a secret:
-F-138), `push_last_result`, `coding_model_leases`, `coordinator_epoch_acks`, `standby_lease_state`,
+F-138), `push_last_result`, `coding_model_leases`, `coding_job_prs`, `coordinator_epoch_acks`, `standby_lease_state`,
 `coordinator_lease_seq`, `coordinator_replication_pending`, `coordinator_replication_peer`, `workshop_drafts`,
 `workshop_views`, `forecast_baselines`, `forecast_settings`, `fpv_manufacturer_docs` (public manufacturer data),
 `health_samples`, `prompt_samples`, `model_usage` (tokens and cost, no text), `incident_circuits`,

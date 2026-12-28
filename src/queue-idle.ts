@@ -72,6 +72,7 @@ export interface QueueIdleStatus {
   standing?: string | null;
   /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
   agent?: Runner;
+  tierNote?: string;
 }
 
 export interface QueueHealth {
@@ -104,6 +105,8 @@ export interface QueueHealth {
   standing?: string | null;
   /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
   agent?: Runner;
+  /** F-185-T25: its agent has no current model for the batch's tier, so its default runs; absent otherwise. */
+  tierNote?: string;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -202,6 +205,7 @@ export function queueHealth(
   return healthOf(statuses, since, now, language).map((h, i) => ({
     ...h,
     noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+    ...(statuses[i]!.tierNote ? { tierNote: statuses[i]!.tierNote } : {}),
   }));
 }
 

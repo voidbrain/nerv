@@ -119,6 +119,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(wheel(true, 40));
           await until(`${scale} < 1`, 5000);
 
+          // The keys and the wheel can leave the list scrolled a little: the line of what is drawn is then half out of view,
+          // and axe cannot measure it. From the top it is whole.
+          await evaluate(`document.querySelector('[data-testid="wg-view"]').scrollTo({ top: 0, behavior: 'instant' })`);
+          await until(
+            `document.querySelector('.wg-window').getBoundingClientRect().top >= document.querySelector('[data-testid="wg-view"]').getBoundingClientRect().top - 2`,
+            5000,
+          );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
 

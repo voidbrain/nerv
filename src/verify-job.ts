@@ -1,0 +1,116 @@
+/**
+ * F-240-T05 (docs/decisions/verify-job.md): the body of the verify job. For the `implemented` steps of one landed
+ * train it reads the evidence with src/queue-sweep.ts, adds the flake-history and live-wiring checks, and ends each step
+ * in exactly one outcome: closed with evidence, handed to the owner with copy-paste instructions, or open with a dated
+ * reason. Never closes on a guess. Plain TypeScript; the checks and the evidence are passed in.
+ */
+import { ownerOnly, readSweepEvidence, sweepProposal, type StepEvidence, type SweepItem } from './queue-sweep.ts';
+import type { QueueBatch } from './queue-store.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { readLandingRows } from './landing-zone.ts';
+
+export interface VerifyOutcome {
+  step: string;
+  outcome: 'closed' | 'owner' | 'open';
+  /** The dated line for the step's acceptance. */
+  line: string;
+  pr: number | null;
+  runs: number[];
+  /** Outcome `owner` only: what the owner pastes and what to expect. */
+  instructions?: string;
+}
+
+export interface VerifyDeps {
+  /** YYYY-MM-DD, for the dated lines. */
+  today: string;
+  /** The steps' evidence (default: through gh, `readSweepEvidence`). */
+  evidence?(batch: QueueBatch): Promise<ReadonlyMap<string, StepEvidence>>;
+  /** A reason when a flake record is open against the step, or its CI history shows a flake; null when clean. */
+  flake(step: string): Promise<string | null>;
+  /** A reason when the step's work is not reachable from the running service; null when wired. */
+  wiring(step: string): Promise<string | null>;
+}
+
+/** The done queue steps of voidbrain/`repo` whose PR is one of `prs`, with their PR number. */
+export function doneStepPrs(db: DatabaseSync, repo: string, prs: readonly number[]): Map<string, number> {
+  const found = new Map<string, number>();
+  const pick = db.prepare("SELECT step FROM queue_steps WHERE state = 'done' AND pr = ? AND step LIKE ?");
+  for (const pr of prs) for (const r of pick.all(pr, `${repo}:%`) as { step: string }[]) found.set(r.step, pr);
+  return found;
+}
+
+/**
+ * What the running service gives the supervisor (F-240-T05): the lander's rows, read from the database the nervous
+ * process writes them to, and the job. The first pass counts the rows that exist as handled (`verifyFromNow`). The
+ * flake-history and live-wiring checks have no source yet, so they name that and no step closes on them.
+ */
+export function verifyWiring(db: () => DatabaseSync | null) {
+  return {
+    landings: () => readLandingRows(db()),
+    verifyFromNow: true,
+    startVerify: async (job: { repo: string; steps: string[] }, prs: ReadonlyMap<string, number>) => {
+      const outcomes = await runVerify(job.steps, prs, {
+        today: new Date().toISOString().slice(0, 10),
+        flake: async () => 'the flake-history check is not connected to a source yet',
+        wiring: async () => 'the live-wiring check is not connected to a source yet',
+      });
+      console.log(verifyReport(job.repo, outcomes));
+    },
+  };
+}
+
+/** The steps as a batch-shaped list, which is all `readSweepEvidence` and `sweepProposal` need. */
+function asBatch(steps: readonly string[], prs: ReadonlyMap<string, number | null>): QueueBatch {
+  return {
+    queue: 0,
+    batch: 0,
+    steps: steps.map((s) => ({ step: s, state: 'done', pr: prs.get(s) ?? null })),
+  } as unknown as QueueBatch;
+}
+
+function ownerInstructions(item: SweepItem): string {
+  return [
+    `Check ${item.step}${item.pr ? ` (PR #${item.pr})` : ''}: ${item.reason}.`,
+    `Do the check it names, then paste in chat: "${item.step} checked ok" with what you saw, or "${item.step} failed" with what went wrong.`,
+    'Expected: the behaviour its acceptance describes.',
+  ].join('\n');
+}
+
+export async function runVerify(
+  steps: readonly string[],
+  prs: ReadonlyMap<string, number | null>,
+  deps: VerifyDeps,
+): Promise<VerifyOutcome[]> {
+  const batch = asBatch(steps, prs);
+  const evidence = await (deps.evidence ?? ((b: QueueBatch) => readSweepEvidence(b)))(batch);
+  const out: VerifyOutcome[] = [];
+  for (const item of sweepProposal(batch, evidence)) {
+    const base = { step: item.step, pr: item.pr, runs: item.runs };
+    if (item.verdict === 'keep') {
+      if (ownerOnly(item))
+        out.push({
+          ...base,
+          outcome: 'owner',
+          line: `${deps.today}, needs the owner: ${item.reason}.`,
+          instructions: ownerInstructions(item),
+        });
+      else out.push({ ...base, outcome: 'open', line: `${deps.today}, kept implemented: ${item.reason}.` });
+      continue;
+    }
+    const problem = (await deps.flake(item.step)) ?? (await deps.wiring(item.step));
+    if (problem) out.push({ ...base, outcome: 'open', line: `${deps.today}, kept implemented: ${problem}.` });
+    else out.push({ ...base, outcome: 'closed', line: `${deps.today}, closed with evidence: ${item.reason}.` });
+  }
+  return out;
+}
+
+/** The job's report: one line per step. */
+export function verifyReport(repo: string, outcomes: readonly VerifyOutcome[]): string {
+  return [
+    `Verify job, ${repo}: ${outcomes.length} step${outcomes.length === 1 ? '' : 's'}`,
+    ...outcomes.map(
+      (o) =>
+        `${o.outcome} ${o.step}${o.pr ? ` · #${o.pr}` : ''} · ${o.line}${o.instructions ? `\n${o.instructions}` : ''}`,
+    ),
+  ].join('\n');
+}

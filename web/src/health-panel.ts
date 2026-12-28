@@ -32,9 +32,9 @@ const RESTART_WAIT_MS = 16 * 60_000;
   imports: [BxButton, BxDialog, BxDisclosure, BxCard],
   template: `
     <bx-card class="nerv-panel" flow [heading]="t().hlTitle" headingId="dash-health" id="health">
-      <button bx-card-meta type="button" class="open" data-testid="hl-run-doctor" [disabled]="running()" (click)="runDoctor()">
+      <bx-button bx-card-meta class="nerv-act" size="sm" data-testid="hl-run-doctor" [disabled]="running()" (pressed)="runDoctor()">
         {{ t().hlRunDoctor }}
-      </button>
+      </bx-button>
       <div role="status" aria-live="polite" data-testid="hl-run">
         @if (running()) {
           <p class="meta">{{ t().hlRunning }}</p>
@@ -79,9 +79,9 @@ const RESTART_WAIT_MS = 16 * 60_000;
                   <span class="hint">{{ r.hint }}</span>
                 }
                 @if (r.key === 'update' && question(); as q) {
-                  <button type="button" class="open" data-testid="hl-apply" [disabled]="applying()" (click)="asked.set(q)">
+                  <bx-button class="nerv-act" size="sm" data-testid="hl-apply" [disabled]="applying()" (pressed)="asked.set(q)">
                     {{ applying() ? t().hlUpdating : t().hlUpdateBase }}
-                  </button>
+                  </bx-button>
                 }
               </dd>
             </div>
@@ -93,7 +93,7 @@ const RESTART_WAIT_MS = 16 * 60_000;
               <strong>{{ u.title }}</strong>
               <span class="meta">{{ u.time }}</span>
               @if (u.dismissible) {
-                <button type="button" class="open" data-testid="hl-dismiss" (click)="dismiss()">{{ t().hlDismiss }}</button>
+                <bx-button class="nerv-act" size="sm" data-testid="hl-dismiss" (pressed)="dismiss()">{{ t().hlDismiss }}</bx-button>
               }
             </p>
             @for (r of u.reasons; track $index) {
@@ -182,18 +182,6 @@ const RESTART_WAIT_MS = 16 * 60_000;
     ol {
       margin: 2px 0 0 16px;
       padding: 0;
-    }
-    .open {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .open:hover,
-    .open:focus-visible {
-      border-color: var(--accent);
     }
     .run,
     .update-status {

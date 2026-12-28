@@ -1,4 +1,5 @@
 import { modelLabel } from './model-label.ts';
+import { tierHint } from './step-tier-words.ts';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   BxButton,
@@ -70,6 +71,7 @@ export interface MenuControls extends QueueControls {
           <bx-form-field [label]="t().qfModel">
             <bx-select data-testid="rv-model-select" [options]="modelOptions()" [(value)]="model" />
           </bx-form-field>
+          <p class="qm-note" data-testid="rv-model-tiers">{{ tiers(currentRunner, model()) }}</p>
           <bx-button type="submit" size="sm" data-testid="rv-model-save">{{ t().rvModelSave }}</bx-button>
         </form>
       </bx-dialog>
@@ -88,6 +90,7 @@ export interface MenuControls extends QueueControls {
           <bx-form-field [label]="t().qfModel">
             <bx-select data-testid="rv-agent-model-select" [options]="agentModelOptions()" [(value)]="model" />
           </bx-form-field>
+          <p class="qm-note" data-testid="rv-agent-tiers">{{ tiers(runner(), model()) }}</p>
           <bx-button type="submit" size="sm" data-testid="rv-agent-save">{{ t().rvModelSave }}</bx-button>
         </form>
       </bx-dialog>
@@ -102,6 +105,7 @@ export interface MenuControls extends QueueControls {
         <form class="qm-form" (submit)="$event.preventDefault(); saveLength()">
           <nerv-queue-length [today]="today()" [left]="controls()?.left ?? null" />
           <p class="qm-note">{{ t().rvLengthNote }}</p>
+          <p class="qm-note" data-testid="rv-length-tiers">{{ tiers(currentRunner, current) }}</p>
           <p class="qm-error" data-testid="rv-length-error" role="alert">{{ error() }}</p>
           <bx-button type="submit" size="sm" data-testid="rv-length-save">{{ t().rvModelSave }}</bx-button>
         </form>
@@ -125,6 +129,7 @@ export interface MenuControls extends QueueControls {
     .qm-error {
       color: var(--danger);
     }
+    .qm-note:empty,
     .qm-error:empty {
       display: none;
     }
@@ -152,8 +157,10 @@ export class QueueMenu {
   protected readonly runner = signal<Runner>('claude');
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly model = signal('default');
-  private current = 'default';
-  private currentRunner: Runner = 'claude';
+  protected current = 'default';
+  protected currentRunner: Runner = 'claude';
+  /** F-185-T25: beside every Save of a queue on its agent's default. */
+  protected readonly tiers = tierHint(inject(Language).lang);
 
   protected readonly modelOptions = computed<SelectOption[]>(() =>
     (this.controls()?.models ?? []).map((m) => ({ value: m, label: modelLabel(this.currentRunner, m, this.t()) })),

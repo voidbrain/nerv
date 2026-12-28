@@ -198,6 +198,8 @@ export class RunBlock {
         ? t.rvRunSteps.replace('{n}', String(r.until.steps))
         : t.rvRunUntil.replace('{when}', this.when(r.until.at))
       : null;
+    const spent = this.store.controlsRead() ? this.store.spend().find((s) => s.queue === a.queue)?.usd : undefined;
+    const cap = t.rvRunCap.replace('{cap}', (r?.capUsd ?? 0).toFixed(2));
     return [
       t.rvQueue.replace('{n}', queueName(a.queue)),
       ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
@@ -206,9 +208,8 @@ export class RunBlock {
       ...(r?.capUsd === undefined
         ? []
         : [
-            t.rvRunCap
-              .replace('{spent}', (this.store.spend().find((s) => s.queue === a.queue)?.usd ?? 0).toFixed(2))
-              .replace('{cap}', r.capUsd.toFixed(2)),
+            // Not read, or read without this queue: the cap alone, never a spend of zero.
+            spent === undefined ? cap.split(' · ')[0]! : cap.replace('{spent}', spent.toFixed(2)),
           ]),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
       // F-185-T26: the steps the owner named for it, run first.

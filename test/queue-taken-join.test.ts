@@ -15,7 +15,7 @@ import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { Runtime } from '../src/runtime.ts';
-import { readTaken } from '../src/step-taken.ts';
+import { readTaken, TakenUnread, unsureStart } from '../src/step-taken.ts';
 
 const T = (n: number) => `alpha:F-001-T0${n}`;
 const node = (id: string): WorkGraphNode =>
@@ -41,6 +41,8 @@ interface Github {
   prs?: { number: number; title: string; headRefName: string; files: { path: string }[]; changedFiles?: number }[];
   /** The claims registry's entries; null: the repository has no claims branch; 'down': GitHub does not answer. */
   claims?: { task: string; owner: string; state: string; expires: number }[] | null | 'down';
+  /** B-638: the status of a step's file on main, by its ID; 'down': GitHub does not answer; 'broken': no JSON. A step left out has no file. */
+  main?: Record<string, string>;
 }
 
 /** Approves queue 1's batch of `steps` and runs one more pass; the steps started, and what the queue says. */
@@ -50,6 +52,7 @@ async function pass(
   language: 'en' | 'it' = 'en',
   taken?: QueueSupervisorDeps['taken'],
   prLimit?: number,
+  rounds = 1,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-taken-'));
   const bin = join(home, 'bin');
@@ -61,6 +64,7 @@ async function pass(
     `#!/usr/bin/env node
 const a = process.argv.slice(2);
 const claims = ${JSON.stringify(claims)};
+const main = ${JSON.stringify(github.main ?? {})};
 const fail = (why) => { process.stderr.write(why + '\\n'); process.exit(1); };
 if (a[0] === 'pr' && a[1] === 'list') 
   process.stdout.write(JSON.stringify(${JSON.stringify(prs)}.slice(0, Number(a[a.indexOf('--limit') + 1]))));
@@ -68,6 +72,11 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
   if (claims === null) fail('gh: Not Found (HTTP 404)');
   if (claims === 'down') fail('gh: Bad Gateway (HTTP 502)');
   process.stdout.write(JSON.stringify({ version: 1, fence: 9, claims }));
+} else if (a[0] === 'api' && a.some((x) => /^repos\\/voidbrain\\/alpha\\/contents\\/docs\\/work\\/tasks\\/[^/]+\\.json$/.test(x))) {
+  const id = a[1].split('/').at(-1).slice(0, -'.json'.length);
+  if (!main[id]) fail('gh: Not Found (HTTP 404)');
+  if (main[id] === 'down') fail('gh: Bad Gateway (HTTP 502)');
+  process.stdout.write(main[id] === 'broken' ? '{' : JSON.stringify({ id, status: main[id] }));
 } else fail('fake gh: unknown ' + a.join(' '));
 `,
   );
@@ -120,7 +129,7 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
       'ap-1',
     );
     approved = true;
-    await supervisor.tick();
+    for (let i = 0; i < rounds; i++) await supervisor.tick();
     const status = supervisor.status().find((s) => s.queue === 1)!;
     return { started, wait: status.wait ?? '', causes: status.causes };
   } finally {
@@ -301,5 +310,70 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     assert.deepEqual(it.started, []);
     assert.match(it.wait, /alpha ha più di 200 PR aperte e l.elenco è tagliato/);
     assert.doesNotMatch(it.wait, /non si leggono/);
+  });
+
+  // 2026-12-28: seven seconds after a PR merged, the index still had its step as planned and the PR was no longer open.
+  it('B-638: a step main already has as finished is not started again: the queue takes the next step', async () => {
+    for (const status of ['implemented', 'verified', 'closed']) {
+      const r = await pass([T(1), T(2)], { main: { 'F-001-T01': status, 'F-001-T02': 'planned' } });
+      assert.deepEqual(r.started, [T(2)], status);
+    }
+  });
+
+  it('B-638: a claim that ended does not hide what main says', async () => {
+    const claims = [claim('F-001-T01', { expires: Date.now() - 1000 })];
+    assert.deepEqual((await pass([T(1)], { claims, main: { 'F-001-T01': 'implemented' } })).started, []);
+  });
+
+  it('B-638: with no other step it starts nothing and says why, in en and it', async () => {
+    const main = { 'F-001-T01': 'implemented' };
+    const en = await pass([T(1)], { main });
+    assert.deepEqual(en.started, []);
+    assert.match(en.wait, /F-001-T01 is already implemented on main/);
+    const it = await pass([T(1)], { main }, 'it');
+    assert.deepEqual(it.started, []);
+    assert.match(it.wait, /F-001-T01 su main è già «implemented»/);
+  });
+
+  it('B-638: a step that main has as open work, or does not have yet, starts', async () => {
+    const open: Record<string, string>[] = [{ 'F-001-T01': 'planned' }, { 'F-001-T01': 'ready' }, {}];
+    for (const main of open) assert.deepEqual((await pass([T(1)], { main })).started, [T(1)]);
+  });
+
+  it('B-638: when main cannot be read nothing starts, and the queue says why', async () => {
+    const r = await pass([T(1), T(2)], { main: { 'F-001-T01': 'down', 'F-001-T02': 'planned' } });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /alpha cannot be read.*HTTP 502/);
+  });
+
+  it('B-638: main is not asked for a step an open PR holds, so its failed read does not hold the next step', async () => {
+    const r = await pass([T(1), T(2)], { prs: [jobPr], main: { 'F-001-T01': 'down', 'F-001-T02': 'planned' } });
+    assert.deepEqual(r.started, [T(2)]);
+  });
+
+  it('B-638: a read of main that failed once is asked again at the next round, by itself', async () => {
+    let asked = 0;
+    const once = async () => ({
+      prs: [],
+      claims: new Map(),
+      onMain: async () => {
+        if (!asked++) throw new TakenUnread('gh: Bad Gateway (HTTP 502)');
+        return 'planned';
+      },
+    });
+    assert.deepEqual((await pass([T(1)], {}, 'en', once, undefined, 2)).started, [T(1)]);
+    assert.equal(asked, 2);
+  });
+
+  it("B-638: a step file on main that is no JSON does not stop the queue: the index's word stands", async () => {
+    assert.deepEqual((await pass([T(1)], { main: { 'F-001-T01': 'broken' } })).started, [T(1)]);
+  });
+
+  it('B-638: a verify-and-close step starts while main has it as implemented, not once it is closed', async () => {
+    const implemented = { ...node(T(1)), status: 'implemented' };
+    const on = (status: string) =>
+      unsureStart([implemented], T(1), { prs: [], claims: new Map(), onMain: async () => status }, () => '', 'en');
+    assert.equal(await on('implemented'), null);
+    assert.match((await on('closed'))!, /F-001-T01 is already closed on main/);
   });
 });

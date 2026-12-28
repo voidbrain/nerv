@@ -241,8 +241,15 @@ import { PositionsDraft } from './positions-draft.ts';
       gap: 2px;
       min-width: 0;
     }
+    /* The theme's colours, not the browser's. */
     .pick select {
       min-width: 0;
+      padding: 6px 8px;
+      font: inherit;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
     }
     .actions {
       display: flex;
@@ -353,8 +360,12 @@ export class PositionsArranger {
   protected readonly pendingMove = signal<WorkGraphNode | null>(null);
   protected readonly lane = computed<SortableItem[]>(() => {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    // B-635: a line may break after the project, never at the ID's hyphens.
+    const whole = (id: string) => id.replace(':', ':\u200b').replaceAll('-', '-\u2060');
     return laneOf(this.positions(), this.nodes(), this.selected()).map((id) =>
-      id === NOW_DIVIDER ? { id, label: this.t().wgNowLine } : { id, label: id, detail: byId.get(id)?.title ?? '' },
+      id === NOW_DIVIDER
+        ? { id, label: this.t().wgNowLine }
+        : { id, label: whole(id), detail: byId.get(id)?.title ?? '' },
     );
   });
   protected readonly areaItems = computed<SortableItem[]>(() => {

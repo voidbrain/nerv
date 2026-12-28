@@ -326,9 +326,24 @@ const EFFECT = {
   },
 } as const;
 
+/** F-191-T27: the card of a push onto an open PR: the PR, its branch and base, then the commits and files NERV read. */
+function ontoPrText(args: Record<string, unknown>, language: 'en' | 'it'): string | null {
+  const [, repo, pr] =
+    /^https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)$/.exec(String(args.existingPrUrl)) ?? [];
+  if (!repo || !args.head) return null;
+  const branch = String(args.prBranch ?? args.branch);
+  const [base, head] = [String(args.baseBranch), String(args.head).slice(0, 8)];
+  const line =
+    language === 'it'
+      ? `${repo}#${pr} su ${head}: aggiunge questi commit al suo branch ${branch} (base ${base}); nessuna nuova PR`
+      : `${repo}#${pr} at ${head}: adds these commits to its own branch ${branch} (base ${base}); no new PR`;
+  return `${line}\n\n${String(args.diffSummary)}`;
+}
+
 /** The card's line for the owner: repo#pr, the short head and the effect in words, or a queue change (F-185-T31); null for any other tool, or a card that lacks one. */
 export function githubCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
   if (tool === 'queue.change') return args.was === undefined ? null : queueChangeText(args, language);
+  if (tool === 'coding.push_pr') return ontoPrText(args, language);
   if (!Object.hasOwn(EFFECT.en, tool) || tool === 'at' || !args.repo || !args.pr || !args.head) return null;
   const w = EFFECT[language];
   return `${String(args.repo)}#${String(args.pr)} ${w.at} ${String(args.head).slice(0, 8)}: ${w[tool as keyof typeof w]}`;

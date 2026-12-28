@@ -141,6 +141,31 @@ html [data-bx-theme][data-bx-mode] {
 :where(.nerv-panel) [bx-card-meta] {
   font-size: 10px;
 }
+/* F-178-T09: a panel's small button: Bricks' own, with the size and the ground the panels had. */
+.nerv-act {
+  --bx-button-bg: var(--panel2);
+  --bx-control-border: var(--border);
+  --bx-control-height-sm: 0;
+  --bx-control-letter-spacing: normal;
+  --bx-control-padding-sm: 2px 8px;
+  --bx-control-radius: 4px;
+  --bx-font-size-sm: 1em;
+  --bx-font-weight-medium: 600;
+  &.danger {
+    --bx-text: var(--danger);
+  }
+  & button.bx-button {
+    line-height: inherit;
+  }
+  & button:is(:hover:not(:disabled), :focus-visible) {
+    border-color: var(--accent);
+  }
+}
+/* A note's buttons have no ground of their own; their size is in step-note.ts. */
+nerv-step-note .remove {
+  --bx-button-bg: transparent;
+  --bx-control-border: var(--border);
+}
 .nerv-panel :is(.li-body, .cards, bx-surface) {
   --bx-card-radius: var(--nerv-card-radius);
   --bx-card-glow: var(--nerv-card-glow);
@@ -266,6 +291,8 @@ html[data-accent='mono']{font-variant-emoji:text}html[data-accent='mono'] :is(im
 nerv-update-banner,nerv-base-offer,nerv-service-waiting,nerv-git-settings{display:block}
 :is(nerv-update-banner,nerv-base-offer,nerv-service-waiting,nerv-git-settings)>bx-alert{margin:var(--bx-space-4) var(--bx-space-4) 0}
 :is(nerv-update-banner,nerv-base-offer,nerv-service-waiting,nerv-git-settings) p{color:var(--text)}
+/* B-635: with these lines Home (home-page.ts) is still one window high on a desktop, so its write field stays in sight. */
+@media (min-width:701px) and (min-height:600px){nerv-app:has(>nerv-home){display:flex;flex-direction:column;height:100vh;height:100dvh}nerv-app:has(>nerv-home)>:not(nerv-home){flex:none}}
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
 bx-surface label{margin:0;font-size:inherit;color:inherit}
 

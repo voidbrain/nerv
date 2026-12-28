@@ -1,4 +1,5 @@
-import type { PressedSave } from '../../src/queue-setting.ts';
+import { toldTiers } from '../../src/queue-save-line.ts';
+import type { PressedSave, ToldTier } from '../../src/queue-setting.ts';
 import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, linkedSignal, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
@@ -202,18 +203,22 @@ export class ForecastStore {
   /** Counts the refused Saves of the queues: a save made before one is not sent after it, on settings nobody saw. */
   private refusals = 0;
 
-  private put(next: Partial<ForecastSettings>, save: readonly PressedSave[] = []): Promise<boolean> {
+  private put(
+    next: Partial<ForecastSettings>,
+    save: readonly PressedSave[] = [],
+    told: readonly ToldTier[] = [],
+  ): Promise<boolean> {
     this.saved.set(next);
     const mine = ++this.newest;
     const refusals = this.refusals;
-    const sent = this.saving.then(() => this.send(next, mine, save, refusals));
+    const sent = this.saving.then(() => this.send(next, mine, save, told, refusals));
     this.saving = sent;
     return sent;
   }
 
   /** F-268-T03: the owner's Save of queues in which nothing changed; from then on they work with no card. False: refused. */
-  saveQueues(save: readonly PressedSave[]): Promise<boolean> {
-    return this.put(this.saved(), save);
+  saveQueues(save: readonly PressedSave[], told: readonly ToldTier[] = []): Promise<boolean> {
+    return this.put(this.saved(), save, told);
   }
 
   /** Whether the service took the queues. */
@@ -221,11 +226,12 @@ export class ForecastStore {
     next: Partial<ForecastSettings>,
     mine: number,
     save: readonly PressedSave[],
+    told: readonly ToldTier[],
     refusals: number,
   ): Promise<boolean> {
     // F-170-T15: the night queues are the queue state's, not the settings'.
     const { nights, queues, runs, ...others } = next;
-    if (refusals !== this.refusals || !(await this.sendQueues(queues, runs, save))) {
+    if (refusals !== this.refusals || !(await this.sendQueues(queues, runs, save, told))) {
       if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
       return false;
     }
@@ -253,13 +259,14 @@ export class ForecastStore {
     queues: number | undefined,
     runs: ForecastSettings['runs'],
     save: readonly PressedSave[],
+    told: readonly ToldTier[],
   ): Promise<boolean> {
     const seen = { queues: this.served.queues, runs: this.served.runs };
-    if (!save.length && sameValue({ queues, runs }, seen)) return true;
+    if (!save.length && !told.length && sameValue({ queues, runs }, seen)) return true;
     try {
       this.served = (await this.session.request('live-index/queue-setting', {
         method: 'PUT',
-        body: JSON.stringify({ queues: queues ?? 1, runs: runs ?? [], seen, save }),
+        body: JSON.stringify({ queues: queues ?? 1, runs: runs ?? [], seen, save, ...(told.length ? { told } : {}) }),
       })) as Partial<ForecastSettings>;
       this.queuesRefused.set(null);
       return true;
@@ -415,8 +422,13 @@ export class ForecastStore {
     this.failed.update((m) => without(m, queue));
   }
 
-  keep(next: Partial<ForecastSettings>): void {
-    void this.put(next);
+  /** F-185-T25: `told`: the queues whose Save said that a step's tier picks the model; they are saved, changed or not. */
+  keep(next: Partial<ForecastSettings>, told: readonly ToldTier[] = []): void {
+    void this.put(next, [], told);
+  }
+  /** A queue's Save from its menu, whose dialog said what a step's tier may pick. */
+  keepRun(queue: number, next: Partial<ForecastSettings>): void {
+    this.keep(next, toldTiers(next, [queue], Date.now()));
   }
 
   /**

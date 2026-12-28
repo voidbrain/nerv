@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
 
 const TEXT = ['font-size', 'font-family', 'letter-spacing', 'color'];
@@ -112,7 +112,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['new conversation', '#chat-new', 'nerv-comms-panel .fresh', PART],
   ['debrief text', '#away > .small', 'nerv-away-panel .aw-summary', TEXT],
   ['health row', '#health .health-row', 'nerv-health-panel .row dt', [...TEXT, 'line-height']],
-  ['title bar button', '#btn-doctor', '[data-testid=hl-run-doctor]', PART],
+  ['title bar button', '#btn-doctor', '[data-testid=hl-run-doctor] button', PART],
   ['settings label', '#settings .field-grid > span', 'nerv-settings-panel .grid > span', TEXT],
   [
     'settings field',
@@ -518,6 +518,43 @@ test(
           ['undo: memory.forget', 'undo: reminders.cancel'],
           'what undoes it, in every look',
         );
+
+        // F-178-T09: every panel's button keeps readable words with the pointer on it, in the four looks: the ground of
+        // a panel's head is the accent in EVA, so a button's own hover colour must not win there.
+        const unread = [];
+        let pointed = 0;
+        for (const theme of ['simple', 'eva'])
+          for (const mode of ['dark', 'light']) {
+            await open({ theme, mode, accent: 'orange' });
+            const buttons = `[...document.querySelectorAll('.nerv-panel button')].filter((b) => !b.disabled && b.checkVisibility() && b.textContent.trim())`;
+            const count = await evaluate(`${buttons}.length`);
+            for (let i = 0; i < count; i++) {
+              const at = await evaluate(`(() => {
+                const b = ${buttons}[${i}];
+                if (!b) return null;
+                document.querySelector('[data-pointed]')?.removeAttribute('data-pointed');
+                b.parentElement.setAttribute('data-pointed', '');
+                b.scrollIntoView({ block: 'center', behavior: 'instant' });
+                const r = b.getBoundingClientRect();
+                return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+              })()`);
+              if (!at) continue;
+              await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+              const seen = await evaluate(`(async () => {
+                await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+                const box = document.querySelector('[data-pointed]');
+                const b = box?.querySelector('button:hover');
+                if (!b) return null;
+                await Promise.all(b.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {})));
+                return ${textContrast('[data-pointed]')};
+              })()`);
+              if (!seen) continue;
+              pointed++;
+              for (const f of seen) unread.push(`${theme} ${mode}: ${f.text} (${f.class}) ${f.ratio}`);
+            }
+          }
+        assert.ok(pointed > 80, `the pointer was on ${pointed} buttons`);
+        assert.deepEqual([...new Set(unread)], [], 'readable with the pointer on it');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

@@ -361,8 +361,9 @@
     line-height: 1.3;
   }
 
-  /* Buttons and fields. */
-  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .cu-btn, .mu-btn, .open, .fresh) {
+  /* Buttons and fields. An :is() list weighs as its heaviest entry, so a Bricks button counts by its class alone
+     (:where): the rules of a panel's head and of a filled button still win over these. */
+  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act :where(button), .open, .fresh) {
     min-height: 24px;
     padding: 2px 6px;
     background: transparent;
@@ -370,11 +371,11 @@
     font-weight: 400;
     letter-spacing: 0.04em;
   }
-  & .nerv-panel :is(.nd-btn, .fresh) {
+  & .nerv-panel :is(.nd-btn, .fresh, .sd-acts :where(button)) {
     padding: 4px 8px;
     font-size: 11px;
   }
-  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .cu-btn, .mu-btn, .open, .fresh):is(:hover, :focus-visible, [aria-pressed='true']) {
+  & .nerv-panel :is(.nd-btn, .so-btn, .cm-btn, .nerv-act :where(button), .open, .fresh):is(:hover, :focus-visible, [aria-pressed='true']) {
     border-color: var(--accent);
     color: var(--accent);
   }
@@ -383,11 +384,11 @@
     background: var(--accent);
     color: var(--brand-fg);
   }
-  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger) {
+  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger, .nerv-act.danger :where(button)) {
     border-color: var(--danger);
     color: var(--danger);
   }
-  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger):hover {
+  & .nerv-panel :is(.nd-btn.nd-danger, .open.danger, .nerv-act.danger :where(button)):hover {
     background: var(--danger);
     color: var(--on-danger);
   }
