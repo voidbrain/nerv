@@ -8,6 +8,7 @@ const MIN = 60_000;
 /** A fake A1: each look gives the next reading (an Error is a printer that does not answer). */
 function watch(readings: (PrinterReading | Error)[], language: 'it' | 'en' = 'en') {
   const told: string[] = [];
+  const main = { here: true };
   let clock = 0;
   const queue = [...readings];
   const w = new PrintEndWatch({
@@ -19,9 +20,13 @@ function watch(readings: (PrinterReading | Error)[], language: 'it' | 'en' = 'en
     notify: (text) => told.push(text),
     language: () => language,
     now: () => clock,
+    tells: async () => main.here,
   });
   return {
     told,
+    main,
+    /** The readings not asked for yet. */
+    left: () => queue.length,
     /** Looks once, `afterMin` minutes after the last look. */
     async look(afterMin: number) {
       clock += afterMin * MIN;
@@ -41,7 +46,7 @@ test('a print seen from its start and then finished is told once, with its time 
   await w.look(50);
   assert.deepEqual(w.told, []);
   await w.look(50);
-  assert.deepEqual(w.told, ['The print is finished. Took 100 min, estimated 100.']);
+  assert.deepEqual(w.told, ['The print is finished. Took about 101 min, estimated 100.']);
   await w.look(5);
   assert.equal(w.told.length, 1);
 });
@@ -56,7 +61,7 @@ test('a print that fails with an error of its own is told as failed, in Italian 
   );
   await w.look(1);
   await w.look(15);
-  assert.deepEqual(w.told, ['La stampa è fallita. Durata 15 min, stimati 50.']);
+  assert.deepEqual(w.told, ['La stampa è fallita. Durata circa 16 min, stimati 50.']);
 });
 
 test('a print cancelled at the printer is told as stopped, not failed', async () => {
@@ -85,24 +90,51 @@ test('a printer that does not answer neither ends nor loses the print being watc
     { state: 'OFFLINE' },
     { state: 'FINISH' },
   ]);
-  await w.look(1);
-  await w.look(1);
-  await w.look(1);
-  await w.look(1);
-  assert.deepEqual(w.told, ['The print is finished. Took 3 min, estimated 10.']);
+  await w.look(5);
+  await w.look(5);
+  await w.look(5);
+  await w.look(5);
+  assert.deepEqual(w.told, ['The print is finished. Took about 15 min, estimated 10.']);
 });
 
-test('the printer is asked once a minute while a print runs, and every five minutes otherwise', async () => {
+test('the printer is asked every five minutes at most, also while a print runs', async () => {
   const w = watch([{ state: 'IDLE' }, { state: 'RUNNING', percent: 1, minutesLeft: 10 }, { state: 'FINISH' }]);
   await w.look(0);
-  await w.look(4); // too soon: not read
+  await w.look(4);
+  assert.equal(w.left(), 2, 'too soon');
   await w.look(1);
-  await w.look(0.5); // too soon: not read
+  await w.look(4);
+  assert.equal(w.left(), 1, 'too soon, with a print running');
   await w.look(1);
   assert.equal(w.told.length, 1);
 });
 
+test('a base that is not the main one neither asks the printer nor tells, so an end is told once', async () => {
+  const w = watch([{ state: 'RUNNING', percent: 60, minutesLeft: 20 }, { state: 'FINISH' }]);
+  w.main.here = false;
+  await w.look(5);
+  assert.equal(w.left(), 2);
+  w.main.here = true;
+  await w.look(5);
+  await w.look(5);
+  assert.deepEqual(w.told, ['The print is finished.']);
+});
+
+test('a print that began between two looks has a time of its own, not the one before it', async () => {
+  const w = watch([
+    { state: 'RUNNING', percent: 1, minutesLeft: 99 },
+    { state: 'RUNNING', percent: 95, minutesLeft: 5 },
+    { state: 'RUNNING', percent: 0, minutesLeft: 20 },
+    { state: 'FINISH' },
+  ]);
+  await w.look(5);
+  await w.look(95);
+  await w.look(8);
+  await w.look(20);
+  assert.deepEqual(w.told, ['The print is finished. Took about 20 min, estimated 20.']);
+});
+
 test('the notice has its Italian and English words', () => {
   assert.equal(printEndText({ end: 'finished' }, 'it'), 'La stampa è finita.');
-  assert.equal(printEndText({ end: 'stopped', tookMin: 3 }, 'en'), 'The print was stopped. Took 3 min.');
+  assert.equal(printEndText({ end: 'stopped', tookMin: 3 }, 'en'), 'The print was stopped. Took about 3 min.');
 });
