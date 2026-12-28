@@ -11,7 +11,8 @@
     "Question 1, the owner 2026-12-23 in chat: \"yes, always my press on Connect for now\". Every connection needs their press, also one an agent asks for. \"For now\" means it may be looked at again later: nothing is prepared for it, no setting and no \"always allow\"",
     "A failing test first. As docs/decisions/coding-context-and-windows.md section 2 says: a socket per terminal in a private temporary folder, a helper command, a secret per window that ends with it. NERV's data folder and the nerv command stay closed to terminals (F-174-T29)",
     "Only the signed-in owner connects two agent windows or ends it; an agent can ask for a connection and gets none by asking. Without one, the helper lists nothing and reaches nobody. Only windows on the same base",
-    "Closing either window, ending it or restarting the service ends the connection; it never comes back by itself. The ledger keeps who, when, how many messages and each reading of a screen (F-174-T42), never the text"
+    "Closing either window, ending it or restarting the service ends the connection; it never comes back by itself. The ledger keeps who, when, how many messages and each reading of a screen (F-174-T42), never the text",
+    "2026-12-28, part built (branch coding/f-174-t41-7d266444): the rules in src/agent-link.ts, tested in test/agent-link.test.ts (failing test committed first): only the owner connects, ends or allows 10 more; an agent's ask for a connection gives none; the same base only; no message to an agent that is not waiting, shows a permission question or has text at its prompt; one open question per direction; each message starts with \"another agent, not the owner\"; a closed window or a restart ends secret and connection; the notes hold who, when, counts and screen readings, never text. Not used yet. Left: the Unix socket per window in a private temporary folder (0600), the helper command and its secret on the window's environment, the terminal host's state and prompt-empty feed (F-174-T05), the redacted screen, the owner's Connect and End calls with the ledger notes, the page (comparison with coding-agents-talk-1440.png), and the Codex sandbox measurement"
   ],
   "dependsOn": [
     "F-174-T02",
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "estimate": "1.75 h agent",
+    "basis": "Estimated 2026-12-23 at 2.5 h; 1.75 h left on 2026-12-28 after the rules were built. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1.75
   },
   "category": "code",
   "prs": [
