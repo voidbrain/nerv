@@ -43,7 +43,12 @@
     "estimateAgentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2939,
+      "note": "built in the sixteenth group"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
