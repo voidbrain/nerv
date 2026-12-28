@@ -13,6 +13,7 @@ import {
 import { answerApart, askApart } from './apart.ts';
 import { printLibraryRoot } from './print-library.ts';
 import { checkPrintability, parseMesh, type PrintabilityReport } from './printability.ts';
+import { word } from './printer-spools.ts';
 import { checkedSettings, keptSettings, single } from './slice-settings.ts';
 
 /**
@@ -204,8 +205,35 @@ const ownSupports = (config: string | undefined, plate: string): boolean =>
     ([, tag]) => attribute(tag!, 'key') === 'enable_support' && attribute(tag!, 'value') !== plate,
   );
 
+const projectOf = (zip: ReturnType<typeof archive>): Record<string, unknown> => {
+  let settings: unknown;
+  try {
+    settings = JSON.parse(zip.text('Metadata/project_settings.config', MAX_CONFIG) ?? '{}');
+  } catch (e) {
+    if (e instanceof ModelRefused) throw e;
+  }
+  return settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+};
+
+/** F-121-T14: a filament type as one plain word, or none: it is the file's text. */
+const plainMaterial = (value: unknown): string | undefined =>
+  typeof value === 'string' && value && word(value) === value.toUpperCase() ? word(value) : undefined;
+
+/** F-121-T14: the one filament type the parts are set to; without such a setting, the only one of the project. */
+function partsMaterial(config: string | undefined, project: Record<string, unknown>): string | undefined {
+  const types = [project.filament_type].flat();
+  const set = [...(config ?? '').matchAll(/<metadata(\s[^<>]*)>/g)]
+    .filter(([, tag]) => attribute(tag!, 'key') === 'extruder')
+    .map(([, tag]) => Number(attribute(tag!, 'value')))
+    // 0: as the object it is in.
+    .filter((n) => n !== 0);
+  const used = new Set((set.length ? set.map((n) => types[n - 1]) : types).map(plainMaterial));
+  return used.size === 1 ? [...used][0] : undefined;
+}
+
 function read3mf(content: Buffer): {
   parts: Tri[][];
+  material?: string;
   settings: Record<string, unknown>;
   modifiers: boolean;
   handSupports: boolean;
@@ -254,15 +282,11 @@ function read3mf(content: Buffer): {
     collect(item, [size], out, 0, false);
     return out;
   });
-  let settings: unknown;
-  try {
-    settings = JSON.parse(zip.text('Metadata/project_settings.config', MAX_CONFIG) ?? '{}');
-  } catch (e) {
-    if (e instanceof ModelRefused) throw e;
-  }
-  const project = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+  const project = projectOf(zip);
   const plate = single(project.enable_support);
+  const material = partsMaterial(config, project);
   return {
+    ...(material ? { material } : {}),
     parts: parts.filter((part) => part.length),
     settings: project,
     modifiers,
@@ -342,6 +366,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
     let project: Record<string, unknown> = {};
     let modifiers = false;
     let handSupports = false;
+    let material: string | undefined;
     if (kind === 'stl') {
       if (content.length >= 84) {
         const count = content.readUInt32LE(80);
@@ -350,7 +375,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
       const triangles = parseMesh(content, '.stl')! as unknown as Tri[];
       if (triangles.length > MAX_TRIANGLES) refuse('too-much');
       parts = triangles.length ? [triangles] : [];
-    } else ({ parts, settings: project, modifiers, handSupports } = read3mf(content));
+    } else ({ parts, material, settings: project, modifiers, handSupports } = read3mf(content));
     if (!parts.length) refuse('empty');
     const { triangles, moved } = onePlate(parts);
     const { min, max } = bounds(triangles);
@@ -362,6 +387,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
         triangles: triangles.length,
         project: Object.keys(project).length > 0,
         ...(madeFor && madeFor !== 'Bambu Lab A1' ? { madeFor } : {}),
+        ...(material ? { material } : {}),
         settings: { ...keptSettings(project), ...(kind === '3mf' ? { asLaid: true as const } : {}) },
         ...(moved ? { moved: true as const } : {}),
         ...(modifiers ? { modifiers: true as const } : {}),
@@ -434,8 +460,21 @@ export function keepModel(home: string, name: string, { about, stl }: ReadModel)
 export function droppedFor(home: string, file: string, content: Buffer): DroppedModel | undefined {
   const known = listed(miscFolder(home)).findLast((v) => v.file === file && v.sha256 === sha256(content));
   if (!known) return undefined;
-  const { sha256: _hash, ...about } = known;
-  return { ...about, settings: checkedSettings(about.settings) ?? {} };
+  const { sha256: _hash, material: listedMaterial, ...about } = known;
+  const material = plainMaterial(listedMaterial);
+  return { ...about, ...(material ? { material } : {}), settings: checkedSettings(about.settings) ?? {} };
+}
+
+/** F-121-T14: the filament `file` of misc asks for: what was read when it was dropped, else what a 3MF says itself. */
+export function miscMaterial(home: string, file: string, content: Buffer): string | undefined {
+  if (!/\.3mf$/i.test(file)) return droppedFor(home, file, content)?.material;
+  try {
+    const zip = archive(content);
+    return partsMaterial(zip.text('Metadata/model_settings.config', MAX_CONFIG), projectOf(zip));
+  } catch {
+    // The slicer or the check says what is wrong with it.
+    return undefined;
+  }
 }
 
 /** The last dropped file ("print this"), while it is still there as it was dropped. */

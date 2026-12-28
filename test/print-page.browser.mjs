@@ -72,6 +72,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     homeService(async ({ store, home, origin, code }) => {
       const w = WORDS[language];
       const spool = { slot: 1, material: 'PLA', text: { it: 'bobina AMS 1, PLA verde', en: 'AMS spool 1, green PLA' } };
+      /** @type {{ printer: string, materials: string[], spools: { slot: number | string, material: string, text: { it: string, en: string } }[] }} */
       let choices = { printer: 'read', materials: ['TPU', 'PLA'], spools: [spool] };
       store.printChoices = async () => choices;
       /** @type {string[]} */
@@ -81,6 +82,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         return { reply: 'Neutral answer: the card waits.' };
       };
       await browser(async ({ page, evaluate, until, errors, on }) => {
+        const picture = async (/** @type {string} */ name) => {
+          if (!process.env.PRINT_SHOTS) return;
+          const { data } = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+          mkdirSync(process.env.PRINT_SHOTS, { recursive: true });
+          writeFileSync(join(process.env.PRINT_SHOTS, `print-${language}-${name}.png`), Buffer.from(data, 'base64'));
+        };
         /** @type {string[]} */
         const refusedByRules = [];
         on('Log.entryAdded', (/** @type {any} */ e) => {
@@ -192,14 +199,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               { violations: [], undecided: [] },
               `axe ${width} ${mode}`,
             );
-            if (process.env.PRINT_SHOTS) {
-              const { data } = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
-              mkdirSync(process.env.PRINT_SHOTS, { recursive: true });
-              writeFileSync(
-                join(process.env.PRINT_SHOTS, `print-${language}-${width}-${mode}.png`),
-                Buffer.from(data, 'base64'),
-              );
-            }
+            await picture(`${width}-${mode}`);
           }
         }
 
@@ -231,10 +231,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${select}?.value === ''`);
         const sent = asked.length;
         await evaluate(press);
-        await until(`document.querySelector('nerv-print-page form').textContent.includes(${jsString(w.choose)})`);
+        // Once in the list's own first line, once as the field's error.
+        await until(
+          `document.querySelector('nerv-print-page form').textContent.split(${jsString(w.choose)}).length === 3`,
+        );
         assert.equal(asked.length, sent);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-print-page')), { violations: [], undecided: [] });
+        await picture('other');
         await evaluate(
           `(() => { const s = ${select}; s.value = '0'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
         );

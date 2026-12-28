@@ -1,6 +1,6 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkModel, droppedFor, lastDropped } from './model-file.ts';
+import { checkModel, droppedFor, lastDropped, miscMaterial } from './model-file.ts';
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
 import { spoolWords, type WantedSpool } from './printer-spools.ts';
@@ -159,21 +159,26 @@ export function prepareLoosePrint(
         : `${picked.file} is already sliced: NERV does not print it from here yet; put the model there (.stl or .3mf), or open it in Bambu Connect yourself.`,
       { sliced: false },
     );
-  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material, language);
-  if (profile.status === 'ask')
-    return say(`${picked.file}: ${profile.question.replace('…', () => named(picked.file.slice('misc/'.length)))}`, {
+  const name = picked.file.slice('misc/'.length);
+  const read = deps.read(home, picked.file);
+  // F-121-T14: the owner's word first, then the file's own.
+  const own = misc.material || read.status !== 'ok' ? undefined : miscMaterial(home, name, read.content);
+  const profile = pickMiscProfile(readSlicerProfiles(home), misc.material ?? own, language);
+  if (profile.status === 'ask') {
+    const why = own ? (it ? `Il filamento del file è ${own}. ` : `The file's filament is ${own}. `) : '';
+    return say(`${picked.file}: ${why}${profile.question.replace('…', () => named(name))}`, {
       needsAnswer: true,
     });
+  }
   const spool = profile.material === 'TPU';
+  const material = `${profile.material}${own ? (it ? ', quello del file' : ", the file's own") : ''}`;
   const plan = it
     ? `${picked.file} da misc: ${copies} ${copies === 1 ? 'copia' : 'copie'}, ` +
-      `profilo ${profile.profile.name} (${profile.material}, ${spool ? 'bobina esterna' : 'AMS'}, temperature dal profilo)`
+      `profilo ${profile.profile.name} (${material}, ${spool ? 'bobina esterna' : 'AMS'}, temperature dal profilo)`
     : `${picked.file} from misc: ${copies} ${copies === 1 ? 'copy' : 'copies'}, ` +
-      `profile ${profile.profile.name} (${profile.material}, ${spool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
-  const read = deps.read(home, picked.file);
+      `profile ${profile.profile.name} (${material}, ${spool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
   if (read.status !== 'ok')
     return say(`${plan}. ${it ? 'Non affettato' : 'Not sliced'}: ${read.reason}`, { sliced: false });
-  const name = picked.file.slice('misc/'.length);
   const dropped = droppedFor(home, name, read.content);
   const { check, settings } = checkModel(read.content, name, dropped, language);
   if (!check.ok) return say(`${plan}. ${check.text}`, { sliced: false });
@@ -206,6 +211,14 @@ export function prepareLoosePrint(
     },
     content: read.content,
   };
+}
+
+function fileMaterial(home: string, file: string): string | undefined {
+  try {
+    return miscMaterial(home, file, readFileSync(join(printLibraryRoot(home), 'misc', file)));
+  } catch {
+    return undefined;
+  }
 }
 
 export type MiscFile = { status: 'ok'; file: string } | { status: 'ask'; question: string };
@@ -355,7 +368,9 @@ export function printWords(
     }
   } else name = several[0]!;
   const profiles = readSlicerProfiles(home);
-  if (pickMiscProfile(profiles, material).status === 'ask') {
+  // F-121-T14: a file that says its material was not asked about one.
+  const own = material || !files.includes(name) ? undefined : fileMaterial(home, name);
+  if (pickMiscProfile(profiles, material ?? own).status === 'ask') {
     const used = telling(left);
     const exact = profiles.filter((p) => used.length && used.every((word) => words(key(p.name)).includes(word)));
     if (exact.length === 1) {
