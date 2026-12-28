@@ -438,7 +438,7 @@ export class LandingZoneReader {
    */
   private async readPrs(args: string[]): Promise<string> {
     try {
-      return await this.run([...args, '--json', `comments,${LIST_FIELDS}`]);
+      return await this.run([...args, '--json', `comments,commits,${LIST_FIELDS}`]);
     } catch (e) {
       const { code, killed } = e as { code?: unknown; killed?: unknown };
       if (code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && killed !== true) throw e;
