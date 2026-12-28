@@ -87,10 +87,15 @@ export function upgradeOf(
   if (!lists.length && !inUse.length) {
     if (listsOf(landed.start['package.json'], name).length)
       return { why: `${name} was a dependency at the job's start commit, and the job's branch no longer has it` };
-    // Another package's part, or one under another name (an alias): the lockfile names it.
-    for (const [at, e] of lockedIn(landed.start))
-      if (e.name === name && !isDeepStrictEqual(locked.get(at)?.raw, e.raw))
-        return { why: `${name} is in use as ${at}, and the job's branch differs from its start commit there` };
+    // Another package's part, or one under another name (an alias): the lockfile names it. Main first: the job makes
+    // its branch's history, and so which commit counts as its start.
+    for (const [at, files] of [
+      ['main', landed.main],
+      ['its start commit', landed.start],
+    ] as const)
+      for (const [path, e] of lockedIn(files))
+        if (e.name === name && !isDeepStrictEqual(locked.get(path)?.raw, e.raw))
+          return { why: `${name} is in use as ${path}, and the job's branch differs from ${at} there` };
     return undefined;
   }
   const already = `${name} is already a dependency in package.json`;
@@ -139,7 +144,9 @@ export async function landedFiles(
         timeoutMs: 30_000,
         ...(signal ? { signal } : {}),
       });
-    const base = await run('git', [...GIT_GUARD, 'merge-base', `refs/heads/${branch}`, main], git);
+    // The history as it was committed, not as a local object may replace it.
+    const env = { ...git.env, GIT_NO_REPLACE_OBJECTS: '1', GIT_GRAFT_FILE: '/dev/null' };
+    const base = await run('git', [...GIT_GUARD, 'merge-base', `refs/heads/${branch}`, main], { ...git, env });
     const landed = { main: await at(main), start: await at(base.stdout.trim()) };
     for (const files of [landed.main, landed.start]) {
       listsOf(files['package.json'], '');
