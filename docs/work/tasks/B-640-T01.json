@@ -48,5 +48,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2943,
+      "note": "recorded"
+    }
   ]
 }
