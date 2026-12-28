@@ -4,11 +4,12 @@
   "parent": "B-508",
   "title": "Index every decision page and add the coding-job boundary to the target schema",
   "goal": "Index every decision page and add the coding-job boundary to the target schema",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/README.md lists every page in docs/decisions/ with its status, and a check (an existing docs check extended, or a test) fails when a page is missing",
     "docs/decisions/coding-jobs.md states its real status (accepted with the owner's words and date, or the open question)",
-    "docs/architecture/target-schema.md shows the coding-job path (job in its own worktree, NERV's push card, the lander) with I/Partial/P labels"
+    "docs/architecture/target-schema.md shows the coding-job path (job in its own worktree, NERV's push card, the lander) with I/Partial/P labels",
+    "2026-12-28, implemented on branch coding/job-b-508-t01-43ce35b5 (hours left: 0): 27 missing pages added to docs/decisions/README.md, each with its status from the page; test/decisions-index.test.ts fails when a page has no row; coding-jobs.md reads accepted on the owner's direction of 2026-11-27 and names its one open assumption (F-090-T12); target-schema.md has the job, push card and lander in the diagram and a Coding jobs row (I, Partial, P). Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -20,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2973,
+      "train": 2996,
+      "commit": "85d664628980db3bfabfc12d846b2d632aba1937"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -38,6 +48,10 @@
     {
       "pr": 2281,
       "note": "step recorded"
+    },
+    {
+      "pr": 2973,
+      "note": "opened by NERV from coding/b-508-t01-43ce35b5"
     }
   ],
   "areas": [

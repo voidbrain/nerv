@@ -1,3 +1,4 @@
+import type { HttpsGap } from './address-gap.ts';
 import { execFile } from 'node:child_process';
 import { encode } from '../vendor/uqr/index.mjs';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
@@ -83,21 +84,31 @@ export function tailscaleServePort(status: unknown, localPort: number): number |
 /** Runs `tailscale ARGS` and returns its standard output. */
 export type TailscaleRun = (args: string[]) => Promise<string>;
 
+/**
+ * Asks the first of these programs that answers. B-644: the macOS app's program is its window and its CLI in one, and
+ * takes the CLI by the signs of a terminal, which a service has not; TAILSCALE_BE_CLI is Tailscale's own switch for it
+ * (tailscale.com/kb/1080/cli).
+ */
+export const tailscaleRunner =
+  (programs: readonly string[]): TailscaleRun =>
+  async (args) => {
+    const env = { ...process.env, TAILSCALE_BE_CLI: '1' };
+    let failure: unknown;
+    for (const program of programs)
+      try {
+        return await new Promise<string>((resolve, reject) =>
+          execFile(program, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 4 << 20, env }, (e, out) =>
+            e ? reject(e) : resolve(out),
+          ),
+        );
+      } catch (e) {
+        failure = e;
+      }
+    throw failure;
+  };
+
 /** `tailscale` on PATH, else the macOS app's own CLI (the App Store and standalone apps put none on PATH). */
-export const runTailscale: TailscaleRun = async (args) => {
-  let failure: unknown;
-  for (const program of ['tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'])
-    try {
-      return await new Promise<string>((resolve, reject) =>
-        execFile(program, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 4 << 20 }, (e, out) =>
-          e ? reject(e) : resolve(out),
-        ),
-      );
-    } catch (e) {
-      failure = e;
-    }
-  throw failure;
-};
+export const runTailscale = tailscaleRunner(['tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale']);
 
 /**
  * B-128: this machine's tailnet HTTPS address (MagicDNS name from `tailscale status --json`), with the port
@@ -118,6 +129,24 @@ export async function tailnetBase(localPort: number, run: TailscaleRun = runTail
     // No serve configuration readable: the default HTTPS port, as before.
   }
   return base;
+}
+
+/**
+ * B-644: the tailnet address on which `tailscale serve` answers for localPort, for the other bases: none while nothing
+ * is served there (`off`), or when Tailscale does not say (`unknown`).
+ */
+export async function servedBase(
+  localPort: number,
+  run: TailscaleRun = runTailscale,
+): Promise<{ origin?: string; gap?: HttpsGap }> {
+  try {
+    const base = tailscaleBase(JSON.parse(await run(['status', '--json'])));
+    if (!base) return { gap: 'unknown' };
+    const port = tailscaleServePort(JSON.parse(await run(['serve', 'status', '--json'])), localPort);
+    return port ? { origin: port === 443 ? base : `${base}:${port}` } : { gap: 'off' };
+  } catch {
+    return { gap: 'unknown' };
+  }
 }
 
 /** The names of the machines in this tailnet with their addresses, and this machine's own name. */

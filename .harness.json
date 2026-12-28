@@ -415,7 +415,7 @@
         "docs/decisions/**",
         "docs/reviews/**",
         "docs/README.md",
-        "remove/manifest.json"
+        "docs/archive/design-inputs/retired-prototypes/manifest.json"
       ],
       "then": "Review the NERV document map and dated review register for affected links, actual dates, next conditions and retirement evidence; do not infer a run from a file edit.",
       "run": "npm run check:backlog",
@@ -962,8 +962,8 @@
       "LICENSE",
       ".editorconfig",
       ".gitignore",
-      "remove/README.md",
-      "remove/manifest.json"
+      "docs/archive/design-inputs/retired-prototypes/README.md",
+      "docs/archive/design-inputs/retired-prototypes/manifest.json"
     ],
     "groups": [
       {
