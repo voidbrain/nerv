@@ -298,16 +298,12 @@ export interface Worktree {
   head: { branch: string } | { commit: string } | null;
 }
 
-async function worktreeAt(name: string, path: string, admin: string): Promise<Worktree> {
+export async function worktreeAt(name: string, path: string, admin: string): Promise<Worktree> {
   const text = (await readPlain(join(admin, 'HEAD'), 4096)).data.toString('utf8').trim();
   const branch = /^ref: refs\/heads\/(.+)$/.exec(text)?.[1];
   const head = branch && BRANCH.test(branch) ? { branch } : COMMIT.test(text) ? { commit: text } : null;
   return { name, path, admin, head };
 }
-
-/** The project's own checkout. */
-export const checkoutOf = async (repoPath: string): Promise<Worktree> =>
-  worktreeAt('checkout', await realpath(repoPath), await realpath(join(repoPath, '.git')));
 
 /**
  * The project's worktrees in its own worktree folders. A coding job can write the entries of the shared Git folder, so
@@ -401,7 +397,7 @@ async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Compar
   }
   const tree =
     side.kind === 'checkout'
-      ? await checkoutOf(repo.localPath)
+      ? await worktreeAt('checkout', await realpath(repo.localPath), await realpath(join(repo.localPath, '.git')))
       : (await worktrees(repo.localPath)).find((w) => w.name === side.name);
   if (!tree) throw new CompareError(404, 'This project has no worktree with that name.');
   const commit =

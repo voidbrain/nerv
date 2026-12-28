@@ -3,9 +3,12 @@
  * of them beside main with each merge as one commit. Read-only, with the comparison's own git (version-compare.ts):
  * nothing is fetched or written, no program of the repository runs, and it ends after the comparison's time.
  */
+import { realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { redactOutput } from './coding-job-output.ts';
 import { emptyTree, type AllowedCodingRepo } from './coding-job.ts';
-import { BRANCH, checkoutOf, CompareError, comparing, worktrees, type CompareOptions } from './version-compare.ts';
+import { BRANCH, CompareError, comparing, worktreeAt, worktrees, type CompareOptions } from './version-compare.ts';
 
 /** How many commits can be asked for. */
 export const HISTORY_LIMITS = [500, 2000] as const;
@@ -70,7 +73,11 @@ export function gitHistory(
       return hash ? [{ hash, name: name!, remote: line.endsWith(` ${origin}`) }] : [];
     });
     const trees = await worktrees(repo.localPath);
-    const checkout = await checkoutOf(repo.localPath);
+    const checkout = await worktreeAt(
+      'checkout',
+      await realpath(repo.localPath),
+      await realpath(join(repo.localPath, '.git')),
+    );
     // A job can write its worktree's HEAD: only a commit this project has counts, by its whole number.
     const heads = [...trees, checkout].flatMap(({ name, head }) =>
       head && 'commit' in head ? [{ name, asked: head.commit }] : [],
