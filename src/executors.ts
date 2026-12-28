@@ -792,7 +792,7 @@ const rawToolDocs: ToolDoc[] = [
       "Replays a local desktop recording 3 s after the owner's approval card; refuses unless display, front app and window match it; stops on owner input or a focus change.",
     args: '{"id": recording name}',
   },
-  // F-191-T09: `existingPrUrl` is left out: only NERV's own card for Send to an agent names it.
+  // F-191-T09, F-191-T27: `existingPrUrl` and `prBranch` are left out: only NERV's own card for Send to an agent names them.
   {
     name: 'coding.push_pr',
     effect: 'write-external',
@@ -1043,7 +1043,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.set': {
     about:
       "The owner's Save of a queue on the page or the phone: each next batch starts and each of its jobs' PRs opens with no card, on this runner and model, within the job and day limits; nothing else can propose it.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "told"?: string, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
   },
   'queue.go_on': {
     about:
@@ -2007,7 +2007,7 @@ function executeRaw(
       return backend.queueGoOn(args, context.approvalId);
     }
     case 'coding.start_job': {
-      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);
+      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef', 'pr']);
       if (args.steps !== undefined && (!Array.isArray(args.steps) || args.steps.some((x) => typeof x !== 'string')))
         throw new Error('steps must be a list of step instructions.');
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
@@ -2026,6 +2026,7 @@ function executeRaw(
               ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
               ...(args.steps !== undefined ? { steps: args.steps as string[] } : {}),
               ...(laneId ? { laneId, startRef: text(args, 'startRef') } : {}),
+              ...(args.pr !== undefined ? { pr: args.pr as number } : {}), // checked by onPrOnly
             },
             context.sortieId!,
           );

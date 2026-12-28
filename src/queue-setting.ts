@@ -5,6 +5,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { QueueGrants } from './queue-grants.ts';
 import { queueName, RUNNERS, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
+import { tierPicks } from './step-tier.ts';
 
 /** A Save of the queues from the owner's page or phone. */
 export interface QueueSetting {
@@ -14,7 +15,20 @@ export interface QueueSetting {
   seen: { queues?: number; runs?: readonly QueueRun[] };
   /** The queues whose Save the owner pressed though nothing in them changed, as the page showed them. */
   save: PressedSave[];
+  /** F-185-T25: the queues whose Save said that a step's tier picks the model. */
+  told?: ToldTier[];
 }
+
+/** F-185-T25: a queue on its agent's default, with the strongest model a step's tier may pick, as the page said it. */
+export interface ToldTier {
+  queue: number;
+  model: string;
+}
+
+const isTold = (v: unknown): v is ToldTier => {
+  const t = v as ToldTier | null;
+  return !!t && typeof t === 'object' && Number.isInteger(t.queue) && typeof t.model === 'string';
+};
 
 /** B-604: a queue whose Save was pressed, with the latest approval its line was drawn from (null: none) and its agent then. */
 export interface PressedSave {
@@ -48,7 +62,7 @@ export interface QueueTerms {
   capUsd: number | null;
 }
 
-/** A Save, checked: these four keys and nothing else, so a body cannot name who sent it. Its queues and runs are checked with the settings. */
+/** A Save, checked: these keys and nothing else, so a body cannot name who sent it. Its queues and runs are checked with the settings. */
 export function parseQueueSetting(value: unknown): QueueSetting {
   const v = value as Record<string, unknown> | null;
   const seen = v && typeof v === 'object' ? (v.seen as QueueSetting['seen'] | null) : null;
@@ -56,16 +70,18 @@ export function parseQueueSetting(value: unknown): QueueSetting {
     !v ||
     !seen ||
     typeof seen !== 'object' ||
-    Object.keys(v).some((k) => !['queues', 'runs', 'seen', 'save'].includes(k)) ||
+    Object.keys(v).some((k) => !['queues', 'runs', 'seen', 'save', 'told'].includes(k)) ||
     typeof v.queues !== 'number' ||
     !Array.isArray(v.runs) ||
     !Array.isArray(v.save) ||
-    !v.save.every(isPressed)
+    !v.save.every(isPressed) ||
+    (v.told !== undefined && !(Array.isArray(v.told) && v.told.every(isTold)))
   )
     throw new Error(
       'A queue save takes queues, runs, seen and save, each queue in save with the approval and agent the page showed: reload the page.',
     );
-  return { queues: v.queues, runs: v.runs as QueueRun[], seen, save: v.save };
+  const told = v.told as ToldTier[] | undefined;
+  return { queues: v.queues, runs: v.runs as QueueRun[], seen, save: v.save, ...(told ? { told } : {}) };
 }
 
 type Queues = { queues?: number; runs?: readonly QueueRun[] };
@@ -122,6 +138,8 @@ export interface QueueSetAction {
   model: string;
   until?: string;
   steps?: number;
+  /** F-185-T25: the strongest model a step's tier may pick, when the Save said so. */
+  told?: string;
   /** The base it was saved on; null where none is configured. */
   base: string | null;
   /** The dollar limits that apply to that runner, as they were at the Save: one job's, and a day's on the API credit. */
@@ -134,7 +152,7 @@ export interface QueueSetAction {
 /** queue.set's arguments, checked. */
 export function parseQueueSet(value: Record<string, unknown>): QueueSetAction {
   const v = value;
-  const keys = ['queue', 'runner', 'model', 'until', 'steps', 'base', 'jobUsd', 'dayUsd', 'capUsd'];
+  const keys = ['queue', 'runner', 'model', 'until', 'steps', 'told', 'base', 'jobUsd', 'dayUsd', 'capUsd'];
   const usd = (n: unknown) => n === null || typeof n === 'number';
   if (
     Object.keys(v).some((k) => !keys.includes(k)) ||
@@ -148,12 +166,13 @@ export function parseQueueSet(value: Record<string, unknown>): QueueSetAction {
     !v.model ||
     (v.until !== undefined && (typeof v.until !== 'string' || Number.isNaN(Date.parse(v.until)))) ||
     (v.steps !== undefined && (!Number.isInteger(v.steps) || (v.steps as number) < 1)) ||
+    (v.told !== undefined && (typeof v.told !== 'string' || v.model !== 'default')) ||
     (v.base !== null && typeof v.base !== 'string') ||
     !usd(v.jobUsd) ||
     !usd(v.dayUsd) ||
     (v.capUsd !== undefined && !usd(v.capUsd))
   )
-    throw new Error('queue.set takes queue, runner, model, until, steps, base, jobUsd, dayUsd and capUsd.');
+    throw new Error('queue.set takes queue, runner, model, until, steps, told, base, jobUsd, dayUsd and capUsd.');
   return v as unknown as QueueSetAction;
 }
 
@@ -163,6 +182,7 @@ export function queuesSetText(set: readonly QueueSetAction[], language: 'en' | '
   const list = set
     .map((s) => {
       const limits = [
+        ...(s.told ? [tierPicks(s.told, language)] : []),
         ...(s.steps
           ? [`${s.steps} ${it ? (s.steps === 1 ? 'passo' : 'passi') : s.steps === 1 ? 'step' : 'steps'}`]
           : []),

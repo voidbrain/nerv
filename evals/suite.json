@@ -229,6 +229,7 @@
         "test/workshop-river-blockers.browser.mjs",
         "test/workshop-river-pool.browser.mjs",
         "test/workshop-river-queue-form.browser.mjs",
+        "test/queue-cap-line.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
@@ -402,6 +403,7 @@
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
         "test/sortie-spear.browser.mjs",
+        "test/sortie-retry.browser.mjs",
         "test/sortie-plan.browser.mjs",
         "test/fit-window.browser.mjs",
         "test/modules.browser.mjs",
@@ -418,7 +420,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 21
+      "minimumTests": 23
     },
     {
       "id": "browser-workshop-j",
@@ -527,6 +529,7 @@
       "id": "browser-workshop-o",
       "files": [
         "test/workshop-river-owner-kind.browser.mjs",
+        "test/workshop-step-tier.browser.mjs",
         "test/workshop-river-four-queues.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",
@@ -736,8 +739,7 @@
         "test/base-update.browser.mjs",
         "test/timeline-trains.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/eva-old-look.browser.mjs",
-        "test/panels-phone.browser.mjs"
+        "test/eva-old-look.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -746,7 +748,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 16
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-ab",
@@ -775,6 +777,7 @@
         "test/workshop-done-area.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/git-window.browser.mjs",
+        "test/look-flaws.browser.mjs",
         "test/home-page.browser.mjs"
       ],
       "families": [
@@ -784,7 +787,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 20
+      "minimumTests": 26
     },
     {
       "id": "browser-workshop-ad",
@@ -812,14 +815,15 @@
         "test/database-diagram.browser.mjs",
         "test/file-upload.browser.mjs",
         "test/own-window.browser.mjs",
-        "test/workshop-holds-up.browser.mjs"
+        "test/workshop-holds-up.browser.mjs",
+        "test/panels-phone.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 8
+      "minimumTests": 9
     },
     {
       "id": "script-plans",

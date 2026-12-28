@@ -220,8 +220,46 @@ export class PrThreads {
     });
   }
 
-  waiting(): boolean {
-    return [...this.waiters.values()].some((w) => w.length > 0);
+  waiting(now = Date.now()): boolean {
+    return (
+      [...this.waiters.values()].some((w) => w.length > 0) || [...this.leases.values()].some((until) => until > now)
+    );
+  }
+
+  /** F-173-T07: until when a wait over HTTP (the lander's) has its PRs under watch. */
+  private readonly leases = new Map<string, number>();
+
+  private readonly leaseWakers: (() => void)[] = [];
+  /** F-173-T07: called on each lease, so the poller sleeping its long interval comes back within the short one. */
+  onLeased(wake: () => void): void {
+    this.leaseWakers.push(wake);
+  }
+
+  /**
+   * F-173-T07: a lander waits on these PRs for `ttlMs`: their threads exist, the poller stays on its short interval,
+   * and the stamp changes whenever any of them gets an event.
+   */
+  leasePrs({ repo, prs, ttlMs }: { repo: string; prs: number[]; ttlMs: number }, now = Date.now()): string {
+    const subjects = prs.map((n) => this.watch(`https://github.com/${repo}/pull/${n}`));
+    for (const subject of subjects) this.leases.set(subject, now + ttlMs);
+    for (const wake of this.leaseWakers) wake();
+    return this.stamp(subjects);
+  }
+
+  /** The number of events on each subject's thread: it changes when one of them gets one. */
+  private stamp(subjects: readonly string[]): string {
+    return subjects
+      .map(
+        (s) =>
+          (
+            this.db
+              .prepare(
+                "SELECT COUNT(*) AS n FROM thread_messages m JOIN threads t ON t.id=m.thread_id WHERE t.subject=? AND m.kind='event'",
+              )
+              .get(s) as { n: number }
+          ).n,
+      )
+      .join(',');
   }
 
   /** B-438-T02: NERV opened the PR but could not name it in its step's record; kept as `not named` for the poller. */
@@ -302,6 +340,7 @@ export class PrPoller {
   ) {
     this.threads = threads;
     this.gh = gh;
+    threads.onLeased(() => this.wake());
     if (naming) {
       this.naming = naming;
       threads.onNotNamed(() => this.wake());

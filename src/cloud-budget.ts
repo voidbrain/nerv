@@ -44,12 +44,19 @@ export function cloudBudgetRefusal(
   return undefined;
 }
 /** The `models` line: the month's estimated spend against the limit, with an alert from 80 percent. */
-export function cloudBudgetLine(cloud: CloudRoute | undefined, spend: CloudSpend | undefined): string {
+export function cloudBudgetLine(
+  cloud: CloudRoute | undefined,
+  spend: CloudSpend | undefined,
+  unpriced: readonly string[] = [],
+): string {
   if (cloud?.monthlyLimitEur === undefined)
     return 'Cloud spend: no monthly limit, so cloud calls are refused (models cloud limit EUROS)';
   const spent = inEur(spend, cloud.eurPerUsd);
   const rate = cloud.eurPerUsd ? `, USD at ${cloud.eurPerUsd} € each` : '';
-  if (spent === null) return `Cloud spend this month cannot be estimated (limit €${cloud.monthlyLimitEur}${rate})`;
+  if (spent === null) {
+    const missing = unpriced.length ? `: no price for ${unpriced.join(', ')} in model-prices.json` : '';
+    return `Cloud spend this month cannot be estimated${missing} (limit €${cloud.monthlyLimitEur}${rate})`;
+  }
   const alert = spent >= cloud.monthlyLimitEur * 0.8 ? ' · 80% of the limit reached' : '';
   return `Cloud spend this month: about €${spent.toFixed(2)} of €${cloud.monthlyLimitEur} (an estimate from the price snapshots${rate})${alert}`;
 }

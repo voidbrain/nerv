@@ -12,6 +12,8 @@ export interface SortieStory {
   reply?: string;
   /** Requests for another base still without an answer: how many wait, and how many are being cancelled. */
   far?: { waiting: number; cancelling: number };
+  /** F-257-T02: it ended on a failed action that POST /api/sorties/:id/retry can send again. */
+  again?: true;
 }
 
 type Payload = {

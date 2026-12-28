@@ -139,6 +139,7 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFaceWord, ownerKindWord, ownerMark } from '../../src/owner-kind.ts';
+import { cardWords, withTier, type ServedTiers } from './step-tier-words.ts';
 import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -197,6 +198,8 @@ interface ServedBatch extends ServedLane {
   note?: string;
   /** F-185-T12: the open PR wait before its next step. */
   prWait?: PrWait | null;
+  /** F-185-T25: its card's tier and model, and whether its Save covers a tier's. */
+  tiers?: ServedTiers;
   /** B-368-T02: the agent outside NERV's runner on it. */
   agent?: QueueAgent | null;
   /** B-602: what its queue still needs from the owner (ownerApproval). */
@@ -968,6 +971,7 @@ export class RiverView {
       }),
     );
   }
+  private readonly tiers = computed(() => this.byQueue((b) => b.tiers));
   /** F-181-T07: the steps of each batch on its lane, by queue. */
   private readonly kept = computed((): ReadonlyMap<number, readonly KeptStep[]> => this.byQueue((b) => b.steps));
   /** F-241-T08: whether the last read of the queue state answered. */
@@ -1832,12 +1836,13 @@ export class RiverView {
     const h = changing ? undefined : this.health().get(queue);
     if (state && (!h || !this.onPhone())) {
       if (this.onPhone()) return {};
-      const why = h && queueHealthWait(h);
+      const why = [h && queueHealthWait(h), h?.tierNote].filter(Boolean).join(' · ');
       return { status: { text: state, tone: h ? queueHealthTone(h) : 'waiting', ...(why ? { detail: why } : {}) } };
     }
     if (!h) return {};
     // F-185-T21: a queue that works says its job; one that starts nothing, why.
-    const detail = h.job ? jobText(h.job, this.t()) : queueHealthWait(h);
+    const said = h.job ? jobText(h.job, this.t()) : queueHealthWait(h);
+    const detail = [said, h.tierNote].filter(Boolean).join(' · ');
     const day = (iso: string) => {
       const { short } = formatDate(iso, this.language());
       return isoDay(Date.parse(iso)) === this.today ? null : short;
@@ -2124,6 +2129,7 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
+      const note = this.note(b, plan, times.steps, through, count);
       return {
         id: b.id,
         label: this.label(b),
@@ -2136,7 +2142,7 @@ export class RiverView {
               ...(b.zone === 'running' || noEnd.has(b.queue) ? {} : { time: this.clock(start) }),
               ...(noEnd.has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
-        ...this.note(b, plan, times.steps, through, count),
+        ...withTier(note, b, this.store.saved(), this.now, this.language(), this.tiers().get(b.queue)),
         queue: this.queueName(b.queue),
         zone: b.zone,
         done: b.done,
@@ -2155,9 +2161,8 @@ export class RiverView {
         steps: b.steps.map((s) => {
           const area = workGraphAreaStyle(s.area, this.areas());
           const repoId = s.id.slice(0, s.id.indexOf(':'));
-          // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-          // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
-          // the finish is the batch's own time when its queue runs, else the forecast's.
+          // F-181-T40 (the mock): "code · to do · 1 h · ~01:00", the day named when not today; an owner step with no kind
+          // is an owner check. F-181-T43: the finish is the batch's own time when its queue runs, else the forecast's.
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const face = s.owner ? ownerFaceWord(s.ownerKind, t) : null;
           const end = noEnd.has(b.queue)
@@ -2168,7 +2173,7 @@ export class RiverView {
           const carried = from(s.id);
           // F-166-T37: a done card says done in place of its waits and finish, as the group panel; B-435-T02: a
           // skipped one says skipped and why.
-          const words = [
+          const words = cardWords(s.tier, this.language(), [
             ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
             ...(carried
               ? [
@@ -2184,7 +2189,7 @@ export class RiverView {
                     active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
                     ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
                   ]),
-          ].join(' · ');
+          ]);
           const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
           // F-185-T07: the step's brief from the freeze, on the running batch's card.
           const brief = b.zone === 'running' && !s.done && !s.skipped ? this.briefs().get(s.id) : undefined;
@@ -2200,8 +2205,7 @@ export class RiverView {
             waitsOnOwner: !s.owner && s.waitsOnOwner,
             ...(carried ? { carriedFrom: { id: carried.batch, label: this.carryLabel(carried.batch) } } : {}),
             ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
-            // F-238-T04 (matrix-1440.png): the icon stands for the project, whose name the card's accessible name
-            // and hover say; the second line is what the step is on the left, its finish on the right.
+            // F-238-T04 (matrix-1440.png): the icon is the project's; below, what the step is, and its finish.
             card: {
               id: this.cardIds().get(s.id) ?? name,
               title: s.title,
@@ -2370,8 +2374,9 @@ export class RiverView {
     const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
-    else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
-    else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
+    else if (action === 'model') this.store.keepRun(n, changeQueueModel(this.runSettings(), n, model!, this.now));
+    else if (action === 'agent')
+      this.store.keepRun(n, changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
     else if (action === 'length') this.changeLength(n, until);
     else if (action === 'remove' && !this.queueNames().includes(queue))
       this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
@@ -2382,7 +2387,7 @@ export class RiverView {
   /** F-185-T44: saved, or the menu's dialog says why not. */
   private changeLength(queue: number, until: RunUntil | undefined): void {
     try {
-      this.store.keep(changeQueueLength(this.runSettings(), queue, until, Date.now()));
+      this.store.keepRun(queue, changeQueueLength(this.runSettings(), queue, until, Date.now()));
     } catch (e) {
       this.queueMenu()?.error.set(runErrorText(e, this.t()));
     }
@@ -2404,7 +2409,8 @@ export class RiverView {
   protected async saveQueues(save: readonly PressedSave[]): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
-    if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
+    const told = this.waitForSave().flatMap((l) => l.told.filter((t) => save.some((s) => s.queue === t.queue)));
+    if (await this.store.saveQueues(save, told)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
     this.saving.set(false);
     this.reading.readSoon();
   }

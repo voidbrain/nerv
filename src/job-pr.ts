@@ -12,6 +12,7 @@ import { gitFailure } from './coding-job-end.ts';
 import { settledLine, type CodingJobLine } from './coding-job-notice.ts';
 import { redactOutput } from './coding-job-output.ts';
 import type { CodingJobDeps } from './coding-job-runner.ts';
+import type { JobsOnPrs } from './job-on-pr.ts';
 import { MAX_ARGS_BYTES } from './ledger.ts';
 
 const MAX_TITLE = 200;
@@ -245,14 +246,17 @@ export async function stepFit(
 export async function proposeJobPr(
   job: Omit<Parameters<typeof prCard>[0], 'branch'>,
   line: CodingJobLine,
-  deps: Pick<CodingJobDeps, 'proposePr' | 'notify'>,
+  deps: Pick<CodingJobDeps, 'proposePr' | 'notify'> & { onPrs?: JobsOnPrs },
 ): Promise<boolean> {
   const { repo, jobId, res, signal } = job;
   if (!deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
   try {
     const branch = await jobBranchCommits(repo, res.branch, signal);
     if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
-    deps.proposePr({ jobId, args: await prCard({ ...job, branch }), line });
+    // F-191-T27: a job for an open PR adds to that PR; the PR's own commits are none of the job's.
+    const onPr = await deps.onPrs?.card(repo, jobId, res.worktreePath, signal);
+    if (onPr === undefined && deps.onPrs) return false;
+    deps.proposePr({ jobId, args: onPr ?? (await prCard({ ...job, branch })), line });
   } catch (e) {
     deps.notify(
       ...settledLine(line, 'failed', {

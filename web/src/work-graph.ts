@@ -155,6 +155,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
+import { StepTierLine } from './step-tier-line.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
@@ -327,6 +328,7 @@ function readRiverLines(): boolean {
   host: { '[class.fill]': 'fill()' },
   imports: [
     StepNote,
+    StepTierLine,
     MockCompare,
     BxCopyBlock,
     BxDialog,
@@ -1418,7 +1420,7 @@ function readRiverLines(): boolean {
                     copiedId() === sel.id ? t().wgCopied : ''
                   }}</span>
                 </span>
-                · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+                <nerv-step-tier [tier]="sel.tier" /> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
                 @if (working().get(sel.id); as w) {
                   · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
                 }
@@ -1971,11 +1973,10 @@ function readRiverLines(): boolean {
         flex: 1 1 calc(100% - 9em - 20px);
       }
     }
-    /* Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
-       project, step ID and hours, then the title, then kind and area, then why it is in its group. */
+    /* Your turn's cards, as many as fit: project, ID and hours, the title, kind and area, why it is in its group. */
     .wg-turn-cards {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-      align-items: stretch;
+      row-gap: 14px;
     }
     .wg-turn-cards > li {
       display: flex;
@@ -1983,14 +1984,16 @@ function readRiverLines(): boolean {
       gap: 4px;
       min-width: 0;
     }
-    /* The step's session under its card: the words, the day and time, Keep and a day pick. */
+    /* The step's session under its card: the words, the day and time, Keep and a day pick, near it. */
+    .wg-turn-sess input {
+      width: auto;
+      margin: 0;
+    }
     .wg-turn-sess,
     .wg-turn-paste {
+      min-width: 0;
       font-size: 12px;
       color: var(--muted);
-    }
-    .wg-turn-paste {
-      min-width: 0;
     }
     /* A kept session that passed with the step open: an icon and the word, not colour alone. */
     .wg-turn-missed {
@@ -2111,8 +2114,7 @@ function readRiverLines(): boolean {
       flex: 1 1 0;
       min-width: 0;
     }
-    /* The done steps Show done hides, counted in the Done column head with the switch in place: on its own line under
-       the column's name, so the name stays whole. */
+    /* The done steps that Show done hides, counted on a line of their own, so the Done column's name stays whole. */
     .wg-done-hidden {
       flex-basis: 100%;
       display: inline-flex;
@@ -2516,8 +2518,7 @@ function readRiverLines(): boolean {
       border-color: var(--info);
       box-shadow: inset 0 0 0 1px var(--info);
     }
-    /* On the card's bottom edge: the 4px under its buttons and the 8px to a card below hold it, clear of that one's rank,
-       so it covers nothing; on a list row, on its top edge. */
+    /* Between a card's buttons and the card below, clear of its rank, so it covers nothing; a list row's top edge. */
     .wg-role {
       position: absolute;
       bottom: -8px;

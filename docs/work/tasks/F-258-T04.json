@@ -4,10 +4,11 @@
   "parent": "F-258",
   "title": "--sessions: interactive Claude Code sessions and the sub-agents they and queue jobs start",
   "goal": "--sessions: interactive Claude Code sessions and the sub-agents they and queue jobs start",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"or the agents I start from them too\". Claude Code keeps a sub-agent's transcript at ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl with agent-<id>.meta.json (agentType, model; its description is prompt text and is never read into the report). Seen 2026-12-22: 41 such folders, 22 of them under queue-job folders, which job:tokens does not count today",
-    "A --sessions flag reports interactive sessions (project folders without job-) separately from queue jobs: per session main-thread tokens vs sub-agent tokens, and sub-agents by agentType and model; the queue-job report gains its jobs' sub-agent tokens as a separate column. Tests on invented transcripts first; aggregates and names only"
+    "A --sessions flag reports interactive sessions (project folders without job-) separately from queue jobs: per session main-thread tokens vs sub-agent tokens, and sub-agents by agentType and model; the queue-job report gains its jobs' sub-agent tokens as a separate column. Tests on invented transcripts first; aggregates and names only",
+    "2026-12-28: implemented on branch coding/f-258-t04-c1fca1a2: tests first (3 new, failing), then `npm run job:tokens -- --sessions` (per session folder: main-thread vs sub-agent tokens; sub-agents by agentType and model) and a sub-agents column in the per-repository section; job tokens stay main-thread only. Two T02 test expectations changed on purpose: the coverage header and the repository row's new field. Not run against the real ~/.claude folders in this job. Hours remaining: 0."
   ],
   "dependsOn": [
     "F-258-T02"
@@ -33,7 +34,16 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2926,
+      "note": "opened by NERV from coding/f-258-t04-c1fca1a2"
+    },
+    {
+      "pr": 2931,
+      "note": "joined in the thirteenth group"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

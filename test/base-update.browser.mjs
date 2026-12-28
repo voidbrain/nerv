@@ -14,7 +14,7 @@ import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
-const APPLY = `document.querySelector('nerv-health-panel [data-testid="hl-apply"]')`;
+const APPLY = `document.querySelector('nerv-health-panel [data-testid="hl-apply"] button')`;
 const DIALOG = `document.querySelector('nerv-health-panel dialog[open]')`;
 const inDialog = (id) => `${DIALOG}.querySelector('[data-testid="${id}"] button')`;
 

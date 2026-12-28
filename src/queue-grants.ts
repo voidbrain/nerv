@@ -10,6 +10,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { redactOutput } from './coding-job-output.ts';
 import type { RunFailureCause } from './queue-health.ts';
 import type { Runner } from './queue-runs.ts';
+import type { QueueSetAction } from './queue-setting.ts';
+import { coversModel, type CardStep } from './step-tier.ts';
 import type { CodexLimitHit } from './usage-allowance.ts';
 
 export const GRANT_STATES = ['proposed', 'approved', 'refused', 'interrupted', 'ended'] as const;
@@ -26,14 +28,7 @@ export interface JobEnd {
   resetAt?: string;
 }
 
-/** A step as its start card lists it: the repository, the runner and model it starts with, the owner's note. */
-export interface CardStep {
-  step: string;
-  repo: string;
-  runner: Runner;
-  model: string;
-  note?: string;
-}
+export type { CardStep };
 
 export interface QueueGrant {
   queue: number;
@@ -116,6 +111,8 @@ export interface StandingGrant {
   until: string | null;
   /** Review of #1888: the number of steps it starts (a + Queue run of N steps); null: no count. */
   steps: number | null;
+  /** F-185-T25: the strongest model its Save said a step's tier may pick; null: it said none, so no tier picks one. */
+  told: string | null;
   /** F-268-T03: the base it was saved on (null: none configured, or from before); on another base it holds nothing. */
   base: string | null;
   approval: string | null;
@@ -201,7 +198,8 @@ export class QueueGrants {
       (c) => c.name,
     );
     if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
-    if (!standingColumns.includes('base')) db.exec('ALTER TABLE queue_standing ADD COLUMN base TEXT');
+    for (const c of ['base', 'told'])
+      if (!standingColumns.includes(c)) db.exec(`ALTER TABLE queue_standing ADD COLUMN ${c} TEXT`);
   }
 
   /** F-268-T08: the owner's Go on anyway for a queue, until the subscription's window renews; null takes it back. */
@@ -259,17 +257,18 @@ export class QueueGrants {
 
   /** F-268-T03: the owner's Save, approved in the Ledger as `approval`, takes the place of the queue's grant. */
   setStanding(
-    s: { queue: number; runner: Runner; model: string; until?: string; steps?: number; base: string | null },
+    s: Pick<QueueSetAction, 'queue' | 'runner' | 'model' | 'until' | 'steps' | 'told' | 'base'>,
     approval: string,
     now = new Date(),
   ): void {
+    const { queue, runner, model, until = null, steps = null, told = null, base } = s;
     const at = now.toISOString();
-    this.endStanding(s.queue, 'the owner saved the queue again', now);
+    this.endStanding(queue, 'the owner saved the queue again', now);
     this.db
       .prepare(
-        "INSERT INTO queue_standing(id, queue, runner, model, until, steps, base, approval, state, created, decided) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)",
+        "INSERT INTO queue_standing(id, queue, runner, model, until, steps, told, base, approval, state, created, decided) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)",
       )
-      .run(randomUUID(), s.queue, s.runner, s.model, s.until ?? null, s.steps ?? null, s.base, approval, at, at);
+      .run(randomUUID(), queue, runner, model, until, steps, told, base, approval, at, at);
   }
 
   /**
@@ -404,7 +403,7 @@ export class QueueGrants {
     if (!job?.grant) return null;
     const s = this.standingById(job.grant);
     if (!this.coversPr(s) || s.queue !== job.queue) return null;
-    if (s.runner !== job.runner || s.model !== job.model) return null;
+    if (!coversModel(s, job)) return null;
     const repo = repoPath(job.step.slice(0, job.step.indexOf(':')));
     if (!repo || push.branch !== `coding/${jobId}`) return null;
     const own = join(dirname(resolve(repo)), `${basename(resolve(repo))}.worktrees`, `job-${jobId}`);

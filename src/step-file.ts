@@ -19,3 +19,15 @@ export function stepGoal(repoPath: string, stepId: string | null | undefined): s
   const step = stepId ? stepFile(repoPath, stepId) : undefined;
   return [step?.title, step?.goal].filter((part) => typeof part === 'string').join('. ') || null;
 }
+
+/** B-450: a backlog step's title; undefined when it cannot be read. */
+export function stepTitle(repoPath: string, stepId: string): string | undefined {
+  const title = stepFile(repoPath, stepId)?.title;
+  return typeof title === 'string' ? title : undefined;
+}
+
+/** B-551-T01: the files a backlog step names; none when it cannot be read. */
+export function stepResources(repoPath: string, stepId: string): string[] {
+  const resources = stepFile(repoPath, stepId)?.resources;
+  return Array.isArray(resources) ? resources.filter((r) => typeof r === 'string') : [];
+}

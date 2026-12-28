@@ -39,6 +39,7 @@ import {
 } from './queue-runs.ts';
 import {
   cardRequest,
+  ownCardLimits,
   ownCardNote,
   QUEUE_PROMPT,
   type StartBatchCard,
@@ -47,6 +48,7 @@ import {
 } from './queue-start.ts';
 import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
+import { batchModels, coversModel, tierNote } from './step-tier.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { limitName, SUBSCRIPTION_NAME, subscriptionOf, WeekNotices, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
@@ -71,6 +73,7 @@ import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, ty
 import {
   TakenUnread,
   unreadPr,
+  unsureStart,
   waitingJobCards,
   withTaken,
   type TakenSteps,
@@ -78,6 +81,8 @@ import {
 } from './step-taken.ts';
 import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
+import { doneStepPrs } from './verify-job.ts';
+export { verifyWiring } from './verify-job.ts';
 export type { StartStepReply } from './queue-start.ts';
 export type { QueueStatus } from './queue-status.ts';
 
@@ -162,10 +167,15 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** F-185-T39: the nervous RPC `queue.openSweepPr`: one records-only PR for a repository's finished steps (absent: none). */
   openSweepPr?(repo: string): Promise<SweepPrResult>;
-  /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
-  landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
+  /**
+   * F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts; null:
+   * not read, the next pass asks again).
+   */
+  landings?(): readonly { id: number; repo: string; pr: number; state: string }[] | null;
   /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
-  startVerify?(job: { repo: string; steps: string[] }): Promise<void>;
+  startVerify?(job: { repo: string; steps: string[] }, prs: ReadonlyMap<string, number>): Promise<void>;
+  /** F-240-T05: the lander rows already merged at the first pass count as handled (the running service sets it). */
+  verifyFromNow?: boolean;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
   /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
@@ -268,7 +278,7 @@ const WORDS = {
     takenFilesCut: (step: string, pr: number) =>
       `${step} may already be in PR #${pr}, which changes more files than GitHub lists: it waits until that PR merges or closes`,
     takenUnread: (repo: string, e: unknown) =>
-      `the open PRs and claims of ${repo} cannot be read: ${
+      `the open PRs, claims and steps of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
           ? 'GitHub did not answer in time'
           : e instanceof TakenUnread && e.status
@@ -409,7 +419,7 @@ const WORDS = {
     takenFilesCut: (step: string, pr: number) =>
       `${step} potrebbe essere già nella PR #${pr}, che cambia più file di quanti GitHub ne elenca: aspetta che quella PR sia unita o chiusa`,
     takenUnread: (repo: string, e: unknown) =>
-      `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
+      `le PR aperte, le rivendicazioni e i passi di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
           ? 'GitHub non ha risposto in tempo'
           : e instanceof TakenUnread && e.status
@@ -810,6 +820,8 @@ export class QueueSupervisor {
         st,
         health,
       });
+      const note = tierNote(this.store.grants.get(queue, b.batch)?.steps ?? [], this.deps.language());
+      if (note) st.tierNote = note;
       // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
       const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
       if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
@@ -1053,17 +1065,21 @@ export class QueueSupervisor {
   private async verifyLanded(): Promise<void> {
     const { landings, startVerify } = this.deps;
     if (!landings || !startVerify) return;
+    const all = landings();
+    if (!all) return;
     const seen = this.store.verifiedLandings();
+    if (this.deps.verifyFromNow && !seen.has(0)) {
+      this.store.markVerified([0, ...all.filter((l) => l.state === 'merged').map((l) => l.id)]);
+      return;
+    }
     const byRepo = new Map<string, { id: number; pr: number }[]>();
-    for (const l of landings())
+    for (const l of all)
       if (l.state === 'merged' && !seen.has(l.id)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
     for (const [repo, rows] of byRepo) {
-      const steps = this.store.doneStepsOfPrs(
-        repo,
-        rows.map((r) => r.pr),
-      );
+      const prs = rows.map((r) => r.pr);
+      const steps = this.store.doneStepsOfPrs(repo, prs);
       try {
-        if (steps.length) await startVerify({ repo, steps });
+        if (steps.length) await startVerify({ repo, steps }, doneStepPrs(this.deps.db, repo, prs));
         this.store.markVerified(rows.map((r) => r.id));
       } catch (e) {
         console.error(
@@ -1486,11 +1502,13 @@ export class QueueSupervisor {
     const open = b.steps.some((s) => s.state === 'open');
     if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
     // B-602-T03: a queue on opencode-local runs on its own cards, but its end and its job limit hold as any queue's: once
-    // they do, no job starts and no card is made, until the owner saves it again.
+    // they do, no job starts and no card is made, until the owner saves it again. F-268-T11: the end also holds a batch
+    // the owner approved with the card that offers another agent.
     const terms = this.queueTerms(queue, ctx.settings, ctx.now);
-    if (terms.runner === 'opencode-local' && !st.job) {
+    if ((terms.runner === 'opencode-local' || g?.switchTo) && !st.job) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
-      if (this.jobsLeft(queue, ctx.now) === 0) {
+      // The switch's card says that the step limit does not count its steps.
+      if (terms.runner === 'opencode-local' && this.jobsLeft(queue, ctx.now) === 0) {
         st.causes = ['approval-limit'];
         st.agent = terms.runner;
         return void (st.wait = this.words.jobsUsed);
@@ -1707,7 +1725,7 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
-    const card = this.card(queue, b, ctx.settings, ctx.now);
+    const card = this.card(queue, b, nodes, ctx.settings, ctx.now, undefined, s);
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
     if (!this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now))
       return void (st.wait = this.words.card);
@@ -1801,15 +1819,20 @@ export class QueueSupervisor {
   private card(
     queue: number,
     b: QueueBatch,
+    nodes: readonly WorkGraphNode[],
     settings: { runs?: readonly QueueRun[]; queues?: number },
     now: Date,
     /** F-221-T02: every step on this runner instead (the switch the owner is offered while its own is limited). */
     switchTo?: Runner,
+    /** F-185-T25: the Save it starts under, with no card to read: it bounds the model a tier picks. */
+    under?: StandingGrant,
   ): StartBatchCard {
     // F-268-T04: the queue's runner for every step; the one a task file names (an agent writes it) chooses nothing.
-    const { runner, model } = switchTo
+    const choice = switchTo
       ? { runner: switchTo, model: switchTo === 'opencode-local' ? (this.deps.localModel() ?? 'default') : 'default' }
       : this.queueTerms(queue, settings, now);
+    const covers = (model: string) => !under || coversModel(under, { runner: choice.runner, model });
+    const runsOn = batchModels(choice, b.steps, nodes, covers);
     return {
       queue,
       batch: b.batch,
@@ -1823,8 +1846,7 @@ export class QueueSupervisor {
           return {
             step: s.step,
             repo: s.step.slice(0, s.step.indexOf(':')),
-            runner,
-            model,
+            ...runsOn(s.step),
             ...(note ? { note } : {}),
           };
         }),
@@ -1852,7 +1874,7 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
-    const card = this.card(queue, b, ctx.settings, ctx.now, ctx.switchTo?.runner);
+    const card = this.card(queue, b, nodes, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
     // F-268-T04: a Save made since this pass read the settings wins: no card for what the queue was before it.
@@ -1874,12 +1896,13 @@ export class QueueSupervisor {
         .cancelCard?.(id)
         .catch(() => console.error(`The start card of ${queueName(queue)} from before its Save was not declined.`));
     };
+    const local = this.queueTerms(queue, ctx.settings, ctx.now).runner === 'opencode-local';
     // B-581: the card of an earlier try whose answer came late is this batch's card.
     const made = this.lateCard(card, ctx.now);
     if (made) return waits(made);
     try {
       const res = await this.deps.act({
-        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
+        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}${ctx.switchTo || local ? ` ${ownCardLimits(this.deps.language(), !ctx.switchTo)}` : ''}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
@@ -2041,6 +2064,8 @@ export class QueueSupervisor {
           this.deps.localModel() !== undefined,
         )[0];
         if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
+        const over = this.queueTerms(queue, ctx.settings, ctx.now).until; // F-268-T11: then no card is asked
+        if (over !== null && over <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
         this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';
         const why = this.words.switchOffer(queueName(queue), last.runner, other, this.at(action.until, ctx.now));
@@ -2119,7 +2144,7 @@ export class QueueSupervisor {
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
     // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
-    // leaves uncertain gives way too; its reason shows when nothing else can start.
+    // leaves uncertain, or (B-638) that main has as finished, gives way too; its reason shows when nothing else can start.
     let uncertain: string | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
@@ -2128,17 +2153,18 @@ export class QueueSupervisor {
       while (next.step && !asked.has(next.step)) {
         const step = next.step;
         const repo = step.slice(0, step.indexOf(':'));
+        let unsure: string | null;
         try {
           if (!taken.has(repo)) taken.set(repo, await this.deps.taken(repo));
+          unsure = await unsureStart(live, step, taken.get(repo)!, this.words.takenFilesCut, this.deps.language());
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
           return void (st.wait =
             e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
         }
-        const unread = unreadPr(step, taken.get(repo)!);
-        if (unread) {
-          uncertain ??= this.words.takenFilesCut(step, unread);
+        if (unsure) {
+          uncertain ??= unsure;
           batches.set(
             queue,
             batches.get(queue)!.filter((c) => c !== step),
