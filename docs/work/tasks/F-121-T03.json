@@ -64,6 +64,10 @@
     {
       "pr": 2516,
       "note": "recorded"
+    },
+    {
+      "pr": 2961,
+      "note": "recorded"
     }
   ],
   "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#print-one"
