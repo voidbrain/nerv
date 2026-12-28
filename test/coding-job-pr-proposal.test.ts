@@ -224,7 +224,7 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
 
   it(
     'B-436-T13 a check that was cut off goes to the owner’s card',
-    { skip: process.platform === 'win32' && 'the stand-in git is a shell script', timeout: 15_000 },
+    { skip: process.platform === 'win32' && 'the stand-in git is a shell script', timeout: 60_000 },
     async () => {
       const { repo } = setup([]);
       const root = dirs[0]!;
@@ -247,14 +247,16 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
       const bin = join(root, 'bin');
       mkdirSync(bin);
-      const script = `#!/bin/sh\ncase "$*" in show*|*'cat-file blob'*) touch '${reading}'; exec sleep 5;; esac\nexec '${real}' "$@"\n`;
+      const script = `#!/bin/sh\ncase "$*" in show*|*'cat-file blob'*) touch '${reading}'; exec sleep 20;; esac\nexec '${real}' "$@"\n`;
       writeFileSync(join(bin, 'git'), script, { mode: 0o755 });
       const path = process.env.PATH;
       const stop = new AbortController();
       const timer = setInterval(() => existsSync(reading) && stop.abort(), 20);
       try {
         process.env.PATH = `${bin}:${path}`;
+        let began = Date.now();
         const refusal = await standingPushRefusal(request, undefined, stop.signal);
+        assert.ok(Date.now() - began < 15_000, 'the stop ends the read');
         assert.equal(existsSync(reading), true, 'the stand-in git was asked');
         assert.match(refusal ?? 'covered', /could not be checked/);
         assert.match(
@@ -262,6 +264,12 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
           /could not be checked/,
           'stopped before it began',
         );
+        rmSync(reading);
+        clearInterval(timer);
+        began = Date.now();
+        assert.match((await standingPushRefusal(request, 4_000)) ?? 'covered', /could not be checked/);
+        assert.equal(existsSync(reading), true, 'the stand-in git was asked again');
+        assert.ok(Date.now() - began < 15_000, 'the time limit ends the read');
       } finally {
         clearInterval(timer);
         process.env.PATH = path;

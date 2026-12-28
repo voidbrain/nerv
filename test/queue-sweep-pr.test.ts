@@ -530,6 +530,16 @@ describe('F-185-T39 NERV opens the closing sweep’s records-only PR', { skip: w
     }
   });
 
+  it('B-436-T16 leaves a step whose task file is no plain file, and closes the others', async () => {
+    const w = world();
+    chmodSync(join(w.repo, file(A)), 0o755);
+    git(w.repo, 'commit', '-qam', 'mode');
+    git(w.repo, 'push', '-q', 'origin', 'main');
+    w.finish({ [A]: 7, [B]: 8 });
+    await w.pass();
+    assert.deepEqual(w.changed(w.branches()[0]!), [file(B)]);
+  });
+
   it('B-436-T16 opens no PR while its check is not certain, and opens it at the next look', async () => {
     const list = JSON.stringify({ copied: [file(A)] });
     for (const n of [1, 2, 3, 4]) {
