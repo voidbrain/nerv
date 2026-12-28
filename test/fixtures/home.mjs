@@ -21,7 +21,7 @@ export async function homeService(work, language = 'en') {
   store.languageSettings = async () => saved;
   store.setLanguage = async (/** @type {'en' | 'it'} */ l) => (saved = { language: l });
   const token = 'h'.repeat(32);
-  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', printHome: home });
+  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', printHome: home, printChoices: () => store.printChoices?.() });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   const api = async (/** @type {string} */ path, /** @type {RequestInit} */ init = {}) =>

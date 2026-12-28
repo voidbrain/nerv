@@ -21,11 +21,10 @@ const profile = (name: string) => ({
   processProfile: 'p.json',
   plateType: 'Textured PEI Plate',
 });
-function home(t: TestContext, prints: Record<string, unknown> = {}) {
+function home(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-print-window-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, 'slicer-profiles.json'), JSON.stringify([profile('A1 PLA Basic'), profile('A1 TPU 95A')]));
-  writeFileSync(join(dir, 'config.json'), JSON.stringify({ base: { id: 'NERV-91', name: 'Invented' }, prints }));
   return dir;
 }
 const READING: PrinterReading = {
@@ -62,10 +61,7 @@ describe('F-121-T13: the request the window sends', () => {
 
 describe('F-121-T13: what can be chosen', () => {
   it('the spools the printer reports, when a profile prints them; TPU from the external one only', async (t) => {
-    const choices = await readPrintChoices(home(t, { slicer: 'NERV-92' }), never, async (base) => {
-      assert.equal(base, 'NERV-92');
-      return READING;
-    });
+    const choices = await readPrintChoices(home(t), async () => READING);
     assert.equal(choices.printer, 'read');
     assert.deepEqual(choices.materials, ['TPU', 'PLA']);
     assert.deepEqual(
@@ -75,27 +71,26 @@ describe('F-121-T13: what can be chosen', () => {
         [1, 'PLA', 'AMS spool 1, green PLA'],
       ],
     );
-    assert.match(choices.spools[1]!.text.it, /bobina 1.*PLA verde/);
+    assert.match(choices.spools[1]!.text.it, /bobina AMS 1, PLA verde/);
   });
 
   it('a printer that is off or does not say: the materials of the profiles', async (t) => {
-    for (const read of [async () => ({ state: 'OFFLINE' }), never, undefined])
-      assert.deepEqual(await readPrintChoices(home(t, { slicer: 'NERV-92' }), never, read), {
+    for (const read of [async () => ({ state: 'OFFLINE' }), never])
+      assert.deepEqual(await readPrintChoices(home(t), read), {
         printer: 'unread',
         materials: ['TPU', 'PLA'],
         spools: [],
       });
-    assert.equal((await readPrintChoices(home(t), never, never)).printer, 'none');
-    assert.deepEqual(await readPrintChoices(undefined, never, never), { printer: 'none', materials: [], spools: [] });
+    assert.equal((await readPrintChoices(home(t), async () => ({ state: 'NONE' }))).printer, 'none');
+    assert.deepEqual(await readPrintChoices(undefined, never), { printer: 'none', materials: [], spools: [] });
   });
 
   it('GET /api/prints/choices answers the owner’s sign-ins only', async (t) => {
     const dir = home(t);
     const store = new Store(':memory:', undefined, { home: dir });
-    const choices = await readPrintChoices(home(t, { slicer: 'NERV-92' }), never, async () => READING);
-    Object.assign(store, { printChoices: async () => choices });
+    const choices = await readPrintChoices(dir, async () => READING);
     const token = 'invented-admin-token-of-this-test';
-    const server = makeServer(store, token, { printHome: dir });
+    const server = makeServer(store, token, { printChoices: async () => choices });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
     t.after(async () => {
       server.closeAllConnections();

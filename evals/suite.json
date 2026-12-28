@@ -825,7 +825,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 9
+      "minimumTests": 11
     },
     {
       "id": "script-plans",

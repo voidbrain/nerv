@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { browser, jsString } from './fixtures/browser.mjs';
 import { homeService } from './fixtures/home.mjs';
-import { boxTriangles, cubeStl, storedZip, threeMf } from './fixtures/print-meshes.ts';
+import { asciiStl, boxTriangles, cubeStl, storedZip, threeMf } from './fixtures/print-meshes.ts';
 
 const WORDS = {
   en: {
@@ -19,6 +19,9 @@ const WORDS = {
     phrase: 'print stand.stl from misc, 2 copies in PLA from AMS spool 1',
     unread: 'cannot read the spools',
     count: 'Copies: 1 to 50.',
+    check: 'no overhang past 45°',
+    bed: 'fits the plate of the A1',
+    loose: 'comes loose',
   },
   it: {
     size: 'Misura 40 x 30 x 10 mm.',
@@ -28,6 +31,9 @@ const WORDS = {
     phrase: 'stampa stand.stl da misc, 2 copie in PLA dalla bobina AMS 1',
     unread: 'Non riesco a leggere le bobine',
     count: 'Copie: da 1 a 50.',
+    check: 'nessuna sporgenza oltre 45°',
+    bed: 'Sta sul piatto della A1',
+    loose: 'si stacca',
   },
 };
 
@@ -75,6 +81,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           20000,
         );
 
+        // A normal button beside the drop zone opens the file chooser; the keyboard reaches it.
+        assert.ok(
+          await evaluate(
+            `(() => { const b = document.querySelector('nerv-print-page bx-file-drop button'); b?.focus(); return !!b && b.tabIndex === 0 && document.activeElement === b; })()`,
+          ),
+        );
+        const enter = async () => {
+          for (const type of ['rawKeyDown', 'char', 'keyUp'])
+            await page('Input.dispatchKeyEvent', {
+              type,
+              key: 'Enter',
+              code: 'Enter',
+              windowsVirtualKeyCode: 13,
+              ...(type === 'char' ? { text: '\r' } : {}),
+            });
+        };
+        await page('Page.setInterceptFileChooserDialog', { enabled: true });
+        /** @type {unknown[]} */
+        const choosers = [];
+        on('Page.fileChooserOpened', (/** @type {unknown} */ e) => choosers.push(e));
+        await enter();
+        for (let i = 0; !choosers.length && i < 50; i += 1) await new Promise((done) => setTimeout(done, 100));
+        assert.equal(choosers.length, 1, 'Enter on the button opens the file chooser');
+
+        // Too small to hold on the plate: said before anything is sliced, and there is no Print button.
+        await evaluate(drop('speck.stl', Buffer.from(asciiStl('speck', boxTriangles([0, 0, 0], [2, 2, 2])))));
+        await until(`${at('pr-check')}?.textContent.includes(${jsString(w.loose)})`, 20000);
+        assert.equal(await evaluate(`!!${at('pr-print')}`), false);
+
         // Refused: why, in one sentence, and nothing is kept.
         await evaluate(drop('stand.3mf', Buffer.from('not a zip')));
         await until(`${at('pr-refused')}?.textContent.includes(${jsString(w.refused)})`, 20000);
@@ -82,10 +117,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await evaluate(drop('Stand.3mf', mini()));
         await until(`${at('pr-about')}?.textContent.includes(${jsString(w.size)})`, 20000);
-        for (const words of [w.mini, w.kept, 'stand.stl'])
+        for (const words of [w.mini, w.kept, w.bed, 'stand.stl'])
           assert.ok(await evaluate(`${at('pr-about')}.textContent.includes(${jsString(words)})`), words);
         assert.equal(await evaluate(`!!${at('pr-refused')}`), false);
-        assert.deepEqual(readdirSync(join(home, 'prints', 'misc')).sort(), ['.dropped.json', 'stand.stl']);
+        assert.deepEqual(readdirSync(join(home, 'prints', 'misc')).sort(), ['.dropped.json', 'speck.stl', 'stand.stl']);
+        assert.ok(await evaluate(`${at('pr-check')}.textContent.includes(${jsString(w.check)})`));
         // Drawn, or said that this browser has no 3D: never a blank picture.
         await until(
           `(() => { const v = document.querySelector('nerv-print-page bx-model-viewer'); return !!v && !v.querySelector('[aria-busy="true"]') && v.getAttribute('aria-busy') !== 'true'; })()`,
@@ -107,7 +143,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // The same way as the chat: one request, its answer in the chat beside, the card in Needs you.
         await count('2');
-        await evaluate(press);
+        await enter();
         await until(
           `document.querySelector('nerv-print-page nerv-home-chat').textContent.includes('Neutral answer')`,
           20000,
@@ -115,7 +151,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(asked, [w.phrase]);
         assert.ok(await evaluate(`!!document.querySelector('nerv-print-page nerv-home-needs')`));
 
-        for (const width of [1440, 390]) {
+        for (const width of [1280, 390]) {
           await page('Emulation.setDeviceMetricsOverride', {
             width,
             height: 900,
@@ -130,7 +166,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (const mode of ['dark', 'light']) {
             await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
             await evaluate(AXE_SOURCE);
-            assert.deepEqual(await evaluate(axeRun('nerv-print-page')), [], `axe ${width} ${mode}`);
+            assert.deepEqual(
+              await evaluate(axeRun('nerv-print-page')),
+              { violations: [], undecided: [] },
+              `axe ${width} ${mode}`,
+            );
             if (process.env.PRINT_SHOTS) {
               const { data } = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
               mkdirSync(process.env.PRINT_SHOTS, { recursive: true });

@@ -4,7 +4,7 @@
   "parent": "F-121",
   "title": "A Print window: drop a file, see it, choose material and count, then print",
   "goal": "The owner drops a file in NERV, sees it and prints it without writing a sentence",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-28 in chat: \"i need to be able to say nerv / blueprint such this: print this, material, etc. maybe a drop zone with viewer\". That day they gave a 3MF from their downloads and \"pla ready on n1\" (AMS spool 1), and it was printed by hand",
     "A Print window on NERV's page: drop a STL or 3MF or choose it, see it in Bricks' bx-model-viewer with its size and its parts. A file that is refused says why in one sentence",
@@ -20,9 +20,6 @@
     "src/model-view.ts",
     "src/print-choices.ts",
     "src/server-routes-prints.ts",
-    "src/runtime.ts",
-    "src/runtime-api.ts",
-    "src/runtime-approvals.ts",
     "web/src/print-page.ts",
     "web/src/print-words.ts",
     "web/src/app.ts",
@@ -32,7 +29,9 @@
     "tools/lazy-editor.mjs",
     "evals/suite.json",
     "evals/gauntlet/**",
-    "test/**"
+    "test/**",
+    "src/server-route-context.ts",
+    "src/cli.ts"
   ],
   "capabilities": [
     "typescript",

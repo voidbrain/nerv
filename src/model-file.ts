@@ -2,10 +2,17 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { MODEL_REFUSALS, type DroppedModel, type ModelAbout, type ModelRefusal } from './model-view.ts';
+import {
+  MODEL_REFUSALS,
+  type DroppedModel,
+  type ModelAbout,
+  type ModelRefusal,
+  type KeptSettings,
+  type ModelCheck,
+} from './model-view.ts';
 import { answerApart, askApart } from './apart.ts';
 import { printLibraryRoot } from './print-library.ts';
-import { parseMesh } from './printability.ts';
+import { checkPrintability, parseMesh, type PrintabilityReport } from './printability.ts';
 import { checkedSettings, keptSettings, single } from './slice-settings.ts';
 
 /**
@@ -442,6 +449,26 @@ export function lastDropped(home: string): DroppedModel | undefined {
   }
 }
 
+/**
+ * The printability check of a file in misc, and the settings it is then sliced with: as its designer laid it, unless
+ * one part alone would not stand like that.
+ */
+export function checkModel(
+  content: Buffer,
+  name: string,
+  dropped: ModelAbout | undefined,
+  language: 'it' | 'en',
+): { check: PrintabilityReport; settings?: KeptSettings } {
+  const measured = (face?: 'as-modelled') =>
+    checkPrintability(content, name.slice(name.lastIndexOf('.')), language, face, dropped?.settings.supports);
+  if (!dropped?.settings.asLaid) return { check: measured(), settings: dropped?.settings };
+  const check = measured('as-modelled');
+  if (check.ok || dropped.parts > 1) return { check, settings: dropped.settings };
+  const settings = { ...dropped.settings };
+  delete settings.asLaid;
+  return { check: measured(), settings };
+}
+
 // --- Apart from the service ---------------------------------------------------------------------------------------------
 
 const CHILD_FLAG = '--nerv-model-file';
@@ -449,7 +476,7 @@ const READ_MS = 10_000;
 /** Each reading may take a few hundred MB: one at a time. */
 let reading: Promise<unknown> = Promise.resolve();
 
-export type Dropped = { about: DroppedModel; stl: string } | { error: string; code: ModelRefusal };
+export type Dropped = { about: DroppedModel; stl: string; check: ModelCheck } | { error: string; code: ModelRefusal };
 const refusal = (code: ModelRefusal): Dropped => ({ error: MODEL_REFUSALS[code], code });
 
 /** Reads and keeps a dropped file in a process of its own, killed when it takes too long; `data` is base64. */
@@ -466,7 +493,11 @@ export function dropModel(home: string, name: string, data: string): Promise<Dro
 answerApart<{ home: string; name: string; data: string }>(CHILD_FLAG, async ({ home, name, data }) => {
   try {
     const model = readModel(name, Buffer.from(data, 'base64'));
-    return { about: keepModel(home, name, model), stl: model.stl.toString('base64') };
+    const about = keepModel(home, name, model);
+    const [it, en] = (['it', 'en'] as const).map(
+      (language) => checkModel(model.stl, about.file, about, language).check,
+    );
+    return { about, stl: model.stl.toString('base64'), check: { ok: en!.ok, text: { it: it!.text, en: en!.text } } };
   } catch (e) {
     if (!(e instanceof ModelRefused)) console.error(e);
     return refusal(e instanceof ModelRefused ? e.code : 'folder');

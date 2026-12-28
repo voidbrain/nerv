@@ -123,7 +123,7 @@ describe('F-121-T12: "print this"', () => {
     writeFileSync(join(home, 'process.json'), JSON.stringify({ name: 'p', ...own }));
     drop('fast.3mf', mini({ outer_wall_speed: ['400'], initial_layer_speed: ['50'], sparse_infill_pattern: 'gyroid' }));
     const fast = print('print this in PLA');
-    assert.doesNotMatch(fast.reply, /mm\/s|slower/);
+    assert.doesNotMatch(fast.reply, /mm\/s|speeds/);
     drop(
       'slow.3mf',
       mini({ outer_wall_speed: ['150'], initial_layer_speed: ['20'], initial_layer_infill_speed: ['20'] }),
@@ -265,7 +265,13 @@ describe('F-121-T12: POST /api/prints/drop', () => {
       });
       return {
         status: r.status,
-        body: (await r.json()) as { code?: string; token?: string; stl?: string; about?: unknown },
+        body: (await r.json()) as {
+          code?: string;
+          token?: string;
+          stl?: string;
+          about?: unknown;
+          check?: { ok: boolean; text: { en: string } };
+        },
       };
     };
     const { code } = (await call('session/codes', token)).body;
@@ -291,6 +297,7 @@ describe('F-121-T12: POST /api/prints/drop', () => {
       madeFor: 'Bambu Lab A1 mini',
       settings: { asLaid: true, walls: 4, infill: 30, supports: true },
     });
+    assert.deepEqual([kept.body.check?.ok, /no overhang/.test(kept.body.check?.text.en ?? '')], [true, true]);
     assert.deepEqual(readFileSync(join(misc, 'stand.stl')).toString('base64'), kept.body.stl);
 
     for (const [value, status, reason] of [

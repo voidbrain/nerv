@@ -2,6 +2,7 @@
 // F-216-T04: the service worker fetches the whole workspace ahead of time; the code editor (Monaco, about 5 MB) it
 // fetches only when a page asks for it. Angular names the files of a build by their hash, so which ones are the
 // editor's is read from the build's own statistics, which are removed: they are not part of the workspace.
+// F-121-T13: three.js, which only the Print window's preview loads, is fetched on use the same way.
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 export function editorOnUse(worker, stats) {
   const holding = Object.entries(stats.outputs)
     .map(([file, { inputs }]) => ({ url: '/' + file, from: Object.keys(inputs).filter((i) => !i.startsWith('angular:')) }))
-    .filter(({ from }) => from.some((path) => path.includes('node_modules/monaco-editor/')));
+    .filter(({ from }) => from.some((path) => /node_modules\/(?:monaco-editor|three)\//.test(path)));
   const editor = holding.filter(({ from }) => from.every((path) => path.includes('node_modules/'))).map(({ url }) => url);
   const [shell, ...others] = worker.assetGroups;
   const urls = shell.urls.filter((url) => editor.includes(url));

@@ -145,12 +145,12 @@ describe('F-121-T12: what is read from a dropped file', () => {
     );
     assert.match(
       aboutModel(about, 'en'),
-      /Kept from its designer: 4 walls, 10% gyroid infill, the way it lies, arachne walls, no brim, first layer 0\.2 mm, elephant foot 0 mm, slower speeds where the profile is faster\. The rest comes from the profile/,
+      /Kept from its designer: 4 walls, 10% gyroid infill, the way it lies, arachne walls, no brim, first layer 0\.2 mm, elephant foot 0 mm, speeds never faster than the profile's\. The rest comes from the profile/,
     );
     assert.match(aboutModel(about, 'it'), /riempimento 10% gyroid.*senza brim.*Il resto viene dal profilo/);
     // After the slice: only what was really slower.
     assert.match(aboutModel(about, 'en', { outerWallSpeed: 60 }), /Kept from its designer: outer wall 60 mm\/s\./);
-    assert.doesNotMatch(aboutModel(about, 'en', { walls: 4 }), /mm\/s|slower/);
+    assert.doesNotMatch(aboutModel(about, 'en', { walls: 4 }), /mm\/s|speeds/);
   });
 
   // Seen on a real MakerWorld file, 2026-12-28: supports on, but "normal(manual)" with nothing painted: none are made.

@@ -11,7 +11,8 @@
     "The file is outside data. Its size, the size and number of its unpacked entries and the number of triangles have limits, checked before anything is kept; no path in the archive is used to read or write a file; no start G-code, command, script, thumbnail or link in it is used. NERV slices its geometry and, from a 3MF, an allowlist of settings: walls, infill, supports, orientation, each in a set range",
     "The answer names the size in millimetres, the parts and which of the designer's settings are kept and which are not. A 3MF made for another printer (seen that day: the A1 mini) is said plainly: made for which printer, sliced anew for the A1",
     "'print this', 'stampa questo in PLA', with a count and a spool, mean the last file sent, and the reply names it; none sent: NERV says so. An older file still prints by name (F-121-T10)",
-    "Then the same way as the chat: the same slicing check, profile list, transfer to the slicing base and approval card; nothing starts without the card. Failing tests first: Italian and English, limits, a wrong archive, another printer's 3MF, sign-in"
+    "Then the same way as the chat: the same slicing check, profile list, transfer to the slicing base and approval card; nothing starts without the card. Failing tests first: Italian and English, limits, a wrong archive, another printer's 3MF, sign-in",
+    "2026-12-28, the coordinator sliced the owner's file of that day through this path on the slicing base with the real Bambu Studio (Generic PLA): 60 layers, 26m 9s, 7.64 g, 12.00 mm high, no supports, 4 walls, gyroid, arachne, elephant foot 0, sliced for the A1 on the textured plate at 65 °C: the same as the print made by hand that day. Sliced only, not printed through this path."
   ],
   "dependsOn": [
     "F-121-T10",

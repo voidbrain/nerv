@@ -1,9 +1,8 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { droppedFor, lastDropped } from './model-file.ts';
+import { checkModel, droppedFor, lastDropped } from './model-file.ts';
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
-import { checkPrintability } from './printability.ts';
 import { spoolWords, type WantedSpool } from './printer-spools.ts';
 import {
   NUMBER_WORDS,
@@ -176,16 +175,7 @@ export function prepareLoosePrint(
     return say(`${plan}. ${it ? 'Non affettato' : 'Not sliced'}: ${read.reason}`, { sliced: false });
   const name = picked.file.slice('misc/'.length);
   const dropped = droppedFor(home, name, read.content);
-  const measured = (face?: 'as-modelled') =>
-    checkPrintability(read.content, name.slice(name.lastIndexOf('.')), language, face, dropped?.settings.supports);
-  // As its designer laid it, unless one part alone would not stand like that.
-  let settings = dropped?.settings;
-  let check = measured(settings?.asLaid && 'as-modelled');
-  if (!check.ok && settings?.asLaid && dropped?.parts === 1) {
-    settings = { ...settings };
-    delete settings.asLaid;
-    check = measured();
-  }
+  const { check, settings } = checkModel(read.content, name, dropped, language);
   if (!check.ok) return say(`${plan}. ${check.text}`, { sliced: false });
   const rotation = check.best?.orientation;
   const orientation =

@@ -52,6 +52,12 @@ export interface DroppedModel extends ModelAbout {
   file: string;
 }
 
+/** What NERV measured before any slicing: overhangs, thin walls, how it stands. */
+export interface ModelCheck {
+  ok: boolean;
+  text: Record<'it' | 'en', string>;
+}
+
 export const MODEL_REFUSALS = {
   'kind': 'Only STL and 3MF models can be dropped.',
   'sliced': 'This file is already sliced: drop the model.',
@@ -131,7 +137,7 @@ export function aboutModel(about: ModelAbout, language: 'it' | 'en', sliced?: Ke
     // Before the slice the profile's speeds are not known here.
     ...(sliced || !slow.length
       ? slow
-      : [it ? 'velocità più basse dove il profilo è più veloce' : 'slower speeds where the profile is faster']),
+      : [it ? 'velocità mai oltre quelle del profilo' : "speeds never faster than the profile's"]),
   ];
   if (kept.length)
     out.push(
@@ -140,4 +146,43 @@ export function aboutModel(about: ModelAbout, language: 'it' | 'en', sliced?: Ke
         : `Kept from its designer: ${list(kept)}. The rest comes from the profile, such as layer height and colours.`,
     );
   return out.join(' ');
+}
+
+/** One spool the Print window offers. */
+export interface SpoolChoice {
+  slot: 'external' | number;
+  material: string;
+  text: Record<'it' | 'en', string>;
+}
+/** F-121-T13: what the Print window offers. */
+export interface PrintChoices {
+  /** Its spools were read, it did not say them (off, or its base is), or this base prints on none. */
+  printer: 'read' | 'unread' | 'none';
+  /** The materials of the profile list. */
+  materials: string[];
+  spools: SpoolChoice[];
+}
+/** As `MAX_PLATE_COPIES` (src/print-job.ts), which the page cannot load. */
+export const MAX_COPIES = 50;
+
+/** The words the Print window sends to the chat, which reads them as the owner's own. */
+export function printPhrase(
+  file: string,
+  count: number,
+  from: { material: string; slot?: SpoolChoice['slot'] },
+  language: 'it' | 'en',
+): string {
+  const it = language === 'it';
+  const copies = count === 1 ? '' : it ? `, ${count} copie` : `, ${count} copies`;
+  const spool =
+    from.slot === undefined
+      ? ''
+      : from.slot === 'external'
+        ? it
+          ? ' dalla bobina esterna'
+          : ' from the external spool'
+        : it
+          ? ` dalla bobina AMS ${from.slot}`
+          : ` from AMS spool ${from.slot}`;
+  return `${it ? 'stampa' : 'print'} ${file} ${it ? 'da' : 'from'} misc${copies} in ${from.material}${spool}`;
 }
