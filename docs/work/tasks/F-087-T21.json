@@ -4,7 +4,7 @@
   "parent": "F-087",
   "title": "A print starts from the AMS spool that holds the material",
   "goal": "The start takes the filament from the AMS or the external spool, whichever holds what the plate needs",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"add the three missing print points\", after a print of their own file was started by hand on the A1. src/printer-lan.ts knows only the external spool: use_ams is false and ams_mapping is empty, so a plate for PLA was refused while PLA sat in the first AMS spool and the external spool was set to TPU",
     "Before the card the printer's own report is read: the external spool and every AMS spool, with material and colour. One spool matches: it is taken. Several match: the colour asked for decides, else the owner is asked once. None matches: nothing is sent, and the reply says what each spool holds",
@@ -14,9 +14,23 @@
   ],
   "dependsOn": [],
   "resources": [
+    "src/printer-spools.ts",
     "src/printer-lan.ts",
+    "src/printer-start-args.ts",
+    "src/printer-status.ts",
     "src/print-job.ts",
-    "test/**"
+    "src/print-misc.ts",
+    "src/print-colour.ts",
+    "src/print-plate.ts",
+    "src/print-reply-text.ts",
+    "src/blueprint-print.ts",
+    "src/runtime-approvals.ts",
+    "src/executors.ts",
+    "src/store-sorties.ts",
+    "evals/gauntlet/nerv-planner-v1.json",
+    "test/printer-spools.test.ts",
+    "test/fixtures/fake-printer.ts",
+    "docs/work/tasks/F-087-T21.json"
   ],
   "capabilities": [
     "typescript",
