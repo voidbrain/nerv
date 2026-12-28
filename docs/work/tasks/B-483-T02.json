@@ -37,7 +37,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2947,
+      "note": "the repair"
+    }
+  ],
   "areas": [
     "fpv"
   ]
