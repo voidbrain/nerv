@@ -74,6 +74,10 @@ export function printRequestRoute(
 /** One granted read: the structured answer, or the parsed text; a tool error or no answer throws. */
 export type GrantedRead = (server: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
 
+/** The length `resultText` cuts a tool reply's text to. */
+const TEXT_CUT = 8000;
+const TOO_LARGE = /IPC bound|too large to read/;
+
 export function grantedRead(tools: ToolsConfig | undefined, toolsProcess: () => ProcessClient): GrantedRead {
   return async (server, tool, args) => {
     const g = tools?.grants.find((x) => x.server === server && x.tool === tool && x.effect === 'read');
@@ -90,6 +94,8 @@ export function grantedRead(tools: ToolsConfig | undefined, toolsProcess: () => 
     try {
       return JSON.parse(out.text ?? '');
     } catch {
+      // The text is cut at TEXT_CUT: a reply that long lost its structured answer for its size.
+      if ((out.text ?? '').length >= TEXT_CUT) throw new Error(`${server}/${tool} sent an answer too large to read.`);
       throw new Error(`${server}/${tool} sent an answer NERV cannot read.`);
     }
   };
@@ -693,7 +699,7 @@ async function readPartFile(
   } catch (e) {
     // A file past the tools reply bound (4 MB as base64) arrives as a bound error, or with its structured answer
     // dropped, so its text cannot be read: either way the owner reads the size, not the IPC wording.
-    if (/IPC bound|cannot read/.test((e as Error).message))
+    if (TOO_LARGE.test((e as Error).message))
       return notSliced(`${file.name} is too large to read through Blueprints (limit about 3 MB); nothing was sliced.`);
     throw e;
   }
