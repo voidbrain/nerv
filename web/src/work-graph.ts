@@ -1979,7 +1979,7 @@ function readRiverLines(): boolean {
     }
     .wg-turn-cards > li {
       display: grid;
-      grid: subgrid / minmax(0, 1fr); /* B-645: card, session and paste text each keep one height along a row. */
+      grid: subgrid / minmax(0, 1fr); /* Card, session and paste text each keep one height along a row. */
       grid-row: span 3;
       margin-block-end: 10px;
       min-width: 0;
