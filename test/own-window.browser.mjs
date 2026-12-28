@@ -217,6 +217,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(place.buttons, [words.back, words.show]);
           assert.deepEqual(place.main, [true, false], 'Bring back is the main button');
           assert.equal(place.frame, 'dashed');
+          if (process.env.NERV_PICTURES) {
+            const { data: png } = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(join(process.env.NERV_PICTURES, `own-window-${language}.png`), Buffer.from(png, 'base64'));
+          }
           await own.until(`${screen}.includes('ready>')`, 30000);
           assert.equal(await own.evaluate('location.search'), `?window=${termId}`);
           assert.equal(await own.evaluate('location.hash'), '');

@@ -69,13 +69,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       () => [relay],
       async () => async () => {},
     );
+    /** @type {0 | 503} */
     let refused = 0;
     Object.assign(store, {
-      compare: () =>
-        compareApi(
-          () => [relay],
-          async () => async () => {},
-        ),
+      compare: () => ({
+        ...real,
+        history: async (
+          /** @type {string} */ repo,
+          /** @type {import('../src/git-history.ts').HistoryRequest} */ request,
+        ) => {
+          if (refused) throw new CompareError(refused, 'invented');
+          return real.history(repo, request);
+        },
+      }),
       codingJobList: async () => [
         {
           jobId: 'x-1',
