@@ -132,6 +132,7 @@ for (const [language, words] of /** @type {const} */ ([
           assert.equal((await evaluate(text('rv-save-queues'))).trim(), words.save);
           if (width === 1440) {
             // One press away in the queue's head, with the other reasons.
+            await until(`!!document.querySelector('.bx-rv-head .bx-rv-status')`, 15000);
             await evaluate(`document.querySelector('.bx-rv-head .bx-rv-status').click()`);
             await until(
               `[...document.querySelectorAll('.bx-rv-status-pop')].some((p) => p.textContent.includes(${JSON.stringify(words.note)}))`,
