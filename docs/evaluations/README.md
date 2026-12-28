@@ -80,3 +80,5 @@ Suite `nerv-golden-v5` adds F-026 watch admission/runtime, quiet-hour channel de
 [F-126-T02 Gauntlet: gemma4:26b against gemma4:12b and the coders, 2026-11-26/27](2026-11-26-f126-t02-gemma4-26b-gauntlet.md): evening (loaded) and night (quiet) campaigns with gemma4:26b, nerv-planner 1.2.0 on both gemma4 models, coding and code-review on qwen3-coder:30b and devstral-small-2:24b. qwen3-coder:30b is best for code (4/4, 4/6); gemma4:12b matches or beats gemma4:26b on the planner (18/36 vs 17/36), embedded (3/4 vs 2/4) and cad-3d.
 
 [F-247-T03 look checks, 2026-12-27](2026-12-27-look-checks/README.md): ten implemented steps compared with their acceptance in pictures; seven closed, three with a question to the owner.
+
+[F-247-T03 look checks, 2026-12-28](2026-12-28-look-checks/README.md): the other five agent steps of the list; four closed, one already closed by another reader.

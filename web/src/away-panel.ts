@@ -1,12 +1,11 @@
 import { Component, computed, DestroyRef, effect, inject, model, signal } from '@angular/core';
-import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
+import { BxButton, BxCard, BxDisclosure } from '@voidbrain/bricks/components';
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { awayDebrief, lastReplies, seenIds, type AwayRow } from '../../src/away-view.ts';
 import { nearWhen } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
-import { Panel } from './ui.ts';
 
 /** The last visit, kept in this browser under the old dashboard's key, so both count from the same moment. */
 const VISIT = 'nerv.dashboard.lastVisit';
@@ -19,10 +18,10 @@ const VISIT = 'nerv.dashboard.lastVisit';
  */
 @Component({
   selector: 'nerv-away-panel',
-  imports: [Panel, BxButton, BxDisclosure, BxStatusRow],
+  imports: [BxCard, BxButton, BxDisclosure, BxStatusRow],
   template: `
-    <nerv-panel [heading]="t().awTitle" headingId="dash-away" id="away">
-      <span panel-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
+    <bx-card class="nerv-panel" flow [heading]="t().awTitle" headingId="dash-away" id="away">
+      <span bx-card-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
       <p class="aw-summary" data-testid="aw-summary">@for (p of debrief().parts; track $index) {<span [attr.data-tone]="p.tone">{{ p.text }}</span>}</p>
       <ul class="aw-rows">
         @for (s of debrief().rows; track s.realId) {
@@ -54,7 +53,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
           <pre>{{ b.message }}</pre>
         </bx-disclosure>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, Injector, input, signal, untracked } from '@angular/core';
-import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
+import { BxCard, BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker } from '../../src/comms-view.ts';
 import {
@@ -25,7 +25,6 @@ import { showOlder } from './older-scroll.ts';
 import { PixelMark } from './pixel-mark.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Panel } from './ui.ts';
 
 /**
  * F-130-T26: the trace of Misato and Maya (the live feed's sortie events, src/comms-trace.ts) joins the chat lines in
@@ -42,11 +41,11 @@ import { Panel } from './ui.ts';
  */
 @Component({
   selector: 'nerv-comms-panel',
-  imports: [Panel, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface],
+  imports: [BxCard, PixelMark, NgTemplateOutlet, BxComposer, BxMessage, BxMessageLog, BxSurface],
   template: `
-    <nerv-panel [heading]="eva() ? t().cmTitleEva : t().cmTitle" headingId="dash-comms" id="comms">
+    <bx-card class="nerv-panel" flow [heading]="eva() ? t().cmTitleEva : t().cmTitle" headingId="dash-comms" id="comms">
       @if (eva()) {
-        <div panel-meta class="cm-bar"><ng-container [ngTemplateOutlet]="filterBar" /></div>
+        <div bx-card-meta class="cm-bar"><ng-container [ngTemplateOutlet]="filterBar" /></div>
       } @else {
         <ng-container [ngTemplateOutlet]="filterBar" />
       }
@@ -117,7 +116,7 @@ import { Panel } from './ui.ts';
           {{ t().cmNew }}
         </button>
       </bx-composer>
-    </nerv-panel>
+    </bx-card>
     <ng-template #filterBar>
       <div class="cm-filters" role="group" [attr.aria-label]="t().cmFilter" data-testid="cm-filters">
         @for (f of filters; track f) {

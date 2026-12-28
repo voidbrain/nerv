@@ -1,6 +1,7 @@
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { ForecastSettings } from './forecast.ts';
+import { bindQueueChange } from './queue-ask.ts';
 import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
@@ -59,6 +60,7 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { openSweepPr } from './sweep-pr.ts';
 import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { PrThreads } from './pr-threads.ts';
@@ -186,7 +188,7 @@ import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import { nearWhen } from './dates.ts';
-import { parseGoOn, parseGoOnAction, SUBSCRIPTION_NAME, windowUse, type GoOn, type GoOnAction } from './window-hold.ts';
+import * as hold from './window-hold.ts';
 import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
@@ -377,6 +379,8 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  sweepGh?: (args: string[]) => Promise<string>; // tests replace gh here
+  openSweepPr = (repo: string, now?: Date) => openSweepPr(this, repo, now); // F-185-T39
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
   codingAgentRunner?: (
     agent: CodingJobAgent,
@@ -712,10 +716,7 @@ export class Store {
   stopping(): boolean {
     return !this.db.isOpen || process.connected === false;
   }
-  /**
-   * B-436-T03: an action that was still in line at a stop, or whose end can no longer be written: the next start runs
-   * it, or says what is known of it.
-   */
+  /** B-436-T03: an action still in line at a stop, or whose end cannot be written: the next start runs it or says so. */
   leftToNextStart(actionId: string): boolean {
     return !this.db.isOpen || (this.stopping() && this.ledger.waits(actionId));
   }
@@ -1703,14 +1704,13 @@ export class Store {
   expiredApprovals(since: string) {
     return this.sortiesController.expiredApprovals(since);
   }
-  /** The grant ID stays inside the coordinator: callers learn only the outcome. */
-  /** Applies the owner's decision; an approval of a tool with an executor runs it once, here, with the grant it issued. */
   assertWorkerAuthority(owner: string, key: string, ownerKey: string): void {
     this.sortiesController.assertWorkerAuthority(owner, key, ownerKey);
   }
   releaseWorker(id: string, reason: string, confirmedStopped: boolean): void {
     this.sortiesController.releaseWorker(id, reason, confirmedStopped);
   }
+  /** The owner's decision; an approval runs the tool once, here. Callers learn only the outcome, not the grant's ID. */
   decide(
     id: string,
     decision: Decision,
@@ -1805,6 +1805,7 @@ export class Store {
     }
     // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
     if (proposal.tool === 'coding.start_job') return { ...proposal, args: this.withStepNote(proposal.args) };
+    if (proposal.tool === 'queue.change') return { ...proposal, args: { ...bindQueueChange(this, proposal.args) } };
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     try {
@@ -2178,7 +2179,7 @@ export class Store {
     return { queue: set.queue, approved: true };
   }
   /**
-   * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
+   * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page, phone or card (`by`, set
    * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
    * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
    * nothing, nor does a press on a queue approved, or given another agent, since its line was drawn (B-604). One message
@@ -2186,7 +2187,7 @@ export class Store {
    */
   saveQueueSetting(
     input: QueueSetting,
-    by: 'page' | 'phone',
+    by: 'page' | 'phone' | 'card',
   ): { settings: Partial<ForecastSettings>; approved: number[] } {
     const { queues, runs, seen, save } = parseQueueSetting(input);
     const now = this.queueNow();
@@ -2234,13 +2235,12 @@ export class Store {
           if (!goesOn) endOwnBatch(queue);
           continue;
         }
-        const cap = was.capUsd;
         const live = grants.standing(queue);
         if (
           grants.standingLive(live, now) &&
           // Its last job may still run: the Save allows the next ones.
           (live.steps === null || grants.stepsUsed(live.id).length < live.steps) &&
-          t.capUsd === cap &&
+          t.capUsd === was.capUsd &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
@@ -2261,7 +2261,7 @@ export class Store {
           ...(t.runner === 'claude-sdk'
             ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }
             : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
-          ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
+          ...(t.capUsd !== null || was.capUsd !== null ? { capUsd: t.capUsd } : {}),
         };
         endOwnBatch(queue);
         this.approveOwner('queue.set', `${queueName(queue)} saved on the ${by}`, action, by);
@@ -2274,7 +2274,7 @@ export class Store {
   }
   /** F-268-T07: the queue.go_on executor. */
   queueGoOn(args: Record<string, unknown>, approvalId: string | undefined) {
-    const { queue, provider, until } = parseGoOnAction(args);
+    const { queue, provider, until } = hold.parseGoOnAction(args);
     if (!approvalId) throw new Error('queue.go_on runs only from the owner’s press.');
     this.queues().grants.setGoOn(queue, provider, until, approvalId);
     return { queue, provider, until };
@@ -2283,16 +2283,19 @@ export class Store {
    * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for one queue until its subscription's window
    * renews, or its end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
    */
-  saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
-    const { queue, provider, on } = parseGoOn(input);
+  saveQueueGoOn(input: hold.GoOn, by: 'page' | 'phone'): hold.GoOnAction {
+    const { queue, provider, on } = hold.parseGoOn(input);
     const q = queueName(queue);
     if (on && queue > this.queueCount()) throw new RpcFault(SETTING_CHANGED, `${q} is not on.`);
     const now = this.queueNow();
-    const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
-    const name = SUBSCRIPTION_NAME[provider];
+    const last = hold.windowUse(provider, allowanceReadings(this.home), now.getTime());
+    const use = on ? last : null;
     if (use && use.state !== 'held')
-      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its 5-hour limit now: nothing holds ${q}.`);
-    const action: GoOnAction = { queue, provider, until: use?.until ?? null };
+      throw new RpcFault(
+        SETTING_CHANGED,
+        `${hold.SUBSCRIPTION_NAME[provider]} is not at 90% of its ${hold.limitLength(last, 'en')} limit now: nothing holds ${q}.`,
+      );
+    const action: hold.GoOnAction = { queue, provider, until: use?.until ?? null };
     const config = this.home ? readConfig(this.home) : undefined;
     const language = config?.language ?? 'en';
     const at = use && nearWhen(Date.parse(use.until), now.getTime(), language, { timeZone: config?.timeZone });
@@ -2300,27 +2303,18 @@ export class Store {
       this.assertActiveCoordinator();
       this.approveOwner(
         'queue.go_on',
-        `${q}, ${name}’s 5-hour limit: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        `${q}, ${hold.limitName(provider, last, 'en')}: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
         action,
         by,
       );
-      this.addBrief(
-        language === 'it'
-          ? at
-            ? `${q} va avanti oltre il 90% del limite di 5 ore di ${name}, fino a ${at}, come hai chiesto.`
-            : `${q} si ferma di nuovo al 90% del limite di 5 ore di ${name}.`
-          : at
-            ? `${q} goes on past 90% of ${name}’s 5-hour limit until ${at}, as you asked.`
-            : `${q} stops again at 90% of ${name}’s 5-hour limit.`,
-        new Date(),
-        undefined,
-        { level: 'info' },
-      );
+      this.addBrief(hold.goOnWords(q, hold.limitName(provider, last, language), at, language), new Date(), undefined, {
+        level: 'info',
+      });
     });
     return action;
   }
   /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
-  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: 'page' | 'phone'): void {
+  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: string): void {
     const sortieId = this.ledger.openSortie(OWNER_SOURCE, request, 'trusted');
     const p = this.ledger.propose(sortieId, { tool, stage: 'production', args: { ...args } });
     if (p.ballot.outcome !== 'approval' || !p.approvalId)

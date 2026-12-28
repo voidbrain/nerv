@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { overNumberText } from '../src/batch-river.ts';
-import { forecast, macroAreaForecast, sortAreaGroups, type ForecastSettings } from '../src/forecast.ts';
+import { sortAreas } from '../src/area-sort.ts';
+import { AREA_SORT_VALUES, forecast, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
   localInstant,
@@ -221,12 +222,9 @@ test("what closes next is the Summary's order too: both go by the date the bar e
     atLeast: false,
     owner: false,
   });
-  const groups = macroAreaForecast(
-    [area('wide', now + day, now + 9 * day), area('sure', now + 2 * day, now + 3 * day)],
-    () => 'm',
-  );
+  const areas = [area('wide', now + day, now + 9 * day), area('sure', now + 2 * day, now + 3 * day)];
   assert.deepEqual(
-    sortAreaGroups(groups, 'end', false)[0]!.areas.map((a) => a.title),
+    sortAreas(areas, AREA_SORT_VALUES.end!, false).map((a) => a.title),
     ['sure', 'wide'],
   );
 });

@@ -14,7 +14,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-for (const [language, words] of /** @type {const} */ ([
+for (const [language, words, month] of /** @type {const} */ ([
   [
     'en',
     {
@@ -39,9 +39,24 @@ for (const [language, words] of /** @type {const} */ ([
       refused: 'Q-02: ora niente la ferma al 90%, quindi non è cambiato niente.',
     },
   ],
+  // B-439-T10: a Codex account whose only window is 30 days.
+  [
+    'en',
+    {
+      held: /93% of Codex’s 30-day limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d on \d+ \w+( \d{4})?\./,
+      heldOne: /93% of Codex’s 30-day limit is used \(read at \d\d:\d\d\)\. Q-02 goes on at /,
+      press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
+      on: 'Q-01 goes on past 90% of Codex’s 30-day limit until ',
+      back: 'Q-01: stop at 90% again',
+      cost: 'Past 100% this can cost money, if paid extra use is on in your Codex account: NERV cannot see that.',
+      refused: 'Q-02: nothing holds it at 90% now, so nothing changed.',
+    },
+    true,
+  ],
 ])) {
+  const provider = month ? 'codex' : 'claude';
   test(
-    `the River names the queues held at 90%, and Go on anyway moves one of them (${language})`,
+    `the River names the queues held at 90%, and Go on anyway moves one of them (${language}${month ? ', 30 days' : ''})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-queue-window-web-'));
@@ -76,20 +91,31 @@ for (const [language, words] of /** @type {const} */ ([
       const kept = process.env.NERV_WORK_USAGE_STORE;
       process.env.NERV_WORK_USAGE_STORE = usage;
       const read = new Date().toISOString();
-      const ends = new Date(Date.now() + 3 * 3_600_000).toISOString();
+      const ends = new Date(Date.now() + (month ? 360 : 3) * 3_600_000).toISOString();
       const use = (/** @type {number} */ usedPercent) =>
         writeFileSync(
           join(usage, 'allowances', 'a'.repeat(64) + '.json'),
           JSON.stringify({
             version: 1,
-            provider: 'claude',
+            provider,
             observedAt: read,
-            buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: ends }],
+            buckets: [
+              month
+                ? { bucket: 'default:primary', usedPercent, windowMinutes: 43_200, resetsAt: ends }
+                : { bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: ends },
+            ],
           }),
         );
       use(93);
+      // The 30 days are long: the button itself says until which day the queue goes on.
+      const rome = (/** @type {Intl.DateTimeFormatOptions} */ parts, at = new Date()) =>
+        new Intl.DateTimeFormat('en-GB', { ...parts, timeZone: 'Europe/Rome' }).format(at);
+      // In December the day is in the next year, and says so.
+      const year = rome({ year: 'numeric' }, new Date(ends)) !== rome({ year: 'numeric' });
+      const day = rome({ day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }, new Date(ends));
+      const presses = words.press.map((name) => (month ? `${name} until ${day}` : name));
       const goes = (/** @type {number} */ q) =>
-        store.queues().grants.goesOn(q, 'claude', { percent: 93, until: ends, read }, new Date());
+        store.queues().grants.goesOn(q, provider, { percent: 93, until: ends, read }, new Date());
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         queueControls: () => [],
@@ -104,8 +130,8 @@ for (const [language, words] of /** @type {const} */ ([
             since: null,
             action: null,
             ...(goes(queue)
-              ? { goesOn: [{ provider: 'claude', until: ends }] }
-              : { window: { provider: 'claude', percent: 93, until: ends, read } }),
+              ? { goesOn: [{ provider, until: ends, ...(month ? { month } : {}) }] }
+              : { window: { provider, percent: 93, until: ends, read, ...(month ? { month } : {}) } }),
           })),
       });
       const token = 'n'.repeat(32);
@@ -160,28 +186,28 @@ for (const [language, words] of /** @type {const} */ ([
               if (process.env.NERV_SHOTS) {
                 const { data } = await page('Page.captureScreenshot', { format: 'png' });
                 writeFileSync(
-                  join(process.env.NERV_SHOTS, `window-${state}-${language}-${width}.png`),
+                  join(process.env.NERV_SHOTS, `window-${state}-${language}${month ? '-month' : ''}-${width}.png`),
                   Buffer.from(data, 'base64'),
                 );
               }
             }
           };
           await until(`${words.held}.test(${text('rv-window')})`, 15000);
-          assert.deepEqual(await evaluate(buttons), words.press);
+          assert.deepEqual(await evaluate(buttons), presses);
           await drawn('held');
-          await press(words.press[0]);
+          await press(presses[0]);
           await until(`${text('rv-window')}.includes(${JSON.stringify(words.on)})`, 15000);
           assert.match(await evaluate(text('rv-window')), words.heldOne, 'the other queue still waits');
           assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-window"]').length`), 1);
           assert.deepEqual([goes(1), goes(2)], [true, false]);
-          assert.deepEqual(await evaluate(buttons), [words.press[1], words.back]);
+          assert.deepEqual(await evaluate(buttons), [presses[1], words.back]);
           await drawn('goes-on');
           await press(words.back);
           await until(`${words.held}.test(${text('rv-window')})`, 15000);
           assert.deepEqual([goes(1), goes(2)], [false, false]);
           // The window renewed since the page read it: the press changes nothing, and the page says why.
           use(10);
-          await press(words.press[1]);
+          await press(presses[1]);
           await until(`${text('rv-window-refused')}.includes(${JSON.stringify(words.refused)})`, 10000);
           assert.deepEqual([goes(1), goes(2)], [false, false]);
           assert.deepEqual(store.ledger.pendingApprovals(), []);

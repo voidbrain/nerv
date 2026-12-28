@@ -113,6 +113,7 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { runErrorText } from './queue-length.ts';
+import { QueueSaveLines } from './queue-save-lines.ts';
 import { QueueStop } from './queue-stop.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
@@ -142,7 +143,7 @@ import { saveKey, saveLines } from '../../src/queue-save-line.ts';
 import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthTone, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
+import { limitName, SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
 import { expectedMerge, laneName, pastBand, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -240,6 +241,7 @@ interface ServedBatch extends ServedLane {
     PlanColumn,
     QueueForm,
     QueueMenu,
+    QueueSaveLines,
     QueueStop,
     RunBlock,
   ],
@@ -366,16 +368,7 @@ interface ServedBatch extends ServedLane {
               </span>
             </bx-alert>
           }
-          @for (line of waitForSave(); track line.used ? line.save[0]!.queue : 0) {
-            <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
-              {{ line.words }}
-              <span bx-alert-actions>
-                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.save)">{{
-                  t().rvModelSave
-                }}</bx-button>
-              </span>
-            </bx-alert>
-          }
+          <nerv-queue-save-lines [lines]="waitForSave()" [saving]="saving()" (save)="saveQueues($event)" />
           @if (store.queuesRefused(); as refused) {
             <bx-alert tone="danger" announce="assertive" data-testid="rv-queues-refused">
               {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
@@ -2427,7 +2420,7 @@ export class RiverView {
     return SUBSCRIPTIONS.flatMap((provider) => {
       const on = health.flatMap((h) => {
         const g = h.goesOn?.find((x) => x.provider === provider);
-        return g ? [{ queue: h.queue, until: g.until }] : [];
+        return g ? [{ queue: h.queue, ...g }] : [];
       });
       const held = health.flatMap((h) =>
         h.causes.includes('window') && h.window?.provider === provider && !on.some((x) => x.queue === h.queue)
@@ -2435,11 +2428,12 @@ export class RiverView {
           : [],
       );
       if (!held.length && !on.length) return [];
-      const say = (words: string, queues: readonly { queue: number; until: string }[]) =>
+      const say = (words: string, queues: readonly { queue: number; until: string; month?: true }[]) =>
         words
           .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
-          .replace('{name}', SUBSCRIPTION_NAME[provider])
-          .replace('{time}', at(queues[0]!.until));
+          .replace('{limit}', limitName(provider, queues[0], this.language()))
+          .replace('{time}', at(queues[0]!.until))
+          .replace('{date}', formatDate(queues[0]!.until, this.language()).short);
       const first = held[0];
       return [
         {
@@ -2456,11 +2450,7 @@ export class RiverView {
             t.rvGoOnCost.replace('{name}', SUBSCRIPTION_NAME[provider]),
           ].join(' '),
           buttons: [
-            ...held.map(({ queue }) => ({
-              queue,
-              on: true,
-              words: t.rvGoOn.replace('{queue}', this.queueName(queue)),
-            })),
+            ...held.map((h) => ({ queue: h.queue, on: true, words: say(h.month ? t.rvGoOnUntil : t.rvGoOn, [h]) })),
             ...on.map(({ queue }) => ({
               queue,
               on: false,
@@ -2503,6 +2493,7 @@ export class RiverView {
       ...queueControls(settings, queue, this.now, controls, above, this.health().get(queue)?.state === 'working'),
       known: this.store.controlsRead() === true || pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
+      left: this.runLimits().get(queue) ?? null,
     };
   }
   /**

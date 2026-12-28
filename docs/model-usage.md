@@ -12,6 +12,12 @@ Local OpenAI-compatible input counts include cached input; pricing subtracts tha
 
 F-170-T06: `GET /api/usage` (admin token or dashboard session) reads the allowance snapshots the harness work-usage tool keeps (`node tools/work-usage.mjs allowance` or `claude-status`; project-harness F-048), from `allowances/` in the store at `NERV_WORK_USAGE_STORE`, default `~/.local/state/project-harness/work-usage`. It keeps the newest snapshot per provider and returns each window's share used, the even-pace share for the time gone (`expectedPercent`, null when the window or its reset is unknown) and a tone: `ok` at or under the pace, `warn` up to 10 points over, `danger` beyond. A missing store answers `{ "state": "unavailable" }`. The header of `/full` and `/workshop` draws one 🧱 Bricks ring per window (S session, W week, M month), named in words, with the snapshot's age; with no snapshot it shows nothing, never zero.
 
+### Codex
+
+B-439-T10: NERV runs `node tools/work-usage.mjs collect-codex` itself (`src/codex-usage.ts`): at its start, every 30 minutes and once after each Codex job, one at a time. It asks codex's own app server for the limits, with no model call, and writes the reading to the same store. With no `codex` on the path, or no login (`codex login status`), no app server starts and nothing is said. A reading that fails is said once in the log, and the last one stays, with its time. The collector stops after 10 seconds and ends its app server; NERV then ends its whole process group.
+
+A Codex account can have one 30-day window and no other. It is one ring, M, and it takes the place of the 5-hour window in the queues' stop at 90%.
+
 ### Antigravity
 
 B-439-T09: on macOS NERV's service runs `agy usage --json` about every 5 minutes, one at a time, with a 20 s limit (`src/agy-usage.ts`); it starts no conversation and uses no tokens. The last reading is kept in `antigravity-usage.json` in the data home: only each window's id, length, share used and reset, never another word agy prints. NERV reads it itself, and not the harness collector, because the harness store takes only Claude's and Codex's allowances. The rings are the Gemini windows (S 5-hour, W week; there is no month); the Claude and GPT models' windows open under the name, by pointer, touch or keyboard. A window that agy names without its share is "not known": the zero of a used-up window may be what it leaves out, so it is never shown as free.

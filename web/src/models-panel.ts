@@ -21,13 +21,13 @@ import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import {
+  BxCard,
   BxCombobox,
   BxSelect,
   type ComboboxOption,
   type ComboboxSort,
   type SelectOption,
 } from '@voidbrain/bricks/components';
-import { Panel } from './ui.ts';
 
 interface PilotRow {
   readonly id: string;
@@ -72,10 +72,10 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [Panel, BxCombobox, BxSelect, CloudRouteSection],
+  imports: [BxCard, BxCombobox, BxSelect, CloudRouteSection],
   template: `
-    <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
-      <span panel-meta class="meta">
+    <bx-card class="nerv-panel" flow [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
+      <span bx-card-meta class="meta">
         @if (statusText(); as st) {
           <span role="status">{{ st }}</span>
         }
@@ -224,7 +224,7 @@ function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOpt
           </section>
         </div>
       }
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     :host {

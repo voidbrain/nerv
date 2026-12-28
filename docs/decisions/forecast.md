@@ -44,7 +44,7 @@ Agents in parallel (default 1–2); speed multiplier per agent or queue (measure
 
 ## Uncertainty and honesty
 
-Every date is a range; a step with no estimate makes everything after it "at least"; a provider with no usage snapshot is shown "allowance unknown", never as unlimited; the forecast states its inputs' age.
+Every date is a range; a step with no estimate makes everything it could move "at least", on any queue (B-636); a provider with no usage snapshot is shown "allowance unknown", never as unlimited; the forecast states its inputs' age.
 
 ## Owner decisions (2026-12-07, F-170-T08)
 

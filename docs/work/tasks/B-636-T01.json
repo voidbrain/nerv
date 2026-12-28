@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-636-T01",
+  "parent": "B-636",
+  "title": "A date says \"at least\" when a missing estimate on any queue could move it",
+  "goal": "A date says \"at least\" when a missing estimate on any queue could move it",
+  "status": "implemented",
+  "acceptance": [
+    "A failing test first: a step without an estimate on one queue, a later step placed there because of it; its date says \"at least\"",
+    "Over invented graphs with 1 to 3 queues, no date without \"at least\" moves later when the missing estimates become real, and no promised hours of F-275-T01 are too high",
+    "Dates that do not depend on a missing estimate stay without \"at least\": measure how many of them the change marks",
+    "2026-12-28, built in src/forecast.ts, src/forecast-nights.ts (the night queues' part, moved out), src/provider-allowance.ts and src/holds-up.ts; test/forecast-at-least.test.ts failing first. From a missing estimate on, \"at least\" holds for every queue a later step could have taken, for the owner's evenings, for a night queue and for a provider's weeks. Over 4000 invented graphs of each of nine kinds, no date without \"at least\" moves later (before: up to a third of them, in a night queue) and no promised hours are too many. Measured on the real plan of 894 open steps, which has no missing estimate: no date is marked. With 2 estimates taken out: 363 dates stay without \"at least\" and all hold; before, 489 did and 94 of them moved later"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/forecast.ts",
+    "src/forecast-nights.ts",
+    "src/provider-allowance.ts",
+    "src/holds-up.ts",
+    "test/forecast-at-least.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2927,
+      "note": "built"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

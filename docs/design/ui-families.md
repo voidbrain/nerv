@@ -48,7 +48,7 @@ Differs only by data: batch, session, night, Kanban column, Your turn group, are
 
 ## 3. A panel shell
 
-Bricks part: **`bx-card`** (a heading, a meta slot, a region named by its heading), the same contract as `nerv-panel`.
+Bricks part: **`bx-card`** (a heading, a meta slot, a region named by its heading), the same contract as `nerv-panel`. Since F-178-T08 every `nerv-panel` below is a `bx-card` in plain flow with the class `nerv-panel`.
 
 | Page | Sections on `nerv-panel` | Sections with no frame |
 |---|---|---|
@@ -107,7 +107,7 @@ The same file holds other `::ng-deep` rules that style NERV's own rendered HTML 
 ## Proposed merges, for the owner to pick
 
 1. **One step card**: every row of section 1 draws `bx-step-card` in its size, and `bx-gantt`, `bx-calendar`, `bx-river` and `bx-search-popover` draw it inside (planned as F-178-T07, split 2026-12-14 into F-178-T13 to F-178-T17).
-2. **One panel shell**: `nerv-panel` becomes `bx-card`, as Home's cards are since F-130-T33 (planned as F-178-T08).
+2. **One panel shell**: `nerv-panel` becomes `bx-card`, as Home's cards are since F-130-T33 (built as F-178-T08).
 3. **One step group**: a Bricks group part (a heading, a count, a fold and step cards) for session, night, Your turn group, area and record; batch stays `bx-batch-band`, the Kanban column stays a grid cell.
 4. **One side panel**: a Bricks side-panel part for the task panel and the river side panel (the task panel as a Bricks part is F-178-T04).
 5. **Blocks**: problem lines to `bx-alert`, empty states to `bx-empty-state`, health rows to `bx-status-row`, needs cards to `bx-approval-card`.

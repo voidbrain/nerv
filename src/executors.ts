@@ -6,6 +6,7 @@ import { laneCardArgs } from './lanes.ts';
 import { askToLand, parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
+import { changeQueue, type QueueBackend } from './queue-ask.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
 import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
 import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
@@ -316,6 +317,8 @@ export const builtinTools: Tool[] = [
   // F-268-T03: the owner's Save of a queue is its approval: each next batch starts and each of its jobs' PRs opens with no
   // card, each still its own ledger action approved by the grant. Only Store.saveQueueSetting proposes and approves it.
   { name: 'queue.set', effect: 'write-local', owner: true },
+  // F-185-T31: a queue Misato proposes; only the signed-in page or phone approves its card (StoreSorties.decideCard).
+  { name: 'queue.change', effect: 'write-local', owner: true },
   // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
   { name: 'queue.go_on', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
@@ -452,6 +455,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'queue.start_batch': 'agency',
   'queue.set': 'agency',
   'queue.go_on': 'agency',
+  'queue.change': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -842,6 +846,12 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Drafts a new record with its first step in the picked project (a search miss or an accepted Gap), or one per accepted Summary finding, after the owner's card: one PR with the next free IDs; never merges.",
     args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex, "evidence": string}} or {"repo": string, "findings": [as the Summary panel sends them]}',
+  },
+  {
+    name: 'queue.change',
+    effect: 'write-local',
+    about: "Adds a work queue that starts now, or changes one's agent, model or limit, on the owner's card.",
+    args: '{"queue"?: 1-8, left out to add one, "runner"?: as solution.runner_pr, "model"?: string, "jobs"?: 1-1000, then it stops, or "until"?: ISO time, or "noLimit"?: true}',
   },
   {
     name: 'coding.start_job',
@@ -1988,6 +1998,9 @@ function executeRaw(
       if (!context.ownerApproved) throw new Error('queue.set runs only from the owner’s Save.');
       return backend.queueSet(args, context.approvalId);
     }
+    case 'queue.change':
+      if (!context.ownerApproved) throw new Error('queue.change runs only from the owner’s approved card.');
+      return changeQueue(backend as unknown as QueueBackend, args);
     case 'queue.go_on': {
       if (!backend.queueGoOn) throw new Error('Queues are not available on this base.');
       if (!context.ownerApproved) throw new Error('queue.go_on runs only from the owner’s press.');

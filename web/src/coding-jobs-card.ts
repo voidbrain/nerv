@@ -2,13 +2,13 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { jobAbout, jobInFocus, openedJobs } from '../../src/job-panel.ts';
 import { RouterLink } from '@angular/router';
+import { BxCard } from '@voidbrain/bricks/components';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
-import { Panel } from './ui.ts';
 
 /** The job list is reread this often; an open job streams on its own. */
 const LIST_EVERY_MS = 10_000;
@@ -20,9 +20,9 @@ const LAST_ENDED = 4;
  */
 @Component({
   selector: 'nerv-coding-jobs-card',
-  imports: [Panel, JobPanel, RouterLink],
+  imports: [BxCard, JobPanel, RouterLink],
   template: `
-    <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-jobs">
+    <bx-card class="nerv-panel" flow [heading]="t().cjTitle" headingId="dash-coding-jobs">
       <p class="all"><a routerLink="/coding/jobs" data-testid="cj-all">{{ t().jlAll }}</a></p>
       <ul class="jobs" data-testid="cj-list">
         @for (j of shown(); track j.jobId) {
@@ -33,7 +33,7 @@ const LAST_ENDED = 4;
           <li class="empty">{{ t().cjNone }}</li>
         }
       </ul>
-    </nerv-panel>
+    </bx-card>
   `,
   styles: `
     .all {

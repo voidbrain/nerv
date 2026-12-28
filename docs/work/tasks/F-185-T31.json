@@ -2,21 +2,49 @@
   "version": 1,
   "id": "F-185-T31",
   "parent": "F-185",
-  "title": "Queues added with + Queue, the rest: Misato in chat, the calendar lanes, after a step and until a step",
-  "goal": "The owner adds and changes queues in chat, starts or ends one at a step, and sees every queue in the calendar",
-  "status": "planned",
+  "title": "Queues added with + Queue, the rest: Misato proposes one in chat, a limit says what it means, one Save for all that used up their jobs",
+  "goal": "The owner adds and changes queues in chat with his own card, and sees before a Save when a queue will stop",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T24 (queue R1, 2026-12-15): F-185-T24 built the queue column's ⋯ menu (change the model, pause, resume, stop); the rest of its acceptance is here",
-    "Misato in chat understands \"add a queue with antigravity\", \"set it to gemini\", \"start a gemini queue tonight at 1\", \"pause queue B\", asks only what is missing, and refuses a model the runner does not offer with the list (src/queue-runs.ts modelChoice); pause, resume, stop and the model go through the same src/queue-runs.ts functions as the menu (pauseQueue, stopQueue, changeQueueModel)",
-    "Start after a step, and a length until a named step is done, in the + Queue form, the queue menu and the chat",
-    "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Misato in chat proposes a new queue that starts now, or another agent, model or limit (jobs, a time, none) of one that is on (tool queue.change, src/queue-ask.ts, through the same src/queue-runs.ts functions as the menu); what is missing is asked, and a model the runner does not offer is refused with the list, both before any card",
+    "The proposal saves nothing. Its card names the queue as it will be and as it is; only the signed-in page or the paired phone approves it (src/queue-approval.ts). Telegram, the admin token, the CLI, a wall panel and another base can only refuse it. A queue that changed since the card was made is left as it is",
+    "Asked by the coordinator session for the owner, 2026-12-27: beside Save, a number of jobs says what it means and what is left (\"1 job, then it stops. Left now: 0.\"), in the + Queue form and in Change length…; the River's Save lines say what it means",
+    "Asked by the coordinator session for the owner, 2026-12-27: the queues stopped because their jobs are used up share one line and one Save, with a Save for each beside it; the Save of the queues that wait for their first one never renews them",
+    "Italian and English; axe; unit and browser tests committed failing first",
+    "2026-12-28: implemented on branch f-185-t31-queue-rest. Not checked: how well a model picks the tool from the owner's words (no model was run with the new text). Moved to F-185-T46: a start after a step, a length until a step, a later start, pause, resume and stop in chat, and the calendar lanes"
   ],
   "dependsOn": [
     "F-185-T24"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/decisions/queue-setting-approval.md",
+    "docs/work/records/F-185.md",
+    "docs/work/tasks/F-185-T31.json",
+    "docs/work/tasks/F-185-T46.json",
+    "evals/gauntlet/nerv-injection-v1.json",
+    "evals/gauntlet/nerv-planner-v1.json",
+    "evals/gauntlet/nerv-printer-v1.json",
+    "src/executors.ts",
+    "src/home-view.ts",
+    "src/needs-view.ts",
+    "src/queue-approval.ts",
+    "src/queue-ask.ts",
+    "src/queue-save-line.ts",
+    "src/runtime.ts",
+    "src/store-sorties.ts",
+    "src/store.ts",
+    "src/tool-index.ts",
+    "test/approval-refusals.test.ts",
+    "test/queue-ask.test.ts",
+    "test/queue-needs-save.browser.mjs",
+    "test/queue-save-line.test.ts",
+    "test/queue-save-press.browser.mjs",
+    "test/workshop-river-queue-menu.browser.mjs",
+    "web/src/queue-length.ts",
+    "web/src/queue-menu.ts",
+    "web/src/queue-save-lines.ts",
+    "web/src/river-view.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -40,6 +68,10 @@
     {
       "pr": 1800,
       "note": "queue R1, recorded"
+    },
+    {
+      "pr": 2927,
+      "note": "joined"
     }
   ],
   "areas": [
