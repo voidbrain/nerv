@@ -30,7 +30,12 @@ export interface GraphCommit {
   author: string;
   date: string;
   refs: { name: string; kind: 'branch' | 'tag' | 'head' }[];
+  /** Every name on it, when the row has room for only some. */
+  names: string[];
 }
+
+/** How many names a row holds; many merged branches can stand on one commit. */
+const CHIPS = 3;
 
 export function graphCommits(
   history: GitHistory,
@@ -44,26 +49,35 @@ export function graphCommits(
     marks.jobs.flatMap((j) => (j.repoId === history.repo && j.state === 'running' ? [`coding/${j.worktreeJob}`] : [])),
   );
   const prs = marks.prs.filter((p) => p.repo === history.repo);
-  return history.commits.map(({ at, refs, ...commit }) => {
+  return history.commits.map(({ at, refs: found, ...commit }) => {
     const { short, time } = formatDate(at, language, options);
-    const names = new Set(refs.map((r) => r.name));
+    const names = new Set(found.map((r) => r.name));
+    // The open folder's branch and those with something at work come first.
+    const first: GraphCommit['refs'] = [];
+    const rest = found.flatMap(({ name, kind }): GraphCommit['refs'] => {
+      // A job's folder stands on its branch's commit: one chip says it.
+      if (kind === 'worktree')
+        return name.startsWith('job-') && names.has(name.replace('job-', 'coding/'))
+          ? []
+          : [{ name: `worktree ${name}`, kind: 'tag' }];
+      const local = kind === 'branch';
+      const said = [
+        name,
+        ...(local ? prs.filter((p) => p.branch === name).map((p) => `PR #${p.number}`) : []),
+        ...(local && running.has(name) ? [WORDS[language].running] : []),
+      ];
+      const ref = { name: said.join(' · '), kind: local && name === open ? ('head' as const) : ('branch' as const) };
+      if (said.length === 1 && ref.kind === 'branch') return [ref];
+      first.push(ref);
+      return [];
+    });
+    const refs = [...first, ...rest];
+    const over = refs.length > CHIPS;
     return {
       ...commit,
       date: `${short} ${time}`,
-      refs: refs.flatMap(({ name, kind }): GraphCommit['refs'] => {
-        // A job's folder stands on its branch's commit: one chip says it.
-        if (kind === 'worktree')
-          return name.startsWith('job-') && names.has(name.replace('job-', 'coding/'))
-            ? []
-            : [{ name: `worktree ${name}`, kind: 'tag' }];
-        const local = kind === 'branch';
-        const said = [
-          name,
-          ...(local ? prs.filter((p) => p.branch === name).map((p) => `PR #${p.number}`) : []),
-          ...(local && running.has(name) ? [WORDS[language].running] : []),
-        ];
-        return [{ name: said.join(' · '), kind: local && name === open ? 'head' : 'branch' }];
-      }),
+      refs: over ? [...refs.slice(0, CHIPS), { name: `+${refs.length - CHIPS}`, kind: 'tag' }] : refs,
+      names: over ? refs.map((r) => r.name) : [],
     };
   });
 }

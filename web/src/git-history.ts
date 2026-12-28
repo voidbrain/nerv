@@ -35,9 +35,12 @@ const WIDE = 720;
         <bx-button size="sm" variant="secondary" data-testid="gh-older" (pressed)="limit.set(2000)">{{ w().older }}</bx-button>
       }
       @if (h.commits.length) {
-        <bx-git-graph [label]="w().graph" [labels]="labels()" [commits]="commits()" [(selected)]="selected" />
+        <bx-git-graph [label]="w().graph" [labels]="labels()" [commits]="commits()" [style.block-size.px]="height()" [(selected)]="selected" />
         @if (commit(); as c) {
           <h3 data-testid="gh-commit">{{ c.subject }}</h3>
+          @if (c.names.length) {
+            <p class="meta" data-testid="gh-names">{{ c.names.join(', ') }}</p>
+          }
           @if (c.parents.length > 1) {
             <p class="meta">{{ w().merge }}</p>
           }
@@ -61,7 +64,6 @@ const WIDE = 720;
       max-width: 100%;
     }
     bx-git-graph {
-      block-size: 320px;
       justify-self: stretch;
     }
     nerv-compare-view {
@@ -118,7 +120,9 @@ export class GitHistoryView {
     const h = this.history();
     return h ? graphCommits(h, this.marks(), this.branch(), this.lang()) : [];
   });
-  protected readonly commit = computed(() => this.history()?.commits.find((c) => c.hash === this.selected()));
+  /** As high as its rows and a scroll bar, up to about eleven of them. */
+  protected readonly height = computed(() => Math.min(320, this.commits().length * 28 + 20));
+  protected readonly commit = computed(() => this.commits().find((c) => c.hash === this.selected()));
   protected readonly sides = computed(
     () => {
       const h = this.history();
@@ -134,7 +138,7 @@ export class GitHistoryView {
   protected readonly said = computed(() => {
     const [w, failed] = [this.w(), this.failed()];
     if (this.busy()) return w.reading;
-    if (failed !== null) return failed === 429 ? w.busy : failed === 504 ? w.slow : w.failed;
+    if (failed !== null) return failed === 503 ? w.busy : failed === 504 ? w.slow : w.failed;
     return this.history()?.commits.length === 0 ? w.none : '';
   });
 

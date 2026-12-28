@@ -247,10 +247,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await pickByTyping(on, 'git-place', 'lane', 'relay · lane');
         await says('git-branch', 'fix/one');
         await size(390, 844);
-        await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
-        await evaluate(
-          `[...document.querySelectorAll('nerv-terminals-panel [role="tab"]')].find((x) => x.textContent.includes('Git'))?.click()`,
-        );
+        // The Git window has two tabs of its own: this waits for the phone's row of windows.
+        const windowTab = `[...document.querySelectorAll('nerv-terminals-panel [role="tab"]')].find((x) => x.textContent.includes('Git'))`;
+        await until(`!!${windowTab}`, 10000);
+        await evaluate(`${windowTab}.click()`);
         await says('git-branch', 'fix/one');
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
         assert.ok(

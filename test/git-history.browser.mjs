@@ -15,18 +15,21 @@ import { browser, pickByTyping } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { gitProject, run } from './fixtures/git-project.ts';
 import { compareApi } from '../src/version-compare-routes.ts';
+import { CompareError } from '../src/version-compare.ts';
 
 const WORDS = {
   en: {
     changes: 'Changes',
     history: 'History',
     running: 'job running',
+    busy: 'NERV is reading other commits. Try again in a moment.',
     pick: 'Choose a commit to see what it changed.',
   },
   it: {
     changes: 'Modifiche',
     history: 'Cronologia',
     running: 'job in corso',
+    busy: 'NERV sta leggendo altri commit. Riprova tra un momento.',
     pick: 'Scegli un commit per vedere che cosa ha cambiato.',
   },
 };
@@ -62,6 +65,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     delete process.env.GIT_COMMITTER_DATE;
     const store = new Store(':memory:', undefined, { home: p.home });
     const relay = { id: 'relay', localPath: p.primary, defaultBranch: 'main' };
+    const real = compareApi(
+      () => [relay],
+      async () => async () => {},
+    );
+    let refused = 0;
     Object.assign(store, {
       compare: () =>
         compareApi(
@@ -144,7 +152,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         };
         const size = (/** @type {number} */ width, /** @type {number} */ height) =>
           page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-        await size(1440, 1000);
+        await size(1280, 1000);
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
@@ -219,7 +227,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await says('gh-commit', 'The side comes in');
         await until(`${names}.length === 1 && ${names}[0].includes('side.txt')`, 15000);
         await evaluate(`document.querySelector('nerv-git-history [data-testid="vc-files"] button').click()`);
-        await until(`!!document.querySelector('nerv-git-history nerv-file-view')`, 20000);
+        await until(
+          `[...document.querySelectorAll('nerv-git-history nerv-file-view .view-line')].some((x) => x.textContent.includes('side'))`,
+          20000,
+        );
         await picture('git-history');
 
         const measured = { '.bx-wl-title': 'measured below', 'nerv-git-window': 'measured below' };
@@ -241,17 +252,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         p.put(join(p.lane, 'later.txt'), 'x\n');
         run(p.lane, 'add', '-A');
         run(p.lane, 'commit', '-qm', 'A later one');
+        refused = 503;
         await press('git-refresh');
+        await says('gh-said', words.busy);
+        refused = 0;
+        await press('gh-again');
         await until(`!!${row('A later one')}`, 15000);
+        assert.equal(await evaluate(text('gh-said')), '');
         await tab(words.changes);
         await says('git-branch', 'work');
         assert.equal(await evaluate(`!!document.querySelector('nerv-git-history')`), false);
 
         await size(390, 844);
-        await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
-        await evaluate(
-          `[...document.querySelectorAll('nerv-terminals-panel [role="tab"]')].find((x) => x.textContent.includes('Git'))?.click()`,
-        );
+        // The Git window has two tabs of its own: this waits for the phone's row of windows.
+        const windowTab = `[...document.querySelectorAll('nerv-terminals-panel [role="tab"]')].find((x) => x.textContent.includes('Git'))`;
+        await until(`!!${windowTab}`, 10000);
+        await evaluate(`${windowTab}.click()`);
         await tab(words.history);
         await until(`!!${row('A later one')}`, 15000);
         // On a phone it starts with this folder's branch, which needs few lanes.

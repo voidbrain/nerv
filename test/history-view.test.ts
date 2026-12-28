@@ -63,6 +63,17 @@ describe('F-174-T08 the graph of the commits', () => {
     assert.deepEqual(it[0]!.refs![0]!.name, 'coding/x-1 · job in corso');
   });
 
+  it('puts three names in a row, those at work first, and keeps them all beside it', () => {
+    const refs = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, kind: 'branch' as const }));
+    const marks = { jobs: [], prs: [{ repo: 'relay', number: 7, branch: 'e' }] };
+    const [drawn] = graphCommits({ ...history, commits: [commit('x', [], refs)] }, marks, 'd', 'en', { now });
+    assert.deepEqual(
+      drawn!.refs.map((r) => r.name),
+      ['d', 'e · PR #7', 'a', '+2'],
+    );
+    assert.deepEqual(drawn!.names, ['d', 'e · PR #7', 'a', 'b', 'c']);
+  });
+
   it('compares a commit with its first parent, and the first commit with nothing', () => {
     assert.deepEqual(commitSides(history, 'c'), { repo: 'relay', from: 'commit:b', to: 'commit:c' });
     assert.deepEqual(commitSides(history, 'a'), { repo: 'relay', from: 'commit:0e', to: 'commit:a' });
