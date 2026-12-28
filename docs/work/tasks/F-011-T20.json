@@ -17,7 +17,7 @@
     "A cloud judge is never asked about a Local question or its action; where one that can say no is left out, the action waits for the owner's card with that reason in Italian or English, and a no of any other judge still refuses (test/local-question-judges.test.ts)",
     "Misato's lists of requests and approvals tell a cloud model no words of a Local request or of one from another base; an answer to a Local question that changes topic and names no route stays local",
     "The Models page says what Local means, in both languages",
-    "Limit: an action that the owner approves to run on another base is judged there by that base's own settings, a cloud judge included; the choice does not travel with it yet",
+    "Limit: an action that the owner approves to run on another base is judged there by that base's own settings, a cloud judge included; the choice travels with it in F-011-T21, and until then the Models page says so",
     "Limit: a fact or summary that the local model has written into Misato's memory follows the owner's rule for memory, whichever question it came from",
     "The Mosaico has the switch (its own repository)"
   ],
