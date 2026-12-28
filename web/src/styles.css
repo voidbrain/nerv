@@ -155,6 +155,9 @@ html [data-bx-theme][data-bx-mode] {
   --bx-control-radius: 4px;
   --bx-font-size-sm: 1em;
   --bx-font-weight-medium: 600;
+  &.primary {
+    --bx-control-border: var(--accent);
+  }
   &.danger {
     --bx-text: var(--danger);
   }
@@ -209,18 +212,6 @@ nerv-live-index-card.page .nerv-panel {
   @media (min-width: 641px) {
     & :is(.wg-side, .wg-view.fill, nerv-live-index-search-outside) {
       background: var(--panel);
-    }
-  }
-  /* Bricks' `fill` reaches the cards inside a filled card too, and each became a scroll area no key could reach. */
-  & .li-body bx-card > .bx-card {
-    display: block;
-    & > .bx-card-body {
-      flex: initial;
-      min-block-size: auto;
-      overflow: visible;
-    }
-    & > .bx-card-body > .bx-card-grow {
-      display: contents;
     }
   }
 }

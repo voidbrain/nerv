@@ -157,7 +157,7 @@ test('F-130-T33: a card that ran out cannot be approved on the dashboard either'
         source: `{ const Real = Date; window.__ahead = 0; window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + window.__ahead); } static now() { return Real.now() + window.__ahead; } }; }`,
       });
       await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
-      const approve = `document.querySelector('nerv-needs-panel [data-card] .nd-primary')`;
+      const approve = `document.querySelector('nerv-needs-panel [data-card] .nerv-act.primary button')`;
       await until(`${approve}?.disabled === false`, 30000);
       await evaluate(`window.__ahead = 2 * 3600_000`);
       await until(`${approve}?.disabled === true`, 5000);
