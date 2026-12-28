@@ -38,6 +38,7 @@ import { cloudBudgetRefusal, monthStart, type CloudSpend } from './cloud-budget.
 import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
+import { chosenRouteWhy, heardFrom } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -258,8 +259,8 @@ export class RuntimePlanning {
       else if (said)
         reply = cutText(
           lang() === 'it'
-            ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
-            : `I could not complete this request: ${why || 'reason unknown.'}`,
+            ? `Non ho potuto completare la richiesta: ${chosenRouteWhy(followup?.stop, why, steps, 'it') || 'motivo sconosciuto.'}`
+            : `I could not complete this request: ${chosenRouteWhy(followup?.stop, why, steps, 'en') || 'reason unknown.'}`,
           MAX_REPLY_CHARS,
         );
       // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
@@ -624,7 +625,7 @@ export class RuntimePlanning {
     let fallbackUsed = false;
     const cloudFallback = async (failure: LocalFailure): Promise<boolean> => {
       const home = this.host.home;
-      if (!home || proactive || fallbackUsed) return false;
+      if (!home || proactive || fallbackUsed || followup?.stop?.route) return false;
       let enabled: boolean;
       let cloud: CloudRoute | undefined;
       try {
@@ -687,7 +688,7 @@ export class RuntimePlanning {
           'misato.step',
           {
             sortieId,
-            ...(pendingCloud ? { fallbackRoute: 'cloud' as const } : {}),
+            ...(followup?.stop?.route ? { route: 'cloud' } : pendingCloud ? { fallbackRoute: 'cloud' } : {}),
             ...(proactive
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),
@@ -706,7 +707,7 @@ export class RuntimePlanning {
             ...(matchedReminders.length ? { reminders: matchedReminders } : {}),
           },
           MODEL_TIMEOUT_MS,
-          (o) => (roundTokens = stepTokens(o)),
+          (o) => (roundTokens = heardFrom(followup?.stop, o)),
         )
         .catch(() => ({ error: 'Brain unavailable.' }))) as {
         plan?: Plan;

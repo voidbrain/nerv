@@ -379,9 +379,10 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   };
 
   const ask = async (panel: PanelClient, b: Record<string, unknown>): Promise<[number, object]> => {
-    const { question } = b;
+    const { question, route } = b;
     if (
-      Object.keys(b).join() !== 'question' ||
+      Object.keys(b).some((k) => k !== 'question' && k !== 'route') ||
+      (route !== undefined && route !== 'cloud') ||
       typeof question !== 'string' ||
       !question.trim() ||
       question.length > QUESTION ||
@@ -402,7 +403,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       busy();
     }
     if (!store.chat) throw new Refusal(503, 'Misato cannot answer now.');
-    const mine = new PanelQuestion(question.trim());
+    const mine = new PanelQuestion(question.trim(), route);
     asked.set(panel.id, mine);
     // It goes on when the panel hangs up: a small screen may sleep, and fetches the answer later.
     const chat = (async () =>
@@ -417,6 +418,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
           said.question?.text ??
           said.reply ??
           (said.waiting.length ? (it ? 'Serve la tua approvazione.' : 'This needs your approval.') : undefined);
+        if (said.error) delete mine.by;
         if (said.sortieId) mine.sortie = said.sortieId.slice(0, 8);
         mine.answer = text ? line(text, ANSWER, options.home).text : null;
       })
@@ -446,7 +448,10 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     if (!mine || mine.stop.signal.aborted || Date.now() - mine.at >= KEEP) throw new Refusal(404, 'No question.');
     if (mine.answer === null) throw new Refusal(503, 'Misato cannot answer now.');
     if (mine.answer === undefined) return [202, { thinking: true }];
-    return [200, { answer: mine.answer, ...(mine.sortie ? { sortie: mine.sortie } : {}) }];
+    return [
+      200,
+      { answer: mine.answer, ...(mine.sortie ? { sortie: mine.sortie } : {}), ...(mine.by ? { by: mine.by } : {}) },
+    ];
   };
 
   const answer = async (req: IncomingMessage): Promise<[number, object]> => {

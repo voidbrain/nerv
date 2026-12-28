@@ -1178,6 +1178,8 @@ export const methodSchemas = {
       clarification: { type: 'boolean' },
       // F-155-T03: one re-ask of this step on the cloud route after a measurable local failure (Misato only).
       fallbackRoute: { enum: ['cloud'] },
+      // F-011-T20: the owner asked for the cloud route for this one request.
+      route: { enum: ['cloud'] },
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },

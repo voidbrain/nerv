@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-011-T20",
+  "parent": "F-011",
+  "title": "A panel asks one question by the cloud route",
+  "goal": "The owner chooses on the Mosaico who answers, this computer or Claude, without changing the base's own setting",
+  "status": "implemented",
+  "acceptance": [
+    "POST /api/panel/ask takes an optional route, only cloud: Misato plans that question on the cloud route, and the next one, any other place and config.json keep the base's own setting (test/panel-misato-route.test.ts, a real Runtime with two stand-in models)",
+    "Every rule of the cloud route still decides: off, no key, no or used-up monthly limit, a category that is not allowed; the answer is then the reason in plain Italian or English, and the local model is not asked",
+    "The fleet chat, the print requests and a question that another main base would answer are refused with their reason; what already ran is named",
+    "The answer says by which route the model answered, and nothing when NERV wrote it; the stored route decision says cloud-by-owner-choice",
+    "A question without a route is as before, so an older panel keeps working; an older NERV answers 400 to a route, which the panel tells as an update that NERV needs",
+    "Limit: tool results do not go to the cloud route until the owner allows them, so a question that needs a tool is refused with Claude chosen. Which categories to allow is the owner's decision in F-156-T04",
+    "Limit: after a card is decided the request goes on by the base's own route",
+    "The Mosaico has the switch (its own repository)"
+  ],
+  "dependsOn": [
+    "F-011-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "The panel link and the device",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": []
+}

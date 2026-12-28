@@ -6,11 +6,15 @@ import type { WatchWork } from './watch.ts';
 /**
  * F-011-T18: a chat request that can be taken back. The caller spears the sortie that `opened` told last, then aborts
  * `signal`: from there nothing of the request runs, asks the model again or leaves a reply. One without a sortie yet does
- * not start.
+ * not start. It goes with the request everywhere, also into a new one it opens.
  */
 export interface ChatStop {
   signal: AbortSignal;
   opened: (sortieId: string) => void;
+  /** F-011-T20: the owner wants this one request planned on the cloud route, or not at all; else the base's own setting. */
+  route?: 'cloud';
+  /** Told the route of each planning call; the last one gave the answer. */
+  answered?: (route: 'local' | 'cloud') => void;
 }
 
 /** What comes with a message to Misato. */

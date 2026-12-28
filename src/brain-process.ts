@@ -1,3 +1,4 @@
+import { STAYS_HERE } from './chosen-route.ts';
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
 import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -351,7 +352,7 @@ process.on('message', (value: unknown) => {
         // runs on it (the categories filter here, the monthly limit in run), and watch work stays local.
         const route = proactive
           ? 'local'
-          : params.fallbackRoute === 'cloud'
+          : params.fallbackRoute === 'cloud' || params.route === 'cloud'
             ? 'cloud'
             : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
         if (!route)
@@ -408,6 +409,8 @@ process.on('message', (value: unknown) => {
         });
         // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
         let ask = misatoAsk(stepInput, route);
+        // F-011-T20: asked for the cloud route, a step that stays here is refused, never answered here instead.
+        if (params.route === 'cloud' && ask.route !== 'cloud') return { error: STAYS_HERE };
         if (ask.route === 'cloud') {
           try {
             ask = misatoAsk(cloudStepInput(stepInput, models.cloud), route);

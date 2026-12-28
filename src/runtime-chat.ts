@@ -1,4 +1,5 @@
 import { openedFor, spearedReply, type ChatOptions, type ChatStop, type LoopOptions } from './chat-options.ts';
+import { otherBaseWhy } from './chosen-route.ts';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import {
   helpText,
@@ -540,6 +541,12 @@ export class RuntimeChat {
     // yet reads one text: the page goes in it, but never into a phrase that base answers word for word.
     const mainBase = dispatch ? await this.first(message, Promise.resolve(this.host.kaji.main?.())) : undefined;
     const asField = !!mainBase && !!this.host.peerHasFeature?.(mainBase, CHAT_PAGE_FEATURE);
+    // F-011-T20: that base would answer by its own route, so a question for the cloud route does not leave.
+    const other = stop?.route && dispatch ? (await this.alone()).alone : undefined;
+    if (other) {
+      const error = otherBaseWhy(other, requestLanguage(message, [], ownerLanguage(this.host.home)));
+      return { sortieId: '', reply: error, error, steps: [], waiting: [] };
+    }
     const fixed = printerCommand(message) !== undefined || isPrinterStatusAsk(message);
     const far = dispatch
       ? await dispatch(

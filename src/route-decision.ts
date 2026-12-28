@@ -11,6 +11,7 @@ export const ROUTE_REASONS = [
   'local-budget-used-up',
   'local-category-denied',
   'local-by-owner-choice',
+  'cloud-by-owner-choice',
   'casper-always-local',
   'fallback-after-failure',
 ] as const;
@@ -46,6 +47,8 @@ export interface RouteChoice {
   budgetUsedUp?: boolean;
   categoryDenied?: boolean;
   fallbackAfterFailure?: boolean;
+  /** F-011-T20: the owner asked for the cloud route for this one request. */
+  chosen?: boolean;
 }
 
 /** One decision from what the router knew at that moment. */
@@ -57,7 +60,9 @@ export function decideRouteHops(c: RouteChoice): RouteDecision {
       : c.fallbackAfterFailure
         ? 'fallback-after-failure'
         : c.route === 'cloud'
-          ? 'cloud-enabled-for-role'
+          ? c.chosen
+            ? 'cloud-by-owner-choice'
+            : 'cloud-enabled-for-role'
           : c.budgetUsedUp
             ? 'local-budget-used-up'
             : c.categoryDenied
@@ -117,6 +122,7 @@ export function routed(
         route: o.route,
         model: o.returnedModel ?? o.requestedModel,
         fallbackAfterFailure: role === 'misato' && params.fallbackRoute === 'cloud',
+        chosen: role === 'misato' && params.route === 'cloud',
       }),
     };
   } catch {
