@@ -67,3 +67,5 @@ About 10 minutes: the page for [bom_check](f159-t08-blueprints-bom-check.md), th
 ## Print one part (F-121-T03)
 
 About 30 minutes, next to the printer. In the dashboard chat ask for one small part, for example `stampa un piedino di Smoke`. Expected: the card names the file, the count and the profile; after your yes the print starts, or Bambu Connect opens with that file and you start it there; the checklist matches the printer (F-087-T04). Pause and resume (F-087-T17) is a check of its own, with a print that may be lost: [its page](f087-lan-print-setup.md).
+
+**Two parts in one request** (B-483-T02, B-585-T08). In Telegram send `stampa la pinna e le antenne di Smoke`. Expected: when a card comes before the slicing, it says `Will be sliced:` (or `Verrà preparato:`) with both parts, and nothing is sliced before your yes; after it NERV slices once, names both parts, and the printer has a card of its own. Decline that one if you do not want the print.

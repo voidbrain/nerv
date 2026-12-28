@@ -4,14 +4,15 @@
   "parent": "B-585",
   "title": "A print the owner approves on its card is sliced after the approval",
   "goal": "A print request that waits for a card, because text from outside is in its conversation, is sliced once the owner approves it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "After the approval the coordinator reads the part from FPVBuddy and Blueprints and slices it here, or sends it to the slicing base, exactly as for a granted print and with the approved phrase; before, NERV answered that nothing was printed and to start a new conversation, which recalled the same text and asked again",
     "The request goes on only after the print has its end, reads it and asks for no second print card; a second approval slices nothing more; when NERV stops in between, the next start says that it does not know whether the print took effect, and slices nothing",
     "The printer keeps a card of its own; what counts as text from outside is unchanged (B-585)",
     "The card says what will be sliced and that the printer does not start",
     "`nerv approve` on a print card goes through the service, which must be running",
-    "2026-12-28, implemented: src/approved-print.ts, src/decide-card.ts, src/runtime-approvals.ts, src/store-sorties.ts, src/print-plate.ts. test/approved-print.test.ts, test/misato.test.ts and test/coding-job-start.test.ts, failing before. Not covered: a print card that a request from another base raises here still slices nothing after the approval. Left to check: a real print request on the owner's Mac"
+    "2026-12-28, implemented: src/approved-print.ts, src/decide-card.ts, src/runtime-approvals.ts, src/store-sorties.ts, src/print-plate.ts. test/approved-print.test.ts, test/misato.test.ts and test/coding-job-start.test.ts, failing before. Not covered: a print card that a request from another base raises here still slices nothing after the approval. Left to check: a real print request on the owner's Mac",
+    "2026-12-28, closed on main 252ec6449 by a reader who did not build it. Replayed: when the approved print is not left to the coordinator, or not finished by it, four tests across the join fail; without the check for a repeated print the request raises a second card; without its words the card test fails; without the service's list nerv approve decides the card outside the service. Read: a second approval runs nothing, a stop in between ends as 'does not know' and slices nothing, the printer's card is raised by itself, and what counts as text from outside is untouched by the change. A print card that another base raises here still slices nothing: the card's worker answers that base, as before. No print was asked for since the repair is live (13:11), so the real request moved to F-121-T03"
   ],
   "dependsOn": [
     "B-585-T05"
