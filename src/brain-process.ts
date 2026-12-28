@@ -9,6 +9,7 @@ import { parsePrices, type Price, type UsageObservation } from './model-usage.ts
 import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
 import { cloudAllows, cloudRefusal, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
 import { routed } from './route-decision.ts';
+import { buildStepInput } from './misato-input.ts';
 const accounting = new AsyncLocalStorage<{
   observation: UsageObservation | null;
   cloudSpend?: CloudSpend;
@@ -56,11 +57,8 @@ import {
   parseAdvice,
   parsePlan,
   remoteToolDoc,
-  type ExistingReminder,
   type RemoteOffer,
-  type Recalled,
   type Step,
-  type StepInput,
   type ToolDoc,
   type Turn,
 } from './misato.ts';
@@ -394,27 +392,18 @@ process.on('message', (value: unknown) => {
           : filterToolsByIntent(catalogue, domains);
         // F-113-T02: subjects the planner has not read yet go in as one line each; tools.read returns their docs.
         const { tools, index: subjects } = compactToolCatalogue(offered, params.history as Step[]);
-        const stepInput: StepInput = {
-          ...(params.clarification === true ? { clarification: true } : {}),
-          request: params.request as string,
-          history: params.history as Step[],
+        const stepInput = await buildStepInput({
+          params,
           tools,
-          ...(subjects.length ? { subjects } : {}),
-          // B-143: "now" is when the owner asked, so "in 2 minutes" never drifts with the time each step takes.
-          now:
-            typeof params.requestedAt === 'string' && Number.isFinite(Date.parse(params.requestedAt))
-              ? new Date(params.requestedAt).toISOString()
-              : new Date().toISOString(),
-          timeZone,
-          ...(params.context ? { context: params.context as Turn[] } : {}),
-          ...(params.memory ? { memory: params.memory as Recalled[] } : {}),
-          ...(Array.isArray(params.reminders) ? { reminders: params.reminders as ExistingReminder[] } : {}),
-          ...(Array.isArray(params.bases) ? { bases: params.bases as { id: string; name: string }[] } : {}),
-          ...(typeof params.advice === 'string' ? { advice: params.advice } : {}),
-          ...(params.language === 'it' || params.language === 'en' ? { language: params.language } : {}),
-          personaName: personas.enabled ? personas.names.misato : null,
+          subjects,
           ...(skill ? { skill } : {}),
-        };
+          timeZone,
+          personaName: personas.enabled ? personas.names.misato : null,
+          route,
+          models,
+          proactive: !!proactive,
+          local: async (a) => (await run({ ...a, route: 'local', privacy: 'local-only', think: false }, models)).text,
+        });
         // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
         let ask = misatoAsk(stepInput, route);
         if (ask.route === 'cloud') {

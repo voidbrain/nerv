@@ -4,9 +4,10 @@
   "parent": "F-250",
   "title": "Misato's chat history sized by the model's context, with a local rolling summary of older turns",
   "goal": "Misato's chat history sized by the model's context, with a local rolling summary of older turns",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Today each turn carries only the last 3 exchanges of the conversation from the last 30 minutes (ledger.conversation), whatever the model. Owner approved 2026-12-19 (chat: \"ok\"): fill the history up to a token budget from the route's real window (num_ctx for Ollama, the known window for cloud) minus the cached prefix and room for the reply; when older turns no longer fit, a local model writes a short rolling summary kept with the conversation (local-only, never sent to a cloud model unless the conversation share setting allows); the cached prefix stays byte-identical; a test with a small window shows old turns summarised, not silently dropped, and a large window keeps more than 3."
+    "Today each turn carries only the last 3 exchanges of the conversation from the last 30 minutes (ledger.conversation), whatever the model. Owner approved 2026-12-19 (chat: \"ok\"): fill the history up to a token budget from the route's real window (num_ctx for Ollama, the known window for cloud) minus the cached prefix and room for the reply; when older turns no longer fit, a local model writes a short rolling summary kept with the conversation (local-only, never sent to a cloud model unless the conversation share setting allows); the cached prefix stays byte-identical; a test with a small window shows old turns summarised, not silently dropped, and a large window keeps more than 3.",
+    "2026-12-28, built on branch coding/job-f-250-t02-00cd6f6b: Ledger.conversation reads 40 exchanges; the brain sizes them by the route's window (src/chat-summary.ts, src/misato-input.ts), older ones become a local rolling summary (earlierSummary in the prompt, not the system text; cloud only when the conversation category is allowed). test/chat-history-window.test.ts. Not verified: a real local model's summary, the full suite."
   ],
   "dependsOn": [
     "F-250-T01"
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

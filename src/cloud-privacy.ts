@@ -73,12 +73,15 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
     (m) => cloudAllows(cloud, m.kind === 'summary' ? 'memory-summaries' : 'memory-facts') && tainted(cloud, m),
   );
   const context = conversation ? (input.context ?? []).filter((t) => tainted(cloud, t)) : [];
-  return {
+  const out = {
     ...input,
     memory,
     context,
     ...(cloudAllows(cloud, 'memory-summaries') ? { cloudSummaries: true } : {}),
   };
+  // F-250-T02: the local summary of older exchanges is conversation too.
+  if (!conversation) delete (out as { summary?: string }).summary;
+  return out;
 }
 /** Earlier turns for a cloud consultant: none unless the conversation category is allowed. */
 export function cloudTurns<T extends Turn>(turns: T[], cloud: CloudRoute | undefined): T[] {
