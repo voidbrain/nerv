@@ -4,13 +4,14 @@
   "parent": "B-641",
   "title": "Failing test first: the NERV pages of a browser share few streams, and Close says in its window when it waits or is refused",
   "goal": "A press always finds a free request, and none stays without a word",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first, with real pages in one browser: test/terminal-close.browser.mjs.",
-    "The jobs' streams of all pages share four places and the dashboard's one, so one of the browser's six requests is free. A dashboard without its place reads every few seconds instead.",
+    "The jobs' streams of all pages share three places and the dashboard's one, the old dashboard's too, so two of the browser's six requests are free: one for a long answer, one for a press. A dashboard without its place reads every few seconds instead.",
     "A job without a place says that other NERV pages show jobs live, and goes on when one is closed or hidden. A hidden page gives its jobs' places back.",
     "After 2 s without an answer the terminal window says that NERV has not answered yet; after a refusal it says that it was not closed, and why.",
-    "2026-12-28, implemented in web/src/stream-slots.ts. Left: CI, and a review by someone who did not build it"
+    "2026-12-28, implemented in web/src/stream-slots.ts. Left: CI, and a review by someone who did not build it",
+    "2026-12-28, closed by a reader who did not build it. Repaired, failing tests first: the old dashboard page held a stream outside the shared places, and a long answer (Misato's) could use the last request, so the jobs have three places now, not four; a page hidden while it asked for a place waited for every place in turn. Three pages, the old dashboard and a long request together: × closes the terminal, and with either repair taken out it does not (test/terminal-close.browser.mjs, English and Italian). A hidden page gives its place back and goes on where it was; a page that ends while it waits holds none; without Web Locks it reads as before (test/stream-slots.test.ts). Tried in headless Chrome only. Left as a limit: two long answers at once with every place taken, and pages over plain HTTP from another device"
   ],
   "dependsOn": [],
   "resources": [
@@ -52,6 +53,10 @@
     {
       "pr": 2979,
       "note": "built"
+    },
+    {
+      "pr": 2974,
+      "note": "lands it, twenty-third group"
     }
   ]
 }
