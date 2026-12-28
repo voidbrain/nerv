@@ -4,7 +4,7 @@
   "parent": "B-497",
   "title": "Failing test first: after a clarification fleet.print keeps a multi-part request as one plate",
   "goal": "Failing test first: after a clarification fleet.print keeps a multi-part request as one plate",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After fleet.print asks back about a multi-part request and the owner answers, the next fleet.print slices ONE plate with every part: deterministically in NERV (fleet.print takes the owner's answer with the original phrase, the coordinator proposing it the way B-483 routes print reads; a second fleet.print in the same turn after the plate sliced is refused with 'propose printer.start for its lanPrint'), prompt wording only if that cannot be done; failing test first: an Italian two-part request with a clarification yields one sliced plate with both parts."
   ],
@@ -12,7 +12,9 @@
     "B-497-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "src/print-answer.ts",
+    "test/b497-clarified-plate.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-20",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-28 on job branch coding/b-497-t02-790a8f1a; not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

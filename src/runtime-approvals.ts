@@ -35,12 +35,7 @@ import {
   type PendingRemotePrint,
   type PrintPartReply,
 } from './print-job.ts';
-import {
-  grantedRead,
-  isPendingBlueprintPrint,
-  prepareBlueprintPrint,
-  type PendingBlueprintPrint,
-} from './blueprint-print.ts';
+import { isPendingBlueprintPrint, preparePending, type PendingBlueprintPrint } from './blueprint-print.ts';
 import { randomBytes } from 'node:crypto';
 import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
@@ -307,13 +302,10 @@ export class RuntimeApprovals {
     if ('blueprint' in pending) {
       const home = this.host.home;
       const tools = home ? readConfig(home).tools : undefined;
-      const ready = await prepareBlueprintPrint(
-        pending.blueprint.phrase,
-        grantedRead(tools, () => {
-          if (!this.host.toolsProcess) throw new Error('The tools process is not running.');
-          return this.host.toolsProcess();
-        }),
-      );
+      const ready = await preparePending(pending.blueprint, tools, () => {
+        if (!this.host.toolsProcess) throw new Error('The tools process is not running.');
+        return this.host.toolsProcess();
+      });
       if ('reply' in ready) return ready.reply;
       if (home && pending.blueprint.base === readConfig(home).base.id) {
         return sliceLibraryPartAsync(home, ready.prepared.request, ready.content).then(

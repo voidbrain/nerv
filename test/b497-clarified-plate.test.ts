@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { prepareBlueprintPrint, type GrantedRead } from '../src/blueprint-print.ts';
+import { slicedPlateRefusal } from '../src/print-answer.ts';
 
 // B-497-T02: fleet.print asks which bumper; the owner answers; the next fleet.print slices ONE plate with every part
 // of the original request, not only the answered one. An invented Smoke with a fin and two bumpers, all TPU.
@@ -31,6 +32,14 @@ const smoke: GrantedRead = async (_server, tool, args) => {
     ],
   };
 };
+
+test('B-497-T02: a second fleet.print after a sliced plate is refused with printer.start for its lanPrint', () => {
+  const sliced = { tool: 'fleet.print', outcome: 'grant', result: { sliced: true, lanPrint: { gcode3mfPath: 'x' } } };
+  assert.match(slicedPlateRefusal('fleet.print', [sliced]) ?? '', /propose printer\.start for its lanPrint/);
+  assert.equal(slicedPlateRefusal('printer.start', [sliced]), undefined);
+  assert.equal(slicedPlateRefusal('fleet.print', [{ ...sliced, result: { sliced: false } }]), undefined);
+  assert.equal(slicedPlateRefusal('fleet.print', []), undefined);
+});
 
 const phrase = 'stampa la pinna e il paraurti di Smoke';
 

@@ -10,6 +10,7 @@ import {
   type PreparedPrint,
   type PrintPartReply,
 } from './print-job.ts';
+import { answeredRequests, firstPrepared } from './print-answer.ts';
 import type { ProcessClient } from './process-client.ts';
 import { knownColour } from './print-colour.ts';
 import {
@@ -333,7 +334,14 @@ export function wantedParts(text: string, one = false): Wanted[] {
 const LEADING_PLURAL = /^\s*(?:per\s+favore\s+)?stampa(?:mi|re)?\s+(i|gli|le)\s+/iu;
 const LEADING_DIGIT = /^(\s*(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+)(\d{1,3})\s+/iu;
 
-export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): Promise<Preparation> {
+/** B-497-T02: `answer` is the owner's reply to a question asked back about `phrase`: one plate holds every part. */
+export async function prepareBlueprintPrint(phrase: string, read: GrantedRead, answer?: string): Promise<Preparation> {
+  if (answer?.trim()) {
+    const out = await firstPrepared(answeredRequests(phrase, answer), (request) =>
+      prepareBlueprintPrint(request, read),
+    );
+    if (out) return out;
+  }
   // B-615: "2 piedini e la pinna": the digit counts the feet, as "due" does, not the whole plate.
   const digit = LEADING_DIGIT.exec(phrase);
   const parsed = parsePrintPartPhrase(digit ? phrase.replace(LEADING_DIGIT, '$1') : phrase);
@@ -703,7 +711,23 @@ export interface PendingBlueprintPrint {
   /** The base that slices: this one, or `prints.slicer`. */
   base: string;
   phrase: string;
+  /** B-497-T02: the owner's answer to the question fleet.print asked back about `phrase`. */
+  answer?: string;
 }
+
+/** The coordinator's read of a pending print: its phrase and the owner's answer to the question asked about it. */
+export const preparePending = (
+  pending: PendingBlueprintPrint,
+  tools: ToolsConfig | undefined,
+  client: () => ProcessClient,
+) => prepareBlueprintPrint(pending.phrase, grantedRead(tools, client), pending.answer);
+
+/** B-497-T02: the owner's answer, when the model gave a text one, comes along within the phrase's own limit. */
+export const pendingBlueprint = (base: string, phrase: string, answer: unknown): PendingBlueprintPrint => ({
+  base,
+  phrase,
+  ...(typeof answer === 'string' && answer.trim() ? { answer: answer.slice(0, 500) } : {}),
+});
 
 export function isPendingBlueprintPrint(
   value: unknown,
