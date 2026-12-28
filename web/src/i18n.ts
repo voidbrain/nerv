@@ -706,7 +706,7 @@ export const messages = {
     gitFailed: 'Git non ci è riuscito.',
     tmMissing: 'non installato: {command}',
     tmWorktreeOnly: 'solo in un worktree',
-    tmNamesGone: 'questa versione non ha più: {names}. La protezione dei servizi condivisi va riverificata.',
+    tmNamesGone: 'la protezione dei servizi condivisi va riverificata, perché questa versione non ha più:',
     tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
     tmNotTyped:
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
@@ -2988,7 +2988,7 @@ export const messages = {
     gitFailed: 'Git could not do this.',
     tmMissing: 'not installed: {command}',
     tmWorktreeOnly: 'only in a worktree',
-    tmNamesGone: 'this version no longer has: {names}. The guard of the shared services needs a new look.',
+    tmNamesGone: 'the guard of the shared services needs a new look, because this version no longer has:',
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     tmNotTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     tmNoPrompt: 'The shell did not say that it was ready, so the command was not typed in. You can type it yourself:',
