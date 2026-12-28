@@ -29,7 +29,16 @@ export interface VerifyDeps {
   flake(step: string): Promise<string | null>;
   /** A reason when the step's work is not reachable from the running service; null when wired. */
   wiring(step: string): Promise<string | null>;
+  /** Waits this many ms (default: a timer); the tests pass none. */
+  wait?(ms: number): Promise<void>;
+  /** How many times a step whose CI on main is still running is looked at again (default CI_ATTEMPTS). */
+  ciAttempts?: number;
+  /** The wait between those looks (default CI_WAIT_MS). */
+  ciWaitMs?: number;
 }
+
+const CI_ATTEMPTS = 40;
+const CI_WAIT_MS = 60_000;
 
 /** The done queue steps of voidbrain/`repo` whose PR is one of `prs`, with their PR number. */
 export function doneStepPrs(db: DatabaseSync, repo: string, prs: readonly number[]): Map<string, number> {
@@ -76,7 +85,35 @@ function ownerInstructions(item: SweepItem): string {
   ].join('\n');
 }
 
+const CI_RUNNING = 'CI on main is still running';
+
 export async function runVerify(
+  steps: readonly string[],
+  prs: ReadonlyMap<string, number | null>,
+  deps: VerifyDeps,
+): Promise<VerifyOutcome[]> {
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let outcomes = await judge(steps, prs, deps);
+  // A train is looked at right after it lands, when CI on main has hardly begun: wait for that run, then look again.
+  for (let attempt = 0; attempt < (deps.ciAttempts ?? CI_ATTEMPTS); attempt++) {
+    const pending = outcomes.filter((o) => o.outcome === 'open' && o.line.endsWith(`${CI_RUNNING}.`));
+    if (!pending.length) break;
+    await wait(deps.ciWaitMs ?? CI_WAIT_MS);
+    const again = new Map(
+      (
+        await judge(
+          pending.map((o) => o.step),
+          prs,
+          deps,
+        )
+      ).map((o) => [o.step, o]),
+    );
+    outcomes = outcomes.map((o) => again.get(o.step) ?? o);
+  }
+  return outcomes;
+}
+
+async function judge(
   steps: readonly string[],
   prs: ReadonlyMap<string, number | null>,
   deps: VerifyDeps,

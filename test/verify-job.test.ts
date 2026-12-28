@@ -80,7 +80,8 @@ describe('F-240-T05 the verify job ends each step in one of three outcomes', () 
 describe('F-240-T05 a train just landed has CI on main still running', () => {
   const running = (): StepEvidence => {
     const e = green();
-    return { ...e, runs: e.runs!.map((r) => ({ ...r, status: 'in_progress', conclusion: null })) } as StepEvidence;
+    const runs = e.runs as Exclude<StepEvidence['runs'], string | null>;
+    return { ...e, runs: runs.map((r) => ({ ...r, status: 'in_progress', conclusion: null })) };
   };
 
   it('waits for the run and judges the step again, instead of keeping it for one look', async () => {
@@ -93,7 +94,7 @@ describe('F-240-T05 a train just landed has CI on main still running', () => {
         ev: new Map(),
         evidence: async () => new Map([[A, ++reads < 3 ? running() : green()]]),
         wait: async (ms: number) => void waits.push(ms),
-      } as never),
+      }),
     );
     assert.equal(out[0]!.outcome, 'closed');
     assert.equal(reads, 3);
@@ -110,7 +111,7 @@ describe('F-240-T05 a train just landed has CI on main still running', () => {
         evidence: async () => new Map([[A, (reads++, running())]]),
         wait: async () => {},
         ciAttempts: 3,
-      } as never),
+      }),
     );
     assert.equal(out[0]!.outcome, 'open');
     assert.match(out[0]!.line, /CI on main is still running/);
