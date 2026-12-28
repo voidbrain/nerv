@@ -63,7 +63,7 @@ import { ThemeService } from './theme.ts';
         @if (s.forwarded; as f) {
           @let fw = farOf(f.name);
           <p class="sd-acts">
-            <bx-button class="nerv-act" size="sm" data-testid="sd-inspect" [busy]="reading()" (pressed)="inspect(f.id, f.sortieId, fw.failed)">{{ far() ? fw.again : fw.inspect }}</bx-button>
+            <bx-button class="nerv-act" size="sm" data-testid="sd-inspect" [busy]="reading()" [busyLabel]="fw.reading" (pressed)="inspect(f.id, f.sortieId, fw.failed)">{{ far() ? fw.again : fw.inspect }}</bx-button>
           </p>
           <div role="status">
             @if (farProblem(); as why) {
