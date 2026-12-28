@@ -12,8 +12,11 @@ const LIMIT = "gh pr create failed: GitHub's request limit is used up, and it re
 const PASSING = 'gh pr create failed: GitHub refused it for its request limit, with requests left, at ';
 /** GitHub's limits renew within the hour; what is taken when it does not say when. */
 const RENEWS_MS = 3_600_000;
-/** After a passing refusal: how long before the second, third and fourth try. No push is tried more often. */
-const WAITS_MS = [60_000, 3 * 60_000, 10 * 60_000];
+/**
+ * After a passing refusal: how long before each further try. No push is tried more often. GitHub answers from two counts
+ * that renew at different times, so what is left may be the other count's: the last wait reaches past a whole hour.
+ */
+const WAITS_MS = [60_000, 3 * 60_000, 10 * 60_000, RENEWS_MS];
 /** A failure older than this is left to the owner, who opens the PR from the job. */
 const KEPT_MS = 24 * 3_600_000;
 
