@@ -419,7 +419,7 @@ export function makePanelServer(
           said.question?.text ??
           said.reply ??
           (said.waiting.length ? (it ? 'Serve la tua approvazione.' : 'This needs your approval.') : undefined);
-        if (said.error) delete mine.by;
+        if (said.error || !(said.question?.text ?? said.reply)) delete mine.by;
         if (said.sortieId) mine.sortie = said.sortieId.slice(0, 8);
         mine.answer = text ? line(text, ANSWER, options.home).text : null;
       })
