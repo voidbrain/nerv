@@ -4,12 +4,13 @@
   "parent": "B-467",
   "title": "\"Verify and close\" only for a step whose work is on main, not for one a records change names",
   "goal": "A step nobody started is given to a job as work, not as a check",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-28: grover F-020-T03 (3 h, nothing built) went out twice as \"verify and close: PR #176 names it\" and \"PR #235 names it\". PR #176 only wrote why it was skipped, and PR #235 moved a package for another step and named this one in a records commit. The job found all the work missing and stopped",
     "A merged PR or main commit counts as the step's work only when it changed something outside docs/work under the step's own name: a commit that touches only records, or that says \"name PR\", never makes a step a check",
     "When a repository's changed files cannot be read, the step goes out as a normal job and the note says so",
-    "Failing tests first, with both PRs as they were; a step whose work really merged is still a check"
+    "Failing tests first, with both PRs as they were; a step whose work really merged is still a check",
+    "2026-12-28, review of #2958, failing tests first with both PRs as they were: the first version read the body, where both name F-020-T03 in a table and in prose, so both still made it a check. A merged PR is now read by its title, branch and commit headlines, less the lines that only record; the body only when it has more than 100 commits. The commits come by one query (2 to 3 s, so the shared deadline is 6 s, not 4). Read on nerv, grover and bricks: F-020-T03 is no check, 14 of 650 planned steps are. Limit: a commit's files are not read, only its words"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,13 +31,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-28. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-28 on coding/b-467-t08-5346ed7a. Not a measurement.",
     "reviewed": "2026-12-28",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2958,
+      "note": "opened by NERV from coding/b-467-t08-5346ed7a"
+    },
+    {
+      "pr": 2970,
+      "note": "reviewed and landed together"
+    }
   ]
 }

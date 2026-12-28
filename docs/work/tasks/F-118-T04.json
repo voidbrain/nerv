@@ -40,5 +40,15 @@
   "category": "code",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2960,
+      "note": "opened by NERV from coding/f-118-t04-39619d5c"
+    },
+    {
+      "pr": 2970,
+      "note": "reviewed and landed together"
+    }
   ]
 }

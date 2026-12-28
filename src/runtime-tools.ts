@@ -561,7 +561,17 @@ export async function readQueueNext(
         named,
         verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
         openPrs,
-        undoableSteps(ready, texts),
+        // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
+        undoableSteps(ready, texts, (repo, id) =>
+          nodes.some(
+            (n) =>
+              n.repo === repo &&
+              n.kind === 'step' &&
+              (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
+              n.state !== 'done' &&
+              n.status !== 'implemented',
+          ),
+        ),
         verify,
         limit(),
         lanes(),

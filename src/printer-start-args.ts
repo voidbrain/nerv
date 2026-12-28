@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseSpool, type Spool } from './printer-spools.ts';
 
+export { recordStartedPrint } from './printer-record.ts';
+
 /**
  * The arguments printer.start takes. Beyond the file and the material, they name what the file holds for Casper and the
  * owner's card (B-497-T01) and never decide what is printed; `fileSha256` (B-497-T04) is the SHA-256 of the sliced

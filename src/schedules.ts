@@ -305,6 +305,18 @@ export class Schedules {
     return Number(this.db.prepare("UPDATE schedule_runs SET state='interrupted' WHERE state='pending'").run().changes);
   }
 
+  /** A run of a request or a check is a watch run: when that run has ended, so has this one. Needs `watch_runs`. */
+  settle(): number {
+    return Number(
+      this.db
+        .prepare(
+          `UPDATE schedule_runs SET state=(SELECT CASE w.state WHEN 'done' THEN 'done' WHEN 'failed' THEN 'failed' ELSE 'interrupted' END FROM watch_runs w WHERE w.trigger_id=schedule_runs.schedule_id AND w.slot=schedule_runs.slot)
+           WHERE state='pending' AND EXISTS (SELECT 1 FROM watch_runs w WHERE w.trigger_id=schedule_runs.schedule_id AND w.slot=schedule_runs.slot AND w.state NOT IN ('pending','running'))`,
+        )
+        .run().changes,
+    );
+  }
+
   finishRun(id: string, slot: string, state: 'done' | 'failed' | 'interrupted'): boolean {
     return (
       Number(
