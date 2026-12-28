@@ -17,7 +17,6 @@ import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fle
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
 import { parseMiscPhrase, prepareLoosePrint } from './print-misc.ts';
 import {
-  duration,
   readSlicerProfiles,
   resolveAllowedSlicerProfile,
   sliceModelWithProfile,
@@ -35,7 +34,7 @@ import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './
 import { checkPrintability, type Orientation } from './printability.ts';
 import { fileHash } from './printer-start-args.ts';
 import { filamentType, mappingText, spoolArg, withSpool, type Spool, type SpoolsNow } from './printer-spools.ts';
-import { approvalCard, slicedLine } from './print-reply-text.ts';
+import { approvalCard, duration, slicedLine } from './print-reply-text.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -438,7 +437,6 @@ function stageLibraryPart(
   const cache = join(home, 'prints-cache');
   const out = join(home, 'prints-out');
   mkdirSync(cache, { recursive: true, mode: 0o700 });
-  mkdirSync(out, { recursive: true, mode: 0o700 });
   const inputs = parts.map(({ part, content: bytes }) => {
     const file = validatePrintPath(part.file);
     const ext = file.slice(file.lastIndexOf('.')).toLowerCase();

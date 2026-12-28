@@ -18,6 +18,8 @@ export interface Spool {
   colour?: string;
   /** The report did not tell that this spool's filament is the one in the print head: said on the card. */
   unsure?: true;
+  /** The printer says another spool's filament is in the print head. A warning only: its word was wrong once (2026-12-28). */
+  head?: 'external' | number;
 }
 
 type Language = 'it' | 'en';
@@ -83,14 +85,15 @@ export function reportedSpools(report: Record<string, unknown>): { spools: Spool
 // --- The argument of printer.start ------------------------------------------------------------------------------------
 
 /** "AMS spool 1, PLA, #00AE42": what the approval is bound to; the card says it in the owner's words. */
-export const spoolArg = ({ slot, material, colour, unsure }: Spool): string =>
+export const spoolArg = ({ slot, material, colour, unsure, head }: Spool): string =>
   [
     slot === 'external' ? 'External spool' : `AMS spool ${slot}`,
     material,
     ...(colour ? [colour] : []),
-    ...(unsure ? ['head not known'] : []),
+    ...(unsure ? ['head not known'] : head ? [`head ${placeText(head, 'en')}`] : []),
   ].join(', ');
-const ARG = /^(?:External spool|AMS spool ([1-9]|1[0-6])), ([A-Z0-9_-]{1,20})(?:, (#[0-9A-F]{6}))?(, head not known)?$/;
+const ARG =
+  /^(?:External spool|AMS spool ([1-9]|1[0-6])), ([A-Z0-9_-]{1,20})(?:, (#[0-9A-F]{6}))?(?:, head (?:(not known)|(external spool)|AMS spool ([1-9]|1[0-6])))?$/;
 export function parseSpool(value: unknown): Spool | undefined {
   const m = typeof value === 'string' && !value.includes('\n') ? ARG.exec(value) : null;
   if (!m) return undefined;
@@ -99,6 +102,7 @@ export function parseSpool(value: unknown): Spool | undefined {
     material: m[2]!,
     ...(m[3] ? { colour: m[3] } : {}),
     ...(m[4] ? { unsure: true as const } : {}),
+    ...(m[5] ? { head: 'external' as const } : m[6] ? { head: Number(m[6]) } : {}),
   };
 }
 
@@ -115,9 +119,12 @@ function filamentText({ material, colour }: Spool, language: Language): string {
   if (!name) return material;
   return language === 'it' ? `${material} ${colourName(name, 'it')}` : `${name} ${material}`;
 }
-/** "AMS spool 1, green PLA" / "bobina AMS 1, PLA verde". */
-export const spoolText = (spool: Spool, language: Language): string =>
+/** "AMS spool 1, green PLA" / "bobina AMS 1, PLA verde": only beside words that say it is the printer's list. */
+export const listedText = (spool: Spool, language: Language): string =>
   `${placeText(spool.slot, language)}, ${filamentText(spool, language)}`;
+/** The printer knows of a spool only what it was told: one listed as green printed gold (2026-12-28). */
+export const spoolText = (spool: Spool, language: Language): string =>
+  `${placeText(spool.slot, language)}, ${language === 'it' ? 'la stampante segna' : 'the printer lists'} ${filamentText(spool, language)}`;
 
 /** The lines of a printer.start card that name its spool. */
 export function spoolLines(arg: unknown, language: Language): string[] {
@@ -135,21 +142,20 @@ export function spoolLines(arg: unknown, language: Language): string[] {
             : 'The printer cannot tell which filament is in the print head: look before you approve',
         ]
       : []),
+    ...(spool.head ? [headWarning(spool, spool.head, language)] : []),
   ];
 }
 
-/** Why this spool's filament cannot reach the print head now, with what to unload; undefined when it can. */
-function headProblem(spool: Spool, spools: Spool[], head: number | undefined, language: Language) {
+/** The other spool whose filament the printer says is in the head, where that matters; undefined when none. */
+function otherInHead(spool: Spool, head: number | undefined): Spool['slot'] | undefined {
   const inHead = head === HEAD_EXTERNAL ? 'external' : head !== undefined && head < MAX_SLOT ? head + 1 : undefined;
   // The AMS changes between its own spools by itself.
-  if (inHead === undefined || inHead === spool.slot || (inHead !== 'external' && spool.slot !== 'external'))
-    return undefined;
-  const loaded = spools.find((s) => s.slot === inHead);
-  const what = loaded ? ` (${filamentText(loaded, language)})` : '';
-  return language === 'it'
-    ? `Il filamento della ${placeText(inHead, 'it')}${what} è ancora nella testina: toglilo dallo schermo della stampante (Filamento, Scarica), poi chiedi di nuovo`
-    : `The ${placeText(inHead, 'en')}'s filament${what} is still in the print head: unload it on the printer's screen (Filament, Unload), then ask again`;
+  return inHead === spool.slot || (inHead !== 'external' && spool.slot !== 'external') ? undefined : inHead;
 }
+const headWarning = ({ slot }: Spool, head: Spool['slot'], language: Language): string =>
+  language === 'it'
+    ? `La stampante dice che nella testina c'è il filamento della ${placeText(head, 'it')}. Vai avanti se la testina ha già quello della ${placeText(slot, 'it')}; se no, prima scaricalo dallo schermo della stampante (Filamento, Scarica)`
+    : `The printer says the ${placeText(head, 'en')}'s filament is in the print head. Go on if the head already has the filament of ${slot === 'external' ? 'the ' : ''}${placeText(slot, 'en')}; if not, unload it first on the printer's screen (Filament, Unload)`;
 
 // --- Which spool a print takes ----------------------------------------------------------------------------------------
 
@@ -181,9 +187,9 @@ export function chooseSpool(
         : 'I cannot read the spools of the printer, so I do not know what the one you named holds. Turn it on or update its base, then ask again.',
     };
   }
-  const list = (some: Spool[]) => some.map((s) => spoolText(s, language)).join('; ');
+  const list = (some: Spool[]) => some.map((s) => listedText(s, language)).join('; ');
   const holds = spools.length
-    ? `${it ? 'Ora ci sono' : 'Loaded now'}: ${list(spools)}.`
+    ? `${it ? 'La stampante segna' : 'The printer lists'}: ${list(spools)}.`
     : it
       ? 'La stampante non segnala nessun filamento.'
       : 'The printer reports no filament.';
@@ -195,13 +201,15 @@ export function chooseSpool(
     const place = placeText(want.slot, language);
     if (!named)
       return {
-        reply: it ? `La ${place} è vuota. ${holds}` : `The ${place} is empty. ${holds}`.replace('The AMS', 'AMS'),
+        reply: it
+          ? `Per la ${place} la stampante non segna niente. ${holds}`
+          : `The printer lists nothing on ${place}. ${holds}`,
       };
     if (named.material !== material)
       return {
         reply: it
-          ? `La ${place} ha ${filamentText(named, 'it')}, al piatto serve ${material}. ${holds}`
-          : `${place[0]!.toUpperCase()}${place.slice(1)} holds ${filamentText(named, 'en')}, the plate needs ${material}. ${holds}`,
+          ? `Per la ${place} la stampante segna ${filamentText(named, 'it')}, al piatto serve ${material}. ${holds}`
+          : `On ${place} the printer lists ${filamentText(named, 'en')}, the plate needs ${material}. ${holds}`,
       };
     matches = [named].filter(usable);
   }
@@ -212,7 +220,9 @@ export function chooseSpool(
           ? `Il TPU si stampa solo dalla bobina esterna: mettilo lì. ${holds}`
           : `TPU prints from the external spool only: put it there. ${holds}`,
       };
-    return { reply: it ? `Nessuna bobina ha ${material}. ${holds}` : `No spool holds ${material}. ${holds}` };
+    return {
+      reply: it ? `La stampante non segna ${material}. ${holds}` : `The printer lists no ${material}. ${holds}`,
+    };
   }
   const colour = want.colour ?? knownColour(print.colour);
   const coloured = matches.filter((s) => colour && s.colour && colourOfHex(s.colour) === colour);
@@ -221,12 +231,12 @@ export function chooseSpool(
     return {
       ask: true,
       reply: it
-        ? `Più bobine hanno ${material}: ${list(matches)}. Quale uso?`
-        : `Several spools hold ${material}: ${list(matches)}. Which one do I use?`,
+        ? `La stampante segna ${material} su più bobine: ${list(matches)}. Quale uso?`
+        : `The printer lists ${material} on several spools: ${list(matches)}. Which one do I use?`,
     };
   const spool = matches[0]!;
-  const stuck = headProblem(spool, spools, head, language);
-  if (stuck) return { reply: `${stuck}.` };
+  const other = otherInHead(spool, head);
+  if (other) return { spool: { ...spool, head: other } };
   // The AMS loads its own filament; for the external spool only the head tells that it is really loaded.
   const unsure = head === undefined || (spool.slot === 'external' && head !== HEAD_EXTERNAL);
   return { spool: { ...spool, ...(unsure ? { unsure: true as const } : {}) } };
@@ -264,14 +274,16 @@ export const mappingText = ({ spool, externalSpool }: PreparedPrint, filament: s
 export function spoolChanged(wanted: Spool | undefined, material: string, report: Record<string, unknown>) {
   const { spools, head } = reportedSpools(report);
   const slot = wanted?.slot ?? 'external';
-  const place = slot === 'external' ? 'The external spool' : `AMS spool ${slot}`;
+  const place = slot === 'external' ? 'the external spool' : `AMS spool ${slot}`;
   const now = spools.find((s) => s.slot === slot);
-  if (!now)
-    return slot === 'external' ? 'The printer reports no filament on the external spool' : `${place} is empty now`;
-  if (now.material !== material) return `${place} holds ${now.material}, the plate needs ${material}`;
+  if (!now) return `The printer lists nothing on ${place} now`;
+  if (now.material !== material) return `On ${place} the printer lists ${now.material}, the plate needs ${material}`;
   if (wanted && now.colour !== wanted.colour)
-    return `${place} holds ${filamentText(now, 'en')} now, not the ${filamentText(wanted, 'en')} of the card`;
-  return headProblem(now, spools, head, 'en');
+    return `On ${place} the printer lists ${filamentText(now, 'en')} now, not the ${filamentText(wanted, 'en')} of the card`;
+  const other = otherInHead(now, head);
+  if (wanted && other && other !== wanted.head)
+    return `The printer says the ${placeText(other, 'en')}'s filament is in the print head, which the card did not say. Ask again`;
+  return undefined;
 }
 
 // --- The owner's words -------------------------------------------------------------------------------------------------

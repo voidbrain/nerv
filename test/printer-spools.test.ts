@@ -447,7 +447,7 @@ describe('F-087-T21: across the bases', () => {
       assert.equal(asked.needsAnswer, true, asked.reply);
       const named = await approvals.finishPrint({ blueprint: { base: 'NERV-02', phrase, want } });
       // No slicer runs in a test: the plan already names the spool.
-      assert.match(named.reply, /bobina AMS 2, PLA verde/);
+      assert.match(named.reply, /bobina AMS 2, la stampante segna PLA verde/);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

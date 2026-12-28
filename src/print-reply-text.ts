@@ -34,3 +34,12 @@ export function slicedLine(
     ? `Affettato${slicedOn ? ` su ${slicedOn}` : ''} ${plan}: ${perPrint.replace(' and ', ' e ') || 'nessuna stima'} ${wholePlate ? 'per il piatto' : 'per stampa'}${total}${plate ? `, affettato per ${plate}` : ', piatto non noto, controllalo prima di approvare'}.`
     : `Sliced${slicedOn ? ` on ${slicedOn}` : ''} ${plan}: ${perPrint || 'no estimate'} ${wholePlate ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ', plate not known, check it before you approve'}.`;
 }
+
+/** "1h 24m 10s" from seconds. */
+export function duration(total: number): string {
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
+}
