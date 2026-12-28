@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { terminalGuard } from '../src/terminal-guard.ts';
 import { recordTerminalClosed, recordTerminalNote, recordTerminalOpen } from '../src/terminal-ledger.ts';
 import type { TalkRecord } from '../src/terminal-ledger.ts';
+import { TerminalTalk } from '../src/terminal-talk.ts';
 import { tooLong } from '../src/terminal-talk-usage.ts';
 import type { TalkView, TerminalList } from '../src/terminal-view.ts';
 import { Terminals, type HostEvent, type HostRequest } from '../src/terminals.ts';
@@ -235,6 +236,24 @@ test('a long text goes on the standard input: the usage says so, and a long argu
   assert.ok((await b.say(c, ['wait', '5'])).out.includes(long.repeat(5).trim()));
 });
 
+test('no invisible character hides words or a secret, and a text of nothing else is refused', posix, async (t) => {
+  const b = await base(t);
+  const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
+  await b.connect(a, c);
+  for (const nothing of ['\u200b', '\ufe0f\u3164', '\x07']) {
+    const { code, out } = await b.say(a, ['ask', '--for', '1', nothing]);
+    assert.equal(code, 1, JSON.stringify(nothing));
+    assert.match(out, /send a text/i);
+  }
+  assert.equal((await b.view(a))?.with?.messages, 0);
+  const secret = `ghp_${'a1B2'.repeat(9)}`;
+  const hidden = `${secret.slice(0, 9)}\ufe0f${secret.slice(9, 20)}\u034f${secret.slice(20)}`;
+  await b.say(a, ['ask', '--for', '1', `key ${hidden} end\u{e0101}\u{e0120}`]);
+  const { out } = await b.say(c, ['wait', '5']);
+  assert.ok(!/\p{Default_Ignorable_Code_Point}/u.test(out), JSON.stringify(out));
+  assert.ok(!out.includes(secret.slice(0, 20)), out);
+});
+
 test('one open question in each direction, and an answer only to a question that was read', posix, async (t) => {
   const b = await base(t);
   const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
@@ -358,6 +377,79 @@ test('a connection the ledger does not take is none', posix, async (t) => {
   assert.ok((await b.press(a, { do: 'connect', with: c })).status >= 400);
   assert.deepEqual(await b.view(a), {});
 });
+
+test('two presses at once make one connection and one record of it, and ten more once', posix, async (t) => {
+  const notes: TalkRecord[] = [];
+  const going: (() => void)[] = [];
+  let slow = true;
+  const b = await base(t, {
+    talk: (x) => {
+      notes.push(x);
+      return slow ? new Promise<void>((done) => going.push(done)) : Promise.resolve();
+    },
+  });
+  const [a, c, d] = [await b.open('claude'), await b.open('codex', 'relay'), await b.open('qwen')];
+  const first = b.press(a, { do: 'connect', with: c });
+  await until(() => notes.length === 1, 'written');
+  const others = [b.press(a, { do: 'connect', with: c }), b.press(d, { do: 'connect', with: c })];
+  // Whichever way they are refused, the ledger never says that the connection that stands has ended.
+  await new Promise((done) => setTimeout(done, 200));
+  slow = false;
+  for (const go of going) go();
+  assert.equal((await first).status, 200);
+  for (const other of others) assert.equal((await other).status, 409);
+  assert.deepEqual(
+    notes.map((x) => x.what),
+    ['connected'],
+  );
+  for (let i = 0; i < 5; i++) {
+    const asks = b.say(a, ['ask', '--for', '20', `n ${i}`]);
+    await b.say(c, ['wait', '20']);
+    await b.say(c, ['answer', 'again']);
+    await asks;
+  }
+  slow = true;
+  going.length = 0;
+  const more = b.press(a, { do: 'more' });
+  await until(() => notes.length === 2, 'written');
+  const again = b.press(c, { do: 'more' });
+  await new Promise((done) => setTimeout(done, 200));
+  slow = false;
+  for (const go of going) go();
+  assert.equal((await more).status, 200);
+  assert.equal((await again).status, 409);
+  assert.equal((await b.view(a))?.with?.limit, 20);
+  assert.equal(notes.length, 2, 'the ledger has ten more once');
+});
+
+test('a connection the ledger refused can be asked for again', posix, async (t) => {
+  let refuse = true;
+  const b = await base(t, { talk: async () => assert.ok(!refuse, 'The ledger is closed.') });
+  const [a, c] = [await b.open('claude'), await b.open('codex', 'relay')];
+  t.mock.method(console, 'error', () => {});
+  assert.ok((await b.press(a, { do: 'connect', with: c })).status >= 400);
+  refuse = false;
+  await b.connect(a, c);
+});
+
+test(
+  'an agent that asks for a connection again and again does not make the pages read the list each time',
+  posix,
+  async () => {
+    let changes = 0;
+    const talk = new TerminalTalk(
+      async () => {},
+      () => changes++,
+    );
+    const id = '00000000-0000-4000-8000-000000000001';
+    const { place } = talk.open(id, 'Claude Code', 'sortie-1')!;
+    await until(() => existsSync(place.at), 'its socket');
+    const line = JSON.stringify({ window: place.secret, do: 'connect' }) + '\n';
+    for (let i = 0; i < 5; i++) assert.match(await raw(place.at, line), /"ok":true/);
+    await talk.close(id);
+    assert.equal(changes, 1);
+  },
+);
 
 test('a window that closes while the ledger writes is not connected, and the record gets its end', posix, async (t) => {
   const notes: TalkRecord[] = [];
