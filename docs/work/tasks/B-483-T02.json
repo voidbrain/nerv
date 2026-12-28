@@ -4,11 +4,12 @@
   "parent": "B-483",
   "title": "A print request keeps every part the owner named when the planner shortens it",
   "goal": "The first fleet.print of a request carries the owner's own words, so no part he named is lost",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "When the planner proposes fleet.print with a phrase other than the request, and the request alone reads as a print phrase for the same drone, fleet.print gets the request's words (\"stampa la pinna e le antenne di Smoke\", never \"stampa la pinna di Smoke\")",
     "The planner's phrase stays when it knows more than the words: a request that refers to something said before, parts of two drones, more after the drone's name, the answer to a question, a later fleet.print of the same request",
-    "2026-12-28, implemented: printRequestRoute in src/print-route.ts and its call in src/runtime-planning.ts; test/blueprint-print.test.ts and test/misato.test.ts, failing before. Left to check: a real print request on the owner's Mac"
+    "2026-12-28, implemented: printRequestRoute in src/print-route.ts and its call in src/runtime-planning.ts; test/blueprint-print.test.ts and test/misato.test.ts, failing before. Left to check: a real print request on the owner's Mac",
+    "2026-12-28, closed on main 252ec6449 by a reader who did not build the repair; he only moved printRequestRoute to src/print-route.ts, its text unchanged (bf9d1a61e), and added one test. Replayed: with the route taken out the B-483-T02 test and three tests across the join fail; without each of the three limits (words that refer to something, a second drone, another argument) its test fails. The limit for a later fleet.print of the same request had no test that failed without it: test/misato.test.ts has one now. The request of the morning (S-6864) shows the fault: its card held only the fin. No print was asked for since the repair is live (13:11), so the real request moved to F-121-T03"
   ],
   "dependsOn": [
     "B-483-T01"
