@@ -97,6 +97,22 @@ export function prSentBack(row: Record<string, unknown>): { reason: string | nul
 }
 
 /**
+ * F-241-T05 (owner decision F-241-T04): every commit of the row's `commits` after the one at `head` is a merge of the
+ * PR's base branch into it ("Merge branch 'main' into …", GitHub's Update branch), and the last one is the PR's head.
+ * False when the commits are not known, `head` is not among them, or any later commit has another headline.
+ */
+function onlyMainMergesAfter(row: Record<string, unknown>, head: string): boolean {
+  const commits = Array.isArray(row.commits) ? (row.commits as { oid?: unknown; messageHeadline?: unknown }[]) : [];
+  const at = commits.findIndex((c) => c?.oid === head);
+  if (at < 0 || at === commits.length - 1 || commits[commits.length - 1]?.oid !== row.headRefOid) return false;
+  const base = typeof row.baseRefName === 'string' && row.baseRefName ? row.baseRefName : 'main';
+  const merge = new RegExp(
+    `^Merge (?:remote-tracking )?branch '(?:origin/)?${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`,
+  );
+  return commits.slice(at + 1).every((c) => typeof c?.messageHeadline === 'string' && merge.test(c.messageHeadline));
+}
+
+/**
  * F-241-T03: where an open PR of the same list stands with its review: approved on its current head, `outdated` when the
  * head moved after the newest verdict, `needed` when GitHub or the class NERV stored for it asks for one. Undefined when
  * it was sent back (`prSentBack`), needs none, or nothing says. That a review is running nobody writes down, so it is
@@ -110,7 +126,10 @@ export function prReviewed(
   const review = listVerdict(row);
   // Without all the comments an approval may be missing.
   if (review === undefined) return undefined;
-  if (review?.head) return review.head === row.headRefOid ? 'approved' : 'outdated';
+  if (review?.head)
+    return review.head === row.headRefOid || (review.verdict === 'APPROVE' && onlyMainMergesAfter(row, review.head))
+      ? 'approved'
+      : 'outdated';
   if (row.reviewDecision === 'APPROVED') return 'approved';
   return row.reviewDecision === 'REVIEW_REQUIRED' || (kind && kind !== 'none') ? 'needed' : undefined;
 }
