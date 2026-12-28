@@ -1,3 +1,4 @@
+import { MISATO_ROUTES } from './misato-routes.ts';
 import { CONVERSATION_EXCHANGES } from './chat-summary.ts';
 import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
@@ -1176,10 +1177,8 @@ export const methodSchemas = {
         additionalProperties: false,
       },
       clarification: { type: 'boolean' },
-      // F-155-T03: one re-ask of this step on the cloud route after a measurable local failure (Misato only).
-      fallbackRoute: { enum: ['cloud'] },
-      // F-011-T20: the owner asked for the cloud route for this one request.
-      route: { enum: ['cloud'] },
+      fallbackRoute: { enum: ['cloud'] }, // F-155-T03: one re-ask of this step after a measurable local failure
+      route: { enum: [...MISATO_ROUTES] }, // F-011-T20
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },

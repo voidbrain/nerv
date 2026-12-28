@@ -4,6 +4,9 @@
  * routes of `makeServer`: it knows a panel's key and nothing else (no admin token, session, companion, page or socket),
  * and answers the operations below. Its answers are short plain text without secrets or folders of this machine.
  */
+import type { RegistryPort } from './kaji-link.ts';
+import { unknownRoute } from './chosen-route.ts';
+import { isMisatoRoute, offeredRoutes } from './misato-routes.ts';
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage } from 'node:http';
@@ -18,7 +21,7 @@ import { askWords } from './home-view.ts';
 import type { Approval, Card } from './ledger.ts';
 import { cardVersion } from './ledger-approvals.ts';
 import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
-import { PanelQuestion } from './panel-question.ts';
+import { PanelQuestion, panelQuestion, QUESTION } from './panel-question.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { PrinterReading } from './printer-status.ts';
 import { PrinterWatch } from './printer-watch.ts';
@@ -31,7 +34,6 @@ import { panelCredit, panelUsage, readUsage } from './usage-read.ts';
 
 const TITLE = 60;
 const TEXT = 240;
-const QUESTION = 200;
 const ANSWER = 300;
 const MINUTE = 60_000;
 /** F-011-T12: Misato's local model may take minutes; a question counts as running this long, and its answer is kept as long again. */
@@ -231,7 +233,10 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   }
 }
 
-export function makePanelServer(store: StoreApi, options: PanelOptions): Server {
+export function makePanelServer(
+  store: StoreApi & { kaji?: Pick<RegistryPort, 'main'> },
+  options: PanelOptions,
+): Server {
   const waitMs = options.waitMs ?? 18_000;
   const counts = new Map<string, { since: number; n: number }>();
   /** The last question of each panel. */
@@ -379,16 +384,11 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   };
 
   const ask = async (panel: PanelClient, b: Record<string, unknown>): Promise<[number, object]> => {
-    const { question, route } = b;
-    if (
-      Object.keys(b).some((k) => k !== 'question' && k !== 'route') ||
-      (route !== undefined && route !== 'cloud') ||
-      typeof question !== 'string' ||
-      !question.trim() ||
-      question.length > QUESTION ||
-      question.trim().startsWith('/')
-    )
-      throw new Refusal(400, `Give a question of up to ${QUESTION} characters, not a command.`);
+    const wanted = panelQuestion(b);
+    if (!wanted) throw new Refusal(400, `Give a question of up to ${QUESTION} characters, not a command.`);
+    const { question, route } = wanted;
+    if (route !== undefined && !isMisatoRoute(route))
+      return [200, { answer: unknownRoute(options.settings().language) }];
     for (const [id, a] of asked) if (Date.now() - a.at >= KEEP) asked.delete(id);
     const busy = () => {
       const last = asked.get(panel.id);
@@ -495,7 +495,10 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     if (route === 'GET /api/panel') {
       allow('read');
       const endsInS = Math.max(0, Math.floor((panel.expires - Date.now()) / 1000));
-      return [200, { ...(await status()), key: { endsInS, soon: endsInS <= KEY_SOON_S } }];
+      const routes = panel.scopes.includes('ask')
+        ? { routes: await offeredRoutes(options.home, store.kaji?.main).catch(() => []) }
+        : {};
+      return [200, { ...(await status()), ...routes, key: { endsInS, soon: endsInS <= KEY_SOON_S } }];
     }
     if (route === 'GET /api/panel/queues') {
       allow('read');

@@ -1,6 +1,7 @@
 import type { ChatStop } from './chat-options.ts';
 import { toolDocs } from './executors.ts';
 import { doneReply, type Step } from './misato.ts';
+import { routeName } from './misato-routes.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
 
@@ -9,11 +10,18 @@ export const STAYS_HERE = 'Cloud route refused: the fleet chat and the print req
 
 /** F-011-T20: tells who asked which route a model call used; the call's tokens, for the step that logs them. */
 export function heardFrom(stop: ChatStop | undefined, o: UsageObservation | null) {
-  if (o) stop?.answered?.(o.route);
+  if (o) stop?.answered?.(routeName(o.route));
   return stepTokens(o);
 }
 
+/** For the owner: a route that this NERV does not have. */
+export const unknownRoute = (language: 'it' | 'en'): string =>
+  language === 'it'
+    ? "Questo NERV non offre la scelta fatta sul pannello. Scegline un'altra, o aggiorna NERV."
+    : 'This NERV does not offer the choice made on the panel. Choose another, or update NERV.';
+
 const WHY: [RegExp, it: string, en: string][] = [
+  [/^Local route/, "In NERV non c'è un modello locale.", 'NERV has no local model.'],
   [/route \(Umbilical\) is disabled/, 'Claude è spento in NERV.', 'Claude is off in NERV.'],
   [/has no API key/, 'NERV non ha una chiave di Claude.', 'NERV has no Claude key.'],
   [/rejected the API key/, 'Claude rifiuta la chiave di NERV.', "Claude refuses NERV's key."],
@@ -57,16 +65,17 @@ const WHY: [RegExp, it: string, en: string][] = [
 ];
 
 /**
- * F-011-T20: `why` a request failed, for the owner who asked for the cloud route himself: in plain words, with what was
+ * F-011-T20: `why` a request failed, for the owner who chose its route himself: in plain words, with what was
  * done before or the way out. Any other request keeps `why` as it is, and so does a reason that is not known here.
  */
-export function chosenRouteWhy(
+function chosenRouteWhy(
   stop: ChatStop | undefined,
   why: string | undefined,
   steps: Step[],
   language: 'it' | 'en',
 ): string | undefined {
   if (!stop?.route || !why) return why;
+  if (stop.route === 'local' && !/^Local route .* is not configured/.test(why)) return why;
   const it = language === 'it';
   const known = WHY.find(([is]) => is.test(why));
   const did = steps.filter(
@@ -80,14 +89,23 @@ export function chosenRouteWhy(
           language,
           did.map((s) => ({ tool: s.tool!, args: s.args ?? {} })),
         )
-      : it
-        ? 'Con "Locale" risponde questo computer.'
-        : 'With "Local" this computer answers.',
-  ].join(' ');
+      : stop.route !== 'local' &&
+        (it ? 'Con "Locale" risponde questo computer.' : 'With "Local" this computer answers.'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
-/** The same for a question that another main base would answer, by its own route: the choice cannot go with it. */
+/** What the owner reads when a request failed (B-495): always with its reason. */
+export function failedReply(stop: ChatStop | undefined, why: string | undefined, steps: Step[], language: 'it' | 'en') {
+  const said = chosenRouteWhy(stop, why, steps, language);
+  return language === 'it'
+    ? `Non ho potuto completare la richiesta: ${said || 'motivo sconosciuto.'}`
+    : `I could not complete this request: ${said || 'reason unknown.'}`;
+}
+
+/** What he reads for a question that another main base would answer, by its own route: the choice cannot go with it. */
 export const otherBaseWhy = (base: string, language: 'it' | 'en'): string =>
   language === 'it'
-    ? `Risponde la base ${base}, che non riceve questa scelta: qui Claude non si può usare. Con "Locale" la domanda va a lei.`
-    : `The base ${base} answers, and this choice does not reach it: Claude cannot be used here. With "Local" the question goes to it.`;
+    ? `Risponde la base ${base}, a cui questa scelta non arriva: la domanda non è partita.`
+    : `The base ${base} answers, and this choice does not reach it: the question was not sent.`;

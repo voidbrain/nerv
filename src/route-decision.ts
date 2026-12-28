@@ -47,7 +47,7 @@ export interface RouteChoice {
   budgetUsedUp?: boolean;
   categoryDenied?: boolean;
   fallbackAfterFailure?: boolean;
-  /** F-011-T20: the owner asked for the cloud route for this one request. */
+  /** F-011-T20: the owner asked for this route for this one request. */
   chosen?: boolean;
 }
 
@@ -122,7 +122,7 @@ export function routed(
         route: o.route,
         model: o.returnedModel ?? o.requestedModel,
         fallbackAfterFailure: role === 'misato' && params.fallbackRoute === 'cloud',
-        chosen: role === 'misato' && params.route === 'cloud',
+        chosen: role === 'misato' && params.route !== undefined,
       }),
     };
   } catch {

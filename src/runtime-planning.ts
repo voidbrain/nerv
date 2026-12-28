@@ -38,7 +38,7 @@ import { cloudBudgetRefusal, monthStart, type CloudSpend } from './cloud-budget.
 import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { stepTokens, type StepTokens } from './run-trace.ts';
-import { chosenRouteWhy, heardFrom } from './chosen-route.ts';
+import { failedReply, heardFrom } from './chosen-route.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -256,13 +256,7 @@ export class RuntimePlanning {
       const why = error?.trim();
       const news = said ? await printNews() : undefined;
       if (news) reply = startedReply(lang(), news);
-      else if (said)
-        reply = cutText(
-          lang() === 'it'
-            ? `Non ho potuto completare la richiesta: ${chosenRouteWhy(followup?.stop, why, steps, 'it') || 'motivo sconosciuto.'}`
-            : `I could not complete this request: ${chosenRouteWhy(followup?.stop, why, steps, 'en') || 'reason unknown.'}`,
-          MAX_REPLY_CHARS,
-        );
+      else if (said) reply = cutText(failedReply(followup?.stop, why, steps, lang()), MAX_REPLY_CHARS);
       // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
       if (reply)
         for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
@@ -688,7 +682,11 @@ export class RuntimePlanning {
           'misato.step',
           {
             sortieId,
-            ...(followup?.stop?.route ? { route: 'cloud' } : pendingCloud ? { fallbackRoute: 'cloud' } : {}),
+            ...(followup?.stop?.route
+              ? { route: followup.stop.route }
+              : pendingCloud
+                ? { fallbackRoute: 'cloud' }
+                : {}),
             ...(proactive
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),

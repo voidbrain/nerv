@@ -1,4 +1,5 @@
 import { STAYS_HERE } from './chosen-route.ts';
+import { brainRoute, type MisatoRoute } from './misato-routes.ts';
 import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
 import { readBrainArgs } from './brain-args.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -350,11 +351,14 @@ process.on('message', (value: unknown) => {
         const proactive = params.watch as { readOnly: boolean; model?: string } | undefined;
         // F-155-T03: the runtime's one cloud re-ask after a measurable local failure; every F-156 check below still
         // runs on it (the categories filter here, the monthly limit in run), and watch work stays local.
+        const chosen = params.route as MisatoRoute | undefined; // F-011-T20: for this one request
         const route = proactive
           ? 'local'
-          : params.fallbackRoute === 'cloud' || params.route === 'cloud'
+          : params.fallbackRoute === 'cloud'
             ? 'cloud'
-            : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
+            : chosen
+              ? brainRoute(chosen)
+              : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
         if (!route)
           return {
             error:
@@ -409,8 +413,8 @@ process.on('message', (value: unknown) => {
         });
         // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
         let ask = misatoAsk(stepInput, route);
-        // F-011-T20: asked for the cloud route, a step that stays here is refused, never answered here instead.
-        if (params.route === 'cloud' && ask.route !== 'cloud') return { error: STAYS_HERE };
+        // F-011-T20: a step that must stay here is refused when the owner chose another route, never answered here instead.
+        if (chosen && ask.route !== route) return { error: STAYS_HERE };
         if (ask.route === 'cloud') {
           try {
             ask = misatoAsk(cloudStepInput(stepInput, models.cloud), route);

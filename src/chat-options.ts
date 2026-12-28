@@ -1,4 +1,5 @@
 import { toolDocs } from './executors.ts';
+import type { MisatoRoute } from './misato-routes.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { ChatReply } from './runtime-api.ts';
 import type { WatchWork } from './watch.ts';
@@ -11,10 +12,10 @@ import type { WatchWork } from './watch.ts';
 export interface ChatStop {
   signal: AbortSignal;
   opened: (sortieId: string) => void;
-  /** F-011-T20: the owner wants this one request planned on the cloud route, or not at all; else the base's own setting. */
-  route?: 'cloud';
+  /** F-011-T20: the owner wants this one request planned on this route, or not at all; else the base's own setting. */
+  route?: MisatoRoute;
   /** Told the route of each planning call; the last one gave the answer. */
-  answered?: (route: 'local' | 'cloud') => void;
+  answered?: (route: MisatoRoute) => void;
 }
 
 /** What comes with a message to Misato. */

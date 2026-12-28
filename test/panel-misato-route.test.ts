@@ -1,4 +1,4 @@
-// F-011-T20: a panel asks one question by the cloud route, and the base's own setting stays. The first tests ask the
+// F-011-T20: a panel asks one question by a route it names, and the base's own setting stays. The first tests ask the
 // panel link with a stand-in chat; the next ones run a real Runtime with two stand-in models. Invented data, no real call.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,8 +20,9 @@ type Chat = NonNullable<StoreApi['chat']>;
 type Stop = NonNullable<NonNullable<Parameters<Chat>[2]>['stop']>;
 const CLOUD = 'claude-haiku-5-5';
 
-async function link(t: TestContext, store: StoreApi) {
-  const home = mkdtempSync(join(tmpdir(), 'nerv-panel-route-'));
+async function link(t: TestContext, store: StoreApi, at?: string) {
+  const own = mkdtempSync(join(tmpdir(), 'nerv-panel-route-'));
+  const home = at ?? own;
   const tls = initializeNativeTLS(home);
   const auth = new NativeAuth(home);
   const settings = () => ({ language: 'en' as const, timeZone: 'Europe/Rome' });
@@ -31,16 +32,16 @@ async function link(t: TestContext, store: StoreApi) {
     server.closeAllConnections();
     await new Promise((done) => server.close(done));
     auth.close();
-    rmSync(home, { recursive: true, force: true });
+    rmSync(own, { recursive: true, force: true });
   });
-  const call = (path: string, token: string | undefined, json: unknown) =>
+  const call = (path: string, token: string | undefined, json?: unknown) =>
     new Promise<{ status: number; value: Record<string, unknown> }>((resolve, reject) => {
       const req = request(
         {
           hostname: '127.0.0.1',
           port: (server.address() as AddressInfo).port,
           path,
-          method: 'POST',
+          method: json === undefined ? 'GET' : 'POST',
           ca: tls.cert,
           agent: false,
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -52,15 +53,21 @@ async function link(t: TestContext, store: StoreApi) {
         },
       );
       req.on('error', reject);
-      req.end(JSON.stringify(json));
+      req.end(json === undefined ? undefined : JSON.stringify(json));
     });
-  const { ticket } = auth.issuePanel('Panel', ['ask']);
+  const { ticket } = auth.issuePanel('Panel', ['read', 'ask']);
   const token = (await call('/api/pairing/claim', undefined, { ticket })).value.token as string;
-  return (body: object) => call('/api/panel/ask', token, body);
+  const ask = (body: object) => call('/api/panel/ask', token, body);
+  return Object.assign(ask, { routes: async () => (await call('/api/panel', token)).value.routes });
 }
 
 /** Two stand-in models and a real Runtime. `models` is what the owner set beside the two routes' addresses. */
-async function base(t: TestContext, cloud: object, plans: { local?: object[]; cloud?: object[] } = {}) {
+async function base(
+  t: TestContext,
+  cloud: object,
+  plans: { local?: object[]; cloud?: object[] } = {},
+  route: 'local' | 'cloud' = 'local',
+) {
   const heard = { local: [] as string[], cloud: [] as string[] };
   const serve = async (route: 'local' | 'cloud') => {
     const server = createServer((req, res) => {
@@ -110,7 +117,7 @@ async function base(t: TestContext, cloud: object, plans: { local?: object[]; cl
     models: {
       local: { baseUrl: `${await serve('local')}/v1`, model: 'invented-model' },
       cloud: { provider: 'anthropic', enabled: true, model: CLOUD, monthlyLimitEur: 10, eurPerUsd: 1, ...cloud },
-      roles: { misato: { route: 'local' } },
+      roles: { misato: { route } },
     },
   });
   writeFileSync(join(home, 'config.json'), config);
@@ -136,7 +143,7 @@ async function base(t: TestContext, cloud: object, plans: { local?: object[]; cl
     await runtime.close();
     rmSync(home, { recursive: true, force: true });
   });
-  return { runtime, heard, home, config, ask: await link(t, runtime as unknown as StoreApi) };
+  return { runtime, heard, home, config, ask: await link(t, runtime as unknown as StoreApi, home) };
 }
 
 test(
@@ -157,18 +164,22 @@ test(
         return { sortieId: 'sortie-a', steps: [], waiting: [], ...said.shift() };
       }) as Chat,
     } as unknown as StoreApi);
-    assert.deepEqual((await ask({ question: 'First?', route: 'cloud' })).value, {
+    assert.deepEqual((await ask({ question: 'First?', route: 'claude-api' })).value, {
       answer: 'One.',
       sortie: 'sortie-a',
-      by: 'cloud',
+      by: 'claude-api',
     });
     assert.deepEqual((await ask({ question: 'Second?' })).value, { answer: 'Two.', sortie: 'sortie-a', by: 'local' });
-    assert.equal((await ask({ question: 'Third?', route: 'cloud' })).value.by, undefined, 'no route gave an answer');
+    assert.equal(
+      (await ask({ question: 'Third?', route: 'claude-api' })).value.by,
+      undefined,
+      'no route gave an answer',
+    );
     assert.deepEqual(
       stops.map((s) => s.route),
-      ['cloud', undefined, 'cloud'],
+      ['claude-api', undefined, 'claude-api'],
     );
-    for (const more of [{ route: 'local' }, { route: 'cloud', model: 'x' }, { model: 'x' }])
+    for (const more of [{ route: 1 }, { route: 'local', model: 'x' }, { model: 'x' }])
       assert.equal((await ask({ question: 'Fourth?', ...more })).status, 400, JSON.stringify(more));
     assert.equal(stops.length, 3);
   },
@@ -176,8 +187,8 @@ test(
 
 test('one question goes to the cloud model, the next one to the local model', { timeout: 60_000 }, async (t) => {
   const b = await base(t, {});
-  const first = await b.ask({ question: 'What is a relay?', route: 'cloud' });
-  assert.deepEqual([first.value.answer, first.value.by], ['From the cloud model.', 'cloud']);
+  const first = await b.ask({ question: 'What is a relay?', route: 'claude-api' });
+  assert.deepEqual([first.value.answer, first.value.by], ['From the cloud model.', 'claude-api']);
   assert.deepEqual([b.heard.cloud.length, b.heard.local.length], [1, 0]);
   const next = await b.ask({ question: 'What is a diode?' });
   assert.deepEqual([next.value.answer, next.value.by], ['From the local model.', 'local']);
@@ -193,10 +204,10 @@ for (const [name, cloud, en, it] of [
 ] as const)
   test(`${name}: the reason in plain words, and no local answer`, { timeout: 60_000 }, async (t) => {
     const b = await base(t, cloud);
-    if (name === 'the limit is used up') await b.ask({ question: 'What is a relay?', route: 'cloud' });
+    if (name === 'the limit is used up') await b.ask({ question: 'What is a relay?', route: 'claude-api' });
     const sent = b.heard.cloud.length;
-    const english = await b.ask({ question: 'What is the use of a diode?', route: 'cloud' });
-    const italian = await b.ask({ question: 'Che cosa è un diodo e a cosa serve?', route: 'cloud' });
+    const english = await b.ask({ question: 'What is the use of a diode?', route: 'claude-api' });
+    const italian = await b.ask({ question: 'Che cosa è un diodo e a cosa serve?', route: 'claude-api' });
     assert.match(String(english.value.answer), en);
     assert.match(String(italian.value.answer), it);
     for (const { value } of [english, italian]) {
@@ -212,7 +223,10 @@ test(
   async (t) => {
     const add = { action: { tool: 'reminders.add', args: { title: 'Water the plants', due: '2099-01-01T08:00:00Z' } } };
     const b = await base(t, {}, { cloud: [add] });
-    const { value } = await b.ask({ question: 'Remind me to water the plants on 1 January 2099 at 9', route: 'cloud' });
+    const { value } = await b.ask({
+      question: 'Remind me to water the plants on 1 January 2099 at 9',
+      route: 'claude-api',
+    });
     assert.match(String(value.answer), /reminders\.add/);
     assert.match(String(value.answer), /not allow/);
     assert.deepEqual([b.heard.cloud.length, b.heard.local.length, value.by], [1, 0, undefined]);
@@ -225,7 +239,9 @@ test('what stays on this computer is refused, not answered by the local model', 
   t.after(() => brain.close());
   const history = [{ tool: 'fleet.chat', args: {}, outcome: 'grant', result: { text: 'x' } }];
   const step = { request: 'And now?', history, language: 'en' };
-  const { value } = (await brain.call('misato.step', { ...step, route: 'cloud' })) as { value: { error?: string } };
+  const { value } = (await brain.call('misato.step', { ...step, route: 'claude-api' })) as {
+    value: { error?: string };
+  };
   assert.match(value.error ?? '', /stay on this computer/);
   assert.equal(b.heard.local.length, 0);
 });
@@ -241,8 +257,9 @@ test('another main base is not asked: it would answer by its own route', { timeo
     main: async () => 'N-0002',
     bases: async () => [{ baseId: 'N-0002', name: 'Other' }],
   });
-  const { value } = await b.ask({ question: 'What is a relay?', route: 'cloud' });
+  const { value } = await b.ask({ question: 'What is a relay?', route: 'claude-api' });
   assert.match(String(value.answer), /N-0002/);
+  assert.deepEqual(await b.ask.routes(), [], 'so none is offered');
   assert.deepEqual([left, b.heard.cloud.length, b.heard.local.length, value.by], [0, 0, 0, undefined]);
 });
 
@@ -251,7 +268,39 @@ test('the record of the route says that the owner chose it for this question', (
   const context = { observation } as unknown as Parameters<typeof routed>[3];
   const who = { pilot: 'Misato', sortieId: 'sortie-1' };
   assert.deepEqual(
-    routed('misato.step', who, { route: 'cloud' }, context).decision?.hops.map((h) => h.reason),
+    routed('misato.step', who, { route: 'claude-api' }, context).decision?.hops.map((h) => h.reason),
     ['cloud-by-owner-choice', 'cloud-by-owner-choice'],
   );
+});
+
+test('the panel is told the routes that are set up now, and no others', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, {});
+  assert.deepEqual(await b.ask.routes(), ['local', 'claude-api']);
+  const set = (change: (models: { local?: object; cloud: { enabled: boolean } }) => void) => {
+    const config = JSON.parse(b.config) as { models: { local?: object; cloud: { enabled: boolean } } };
+    change(config.models);
+    writeFileSync(join(b.home, 'config.json'), JSON.stringify(config));
+  };
+  set((m) => (m.cloud.enabled = false));
+  assert.deepEqual(await b.ask.routes(), ['local']);
+  set((m) => delete m.local);
+  assert.deepEqual(await b.ask.routes(), ['claude-api']);
+  rmSync(join(b.home, 'anthropic-key'));
+  assert.deepEqual(await b.ask.routes(), []);
+});
+
+test('a route this NERV does not know is refused in words, and nobody is asked', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, {});
+  const { status, value } = await b.ask({ question: 'What is a relay?', route: 'moon' });
+  assert.deepEqual([status, value.by], [200, undefined]);
+  assert.match(String(value.answer), /does not offer the choice/);
+  assert.deepEqual([b.heard.cloud.length, b.heard.local.length], [0, 0]);
+});
+
+test('"local" is this computer also where the base is set to the cloud', { timeout: 60_000 }, async (t) => {
+  const b = await base(t, {}, {}, 'cloud');
+  const named = await b.ask({ question: 'What is a relay?', route: 'local' });
+  assert.deepEqual([named.value.answer, named.value.by], ['From the local model.', 'local']);
+  const asSet = await b.ask({ question: 'What is a diode?' });
+  assert.deepEqual([asSet.value.answer, asSet.value.by], ['From the cloud model.', 'claude-api']);
 });
