@@ -1906,6 +1906,200 @@ test('B-483 review: a routed print request leaves a misato.print-route note nami
   }
 });
 
+/** B-585-T08: an invented Smoke with a fin and a back bumper, and a slicer that takes a second and counts its runs. */
+async function smokeWithAntennas(
+  slicer: string,
+  work: (setup: (home: string) => void, runs: () => number) => Promise<void>,
+) {
+  const file = Buffer.from('solid part\nendsolid part\n');
+  const sha = `sha256:${createHash('sha256').update(file).digest('hex')}`;
+  const drone = { id: 'd1', name: 'Smoke', blueprint: { id: 'toy-quad', version: '5.1' } };
+  const fpv = await fakeMcp('fpvbuddy', ['get_drone', 'list_drones'], (tool) =>
+    tool === 'list_drones' ? { drones: [drone] } : { drone, parts: [] },
+  );
+  const parts = [
+    ['gps-buzzer-fin', 'GPS buzzer fin'],
+    ['o4-antennas-back-bumper', 'O4 antennas, back bumper'],
+  ].map(([part, name]) => ({ part, name, revision: 1, qty: 1, positions: [], material: 'TPU' }));
+  const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], (tool, args) => {
+    if (tool === 'blueprint_lookup') return { blueprint: 'toy-quad', version: '5.1', printed: parts, bought: [] };
+    const part = parts.find((x) => x.part === args.part);
+    if (!part) throw new Error('no printed part matches');
+    const name = `${part.part}.stl`;
+    const bytes = args.bytesOf === name ? { base64: file.toString('base64') } : {};
+    return { ...part, side: 'none', printProfile: 'Test TPU 0.4', files: [{ name, sha256: sha, ...bytes }] };
+  });
+  const bin = mkdtempSync(join(tmpdir(), 'nerv-fake-slicer-'));
+  const log = join(bin, 'runs.log');
+  writeFileSync(
+    join(bin, 'bambu-studio'),
+    [
+      `#!${process.execPath}`,
+      "const { appendFileSync, writeFileSync } = require('node:fs');",
+      `appendFileSync(${JSON.stringify(log)}, 'run\\n');`,
+      'const args = process.argv.slice(2);',
+      'setTimeout(() => {',
+      "  writeFileSync(args[args.indexOf('--export-3mf') + 1], 'PK-sliced');",
+      "  console.log('estimated printing time: 21m');",
+      "  console.log('total filament used [g] = 3.5');",
+      '}, 1000);',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+  try {
+    await work(
+      (home) => {
+        const profile = {
+          name: 'Test TPU 0.4',
+          machineProfile: 'test-machine.json',
+          materialProfile: 'test-tpu.json',
+          processProfile: 'test-process.json',
+          plateType: 'Textured PEI Plate',
+        };
+        writeFileSync(join(home, 'slicer-profiles.json'), JSON.stringify([profile]));
+        const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+        config.tools = {
+          mcp: [
+            { id: 'fpvbuddy', url: fpv.url },
+            { id: 'blueprints', url: bp.url },
+          ],
+          grants: [...fpv.grants, ...bp.grants],
+        };
+        if (slicer) config.prints = { slicer };
+        const store = new Store(join(home, 'nerv.sqlite'));
+        // No list of requests, as an older NERV stored it: it counts as text from outside (B-585-T05).
+        store.memory.saveEpisode({
+          since: '2026-11-25T00:00:00.000Z',
+          until: '2026-11-26T00:00:00.000Z',
+          summary: 'Stampa della pinna e delle antenne di Smoke.',
+          exchanges: 1,
+          proposed: 0,
+        });
+        store.close();
+        writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+      },
+      () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').length : 0),
+    );
+  } finally {
+    process.env.PATH = path;
+    rmSync(bin, { recursive: true, force: true });
+    await fpv.close();
+    await bp.close();
+  }
+}
+/** The 2026-12-28 shape: the request recalls an old summary with text from outside, and the planner drops a part from the phrase. */
+const ANTENNAS = 'stampa la pinna e le antenne di Smoke';
+const shortenedPrint: Scripted[] = ['{"action":{"tool":"fleet.print","args":{"phrase":"stampa la pinna di Smoke"}}}'];
+
+test(
+  'B-585-T08: a print the owner approves on its card is sliced then, once, with every part he asked for, and the request goes on with it',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  () =>
+    smokeWithAntennas('', (setup, runs) =>
+      agent(
+        [...shortenedPrint, (prompt) => JSON.stringify({ action: { tool: 'bambu.handoff', args: handoffIn(prompt) } })],
+        async (runtime) => {
+          const chat = await runtime.chat(ANTENNAS);
+          assert.deepEqual(
+            chat.steps.map((step) => [step.tool, step.outcome, step.args]),
+            [['fleet.print', 'approval', { phrase: ANTENNAS }]],
+            'the card holds the words of the owner, not the shortened ones',
+          );
+          assert.equal(runs(), 0, 'nothing is sliced before he approves');
+          const id = chat.waiting[0]!.approvalId;
+          const deciding = runtime.decide(id, 'approve', 'telegram');
+          for (const end = Date.now() + 20_000; !runs() && Date.now() < end;)
+            await new Promise((r) => setTimeout(r, 20));
+          assert.equal(runs(), 1, 'the slicer runs after the approval');
+          // While it slices: the request waits for it, and a second tap slices nothing more.
+          await runtime.sweep();
+          await runtime.decide(id, 'approve', 'dashboard');
+          const kinds = async () => (await runtime.events(chat.sortieId)).map((e) => e.kind);
+          assert.equal((await kinds()).includes('misato.resumed'), false);
+          const decided = (await deciding) as { decision: string; result?: { sliced?: boolean; reply: string } };
+          assert.equal(decided.decision, 'approve');
+          assert.equal(decided.result?.sliced, true, JSON.stringify(decided));
+          assert.match(decided.result!.reply, /GPS buzzer fin/);
+          assert.match(decided.result!.reply, /back bumper/);
+          await runtime.sweep();
+          const after = await kinds();
+          assert.equal(after.filter((k) => k === 'misato.resumed').length, 1);
+          assert.ok(after.indexOf('action.done') < after.indexOf('misato.resumed'), after.join(' '));
+          const cards = await runtime.approvals();
+          assert.deepEqual(
+            cards.map((c) => c.card.tool),
+            ['bambu.handoff'],
+            'the printer has a card of its own',
+          );
+          assert.equal(runs(), 1);
+        },
+        undefined,
+        undefined,
+        setup,
+      ),
+    ),
+);
+
+// In the live request Misato proposed the print a second time after its result, through a raw read and in other words.
+for (const [how, again] of [
+  ['a raw read', '{"action":{"tool":"fpvbuddy.get_drone","args":{"drone":"Smoke"}}}'],
+  ['other words', '{"action":{"tool":"fleet.print","args":{"phrase":"stampa le antenne di Smoke"}}}'],
+] as const)
+  test(
+    `B-585-T08: once the approved print is sliced its request asks for it no second time (${how})`,
+    { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+    () =>
+      smokeWithAntennas('', (setup, runs) =>
+        agent(
+          [...shortenedPrint, again],
+          async (runtime) => {
+            const chat = await runtime.chat(ANTENNAS);
+            await runtime.decide(chat.waiting[0]!.approvalId, 'approve', 'telegram');
+            await runtime.sweep();
+            assert.deepEqual(await runtime.approvals(), [], 'no second card');
+            assert.equal(runs(), 1);
+            const said = (await runtime.events(chat.sortieId)).filter((e) => e.kind === 'misato.reply').at(-1);
+            assert.match((said!.payload as { text: string }).text, /back bumper/, 'the owner reads what was sliced');
+            assert.equal((await runtime.sortie(chat.sortieId))?.status, 'done');
+          },
+          undefined,
+          undefined,
+          setup,
+        ),
+      ),
+  );
+
+test(
+  'B-585-T08: a print approved on its card goes to the base that slices, once; what goes wrong there is told',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  () =>
+    smokeWithAntennas('NERV-02', (setup, runs) =>
+      agent(
+        [...shortenedPrint, '{"reply":"Ok."}'],
+        async (runtime) => {
+          const sent: string[] = [];
+          runtime.useRemotePrint((pending) => {
+            sent.push(pending.base);
+            return Promise.reject(new Error('NERV-02 is asleep'));
+          });
+          const chat = await runtime.chat(ANTENNAS);
+          const decided = (await runtime.decide(chat.waiting[0]!.approvalId, 'approve', 'dashboard')) as {
+            result?: { sliced?: boolean; reply: string };
+          };
+          assert.deepEqual(sent, ['NERV-02']);
+          assert.equal(decided.result?.sliced, false);
+          assert.match(decided.result!.reply, /NERV-02 is asleep/);
+          assert.equal(runs(), 0);
+        },
+        undefined,
+        undefined,
+        setup,
+      ),
+    ),
+);
+
 test('B-138: after a granted fleet.chat spares step, chat answers with the spare outcome instead of a generic greeting', async () => {
   const setup = (home: string) => {
     const store = new Store(join(home, 'nerv.sqlite'));

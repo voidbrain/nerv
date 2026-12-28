@@ -442,6 +442,46 @@ test('B-483: a print request sent to the raw FPVBuddy or Blueprints reads become
   assert.equal(printRequestRoute(`stampa la pinna di ${'x'.repeat(500)}`, 'fpvbuddy.get_drone', ready), undefined);
 });
 
+// B-483-T02 (owner 2026-12-28, sortie S-6864): he asked for the fin and the antennas, and the planner sent
+// fleet.print "stampa la pinna di Smoke".
+test('B-483-T02: the first fleet.print of a request carries the words of the owner when the planner changed them', () => {
+  const ready = () => true;
+  const route = (request: string, phrase: unknown, more: object = {}, first = true) =>
+    printRequestRoute(request, 'fleet.print', ready, { args: { phrase, ...more }, first });
+  for (const [request, phrase] of [
+    ['stampa la pinna e le antenne di Smoke', 'stampa la pinna di Smoke'],
+    ['per favore stampa la pinna e le antenne di smoke', 'stampa la pinna di Smoke'],
+    ["print Smoke's fin and two left feet", "print Smoke's fin"],
+    ['stampa tre pinne di Smoke', 'print the fin of Smoke'],
+    ['stampa pinna e antenne Smoke', 'stampa la pinna di Smoke'],
+  ] as const)
+    assert.deepEqual(route(request, phrase), { tool: 'fleet.print', args: { phrase: request } }, request);
+  // The same words need no change.
+  assert.equal(route('stampa la pinna di Smoke', 'stampa la pinna di Smoke'), undefined);
+  // The planner knows more than the words: what "quella" is, the parts of two drones, the rest of the sentence.
+  for (const [request, phrase] of [
+    ['stampa anche quella di Butter', 'stampa la pinna di Butter'],
+    ['print it for Butter too', 'print the fin for Butter'],
+    ['stampa la pinna di Smoke e due piedini di Butter', 'stampa la pinna di Smoke'],
+    ['stampa la pinna di Smoke e due piedini di Butter', 'stampa due piedini di Butter'],
+    ["print Smoke's fin and Butter's left foot", "print Smoke's fin"],
+    ['stampa la pinna di Smoke e dimmi che batteria usa', 'stampa la pinna di Smoke'],
+    ['quali parti ha Smoke?', 'stampa la pinna di Smoke'],
+    ['stampa la lista dei droni di Marco', 'stampa la pinna di Marco'],
+  ] as const)
+    assert.equal(route(request, phrase), undefined, request);
+  // A later fleet.print of the request answers what NERV said, and one with another argument is not its first words.
+  assert.equal(route('stampa la pinna e le antenne di Smoke', 'stampa la pinna di Smoke', {}, false), undefined);
+  assert.equal(route('stampa la pinna gps di Smoke', 'stampa la pinna di Smoke', { answer: 'gps' }), undefined);
+  assert.equal(
+    printRequestRoute('stampa la pinna e le antenne di Smoke', 'fleet.print', () => false, {
+      args: { phrase: 'stampa la pinna di Smoke' },
+      first: true,
+    }),
+    undefined,
+  );
+});
+
 test('B-483 review: a print request in the listing sense keeps the raw reads the planner chose', () => {
   for (const phrase of ['stampa la lista dei droni di Marco', 'print the parts list of Smoke', 'print my drones list'])
     for (const tool of ['fpvbuddy.get_drone', 'fpvbuddy.list_drones', 'blueprints.blueprint_lookup'])

@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1018 h agent + 32.25 h owner across 758 open steps of 136 features and 142 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1019 h agent + 32.25 h owner across 760 open steps of 136 features and 142 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1194,7 +1194,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-585-T06 — A question opened early follows its request's later mark (Implemented; verification pending).
 
@@ -1206,11 +1206,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-585-t06"></a>B-585-T06 — A question opened early follows its request's later mark | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2923](https://github.com/voidbrain/nerv/pull/2923) built |
-| 🟢 Small | <a id="b-585-t07"></a>B-585-T07 — A summary past its year keeps the list of its requests, without its words | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined |
-| 🟢 Small | **Total** | — | 0 h (0 of 7 steps recorded) | 0 h | 5 of 7 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-585-t06"></a>B-585-T06 — A question opened early follows its request's later mark | — | 0 h | 0 h | Implemented; verification pending | — | — | security | [PR #2923](https://github.com/voidbrain/nerv/pull/2923) built |
+| 🟢 Small | <a id="b-585-t07"></a>B-585-T07 — A summary past its year keeps the list of its requests, without its words | — | 0 h | 0 h | Implemented; verification pending | — | — | security | [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined |
+| 🟢 Small | <a id="b-585-t08"></a>B-585-T08 — A print the owner approves on its card is sliced after the approval | — | 0 h | 0 h | Implemented; verification pending | — | [B-585-T09](#b-585-t09) | fpv, security | [PR #2947](https://github.com/voidbrain/nerv/pull/2947) the repair |
+| 🟢 Small | <a id="b-585-t09"></a>B-585-T09 — A slow approved print still gets its result message on Telegram | — | 0 h | 1 h | Planned | [B-585-T08](#b-585-t08) | — | fpv | [PR #2947](https://github.com/voidbrain/nerv/pull/2947) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 9 steps recorded) | 1 h | 5 of 9 completed | | | | |
 
 <details><summary>Done steps (5)</summary>
 
@@ -1231,7 +1233,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-585-T01: [PR #2522](https://github.com/voidbrain/nerv/pull/2522) recorded · B-585-T03: [PR #2522](https://github.com/voidbrain/nerv/pull/2522) recorded · B-585-T05: [PR #2542](https://github.com/voidbrain/nerv/pull/2542) recorded; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined · B-585-T06: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) built · B-585-T07: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined. — |
+| PR / evidence | Steps: B-585-T01: [PR #2522](https://github.com/voidbrain/nerv/pull/2522) recorded · B-585-T03: [PR #2522](https://github.com/voidbrain/nerv/pull/2522) recorded · B-585-T05: [PR #2542](https://github.com/voidbrain/nerv/pull/2542) recorded; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined · B-585-T06: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) built · B-585-T07: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined · B-585-T08: [PR #2947](https://github.com/voidbrain/nerv/pull/2947) the repair · B-585-T09: [PR #2947](https://github.com/voidbrain/nerv/pull/2947) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
