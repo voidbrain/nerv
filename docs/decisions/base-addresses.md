@@ -34,15 +34,26 @@ Accepted risks. A script injected into the page can send what the page can read,
 
 ## 3. A switch is a navigation, never a credential hand-off
 
-Choosing another base in the switcher navigates the page to that base's own origin (`location.assign(origin + '/')`). That origin has its own session; if the phone is not paired there, it shows that base's normal pairing (a login code from that base's own admin, F-039). No token, session or pairing ticket from the current base is sent to the other one, in the URL or otherwise. The remembered choice (per device) is only the chosen base id; the fallback on start ("my base is off, the first reachable one is X") offers the switch with the reason and never switches by itself (owner, 2026-12-21).
+Choosing another base in the switcher navigates the page to that base's own origin. That origin has its own session; if the phone is not paired there, it shows that base's normal pairing (a login code from that base's own admin, F-039). No token, session or pairing ticket from the current base is sent to the other one, in the URL or otherwise. The remembered choice (per device) is only the chosen base id; the fallback on start ("my base is off, the first reachable one is X") offers the switch with the reason and never switches by itself (owner, 2026-12-21).
 
 Limits of an installed PWA: on iOS and Android, opening another origin from an installed app usually shows it in an in-app browser, not in the app; each base the owner wants as an app is installed separately from its own origin. When the home base is off, the fallback screen can only come from the service worker's cached shell and the cached base list. F-163-T01's acceptance names both.
+
+**Amended 2026-12-28 (F-163-T10).** The owner, after opening another base from the menu and meeting its sign-in: "but i
+should be able to switch bases from menu".
+
+- **The page is kept.** A switch opens the same page there: Coding opens Coding. Only the page's name goes along, from a
+  fixed list. A job, a window or anything else of this base does not, and no credential does.
+- **The sign-in is not passed on.** It was considered that one base asks another for a sign-in for the owner. It is
+  refused: the other base would have only the asking base's word that the owner wants it, so each base would hold the
+  owner's access to all the others. Today no base has that, and a fault on one stays there. So each base goes on checking
+  the owner itself.
+- **Open:** how the owner signs in less often on each base. It is his to choose; nothing is built.
 
 ## Answers for F-163-T01
 
 - Addresses: `GET /api/bases` on the current base (option A), cached on the phone.
 - Up check: unauthenticated `GET /api/alive` with CORS limited to known base origins, no credentials, the base id only.
-- Switch: a navigation to the other base's origin and its own pairing.
+- Switch: a navigation to the same page at the other base's origin, and its own sign-in.
 
 ## Owner answers (2026-12-21, chat; F-163-T06)
 

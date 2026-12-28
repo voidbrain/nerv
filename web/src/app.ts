@@ -213,6 +213,7 @@ export function appConfig(code: string | null): ApplicationConfig {
             fetch: (input, init) => fetch(input, init),
             storage: () => browserStorage('localStorage'),
             navigate: (url) => window.location.assign(url),
+            page: () => window.location.pathname,
             protocol: window.location.protocol,
           }),
       },
