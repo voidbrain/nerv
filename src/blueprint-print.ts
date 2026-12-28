@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { validatePrintPath } from './fleet.ts';
+import { readPartFile } from './blueprint-part-file.ts';
 import type { ToolsConfig } from './mcp.ts';
 import {
   MAX_PLATE_COPIES,
@@ -203,8 +202,6 @@ const maybePlural = (word: string, the: boolean) =>
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
 const OF = new Set('di del dei della dello delle degli of per for'.split(' '));
-/** Slicer input in order of preference; Blueprints may also keep drawings and photos beside it. */
-const PRINTABLE = ['.3mf', '.stl', '.obj', '.step'];
 const ask = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, needsAnswer: true, reply } });
 const notSliced = (reply: string): { reply: PrintPartReply } => ({ reply: { handled: true, sliced: false, reply } });
 
@@ -342,7 +339,9 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       reply: {
         handled: false,
         reply:
-          'Not a print request for a printed part. Say "stampa il piede sinistro di <drone>" or "print <drone>\'s left foot".',
+          phraseLanguage(phrase) === 'it'
+            ? 'Non è una richiesta di stampa di un pezzo stampato. Scrivi "stampa il piede sinistro di <drone>" oppure "print <drone>\'s left foot".'
+            : 'Not a print request for a printed part. Say "stampa il piede sinistro di <drone>" or "print <drone>\'s left foot".',
       },
     };
   }
@@ -360,7 +359,11 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       drone = ((await read('fpvbuddy', 'get_drone', { drone: attempt.target })) as { drone: Drone }).drone;
     } catch (e) {
       if (/not found/i.test((e as Error).message)) continue;
-      return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
+      return notSliced(
+        phraseLanguage(phrase) === 'it'
+          ? `FPVBuddy non si può leggere: ${(e as Error).message} Non ho affettato niente.`
+          : `FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`,
+      );
     }
     if (parsed.face)
       return ask(
@@ -389,7 +392,12 @@ async function preparePlate(
   lang: 'it' | 'en',
 ): Promise<Preparation> {
   const it = lang === 'it';
-  if (!drone.blueprint) return notSliced(`${drone.name} names no blueprint in FPVBuddy, so it has no part files yet.`);
+  if (!drone.blueprint)
+    return notSliced(
+      it
+        ? `${drone.name} non ha un blueprint in FPVBuddy, quindi non ha ancora i file dei pezzi.`
+        : `${drone.name} names no blueprint in FPVBuddy, so it has no part files yet.`,
+    );
   const { id: blueprint, version } = drone.blueprint;
   const who = `${drone.name} (${blueprint} ${version})`;
   const target = { blueprint, version };
@@ -518,25 +526,36 @@ async function preparePlate(
     }
     const files: { path: string; sha256: string; content: Buffer; name: string }[] = [];
     for (const { part } of plate) {
-      const file = await readPartFile(part, target, who, read);
+      const file = await readPartFile(part, target, who, read, lang);
       if ('reply' in file) return file;
       files.push(file);
     }
     const first = plate[0]!.part;
-    const material = first.material ?? 'material not set';
+    const material = first.material ?? (it ? 'materiale non indicato' : 'material not set');
     // B-497-T05: outside data: a colour that is no text is no colour.
     const wanted = typeof drone.colour === 'string' ? drone.colour : '';
     const colour = wanted ? `, ${wanted}` : '';
     // F-121-T07: only PLA goes through the AMS; TPU and the rest print from the external spool.
     const externalSpool = !/^\s*pla\b/i.test(material);
-    const settings = `profile ${first.printProfile} (${material}${colour}, ${externalSpool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
+    const spool = externalSpool ? (it ? 'bobina esterna' : 'external spool') : 'AMS';
+    const settings = it
+      ? `profilo ${first.printProfile} (${material}${colour}, ${spool}, temperature dal profilo)`
+      : `profile ${first.printProfile} (${material}${colour}, ${spool}, temperatures from the profile)`;
     const single = plate.length === 1 && plate[0]!.copies === 1;
     const identity = (f: (typeof files)[number]) => ({ file: f.path, sha256: f.sha256, bytes: f.content.length });
     return {
       prepared: {
         plan: single
-          ? `${first.name} for ${who}: file ${files[0]!.name}, 1 print, ${settings}`
-          : `${what} for ${who}: one plate (${files.map((f) => f.name).join(', ')}), ${settings}`,
+          ? it
+            ? `${italianName(first)} per ${who}: file ${files[0]!.name}, 1 stampa, ${settings}`
+            : `${first.name} for ${who}: file ${files[0]!.name}, 1 print, ${settings}`
+          : it
+            ? `${listed(
+                plate.map((p) => `${italianName(p.part)} x${p.copies}`),
+                'e',
+              )} per ${who}: un piatto (${files.map((f) => f.name).join(', ')}), ${settings}`
+            : `${what} for ${who}: one plate (${files.map((f) => f.name).join(', ')}), ${settings}`,
+        lang,
         request: {
           version: 1,
           part: identity(files[0]!),
@@ -566,7 +585,11 @@ async function preparePlate(
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };
   } catch (e) {
-    return notSliced(`Blueprints could not be read: ${(e as Error).message} Nothing was sliced.`);
+    return notSliced(
+      it
+        ? `Blueprints non si può leggere: ${(e as Error).message} Non ho affettato niente.`
+        : `Blueprints could not be read: ${(e as Error).message} Nothing was sliced.`,
+    );
   }
 }
 
@@ -659,43 +682,6 @@ async function pickParts(
     picked.push(matches[0]!);
   }
   return picked;
-}
-
-/** One part's printable file from Blueprints, its bytes checked against the SHA-256 Blueprints lists. */
-async function readPartFile(
-  part: PartFile,
-  target: { blueprint: string; version: string },
-  who: string,
-  read: GrantedRead,
-): Promise<{ reply: PrintPartReply } | { path: string; sha256: string; content: Buffer; name: string }> {
-  const file = PRINTABLE.map((ext) => part.files.find((f) => f.name.toLowerCase().endsWith(ext))).find(Boolean);
-  if (!file)
-    return notSliced(`${part.name} for ${who} has no printable file (.3mf, .stl, .obj or .step) in Blueprints.`);
-  if (!part.printProfile)
-    return notSliced(`${part.name} for ${who} has no print profile in Blueprints; name one there.`);
-  let path: string;
-  try {
-    path = validatePrintPath(`blueprints/${target.blueprint}/${file.name}`);
-  } catch (e) {
-    return notSliced(`${part.name} for ${who}: ${(e as Error).message}`);
-  }
-  let withBytes: PartFile;
-  try {
-    withBytes = (await read('blueprints', 'part_file', { ...target, part: part.part, bytesOf: file.name })) as PartFile;
-  } catch (e) {
-    // A file past the tools reply bound (4 MB as base64) arrives as a bound error, or with its structured answer
-    // dropped, so its text cannot be read: either way the owner reads the size, not the IPC wording.
-    if (/IPC bound|cannot read/.test((e as Error).message))
-      return notSliced(`${file.name} is too large to read through Blueprints (limit about 3 MB); nothing was sliced.`);
-    throw e;
-  }
-  const base64 = withBytes.files.find((f) => f.name === file.name)?.base64;
-  if (!base64) return notSliced(`Blueprints sent no bytes for ${file.name}; nothing was sliced.`);
-  const content = Buffer.from(base64, 'base64');
-  const sha256 = createHash('sha256').update(content).digest('hex');
-  if (`sha256:${sha256}` !== file.sha256)
-    return notSliced(`${file.name} from Blueprints does not match its SHA-256; nothing was sliced.`);
-  return { path, sha256, content, name: file.name };
 }
 
 /** F-121-T05: set only between the fleet.print executor and the coordinator, which reads the two servers. */

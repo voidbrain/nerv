@@ -32,6 +32,7 @@ import { knownColour } from './print-colour.ts';
 import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability, type Orientation } from './printability.ts';
+import { approvalCard, slicedLine } from './print-reply-text.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -498,6 +499,8 @@ export interface NamedPart {
 export interface PreparedPrint {
   /** "motor foot for Wisp (Kite 5.1): file …, 4 prints, profile … (TPU, external spool, …)". */
   plan: string;
+  /** B-455-T02: the language of the request; the reply once it is sliced follows it (English when unset). */
+  lang?: 'it' | 'en';
   request: PartSliceRequest;
   material: string;
   /** The drone's colour as Blueprints' owner wrote it: free text, so a card shows only `knownColour` of it. */
@@ -561,7 +564,9 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
       reply: {
         handled: false,
         reply:
-          'Not a print request for a printed part. Say "stampa i piedini di <drone>" or "print the <part> for <model>".',
+          phraseLanguage(phrase) === 'it'
+            ? 'Non è una richiesta di stampa di un pezzo stampato. Scrivi "stampa i piedini di <drone>" oppure "print the <part> for <model>".'
+            : 'Not a print request for a printed part. Say "stampa i piedini di <drone>" or "print the <part> for <model>".',
       },
     };
   }
@@ -639,6 +644,7 @@ export function finishPrintPart(
   colours = true,
 ): PrintPartReply {
   const { request } = prepared;
+  const it = prepared.lang === 'it';
   // B-613: names from FPVBuddy, Blueprints or a file: one line each, so none writes a line of its own on a card.
   const plan = flat(prepared.plan, 2000);
   const label = prepared.label && { parts: flat(prepared.label.parts, 900), drone: flat(prepared.label.drone, 120) };
@@ -650,9 +656,11 @@ export function finishPrintPart(
     if (full && prepared.perPart)
       return { handled: true, needsAnswer: true, sliced: false, request, reply: flat(prepared.perPart, 3000) };
     const why = full
-      ? 'the parts do not fit on one plate of the A1 (256 x 256 mm); ask again with fewer copies.'
+      ? it
+        ? "i pezzi non stanno su un solo piatto dell'A1 (256 x 256 mm); chiedi di nuovo con meno copie."
+        : 'the parts do not fit on one plate of the A1 (256 x 256 mm); ask again with fewer copies.'
       : outcome.message;
-    return { handled: true, sliced: false, request, reply: `${plan}. Not sliced: ${why}` };
+    return { handled: true, sliced: false, request, reply: `${plan}. ${it ? 'Non affettato' : 'Not sliced'}: ${why}` };
   }
   const { estimate } = outcome;
   const { prints } = request;
@@ -672,7 +680,7 @@ export function finishPrintPart(
           totalGrams !== undefined ? `${totalGrams} g` : undefined,
         ]
           .filter(Boolean)
-          .join(' and ')} for all ${prints}`
+          .join(it ? ' e ' : ' and ')} ${it ? 'per tutte e' : 'for all'} ${prints}`
       : '';
   const plate = outcome.plate && plateLabel(outcome.plate);
   const warnings = outcome.warnings ?? [];
@@ -686,7 +694,6 @@ export function finishPrintPart(
     repeats: prints,
     ...(plate ? { plateType: plate } : {}),
   };
-  const where = slicedOn ? ` on ${slicedOn}` : '';
   // F-087-T08: the printer starts from the external spool only, one print per approval.
   const material = filamentType(prepared.material);
   const colour = colours ? knownColour(prepared.colour) : undefined;
@@ -717,11 +724,8 @@ export function finishPrintPart(
           count: files[i]!.copies,
         }))
       : [];
-  const card = lanPrint
-    ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`
-    : slicedOn
-      ? `Opening it in Bambu Connect on ${slicedOn} waits for your approval card (kaji.run on ${slicedOn} with tool bambu.handoff and the handoff arguments); NERV does not start the print.`
-      : 'Opening it in Bambu Connect waits for your approval card (bambu.handoff with the handoff arguments); NERV does not start the print.';
+  const wholePlate = isPlate(request) && prints === 1;
+  const body = slicedLine(it, { slicedOn, plan, perPrint, wholePlate, total, plate });
   return {
     handled: true,
     sliced: true,
@@ -731,13 +735,9 @@ export function finishPrintPart(
     ...(lanPrint ? { lanPrint } : {}),
     ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ', plate not known, check it before you approve'}.${prepared.check ? ` ${prepared.check}` : ''}${warningLines(
-      warnings,
-      label?.parts,
-      'en',
-    )
+    reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${warningLines(warnings, label?.parts, it ? 'it' : 'en')
       .map((line) => ` ${line}`)
-      .join('')} ${card}`,
+      .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament)}`,
   };
 }
 

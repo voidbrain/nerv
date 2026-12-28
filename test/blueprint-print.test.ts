@@ -156,8 +156,17 @@ for (const [phrase, l, r] of [
     assert.equal(request.profileName, 'Test TPU 0.4');
     assert.ok(Array.isArray(out.content) && out.content.length === 2, 'both part files are read');
     assert.deepEqual(out.content, [FOOT_LEFT, FOOT_RIGHT]);
-    assert.match(plan, new RegExp(`AOS 5 foot \\(left\\) x${l} and AOS 5 foot \\(right\\) x${r} for Smoke`));
-    assert.match(plan, /one plate/);
+    // B-455-T02: the plan follows the request's language.
+    if (phrase.startsWith('stampa')) {
+      assert.match(
+        plan,
+        new RegExp(`piedino sinistro \\(AOS 5 foot\\) x${l} e piedino destro \\(AOS 5 foot\\) x${r} per Smoke`),
+      );
+      assert.match(plan, /un piatto/);
+    } else {
+      assert.match(plan, new RegExp(`AOS 5 foot \\(left\\) x${l} and AOS 5 foot \\(right\\) x${r} for Smoke`));
+      assert.match(plan, /one plate/);
+    }
   });
 }
 
@@ -168,7 +177,7 @@ test('F-121-T06: "stampa tre braccetti destri per Smoke" puts three right feet o
   assert.equal(out.prepared.request.copies, 3);
   assert.equal(out.prepared.request.others, undefined);
   assert.equal(out.prepared.request.prints, 1);
-  assert.match(out.prepared.plan, /AOS 5 foot \(right\) x3 for Smoke/);
+  assert.match(out.prepared.plan, /^piedino destro \(AOS 5 foot\) x3 per Smoke/);
 });
 
 test('F-121-T06: parts with different profiles are not put on one plate; NERV asks back', async () => {
