@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 986 h agent + 33.25 h owner across 770 open steps of 136 features and 146 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 987 h agent + 33.25 h owner across 770 open steps of 136 features and 146 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -14014,7 +14014,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 8 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-246-T01 — Measure Magnitude and TensorFold against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route (Planned).
 
@@ -14028,8 +14028,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🔴 Large | <a id="f-246-t01"></a>F-246-T01 — Measure Magnitude and TensorFold against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route | — | 0 h | 7 h | Planned | models-and-pilots | [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added |
-| 🔴 Large | **Total** | — | 0 h (0 of 1 steps recorded) | 7 h | 0 of 1 completed | | |
+| 🔴 Large | <a id="f-246-t01"></a>F-246-T01 — Measure Magnitude and TensorFold against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route | — | 0 h | 8 h | Planned | models-and-pilots | [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added |
+| 🔴 Large | **Total** | — | 0 h (0 of 1 steps recorded) | 8 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -14038,7 +14038,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-246-T01: [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added. — |
+| PR / evidence | Steps: F-246-T01: [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded; [PR #1997](https://github.com/voidbrain/nerv/pull/1997) TensorFold added; [PR #2911](https://github.com/voidbrain/nerv/pull/2911) DFlash 2 added; [PR #2984](https://github.com/voidbrain/nerv/pull/2984) Neutrino-2 added. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
