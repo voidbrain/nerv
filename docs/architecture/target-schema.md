@@ -36,6 +36,9 @@ flowchart TD
   EVA["Entry Plug / LCL / per-job EVA isolation [P: F-049]"] -. planned .-> Authorize
   WholeJob["Whole-job delegation [P: F-050]"] -. planned .-> Dispatch
   Provenance["Complete taint/provenance propagation [P: F-027]"] -. planned .-> Ingress
+  Authorize --> Job["Coding job: one agent run in its own fresh worktree, commits, never pushes [I]"]
+  Job --> PushCard["NERV proposes coding.push_pr: owner card, or a queue grant for its own branch [I]"]
+  PushCard --> Lander["Lander: merge trains on green checks only, outside the agent [Partial]"]
 ```
 
 Central Dogma also records proposals, ballots and approval transitions before execution; the result edge is not its only persistence point. Reminder/inbox work does not wait for model availability.
@@ -54,6 +57,7 @@ Central Dogma also records proposals, ballots and approval transitions before ex
 | Memory and backup | Confirmed facts and consolidation proposals exist. Cross-base semantic merge and evaluated evolution are not established. Backup/restore is F-062; the original Litestream/vault drawing is not a deployed backup. |
 | Recovery and incidents | Scheduler work continues independently of model availability. Model routes never silently fall back. Spear revokes/stops declared scopes and reports effects; automatic global incident response is F-064, and compensation cannot be assumed. |
 | Coordinator relocation | Separate F-016: durable replication, leader epochs/fencing and partition recovery before relocation. Heartbeat loss or copying context is not permission for a second coordinator. |
+| Coding jobs | **I**: a job runs one agent headless in its own worktree on a command list and sandbox, commits on its branch and never pushes; NERV adopts the commits and proposes the `coding.push_pr` card, which pushes and opens the PR only on approval (queue grants cover only a job's own branch). **Partial**: the lander (`merge-when-green`) merges on green checks and review outside NERV's gate, one run per train; agents other than the Claude runners have looser sandboxes (agy is not started yet). **P**: web terminals for jobs, automatic job selection by a pilot. See [coding jobs](../decisions/coding-jobs.md). |
 | Evaluation / learning | Existing scripted and bounded real-model evals provide scoped evidence. Propose → isolate → evaluate/holdout → independently review → owner-approved promotion is the intended improvement path; it grants no new permissions or automatic weight training. See the [Gauntlet boundary proposal](../design/gauntlet-protocol-2026-11-08.md). |
 
 ## Corrections to the original target
