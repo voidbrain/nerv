@@ -105,6 +105,8 @@ interface Placed {
 interface Shape {
   triangles: Tri[];
   components: Placed[];
+  /** Some of its triangles carry painted supports. */
+  painted?: true;
 }
 const UNITS: Record<string, number> = {
   micron: 0.001,
@@ -174,6 +176,7 @@ function modelFile(xml: string, path: string): { shapes: Map<string, Shape>; ite
       if (!a || !b || !c) return refuse('damaged');
       if ((total += 1) > MAX_TRIANGLES) refuse('too-much');
       shape.triangles.push([a, b, c]);
+      if (/(?:paint|custom)_supports\s*=/.test(text)) shape.painted = true;
     }
     if (vertices.length > 3 * MAX_TRIANGLES) refuse('too-much');
   }
@@ -193,11 +196,23 @@ function volumeKinds(config: string | undefined): Map<string, string> {
 const ROOT = /^3D\/[^/]+\.model$/i;
 const MODEL = /^3D\/(?:[^/\\]+\/){0,3}[^/\\]+\.model$/i;
 
-function read3mf(content: Buffer): { parts: Tri[][]; settings: Record<string, unknown>; modifiers: boolean } {
+/** Supports switched for one object alone, against the whole plate's setting. */
+const ownSupports = (config: string | undefined, plate: string): boolean =>
+  [...(config ?? '').matchAll(/<metadata(\s[^<>]*)>/g)].some(
+    ([, tag]) => attribute(tag!, 'key') === 'enable_support' && attribute(tag!, 'value') !== plate,
+  );
+
+function read3mf(content: Buffer): {
+  parts: Tri[][];
+  settings: Record<string, unknown>;
+  modifiers: boolean;
+  handSupports: boolean;
+} {
   const zip = archive(content);
   if (zip.names.some((name) => /\.gcode$/i.test(name))) refuse('sliced');
   const root = zip.names.find((name) => ROOT.test(name)) ?? refuse('damaged');
-  const kinds = volumeKinds(zip.text('Metadata/model_settings.config', MAX_CONFIG));
+  const config = zip.text('Metadata/model_settings.config', MAX_CONFIG);
+  const kinds = volumeKinds(config);
   if ([...kinds.values()].includes('negative_part')) refuse('cuts');
   const files = new Map<string, ReturnType<typeof modelFile>>();
   const file = (path: string) => {
@@ -213,15 +228,18 @@ function read3mf(content: Buffer): { parts: Tri[][]; settings: Record<string, un
   let placed = 0;
   let triangles = 0;
   let modifiers = false;
+  let painted = false;
   const collect = (at: Placed, above: Transform[], out: Tri[], depth: number, inside: boolean) => {
     if (depth > MAX_DEPTH) refuse('damaged');
     if ((placed += 1) > MAX_PLACED) refuse('too-much');
     if (inside && kinds.has(at.id)) {
-      modifiers = true;
+      if (kinds.get(at.id)!.startsWith('support_')) painted = true;
+      else modifiers = true;
       return;
     }
     const shape = file(at.path).shapes.get(at.id);
     if (!shape) return;
+    if (shape.painted) painted = true;
     const way = [at.transform, ...above];
     if ((triangles += shape.triangles.length) > MAX_TRIANGLES) refuse('too-much');
     const put = (v: Vec): Vec => way.reduce(apply, v);
@@ -240,10 +258,14 @@ function read3mf(content: Buffer): { parts: Tri[][]; settings: Record<string, un
   } catch (e) {
     if (e instanceof ModelRefused) throw e;
   }
+  const project = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+  const plate = single(project.enable_support);
   return {
     parts: parts.filter((part) => part.length),
-    settings: settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {},
+    settings: project,
     modifiers,
+    // With supports off for the plate, paint and support volumes do nothing in Bambu Studio either.
+    handSupports: (painted && plate !== '0') || ownSupports(config, plate),
   };
 }
 
@@ -260,20 +282,24 @@ const inRange = (text: string, min: number, max: number): number | undefined =>
 function keptSettings(project: Record<string, unknown>): KeptSettings {
   const walls = inRange(single(project.wall_loops), 1, 20);
   const infill = inRange(single(project.sparse_infill_density).replace(/%$/, ''), 0, 100);
-  const support = single(project.enable_support);
-  return checkedSettings({ walls, infill, supports: support === '1' ? true : support === '0' ? false : undefined })!;
+  const on = single(project.enable_support);
+  const supportType = single(project.support_type);
+  // Manual ones are made only where they were painted, which one STL cannot carry: none, never automatic ones instead.
+  const supports = on === '1' ? !supportType.endsWith('(manual)') : on === '0' ? false : undefined;
+  return checkedSettings({ walls, infill, supports, supportType })!;
 }
 
 /** Settings from the misc folder's list or another base: only the known ones, in range; undefined when it is no object. */
 export function checkedSettings(value: unknown): KeptSettings | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { walls, infill, supports, asLaid } = value as Record<string, unknown>;
+  const { walls, infill, supports, supportType, asLaid } = value as Record<string, unknown>;
   const whole = (n: unknown, min: number, max: number) =>
     Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
   return {
     ...(whole(walls, 1, 20) ? { walls: walls as number } : {}),
     ...(whole(infill, 0, 100) ? { infill: infill as number } : {}),
     ...(typeof supports === 'boolean' ? { supports } : {}),
+    ...(supports === true && (supportType === 'normal(auto)' || supportType === 'tree(auto)') ? { supportType } : {}),
     ...(asLaid === true ? { asLaid } : {}),
   };
 }
@@ -348,6 +374,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
     let parts: Tri[][];
     let project: Record<string, unknown> = {};
     let modifiers = false;
+    let handSupports = false;
     if (kind === 'stl') {
       if (content.length >= 84) {
         const count = content.readUInt32LE(80);
@@ -356,7 +383,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
       const triangles = parseMesh(content, '.stl')! as unknown as Tri[];
       if (triangles.length > MAX_TRIANGLES) refuse('too-much');
       parts = triangles.length ? [triangles] : [];
-    } else ({ parts, settings: project, modifiers } = read3mf(content));
+    } else ({ parts, settings: project, modifiers, handSupports } = read3mf(content));
     if (!parts.length) refuse('empty');
     const { triangles, moved } = onePlate(parts);
     const { min, max } = bounds(triangles);
@@ -371,6 +398,7 @@ export function readModel(name: string, content: Buffer): ReadModel {
         settings: { ...keptSettings(project), ...(kind === '3mf' ? { asLaid: true as const } : {}) },
         ...(moved ? { moved: true as const } : {}),
         ...(modifiers ? { modifiers: true as const } : {}),
+        ...(handSupports ? { handSupports: true as const } : {}),
       },
       stl: writeStl(triangles),
     };

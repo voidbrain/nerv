@@ -177,7 +177,7 @@ export function prepareLoosePrint(
   const name = picked.file.slice('misc/'.length);
   const dropped = droppedFor(home, name, read.content);
   const measured = (face?: 'as-modelled') =>
-    checkPrintability(read.content, name.slice(name.lastIndexOf('.')), language, face);
+    checkPrintability(read.content, name.slice(name.lastIndexOf('.')), language, face, dropped?.settings.supports);
   // As its designer laid it, unless one part alone would not stand like that.
   let settings = dropped?.settings;
   let check = measured(settings?.asLaid && 'as-modelled');

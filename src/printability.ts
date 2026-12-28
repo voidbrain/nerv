@@ -284,6 +284,8 @@ export function checkPrintability(
   extension: string,
   language: 'it' | 'en',
   face?: Orientation['id'],
+  /** False when it is sliced without supports. */
+  supports = true,
 ): PrintabilityReport {
   const it = language === 'it';
   let triangles: Triangle[] | undefined;
@@ -355,8 +357,8 @@ export function checkPrintability(
   found.push(
     best.overhangMm2 > 0
       ? it
-        ? `${cm2(best.overhangMm2)} cm² sporgono oltre 45° e vogliono i supporti del profilo`
-        : `${cm2(best.overhangMm2)} cm² overhang past 45° and need the profile's supports`
+        ? `${cm2(best.overhangMm2)} cm² sporgono oltre 45°${supports ? ' e vogliono i supporti del profilo' : ', stampati senza supporti'}`
+        : `${cm2(best.overhangMm2)} cm² overhang past 45°${supports ? " and need the profile's supports" : ', printed without supports'}`
       : it
         ? 'nessuna sporgenza oltre 45°'
         : 'no overhang past 45°',

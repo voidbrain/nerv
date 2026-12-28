@@ -119,7 +119,15 @@ describe('F-121-T12: what is read from a dropped file', () => {
       const config = (inside: string) => ({
         'Metadata/model_settings.config': `<config><object id="1">${inside}</object></config>`,
       });
-      assert.equal(set(manual, config('<part id="9" subtype="support_enforcer"/>')).handSupports, true);
+      const mesh = (id: number) => `<object id="${id}" type="model">${meshXml(box(20, 30, 10))}</object>`;
+      const withVolume = {
+        '3D/3dmodel.model': model(
+          `${mesh(1)}${mesh(2)}<object id="3"><components><component objectid="1"/><component objectid="2"/></components></object>`,
+          '<item objectid="3"/>',
+        ),
+        ...config('<part id="1" subtype="normal_part"/><part id="2" subtype="support_enforcer"/>'),
+      };
+      assert.deepEqual([set(manual, withVolume).handSupports, set(manual, withVolume).triangles], [true, 12]);
       assert.equal(
         set({ enable_support: '0' }, config('<metadata key="enable_support" value="1"/>')).handSupports,
         true,

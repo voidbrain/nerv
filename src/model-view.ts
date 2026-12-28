@@ -9,7 +9,9 @@ export interface KeptSettings {
   walls?: number;
   /** Percent, 0 to 100. */
   infill?: number;
+  /** Whether any are made; the kind only for automatic ones the slicer knows by name. */
   supports?: boolean;
+  supportType?: 'normal(auto)' | 'tree(auto)';
   /** It is printed the way it lies in the file (a 3MF); without it NERV chooses the way up. */
   asLaid?: true;
 }
@@ -29,6 +31,8 @@ export interface ModelAbout {
   moved?: true;
   /** Modifier volumes were left out. */
   modifiers?: true;
+  /** Supports painted or set on single parts, which do not survive in one STL. */
+  handSupports?: true;
 }
 
 /** A dropped file as it was kept: its name in the misc folder. */
@@ -70,11 +74,23 @@ export function aboutModel(about: ModelAbout, language: 'it' | 'en', used: KeptS
     );
   if (about.modifiers)
     out.push(it ? 'I suoi volumi di modifica sono lasciati fuori.' : 'Its modifier volumes are left out.');
+  if (about.handSupports)
+    out.push(
+      it
+        ? `I supporti messi a mano dal suo autore (dipinti o su singoli pezzi) si perdono: ${used.supports ? 'si fanno solo quelli automatici' : used.supports === false ? 'si stampa senza' : 'decide il profilo'}.`
+        : `The supports set by hand by its designer (painted or on single parts) are lost: ${used.supports ? 'only the automatic ones are made' : used.supports === false ? 'it prints without them' : 'the profile decides'}.`,
+    );
+  const kind =
+    used.supportType &&
+    {
+      'normal(auto)': it ? 'supporti normali automatici' : 'automatic normal supports',
+      'tree(auto)': it ? 'supporti ad albero automatici' : 'automatic tree supports',
+    }[used.supportType];
   const kept = [
     ...(used.walls !== undefined ? [it ? `${used.walls} pareti` : `${used.walls} walls`] : []),
     ...(used.infill !== undefined ? [it ? `riempimento ${used.infill}%` : `${used.infill}% infill`] : []),
     ...(used.supports !== undefined
-      ? [used.supports ? (it ? 'supporti' : 'supports') : it ? 'niente supporti' : 'no supports']
+      ? [used.supports ? (kind ?? (it ? 'supporti' : 'supports')) : it ? 'niente supporti' : 'no supports']
       : []),
     ...(used.asLaid ? [it ? 'verso sul piatto' : 'the way it lies'] : []),
   ];
