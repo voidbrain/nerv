@@ -39,9 +39,17 @@ const pr = (extra: Record<string, unknown> = {}) => ({
   comments: [],
   ...extra,
 });
-const read = async (row: object, kind?: ReviewClass) => {
+/** GitHub's comparison of a commit with its base, as a diff; by default nothing is known of any commit. */
+type Diffs = (sha: string) => string;
+const unknown: Diffs = () => {
+  throw new Error('gh: Not Found (HTTP 404)');
+};
+const read = async (row: object, kind?: ReviewClass, diffs = unknown) => {
   const reader = new LandingZoneReader(
-    () => JSON.stringify([row]),
+    (args) =>
+      args[0] === 'api'
+        ? diffs(/^repos\/voidbrain\/beta\/compare\/main\.\.\.(\w+)$/.exec(args[1]!)![1]!)
+        : JSON.stringify([row]),
     () => Date.parse('2030-01-07T09:00:00Z'),
     () => ({ prs: [17], since: '2030-01-07T08:30:00Z' }),
     undefined,
@@ -51,7 +59,10 @@ const read = async (row: object, kind?: ReviewClass) => {
   assert.equal(view.state, 'ready');
   return view as Extract<LandingZoneView, { state: 'ready' }>;
 };
-const reviewed = async (row: object, kind?: ReviewClass) => (await read(row, kind)).prs[0]!.reviewed;
+const reviewed = async (row: object, kind?: ReviewClass, diffs?: Diffs) =>
+  (await read(row, kind, diffs)).prs[0]!.reviewed;
+const change = (line: string, at = 3, more = '') =>
+  `diff --git a/a.ts b/a.ts\nindex 1111111..222222${at % 10} 100644\n--- a/a.ts\n+++ b/a.ts\n@@ -${at},2 +${at},3 @@ f${at}\n one\n+${line}\n two\n${more}`;
 
 describe('F-241-T03 where a PR stands with its review', () => {
   it('approved on its head, out of date once the head moved, else needed when its class asks for one', async () => {
@@ -61,22 +72,49 @@ describe('F-241-T03 where a PR stands with its review', () => {
     assert.equal(await reviewed(pr({ comments: [say('APPROVE', OLD), say('APPROVE')] })), 'approved');
     for (const kind of ['quick', 'design', 'security'] as const) assert.equal(await reviewed(pr(), kind), 'needed');
   });
-  it('F-241-T05: an approval on an earlier head holds when every later commit is a merge of main, else it is out of date', async () => {
+  describe('F-241-T05 an approval on an earlier head', () => {
     const commit = (oid: string, messageHeadline: string) => ({ oid, messageHeadline });
     const merge = (oid: string) => commit(oid, "Merge branch 'main' into coding/job-17");
     const first = commit(OLD, 'feat: invented change');
-    const approved = [say('APPROVE', OLD)];
-    assert.equal(await reviewed(pr({ comments: approved, commits: [first, merge(HEAD)] }), 'design'), 'approved');
     const mid = 'c'.repeat(40);
-    const twoMerges = [first, merge(mid), merge(HEAD)];
-    assert.equal(await reviewed(pr({ comments: approved, commits: twoMerges }), 'design'), 'approved');
-    const other = [first, merge(mid), commit(HEAD, 'fix: another change')];
-    assert.equal(await reviewed(pr({ comments: approved, commits: other }), 'design'), 'outdated');
-    const branchMerge = [first, commit(HEAD, "Merge branch 'feature' into coding/job-17")];
-    assert.equal(await reviewed(pr({ comments: approved, commits: branchMerge }), 'design'), 'outdated');
-    // the approved head is not among the commits, or no commits are known: no exception
-    assert.equal(await reviewed(pr({ comments: approved, commits: [merge(HEAD)] }), 'design'), 'outdated');
-    assert.equal(await reviewed(pr({ comments: approved }), 'design'), 'outdated');
+    const state = (commits: object[] | undefined, diffs?: Diffs) =>
+      reviewed(pr({ comments: [say('APPROVE', OLD)], ...(commits ? { commits } : {}) }), 'design', diffs);
+    /** The PR's own change at the approved commit and at its head. */
+    const both =
+      (approved: string, head: string): Diffs =>
+      (sha) =>
+        sha === OLD ? approved : head;
+
+    it('holds when every later commit is a merge of main and the PR changes the same lines', async () => {
+      const same = both(change('mine', 3), change('mine', 40));
+      assert.equal(await state([first, merge(HEAD)], same), 'approved');
+      assert.equal(await state([first, merge(mid), merge(HEAD)], same), 'approved');
+    });
+
+    it('is out of date when a "merge" also changes something: an edit, a file, a conflict resolved by hand, a picture', async () => {
+      const picture = (id: string) =>
+        change(
+          'mine',
+          3,
+          `diff --git a/p.png b/p.png\nindex 1..${id} 100644\nBinary files a/p.png and b/p.png differ\n`,
+        );
+      for (const [before, after] of [
+        [change('mine'), change('mine, then more')],
+        [change('mine'), change('mine', 3, 'diff --git a/evil.ts b/evil.ts\nnew file mode 100644\n')],
+        [change('mine'), ''],
+        [picture('2'), picture('3')],
+      ] as const)
+        assert.equal(await state([first, merge(HEAD)], both(before, after)), 'outdated');
+    });
+
+    it('is out of date when GitHub does not say, and with any other commit, another branch, an unknown head or no commits', async () => {
+      const same = both(change('mine'), change('mine'));
+      assert.equal(await state([first, merge(HEAD)]), 'outdated');
+      assert.equal(await state([first, merge(mid), commit(HEAD, 'fix: another change')], same), 'outdated');
+      assert.equal(await state([first, commit(HEAD, "Merge branch 'feature' into coding/job-17")], same), 'outdated');
+      assert.equal(await state([merge(HEAD)], same), 'outdated', 'a force-push took the approved commit away');
+      assert.equal(await state(undefined, same), 'outdated');
+    });
   });
   it('says nothing of a PR that needs none, whose class is not known, that was sent back, or that is no longer open', async () => {
     assert.equal(await reviewed(pr(), 'none'), undefined);
