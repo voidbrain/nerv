@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "B-483-T03",
+  "parent": "B-483",
+  "title": "Extra words around a print sentence lose no part",
+  "goal": "A print request with a courtesy, a question or a wish around it keeps every part the owner named",
+  "status": "planned",
+  "acceptance": [
+    "\"ok stampa la pinna e le antenne di Smoke\", \"puoi stampare …?\", \"stampa … grazie\", \"stampa … in nero\" and \"stampa … con le ultime revisioni\" reach fleet.print with every part named, when the planner's own phrase drops one",
+    "A wish NERV does not follow (a colour, a revision) is told to the owner, never dropped in silence",
+    "The requests that B-483-T02 leaves to the planner stay with it",
+    "Failing tests first, with invented data",
+    "Planned 2026-12-28 from the review of B-483-T02: with these words the planner's phrase stays, and only the card shows what is missing"
+  ],
+  "dependsOn": [
+    "B-483-T02"
+  ],
+  "resources": [
+    "src/blueprint-print.ts",
+    "src/runtime-planning.ts",
+    "test/blueprint-print.test.ts",
+    "docs/work/tasks/B-483-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-28",
+      "text": "Landed in a merge train",
+      "pr": 2947,
+      "train": 2952,
+      "commit": "4bffeaf8f0a01cfaad78b58fdaf3440783e6a6c0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed, from the code: the print phrase parser, the route and their tests. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2947,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}

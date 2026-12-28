@@ -6,7 +6,7 @@ import { dayNumber, formatDate, type DateLanguage } from './dates.ts';
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
 import { githubCardText } from './needs-view.ts';
 import { flat } from './outside-text.ts';
-import { startPrintText, startsPrint } from './print-plate.ts';
+import { printCardText, startsPrint } from './print-plate.ts';
 
 const WORDS = {
   en: {
@@ -191,7 +191,9 @@ export function askWords(
         : INSTANT.test(v)
           ? formatDate(v, language, { timeZone }).full
           : v;
-  const card = githubCardText(row.tool, row.args, language);
+  const extra = printCardText(row.tool, row.args, language);
+  // The text of a fleet.print holds its phrase already.
+  const card = githubCardText(row.tool, row.args, language) ?? (row.tool === 'fleet.print' ? extra : null);
   const fields =
     card !== null
       ? [{ name: '', value: card }]
@@ -199,13 +201,12 @@ export function askWords(
           name: entries.length === 1 ? '' : plain(NAMES, name, language),
           value: value(v),
         }));
-  const extra = startPrintText(row.tool, row.args, language);
   const against = row.verdicts
     .filter((v) => v.vote === 'reject')
     .map((v) => `${w.seats[v.seat] ?? v.seat.replace(/^extra:/, '')} ${w.says} ${v.reason}`);
   return {
     title: plain(ASKS, row.tool, language),
-    fields: extra === null ? fields : [...fields, { name: '', value: extra }],
+    fields: extra === null || extra === card ? fields : [...fields, { name: '', value: extra }],
     undo: (row.undo === undefined ? row.effect === 'irreversible' : row.undo === null) ? w.undo : '',
     why: [
       sortie?.pilot === 'misato' ? w.asked(sortie.title.length < REQUEST_KEPT ? sortie.title : sortie.title + '…') : '',
