@@ -36,5 +36,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2992,
+      "note": "built and lands it, twenty-fourth group"
+    }
+  ]
 }
