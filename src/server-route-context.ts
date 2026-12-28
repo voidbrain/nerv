@@ -39,6 +39,8 @@ export type ServerOptions = {
   startUpdater?: ManualUpdateDeps['startUpdater'];
   /** B-123: where the outside updater leaves its status for `GET /api/update/status`. */
   updaterHome?: string;
+  /** F-121-T12: the data home whose print library takes a model dropped on the page. */
+  printHome?: string;
   manualUpdate?: (input: { channel?: string; revision?: string }) => Promise<ManualUpdateResult>;
   updatePolicy?: AutoUpdatePolicy;
   saveUpdatePolicy?: (policy: AutoUpdatePolicy) => AutoUpdatePolicy | Promise<AutoUpdatePolicy>;

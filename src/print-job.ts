@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path';
 import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fleet.ts';
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
+import type { DroppedModel, KeptSettings } from './model-view.ts';
 import { parseMiscPhrase, prepareLoosePrint } from './print-misc.ts';
 import {
   readSlicerProfiles,
@@ -34,7 +35,7 @@ import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './
 import { checkPrintability, type Orientation } from './printability.ts';
 import { fileHash } from './printer-start-args.ts';
 import { filamentType, mappingText, spoolArg, withSpool, type Spool, type SpoolsNow } from './printer-spools.ts';
-import { approvalCard, duration, slicedLine } from './print-reply-text.ts';
+import { approvalCard, droppedLine, duration, plural, profileSlug, seconds, slicedLine } from './print-reply-text.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -74,6 +75,8 @@ export interface PartSliceRequest {
   copies?: number;
   /** F-121-T06: further parts on the same plate, each with its copies; the slicer orients and arranges them all. */
   others?: PlatePart[];
+  /** F-121-T12: the settings kept from a dropped file; an older slicing base uses none. */
+  settings?: KeptSettings;
 }
 
 /** F-121-T06: one more part on a plate. */
@@ -376,12 +379,6 @@ export function readLibraryPart(home: string, file: string): LibraryRead {
   }
 }
 
-const profileSlug = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'profile';
-
 /**
  * The slicing base's side: check the content against the request hash and this base's own profile allowlist,
  * keep the content in its cache under the hash (never the sender's path), and slice the cached copy.
@@ -421,6 +418,7 @@ function stageLibraryPart(
     profileName: string;
     rotation?: SliceRotation;
     plate?: string[];
+    settings?: KeptSettings;
     slicerBin?: string;
   };
 } {
@@ -471,6 +469,7 @@ function stageLibraryPart(
       profileName: profile.name,
       ...(request.orientation && !plate ? { rotation: request.orientation } : {}),
       ...(plate ? { plate } : {}),
+      ...(request.settings ? { settings: request.settings } : {}),
       ...(slicerBin ? { slicerBin } : {}),
     },
   };
@@ -478,16 +477,6 @@ function stageLibraryPart(
 
 const cachedHash = (path: string) =>
   existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : undefined;
-
-/** "1h 24m 10s" → seconds; undefined when the slicer's time text has another shape. */
-function seconds(text: string): number | undefined {
-  const parts = [...text.matchAll(/(\d+)\s*([dhms])/gi)];
-  if (!parts.length || text.replace(/(\d+)\s*([dhms])/gi, '').trim()) return undefined;
-  const unit: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 };
-  return parts.reduce((sum, [, value, u]) => sum + Number(value) * unit[u!.toLowerCase()]!, 0);
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * B-497-T08: one part of a sliced plate as NERV resolved it: a list, because a name can hold a comma ("O4 antennas,
@@ -522,6 +511,8 @@ export interface PreparedPrint {
   named?: Pick<NamedPart, 'name' | 'said'>[];
   /** F-121-T06: the reply when they do not fit on one plate, a question that offers one plate per part. */
   perPart?: string;
+  /** F-121-T12: what NERV read in the file when it was dropped. */
+  dropped?: DroppedModel;
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -533,6 +524,7 @@ export interface SlicedPlate {
   plate?: SlicePlate;
   /** B-613-T02: comes with `plate`, from the same version on. */
   warnings?: SliceWarning[];
+  settings?: KeptSettings;
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
   /** B-497-T04: the SHA-256 of the .gcode.3mf it wrote; printer.start refuses another file. An older base sends none. */
@@ -544,7 +536,12 @@ export const slicedHere = (result: SliceResult, lanPrinter: boolean): SlicedPlat
   outputPath: result.outputPath,
   profileName: result.profile.name,
   estimate: result.estimate,
-  ...{ plate: result.plate, warnings: result.warnings, ...fileHash(result.outputPath) },
+  ...{
+    plate: result.plate,
+    warnings: result.warnings,
+    ...(result.settings && { settings: result.settings }),
+    ...fileHash(result.outputPath),
+  },
   ...(lanPrinter ? { lanPrinter: true as const } : {}),
 });
 
@@ -736,7 +733,11 @@ export function finishPrintPart(
     ...(lanPrint ? { lanPrint } : {}),
     ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${warningLines(warnings, label?.parts, it ? 'it' : 'en')
+    reply: `${body}${prepared.check ? ` ${prepared.check}` : ''}${droppedLine(prepared, outcome.settings, slicedOn)}${warningLines(
+      warnings,
+      label?.parts,
+      it ? 'it' : 'en',
+    )
       .map((line) => ` ${line}`)
       .join('')} ${approvalCard(it, Boolean(lanPrint), slicedOn, filament, prepared.spool)}`,
   };

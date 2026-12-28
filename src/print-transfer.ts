@@ -1,3 +1,4 @@
+import { checkedSettings } from './model-file.ts';
 import { fileHash } from './printer-start-args.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -163,6 +164,7 @@ function parseRequest(value: unknown): PartSliceRequest | undefined {
   const copies = (r.copies as number | undefined) ?? 1;
   const others = parseOthers(r.others, copies);
   if (others === null) return undefined;
+  const settings = checkedSettings(r.settings);
   return {
     version: 1,
     part,
@@ -171,6 +173,7 @@ function parseRequest(value: unknown): PartSliceRequest | undefined {
     ...(orientation ? { orientation } : {}),
     ...(r.copies !== undefined ? { copies } : {}),
     ...(others ? { others } : {}),
+    ...(settings ? { settings } : {}),
   };
 }
 
@@ -290,6 +293,7 @@ export async function receivePartTransfer(
             profileName: result.profile.name,
             estimate: result.estimate,
             plate: result.plate,
+            ...(result.settings ? { settings: result.settings } : {}),
             ...(result.warnings.length ? { warnings: result.warnings } : {}),
             ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
             ...fileHash(result.outputPath),
@@ -364,6 +368,7 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
     return undefined;
   const plate = parsePlate(s.plate);
   const warnings = parseWarnings(s.warnings);
+  const settings = checkedSettings(s.settings);
   return {
     sliced: {
       outputPath: s.outputPath,
@@ -371,6 +376,7 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
       estimate,
       ...(plate ? { plate } : {}),
       ...(warnings.length ? { warnings } : {}),
+      ...(settings ? { settings } : {}),
       ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
       ...(typeof s.fileSha256 === 'string' && SHA256.test(s.fileSha256) ? { fileSha256: s.fileSha256 } : {}),
     },

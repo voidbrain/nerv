@@ -1,3 +1,5 @@
+import { aboutModel, type KeptSettings } from './model-view.ts';
+import type { PreparedPrint } from './print-job.ts';
 import { spoolText, type Spool } from './printer-spools.ts';
 
 /** B-455-T02: the words of a sliced print's reply, in the language of the request. */
@@ -43,3 +45,30 @@ export function duration(total: number): string {
   const s = total % 60;
   return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
 }
+
+/** "1h 24m 10s" → seconds; undefined when the slicer's time text has another shape. */
+export function seconds(text: string): number | undefined {
+  const parts = [...text.matchAll(/(\d+)\s*([dhms])/gi)];
+  if (!parts.length || text.replace(/(\d+)\s*([dhms])/gi, '').trim()) return undefined;
+  const unit: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 };
+  return parts.reduce((sum, [, value, u]) => sum + Number(value) * unit[u!.toLowerCase()]!, 0);
+}
+
+/** F-121-T12: what a dropped file was, and the settings of its designer the slicer really used. */
+export function droppedLine({ dropped, request, lang }: PreparedPrint, used?: KeptSettings, slicedOn?: string): string {
+  if (!dropped) return '';
+  const lost = request.settings && !used;
+  const older =
+    lang === 'it'
+      ? ` Le impostazioni del suo autore non sono tenute: ${slicedOn} è più vecchio, aggiornalo.`
+      : ` None of its designer's settings are kept: ${slicedOn} is older, update it.`;
+  return ` ${aboutModel(dropped, lang ?? 'en', used ?? {})}${lost ? older : ''}`;
+}
+
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export const profileSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'profile';

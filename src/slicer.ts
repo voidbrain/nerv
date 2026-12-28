@@ -2,6 +2,8 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
+import type { KeptSettings } from './model-view.ts';
+import { processKeys } from './slice-settings.ts';
 import { duration } from './print-reply-text.ts';
 import { parseMesh, readZipText } from './printability.ts';
 import { PLATE_TYPES, platePlan, type SlicePlate, type SliceWarning } from './print-plate.ts';
@@ -32,6 +34,7 @@ export interface SliceRequest {
   rotation?: SliceRotation;
   /** F-121-T06: every model on one plate, one path per copy; with more than one the slicer orients and arranges them. */
   plate?: string[];
+  settings?: KeptSettings;
   slicerBin?: string;
   timeoutMs?: number;
 }
@@ -44,6 +47,7 @@ export interface SliceResult {
   plate: SlicePlate;
   /** B-613-T02: what the slicer warned of; empty when nothing. */
   warnings: SliceWarning[];
+  settings?: KeptSettings;
   command: string[];
 }
 
@@ -353,7 +357,9 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   try {
     flat = [
       flattenProfile(profile.machineProfile, workDir, 'machine'),
-      flattenProfile(profile.processProfile, workDir, 'process', { set: { curr_bed_type: plateType } }),
+      flattenProfile(profile.processProfile, workDir, 'process', {
+        set: { curr_bed_type: plateType, ...processKeys(request.settings ?? {}) },
+      }),
       flattenProfile(profile.materialProfile, workDir, 'filament', {
         // <vendor>/machine/<machine>.json → <vendor>/filament
         vendorDir: join(dirname(dirname(profile.machineProfile)), 'filament'),
@@ -376,7 +382,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     resolve(request.outputPath),
     // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
     ...(plate
-      ? ['--orient', '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
+      ? ['--orient', request.settings?.asLaid ? '0' : '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
       : [
           ...(request.rotation && 'rotateX' in request.rotation
             ? ['--rotate-x', String(request.rotation.rotateX)]
@@ -482,6 +488,7 @@ function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): Sl
     profile: plan.profile,
     plate: plan.plate,
     warnings,
+    ...(request.settings ? { settings: request.settings } : {}),
     estimate: { ...parseSlicerEstimate(stdout), ...estimate },
     command: [plan.bin, ...plan.args],
   };

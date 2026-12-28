@@ -34,7 +34,10 @@ const SETTINGS = {
 const project = (settings: unknown = SETTINGS) => ({ 'Metadata/project_settings.config': JSON.stringify(settings) });
 const one = (extra: Record<string, string> = {}) =>
   storedZip({
-    '3D/3dmodel.model': model(`<object id="1" type="model">${meshXml(box(20, 30, 10))}</object>`, '<item objectid="1"/>'),
+    '3D/3dmodel.model': model(
+      `<object id="1" type="model">${meshXml(box(20, 30, 10))}</object>`,
+      '<item objectid="1"/>',
+    ),
     ...extra,
   });
 const refused = (code: string) => (e: unknown) => e instanceof ModelRefused && e.code === code;
@@ -99,7 +102,9 @@ describe('F-121-T12: what is read from a dropped file', () => {
     assert.equal(read.about.triangles, 24);
     // 5..25 beside a quarter turn at 45..55; both down on the plate.
     assert.deepEqual(read.about.size, [50, 20, 4]);
-    const z = parseMesh(read.stl, '.stl')!.flat().map((v) => v[2]);
+    const z = parseMesh(read.stl, '.stl')!
+      .flat()
+      .map((v) => v[2]);
     assert.equal(Math.min(...z), 0);
   });
 
@@ -113,7 +118,9 @@ describe('F-121-T12: what is read from a dropped file', () => {
       storedZip({
         '3D/3dmodel.model': model(
           `<object id="1">${meshXml(box(side, side, 5))}</object>`,
-          Array.from({ length: n }, (_, i) => `<item objectid="1" transform="1 0 0 0 1 0 0 0 1 ${i * 400} 0 0"/>`).join(''),
+          Array.from({ length: n }, (_, i) => `<item objectid="1" transform="1 0 0 0 1 0 0 0 1 ${i * 400} 0 0"/>`).join(
+            '',
+          ),
         ),
       });
     const { about } = readModel('plates.3mf', items(3, 100));
@@ -159,8 +166,9 @@ describe('F-121-T12: what is refused', () => {
     assert.ok(large.length < 1024 * 1024);
     assert.throws(() => readModel('x.3mf', large), refused('too-much'));
     // One that says it is small and is not.
-    assert.throws(() => readModel('x.3mf', deflated('3D/3dmodel.model', Buffer.alloc(200 * 1024 * 1024, 0x20), 10)), (e) =>
-      ['too-much', 'damaged'].includes((e as ModelRefused).code),
+    assert.throws(
+      () => readModel('x.3mf', deflated('3D/3dmodel.model', Buffer.alloc(200 * 1024 * 1024, 0x20), 10)),
+      (e) => ['too-much', 'damaged'].includes((e as ModelRefused).code),
     );
   });
 
@@ -172,16 +180,14 @@ describe('F-121-T12: what is refused', () => {
     assert.throws(() => readModel('x.3mf', storedZip({ '3D/3dmodel.model': loop })), refused('damaged'));
     const levels = Array.from(
       { length: 7 },
-      (_, i) => `<object id="${i + 2}"><components>${`<component objectid="${i + 1}"/>`.repeat(20)}</components></object>`,
+      (_, i) =>
+        `<object id="${i + 2}"><components>${`<component objectid="${i + 1}"/>`.repeat(20)}</components></object>`,
     ).join('');
     const bomb = model(`<object id="1">${meshXml(box(1, 1, 1))}</object>${levels}`, '<item objectid="8"/>');
     assert.throws(() => readModel('x.3mf', storedZip({ '3D/3dmodel.model': bomb })), refused('too-much'));
     const head = Buffer.alloc(84);
     head.writeUInt32LE(400_001, 80);
-    assert.throws(
-      () => readModel('x.stl', Buffer.concat([head, Buffer.alloc(400_001 * 50)])),
-      refused('too-much'),
-    );
+    assert.throws(() => readModel('x.stl', Buffer.concat([head, Buffer.alloc(400_001 * 50)])), refused('too-much'));
   });
 
   it('a document type or a path out of the 3D folder is not followed', () => {
@@ -229,7 +235,8 @@ describe('F-121-T12: where it is kept', () => {
       rmSync(home, { recursive: true, force: true });
     }
   };
-  const drop = (home: string, name: string, content = one(project())) => keepModel(home, name, readModel(name, content));
+  const drop = (home: string, name: string, content = one(project())) =>
+    keepModel(home, name, readModel(name, content));
 
   it('lands in misc under a plain name, never over another file', () =>
     withHome((home) => {

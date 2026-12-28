@@ -134,7 +134,12 @@ describe('F-121-T12: "print this"', () => {
     drop('stand.3mf', mini());
     print('print this in PLA x2');
     const { args } = sliced[0]!;
-    assert.deepEqual(args.slice(args.indexOf('--orient'), args.indexOf('--orient') + 4), ['--orient', '0', '--arrange', '1']);
+    assert.deepEqual(args.slice(args.indexOf('--orient'), args.indexOf('--orient') + 4), [
+      '--orient',
+      '0',
+      '--arrange',
+      '1',
+    ]);
     drop('clip.stl', Buffer.from(cubeStl()));
     print('print this in PLA x2');
     assert.equal(sliced[1]!.args[sliced[1]!.args.indexOf('--orient') + 1], '1');
@@ -154,15 +159,18 @@ describe('F-121-T12: "print this"', () => {
 
 describe('F-121-T12: the slicing base', () => {
   it('gets the settings, checks them and says what it used; an older base uses none, and that is said', async (t) => {
-    const sender = homeWith(t, { base: { id: 'NERV-91' }, prints: { slicer: 'NERV-92' } });
+    const sender = homeWith(t, { base: { id: 'NERV-91', name: 'Invented' }, prints: { slicer: 'NERV-92' } });
     const other = homeWith(t);
     sender.drop('stand.3mf', mini());
     const waiting = sender.print('print this in PLA');
     const send =
       (change: (m: PartTransfer) => PartTransfer = (m) => m) =>
       async (_base: string, message: PartTransfer) =>
-        (await receivePartTransfer(other.home, ['NERV-91'], 'NERV-91', change(structuredClone(message)), { exec: other.exec }))
-          .value;
+        (
+          await receivePartTransfer(other.home, ['NERV-91'], 'NERV-91', change(structuredClone(message)), {
+            exec: other.exec,
+          })
+        ).value;
     const done = await completeRemotePrint(sender.home, waiting.remote!, send());
     assert.match(done.reply, /4 walls, 30% infill, supports/);
     assert.equal(other.sliced[0]!.process.wall_loops, '4');
@@ -176,7 +184,12 @@ describe('F-121-T12: the slicing base', () => {
     assert.equal(other.sliced[1]!.process.wall_loops, '2');
 
     const bad = (m: PartTransfer) => {
-      (m.request as { settings?: unknown }).settings = { walls: 9000, infill: '10; M999', supports: 1, post_process: 'x' };
+      (m.request as { settings?: unknown }).settings = {
+        walls: 9000,
+        infill: '10; M999',
+        supports: 1,
+        post_process: 'x',
+      };
       return m;
     };
     await completeRemotePrint(sender.home, waiting.remote!, send(bad));
@@ -189,7 +202,7 @@ describe('F-121-T12: the slicing base', () => {
 describe('F-121-T12: POST /api/prints/drop', () => {
   it('takes a model from the owner’s own sign-ins only, and answers what it read', async (t) => {
     const { home, store } = homeWith(t);
-    const token = 'invented-admin-token';
+    const token = 'invented-admin-token-of-this-test';
     const server = makeServer(store, token, { printHome: home });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
     t.after(async () => {
@@ -201,9 +214,16 @@ describe('F-121-T12: POST /api/prints/drop', () => {
       const r = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
         method: 'POST',
         body: JSON.stringify(value),
-        headers: { ...(bearer && { authorization: `Bearer ${bearer}` }), 'content-type': 'application/json', ...headers },
+        headers: {
+          ...(bearer && { authorization: `Bearer ${bearer}` }),
+          'content-type': 'application/json',
+          ...headers,
+        },
       });
-      return { status: r.status, body: (await r.json()) as Record<string, any> };
+      return {
+        status: r.status,
+        body: (await r.json()) as { code?: string; token?: string; stl?: string; about?: unknown },
+      };
     };
     const { code } = (await call('session/codes', token)).body;
     const session = String((await call('session/exchange', '', { code })).body.token);

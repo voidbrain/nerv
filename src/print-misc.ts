@@ -1,5 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { droppedFor, lastDropped } from './model-file.ts';
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
 import { checkPrintability } from './printability.ts';
@@ -24,6 +25,8 @@ export interface MiscPhrase {
   count?: number;
   /** The material the owner named ("in PLA"); absent: the only profile of the base, or a question. */
   material?: string;
+  /** F-121-T12: "print this", "stampa questo": the last file dropped on the page. */
+  last?: true;
 }
 
 const MISC =
@@ -39,17 +42,32 @@ const ARTICLE = /^(?:(?:il|lo|la|i|gli|le|the)\s+|l['’]\s*)/iu;
 const POLITE = /[\s,]+(?:per\s+favore|please)$/iu;
 
 const QUOTED = /["“]([^"“”]+)["”]/gu;
+const PRINT = /^(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+(.+)$/iu;
+const THIS =
+  /^(?:(?:of|di)\s+)?(?:this|quest[oa]|(?:(?:this|last|dropped|quest[oa]|ultimo)\s+(?:one|file|model|modello)))$/iu;
+/** ", PLA" and ", material PLA" after "print this". */
+const LISTED = /[,;]\s*(?:material[ei]?:?\s+)?(?=(?:tpu|pla|asa|abs|petg)\b)/iu;
 
-/** Parse a misc print request; undefined when the phrase does not end in "da misc" / "from misc". */
+/** Parse a misc print request; undefined when the phrase does not name misc ("da misc", "from misc") nor "this". */
 export function parseMiscPhrase(phrase: string): MiscPhrase | undefined {
   // A name in quotes is taken whole, whatever words it holds ("hook in pla.stl").
   const quoted: string[] = [];
   const plain = phrase.trim().replace(QUOTED, (_all, text: string) => `quoted${quoted.push(text) - 1}`);
-  const found = MISC.exec(plain);
-  if (!found) return undefined;
   const whole = (text: string) => text.replace(/^quoted(\d+)$/iu, (all, n: string) => quoted[Number(n)] ?? all);
+  const found = MISC.exec(plain);
+  if (!found) {
+    const words = PRINT.exec(plain)?.[1];
+    const request = words && miscOptions(words.replace(LISTED, ' in '), whole);
+    return request && THIS.test(request.name) ? { ...request, name: '', last: true } : undefined;
+  }
   // Options may stand before or after "misc": "2 copie di clip da misc", "clip da misc, 2 copie in PLA".
-  let rest = `${found[1]!.trim()}${found[2]!.replace(/[\s.!?]+$/u, '')}`.replace(POLITE, '');
+  const request = miscOptions(`${found[1]!.trim()}${found[2]!}`, whole);
+  return THIS.test(request.name) ? { ...request, name: '', last: true } : request;
+}
+
+/** The count and the material of a request, and what is left: the words that name the file. */
+function miscOptions(words: string, whole: (text: string) => string): MiscPhrase {
+  let rest = words.replace(/[\s.!?]+$/u, '').replace(POLITE, '');
   let count: number | undefined;
   let material: string | undefined;
   const takeMaterial = () => {
@@ -124,7 +142,15 @@ export function prepareLoosePrint(
         ? `Su un piatto stanno al massimo ${deps.maxCopies} copie; chiedi di nuovo con meno.`
         : `At most ${deps.maxCopies} copies fit on a plate; ask again with fewer.`,
     );
-  const picked = pickMiscFile(home, misc.name, language);
+  const last = misc.last && lastDropped(home);
+  if (misc.last && !last)
+    return say(
+      it
+        ? 'Non hai ancora trascinato un file nella finestra Stampa, o non c’è più: trascinalo lì, oppure di’ "stampa <nome> da misc".'
+        : 'No file has been dropped in the Print window yet, or it is gone: drop it there, or say "print <name> from misc".',
+      { needsAnswer: true },
+    );
+  const picked: MiscFile = last ? { status: 'ok', file: `misc/${last.file}` } : pickMiscFile(home, misc.name, language);
   if (picked.status === 'ask') return say(picked.question, { needsAnswer: true });
   // A sliced file is not a model: slicing it again would drop what it was sliced for (F-121-T11 prints it as it is).
   if (/\.gcode\.3mf$/iu.test(picked.file))
@@ -148,7 +174,18 @@ export function prepareLoosePrint(
   const read = deps.read(home, picked.file);
   if (read.status !== 'ok')
     return say(`${plan}. ${it ? 'Non affettato' : 'Not sliced'}: ${read.reason}`, { sliced: false });
-  const check = checkPrintability(read.content, picked.file.slice(picked.file.lastIndexOf('.')), language);
+  const name = picked.file.slice('misc/'.length);
+  const dropped = droppedFor(home, name, read.content);
+  const measured = (face?: 'as-modelled') =>
+    checkPrintability(read.content, name.slice(name.lastIndexOf('.')), language, face);
+  // As its designer laid it, unless one part alone would not stand like that.
+  let settings = dropped?.settings;
+  let check = measured(settings?.asLaid && 'as-modelled');
+  if (!check.ok && settings?.asLaid && dropped?.parts === 1) {
+    settings = { ...settings };
+    delete settings.asLaid;
+    check = measured();
+  }
   if (!check.ok) return say(`${plan}. ${check.text}`, { sliced: false });
   const rotation = check.best?.orientation;
   const orientation =
@@ -157,7 +194,6 @@ export function prepareLoosePrint(
       : rotation?.rotateY !== undefined
         ? { rotateY: rotation.rotateY }
         : undefined;
-  const name = picked.file.slice('misc/'.length);
   return {
     prepared: {
       plan,
@@ -169,12 +205,14 @@ export function prepareLoosePrint(
         prints: 1,
         ...(copies > 1 ? { copies } : {}),
         ...(orientation ? { orientation } : {}),
+        ...(settings && Object.keys(settings).length ? { settings } : {}),
       },
       material: profile.material,
       externalSpool: spool,
       check: check.text,
       label: { parts: `${name} x${copies}`, drone: 'misc' },
-      named: [{ name, said: misc.name }],
+      named: [{ name, said: misc.name || name }],
+      ...(dropped ? { dropped } : {}),
     },
     content: read.content,
   };
@@ -311,7 +349,9 @@ export function printWords(
   let left = answer.slice(0, 500);
   let { name, material } = misc;
   const files = miscFiles(home);
-  const several = matching(files, name);
+  const last = misc.last && lastDropped(home)?.file;
+  if (misc.last && !last) return spoolWords(phrase, answer);
+  const several = last ? [last] : matching(files, name);
   if (several.length !== 1) {
     // The whole answer first ("la 2" is the file here), then without the spool, the material and its colour.
     const placed = spoolWords(`print ${left}`).phrase.replace(/^print\s+/u, '');
