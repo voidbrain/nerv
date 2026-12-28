@@ -179,6 +179,8 @@ export class ProcessClient {
           // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
           ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
           // F-143-T05: a test's own Openverse, which src/test-drivers.ts takes only under the test runner.
+          // F-154-T08: a stand-in for the claude program, likewise.
+          ...(process.env.NERV_TEST_CLAUDE ? { NERV_TEST_CLAUDE: process.env.NERV_TEST_CLAUDE } : {}),
           ...(process.env.NODE_TEST_CONTEXT && process.env.NERV_TEST_OPENVERSE_API
             ? { NERV_TEST_OPENVERSE_API: process.env.NERV_TEST_OPENVERSE_API }
             : {}),

@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import type { RouteName } from './model.ts';
 import { parseRouteDecision, type RouteDecision } from './route-decision.ts';
 /** Null means unavailable, including after timeout. `estimated: true` marks a sent cloud call whose usage was not reported. */
+/** F-154-T08: `subscription` is the owner's own Claude subscription: it has no price, and no euro limit counts it. */
+export type UsedRoute = RouteName | 'subscription';
 export interface UsageObservation {
-  route: RouteName;
+  route: UsedRoute;
   requestedModel: string;
   returnedModel: string | null;
   inputTokens: number | null;

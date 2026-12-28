@@ -21,7 +21,7 @@ export interface WhyInput {
       }
     | undefined;
 }
-const clip = (text: string, max = 160) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
+export const clip = (text: string, max = 160) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
 const stop = (text: string) => (/[.!?…]$/.test(text) ? text : text + '.');
 export function explainSortie(w: WhyInput): string {
   const l = w.last;

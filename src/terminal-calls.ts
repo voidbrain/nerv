@@ -4,7 +4,7 @@ import type { Terminals } from './terminals.ts';
 type Deps = ConstructorParameters<typeof Terminals>[0];
 
 /** What the terminals keep in the database, through the nervous process. */
-export const terminalCalls = (runtime: Runtime): Pick<Deps, 'record' | 'open' | 'layouts' | 'commands'> => ({
+export const terminalCalls = (runtime: Runtime): Pick<Deps, 'record' | 'open' | 'layouts' | 'commands' | 'talk'> => ({
   record: {
     open: (opening) => runtime.recordTerminalOpen(opening),
     close: (end) => runtime.recordTerminalClosed(end),
@@ -15,6 +15,7 @@ export const terminalCalls = (runtime: Runtime): Pick<Deps, 'record' | 'open' | 
     save: (entry) => runtime.saveOpenTerminal(entry),
     forget: (id) => runtime.forgetOpenTerminal(id),
   },
+  talk: (note) => runtime.nervous.call('terminal.talk', { ...note }),
   layouts: {
     read: (device) => runtime.terminalLayout(device),
     save: (device, windows) => runtime.saveTerminalLayout(device, windows),

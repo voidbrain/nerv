@@ -12,6 +12,7 @@ import { claudeRefusal, effortRefusal, listedModel, newestOfLines, offeredModels
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
 import { ollamaProvider } from './engine-provider.ts';
+import { misatoModel } from './subscription-config.ts';
 /**
  * Model setup (F-038): find Ollama on this machine and the models it has, and change which model Misato and Casper use,
  * from the CLI, `init` and the dashboard. Every change goes through validateModels before it is written, so a bad choice
@@ -78,7 +79,9 @@ function changeParams(p: RoleParams): RoleParams {
   return { ...localParamsOf(p), ...(p.effort !== undefined ? { effort: p.effort } : {}) };
 }
 /** A local role on a known model gets its evidence-based defaults for every parameter the owner did not set. */
-function withDefaults<T extends { route?: 'local' | 'cloud'; model?: string } & RoleParams>(role: T): T {
+function withDefaults<T extends { route?: 'local' | 'cloud' | 'subscription'; model?: string } & RoleParams>(
+  role: T,
+): T {
   const defaults = (role.route ?? 'local') === 'local' && role.model ? MODEL_PARAMETER_DEFAULTS[role.model] : undefined;
   if (!defaults) return role;
   return {
@@ -92,7 +95,9 @@ function withDefaults<T extends { route?: 'local' | 'cloud'; model?: string } & 
   };
 }
 export interface ModelChange {
-  misato?: { route: 'local' | 'cloud'; model?: string } & RoleParams;
+  misato?: { route: 'local' | 'cloud' | 'subscription'; model?: string } & RoleParams;
+  /** F-154-T08: the owner's own Claude subscription, off until the owner turns it on. */
+  subscription?: { enabled: boolean };
   casper?: { model: string };
   consultant?: ({ route?: 'local' | 'cloud'; model: string } & RoleParams) | null;
   cloud?: {
@@ -139,7 +144,7 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     const refused = model && (claudeRefusal(model) ?? (effort && effortRefusal(model, effort)));
     if (refused) throw new Error(refused);
   };
-  if (change.misato?.route === 'cloud') claude(change.misato.model, change.misato.effort);
+  if (change.misato && change.misato.route !== 'local') claude(change.misato.model, change.misato.effort);
   if (change.consultant?.route === 'cloud') claude(change.consultant.model, change.consultant.effort);
   if (change.cloud?.model && listedModel('claude', change.cloud.model)?.lifecycle === 'retired')
     claude(change.cloud.model);
@@ -154,10 +159,13 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     const newest = newestOfLines(offeredModels('claude') ?? []).find((m) => m.line === name);
     next.shortDecided = { ...next.shortDecided, [name]: newest?.id ?? model };
   }
+  if (change.subscription) next.subscription = { ...next.subscription, enabled: change.subscription.enabled };
   const roles = { ...(next.roles ?? {}) };
   if (change.misato) {
     if (change.misato.route === 'cloud' && !(change.cloud?.enabled ?? next.cloud?.enabled))
       throw new Error('Turn the cloud route on first (models cloud on), with its key in place (models key).');
+    if (change.misato.route === 'subscription' && !next.subscription?.enabled)
+      throw new Error('Turn your Claude subscription on first (models subscription on).');
     // F-155-T03: the optional fallback flag belongs to the role, not to one model choice: a model change keeps it.
     const keepFallback = roles.misato?.fallback;
     roles.misato = withDefaults({
@@ -209,6 +217,8 @@ export function planModels(current: Models, change: ModelChange, installed?: str
   }
   if (next.roles?.misato?.route === 'cloud' && !next.cloud?.enabled)
     throw new Error('Misato is on the cloud route: move Misato to a local model before turning the cloud route off.');
+  if (next.roles?.misato?.route === 'subscription' && !next.subscription?.enabled)
+    throw new Error('Misato is on your Claude subscription: move Misato to another model before turning it off.');
   return validateModels(next, true);
 }
 /** F-154-T03: what the short names mean until the owner says otherwise (`models short`, F-259-T03). */
@@ -218,7 +228,7 @@ export const CLOUD_MODEL_SHORT: Record<string, CloudModel> = {
   opus: DEFAULT_OPUS,
 };
 const ROLE_SET_USAGE =
-  'Usage: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off';
+  'Usage: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set misato subscription [haiku|sonnet|opus] | models set casper MODEL | models set consultant off';
 /** F-154-T03: parses `models set <role> ...` into a validated-shape change; a bare model name stays local (old wording). */
 export function parseRoleSet(
   role: 'misato' | 'casper' | 'consultant',
@@ -232,6 +242,7 @@ export function parseRoleSet(
     throw new Error(`Name the model: models set ${role} local MODEL, or cloud haiku|sonnet|opus.`);
   };
   if (!rest.length) usage();
+  if (rest[0] === 'subscription' && role !== 'misato') throw new Error('Your Claude subscription is only for Misato.');
   if (role === 'casper') {
     if (rest[0] === 'cloud')
       throw new Error('Casper stays on the local route always: it sees the action arguments, which may be private.');
@@ -245,12 +256,12 @@ export function parseRoleSet(
     if (rest.length > 1) usage();
     return { consultant: null };
   }
-  if (rest[0] === 'cloud') {
+  if (rest[0] === 'cloud' || (rest[0] === 'subscription' && role === 'misato')) {
     if (rest.length > 2) usage();
     const named = rest[1] ? (short[rest[1] as keyof ShortNames] ?? CLOUD_MODEL_SHORT[rest[1]] ?? rest[1]) : undefined;
     if (role === 'consultant' && !named) nameTheModel();
     return role === 'misato'
-      ? { misato: { route: 'cloud', ...(named ? { model: named } : {}) } }
+      ? { misato: { route: rest[0], ...(named ? { model: named } : {}) } }
       : { consultant: { route: 'cloud', model: named! } };
   }
   const local = rest[0] === 'local';
@@ -268,12 +279,12 @@ export interface ModelSetup {
 /** Which route and model each role really uses, after defaults: what the owner sees and picks from.
     F-154-T05: the parameters the role carries come with it (only the ones set). */
 export function effectiveRoles(m: Models): {
-  misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
+  misato: { route: 'local' | 'cloud' | 'subscription'; model: string; params?: RoleParams } | null;
   casper: { model: string } | null;
   consultant: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
 } {
   const route = m.roles?.misato?.route ?? (m.local ? 'local' : m.cloud?.enabled ? 'cloud' : undefined);
-  const misatoModel = m.roles?.misato?.model ?? (route === 'cloud' ? m.cloud?.model : m.local?.model);
+  const model = misatoModel(m, route);
   const casperModel = m.local ? (m.roles?.casper?.model ?? m.local.model) : undefined;
   const paramsOf = (p?: RoleParams): RoleParams | undefined => {
     if (!p) return undefined;
@@ -284,8 +295,7 @@ export function effectiveRoles(m: Models): {
   const consultantParams = paramsOf(m.roles?.consultant);
   const consultantRoute = m.roles?.consultant?.route ?? 'local';
   return {
-    misato:
-      route && misatoModel ? { route, model: misatoModel, ...(misatoParams ? { params: misatoParams } : {}) } : null,
+    misato: route && model ? { route, model, ...(misatoParams ? { params: misatoParams } : {}) } : null,
     casper: casperModel ? { model: casperModel } : null,
     consultant:
       m.roles?.consultant && (consultantRoute === 'cloud' ? m.cloud : m.local)
@@ -323,12 +333,13 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
     `Consultant (advice before Misato plans): ${r.consultant ? `${r.consultant.route} · ${r.consultant.model}${paramsText(m.roles?.consultant ?? {}) ? ` · ${paramsText(m.roles?.consultant ?? {})}` : ''}` : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? DEFAULT_OPUS} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
+    `Your Claude subscription (Misato only, no API credit): ${m.subscription?.enabled ? 'on' : 'off'}`,
     ...(spendLine ? [spendLine] : []),
     ...newModelLines(m),
     found.reachable
       ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : `no models yet (ollama pull ${CHOSEN_MODELS.planner})`}`
       : `Ollama: ${found.error ?? 'not found'}`,
     '',
-    'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
+    'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models subscription on|off | models set misato subscription [haiku|sonnet|opus] | models key',
   ].join('\n');
 }
