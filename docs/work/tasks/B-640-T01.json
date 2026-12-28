@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-640-T01",
+  "parent": "B-640",
+  "title": "Failing test first: a queue names what a finished job's open step waits for, and leaves out one whose package NERV could not add",
+  "goal": "\"Waits for you\" is said only for something the owner can decide",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first, across the coding job, its package card and the queue supervisor.",
+    "A job that asked for a package NERV could not add: its step is left out with a note that names the package, why it was not added and that a coding session outside the queue adds it. The queue goes on with its other steps. Opened again later, the step starts again.",
+    "While the package card waits, the queue names the package and says that it waits for the owner's yes or no; after a no, or when nobody answered in time, it names what the owner can still do. While NERV installs the package or the job runs again with it, the queue says so and asks nothing.",
+    "A job that only did not report its step still waits for the owner, with the three things to choose from named. English and Italian.",
+    "2026-12-28, implemented in src/ended-job.ts. Limit: NERV knows what is missing only for packages. A job that ends without a change for another reason says it in its own report, and its step still reads as one the owner settles. A second package request by the job that went on is known to the queue only once it has a card"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/B-640.json",
+    "docs/work/records/B-640.md",
+    "docs/work/tasks/B-640-T01.json",
+    "docs/work/tasks/B-640-T02.json",
+    "src/ended-job.ts",
+    "src/coding-job-runner.ts",
+    "src/job-rules.ts",
+    "src/package-install.ts",
+    "src/package-request.ts",
+    "src/queue-grants.ts",
+    "src/queue-supervisor.ts",
+    "src/store.ts",
+    "test/ended-job.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2943,
+      "note": "recorded"
+    }
+  ]
+}

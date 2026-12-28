@@ -21,7 +21,8 @@ export type QueueJobState = 'running' | 'ended' | 'failed' | 'interrupted';
  * F-221-T01: why a job ended failed, as the job's own end says it (never read from an agent's summary): a run
  * failure, a stop by the owner, or a usage limit whose session resumes itself (F-090-T04).
  */
-export type JobEndCause = RunFailureCause | 'cancelled' | 'session-resume';
+/** B-640-T01: 'package': NERV could not add the package that the job asked for. */
+export type JobEndCause = RunFailureCause | 'cancelled' | 'session-resume' | 'package';
 export interface JobEnd {
   cause?: JobEndCause;
   /** When the usage limit resets (ISO time). */

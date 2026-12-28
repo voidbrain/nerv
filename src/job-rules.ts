@@ -3,6 +3,7 @@
  * that run in its repository: fewer than the limit run, none is on the same record or area, and none changes a file the
  * new one is expected to change. Pure; src/job-neighbours.ts reads what is compared. Plain TypeScript.
  */
+import type { PrWait } from './queues.ts';
 import type { DateLanguage } from './dates.ts';
 
 /** Owner 2026-12-18: this many coding jobs at once in one repository (config `codingJobsPerRepo`). */
@@ -108,3 +109,17 @@ export function jobWaitText(w: JobWait, language: DateLanguage): string {
 
 /** That a job holds the repository, whichever it is. */
 export const busyText = (repo: string, language: DateLanguage): string => TEXT[language].busy(repo);
+
+/** The wait for open PRs to land or drafts to close, for the queue's line. */
+export function prWaitText(w: PrWait, language: 'en' | 'it'): string {
+  const it = language === 'it';
+  if (w.open === null)
+    return it ? `le PR aperte di ${w.repo} non si contano` : `the open PRs of ${w.repo} cannot be counted`;
+  if (w.draftCap !== undefined)
+    return it
+      ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine`
+      : `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some`;
+  return it
+    ? `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`
+    : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`;
+}

@@ -4,6 +4,7 @@
  * call (ten in one call go over GitHub's resource limit); job by job, the same count takes a REST call for every
  * unfinished run. Plain TypeScript.
  */
+import { githubLimit, refusedForLimit } from './github-limit.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 
 /** A queue starts no new step while more check jobs than this wait (config.json queueWaitingChecksLimit). Owner 2026-12-22. */
@@ -17,7 +18,11 @@ export const BUSY_GAP_MS = 10 * 60_000;
 
 const FRESH_MS = 3 * 60_000;
 const KEPT_MS = 10 * 60_000;
+/** GitHub's request limit renews within an hour. */
+const LIMIT_MS = 60 * 60_000;
 const PART = 2;
+/** Open PRs a page: GitHub's price goes by what a question may open, and few repositories have more (B-516-T16). */
+const PAGE = 10;
 
 /** The check jobs that wait; when the oldest run that has one began (GitHub gives a queued job no time of its own). */
 export interface Waiting {
@@ -25,6 +30,8 @@ export interface Waiting {
   oldest: number | null;
   /** The repositories not in the count: GitHub did not answer for them for 10 minutes. */
   unread: string[];
+  /** B-516-T16: the count is an old one, since GitHub's request limit is used up: when it was read, when that renews. */
+  kept?: { at: number; renews: number | null };
 }
 
 interface Commit {
@@ -53,7 +60,7 @@ const query = (pages: readonly Page[]) =>
     .map(
       ({ name, after }, i) =>
         `r${i}:repository(owner:"voidbrain",name:${JSON.stringify(name)}){` +
-        `pullRequests(states:OPEN,first:30,${after ? `after:${JSON.stringify(after)},` : ''}orderBy:{field:CREATED_AT,direction:DESC})` +
+        `pullRequests(states:OPEN,first:${PAGE},${after ? `after:${JSON.stringify(after)},` : ''}orderBy:{field:CREATED_AT,direction:DESC})` +
         '{pageInfo{hasNextPage endCursor} nodes{commits(last:1){nodes{commit{...c}}}}}' +
         (after ? '}' : ' defaultBranchRef{target{...on Commit{history(first:3){nodes{...c}}}}}}'),
     )
@@ -106,37 +113,61 @@ export class WaitingChecks {
   /** Each part's last good count, by its repositories. */
   private readonly last = new Map<string, Omit<Waiting, 'unread'> & { at: number }>();
   private failed: unknown;
+  private readonly renews: () => Promise<number | null>;
+  /**
+   * B-516-T16: GitHub refused a read for its request limit: when that renews, if it says, and until when the last counts
+   * hold (an hour at most when it does not say), even when a later read fails for another reason.
+   */
+  private refused: { renews: number | null; until: number } | null = null;
 
-  constructor(gh: GhRun = ghLater, now: () => number = Date.now) {
+  constructor(
+    gh: GhRun = githubLimit.heard(ghLater),
+    now: () => number = Date.now,
+    renews = () => githubLimit.renews(),
+  ) {
     this.gh = gh;
+    this.renews = renews;
     this.now = now;
   }
 
   /**
    * The check jobs that wait in `repos`. A part GitHub does not answer for keeps its last count for 10 minutes, then
-   * its repositories are `unread`; with every part unread, it rejects.
+   * its repositories are `unread`; one it refuses for its request limit keeps it until GitHub answers again (B-516-T16).
+   * With every part unread, it rejects.
    */
   async read(repos: readonly string[]): Promise<Waiting> {
     const parts: string[][] = [];
     for (let i = 0; i < repos.length; i += PART) parts.push(repos.slice(i, i + PART));
     if (this.now() - this.asked >= FRESH_MS) {
       const at = (this.asked = this.now());
+      let refused = false;
+      let failed = false;
       await Promise.all(
         parts.map((part) =>
           countWaiting(part, this.gh).then(
             (count) => void this.last.set(part.join(), { ...count, at }),
-            (e: unknown) => void (this.failed = e),
+            (e: unknown) => {
+              this.failed = e;
+              failed = true;
+              refused ||= refusedForLimit(e);
+            },
           ),
         ),
       );
+      if (refused) {
+        const renews = await this.renews();
+        this.refused = { renews, until: renews ?? at + LIMIT_MS };
+      } else if (!failed || (this.refused && this.refused.until <= at)) this.refused = null;
     }
     const total: Waiting = { count: 0, oldest: null, unread: [] };
     for (const part of parts) {
       const last = this.last.get(part.join());
-      if (!last || this.now() - last.at >= KEPT_MS) {
+      if (!last || (!this.refused && this.now() - last.at >= KEPT_MS)) {
         total.unread.push(...part);
         continue;
       }
+      if (this.refused && last.at < this.asked)
+        total.kept = { at: Math.min(last.at, total.kept?.at ?? Infinity), renews: this.refused.renews };
       total.count += last.count;
       if (last.oldest !== null) total.oldest = Math.min(last.oldest, total.oldest ?? Infinity);
     }

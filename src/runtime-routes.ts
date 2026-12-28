@@ -13,6 +13,7 @@ import { writeModels } from './model-setup-store.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { McpHealth } from './runtime-tools.ts';
 import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';
+import { githubLimit } from './github-limit.ts';
 import { degradedReasons, type RouteHealth } from './route-health.ts';
 import type { Method, ModelCall } from './rpc.ts';
 import type { RuntimeInstrumentality } from './runtime-instrumentality.ts';
@@ -213,6 +214,7 @@ export class RuntimeRoutes {
         ...this.failing(),
       ],
       mcp,
+      github: githubLimit.short(),
       localModels: await this.localModels(),
       ...(await this.coordinator()),
       agentLoop: 'not implemented',

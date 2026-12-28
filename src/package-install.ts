@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
-import { besideJobsGitEnv, commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
-import { landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
-import { GIT_GUARD } from './verified-git.ts';
+import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
+import { lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
+import { branchFile, DEP_KEYS, landedFiles, upgradeOf, type Upgrade } from './package-upgrade.ts';
 
 /**
  * F-228-T04: installs an approved package for a coding job, outside the job's sandbox and never in its worktree.
@@ -16,13 +16,16 @@ import { GIT_GUARD } from './verified-git.ts';
  * default branch must come from the registry with a sha512 integrity and pass the gate (F-228-T03) itself. Only then
  * do the two files go to a fresh folder (no `.npmrc`, no node_modules) where npm resolves the package with every
  * lifecycle script off, no user or global npm config and the registry named; after it, package.json may differ only by
- * the named dependency, nothing already locked may change, and every new entry passes the same checks. npm then
+ * the named dependency, nothing else already locked may change, and every new entry passes the same checks. npm then
  * fetches the tarballs into the cache (integrity checked, scripts off) so the job's `npm ci --offline` finds them, and
  * NERV commits only the two files on the job branch, with git given the job's Git folder by name (B-390).
  */
 export const PUBLIC_REGISTRY = 'https://registry.npmjs.org';
 
-export type InstallOutcome = { ok: true; commit: string } | { ok: false; why: string; owner?: string[] };
+export type InstallOutcome =
+  | { ok: true; commit: string }
+  /** `again` (B-640-T01): the package is not what stopped it, so asking the job again can help; `upgrade`: the owner is asked for one. */
+  | { ok: false; why: string; owner?: string[]; again?: true; upgrade?: Upgrade };
 
 export interface InstallInput {
   repoPath: string;
@@ -31,6 +34,8 @@ export interface InstallInput {
   /** The repository's default branch: its lockfile on origin is the base nothing needs approving in. */
   baseBranch: string;
   request: PackageRequest;
+  /** B-640-T02: the version in use that this one replaces, as the owner's card said; absent for a new package. */
+  replaces?: string;
   /** The F-228-T03 gate for one resolved package. */
   gate: (pkg: { name: string; version: string; integrity?: string }) => GateVerdict;
   signal?: AbortSignal;
@@ -42,7 +47,6 @@ export interface InstallInput {
 
 const run = promisify(execFile);
 const FILES = ['package.json', 'package-lock.json'] as const;
-const DEP_KEYS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 /** A registry version, range or tag: no URL, path, git, alias (`npm:`) or GitHub shorthand. */
 const REGISTRY_SPEC = /^[A-Za-z0-9_.^~<>=|* -]*$/;
 const stderr = (e: unknown) => String((e as { stderr?: string }).stderr ?? e).slice(0, 300);
@@ -146,15 +150,8 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const registry = (input.registry ?? PUBLIC_REGISTRY).replace(/\/+$/, '');
   const id = `${req.name}@${req.version}`;
   const repoPath = resolve(input.repoPath);
-  const show = async (file: string) =>
-    (
-      await run('git', [...GIT_GUARD, '-C', repoPath, 'cat-file', 'blob', `refs/heads/${input.branch}:${file}`], {
-        encoding: 'utf8',
-        env: besideJobsGitEnv(repoPath, process.env),
-        maxBuffer: 64 * 1024 * 1024,
-      })
-    ).stdout;
-  let before: Record<string, string>;
+  const show = (file: string) => branchFile(repoPath, input.branch, file);
+  let before: Record<(typeof FILES)[number], string>;
   let pkg: Record<string, unknown>;
   try {
     before = { 'package.json': await show('package.json'), 'package-lock.json': await show('package-lock.json') };
@@ -163,8 +160,15 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   } catch {
     return { ok: false, why: `the job branch has no readable package.json and npm lockfile (v2 or v3)` };
   }
-  if (DEP_KEYS.some((k) => (pkg[k] as Record<string, unknown> | undefined)?.[req.name] !== undefined))
+  // B-640-T02: read again here, so that what the owner approved is what changes.
+  const landed = await landedFiles(repoPath, input.branch, input.baseBranch, input.signal);
+  const upgrade = upgradeOf(req, before, landed);
+  if (upgrade && 'why' in upgrade) return { ok: false, why: upgrade.why };
+  if (upgrade && input.replaces === undefined)
     return { ok: false, why: `${req.name} is already a dependency in package.json` };
+  if (upgrade?.replaces !== input.replaces)
+    return { ok: false, why: `${req.name} is in use at ${upgrade?.replaces ?? 'no version'}, not ${input.replaces}` };
+  const dev = upgrade ? upgrade.dev : req.dev;
   const foreign = foreignSpec(pkg);
   if (foreign) return { ok: false, why: `package.json names ${foreign}: only a registry version or range is allowed` };
   // F-228-T07: npm needs every workspace package.json to resolve; each is read from the branch and checked like the root.
@@ -187,13 +191,9 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       }
     }
   }
-  let base = new Map<string, unknown>();
-  try {
-    const landed = await landedFile(repoPath, input.baseBranch, 'package-lock.json', undefined, input.signal);
-    if (landed) base = new Map(Object.entries((JSON.parse(landed) as { packages?: object }).packages ?? {}));
-  } catch {
-    // An unreadable base: every entry of the branch goes through the gate.
-  }
+  // No lockfile on main: every entry of the branch goes through the gate.
+  const landedLock = JSON.parse(landed?.main['package-lock.json'] || '{}') as { packages?: object };
+  const base = new Map<string, unknown>(Object.entries(landedLock.packages ?? {}));
   const branchLock = checkLock(before['package-lock.json']!, base, registry, input.gate);
   if (branchLock) return { ok: false, ...branchLock };
 
@@ -228,7 +228,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
         ...(input.signal ? { signal: input.signal } : {}),
       });
     try {
-      await npm(['install', id, '--package-lock-only', '--save-exact', req.dev ? '--save-dev' : '--save-prod']);
+      await npm(['install', id, '--package-lock-only', '--save-exact', dev ? '--save-dev' : '--save-prod']);
     } catch (e) {
       return { ok: false, why: `npm could not resolve ${id}: ${stderr(e)}` };
     }
@@ -237,17 +237,23 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       string
     >;
     const newPkg = JSON.parse(after['package.json']!) as Record<string, unknown>;
-    const depKey = req.dev ? 'devDependencies' : 'dependencies';
+    const depKey = dev ? 'devDependencies' : 'dependencies';
     if (
       (newPkg[depKey] as Record<string, unknown> | undefined)?.[req.name] !== req.version ||
+      DEP_KEYS.some(
+        (k) => k !== depKey && (newPkg[k] as Record<string, unknown> | undefined)?.[req.name] !== undefined,
+      ) ||
       !isDeepStrictEqual(withoutDep(newPkg, req.name), withoutDep(pkg, req.name))
     )
       return { ok: false, why: 'package.json changed beyond the named package' };
 
     const old = lockEntries(before['package-lock.json']!);
     const now = lockEntries(after['package-lock.json']!);
+    const moved = upgrade ? `node_modules/${req.name}` : undefined;
+    if (moved && (now.get(moved)?.name !== req.name || now.get(moved)?.version !== req.version))
+      return { ok: false, why: `npm did not lock ${id}` };
     for (const [path, e] of old)
-      if (!isDeepStrictEqual(now.get(path)?.raw, e.raw))
+      if (path !== moved && !isDeepStrictEqual(now.get(path)?.raw, e.raw))
         return { ok: false, why: `the lockfile changed beyond the named package: ${path}` };
     const oldRoot = JSON.parse(before['package-lock.json']!).packages?.[''] ?? {};
     const newRoot = JSON.parse(after['package-lock.json']!).packages?.[''] ?? {};
@@ -269,7 +275,8 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     } catch (e) {
       return { ok: false, why: `npm could not fetch ${id}: ${stderr(e)}` };
     }
-    return await commitOnJobBranch(input, repoPath, after, `chore(deps): add ${id} (NERV package request: ${req.why})`);
+    const what = upgrade ? `update ${req.name} from ${upgrade.replaces} to ${req.version}` : `add ${id}`;
+    return await commitOnJobBranch(input, repoPath, after, `chore(deps): ${what} (NERV package request: ${req.why})`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

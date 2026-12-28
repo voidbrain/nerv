@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
+import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import { killChild } from './kill-child.ts';
 import { inTurn, joinSharedConfig, replaceAdminFile, type SharedConfigJob } from './shared-git-config.ts';
@@ -248,6 +249,7 @@ export function defaultPrOpener(
   dirs: readonly string[] = toolDirs(),
   timeoutMs = GH_TIMEOUT_MS,
 ): string {
+  const where = { cwd: opts.repoPath, env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)) };
   try {
     return execFileSync(
       'gh',
@@ -255,20 +257,18 @@ export function defaultPrOpener(
         ...['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title],
         ...['--body', opts.body, ...(opts.draft ? ['--draft'] : [])],
       ],
-      {
-        cwd: opts.repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-        env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)),
-        timeout: timeoutMs,
-      },
+      { ...where, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: timeoutMs },
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
     // B-436-T03: a second try after an unknown outcome: the branch has its PR already, and gh names it.
     const open = /already exists:\s*(https:\/\/\S+)/.exec(String((e as { stderr?: unknown }).stderr ?? ''))?.[1];
     if (open) return open;
-    throw timedOut('gh pr create', timeoutMs, e);
+    const late = timedOut('gh pr create', timeoutMs, e);
+    if (late !== e) throw late;
+    const refused = prCreateRefused(e, opts, where); // B-516-T15
+    if (typeof refused === 'string') return refused;
+    throw refused;
   }
 }
 

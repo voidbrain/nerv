@@ -1027,8 +1027,8 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
   'coding.install_package': {
     about:
-      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval.",
-    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
+      "NERV's own card for an npm package a coding job asked for: one that no repository of the owner uses, or a newer version of one in use; installs it with scripts off only after the owner's approval.",
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string, "replaces"?: the version in use}',
   },
   'lane.approve': {
     about:
@@ -1891,14 +1891,14 @@ function executeRaw(
       });
     }
     case 'coding.install_package': {
-      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
+      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why', 'replaces']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
       if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
-      return backend.codingJobs.approvePackage(
-        { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') },
-        context.sortieId,
-      );
+      const card = { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') };
+      const replaces = args.replaces === undefined ? {} : { replaces: text(args, 'replaces') };
+      const dev = typeof args.dev === 'boolean' ? { dev: args.dev } : {};
+      return backend.codingJobs.approvePackage({ ...card, ...replaces, ...dev }, context.sortieId);
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
