@@ -16,7 +16,7 @@ import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
-import { dropRoots, quotePath, readDropped, readRemotePath, searchDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, readRemotePath, saidSilent, searchDropped } from './terminal-drop.ts';
 import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
@@ -731,8 +731,7 @@ export class Terminals {
         for (const viewer of entry.viewers) if (viewer !== client) viewer.send(watch(entry));
       }
     });
-    // The only view types; one that joins others watches, so a phone that looks changes nothing. First of all, so its
-    // emulator has the size before the kept output.
+    // The only view types, one that joins others watches; told first, so the size stands before the kept output.
     if (entry.viewers.size) client.send(watch(entry));
     else entry.typist = client;
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
@@ -745,6 +744,7 @@ export class Terminals {
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
     // It may have answered after the page read the list.
     if (entry.host && !entry.ssh) client.send(CONNECTED);
+    if (entry.gone) client.send(JSON.stringify({ gone: true }));
     entry.joined = true;
     entry.viewers.add(client);
   }
@@ -838,7 +838,7 @@ export class Terminals {
       found,
       partial,
       unread: unread.slice(0, 3).map(short),
-      silent: silent.slice(0, 5).map(short),
+      ...saidSilent(silent.map(short)),
       unsafe: found.length < paths.length,
     };
   }

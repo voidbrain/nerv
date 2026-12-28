@@ -90,13 +90,18 @@ test(
         await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
         await until(`${perRow} === 4`, 5000);
         // B-296-T02: the cards of a row share one height; a title clamps at two lines, its whole text in the tooltip.
+        const oneHeight = `(() => { const h = ${rows}.slice(0, 4).map((r) => Math.round(r.getBoundingClientRect().height)); return Math.max(...h) - Math.min(...h); })()`;
+        assert.equal(await evaluate(oneHeight), 0, 'one height per row');
+        // B-645: the session's line under a card is longer on some days, and takes one line more there.
+        const session = `[...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-turn-session"]')]`;
         assert.equal(
           await evaluate(
-            `(() => { const h = ${rows}.slice(0, 4).map((r) => Math.round(r.getBoundingClientRect().height)); return Math.max(...h) - Math.min(...h); })()`,
+            `(() => { const [s] = ${session}; const before = s.getBoundingClientRect().height; s.firstElementChild.textContent = 'invented words '.repeat(8); return s.getBoundingClientRect().height > before; })()`,
           ),
-          0,
-          'one height per row',
+          true,
+          'the session line grew',
         );
+        assert.equal(await evaluate(oneHeight), 0, 'one height per row, also over a longer session line');
         assert.deepEqual(
           await evaluate(
             `(() => { const t = ${rows}[1].querySelector('.wg-node-title'); const s = getComputedStyle(t); return [t.title, Math.round(t.getBoundingClientRect().height) <= Math.ceil(2 * parseFloat(s.lineHeight)) + 1]; })()`,

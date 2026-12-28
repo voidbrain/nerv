@@ -110,6 +110,35 @@ async function feedWith(fetcher: typeof fetch, timers: FeedTimers = noTimers) {
   return { session, feed: new LiveFeed(session, fetcher, timers, '2026-11-25T00:00:00.000Z') };
 }
 
+test('B-641: the first read starts with the stream, not before its place is given; without a place it still reads', async () => {
+  for (const given of [true, false]) {
+    const asked: string[] = [];
+    const http: typeof fetch = async (input) => {
+      asked.push(String(input).split('?')[0]!);
+      return new Response('[]', { status: String(input).includes('/stream') ? 503 : 200 });
+    };
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn('t'.repeat(32));
+    let give = () => {};
+    const turn = new Promise<void>((done) => (give = done));
+    const place = async (read: () => Promise<void>) => {
+      await turn;
+      if (given) await read();
+    };
+    const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z', place);
+    asked.length = 0;
+    feed.start();
+    await settle();
+    // What changes between an earlier read and the stream's start would be missed: its first word reads nothing.
+    assert.equal(asked.length, 0, 'nothing is read before the stream can start');
+    give();
+    await settle();
+    assert.ok(asked.includes('/api/approvals'));
+    assert.equal(asked.includes('/api/dashboard/stream'), given);
+    feed.stop();
+  }
+});
+
 test("B-300-T01: a page load reads each page once: the stream's first refresh does not read again", async () => {
   const store = new Store(':memory:');
   const token = 'f'.repeat(32);
@@ -361,6 +390,42 @@ test('F-130-T01 review: a 401 sends the dashboard back to the sign-in box', asyn
   assert.equal(session.token(), '', 'the credential is dropped');
   assert.equal(session.ended(), 'session');
   assert.equal(feed.mode(), 'idle', 'the feed stops');
+});
+
+test('B-641: a refused page goes back to the sign-in box with a place, without one, and once its stream is ended', async () => {
+  for (const how of ['place', 'no place', 'ended'] as const) {
+    let refused = false;
+    let endStream = () => {};
+    const http: typeof fetch = async (input) => {
+      if (refused) return new Response('{"error":"Unauthorized"}', { status: 401 });
+      if (!String(input).includes('/stream')) return new Response('[]');
+      return new Response(new ReadableStream({ start: (c) => void (endStream = () => c.close()) }));
+    };
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn('t'.repeat(32));
+    const due = new Set<() => void>();
+    const timers: FeedTimers = {
+      set: (run) => (due.add(run), run),
+      clear: (run) => void due.delete(run as () => void),
+    };
+    const feed = new LiveFeed(session, http, timers, '2026-11-25T00:00:00.000Z', async (read) => {
+      if (how !== 'no place') await read();
+    });
+    refused = how !== 'ended';
+    feed.start();
+    await settle();
+    if (how === 'ended') {
+      assert.equal(session.ended(), '', 'signed in while the stream runs');
+      refused = true;
+      endStream();
+      await settle();
+      for (const run of [...due]) run();
+      await settle();
+    }
+    assert.equal(session.ended(), 'session', how);
+    assert.equal(feed.mode(), 'idle', how);
+    feed.stop();
+  }
 });
 
 test("F-130-T01 review: 403 and 5xx keep the status and the server's message; no reply says not reached", async () => {

@@ -2,7 +2,8 @@
 export const OWN_WINDOW_WORDS = {
   it: {
     owOpen: 'Finestra a parte',
-    owHere: 'Questa finestra è aperta in una finestra del browser a parte.',
+    owHere: '{name} è in una finestra a parte',
+    owGoesOn: 'Continua lì.',
     owShow: 'Mostrala',
     owBack: 'Riportala qui',
     owPopupBlocked:
@@ -14,7 +15,8 @@ export const OWN_WINDOW_WORDS = {
   },
   en: {
     owOpen: 'Own window',
-    owHere: 'This window is open in its own browser window.',
+    owHere: '{name} is in its own window',
+    owGoesOn: 'It goes on there.',
     owShow: 'Show it',
     owBack: 'Bring back',
     owPopupBlocked:

@@ -79,10 +79,16 @@ function phone(origin: string) {
   };
 }
 
-async function setup(opts: { pushStatus?: number; device?: boolean; fallbackMs: number; dir?: string }) {
+async function setup(opts: {
+  pushStatus?: number;
+  device?: boolean;
+  fallbackMs: number;
+  dir?: string;
+  botReplyMs?: number;
+}) {
   const dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'nerv-push-first-'));
   const push = await fakePushService(opts.pushStatus ?? 201);
-  const bot = await fakeBotApi(TOKEN);
+  const bot = await fakeBotApi(TOKEN, opts.botReplyMs);
   let store = new Store(join(dir, 'nerv.sqlite'));
   if (opts.device !== false) store.savePushSubscription(push.subscription);
   let server = makeServer(store, 's'.repeat(32));
@@ -151,7 +157,7 @@ test('F-004-T09: the owner decision names the fallback deadline: about 10 minute
 });
 
 test('F-004-T09 join: delivery decision → push → service-worker receipt or deadline → Telegram, never twice', async () => {
-  const t = await setup({ fallbackMs: 1500 });
+  const t = await setup({ fallbackMs: 1500, botReplyMs: 700 });
   try {
     // Opened on the phone: the tap's receipt keeps it off Telegram for good.
     const opened = await t.due('Comprare il pane');
@@ -177,6 +183,8 @@ test('F-004-T09 join: delivery decision → push → service-worker receipt or d
     await until(() => t.telegrams('Portare fuori il cane') === 1);
     await device.receive(t.push.received[1]!);
     await device.tap(device.shown[1]!.data);
+    // The bot counts the message before Telegram's outcome is recorded: wait for the record.
+    await until(() => t.store.deliveryState(missed).telegram?.state === 'sent');
     await wait(400);
     const both = t.store.deliveryState(missed);
     assert.equal(both.push?.state, 'opened');

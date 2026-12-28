@@ -159,8 +159,8 @@ interface JobView {
     }
     @if (open() && !j.external) {
       <div class="body" [id]="bodyId()">
-        @if (refused()) {
-          <p class="meta" role="status" data-testid="cj-refused">{{ t().jpRefused }}</p>
+        @if (missing(); as why) {
+          <p class="meta" role="status" [attr.data-testid]="'cj-' + why">{{ why === 'refused' ? t().jpRefused : t().jpElsewhere }}</p>
         }
         <ng-content />
         <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
@@ -178,7 +178,7 @@ interface JobView {
                 <bx-timeline [label]="actionsLabel()" [labels]="words()" [follow]="j.state === 'running'" [actions]="rows()">
                   <ng-template bxTimelineDetail let-row><pre class="out"><nerv-linked-text [text]="detail(row.id)" [places]="links.places()" (open)="links.show($event)" /></pre></ng-template>
                 </bx-timeline>
-              } @else if (!refused()) {
+              } @else if (!missing()) {
                 <p class="meta">{{ ended() ? t().jpNoActions : t().jpWaiting }}</p>
               }
             }
@@ -483,7 +483,7 @@ export class JobPanel {
   protected readonly truncated = signal(false);
   protected readonly ended = signal(false);
   /** The service or the network did not give the job's stream: asked again until it does. */
-  protected readonly refused = signal(false);
+  protected readonly missing = signal<'' | 'refused' | 'elsewhere'>('');
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
   /** F-216-T20: the note is a refusal: it stays while the panel is hidden, until the next press. */
@@ -658,7 +658,7 @@ export class JobPanel {
     const { signal } = controller;
     this.stream = controller;
     this.ended.set(false);
-    this.refused.set(false);
+    this.missing.set('');
     this.text.set('');
     this.offset = 0;
     this.truncated.set(false);
@@ -666,7 +666,7 @@ export class JobPanel {
     void this.readView(signal);
     await followJob(this.session, jobId, signal, {
       offset: () => this.offset,
-      refused: (on) => this.refused.set(on),
+      missing: (why) => this.missing.set(why),
       event: (e) => {
         if (e.event === 'output') {
           const out = e.data as OutputRead;

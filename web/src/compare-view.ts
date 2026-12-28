@@ -1,5 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { BxButton, BxCombobox, BxIconButton, BxInput, BxSelect, BxSpinner } from '@voidbrain/bricks/components';
 import { commitSide, compareFailure, firstSides, sideOptions, sumNotes, textNote } from '../../src/compare-view.ts';
 import { plainName, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
@@ -46,13 +57,14 @@ const PROJECT_KEY = 'nerv.compare.project';
         }
       } @else if (file(); as f) {
         @if (texts(); as s) {
-          <nerv-file-view viewId="vc-code" [file]="f" [texts]="s" [note]="textNote(f, s, lang())" />
+          <nerv-file-view [viewId]="fixed() ? 'gh-code' : 'vc-code'" [file]="f" [texts]="s" [note]="textNote(f, s, lang())" />
         } @else {
           <p class="say" role="status">{{ t().jcReading }}</p>
         }
       }
     </ng-template>
-    <section aria-labelledby="vc-title">
+    <section [attr.aria-labelledby]="fixed() ? null : 'vc-title'" [attr.aria-label]="fixed() ? t().vcFilesList : null">
+      @if (!fixed()) {
       <header>
         <h2 id="vc-title" tabindex="-1">{{ t().vcTitle }}@if (project()) {<span> · </span>@if (icon()) {<span aria-hidden="true">{{ icon() }}</span>&ngsp;}{{ name(project()) }}}</h2>
         @if (!ownWindow()) {
@@ -64,6 +76,7 @@ const PROJECT_KEY = 'nerv.compare.project';
           </div>
         }
       </header>
+      }
       @if (projects()?.length) {
         <div class="bar">
           @if (projects()!.length > 1) {
@@ -255,6 +268,8 @@ const PROJECT_KEY = 'nerv.compare.project';
 })
 export class CompareView {
   readonly ownWindow = input(false);
+  /** F-174-T08: only these two versions, without the title and the choices. */
+  readonly fixed = input<{ repo: string; from: string; to: string } | null>(null);
   readonly poppedOut = output<void>();
   readonly closed = output<void>();
 
@@ -338,7 +353,17 @@ export class CompareView {
       this.gone = true;
       sized.disconnect();
     });
-    void this.readProjects();
+    effect(() => {
+      const fixed = this.fixed();
+      untracked(() => {
+        if (!fixed) return void this.readProjects();
+        this.project.set(fixed.repo);
+        this.from.set(fixed.from);
+        this.to.set(fixed.to);
+        this.way.set('everything');
+        this.compare();
+      });
+    });
   }
 
   protected number(n: number): string {

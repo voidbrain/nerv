@@ -188,7 +188,6 @@ import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts'
 import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
-import type { TailnetNames } from './pairing-qr.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
 import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
@@ -1638,8 +1637,8 @@ export class Runtime implements StoreApi {
   channelState(): ChannelState {
     return this.basesController.channelState();
   }
-  setDashboardOrigin(read: () => string | undefined, names?: () => Promise<TailnetNames | undefined>) {
-    this.basesController.setDashboardOrigin(read, names);
+  setDashboardOrigin(...how: Parameters<RuntimeBases['setDashboardOrigin']>) {
+    this.basesController.setDashboardOrigin(...how);
   }
   dashboardOrigin(): string | undefined {
     return this.basesController.dashboardOrigin();

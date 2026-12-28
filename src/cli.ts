@@ -10,6 +10,7 @@ import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
+import { ownDashboard } from './base-own-dashboard.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
 import { tailnetBase, tailnetNames } from './pairing-qr.ts';
@@ -999,28 +1000,16 @@ try {
         const servers = native ? [server, native] : [server];
         let stopped = false;
         let aoba: TelegramChannel | undefined;
-        // F-163-T01: the dashboard origin this base announces to the others (the Kaji heartbeat reads it synchronously, so
-        // the resolver, cached for a minute, is asked in the background and its last answer is used).
-        const dashboardResolver = phoneBaseFor(home, config.port);
-        let dashboardOrigin: string | undefined;
-        const refreshDashboard = () =>
-          void dashboardResolver()
-            .then((v) => {
-              dashboardOrigin = v;
-            })
-            .catch(() => {});
-        refreshDashboard();
+        const dashboard = ownDashboard({ configured: () => readConfig(home).phone?.url, port: config.port });
         // Whose a tailnet name is, asked of Tailscale at most once a minute.
         let names: { at: number; value: ReturnType<typeof tailnetNames> } | undefined;
         runtime.setDashboardOrigin(
-          () => {
-            refreshDashboard();
-            return dashboardOrigin;
-          },
+          dashboard.origin,
           () => {
             if (!names || Date.now() - names.at >= 60_000) names = { at: Date.now(), value: tailnetNames() };
             return names.value;
           },
+          dashboard.gap,
         );
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },

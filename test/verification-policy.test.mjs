@@ -173,7 +173,13 @@ test('Windows glob separators normalize to repository paths before validating se
 });
 
 test('retired-reference metadata selects documentation checks without hiding unknown executables or source risks', () => {
-  const metadata = plan(config.verification, { ...fresh, files: ['remove/README.md', 'remove/manifest.json'] });
+  const metadata = plan(config.verification, {
+    ...fresh,
+    files: [
+      'docs/archive/design-inputs/retired-prototypes/README.md',
+      'docs/archive/design-inputs/retired-prototypes/manifest.json',
+    ],
+  });
   assert.equal(metadata.full, false);
   assert.deepEqual(metadata.groups, []);
   assert.equal(plan(config.verification, { ...fresh, files: ['remove/new-runner.mjs'] }).full, true);

@@ -25,7 +25,11 @@ import { OwnWindowHost } from './own-window-host.ts';
               <h2 id="vc-title" tabindex="-1">{{ t().vcTitle }}</h2>
               <bx-icon-button icon="close" size="sm" data-testid="vc-close" [label]="t().vcClose" (pressed)="close()" />
             </header>
-            <nerv-away-window (show)="own.showIt(compareId)" (back)="own.bringBack(compareId)" />
+            <nerv-away-window
+              [name]="t().vcTitle"
+              (show)="own.showIt(compareId)"
+              (back)="own.bringBack(compareId)"
+            />
           </section>
         } @else {
           @if (ownNote()) {

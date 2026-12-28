@@ -88,15 +88,18 @@ import { SignIn } from './sign-in.ts';
                   <!-- Said above: it cannot be printed like this. -->
                 } @else if (!c) {
                   <bx-spinner [label]="w().looking" />
-                } @else if (!options().length) {
+                } @else if (!offered().length) {
                   <bx-alert tone="warn">{{ w().nothing }}</bx-alert>
                 } @else {
                   @if (c.printer === 'unread') {
                     <bx-alert tone="warn" announce="polite">{{ w().unread }}</bx-alert>
                   }
+                  @if (other(); as material) {
+                    <bx-alert data-testid="pr-other" tone="warn" announce="polite">{{ w().other.replace('{material}', material) }}</bx-alert>
+                  }
                   <form novalidate (submit)="$event.preventDefault(); print(m.about)">
-                    <bx-form-field class="wide" [label]="w().material">
-                      <bx-select data-testid="pr-material" [options]="options()" [(value)]="chosen" />
+                    <bx-form-field class="wide" [label]="w().material" [error]="unchosen() ? w().pick : ''">
+                      <bx-select data-testid="pr-material" [options]="options()" [(value)]="chosen" (valueChange)="unchosen.set(false)" />
                     </bx-form-field>
                     <bx-form-field [label]="w().count" [error]="wrong() ? w().countProblem : ''">
                       <bx-input data-testid="pr-count" type="number" inputMode="numeric" [min]="1" [max]="maxCopies" [(value)]="count" (valueChange)="wrong.set(false)" />
@@ -235,15 +238,26 @@ export class PrintPage {
   protected readonly wrong = signal(false);
   protected readonly asked = signal(false);
   /** The spools, or with none read the materials; a key is the place in `offered`. */
-  private readonly offered = computed(() => {
+  protected readonly offered = computed(() => {
     const c = this.choices();
     if (!c) return [];
     return c.spools.length ? c.spools : c.materials.map((material) => ({ material, slot: undefined, text: undefined }));
   });
-  protected readonly options = computed(() =>
-    this.offered().map((o, i) => ({ value: String(i), label: o.text?.[this.language.lang()] ?? o.material })),
-  );
-  protected readonly chosen = linkedSignal(() => (this.offered().length ? '0' : ''));
+  protected readonly options = computed(() => [
+    ...(this.other() ? [{ value: '', label: this.w().pick }] : []),
+    ...this.offered().map((o, i) => ({ value: String(i), label: o.text?.[this.language.lang()] ?? o.material })),
+  ]);
+  /** F-121-T14: the file's own filament, when none of it is offered: said, never replaced. */
+  protected readonly other = computed(() => {
+    const material = this.model()?.about.material;
+    return material && !this.offered().some((o) => o.material === material) ? material : '';
+  });
+  /** Each file starts at its own filament, or the first when it says none; the owner's choice then stays. */
+  protected readonly chosen = linkedSignal(() => {
+    const material = this.model()?.about.material;
+    return this.other() ? '' : String(material ? this.offered().findIndex((o) => o.material === material) : 0);
+  });
+  protected readonly unchosen = signal(false);
 
   constructor() {
     this.chat.item.set('');
@@ -275,6 +289,7 @@ export class PrintPage {
         body: JSON.stringify({ name: file.name, data }),
       })) as { about: DroppedModel; check: ModelCheck; stl: string };
       this.count.set(1);
+      this.unchosen.set(false);
       this.model.set({
         about: answer.about,
         check: answer.check,
@@ -300,9 +315,11 @@ export class PrintPage {
   }
 
   protected print(model: DroppedModel): void {
-    const from = this.offered()[Number(this.chosen())];
+    const from = this.chosen() === '' ? undefined : this.offered()[Number(this.chosen())];
     const count = this.count();
-    if (!from || this.chat.pending()) return;
+    if (this.chat.pending()) return;
+    this.unchosen.set(!from);
+    if (!from) return;
     if (count === null || !Number.isInteger(count) || count < 1 || count > MAX_COPIES) {
       this.wrong.set(true);
       return;

@@ -531,7 +531,7 @@ export class TerminalWindow {
     }
   }
   private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
-    const { found, partial, unread, silent, unsafe } = (await this.session.request(
+    const { found, partial, unread, silent, asks, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
@@ -541,6 +541,7 @@ export class TerminalWindow {
     if (this.gone) return undefined;
     if (unsafe) said.add(this.t().tmDropUnsafe);
     if (silent.length) said.add(this.t().tmDropSilent.replace('{folders}', () => silent.join(', ')));
+    if (asks) said.add(this.t().tmDropAsks);
     if (unread.length) said.add(this.t().tmDropUnread.replace('{folders}', () => unread.join(', ')));
     if (!found.length) {
       if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
