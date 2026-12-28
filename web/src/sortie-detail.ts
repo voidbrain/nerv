@@ -7,12 +7,16 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
+import { BxButton } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import type { Speared } from '../../src/speared.ts';
 import {
+  againText,
+  againWords,
   farText,
   farView,
   farWords,
@@ -23,6 +27,7 @@ import {
   stopWords,
   type FarSortie,
   type FeedSortieDetail,
+  type SentAgain,
 } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -38,10 +43,11 @@ import { Panel } from './ui.ts';
  * another base answered is read there on a press (GET /api/bases/:id/sorties/:id).
  * F-130-T37: an open sortie can be stopped here (POST /api/sorties/:id/spear); it asks once. So can the
  * request that an ended one left at another base.
+ * F-257-T02: a failed one can be sent again (POST /api/sorties/:id/retry); the new attempt is then the one shown.
  */
 @Component({
   selector: 'nerv-sortie-detail',
-  imports: [Panel],
+  imports: [BxButton, Panel],
   template: `
     <nerv-panel [heading]="t().sdTitle" headingId="dash-detail" id="detail">
       @if (!sortie()) {
@@ -159,6 +165,12 @@ import { Panel } from './ui.ts';
         } @else if (w) {
           <p class="sd-acts">
             <button type="button" class="nd-btn nd-danger" data-testid="sd-spear" (click)="ask(true)">{{ w.button }}</button>
+          </p>
+        }
+        @if (canSendAgain()) {
+          @let a = againWord();
+          <p class="sd-acts">
+            <bx-button size="sm" variant="secondary" data-testid="sd-again" [busy]="sending()" [busyLabel]="a.busy" (pressed)="sendAgain()">{{ a.button }}</bx-button>
           </p>
         }
         <p role="status" tabindex="-1" data-testid="sd-spear-note" [class.sd-danger]="note()?.bad">{{ note()?.id === sortie() ? note()?.text : '' }}</p>
@@ -290,6 +302,8 @@ export class SortieDetail {
   protected readonly t = this.lang.t;
   /** The picked sortie's id, or none. */
   readonly sortie = input<string | null>(null);
+  /** Another sortie to show in its place: the new attempt of a failed one. */
+  readonly opened = output<string>();
   private readonly detail = signal<FeedSortieDetail | null>(null, { equal: sameValue });
   protected readonly problem = signal('');
   protected readonly plan = computed(() => {
@@ -334,6 +348,9 @@ export class SortieDetail {
   protected readonly asked = signal<string | null>(null);
   protected readonly note = signal<{ id: string; text: string; bad: boolean } | null>(null);
   protected readonly busy = signal(false);
+  protected readonly againWord = computed(() => againWords(this.language()));
+  protected readonly canSendAgain = computed(() => !!this.shown()?.story?.again);
+  protected readonly sending = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -403,6 +420,26 @@ export class SortieDetail {
     } finally {
       this.busy.set(false);
       this.asked.set(null);
+      void this.feed.refresh();
+      void this.read(this.sortie());
+    }
+  }
+
+  /** Sends the failed sortie again and shows the new attempt, unless another sortie was picked meanwhile. */
+  protected async sendAgain(): Promise<void> {
+    const id = this.sortie();
+    if (!id || this.sending()) return;
+    this.sending.set(true);
+    this.note.set(null);
+    try {
+      const sent = (await this.session.request(`sorties/${id}/retry`, { method: 'POST', body: '{}' })) as SentAgain;
+      const here = id === this.sortie();
+      this.note.set({ id: here ? sent.sortieId : id, text: againText(sent, this.language()), bad: false });
+      if (here) this.opened.emit(sent.sortieId);
+    } catch (e) {
+      this.note.set({ id, text: `${this.againWord().failed} ${(e as Error).message}`, bad: true });
+    } finally {
+      this.sending.set(false);
       void this.feed.refresh();
       void this.read(this.sortie());
     }

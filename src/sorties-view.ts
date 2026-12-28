@@ -57,6 +57,15 @@ const WORDS = {
         `${n} ${n === 1 ? 'request for another base is' : 'requests for another base are'} being cancelled; ${n === 1 ? 'it' : 'they'} may still happen there.`,
       failed: 'Not stopped:',
     },
+    /** F-257-T02: a failed sortie is sent again. */
+    again: {
+      button: 'Retry request',
+      busy: 'Sending again',
+      failed: 'Not sent again:',
+      sent: (id: string, n: number) => `Sent again as ${id}, attempt ${n}.`,
+      waits: 'It waits for your approval.',
+      not: 'It did not start:',
+    },
     /** F-130-T41: the request an ended sortie left for another base. */
     recall: {
       button: (n: number) => (n === 1 ? 'Cancel that request' : 'Cancel those requests'),
@@ -140,6 +149,14 @@ const WORDS = {
           ? '1 richiesta per un’altra base è in annullamento; può ancora avvenire lì.'
           : `${n} richieste per un’altra base sono in annullamento; possono ancora avvenire lì.`,
       failed: 'Non fermata:',
+    },
+    again: {
+      button: 'Ripeti la richiesta',
+      busy: 'Invio di nuovo',
+      failed: 'Non inviata di nuovo:',
+      sent: (id: string, n: number) => `Inviata di nuovo come ${id}, tentativo ${n}.`,
+      waits: 'Aspetta la tua approvazione.',
+      not: 'Non è partita:',
     },
     recall: {
       button: (n: number) => (n === 1 ? 'Annulla quella richiesta' : 'Annulla quelle richieste'),
@@ -446,6 +463,24 @@ export function rowWhen(started: number, now: number, language: DateLanguage): s
 }
 
 /** F-130-T37: the words of stopping one sortie (live.js liveSpear). */
+export function againWords(language: DateLanguage) {
+  return WORDS[language].again;
+}
+
+/** The answer of POST /api/sorties/:id/retry (RetriedSortie, src/store-sorties.ts), as the page reads it. */
+export interface SentAgain {
+  sortieId: string;
+  attempt: number;
+  outcome: string;
+  reason: string;
+}
+
+/** F-257-T02: the new attempt, and that it waits for the owner. */
+export function againText(r: SentAgain, language: DateLanguage): string {
+  const w = WORDS[language].again;
+  return `${w.sent(shortId(r.sortieId), r.attempt)} ${r.outcome === 'approval' ? w.waits : `${w.not} ${r.reason}`}`;
+}
+
 export function spearWords(language: DateLanguage) {
   return WORDS[language].spear;
 }

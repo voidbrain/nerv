@@ -1,5 +1,5 @@
 import { firstOf, oneLine } from './outside-text.ts';
-import { checkSendAgain } from './sortie-retry.ts';
+import { checkSendAgain, sendableAgain } from './sortie-retry.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -1534,7 +1534,8 @@ export class StoreSorties {
 
   sortie(id: string) {
     const found = this.host.ledger.sortie(id);
-    return found ? { ...found, story: sortieStory(this.host.db, id) } : null;
+    const again = () => this.failedAction(id);
+    return found ? { ...found, story: { ...sortieStory(this.host.db, id), ...sendableAgain(again) } } : null;
   }
 
   closedSince(since: string) {
