@@ -6,6 +6,8 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MACOS_NODE_TESTS = [
+  'test/b491-opencode-job-join.test.ts',
+  'test/b491-opencode-sandbox.test.ts',
   'test/agy-usage.test.ts',
   'test/api-credit-proxy.test.ts',
   'test/apps-job-ports.test.ts',

@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { execute } from '../src/executors.ts';
 import type { PrintPartReply } from '../src/print-job.ts';
 import { Store } from '../src/store.ts';
+import { PRINTER } from './fixtures/fake-printer.ts';
 import { cubeStl } from './fixtures/print-meshes.ts';
 
 // B-497-T04: a plate this base slices itself names the hash of its file too, not only one another base sliced.
@@ -22,7 +23,7 @@ test('B-497-T04: a plate sliced on this base carries the SHA-256 of the sliced f
       join(home, 'config.json'),
       JSON.stringify({
         base: { id: 'NERV-02', name: 'Printer' },
-        prints: { printer: { host: '192.168.1.50', serial: 'TESTSERIAL0001', ca: '/invented/printer.cer' } },
+        prints: { printer: PRINTER },
       }),
     );
     writeFileSync(
