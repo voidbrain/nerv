@@ -64,7 +64,6 @@ import { Session, type SignInFailure } from './session.ts';
       --bx-control-radius: 4px;
       --bx-font-size-md: 1em;
       --bx-font-weight-medium: 600;
-      --bx-line-height-tight: normal;
     }
     input:focus-visible {
       outline: 3px solid var(--accent);
