@@ -77,6 +77,47 @@ describe('F-240-T05 the verify job ends each step in one of three outcomes', () 
   });
 });
 
+describe('F-240-T05 a train just landed has CI on main still running', () => {
+  const running = (): StepEvidence => {
+    const e = green();
+    return { ...e, runs: e.runs!.map((r) => ({ ...r, status: 'in_progress', conclusion: null })) } as StepEvidence;
+  };
+
+  it('waits for the run and judges the step again, instead of keeping it for one look', async () => {
+    let reads = 0;
+    const waits: number[] = [];
+    const out = await runVerify(
+      [A],
+      new Map([[A, 7]]),
+      deps({
+        ev: new Map(),
+        evidence: async () => new Map([[A, ++reads < 3 ? running() : green()]]),
+        wait: async (ms: number) => void waits.push(ms),
+      } as never),
+    );
+    assert.equal(out[0]!.outcome, 'closed');
+    assert.equal(reads, 3);
+    assert.equal(waits.length, 2);
+  });
+
+  it('gives up after its attempts and keeps the step with the reason', async () => {
+    let reads = 0;
+    const out = await runVerify(
+      [A],
+      new Map([[A, 7]]),
+      deps({
+        ev: new Map(),
+        evidence: async () => new Map([[A, (reads++, running())]]),
+        wait: async () => {},
+        ciAttempts: 3,
+      } as never),
+    );
+    assert.equal(out[0]!.outcome, 'open');
+    assert.match(out[0]!.line, /CI on main is still running/);
+    assert.equal(reads, 4);
+  });
+});
+
 interface Landing {
   id: number;
   repo: string;
