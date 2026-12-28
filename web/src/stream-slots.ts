@@ -1,9 +1,10 @@
 /**
  * B-641: a browser holds six requests to one site at a time, over all its tabs and windows. A stream keeps one for as
  * long as it lasts, so with six of them every other press waits without a word. The NERV pages of a browser share these
- * places, and one request is always free: four for the jobs' own streams, one for the dashboard's.
+ * places: three for the jobs' own streams, one for the dashboard's (web/public/dashboard/live.js takes it too). So two
+ * requests are left: one for an answer that takes long, as Misato's does, and one for a press.
  */
-export const JOB_STREAMS = { name: 'nerv-job-stream', places: 4 };
+export const JOB_STREAMS = { name: 'nerv-job-stream', places: 3 };
 export const DASHBOARD_STREAMS = { name: 'nerv-dashboard-stream', places: 1 };
 export type StreamPlaces = typeof JOB_STREAMS;
 
@@ -34,7 +35,7 @@ export async function inNextPlace(
   read: () => Promise<void>,
   locks = pageLocks(),
 ): Promise<void> {
-  if (signal.aborted || (await inFreePlace(of, read, locks))) return;
+  if (signal.aborted || (await inFreePlace(of, read, locks)) || signal.aborted) return;
   waits(true);
   const others = new AbortController();
   const end = () => others.abort();
