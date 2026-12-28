@@ -97,7 +97,7 @@ test('F-193-T06: a stopped part becomes one question with its goal, why, last re
       props: { prompt: string; options: { id: string; label: string }[] };
     };
     assert.equal(component, 'nerv-choice-card');
-    assert.match(props.prompt, new RegExp(GOAL));
+    assert.equal(props.prompt, 'How should NERV go on?', 'the text above it says the rest, once');
     assert.deepEqual(
       props.options.map((o) => o.id),
       ['resume', 'cancel_piece', 'cancel_run'],
