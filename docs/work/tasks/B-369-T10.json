@@ -32,7 +32,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2959,
+      "note": "built"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
