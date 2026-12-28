@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PrintEndWatch, printEndText } from '../src/printer-end.ts';
+import { slicedPlateGrams } from '../src/printer-record.ts';
 import type { PrinterReading } from '../src/printer-status.ts';
 
 const MIN = 60_000;
@@ -132,6 +133,73 @@ test('a print that began between two looks has a time of its own, not the one be
   await w.look(8);
   await w.look(20);
   assert.deepEqual(w.told, ['The print is finished. Took about 20 min, estimated 20.']);
+});
+
+test('the grams of the slice are told for the print NERV started, and not for another that began at the printer', async () => {
+  const told: string[] = [];
+  let clock = 0;
+  const queue: PrinterReading[] = [
+    { state: 'RUNNING', percent: 1, minutesLeft: 99 },
+    { state: 'FINISH' },
+    { state: 'RUNNING', percent: 1, minutesLeft: 99 },
+    { state: 'FINISH' },
+  ];
+  const w = new PrintEndWatch({
+    read: async () => queue.shift()!,
+    notify: (text) => told.push(text),
+    language: () => 'en',
+    now: () => clock,
+    started: () => ({ at: 0, grams: 12.5 }),
+  });
+  for (const after of [0, 100, 600, 100]) {
+    clock += after * MIN;
+    await w.tick();
+  }
+  assert.deepEqual(told, [
+    'The print is finished. Took about 101 min, estimated 100. Slice estimate: 12.5 g.',
+    'The print is finished. Took about 101 min, estimated 100.',
+  ]);
+});
+
+test('a print seen running before a restart is told when it ended meanwhile, without a time', async () => {
+  const told: string[] = [];
+  const kept: unknown[] = [];
+  const w = new PrintEndWatch({
+    read: async () => ({ state: 'FINISH' }),
+    notify: (text) => told.push(text),
+    language: () => 'it',
+    restore: () => ({ at: 0, percent: 40, estimateMin: 100, grams: 8 }),
+    remember: (seen) => kept.push(seen),
+  });
+  await w.tick();
+  assert.deepEqual(told, ['La stampa è finita. Stima del file: 8 g.']);
+  assert.deepEqual(kept, [undefined]);
+});
+
+test('a restored print still running keeps its time', async () => {
+  const told: string[] = [];
+  let clock = 60 * MIN;
+  const queue: PrinterReading[] = [{ state: 'RUNNING', percent: 60, minutesLeft: 40 }, { state: 'FINISH' }];
+  const w = new PrintEndWatch({
+    read: async () => queue.shift()!,
+    notify: (text) => told.push(text),
+    language: () => 'en',
+    now: () => clock,
+    restore: () => ({ at: 0, percent: 40, estimateMin: 100 }),
+  });
+  await w.tick();
+  clock += 40 * MIN;
+  await w.tick();
+  assert.deepEqual(told, ['The print is finished. Took about 100 min, estimated 100.']);
+});
+
+test('the grams of a sliced plate are those of its filaments, and none when it says none', () => {
+  assert.equal(
+    slicedPlateGrams('<filament id="1" type="PLA" used_m="4.1" used_g="12.34"/><filament id="2" used_g="1"/>'),
+    13.34,
+  );
+  assert.equal(slicedPlateGrams('<filament id="1" type="PLA"/>'), undefined);
+  assert.equal(slicedPlateGrams(undefined), undefined);
 });
 
 test('the notice has its Italian and English words', () => {
