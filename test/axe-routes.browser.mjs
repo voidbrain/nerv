@@ -23,6 +23,7 @@ const ROUTES = {
   '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,
   '/coding': `!!document.querySelector('nerv-coding-jobs-card .empty')`,
   '/apps': `!!document.querySelector('nerv-apps-page [data-app="atlas"]')`,
+  '/print': `!!document.querySelector('nerv-print-page bx-file-drop')`,
   '/dashboard/': `!!document.getElementById('clock-date')?.textContent`,
 };
 

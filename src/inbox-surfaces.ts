@@ -46,7 +46,7 @@ export class InboxSurfaces {
 
   /**
    * The owner's answer, checked against the item's surface with bricks' rules. Only stored: an action it leads to goes
-   * through the approval cards, never from here.
+   * through the approval cards, never from here (src/plan-cards.ts takes the answers about a plan).
    */
   answer(deliveryId: string, value: unknown, now: Date): InboxAnswerResult {
     const row = this.db.prepare('SELECT surface, answer FROM inbox_surfaces WHERE delivery_id=?').get(deliveryId) as

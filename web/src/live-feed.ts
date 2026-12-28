@@ -43,6 +43,8 @@ export interface History {
   newest: string | null;
   /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
   recent: { id: string; title: string; due: string }[];
+  /** F-193-T06: the questions that wait for the owner, oldest first. */
+  questions: { id: string; message: string; created: string; surface: unknown }[];
 }
 export type FeedMode = 'idle' | 'paused' | 'stream' | 'poll';
 /** Why the last read failed: the service was not reached, or it answered with an error and its message. */
@@ -251,6 +253,7 @@ export class LiveFeed {
           })),
           newest: history.newest ?? null,
           recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+          questions: history.questions ?? [],
         });
       for (const p of parts) this.stale.delete(p);
       if (!this.stale.size) {

@@ -284,12 +284,14 @@ describe('F-087-T08: printer.start through the gate', () => {
       // B-497-T03: through the gate, so the log holds the slice the card's arguments are checked against.
       const asked = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');
       const print = { tool: 'fleet.print', stage: 'production' as const, args: { phrase: 'stampa i piedini di Wisp' } };
-      const reply = store.runAction(asked, print).result as PrintPartReply;
+      // F-087-T21: the printer's spools are read before the slice.
+      const reply = (await settledOutcome(store.runAction(asked, print))).result as PrintPartReply;
       assert.equal(reply.sliced, true, reply.reply);
       // B-497-T01: the arguments (and so the owner's card) name the part, the drone and the part file.
       assert.deepEqual(reply.lanPrint, {
         gcode3mfPath: reply.handoff!.gcode3mfPath,
         material: 'TPU',
+        spool: 'External spool, TPU, head not known',
         plate: 'Textured PEI Plate, bed temperature unknown',
         estimate: '42m and 7.5 g',
         parts: 'motor foot x1',
@@ -304,7 +306,9 @@ describe('F-087-T08: printer.start through the gate', () => {
       const card = store.runAction(sortie, { tool: 'printer.start', stage: 'production', args: reply.lanPrint! });
       assert.equal(card.outcome, 'approval');
       assert.equal(card.pattern, 'blue');
-      assert.deepEqual(printer.ports, [], 'nothing reaches the printer before the owner approves');
+      // F-087-T21: its status was read once before the slice, to name the spool; no file service, no start.
+      assert.deepEqual(printer.ports, [8883], 'nothing is sent to the printer before the owner approves');
+      assert.equal(printer.starts.length, 0);
       // The executor answers later; it settles into the ledger.
       const decided = await settledOutcome(store.decide(card.approvalId!, 'approve', 'owner'));
       assert.equal(decided.error, undefined);

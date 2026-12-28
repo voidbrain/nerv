@@ -89,6 +89,15 @@ const cut = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max)} [shortened: ${max} of ${text.length} characters]`;
 const effectOf = (tool: string) => builtinTools.find((t) => t.name === tool)?.effect;
 
+/** The piece's action that still waits for the owner's approval card. */
+export function waitingCard(store: Store, sortieId: string): { tool: string } | undefined {
+  return store.db
+    .prepare(
+      'SELECT x.tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=? AND a.decision IS NULL AND a.expires>?',
+    )
+    .get(sortieId, new Date().toISOString()) as { tool: string } | undefined;
+}
+
 class PieceTurns {
   private readonly o: PieceRunnerOptions;
   private readonly runId: string;
@@ -104,11 +113,7 @@ class PieceTurns {
     const { pilot, sortieId } = this.open(input);
     const steps = this.done(sortieId);
     const stop = (reason: StopReason, why: string) => new PieceStop(reason, `${why} ${ranNote(steps)}`);
-    const card = store.db
-      .prepare(
-        'SELECT x.tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=? AND a.decision IS NULL AND a.expires>?',
-      )
-      .get(sortieId, new Date().toISOString()) as { tool: string } | undefined;
+    const card = waitingCard(store, sortieId);
     if (card) throw stop('owner_decision_required', `${card.tool} still waits for your approval card.`);
     const tools = this.tools();
     const language = requestLanguage(input.goal) === 'it' ? 'Italian' : 'English';
