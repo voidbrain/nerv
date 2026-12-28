@@ -1975,7 +1975,7 @@ function readRiverLines(): boolean {
        project, step ID and hours, then the title, then kind and area, then why it is in its group. */
     .wg-turn-cards {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-      align-items: stretch;
+      row-gap: 14px;
     }
     .wg-turn-cards > li {
       display: flex;
@@ -1983,14 +1983,16 @@ function readRiverLines(): boolean {
       gap: 4px;
       min-width: 0;
     }
-    /* The step's session under its card: the words, the day and time, Keep and a day pick. */
+    /* The step's session under its card: the words, the day and time, Keep and a day pick, near it (B-635). */
+    .wg-turn-sess input {
+      width: auto;
+      margin: 0;
+    }
     .wg-turn-sess,
     .wg-turn-paste {
+      min-width: 0;
       font-size: 12px;
       color: var(--muted);
-    }
-    .wg-turn-paste {
-      min-width: 0;
     }
     /* A kept session that passed with the step open: an icon and the word, not colour alone. */
     .wg-turn-missed {
