@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
-import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
+import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble, TerminalSocketMessage } from '../../src/terminal-view.ts';
 import { TREE_FILE } from './files-window.ts';
@@ -21,6 +21,7 @@ import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { droppedFiles } from './terminal-dropped.ts';
 import { typingElsewhere } from './terminal-focus.ts';
+import { TerminalScreen } from './terminal-screen.ts';
 import { TicketWaiter } from './terminal-ticket.ts';
 import { TerminalUnguarded } from './terminal-unguarded.ts';
 
@@ -38,7 +39,7 @@ const REFUSED = [4401, 1013, 1003];
  */
 @Component({
   selector: 'nerv-terminal-window',
-  imports: [BxButton, BxTerminal, TerminalUnguarded],
+  imports: [BxButton, TerminalScreen, TerminalUnguarded],
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
     <ng-content />
@@ -116,12 +117,12 @@ const REFUSED = [4401, 1013, 1003];
       </div>
     }
     @for (n of rounds(); track n) {
-      <bx-terminal
-        data-testid="tm-screen"
-        [class.watching]="watching()"
-        [label]="label() + '. ' + t().tmLeave"
-        (key)="type($event)"
-        (pasted)="type(pasting.text($event))"
+      <nerv-terminal-screen
+        [watching]="!!watching()"
+        [whole]="whole()"
+        [label]="label()"
+        (key)="press($event)"
+        (pasted)="press(pasting.text($event), true)"
         (resized)="fit($event)"
       />
     }
@@ -172,15 +173,6 @@ const REFUSED = [4401, 1013, 1003];
     .said:empty {
       display: none;
     }
-    bx-terminal {
-      display: block;
-      flex: 1;
-      min-height: 0;
-    }
-    /* It has the size of the view that types, which may be larger than this one. */
-    bx-terminal.watching {
-      overflow: auto;
-    }
     /* One window at a time under tabs: nothing around it gives it a height. */
     @container terminals (max-width: 719.98px) {
       :host {
@@ -228,7 +220,7 @@ export class TerminalWindow {
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
-  private readonly screen = viewChild(BxTerminal);
+  private readonly screen = viewChild(TerminalScreen);
   /**
    * The connection shown, none before the first: a new one gets a new emulator, since the base sends the kept output
    * again; the last one stays, so what a terminal that ended said can still be read.
@@ -250,6 +242,8 @@ export class TerminalWindow {
   /** What the drop being looked for has to say at its end. */
   private dropping: Set<string> | undefined;
   protected pasting = new PasteMode();
+  /** B-647-T05: the program draws the whole screen itself, as Claude Code after `/tui fullscreen`. */
+  protected readonly whole = signal(false);
   private socket: WebSocket | undefined;
   /** The size this window has room for. */
   private cells: TerminalSize | undefined;
@@ -312,6 +306,7 @@ export class TerminalWindow {
     this.drawn = undefined;
     this.live.set(false);
     this.pasting = new PasteMode();
+    this.whole.set(false);
     clearTimeout(this.again);
     socket?.close();
   }
@@ -373,7 +368,10 @@ export class TerminalWindow {
     socket.onmessage = ({ data }) => {
       if (typeof data !== 'string') {
         const output = new Uint8Array(data as ArrayBuffer);
-        if (this.socket === socket) this.pasting.see(output);
+        if (this.socket === socket) {
+          this.pasting.see(output);
+          this.whole.set(this.pasting.wholeScreen);
+        }
         void write(output);
         return;
       }
@@ -453,8 +451,10 @@ export class TerminalWindow {
     return text.replaceAll('{agent}', agent);
   }
 
-  protected type(text: string): void {
+  /** What the owner types or pastes. */
+  protected press(text: string, pasted = false): void {
     if (!this.live() || this.watching()) return;
+    this.screen()?.sent(text, pasted);
     if (!this.joining() && isOwnerTyping(text)) this.inputLost.set(false);
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
@@ -510,7 +510,7 @@ export class TerminalWindow {
       const text = line && this.pasting.path(line);
       if (text && this.watching()) said.add(this.t().tmDropWatch);
       else if (text) {
-        this.type(text);
+        this.press(text, true);
         this.screen()?.focus();
       } else if (line) said.add(this.t().tmDropNoPaste);
     } catch (e) {
