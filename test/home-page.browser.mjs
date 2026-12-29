@@ -84,7 +84,7 @@ test(
         assert.match(await evaluate(`${card('.state')}.textContent`), /All well|Needs a look|Something is down/);
         assert.deepEqual(
           await evaluate(`[...document.querySelectorAll('nerv-home header nav a')].map((a) => a.getAttribute('href'))`),
-          ['/full', '/workshop', '/coding', '/print', '/apps', '/gauntlet'],
+          ['/', '/full', '/workshop', '/coding', '/print', '/apps', '/gauntlet', '/dashboard/'],
         );
         await evaluate(`${card('.state a')}.click()`);
         await until(

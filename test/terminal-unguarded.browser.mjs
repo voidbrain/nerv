@@ -122,7 +122,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // B-646: another page of NERV in the same tab and back again is still the page that asked.
         await evaluate('window.sameTab = true');
-        await press('nav-workshop');
+        await evaluate(`document.querySelector('nerv-page-header a[href="/workshop"]').click()`);
         await until(`location.pathname === '/workshop' && !document.querySelector('nerv-terminals-panel')`, 30000);
         await evaluate('history.back()');
         await until(`${says('tm-unguarded-say', words.say)}`, 30000);

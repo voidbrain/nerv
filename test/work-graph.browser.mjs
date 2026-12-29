@@ -888,7 +888,7 @@ test(
           mobile: false,
         });
         await closeIndex();
-        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').click()`);
         await until(
           `(document.querySelector('[data-testid="li-stale"]')?.innerText || '').includes('cannot be reached')`,
           30000,

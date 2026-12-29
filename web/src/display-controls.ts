@@ -67,7 +67,7 @@ const ACCENT_KEY = {
       display: flex;
       gap: 4px;
       align-items: center;
-      color: var(--nerv-display-fg, var(--hdr-fg));
+      color: var(--text);
     }
     select {
       background: var(--panel);

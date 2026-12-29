@@ -126,9 +126,36 @@ export function areaPositions(
  * F-164-T39 (owner 2026-12-04): a click picks one area, and the same click on the only picked area clears the pick;
  * with Shift (`add`) the area joins the pick or leaves it.
  */
-export function pickAreas(current: readonly string[], ref: string, add: boolean): string[] {
-  if (add) return current.includes(ref) ? current.filter((r) => r !== ref) : [...current, ref];
-  return current.length === 1 && current[0] === ref ? [] : [ref];
+export function pickAreas(current: readonly string[], picked: string | readonly string[], add: boolean): string[] {
+  // an area several projects share is one card: its parts are picked and left together
+  const refs = [picked].flat();
+  const all = refs.every((r) => current.includes(r));
+  if (add) return all ? current.filter((r) => !refs.includes(r)) : [...new Set([...current, ...refs])];
+  return all && current.length === refs.length ? [] : refs;
+}
+
+/** An area as the panel shows it: one card, whatever number of projects hold a part of it. */
+export interface AreaCard extends WorkshopArea {
+  refs: string[];
+  repos: string[];
+}
+
+/** One card for the areas of several projects with the same ID and title: the totals, at the first one's place. */
+export function joinSameAreas(areas: readonly WorkshopArea[]): AreaCard[] {
+  const cards = new Map<string, AreaCard>();
+  for (const a of areas) {
+    const key = `${a.id}\n${a.title}`;
+    const card = cards.get(key);
+    if (!card) {
+      cards.set(key, { ...a, refs: [a.ref], repos: [a.repo] });
+      continue;
+    }
+    card.refs.push(a.ref);
+    card.repos.push(a.repo);
+    card.known ||= a.known;
+    for (const k of ['done', 'implemented', 'open', 'hoursLeft'] as const) card[k] += a[k];
+  }
+  return [...cards.values()];
 }
 
 /** Counts open steps in the current view per area ("repo:area"); null when the view is not subsetted. */
@@ -160,12 +187,9 @@ export function areaHereCounts<
 }
 
 /** Splits areas into active (open > 0) and finished (open === 0), keeping rank order in both groups. */
-export function splitFinishedAreas(areas: readonly WorkshopArea[]): {
-  active: WorkshopArea[];
-  finished: WorkshopArea[];
-} {
-  const active: WorkshopArea[] = [];
-  const finished: WorkshopArea[] = [];
+export function splitFinishedAreas<A extends WorkshopArea>(areas: readonly A[]): { active: A[]; finished: A[] } {
+  const active: A[] = [];
+  const finished: A[] = [];
   for (const a of areas) (a.open > 0 ? active : finished).push(a);
   return { active, finished };
 }

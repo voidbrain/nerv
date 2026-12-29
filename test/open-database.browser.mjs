@@ -169,6 +169,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // It lies under the active window's transparent frame, so axe cannot decide its contrast.
             'nerv-database-window': 'measured below',
             'nerv-file-window': 'measured below',
+            // A row half under another window's edge.
+            'bx-file-tree': 'measured in test/files-window.browser.mjs',
           };
           const seen =
             'nerv-terminals-panel :is(.bx-wl-title, nerv-database-window :is(input, [role="option"]:not([aria-disabled="true"]), .said, .meta, select, bx-badge), nerv-file-window :is(.note, button, .path))';

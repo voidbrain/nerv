@@ -1,11 +1,8 @@
 import { afterNextRender, Component, computed, inject, Injector, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BxToggle, BxToolbarOverflow } from '@voidbrain/bricks/components';
-import { clockLine, localTimeZone } from '../../src/header-chrome.ts';
-import { dayLabel } from '../../src/dates.ts';
+import { BxToggle } from '@voidbrain/bricks/components';
 import { stateLine } from '../../src/home-view.ts';
-import { BaseSwitcher } from './base-switcher.ts';
-import { DisplayControls } from './display-controls.ts';
+import { PageHeader } from './dashboard/page-header.ts';
 import { HomeChat } from './home-chat.ts';
 import { HomeNeeds } from './home-needs.ts';
 import { InboxPanel } from './inbox-panel.ts';
@@ -27,13 +24,11 @@ import { UpdatePrompt } from './update-prompt';
 @Component({
   selector: 'nerv-home',
   imports: [
-    BaseSwitcher,
     BxToggle,
-    BxToolbarOverflow,
-    DisplayControls,
     HomeChat,
     HomeNeeds,
     InboxPanel,
+    PageHeader,
     PairCode,
     RemindersPanel,
     RouterLink,
@@ -41,21 +36,7 @@ import { UpdatePrompt } from './update-prompt';
     UpdatePrompt,
   ],
   template: `
-    <header class="head">
-      <a class="brand" routerLink="/">NERV <span>{{ t().hmBrand }}</span></a>
-      <p class="feed" role="status">{{ page.label() }}</p>
-      <nerv-base-switcher />
-      <nav [attr.aria-label]="t().dashViews">
-        <a routerLink="/full">{{ t().dashBrand }}</a>
-        <a routerLink="/workshop">{{ t().wsBrand }}</a>
-        <a routerLink="/coding">{{ t().codingBrand }}</a>
-        <a routerLink="/print">{{ printBrand() }}</a>
-        <a routerLink="/apps">{{ t().appsBrand }}</a>
-        <a routerLink="/gauntlet">{{ t().gaTitle }}</a>
-      </nav>
-      <bx-toolbar-overflow class="display" [label]="t().displayLabel"><nerv-display-controls /></bx-toolbar-overflow>
-      <p class="clock" [title]="clock().full"><b>{{ clock().time }}</b> {{ clock().day }}</p>
-    </header>
+    <nerv-page-header at="home" />
     <main>
       <nerv-update-prompt [t]="t()" />
       <h1 class="bx-sr-only">NERV {{ t().hmBrand }}</h1>
@@ -115,48 +96,6 @@ import { UpdatePrompt } from './update-prompt';
     .bad {
       color: var(--danger);
     }
-    .head {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      margin-bottom: 16px;
-      background: var(--hdr-bg);
-      color: var(--hdr-fg);
-      border-radius: 6px;
-      font-size: 13px;
-      letter-spacing: normal;
-    }
-    .head p {
-      font-size: 13px;
-    }
-    .brand {
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: inherit;
-      text-decoration: none;
-    }
-    .brand span {
-      font-weight: 400;
-    }
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin: 0;
-    }
-    nav a {
-      color: inherit;
-    }
-    /* The Display menu: its button on the header's colours, its popover on the panel's. */
-    .display {
-      --nerv-display-fg: var(--text);
-    }
-    .clock b {
-      font-variant-numeric: tabular-nums;
-    }
     main {
       flex: 1;
       display: flex;
@@ -213,7 +152,7 @@ import { UpdatePrompt } from './update-prompt';
       :host {
         flex: 1;
         /* Down to the field to write in; with less room than this the page scrolls. */
-        min-height: 500px;
+        min-height: 560px;
         position: relative;
         overflow: hidden;
       }
@@ -238,17 +177,6 @@ import { UpdatePrompt } from './update-prompt';
     @media (max-width: 700px) {
       :host {
         padding: 10px;
-      }
-      .head {
-        justify-content: flex-start;
-      }
-      .head .clock {
-        margin-inline-start: auto;
-      }
-      .head nav {
-        order: 5;
-        flex-basis: 100%;
-        justify-content: space-between;
       }
       .cols {
         display: flex;
@@ -278,20 +206,11 @@ export class HomePage {
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   private readonly injector = inject(Injector);
-  protected readonly printBrand = computed(() => (this.lang.lang() === 'it' ? 'Stampa' : 'Print'));
   protected readonly push = inject(PushSwitch);
   /** The switch as drawn: it moves on the tap, and goes back when notifications did not change (F-130-T43). */
   protected readonly pushShown = linkedSignal(() => this.push.on());
   protected readonly page = pageFeed();
-  private readonly timeZone = localTimeZone();
   protected readonly state = computed(() => stateLine(this.feed.health(), this.feed.degraded(), this.lang.lang()));
-  protected readonly clock = computed(() => {
-    const now = this.page.now();
-    const { time, full } = clockLine(now, this.lang.lang(), this.timeZone);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    return { time: time.slice(0, 5), day: dayLabel(today, this.lang.lang()), full };
-  });
 
   protected async flipPush(): Promise<void> {
     await this.push.toggle();

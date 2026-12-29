@@ -311,7 +311,7 @@ function readSideHidden(): boolean {
                 [colours]="areaColours()"
                 [done]="doneSteps()"
                 [running]="nowRunning()"
-                (pick)="pickArea($event.ref, $event.add)"
+                (pick)="pickArea($event.refs, $event.add)"
                 (hover)="hoverArea.set($event)"
                 (openStep)="workGraph()?.openKeepingFocus($event)"
                 (lightStep)="workGraph()?.light($event)"
@@ -907,7 +907,7 @@ export class LiveIndexCard implements OnInit {
   private landingOpened = false;
   /** F-164-T39: the picked areas (their steps alone show) and the area under the pointer or focus (the rest dim). */
   protected readonly pickedAreas = signal<string[]>([]);
-  protected readonly hoverArea = signal('');
+  protected readonly hoverArea = signal<readonly string[]>([]);
   /** The arranger works on one area: the picked one when exactly one is picked. */
   protected readonly selectedArea = computed(() => (this.pickedAreas().length === 1 ? this.pickedAreas()[0]! : ''));
   /** F-169-T05: what the search box found; it filters the views and the areas in place. */
@@ -1416,7 +1416,7 @@ export class LiveIndexCard implements OnInit {
     else void this.searchOutside()?.openIdea(h);
   }
 
-  protected pickArea(ref: string, add = false): void {
+  protected pickArea(ref: string | readonly string[], add = false): void {
     this.pickedAreas.update((current) => pickAreas(current, ref, add));
   }
 

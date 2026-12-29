@@ -9,12 +9,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
-import { LanguageControl } from '../language-control.ts';
-import { DisplayControls } from '../display-controls.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
@@ -31,10 +28,8 @@ import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { pageFeed } from '../page-feed.ts';
-import { UsageRings } from '../usage-rings.ts';
-import { PauseAll } from '../pause-all.ts';
 import { RunningAgents } from '../running-agents.ts';
-import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
+import { BxStat } from '@voidbrain/bricks/components';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { MisatoChat } from '../misato-chat.ts';
@@ -63,11 +58,10 @@ import { ToolsPanel } from '../tools-panel.ts';
 import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
 import { EvaCagesPanel } from '../eva-cages-panel.ts';
-import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { EvaColumns } from './eva-columns.ts';
-import { PageLinks } from './page-links.ts';
-import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
+import { PageHeader } from './page-header.ts';
+import type { NervPage } from './page-links.ts';
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -95,11 +89,6 @@ function wideScreen() {
 @Component({
   selector: 'nerv-dashboard',
   imports: [
-    BxSpinner,
-    BxToolbarOverflow,
-    NgTemplateOutlet,
-    LanguageControl,
-    DisplayControls,
     RouterLink,
     SignIn,
     BxStat,
@@ -131,16 +120,13 @@ function wideScreen() {
     ToolsPanel,
     CrtOverlay,
     EvaColumns,
-    PageLinks,
+    PageHeader,
     ModelsPanel,
     ModulesPanel,
     LilithPanel,
     BasesPanel,
     EvaCagesPanel,
-    BaseSwitcher,
     UpdatePrompt,
-    UsageRings,
-    PauseAll,
     RunningAgents,
   ],
   host: {
@@ -156,108 +142,11 @@ function wideScreen() {
     '[attr.data-crt]': "theme.crt() && theme.choice().theme === 'eva' ? theme.mode() : null",
   },
   template: `
-    @if (evaOld()) {
-      <!-- The old page's LIVE line, over its header: what the old header did not have stands here, so it keeps one line. -->
-      <div class="eva-live">
-        <p class="feed" role="status" [class.sr-only]="live()">{{ feedLabel() }}</p>
-        @if (live(); as line) {
-          <!-- Not a live region: its time changes with every read. -->
-          <p class="live"><b>{{ line.head }}</b>&ngsp;<span>— {{ line.text }}</span></p>
-        }
-        <ng-container [ngTemplateOutlet]="links" />
-        <nerv-language-control />
-      </div>
-    }
-    <header class="dash-head">
-      @if (evaOld()) {
-        <a class="dash-brand" routerLink="/"
-          ><span><span lang="ja" aria-hidden="true">特務機関</span>NERV</span> <span>AGENCY</span></a
-        >
-        <p class="dash-title" lang="en">
-          <b>TACTICAL COMMAND <span lang="ja" aria-hidden="true">// 中央作戦司令部</span></b>
-          <small>SEELE SCROLLS ENFORCED // CENTRAL DOGMA LEDGER · LILITH MEMORY</small>
-        </p>
-      } @else {
-        <a class="dash-brand" routerLink="/"
-          >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : apps ? t().appsBrand : t().dashBrand }}</span></a
-        >
-        <p class="feed" role="status">{{ feedLabel() }}</p>
-      }
-      @if (workshop && session.token()) {
-        <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
-        <p class="feed ws-status">
-          @if (status.screen(); as screen) {
-            <span data-testid="ws-age">{{
-              status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
-            }}</span>
-            @if (status.refreshing()) {
-              <bx-spinner class="ws-spinner" [label]="t().wsRefreshing" />
-            }
-            ·
-            <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
-              t().wsScreen
-            }}</a>
-          }
-          <button
-            type="button"
-            class="ws-refresh"
-            data-testid="ws-refresh"
-            [attr.aria-label]="t().refresh"
-            [title]="status.again() ? t().wsRefreshAgain : t().refresh"
-            [attr.data-again]="status.again() ? '' : null"
-            (click)="status.refresh()"
-          >
-          </button>
-          <span class="sr-only" role="status" data-testid="ws-again">{{ status.again() ? t().wsRefreshAgain : '' }}</span>
-        </p>
-      }
-      @if (!evaOld()) {
-        <ng-container [ngTemplateOutlet]="links" />
-      }
-      <ng-template #links>
-        @if (session.token()) {
-          <nerv-usage-rings />
-          <nerv-pause-all />
-          <nerv-running-agents />
-        }
-        @if (!workshop) {
-          <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
-          <nerv-base-switcher />
-        }
-        <nav nervPageLinks [workshop]="workshop" [coding]="coding" [gauntlet]="gauntlet" [apps]="apps"></nav>
-      </ng-template>
-      <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
-           colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
-      @if (workshop) {
-        <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
-          <nerv-display-controls [language]="!evaOld()" />
-        </bx-toolbar-overflow>
-      } @else {
-        <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
-          <nerv-display-controls [language]="!evaOld()" />
-        </div>
-      }
-      <p class="clock" data-testid="dash-clock">
-        <b>{{ clock().time }}</b>
-        @if (build(); as b) {
-          <button
-            type="button"
-            class="chrome-btn"
-            data-testid="dash-build"
-            [title]="b.title"
-            [attr.aria-label]="b.label"
-            (click)="copyBuild(b.copy)"
-          >
-            {{ copied() || b.text }}
-          </button>
-        }
-        <span [title]="clock().full">{{ clock().day }}</span>
-      </p>
-    </header>
+    <nerv-page-header [at]="at" [live]="live()" />
     <nerv-crt-overlay />
     <main [attr.tabindex]="fits() && coding ? 0 : null">
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
+      <h1 class="bx-sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else if (gauntlet) {
@@ -447,112 +336,6 @@ function wideScreen() {
       --bx-stat-radius: 6px;
       --bx-line-height-tight: normal;
     }
-    .dash-head {
-      /* Above the Coding page's fixed window area (5), below chat and side dialogs (20). */
-      position: relative;
-      z-index: 10;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      margin-bottom: 16px;
-      background: var(--hdr-bg);
-      color: var(--hdr-fg);
-      border-radius: 6px;
-      font-size: 13px;
-      letter-spacing: normal;
-    }
-    .dash-head p,
-    .dash-head label {
-      color: var(--hdr-fg);
-    }
-    /* The queues' buttons and the agents strip, in the bar's own colour: Eva's bar is a filled band. */
-    .dash-head :is(nerv-pause-all, nerv-running-agents) {
-      --bar-fg: var(--hdr-fg);
-    }
-    .dash-brand {
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: inherit;
-      text-decoration: none;
-    }
-    .dash-brand span {
-      font-weight: 400;
-    }
-    .feed {
-      margin: 0;
-      font-size: 13px;
-    }
-    /* The Workshop's snapshot line and its Refresh icon button sit on the header line. */
-    .ws-status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .ws-status a {
-      color: inherit;
-    }
-    .ws-refresh {
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      font-size: 14px;
-      line-height: 1.2;
-      cursor: pointer;
-    }
-    .ws-refresh[data-again] {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--brand-fg);
-    }
-    /* The glyph is drawn, not read: the button is named in words. */
-    .ws-refresh::before {
-      content: '↻' / '';
-    }
-    :host(.ws) .dash-head {
-      gap: 8px 12px;
-      margin-bottom: 8px;
-    }
-    .chrome-btn {
-      min-height: 24px;
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .chrome-btn[aria-pressed='true'] {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--brand-fg);
-    }
-    .clock {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin: 0;
-      font-size: 12px;
-    }
-    .clock b {
-      font-variant-numeric: tabular-nums;
-    }
-    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's. */
-    .ws-display {
-      --nerv-display-fg: var(--text);
-    }
-    .theme {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
     a:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
@@ -618,13 +401,6 @@ function wideScreen() {
       margin: 0;
       color: var(--danger);
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
   `,
 })
 export class DashboardShell {
@@ -639,6 +415,15 @@ export class DashboardShell {
   protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-216-T09: /coding/jobs lists every coding job. */
   protected readonly codingList = this.route.snapshot.data['codingList'] === true;
+  protected readonly at: NervPage = this.workshop
+    ? 'workshop'
+    : this.coding
+      ? 'coding'
+      : this.gauntlet
+        ? 'gauntlet'
+        : this.apps
+          ? 'apps'
+          : 'dashboard';
   /** B-405: under Eva the full dashboard looks as the old one did (eva-dashboard.css); the other pages keep their look. */
   protected readonly evaOld = computed(
     () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding && !this.apps,
@@ -667,10 +452,6 @@ export class DashboardShell {
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly page = pageFeed(() => !!this.status.stale());
-  private readonly timeZone = localTimeZone();
-  protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
-  protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
-  protected readonly copied = signal('');
   /** Under Eva Health keeps the old page's name for it. */
   protected tileLabel(key: GlanceTile['key']): string {
     return this.t()[key === 'health' && this.evaOld() ? 'glStuck' : TILE_LABEL[key]];
@@ -701,7 +482,6 @@ export class DashboardShell {
       { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
     ];
   });
-  protected readonly feedLabel = this.page.label;
   private readonly basesPanel = viewChild(BasesPanel);
   /** B-405-T03: what the old page's LIVE line says, once the page has read. */
   protected readonly live = computed(() => {
@@ -757,15 +537,5 @@ export class DashboardShell {
   /** The router scrolls the page to a link's panel, not the part of it that scrolls. */
   protected reach(id: string): void {
     if (this.wide()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
-  }
-
-  protected async copyBuild(commit: string): Promise<void> {
-    if (!commit) return;
-    const ok = await navigator.clipboard.writeText(commit).then(
-      () => true,
-      () => false,
-    );
-    this.copied.set(copyWord(ok, this.lang.lang()));
-    setTimeout(() => this.copied.set(''), 1200);
   }
 }

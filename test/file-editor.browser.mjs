@@ -218,9 +218,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The editor draws its lines again when its place changes.
           await until(`${at('fv-editor')}.textContent.includes('four')`, 10000);
         };
-        await evaluate(`document.querySelector('[data-testid="nav-workshop"]').click()`);
-        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
-        await evaluate(`${at('nav-coding')}.click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/workshop"]').click()`);
+        await until(
+          `location.pathname === '/workshop' && !!document.querySelector('nerv-page-header a[href="/coding"]')`,
+          20000,
+        );
+        await evaluate(`document.querySelector('nerv-page-header a[href="/coding"]').click()`);
         await press('tm-files');
         // A new Files window starts in the folder used last (F-174-T92), so it is open: a press would close it.
         await pick('a.md');
@@ -228,7 +231,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('fv-job-yes');
         await type('four ');
         await press('tm-hide');
-        await evaluate(`${at('nav-workshop')}.click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/workshop"]').click()`);
         await leaves();
         await until(`${at('fv-leave')}.checkVisibility({ visibilityProperty: true })`, 10000);
         await check('leaving-page');
@@ -244,7 +247,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(disk('a.md'), 'four two one invented\n');
         // F-174-T96: that Back changed no page the browser remembers: the next one goes where it was going.
         await evaluate('history.back()');
-        await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
+        await until(
+          `location.pathname === '/workshop' && !!document.querySelector('nerv-page-header a[href="/coding"]')`,
+          20000,
+        );
         await evaluate('history.forward()');
         await until(`location.pathname === '/coding'`, 20000);
         await press('tm-files');
@@ -252,7 +258,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('fv-edit');
         await press('fv-job-yes');
         await type('five ');
-        await evaluate(`${at('nav-workshop')}.click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/workshop"]').click()`);
         await press('fv-drop');
         await until(`location.pathname === '/workshop' && !${at('fv-editor')}`, 20000);
         assert.equal(disk('a.md'), 'four two one invented\n');

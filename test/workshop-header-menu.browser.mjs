@@ -21,7 +21,7 @@ const TOLERANCE = 0.5;
 const MENU_BUTTON = '[data-testid="ws-display"] button.bx-tb-more';
 const POPOVER = '[data-testid="ws-display"] bx-popover';
 const LANG_SELECT = '[data-testid="ws-display"] nerv-language-control select';
-// At narrow widths the wrapped clock row can sit directly beneath the open Display popover inside .dash-head, so axe
+// At narrow widths the wrapped clock row can sit directly beneath the open Display popover inside nerv-page-header, so axe
 // leaves its covered contrast undecided; closed-header axe measures .clock unoccluded before opening the menu.
 const OCCLUDED_NARROW = {
   '.clock':
@@ -206,7 +206,11 @@ for (const [language, displayLabel, widths] of /** @type {const} */ ([
             await evaluate(SETTLED);
 
             // Closed-header axe measures every header element (including .clock) unoccluded.
-            assert.deepEqual(await evaluate(axeRun('.dash-head')), NO_FINDINGS, `axe on closed header (${where})`);
+            assert.deepEqual(
+              await evaluate(axeRun('nerv-page-header')),
+              NO_FINDINGS,
+              `axe on closed header (${where})`,
+            );
 
             await evaluate(`document.querySelector(${JSON.stringify(MENU_BUTTON)}).click()`);
             await until(
@@ -217,7 +221,7 @@ for (const [language, displayLabel, widths] of /** @type {const} */ ([
 
             assertInside(await evaluate(MEASURE_PANEL), where);
             assert.deepEqual(
-              await evaluate(axeRun('.dash-head', width < 640 ? OCCLUDED_NARROW : undefined)),
+              await evaluate(axeRun('nerv-page-header', width < 640 ? OCCLUDED_NARROW : undefined)),
               NO_FINDINGS,
               `axe on open header (${where})`,
             );

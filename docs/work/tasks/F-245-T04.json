@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T04",
+  "parent": "F-245",
+  "title": "A check that refuses every hand-built or copied piece of interface, not only those of a list",
+  "goal": "A page takes its parts and its look from Bricks; the first copy is refused, whatever the part.",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-29 in chat: \"dont duplicate things, use bricks, dont repeat\", and on a list of known parts: \"so you will fail on footer, or another panel! NO!\". The rule itself is from 2026-12-04 or before (F-178-T02), whose test knows only the parts it lists.",
+    "Owner, the same day: \"this must be checked when something new is built\".",
+    "npm run check:conventions counts, per file of web/src, the parts built by hand, the looks, the copied pieces, the global rules for a plain element and the --bx- tokens set outside the token map. More than docs/ui-baseline.json counts fails, a file not in it has none, and --baseline only lowers.",
+    "2026-12-29, implemented: written here first (tools/ui-own.mjs, #3020, not merged), then moved into the harness for every project; #3032 adopted it with harness 15, and NERV's own copy is gone. It runs in check:fast and CI, no longer at the start of npm run build. Left: a review by someone who did not build it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/check-conventions.mjs",
+    "docs/ui-baseline.json"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Built 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ],
+  "prs": [
+    {
+      "pr": 3032,
+      "note": "built"
+    }
+  ]
+}

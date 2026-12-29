@@ -105,7 +105,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       },
     });
     server.store.queues().setControl(3, 'paused');
-    const strip = `document.querySelector('.dash-head [data-testid="running-agents"] button, .eva-live [data-testid="running-agents"] button')`;
+    const strip = `document.querySelector('nerv-page-header [data-testid="running-agents"] button, .eva-live [data-testid="running-agents"] button')`;
     const panel = `document.querySelector('[data-testid="agents-panel"] dialog')`;
     const row = (q) => `document.querySelector('[data-testid="agents-panel"] [data-queue-row="${q}"]')`;
     const text = (e) => `(${e}?.textContent ?? '').replace(/\\s+/g, ' ')`;
