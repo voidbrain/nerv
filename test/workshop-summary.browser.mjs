@@ -218,6 +218,13 @@ for (const [language, words] of /** @type {const} */ ([
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        // The whole Summary in the window: axe gives no answer for a cell that the window's edge cuts.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1600,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
         // the language arrives from the service just after the first render

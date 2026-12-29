@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1290,
+  "total": 1291,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -106,7 +106,7 @@
     },
     "web/src/dashboard/page-header.ts": {
       "header": 1,
-      "tokens": 2
+      "tokens": 3
     },
     "web/src/dashboard/shell.ts": {
       "look": 2,

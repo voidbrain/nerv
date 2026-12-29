@@ -150,6 +150,7 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
     bx-app-header {
       --bx-app-header-brand-size: 1rem;
       --bx-app-header-padding: 8px 12px;
+      --bx-app-header-gap: 8px;
     }
     p {
       margin: 0;
@@ -158,6 +159,9 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
     }
     .ws-status a {
       color: inherit;
+    }
+    .clock {
+      font-size: 12px;
     }
     .clock b {
       font-variant-numeric: tabular-nums;

@@ -19,7 +19,7 @@
     "Owner, 2026-12-29: \"dont duplicate things, use bricks, dont repeat\".",
     "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/check-conventions.mjs --baseline) and shows before and after in a picture where a page looks different.",
     "docs/ui-baseline.json counts nothing, or what stays is named with the owner's yes. The interim list of F-178 goes with it.",
-    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 32 away."
+    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away."
   ],
   "dependsOn": [
     "F-245-T04"
