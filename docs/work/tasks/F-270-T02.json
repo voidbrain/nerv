@@ -10,8 +10,8 @@
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
-  "id": "F-077-T03",
-  "parent": "F-077",
+  "id": "F-270-T02",
+  "parent": "F-270",
   "title": "Dependabot opens the updates of packages and workflow actions",
   "goal": "No package or pinned action grows old unseen",
   "status": "implemented",
