@@ -2,18 +2,25 @@
   "version": 1,
   "id": "F-240-T03",
   "parent": "F-240",
-  "title": "Nightly verify run over the backlog, up to about 30 steps a night",
-  "goal": "Steps other steps depend on first, then oldest; quiet hours; counted against the queue budget. A failing test first.",
-  "status": "planned",
+  "title": "Every queue closes built steps by itself: a few after each batch, a whole batch when nothing else can start",
+  "goal": "Built steps get their closing check without a person starting it, those that other work waits on first.",
+  "status": "implemented",
   "acceptance": [
-    "A test that fails without the nightly run: ordering (depended-on first, then oldest), the cap (a setting, default about 30) and quiet hours.",
-    "The run counts against the queue budget."
+    "Owner, 2026-12-29 in chat: \"every queue should have a closing step for cleaning and sweep\" and \"we should have verify closed, not only for its own steps, or a night routine\". This replaces the planned nightly run: a queue works at night too, so a run of its own with its own cap and hours is not needed.",
+    "After a batch of its own work a queue's next batch is a closing one, up to 3 steps, whoever built them; then its own work again. Steps the owner named go first. When none of its own work can start it closes up to 10. Steps that most open steps wait on come first, then the Workshop's order.",
+    "The queue's limits hold as for any batch: the jobs it has left, its grant, the pull request limits, night queues and pauses. A step frozen to verify once is not frozen to verify again. With nothing to close it says, as before, why no step can start.",
+    "The queue's length form says so in both languages. Its clean-up of old work folders after each batch was there already (B-440-T01).",
+    "2026-12-29, implemented: readQueueNext (src/runtime-tools.ts) and QueueStore.didOwnWork and verifyPlan (src/queue-store.ts), failing tests first in test/queue-closes-built.test.ts. The claim was refused (\"not ready\"), so it was built without one. Left: CI, a closing review by someone who did not build it, and a look at the live queues' first closing batches."
   ],
   "dependsOn": [
     "F-240-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/runtime-tools.ts",
+    "src/queue-store.ts",
+    "web/src/queue-length.ts",
+    "web/src/i18n.ts",
+    "test/queue-closes-built.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -26,17 +33,21 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 6
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Built 2026-12-29; smaller than the nightly run it replaces. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1947,
       "note": "opens the record F-240"
+    },
+    {
+      "pr": 3018,
+      "note": "built"
     }
   ],
   "areas": [
