@@ -1878,15 +1878,15 @@ export async function runCodingJobInWorktree(
       );
     let out: CodingJobAgentOutput;
     let prompt: string;
-    let jobOver: () => string;
+    let jobOver: Awaited<ReturnType<typeof readyJob>>;
     let checks = '';
     try {
       // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
       if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
       const task = await stepTask(repoPath, start, request.stepId);
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, task);
-      const { signal } = controller;
-      jobOver = await readyJob({ repoPath, worktree: worktreePath, start, task, signal, tell: options.onOutput });
+      const job = { repoPath, worktree: worktreePath, start, task, signal: controller.signal };
+      jobOver = await readyJob(job, options);
     } catch (e) {
       const note = closedJobRun(worktreePath); // no agent ran: nothing to adopt
       throw note ? new Error(`${e instanceof Error ? e.message : String(e)} ${note}`) : e;
@@ -1901,7 +1901,7 @@ export async function runCodingJobInWorktree(
       throw why ? withMessage(first, `${first instanceof Error ? first.message : String(first)}${why}`) : first;
     } finally {
       startAgentsMd.delete(resolve(worktreePath));
-      checks = jobOver();
+      checks = jobOver(() => (commitsRefused = true));
     }
     spend = {
       tokens: out.tokens,

@@ -9,6 +9,10 @@ export interface JobHands {
   /** The commit the job's branch leaves the default branch at. */
   start: string;
   scripts: string[];
+  /** All the project's scripts by name: no other name is taken from what a script prints. */
+  names: string[];
+  /** Who holds this file runs the one check of this Mac; in NERV's data folder, which no job can open. */
+  lock: string;
   /** A folder of NERV's own, where the job cannot write: what was given back, and what still fails at the end. */
   notes: string;
   /** When the run's time is over (epoch ms). */
@@ -31,16 +35,22 @@ export function keepHands(worktree: string, hands: JobHands): () => void {
 
 export const handsOf = (worktree: string): JobHands | undefined => running.get(resolve(worktree));
 
+const FORMAT_FIRST = 'Run npm run format before your first npm run check:fast.';
+
 /** The job rules' words for a job that does all this itself. */
 export const BY_HAND =
   'The worktree starts without node_modules: run npm ci --offline --ignore-scripts before the first npm test or ' +
-  'npm run. Run npm run format before your first npm run check:fast.';
+  `npm run. ${FORMAT_FIRST}`;
 
-/** The same place in the rules when NERV does it. */
-export function byNerv({ scripts }: JobHands): string {
-  const runs = scripts.map((s) => `npm run ${s}`).join(' and ');
+export const namesOf = ({ scripts }: JobHands): string => scripts.map((s) => `npm run ${s}`).join(' and ');
+
+/** The same place in the rules when NERV does it; `atEnd` false: for an agent that NERV does not check at its end. */
+export function byNerv(hands: JobHands, atEnd = true): string {
+  const runs = namesOf(hands);
+  const installed = 'The packages are installed: do not run npm ci.';
+  if (!atEnd) return `${installed} ${FORMAT_FIRST}`;
   return (
-    'The packages are installed: do not run npm ci.' +
+    installed +
     (runs
       ? ` When you end, NERV itself runs ${runs}, commits the formatting and gives you back only a part that fails: ` +
         'whatever AGENTS.md or the prompt says, do not run them; run the tests you touched, commit and end.'

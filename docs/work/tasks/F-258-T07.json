@@ -28,6 +28,7 @@
     "Tried on a real job worktree of this repository, 2026-12-29: the install took 5 s and check:fast passed in 80 s, both in the sandbox",
     "The claim was refused while the step was still planned; the owner's session asked for the build, so it went on without one",
     "macOS only: on Linux a job does this by hand, as before",
+    "2026-12-29, an independent review of #3055 found six points, each repaired after a test that failed first (test/job-sandbox.test.ts, test/job-hands.test.ts): the sandbox's network and Mac services, every process of a run ended before NERV goes on, a script's output marked as untrusted, \"Not checked\" in the result, and what NERV reads from the job's lockfile and output",
     "Left: job:friction after a week of queue jobs with it (2027-01-05), to show npm ci, format and check:fast gone from what jobs run by hand"
   ],
   "dependsOn": [

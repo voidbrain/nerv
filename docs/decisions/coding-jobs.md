@@ -491,18 +491,24 @@ does them by hand, as before, because the sandbox below is macOS's.
 - **When the agent ends**: `npm run format`, then `npm run check:fast`, each only when the project's `package.json` has it
   as committed at the job's start. NERV commits what the format changed in the job's own files and puts every other file
   back. Nothing runs for a job that changed nothing or that ends with a package request.
-- **What goes back** is the part that failed: the output after the last script name npm printed, secrets hidden, at most
-  about 4,000 characters. A `claude` or `claude-sdk` job gets it from a Stop hook, in the same session, budget and time
-  limit. `codex` and `opencode` have no such hook: a new run of theirs in the same worktree gets it, inside the first
-  run's time. At most two returns a run, and none for the same failure twice in a row, so a check that is red on `main`
-  too costs one turn. What still fails is said in the job's result; it does not hold back the pull request, which CI judges.
+- **What goes back** is the part that failed: the output after the last of the project's scripts that npm named, secrets
+  hidden, at most about 4,000 characters, between marks made for that one message and named as untrusted output. A
+  `claude` or `claude-sdk` job gets it from a Stop hook, in the same session, budget and time limit. `codex` and
+  `opencode` have no such hook: a new run of theirs in the same worktree gets it, inside the first run's time. At most
+  two returns a run, and none for the same failure twice in a row, so a check that is red on `main` too costs one turn.
+  What still fails is said in the job's result; it does not hold back the pull request, which CI judges.
+- **Not checked** is said too: the result names the scripts that did not finish and why (no time left, another check held
+  the Mac, NERV was not asked). `antigravity` has no end that NERV answers: its job is told that the packages are there
+  and runs the two scripts itself.
 - **The sandbox** is the job's own: `jobSandbox` as a Seatbelt profile (`src/job-sandbox.ts`), because the job can write
-  the scripts that run. Loopback only; writes in the worktree, the run folder's files and a temporary folder of the run's
-  own; the home folder closed but for the toolchain. NERV's git there runs in it too.
-- **Load**: one check at a time on this Mac (`lockf` on a file in the user's temporary folder, free again however its
-  holder ends), at low priority. A check waits at most 5 minutes and one end takes at most 12, always 2 minutes less than
-  the job has left; what does not finish in that time is left to CI, and the job's result says so. A stopped job stops its
-  check: its whole process tree ends with the agent's.
+  the scripts that run. The network is this machine's loopback only; writes go to the worktree, the run folder's files and
+  a temporary folder of the run's own; the home folder is closed but for the toolchain; of the Mac's services only the
+  one that names users answers. NERV's git there runs in it too.
+- **A run is over when NERV goes on**: after its end, a stop or its time, everything the run started is ended first, found
+  by its sandbox and not by its parent. When NERV cannot tell, the job fails, takes no commit and names its folder.
+- **Load**: one check at a time on this Mac (`lockf` on `job-check.lock` in NERV's data folder, which the run cannot open;
+  free again however its holder ends), at low priority. A check waits at most 5 minutes and one end takes at most 12,
+  always 2 minutes less than the job has left; what does not finish in that time is left to CI.
 
 ## A job that needs a package (F-228)
 

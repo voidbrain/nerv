@@ -38,7 +38,7 @@ import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { runToEnd } from './job-finish.ts';
 import { toolsOfJob } from './job-tools.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import { jobCliSettings, jobGitEnv, jobRules, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
@@ -161,11 +161,11 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   if (kind === 'antigravity') {
     // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
     // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
-    // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
-    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    // No queue MCP server: agy has only its saved ones. If it loads AGENTS.md is unverified (B-493-T08): it is told to.
+    const told = `${jobRules(input.worktree, false)}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`;
     const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
-    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
+    const args = ['-p', told, '--output-format', 'stream-json', '--disable-slash-commands'];
+    args.push(...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }

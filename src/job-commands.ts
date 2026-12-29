@@ -1,7 +1,16 @@
 import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
 import { END_MS } from './job-finish.ts';
 import { BY_HAND, byNerv, handsOf } from './job-hands.ts';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -29,6 +38,12 @@ export const JOB_RULES =
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
 
+/** F-258-T07: the rules for the job in `worktree`: what NERV does itself it is told not to do. */
+export function jobRules(worktree: string, atEnd = true): string {
+  const hands = handsOf(worktree);
+  return hands ? JOB_RULES.replace(BY_HAND, byNerv(hands, atEnd)) : JOB_RULES;
+}
+
 /** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
 export const READ_AGENTS_FIRST =
   'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
@@ -44,9 +59,7 @@ export const AGENTS_MD_MAX = 32_000;
  */
 export function jobSystemRules(worktree: string): string {
   let text = jobStartAgentsMd(worktree);
-  // F-258-T07: what NERV does itself the job is told not to do.
-  const hands = handsOf(worktree);
-  const rules = hands ? JOB_RULES.replace(BY_HAND, byNerv(hands)) : JOB_RULES;
+  const rules = jobRules(worktree);
   if (text === undefined) return rules;
   // Re-review of #2344: no start commit or no AGENTS.md there: the job reads it itself, never goes without rules.
   if (!text) return `${rules}\n\n${READ_AGENTS_FIRST}`;
@@ -163,6 +176,9 @@ function listed(words: string[]): string | undefined {
   return `${cmd ?? 'that'} is not on a job's command list`;
 }
 
+const { O_RDONLY, O_NONBLOCK, O_NOFOLLOW } = constants;
+const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
+
 /**
  * B-524: NERV makes a job's worktree with `git worktree add` and installs nothing, so a check run before the job's own
  * `npm ci` fails on the first package it imports, with that package's name. A lockfile listing no package needs no install.
@@ -170,8 +186,16 @@ function listed(words: string[]): string | undefined {
 export function needsInstall(worktree: string): boolean {
   if (existsSync(join(worktree, 'node_modules'))) return false;
   try {
-    const lock = JSON.parse(readFileSync(join(worktree, 'package-lock.json'), 'utf8')) as { packages?: object };
-    return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+    // The job can put anything there: a link is not followed, and a read never waits (a pipe).
+    const file = openSync(join(worktree, 'package-lock.json'), O_RDONLY | (O_NONBLOCK ?? 0) | (O_NOFOLLOW ?? 0));
+    try {
+      const stat = fstatSync(file);
+      if (!stat.isFile() || stat.size > MAX_LOCKFILE_BYTES) return false;
+      const lock = JSON.parse(readFileSync(file, 'utf8')) as { packages?: object };
+      return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+    } finally {
+      closeSync(file);
+    }
   } catch {
     return false;
   }
