@@ -62,10 +62,10 @@ export function openRules(p: Extract<ProjectRules, { commit: string }>): number 
   return [p.counts, p.procedures].reduce((n, c) => n + (c ? c.open + c.none : 0), 0);
 }
 
-/** A rule in plain words: without its Markdown marks, link addresses and comments. */
+/** A rule in plain words: without its Markdown marks, link addresses and the harness's project mark. */
 export const plainRule = (rule: string): string =>
   rule
-    .replace(/<!--.*?-->/g, '')
+    .replaceAll('<!-- project -->', '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|`/g, '')
     .trim();

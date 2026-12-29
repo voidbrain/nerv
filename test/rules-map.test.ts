@@ -5,7 +5,7 @@ import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { ruleId } from '../tools/check-rules.mjs';
 import { readRulesMap } from '../src/rules-map.ts';
-import { notGreen, type ProjectRules } from '../src/rules-view.ts';
+import { notGreen, plainRule, type ProjectRules } from '../src/rules-view.ts';
 import type { LiveIndexHealthView } from '../src/workshop-health.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -142,6 +142,13 @@ describe('the rules map', () => {
     assert.deepEqual(await problems(health('alpha', { readAt: null })), ['old']);
     assert.deepEqual(await problems(health('alpha', {}, 'overdue')), ['ci-red']);
     assert.deepEqual(await problems(health('alpha', { activities: [] })), ['ci-unknown']);
+  });
+
+  it('says a rule in plain words', () => {
+    assert.equal(
+      plainRule('**Lamps**: see `npm test` and [the hall](docs/hall.md). <!-- project -->'),
+      'Lamps: see npm test and the hall.',
+    );
   });
 
   it('says what the live index says when it does not answer', async () => {
