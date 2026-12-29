@@ -11,6 +11,7 @@ import { WebSocket } from 'ws';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { Terminals } from '../src/terminals.ts';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
 
 const LINES = 300;
@@ -238,3 +239,144 @@ test('B-647: one scroll bar moves the conversation, also while another view type
     }
   });
 });
+
+const WORDS = {
+  en: {
+    previous: 'My previous question (Alt+Shift+↑)',
+    next: 'My next question (Alt+Shift+↓)',
+    none: 'None of your questions is marked: only those sent since this page was opened are.',
+    first: 'No question of yours before this one.',
+    last: 'No question of yours after this one.',
+    off: 'This program keeps its history itself. In Claude Code: the wheel scrolls; Ctrl+O, then { or }, goes to your questions.',
+  },
+  it: {
+    previous: 'La mia domanda precedente (Alt+Maiusc+↑)',
+    next: 'La mia domanda successiva (Alt+Maiusc+↓)',
+    none: 'Nessuna tua domanda è segnata: lo sono quelle inviate da quando questa pagina è aperta.',
+    first: 'Nessuna tua domanda prima di questa.',
+    last: 'Nessuna tua domanda dopo questa.',
+    off: 'Questo programma tiene da sé la sua storia. In Claude Code: la rotella scorre; Ctrl+O, poi { o }, va alle tue domande.',
+  },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`B-647: arrows and keys go between the owner's questions (${language})`, { timeout: 180000 }, async () => {
+    await withPage(language, async (on) => {
+      const { page, evaluate, until, show, open, say, typed } = on;
+      const words = WORDS[language];
+      const key = async (/** @type {string} */ name, /** @type {number} */ code, more = {}) => {
+        for (const type of ['keyDown', 'keyUp'])
+          await page('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code, ...more });
+      };
+      const letters = async (/** @type {string} */ text) => {
+        for (const letter of text) await page('Input.dispatchKeyEvent', { type: 'keyDown', key: letter, text: letter });
+      };
+      const enter = () => key('Enter', 13, { text: '\r' });
+      const arrow = (/** @type {'Up' | 'Down'} */ way) =>
+        key('Arrow' + way, way === 'Up' ? 38 : 40, { modifiers: 1 | 8 });
+      const button = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"] button')`;
+      const click = async (/** @type {string} */ id) => {
+        const at = await evaluate(`(() => {
+          const r = ${button(id)}.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await page('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      };
+      const said = `document.querySelector('[data-testid="tm-asked"]').textContent.trim()`;
+      const name = (/** @type {string} */ id) => `${button(id)}.getAttribute('aria-label')`;
+      const shows = (/** @type {string} */ text) =>
+        until(`document.querySelector('.xterm-rows').textContent.includes(${JSON.stringify(text)})`, 10000);
+      const answer = async (/** @type {string} */ word) => {
+        await say(Array.from({ length: 80 }, (_, i) => `${word} answer ${i + 1}\r\n`).join('') + '> ');
+        await shows(`${word} answer 80`);
+      };
+      const top = (/** @type {string} */ text) => until(`${FIRST} === ${JSON.stringify(text)}`, 5000);
+
+      await show('/coding');
+      await open();
+      assert.deepEqual(
+        [await evaluate(name('tm-previous')), await evaluate(name('tm-next'))],
+        [words.previous, words.next],
+      );
+      await click('tm-previous');
+      await until(`${said} === ${JSON.stringify(words.none)}`, 5000);
+
+      for (const word of ['first', 'second']) {
+        await letters(`${word} question`);
+        await shows(`> ${word} question`);
+        await enter();
+        await answer(word);
+      }
+      // A program with a field of its own, as Claude Code draws it: the cursor stands in the field, the line goes above.
+      const edge = '-'.repeat(20);
+      await say(`\r\x1b[K\r\n${edge}\r\n> \r\n${edge}\r\n  hints\x1b[2A\r\x1b[2C`);
+      await letters('third');
+      await shows('> third');
+      on.echo.off = true;
+      await enter();
+      for (let i = 0; i < 100 && typed.at(-1) !== '\r'; i++) await new Promise((done) => setTimeout(done, 50));
+      await say('\x1b[3B\r\x1b[4A\x1b[48;5;236m> third question\x1b[49m\x1b[K\r\n\x1b[J\r\n');
+      on.echo.off = false;
+      await answer('third');
+
+      const sent = typed.length;
+      await arrow('Up');
+      await top('> third question');
+      await click('tm-previous');
+      await top('> second question');
+      assert.equal(
+        await evaluate(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`),
+        true,
+        'a press with the mouse leaves the typing in the terminal',
+      );
+      await arrow('Up');
+      await top('ready> first question');
+      await arrow('Up');
+      await until(`${said} === ${JSON.stringify(words.first)}`, 5000);
+      await click('tm-next');
+      await top('> second question');
+      assert.equal(await evaluate(said), '');
+      await arrow('Down');
+      await top('> third question');
+      await arrow('Down');
+      await until(`${said} === ${JSON.stringify(words.last)}`, 5000);
+      assert.equal(typed.length, sent, 'the program got none of these keys');
+
+      await evaluate(AXE_SOURCE);
+      const measured = { '.asked': 'under the transparent frame of its window; measured with textContrast below' };
+      assert.deepEqual(await evaluate(axeRun('.asked', measured)), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(await evaluate(textContrast('.asked')), [], 'contrast');
+
+      // A program that draws the whole screen: off, with the way in Claude Code, and the keys are the program's.
+      await say('\x1b[?1049h\x1b[Hthe whole screen');
+      await until(`${name('tm-previous')} === ${JSON.stringify(words.off)}`, 5000);
+      assert.equal(await evaluate(name('tm-next')), words.off);
+      await arrow('Up');
+      for (let i = 0; i < 100 && typed.length === sent; i++) await new Promise((done) => setTimeout(done, 50));
+      assert.equal(typed.at(-1), '\x1b[1;4A');
+      // The wheel is the program's too, once it asked for the mouse: Claude Code scrolls its history with it.
+      await say('\x1b[?1000h\x1b[?1006h');
+      await until(`!!document.querySelector('.xterm.enable-mouse-events')`, 5000);
+      const over = await evaluate(`(() => {
+        const r = document.querySelector('.xterm-screen').getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      await page('Input.dispatchMouseEvent', { type: 'mouseWheel', ...over, deltaX: 0, deltaY: -120 });
+      for (let i = 0; i < 100 && !typed.at(-1).startsWith('\x1b[<64;'); i++)
+        await new Promise((done) => setTimeout(done, 50));
+      assert.equal(typed.at(-1).slice(0, 6), '\x1b[<64;', 'the program gets the wheel');
+      await say('\x1b[?1006l\x1b[?1000l\x1b[?1049l');
+      await until(`${name('tm-previous')} === ${JSON.stringify(words.previous)}`, 5000);
+
+      await page('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await until(`${button('tm-previous')}?.getBoundingClientRect().right <= 390`, 5000);
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'no sideways scroll');
+    });
+  });
+}
