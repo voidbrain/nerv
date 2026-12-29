@@ -34,7 +34,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "evidence": [
     {
@@ -50,6 +50,10 @@
     {
       "pr": 3041,
       "note": "opened by NERV from coding/f-154-t09-4fc41a73"
+    },
+    {
+      "pr": 3052,
+      "note": "reviewed and landed together"
     }
   ]
 }
