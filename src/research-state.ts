@@ -27,10 +27,10 @@ export function researchState(db: DatabaseSync, now: Date): { at: string | null;
   const runs = db
     .prepare("SELECT state,created FROM schedule_runs WHERE schedule_id=? AND state<>'skipped' ORDER BY created")
     .all(OWN_SCHEDULE) as { state: string; created: string }[];
-  const at = runs.findLast((r) => r.state === 'done')?.created ?? null;
+  const at = runs.filter((r) => r.state === 'done').at(-1)?.created ?? null;
   if (own?.state !== 'on') return { at, trouble: off };
   const ended = runs.filter((r) => ['done', 'failed'].includes(r.state));
-  const failing = ended.slice(ended.findLastIndex((r) => r.state === 'done') + 1);
+  const failing = ended.slice(ended.map((r) => r.state).lastIndexOf('done') + 1);
   if (failing.length) {
     const said = has('research_rounds')
       ? (db
