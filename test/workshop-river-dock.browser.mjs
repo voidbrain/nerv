@@ -38,7 +38,7 @@ const WORDS = {
     opened: { batch: 'Lotto', step: 'Passo', train: 'Arrivo' },
     arrange: 'Disponi Pianificati',
     moved: 'Pianificati: ora in posizione 4 di 4.',
-    floated: 'Pianificati è sopra la pagina.',
+    floated: 'Pianificati: ora sopra la pagina.',
     float: 'Porta sopra la pagina',
     back: 'Rimetti nella colonna',
   },

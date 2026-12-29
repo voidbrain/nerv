@@ -158,8 +158,6 @@ const OPEN_CARDS_KEY = 'nerv.river.openCards';
 const FIRST_READ_MS = 1000;
 /** The same for a later read, before the River says that its landers are old. */
 const SLOW_READ_MS = 5000;
-/** F-181-T26: the plan column widened on this device. */
-const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
 const OPEN_GROUPS_KEY = 'nerv.river.openGroups';
 
@@ -181,14 +179,6 @@ function storedOpenCards(): string[] {
     return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
-  }
-}
-
-function storedFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === 'true';
-  } catch {
-    return false;
   }
 }
 
@@ -342,6 +332,20 @@ interface ServedBatch extends ServedLane {
         (pressed)="dependencyLines.set(!dependencyLines())"
       />
     </ng-template>
+    <ng-template #runBlock>
+      <nerv-run-block
+        [docked]="!planOpen()"
+        [queues]="settings().queues"
+        [last]="lastLane()"
+        [work]="runWork()"
+        [running]="running()"
+        [today]="today"
+        [now]="now"
+        [previewing]="extra() > 0"
+        (whatIf)="extra.set(1)"
+        (bringBack)="control($event, 'resume')"
+      />
+    </ng-template>
     <div class="rv-wrap" data-testid="wg-river" data-bx-host>
       @if (!riverTools.hosted()) {
         <ng-container [ngTemplateOutlet]="tools" />
@@ -466,7 +470,6 @@ interface ServedBatch extends ServedLane {
         <div
           class="rv-plan"
           [class.rv-plan-full]="planOpen()"
-          [class.rv-plan-wide]="planWide() && !planOpen()"
           data-testid="rv-plan"
           [attr.role]="planOpen() ? 'dialog' : null"
           [attr.aria-modal]="planOpen() ? 'true' : null"
@@ -483,17 +486,6 @@ interface ServedBatch extends ServedLane {
               {{ t().rpClosePlan }}
             </button>
           }
-          <nerv-run-block
-            [queues]="settings().queues"
-            [last]="lastLane()"
-            [work]="runWork()"
-            [running]="running()"
-            [today]="today"
-            [now]="now"
-            [previewing]="extra() > 0"
-            (whatIf)="extra.set(1)"
-            (bringBack)="control($event, 'resume')"
-          />
           <nerv-plan-column
             [forecast]="whatIfPlan()?.fc ?? forecast()"
             [moves]="slotMoves()"
@@ -501,9 +493,9 @@ interface ServedBatch extends ServedLane {
             [repos]="repos()"
             [working]="working()"
             [today]="today"
-            [canWiden]="!planOpen()"
-            [wide]="planWide()"
-            (wideChange)="keepPlanWide($event)"
+            [docked]="!planOpen()"
+            [run]="runBlock"
+            [runSummary]="runSummary()"
             (stepOpen)="stepOpen.emit($event)"
             (assignMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
             (assignDrop)="assign()?.drop($event)"
@@ -527,10 +519,10 @@ interface ServedBatch extends ServedLane {
             type="button"
             class="rv-btn rv-run-line"
             data-testid="rv-run-line"
-            [attr.title]="runLine() + ' · ' + t().rvRunLineOpen"
+            [attr.title]="runSummary() + ' · ' + t().rvRunLineOpen"
             (click)="openRun()"
           >
-            {{ runLine() }}
+            {{ t().rvRun }} · {{ runSummary() }}
           </button>
           <!-- A batch whose steps are done says so apart from where its PRs stand, and opens their train's panel; a train
                the River does not draw is a link to GitHub. -->
@@ -578,13 +570,15 @@ interface ServedBatch extends ServedLane {
       color: var(--text);
     }
     @media (min-width: 900px) {
-      /* 320 px, as drawn, and 2 px less between: at 1440 px the River keeps four queues with every line on. */
-      .rv-wrap:has(.rv-panel, .rv-plan) {
+      /* 320 px, as drawn, and 2 px less between: at 1440 px the River keeps four queues with every line on. The dock
+         brings its own room, and the reader can drag it wider. */
+      .rv-wrap:has(.rv-panel) {
         grid-template-columns: minmax(0, 1fr) 320px;
         column-gap: 0.875rem;
       }
-      .rv-wrap:has(.rv-plan-wide) {
-        grid-template-columns: minmax(0, 1fr) 480px;
+      .rv-wrap:has(.rv-plan:not(.rv-plan-full)) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 0;
       }
       /* In a Workshop view of fixed height (else the percentages fall back to auto), the river and the
          column beside it share the last row, the room left under the lines above, so neither can make the view scroll
@@ -610,28 +604,16 @@ interface ServedBatch extends ServedLane {
         min-block-size: 0;
         overflow: clip;
       }
-      .rv-panel,
-      .rv-plan:not(.rv-plan-full) {
+      .rv-panel {
         max-block-size: 100%;
       }
+      .rv-plan:not(.rv-plan-full),
+      .rv-plan:not(.rv-plan-full) nerv-plan-column {
+        block-size: 100%;
+      }
     }
-    /* The column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
-    .rv-plan {
-      align-self: start;
-      position: sticky;
-      top: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      min-inline-size: 0;
-    }
-    /* The Run block on top keeps its height; the plan column under it scrolls its sections. */
-    .rv-plan nerv-run-block {
-      flex: none;
-      margin-block-end: var(--bx-space-3);
-    }
-    /* The column's four Bricks cards; Run, Planned and Unplanned are quiet cards. */
-    .rv-plan {
+    /* Full screen, the four Bricks cards; Run, Planned and Unplanned are quiet cards. */
+    .rv-plan-full {
       --bx-card-padding: var(--bx-space-3);
       --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
       --bx-card-gap: var(--bx-space-2);
@@ -651,6 +633,9 @@ interface ServedBatch extends ServedLane {
       position: fixed;
       inset: 0;
       z-index: 30;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       gap: 0.75rem;
       box-sizing: border-box;
       padding: 1rem;
@@ -1030,8 +1015,6 @@ export class RiverView {
   private readonly scrollBox = signal<HTMLElement | null>(null);
   /** F-181-T13: the plan column open full screen (a phone's Plan button). */
   protected readonly planOpen = signal(false);
-  /** F-181-T26: the plan column widened, kept on this device. */
-  protected readonly planWide = signal(storedFlag(PLAN_WIDE_KEY));
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
   /** F-181-T35: the toolbar row, given to the Workshop panel's head. */
   protected readonly riverTools = inject(RiverTools);
@@ -1564,8 +1547,8 @@ export class RiverView {
    * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
    * batch that opened it.
    */
-  /** F-181-T32: the runs and the queues in parallel in one line, over the batch panel. */
-  protected readonly runLine = computed(() => {
+  /** F-181-T32: the runs and the queues in parallel in one line, for the folded Run panel. */
+  protected readonly runSummary = computed(() => {
     const t = this.t();
     const lang = this.lang.lang() === 'it' ? 'it' : 'en';
     return runLine(
@@ -1575,7 +1558,6 @@ export class RiverView {
         nowOne: t.rvRunNowOne,
         later: t.rvRunLater,
         queue: t.rvQueue,
-        title: t.rvRun,
         queues: t.rvRunQueues,
         queuesOne: t.rvRunQueuesOne,
       },
@@ -2286,14 +2268,6 @@ export class RiverView {
   }
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
-  protected keepPlanWide(on: boolean): void {
-    this.planWide.set(on);
-    try {
-      localStorage.setItem(PLAN_WIDE_KEY, String(on));
-    } catch {
-      /* Private mode: the choice lasts this page. */
-    }
-  }
   /** F-181-T28: the pool groups and milestones unfolded, kept on this device (null: bx-river's default). */
   protected readonly openGroups = signal<readonly string[] | null>(storedOpenGroups());
   protected keepOpenGroups(ids: readonly string[] | null): void {
