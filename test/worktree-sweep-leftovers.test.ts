@@ -37,7 +37,9 @@ it('.harness.json names only temporary folders that the named file makes', () =>
       `${madeBy} makes no ${start} folder any more`,
     );
   }
-  assert.equal(leftoverEntries(stamp).length, list.length, 'the tool takes the list; Chrome’s own entries are off');
+  // Owner, 2026-12-29: "should already be". Off, Chrome's leftovers fill the disk and nothing says so.
+  assert.equal(stamp.worktreeSweep.chromeLeftovers, true);
+  assert.equal(leftoverEntries(stamp).length, list.length + 3, 'the tool takes the list and Chrome’s three kinds');
 });
 
 it(
