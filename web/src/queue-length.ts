@@ -41,6 +41,7 @@ export function runErrorText(e: unknown, t: ReturnType<Language['t']>): string {
         </bx-form-field>
       </div>
     }
+    <p class="note" data-testid="qf-closes">{{ t().qfCloses }}</p>
   `,
   styles: `
     /* Its fields are the form's own rows. */
