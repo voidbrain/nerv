@@ -184,6 +184,9 @@ interface Opens {
                 @if (whyOff(a); as why) {
                   <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
                 }
+                @if (a.gone; as gone) {
+                  <span class="meta" role="status" [attr.data-gone]="a.id">{{ t().tmNamesGone }} {{ gone.join(', ') }}</span>
+                }
               }
               <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !starts.folder()" (click)="launch()">{{
                 t().tmOne
