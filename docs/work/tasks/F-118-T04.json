@@ -4,7 +4,7 @@
   "parent": "F-118",
   "title": "Phone procedure: Tailscale serve, pairing and push, then the owner check",
   "goal": "The phone procedure works as written",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/acceptance/f004-t06-phone-push-procedure.md covers enabling HTTPS certificates, tailscale serve, pairing the installed workspace and push",
     "F-004-T06 owner check runs on it"
@@ -42,9 +42,11 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-11-23 at agent speed. Not a measurement.",
     "reviewed": "2026-11-23",
-    "agentHours": 0.5,
+    "agentHours": 0,
+    "ownerHours": 0.25,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -58,6 +60,11 @@
     {
       "pr": 2970,
       "note": "reviewed and landed together"
+    },
+    {
+      "pr": 3011,
+      "note": "opened by NERV from coding/f-118-t04-bb1c94f4"
     }
-  ]
+  ],
+  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md"
 }

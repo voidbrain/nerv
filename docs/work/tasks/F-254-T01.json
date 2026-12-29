@@ -4,12 +4,13 @@
   "parent": "F-254",
   "title": "Design: what the PWA keeps and queues offline, and how a base re-checks an offline approval (docs/decisions/pwa-offline.md)",
   "goal": "The installed PWA keeps working with no base reachable and syncs later",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner scope 2026-12-21: everything works offline, approvals too",
     "docs/decisions/pwa-offline.md answers: what is cached and where (IndexedDB, the service worker shell), data at rest on the phone and its protection, the outbox format, replay order and idempotency (a client id per item so a replay never doubles a message, note or approval), the approval re-check contract with the base (card version, expiry, signature; stale gives a refusal with its reason, told to the phone), which base a queued item goes to while F-163 fallback is in play (the base that owns the card or conversation), session or token expiry while offline",
     "Reviewed in a fresh context by a design reviewer; its fixes written in. Open questions for the owner are marked 🧑 only where a real decision remains, and each then gets an owner decision step before the build step it blocks",
-    "2026-12-28, implemented on the job branch coding/f-254-t01-67f557fd: docs/decisions/pwa-offline.md answers every item above; reviewed in a fresh context (design reviewer), its 13 findings written in; a second review the same day checked it against the code and corrected the sign-in, the slow chat answer and the life of a card. One owner question remains, asked in F-254-T08 before T04 and T05"
+    "2026-12-28, implemented on the job branch coding/f-254-t01-67f557fd: docs/decisions/pwa-offline.md answers every item above; reviewed in a fresh context (design reviewer), its 13 findings written in; a second review the same day checked it against the code and corrected the sign-in, the slow chat answer and the life of a card. One owner question remains, asked in F-254-T08 before T04 and T05",
+    "2026-12-29, verified on main (job branch coding/job-f-254-t01-72284b7a): docs/decisions/pwa-offline.md has a section for each item (1 cache, 2 data at rest, 3 outbox, 4 replay and idempotency, 5 approval re-check, 6 base choice under F-163, 7 expiry), a Review section, and its one 🧑 question is carried by F-254-T08, which gates T04 and T05, so this design step waits on nothing. Nothing is left to check."
   ],
   "dependsOn": [],
   "resources": [
@@ -58,6 +59,10 @@
     {
       "pr": 2954,
       "note": "lands it, twentieth group"
+    },
+    {
+      "pr": 3037,
+      "note": "opened by NERV from coding/f-254-t01-72284b7a"
     }
   ]
 }

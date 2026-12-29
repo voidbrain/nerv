@@ -20,6 +20,8 @@
 //   { by: "text", why }       a fact or a link, not a rule
 // `--write` adds the entries still to fill in to docs/rules-enforced.json and keeps the others, `--list` every rule with its answer. Test files that a script runs
 // without naming them: rules.tests in .harness.json, { "<folder>/": "<script>" }.
+// F-173-T21: a skill (skills/, .claude/skills/) or an agent (.claude/agents/) says what in it needs judgement, in a line
+// `Judgement: …` or its `metadata.judgement`; without it, it is a script or a check.
 // It warns when AGENTS.md is longer than rules.maxLines (default 200): move procedure detail out, never a rule.
 // Settings: .harness.json "rules": { agents?: "AGENTS.md", procedures?: ["docs/BACKLOG-RULES.md", "docs/backlog/*.md",
 // "docs/agents/*.md"],
@@ -29,6 +31,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decision, hiddenCopies, loosened, prose as looseRules, changedCopies, putOff } from './tighter.mjs';
 import { reached, triggers } from './ci-commands.mjs';
 
 export const START = '<!-- safety:start -->',
@@ -87,7 +90,14 @@ export function rulesOf(text) {
     if (/^\s*(?:[-*]|\d+\.)\s/.test(line)) out.push(line.trim().replace(/^(?:[-*]|\d+\.)\s+/, ''));
     else if (out.length && /^\s+\S/.test(line)) out[out.length - 1] += ` ${line.trim()}`;
   }
-  return out;
+  // a line that only points to pages rules nothing
+  return out.filter(
+    (r) =>
+      r
+        .replace(/\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/^[^:]{0,40}:/, '')
+        .match(/\p{L}{2,}/u) || !/\]\(/.test(r),
+  );
 }
 export const ruleId = (rule) =>
   createHash('sha1')
@@ -119,20 +129,21 @@ const onMain = (root, path, branch = 'main') => {
   }
 };
 
+/** The pages that hold a project's rules: AGENTS.md, and docs/agents/areas*.md and areas/. */
+const ruleFiles = (root, agentsPath) => {
+  const pages = (dir, named) =>
+    (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
+      .filter((f) => named.test(f))
+      .sort()
+      .map((f) => `${dir}/${f}`);
+  return [agentsPath, ...pages('docs/agents', /^areas.*\.md$/), ...pages('docs/agents/areas', /\.md$/)];
+};
+
 /** What stands behind each rule, and what is wrong with the answers. */
 export function enforced(root, stamp = {}, agentsPath = 'AGENTS.md') {
   const scripts = json(join(root, 'package.json'))?.scripts ?? {};
   const { run, names } = reached(root, scripts, stamp);
-  const areas = join(root, 'docs/agents/areas');
-  const files = [
-    agentsPath,
-    ...(existsSync(areas)
-      ? readdirSync(areas)
-          .filter((f) => f.endsWith('.md'))
-          .sort()
-          .map((f) => `docs/agents/areas/${f}`)
-      : []),
-  ];
+  const files = ruleFiles(root, agentsPath);
   const given = json(join(root, 'tools/rules-enforced.json')) ?? {};
   const shared = given.rules ?? {};
   const own = json(join(root, 'docs/rules-enforced.json')) ?? {};
@@ -173,6 +184,14 @@ export function enforced(root, stamp = {}, agentsPath = 'AGENTS.md') {
       list.push({ id, file, rule, entry });
       if (seen.has(id)) continue;
       seen.add(id);
+      if (
+        own.rules?.[id] &&
+        shared[id]?.by === 'check' &&
+        scripts[shared[id].check] &&
+        !same(shared[id], entry) &&
+        entry.by !== 'check'
+      )
+        say('the harness has a check for this rule, and the answer here is weaker:');
       if (!entry)
         say('nothing stands behind this rule (docs/rules-enforced.json; node tools/check-rules.mjs --write):');
       else if (entry.by === 'check') {
@@ -262,6 +281,12 @@ export function dormant(root, stamp) {
     'audit.dependencies': stamp.audit?.dependencies === 'enforce',
     sourceSize: !!stamp.sourceSize,
     mainWorkflows: Array.isArray(stamp.mainWorkflows) && !unwatched(root, stamp.mainWorkflows).length,
+    // which repositories derive from this one: [] when none does (a master never waits on them)
+    'workItems.derivedRepositories': !stamp.workItems?.enabled || stamp.workItems.derivedRepositories !== undefined,
+    'audit.enforce': !stamp.audit || stamp.audit.enforce === true,
+    'reviews.token': !!stamp.reviews?.token,
+    'reviews.architecture': !!stamp.reviews?.architecture,
+    'reviews.skills': !!stamp.reviews?.skills,
     'workItems.categoryRequired': !stamp.workItems?.enabled || stamp.workItems.categoryRequired === true,
     coverage: !!coverage,
     ...(coverage && { 'coverage.enforce': stamp.coverage.enforce === true }),
@@ -280,7 +305,11 @@ export function dormant(root, stamp) {
   if (stamp.sourceSize?.maxLines > 1000) on.sourceSize = false; // a budget nothing reaches is none
   for (const [name, command] of Object.entries(scripts))
     // check:harness reads the template's clone, which CI has not; what CI can see of it is changedCopies, below
-    if (name.startsWith('check:') && name !== 'check:harness' && !bundle(command)) on[name] = names.has(name);
+    if (/^(?:check:|lint$|format:check$)/.test(name) && name !== 'check:harness' && !bundle(command))
+      on[name] = names.has(name);
+  // a check that every project of these stacks has, and this one not even as a script
+  for (const name of [...(given?.checks?.core ?? []), ...(stamp.stacks ?? []).flatMap((s) => given?.checks?.[s] ?? [])])
+    if (!(name in scripts)) on[name] = false;
   const off = stamp.off ?? {};
   const problems = [];
   const say = (text) => problems.push(`.harness.json: ${text}`);
@@ -297,9 +326,9 @@ export function dormant(root, stamp) {
       continue;
     }
     if (why.step === undefined) {
-      if (!String(why.decided ?? '').trim())
+      if (!decision(why))
         say(
-          `${key} is off without an end: name the open "step" that switches it on, or who "decided" that it stays off`,
+          `${key} is off without an end: name the open "step" that switches it on, or why in words and who "decided" on which day that it stays off`,
         );
       continue;
     }
@@ -333,55 +362,18 @@ function safetyLines(text, safety, agentsPath) {
 }
 
 /** F-173-T05: a copied file is the harness's own (its hash is in tools/harness-files.json), or a fork with its reason. */
-function changedCopies(root, stamp) {
-  const list = json(join(root, 'tools/harness-files.json'));
-  if (!list)
-    return stamp.copied && Object.keys(stamp.copied).length
-      ? ['tools/harness-files.json is missing: copy it from the harness, nothing else sees a changed copy']
-      : [];
-  const problems = [];
-  const named = JSON.stringify([stamp.copied, stamp.forked]);
-  for (const source of list.core ?? [])
-    if (
-      !named.includes(`"${source}"`) &&
-      !stamp.forked?.[source.replace(/^core\//, '')] &&
-      !words(stamp.off?.[source]?.reason, 2)
-    )
-      problems.push(
-        `.harness.json: ${source} is neither in "copied" nor in "forked": copy it, or say why it is not here in "off"`,
-      );
-  if (list.version !== stamp.version)
-    problems.push(
-      `tools/harness-files.json is of ${list.version}, and the project says ${stamp.version} (.harness.json)`,
+// F-173-T21: script first
+function withoutJudgement(root) {
+  const skills = ['skills', '.claude/skills'].flatMap((dir) =>
+    existsSync(join(root, dir)) ? readdirSync(join(root, dir)).map((name) => `${dir}/${name}/SKILL.md`) : [],
+  );
+  return [...skills, ...glob(root, '.claude/agents/*.md')]
+    .filter((file) => existsSync(join(root, file)))
+    .filter((file) => !/^\s*["*_]*judgement["*_]*:["*_\s]*\S.{14,}/im.test(readFileSync(join(root, file), 'utf8')))
+    .map(
+      (file) =>
+        `${file} says nothing that needs judgement: make it a script or a check, or write "Judgement: …" (AGENTS, "Script first")`,
     );
-  // of one version there is one list
-  const before = onMain(root, 'tools/harness-files.json', stamp.defaultBranch);
-  if (before?.version === list.version && JSON.stringify(before) !== JSON.stringify(list))
-    problems.push(`tools/harness-files.json was changed, and it is still of ${list.version}: copy it from the harness`);
-  for (const source of list.core ?? [])
-    if (!list.files?.[source])
-      problems.push(`tools/harness-files.json has no hash of ${source}: copy it from the harness`);
-  for (const [path, source] of Object.entries(stamp.copied ?? {})) {
-    const known = list.files?.[source];
-    if (known && !existsSync(join(root, path)))
-      problems.push(`.harness.json: "copied" names ${path}, which is not here`);
-    if (
-      !known ||
-      String(stamp.forked?.[path]?.why ?? stamp.forked?.[path] ?? '').trim() ||
-      !existsSync(join(root, path))
-    )
-      continue;
-    if (
-      createHash('sha256')
-        .update(readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n'))
-        .digest('hex')
-        .slice(0, 16) !== known
-    )
-      problems.push(
-        `${path} is the harness's, and was changed here: change it in project-harness, or name it in "forked" (.harness.json) with the reason`,
-      );
-  }
-  return problems;
 }
 
 /** F-173-T04: a bug step this branch finishes names a test that exists, or says why none can show the bug. */
@@ -409,7 +401,8 @@ export function bugsWithoutTest(root, branch = 'main') {
     }
     const text = JSON.stringify(task);
     const tests = text.match(/[\w@./-]+\.[a-z]{2,4}\b/g) ?? [];
-    if (/No test: *[^\s"…<]/.test(text)) continue;
+    const none = /No test:([^"]*)/.exec(text)?.[1];
+    if (words(none, 4) && !putOff(none)) continue;
     if (tests.some((p) => TEST_FILE.test(p) && existsSync(join(root, p.replace(/^\.\//, ''))))) continue;
     problems.push(
       `${file}: ${task.id}: a repaired bug names the test that keeps it repaired (its path, in acceptance or evidence), or "No test: why none can show it"`,
@@ -489,7 +482,20 @@ export function checkRules(root) {
       json(join(root, 'tools/rules-enforced.json'))?.safety,
       agentsPath,
     ),
-    ...(existsSync(join(root, '.harness.json')) ? [...dormant(root, stamp), ...changedCopies(root, stamp)] : []),
+    ...(existsSync(join(root, '.harness.json'))
+      ? [
+          ...dormant(root, stamp),
+          ...changedCopies(root, stamp),
+          ...hiddenCopies(root, stamp, Object.keys(json(join(root, 'tools/harness-files.json'))?.files ?? {})),
+          ...loosened(root, stamp),
+        ]
+      : []),
+    ...ruleFiles(root, agentsPath).flatMap((f) =>
+      looseRules(readFileSync(join(root, f), 'utf8'), json(join(root, 'tools/rules-enforced.json'))?.prose ?? []).map(
+        (p) => `${f}: ${p}`,
+      ),
+    ),
+    ...withoutJudgement(root),
     ...bugsWithoutTest(root, stamp.defaultBranch),
   );
   return { problems, unanswered, list, summary, warnings, procedures };

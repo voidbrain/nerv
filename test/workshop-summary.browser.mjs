@@ -15,6 +15,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { holdRequests } from './fixtures/hold-requests.mjs';
+import { summaryHeads } from './fixtures/summary-heads.mjs';
 import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
@@ -26,7 +27,8 @@ const AXE = axeRun('nerv-live-index-card', {
     'measured by textContrast in test/workshop-summary.browser.mjs',
   '[data-testid="li-summary-solution"] .bx-data-table-mark-btn':
     'measured by textContrast in test/workshop-summary.browser.mjs',
-
+  '[data-testid="li-summary-procedures"] .bx-data-table-mark':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -232,10 +234,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         const table = `document.querySelector('[data-testid="li-summary-projects"]')`;
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
-        // The visible label of each header (its hint is read on hover, focus and by screen readers).
-        const heads = await evaluate(
-          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .bx-data-table-hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
-        );
+        const heads = await summaryHeads(evaluate, table, words.audit);
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
         // F-170-T19: the work in open PRs, not yet on main, said in hours.
         const openPr = await evaluate(
@@ -271,7 +270,9 @@ for (const [language, words] of /** @type {const} */ ([
           `marks: ${marks}`,
         );
         assert.equal(
-          await evaluate(`[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          await evaluate(
+            `[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title], .bx-data-table-head-tip')).length`,
+          ),
           0,
           'every header has a hint',
         );

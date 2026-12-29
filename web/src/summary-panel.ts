@@ -101,6 +101,7 @@ import { Session } from './session.ts';
 import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
+import { procedureColumn } from './procedure-icon.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { SummaryToCheck } from './summary-to-check.ts';
 
@@ -1849,12 +1850,9 @@ export class SummaryPanel {
       { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
       { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
       ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
-      ...this.procedures().map((c) => ({
-        id: `p:${c.kind}`,
-        label: this.kindName(c.kind) + (c.shared ? '' : ' *'),
-        sortable: true,
-        hint: this.procedureHint(c.kind),
-      })),
+      ...this.procedures().map((c) =>
+        procedureColumn(c.kind, this.kindName(c.kind), !c.shared, this.procedureHint(c.kind)),
+      ),
       // F-166-T38: a column per harness opt-in, its name and what it does on hover.
       ...(this.rows().some((r) => r.harnessOptIns)
         ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))

@@ -283,6 +283,9 @@ jobs:
         run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
+      - run: npm run check:switches
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm run check:private
       - run: npm run check:unused
       - run: npm run check:source-sizes

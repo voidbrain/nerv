@@ -23,8 +23,11 @@ export function literalColours(files, conventions) {
   for (const [path, text] of files) {
     if (tokens.includes(path)) continue;
     const pattern = /\.s?css$/.test(path) ? STYLE : CODE;
-    text.split('\n').forEach((line, i) => {
-      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+    const style = pattern === STYLE;
+    // in a style `* { … }` is a selector: its comments go first, their lines stay
+    const read = style ? text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, '')) : text;
+    read.split('\n').forEach((line, i) => {
+      if ((style ? /^\s*\/\// : /^\s*(\/\/|\*(?!\s*[{,:.>[])|\/\*)/).test(line)) return;
       for (const [colour] of line.matchAll(pattern)) {
         holding.add(path);
         if (!known.includes(path))
