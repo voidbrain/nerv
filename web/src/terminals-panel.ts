@@ -36,11 +36,8 @@ import {
   MAX_FILES,
   NO_FOLDER,
   NO_PROJECT,
-  TREE_PLACE,
-  besideTree,
   fileWindowOf,
   onScreen,
-  placeBesideTree,
   placed,
   withAway,
 } from '../../src/terminal-windows.ts';
@@ -84,14 +81,7 @@ import {
 import { WindowStart } from './window-start.ts';
 import { HIDE_WINDOWS_KEY, NARROW_WINDOWS_PX, hideWindowsLabel } from './windows-hidden.ts';
 import { WindowsHiding } from './windows-hiding.ts';
-import {
-  FULL_BAND,
-  freeCellInBand,
-  inBand,
-  placementBand,
-  presetRows,
-  type PlacementBand,
-} from './windows-placement.ts';
+import { FULL_BAND, placeNew, placementBand, presetRows, type PlacementBand } from './windows-placement.ts';
 import { WindowsText } from './windows-text.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
@@ -1115,23 +1105,12 @@ export class TerminalsPanel {
       all = all.filter((x) => x !== closed);
     }
     const windows = onScreen(all);
-    const band = this.band(1);
     const trees = windows.filter((x) => x.show === 'files');
-    if (w.show === 'files' && !trees.length) {
-      this.change(withAway(all, [...besideTree(windows), { ...w, ...inBand(TREE_PLACE, band) }]));
-      return;
-    }
-    const tree = (trees.find((x) => x.id === from) ?? trees[0])?.id;
-    const cell = tree && windows.length === 1 ? undefined : freeCellInBand(windows, band);
-    const beside = tree && !cell ? placeBesideTree(windows, tree) : undefined;
-    const place = beside ? (windows.length === 1 ? inBand(beside.place, band) : beside.place) : cell;
-    const kept = beside
-      ? windows.length === 1 && beside.windows[0] !== windows[0]
-        ? beside.windows.map((x) => inBand(x, band))
-        : beside.windows
-      : windows;
-    const next = [...kept, { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
-    this.change(withAway(all, place ? next : tiled(next, 'grid', this.band(presetRows('grid', next.length)))));
+    const place = placeNew(windows, this.band(1), {
+      files: w.show === 'files' && !trees.length,
+      tree: trees.find((x) => x.id === from) ?? trees[0],
+    });
+    this.change(withAway(all, [...windows, { ...w, ...place }]));
   }
   protected arrange(preset: WindowPreset): void {
     this.maximize(null);

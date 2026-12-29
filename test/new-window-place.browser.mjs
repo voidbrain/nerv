@@ -49,19 +49,18 @@ for (const language of /** @type {const} */ (['en', 'it']))
         await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="tm-files"]')`, 30000);
         const boxes = () =>
-          evaluate(`[...document.querySelectorAll('nerv-files-window')].map((e) => {
-            const w = e;
-            const r = w.getBoundingClientRect();
+          evaluate(`[...document.querySelectorAll('.bx-wl-window')].map((e) => {
+            const r = e.getBoundingClientRect();
             return [r.left, r.top, r.width, r.height].map(Math.round);
           })`);
         let before = /** @type {number[][]} */ ([]);
         for (let n = 1; n <= 4; n++) {
           await evaluate(`document.querySelector('[data-testid="tm-files"]').click()`);
-          await until(`document.querySelectorAll('nerv-files-window').length === ${n}`, 10000);
+          await until(`document.querySelectorAll('.bx-wl-window').length === ${n}`, 10000);
           // The newest one is on top: the middle of it is its own.
           assert.ok(
             await evaluate(`(() => {
-              const mark = document.activeElement?.closest('nerv-files-window') ?? [...document.querySelectorAll('nerv-files-window')].at(-1);
+              const mark = document.activeElement?.closest('.bx-wl-window') ?? [...document.querySelectorAll('.bx-wl-window')].at(-1);
               const r = mark.getBoundingClientRect();
               return mark.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
             })()`),
