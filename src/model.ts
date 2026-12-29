@@ -144,6 +144,8 @@ export interface Ask {
   schema?: { name: string; schema: Record<string, unknown> };
   /** F-216-T13: false asks a local model to answer without thinking first, which takes it several times as long. */
   think?: false;
+  /** F-142-T02: one picture as base64; only Ollama's own API on this computer takes it (src/picture-guard.ts). */
+  picture?: string;
 }
 export interface Reply {
   text: string;
@@ -174,6 +176,8 @@ export class ModelError extends Error {
     this.credentialRefused = credentialRefused;
   }
 }
+/** F-142-T02: a picture was about to leave this computer, or to reach a route that cannot read one; nothing was sent. */
+export class PictureRefusedError extends ModelError {}
 
 function extractHost(address: string): string {
   const trimmed = address.trim();
@@ -1090,18 +1094,13 @@ export async function complete(
     durationMs: 0,
     outcome: 'error',
   };
-  const observed = {
-    ...options,
-    observe: (o: UsageObservation) => {
-      observation = o;
-    },
-  };
+  const observed = { ...options, observe: (o: UsageObservation) => void (observation = o) };
   try {
     if (route === 'local') {
       const local = { ...models.local!, keepAlive: keepAliveOf(models.local!) };
       // F-154-T05: a parameterized local role calls Ollama's own /api/chat (think and options); without parameters
       // the OpenAI-compatible endpoint keeps the engine defaults.
-      if (Object.keys(localParamsOf(local)).length)
+      if (ask.picture !== undefined || Object.keys(localParamsOf(local)).length)
         return await completeOllamaNative(ask, ask.think === false ? { ...local, think: false } : local, {
           ...observed,
           route: 'local',
