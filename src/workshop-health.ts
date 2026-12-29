@@ -118,6 +118,21 @@ export interface ProjectHealth {
   latestHarness?: string | null;
   /** F-166-T38: each harness opt-in (coordinator:F-033-T35); null for a cache from before it, absent when not served. */
   harnessOptIns?: Record<OptIn, OptInState> | null;
+  /** F-245-T09: why the index's last read of this project failed (`updated[].error`, at most 200 characters). */
+  readError?: string;
+}
+
+/** F-245-T09: each project whose last index read failed (`updated[].error`, capped at 200 characters). */
+export function readUpdatedErrors(updated: unknown): Map<string, string> {
+  const errors = new Map<string, string>();
+  if (!Array.isArray(updated)) return errors;
+  for (const raw of updated) {
+    const u = raw as Record<string, unknown> | null;
+    if (!u || typeof u !== 'object') continue;
+    if (typeof u.repo !== 'string' || !REPO.test(u.repo)) continue;
+    if (typeof u.error === 'string' && u.error.trim()) errors.set(u.repo, u.error.trim().slice(0, 200));
+  }
+  return errors;
 }
 
 /** F-166-T38: the harness opt-ins project_health names, in its order. */
@@ -219,6 +234,7 @@ export function readHealthAnswer(value: unknown): {
   // F-166-T25: the newest Bricks release comes once beside the projects (coordinator:F-033-T31); each project gets it.
   const latestBricks = 'latestBricks' in a ? { latestBricks: versionOrNull(a.latestBricks) } : {};
   const updated = Array.isArray(a.updated) ? (a.updated as ({ repo?: unknown; at?: unknown } | null)[]) : null;
+  const errors = readUpdatedErrors(a.updated);
   const projects = a.projects.map((p: unknown): ProjectHealth => {
     const x = p as Record<string, unknown> | null;
     if (!x || typeof x.repo !== 'string' || !REPO.test(x.repo) || !Array.isArray(x.reviews))
@@ -229,6 +245,7 @@ export function readHealthAnswer(value: unknown): {
     const readAt = read?.at ?? null;
     if (readAt !== null && (typeof readAt !== 'string' || Number.isNaN(Date.parse(readAt))))
       throw new Error('the index sent a malformed time');
+    const readError = errors.get(x.repo);
     return {
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
@@ -237,6 +254,7 @@ export function readHealthAnswer(value: unknown): {
       ...('latestRelease' in x ? { latestHarness: versionOrNull(x.latestRelease) } : {}),
       ...('harnessOptIns' in x ? { harnessOptIns: readOptIns(x.harnessOptIns) } : {}),
       ...(read ? { readAt } : {}),
+      ...(readError ? { readError } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
@@ -271,6 +289,10 @@ export function readHealthAnswer(value: unknown): {
       }),
     };
   });
+  for (const [repo, readError] of errors) {
+    if (!projects.some((p) => p.repo === repo))
+      projects.push({ repo, harnessVersion: null, lastAudit: null, reviews: [], readError });
+  }
   const row = a.solution as Record<string, unknown> | null | undefined;
   const solution = row?.activities;
   return {
@@ -344,9 +366,10 @@ export function projectProcedures(p: ProjectHealth, columns: readonly ProcedureC
 export interface SummaryRow extends ProjectHealth {
   label: string;
   emoji: string | null;
-  openSteps: number;
-  ownerSteps: number;
-  /** Agent hours before work reaches a block; 0 when the runway does not name the project, null before it is read. */
+  /** Null when the project's last read failed and the index holds no rows for it (never 0). */
+  openSteps: number | null;
+  ownerSteps: number | null;
+  /** Agent hours before work reaches a block; 0 when the runway does not name the project, null before it is read or when unreadable with no rows. */
   agentHours: number | null;
   atLeast: boolean;
   /** Reviews past their due date. */
@@ -370,20 +393,117 @@ export function summaryRows(
 ): SummaryRow[] {
   return projects.map((p) => {
     const name = repos.find((r) => r.id === p.repo);
-    const open = nodes.filter((n) => n.repo === p.repo && n.state !== 'done');
+    const mine = nodes.filter((n) => n.repo === p.repo);
+    const open = mine.filter((n) => n.state !== 'done');
     const run = runway?.find((r) => r.repo === p.repo);
+    const noRows = Boolean(p.readError) && mine.length === 0 && !run;
     return {
       ...p,
       label: name?.label ?? p.repo.charAt(0).toUpperCase() + p.repo.slice(1),
       emoji: name?.emoji ?? null,
-      openSteps: open.length,
-      ownerSteps: open.filter((n) => isOwnersStep(n)).length,
+      openSteps: noRows ? null : open.length,
+      ownerSteps: noRows ? null : open.filter((n) => isOwnersStep(n)).length,
       // F-166-T25: a read runway that does not name the project leaves it no agent work before a block: 0 h.
-      agentHours: run ? run.agentHours : runway ? 0 : null,
-      atLeast: run?.atLeast ?? false,
+      // F-245-T09: never 0 when the project could not be read and has no rows.
+      agentHours: noRows ? null : run ? run.agentHours : runway ? 0 : null,
+      atLeast: noRows ? false : (run?.atLeast ?? false),
       overdue: p.reviews.filter((r) => r.overdue).length,
     };
   });
+}
+
+export type UnreadCell =
+  string | { kind: 'text'; label: string; hint?: string; marks?: { glyph: string; name: string }[] };
+
+export type SummaryCell =
+  | UnreadCell
+  | { kind: 'icon'; icon: string; name: string }
+  | { kind: 'mark'; state: 'fine' | 'due' | 'overdue' | 'unknown'; label: string; hint?: string };
+
+export interface ProjectTableWords {
+  wgAtLeast: string;
+  smNever: string;
+  smNotServed: string;
+  smLatest: string;
+  smBehind: string;
+  smOptInOn: string;
+  smOptInOff: string;
+  smOptInAbsent: string;
+  smCannotRead: string;
+}
+
+/**
+ * F-245-T09: a numeric cell of the Summary when its project's last read failed: keeps an old value with the existing
+ * unknown (?) mark and the reason, or says "cannot be read" without rows — never 0.
+ */
+export function unreadCountCell(value: string | null, readError: string | undefined, cannotRead: string): UnreadCell {
+  if (!readError) return value ?? '–';
+  if (value === null) return { kind: 'text', label: cannotRead, hint: readError };
+  return { kind: 'text', label: value, marks: [{ glyph: '?', name: `${cannotRead}: ${readError}` }] };
+}
+
+/**
+ * F-245-T09: the cells of one Projects table row. When the project's last read failed: keeps old numbers with the
+ * unknown (?) mark and the reason; with no rows, says "cannot be read" (never 0) and marks unknown health fields `?`.
+ */
+export function projectTableCells(
+  r: SummaryRow,
+  procedures: readonly ProcedureColumn[],
+  t: ProjectTableWords,
+  fmt: { day: (iso: string) => string; stateText: (state: ActivityState, last: string | null) => string },
+): Record<string, SummaryCell> {
+  const noHealth =
+    Boolean(r.readError) &&
+    r.harnessVersion === null &&
+    r.lastAudit === null &&
+    r.reviews.length === 0 &&
+    !(r.activities?.length ?? 0);
+  const unk: SummaryCell = {
+    kind: 'mark',
+    state: 'unknown',
+    label: `${t.smCannotRead}: ${r.readError}`,
+    hint: `${t.smCannotRead}: ${r.readError}`,
+  };
+  const version = (v: string | null | undefined, latest: string | null | undefined): SummaryCell => {
+    if (noHealth) return unk;
+    const mark = versionMark(v, latest);
+    if (mark === 'unused') return '–';
+    if (mark === 'unknown')
+      return { kind: 'mark', state: 'unknown', label: v ?? t.smNotServed, hint: v ?? t.smNotServed };
+    const label = mark === 'latest' ? `${v} · ${t.smLatest}` : `${v} · ${t.smBehind} ${latest}`;
+    return { kind: 'mark', state: mark === 'latest' ? 'fine' : 'overdue', label, hint: label };
+  };
+  const hours = r.agentHours === null ? null : `${r.atLeast ? t.wgAtLeast + ' ' : ''}${r.agentHours} h`;
+  const cells: Record<string, SummaryCell> = {
+    project: { kind: 'icon', icon: r.emoji ?? r.label.charAt(0), name: r.label },
+    open: unreadCountCell(r.openSteps === null ? null : String(r.openSteps), r.readError, t.smCannotRead),
+    yours: unreadCountCell(r.ownerSteps === null ? null : String(r.ownerSteps), r.readError, t.smCannotRead),
+    runway: r.openSteps !== null && hours === null ? '–' : unreadCountCell(hours, r.readError, t.smCannotRead),
+    harness: version(r.harnessVersion, r.latestHarness),
+    bricks: version(r.bricksVersion, r.latestBricks),
+    audit: noHealth ? unk : r.lastAudit ? fmt.day(r.lastAudit) : t.smNever,
+  };
+  const missingProc = noHealth ? unk : '–';
+  for (const c of procedures) {
+    const cell = procedureCell(r, c.kind);
+    cells[`p:${c.kind}`] = cell
+      ? {
+          kind: 'mark',
+          state: cell.state === 'never run' ? 'due' : cell.state,
+          label: fmt.stateText(cell.state, cell.last),
+        }
+      : missingProc;
+  }
+  const missingOpt = noHealth ? unk : { kind: 'mark' as const, state: 'unknown' as const, label: t.smNotServed };
+  for (const k of optInColumns) {
+    const state = r.harnessOptIns?.[k];
+    cells[`o:${k}`] = !state
+      ? missingOpt
+      : state === 'on'
+        ? { kind: 'mark', state: 'fine', label: t.smOptInOn }
+        : { kind: 'mark', state: 'due', label: state === 'off' ? t.smOptInOff : t.smOptInAbsent };
+  }
+  return cells;
 }
 
 /** F-166-T03: each periodic review's procedure, as the harness names it. */
