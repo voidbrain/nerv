@@ -1,6 +1,6 @@
 # A verify job run by the queue supervisor
 
-**Status: proposed, 2026-12-18 (F-240-T01).** Design note only; the supervisor hook is F-240-T02, the nightly run F-240-T03, the measure F-240-T04.
+**Status: proposed, 2026-12-18 (F-240-T01).** Design note only; the supervisor hook is F-240-T02, the queues' own closing batches F-240-T03 (first planned as a nightly run), the measure F-240-T04.
 
 ## Problem
 
@@ -43,3 +43,7 @@ New code is limited to what the sweep lacks: the checks for flake history and li
 ## Reconsider when
 
 The owner wants a different limit per night or train, outcome 2 produces owner steps faster than they are answered, or the supervisor cannot start a job kind that is not a coding job.
+
+## Changed 2026-12-29: the queues close, instead of a nightly run
+
+The owner asked that every queue has a closing step, for steps whoever built them. Each queue now closes up to 3 built steps after a batch of its own work, and up to 10 when none of its own work can start (F-240-T03). A fresh job checks each step and closes it in a records-only pull request, with the brief of B-445-T02. The nightly run with its own cap and quiet hours is not built.

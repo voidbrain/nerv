@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 974 h agent + 33.25 h owner across 776 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 968 h agent + 33.25 h owner across 776 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3229,6 +3229,58 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-240"></a>[✨ F-240](#top)
+
+**Steps awaiting verification are verified automatically: after each landed train and nightly.**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-240-T03 — Every queue closes built steps by itself: a few after each batch, a whole batch when nothing else can start (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 284 steps sit implemented awaiting verification and nothing verifies them automatically. The closing sweep covers only its own batch, B-202-T01 was a one-off of 48 steps, and B-445-T02 only stops redoing existing work. Unverified prerequisites now block queue steps (B-449: F-185-T35, B-441-T06 and F-017-T22 waited all morning). Related: B-202, B-445-T02, B-449, the closing sweep code in src/. |
+| **Reproduce** | Count steps with status implemented in docs/work/records; none is verified without a person starting a sweep. |
+| **Check** | Awaiting-verification count under 50 within 10 days of T03 landing, and falling after 3 nights. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-240-t03"></a>F-240-T03 — Every queue closes built steps by itself: a few after each batch, a whole batch when nothing else can start | — | 0 h | 0 h | Implemented; verification pending | — | [F-240-T04](#f-240-t04) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #3018](https://github.com/voidbrain/nerv/pull/3018) built |
+| 🔴 Large | <a id="f-240-t05"></a>F-240-T05 — Wire the verify trigger into the service and write the verify job's body | — | 0 h | 6 h | Planned | — | — | coding-agents | [PR #2925](https://github.com/voidbrain/nerv/pull/2925) opened by NERV from coding/f-240-t05-1f08fa3c; [PR #2931](https://github.com/voidbrain/nerv/pull/2931) recorded in the thirteenth group; [PR #2937](https://github.com/voidbrain/nerv/pull/2937) opened by NERV from coding/f-240-t05-41a6b668; [PR #2938](https://github.com/voidbrain/nerv/pull/2938) joined in the fifteenth group |
+| 🟢 Small | <a id="f-240-t04"></a>F-240-T04 — Measure: awaiting-verification count falls, under 50 within 10 days | — | 0 h | 1 h | Planned | [F-240-T03](#f-240-t03) | — | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7 h | 2 of 5 completed | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-240-t01"></a>F-240-T01 — Design note: a verify job kind run by the queue supervisor | — | 0 h | Completed | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
+| — | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | Completed | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV; [PR #2802](https://github.com/voidbrain/nerv/pull/2802) Verified on main and closed |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-240.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV; [PR #2802](https://github.com/voidbrain/nerv/pull/2802) Verified on main and closed · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #3018](https://github.com/voidbrain/nerv/pull/3018) built · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T05: [PR #2925](https://github.com/voidbrain/nerv/pull/2925) opened by NERV from coding/f-240-t05-1f08fa3c; [PR #2931](https://github.com/voidbrain/nerv/pull/2931) recorded in the thirteenth group; [PR #2937](https://github.com/voidbrain/nerv/pull/2937) opened by NERV from coding/f-240-t05-41a6b668; [PR #2938](https://github.com/voidbrain/nerv/pull/2938) joined in the fifteenth group. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
 ### <a id="b-564"></a>[🐞 B-564](#top)
 
 **The event-loop test of coding jobs fails on a slow machine**
@@ -3401,58 +3453,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
-
-</details>
-
----
-
-### <a id="f-240"></a>[✨ F-240](#top)
-
-**Steps awaiting verification are verified automatically: after each landed train and nightly.**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 13 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-240-T03 — Nightly verify run over the backlog, up to about 30 steps a night (Planned).
-
-| | |
-|---|---|
-| **Issue** | 284 steps sit implemented awaiting verification and nothing verifies them automatically. The closing sweep covers only its own batch, B-202-T01 was a one-off of 48 steps, and B-445-T02 only stops redoing existing work. Unverified prerequisites now block queue steps (B-449: F-185-T35, B-441-T06 and F-017-T22 waited all morning). Related: B-202, B-445-T02, B-449, the closing sweep code in src/. |
-| **Reproduce** | Count steps with status implemented in docs/work/records; none is verified without a person starting a sweep. |
-| **Check** | Awaiting-verification count under 50 within 10 days of T03 landing, and falling after 3 nights. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🔴 Large | <a id="f-240-t03"></a>F-240-T03 — Nightly verify run over the backlog, up to about 30 steps a night | — | 0 h | 6 h | Planned | — | [F-240-T04](#f-240-t04) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
-| 🔴 Large | <a id="f-240-t05"></a>F-240-T05 — Wire the verify trigger into the service and write the verify job's body | — | 0 h | 6 h | Planned | — | — | coding-agents | [PR #2925](https://github.com/voidbrain/nerv/pull/2925) opened by NERV from coding/f-240-t05-1f08fa3c; [PR #2931](https://github.com/voidbrain/nerv/pull/2931) recorded in the thirteenth group; [PR #2937](https://github.com/voidbrain/nerv/pull/2937) opened by NERV from coding/f-240-t05-41a6b668; [PR #2938](https://github.com/voidbrain/nerv/pull/2938) joined in the fifteenth group |
-| 🟢 Small | <a id="f-240-t04"></a>F-240-T04 — Measure: awaiting-verification count falls, under 50 within 10 days | — | 0 h | 1 h | Planned | [F-240-T03](#f-240-t03) | — | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
-| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 13 h | 2 of 5 completed | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-240-t01"></a>F-240-T01 — Design note: a verify job kind run by the queue supervisor | — | 0 h | Completed | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
-| — | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | Completed | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV; [PR #2802](https://github.com/voidbrain/nerv/pull/2802) Verified on main and closed |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-240.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV; [PR #2802](https://github.com/voidbrain/nerv/pull/2802) Verified on main and closed · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T05: [PR #2925](https://github.com/voidbrain/nerv/pull/2925) opened by NERV from coding/f-240-t05-1f08fa3c; [PR #2931](https://github.com/voidbrain/nerv/pull/2931) recorded in the thirteenth group; [PR #2937](https://github.com/voidbrain/nerv/pull/2937) opened by NERV from coding/f-240-t05-41a6b668; [PR #2938](https://github.com/voidbrain/nerv/pull/2938) joined in the fifteenth group. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-18 |
-| Verification | Pending |
-| Reviewed | 2026-12-18 |
 
 </details>
 
