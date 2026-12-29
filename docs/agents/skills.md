@@ -4,10 +4,6 @@ Skills are optional workflow entry points. AGENTS.md owns project rules; APPLY.m
 
 ## In short
 
-Moved from AGENTS.md in 3.3.0, unchanged in substance; AGENTS keeps the trigger.
-
-When a workflow needs an additional skill, read this guidance. Discover existing capabilities first; review source, dependencies and project-rule compatibility before use. Shared skills are optional entry points and do not replace project rules or grant installation permissions.
-
 Moved to [skill discovery](skills-discovery.md): "Discover additional skills" (with the OWASP AST10 checklist). Read it before you search for, recommend or run a skill the project does not already have.
 
 ## Locate and share

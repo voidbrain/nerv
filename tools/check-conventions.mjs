@@ -15,20 +15,18 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { anyTypes, frameworkImports } from './convention-imports.mjs';
+import { frameworkImports, looseTypes, shapes } from './convention-imports.mjs';
 import { literalColours } from './literal-colours.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-// Framework-free folders (relative to the repo root) and the @angular/core names each may import, from .harness.json
-// (conventions.pureDirs), e.g. [["src/app/core/", ["signal", "computed", "untracked"]]]. Signal primitives run without
-// the framework, so a folder may allow them and stay unit-testable. None: no framework-free layer.
+// Framework-free folders and the @angular/core names each may import (conventions.pureDirs in .harness.json), e.g.
+// [["src/app/core/", ["signal", "computed", "untracked"]]]: signals run without the framework. None: no such layer.
 const stamp = join(root, '.harness.json');
 const conventions = existsSync(stamp)
   ? JSON.parse(readFileSync(stamp, 'utf8')).conventions
   : undefined;
 const PURE_DIRS = conventions?.pureDirs ?? [];
-// F-098: the app's source folders (relative to the repo root) from .harness.json (conventions.sourceDirs), e.g.
-// ["apps/client/src"] for an app outside src/. Without the setting, src/ as before.
+// F-098: the app's source folders (conventions.sourceDirs), e.g. ["apps/client/src"]; without the setting, src/.
 const configured = conventions?.sourceDirs !== undefined;
 const SOURCE_DIRS = configured ? conventions.sourceDirs : ['src'];
 const badSource = (dir) =>
@@ -50,8 +48,7 @@ if (
   process.exit(1);
 }
 const sourceRoots = SOURCE_DIRS.map((dir) => join(root, dir) + sep);
-// B-182: files the project declares as its public API besides package.json's (conventions.publicEntries), relative to
-// the repository root, e.g. ["src/index.ts"].
+// B-182: files that are the public API besides package.json's (conventions.publicEntries), e.g. ["src/index.ts"].
 const PUBLIC_ENTRIES = conventions?.publicEntries ?? [];
 if (
   !Array.isArray(PUBLIC_ENTRIES) ||
@@ -87,8 +84,7 @@ if (!angularMajor)
   );
 const ts = createRequire(join(root, 'package.json'))('typescript');
 // B-176: what git ignores (a local build's output under a source folder) is not the project's code: the walks skip it.
-// Ignored folders are listed once, with a trailing slash. Outside a git checkout nothing is skipped.
-let ignoredPaths = [];
+let ignoredPaths = []; // a folder once, with a trailing slash; outside a git checkout nothing is skipped
 try {
   ignoredPaths = execFileSync(
     'git',
@@ -124,15 +120,13 @@ const files = [
 const text = Object.fromEntries(files.map((f) => [f, readFileSync(f, 'utf8')]));
 // B-052: folder tests read the path from the repository root, so a parent folder's name never hides or reclassifies.
 const fromRoot = (f) => `/${relative(root, f).split(sep).join('/')}`;
-// F-098-T04: with sourceDirs set, only files inside a named folder are app code; the /src/ path heuristic (which a
-// parent folder named src or a stray src/ under tools/ or e2e/ also matches) applies only without the setting.
+// F-098-T04: with sourceDirs set, only files inside a named folder are app code, never by the /src/ in their path.
 const app = files.filter(
   (f) =>
     (configured ? sourceRoots.some((dir) => f.startsWith(dir)) : f.includes('/src/')) &&
     !f.endsWith('.spec.ts') &&
     !fromRoot(f).includes('/testing/'),
 );
-// A configured folder with no app files checks nothing: say so (a misspelt or moved folder), without failing.
 if (configured)
   for (const dir of SOURCE_DIRS)
     if (!app.some((f) => f.startsWith(join(root, dir) + sep)))
@@ -146,9 +140,16 @@ const report = (file, index, message) => {
   problems.push(`${relative(root, file)}:${line}: ${message}`);
 };
 
+problems.push(...looseTypes(root, Number.parseInt(ts.versionMajorMinor, 10)));
+
 const RULES = [
   ...(angularMajor >= 20 ? [[/standalone:\s*true/g, 'standalone: true is the default']] : []),
   ...(angularMajor >= 22 ? [[/ChangeDetectionStrategy\.OnPush/g, 'OnPush is the default']] : []),
+  [/@NgModule\(/g, 'use standalone components'],
+  [
+    /\b(?:templateUrl|styleUrls?):\s*\[?\s*['"`]\//g,
+    "name the template and the styles from the component's own folder",
+  ],
   [/@(HostBinding|HostListener)\(/g, 'use the host object of the decorator'],
   [/@(Input|Output)\(/g, 'use input() / output()'],
   [
@@ -156,8 +157,7 @@ const RULES = [
     'use class / style bindings and import only what the template uses',
   ],
   [/\*ng(If|For|Switch)\b/g, 'use @if / @for / @switch'],
-  // a static image needs NgOptimizedImage; bound sources (thumbnails, data URLs) are exempt, also a source that a
-  // template literal fills in with ${…} (B-220)
+  // a static image needs NgOptimizedImage; a bound source is exempt, also one filled in with ${…} (B-220)
   [/<img\b[^>]*\ssrc="(?![^"]*\$\{)[^"]+"/g, 'static images use NgOptimizedImage (ngSrc)'],
   // `this.r?.f(this.sig())` skips sig() while r is missing: the effect never subscribes (AGENTS known pitfall)
   [
@@ -165,7 +165,7 @@ const RULES = [
     'read signals before an optional-chained call in effect()',
   ],
 ];
-// A folder that is there at the root is meant from the root: src/ is not web/src/. Else a folder of that name anywhere.
+// A folder there at the root is meant from the root (src/ is not web/src/); else any folder of that name.
 const inPure = (file, dir) =>
   existsSync(join(root, dir))
     ? fromRoot(file).startsWith(`/${dir}`)
@@ -190,12 +190,8 @@ for (const [dir] of PURE_DIRS)
 for (const file of app) {
   for (const [pattern, message] of RULES)
     for (const m of text[file].matchAll(pattern)) report(file, m.index, message);
-  for (const index of anyTypes(ts, file, text[file])) report(file, index, 'avoid any; use unknown');
+  for (const [index, message] of shapes(ts, file, text[file])) report(file, index, message);
   framework(file);
-  // injectable classes use inject(); plain classes (tool controllers, renderers) may take constructor parameters
-  if (/@(Component|Directive|Injectable|Service|Pipe)\(/.test(text[file]))
-    for (const m of text[file].matchAll(/constructor\((private|public|protected|readonly)\s/g))
-      report(file, m.index, 'use inject() instead of constructor injection');
 }
 
 // F-173-T16: styles use tokens only (literal-colours.mjs).

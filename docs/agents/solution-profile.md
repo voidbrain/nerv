@@ -4,12 +4,6 @@ Optional coordination for one solution composed of multiple repositories. Use a 
 
 Moved to solution refresh and adoption (`docs/agents/solution-refresh.md`): "Verification", "Reading backlogs", "Live index", "Adoption and CI". Only the coordinator receives that page, `tools/solution.mjs` and `tools/backlog-index.mjs` (the `solution/` fragment, B-129, F-110), so this page names them as paths; the coordinator's `docs/SOLUTION.md` links them.
 
-## In short
-
-Moved from AGENTS.md in 3.3.0, unchanged in substance; AGENTS keeps the trigger.
-
-Read available solution context (this profile) when configured/relevant; missing coordinator access does not block independent component work. A solution coordinator owns contracts, compatibility and integration acceptance in its own backlog; components own implementation and their independent acceptance. Link records using repository-qualified IDs and derive views from source ledgers without copying editable statuses or averaging completion. A reusable master never waits for downstream adoption. Source revisions, unavailable inputs and dirty snapshots remain explicit.
-
 ## Sources of truth
 
 - The reusable harness owns generic rules/tools and stays independent of its users.
@@ -47,8 +41,6 @@ An optional `order` in `.solution.json` names a coordinator JSON file (for examp
 - The order changes only by an owner instruction, landed as a PR in the coordinator. One exception (B-058): an item that closed in its repository (a record that closed, or a step completed) leaves the order in a coordinator PR without that instruction.
 - The order never skips a prerequisite or an owner decision: an item whose step waits on either is not ready, whatever its place.
 - The list holds references only, never status: the state comes from the owning backlogs at the commits the live index reads.
-
-`node tools/solution.mjs check` validates the list offline, without reading any component: the syntax, known manifest IDs (`solution` included), duplicates and numbering from 1.
 
 ## Backlogs and links
 

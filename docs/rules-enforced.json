@@ -492,5 +492,175 @@
       "check": "check:conventions",
       "proof": "test/pure-folders.test.mjs"
     }
+  },
+  "procedures": {
+    "e6c5f873": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "ed422df0": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "3fa46d0a": {
+      "by": "text",
+      "why": "describes the project, asks nothing"
+    },
+    "465dfa4b": {
+      "by": "text",
+      "why": "describes the project, asks nothing"
+    },
+    "2843d4e4": {
+      "by": "check",
+      "check": "tools/backlog-recap.mjs"
+    },
+    "53d511bf": {
+      "by": "check",
+      "check": "test/bricks-first.test.ts"
+    },
+    "81de20b0": {
+      "by": "text",
+      "why": "describes the project, asks nothing"
+    },
+    "0babf2f1": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "a290421b": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "fc7e06a8": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "7c7fed7c": {
+      "by": "text",
+      "why": "a heading of the list below it"
+    },
+    "e772261c": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "399b9725": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "066d4d46": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "424e5d84": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "5ea469a2": {
+      "by": "text",
+      "why": "a heading of the list below it"
+    },
+    "9328f0d5": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "f8526167": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "02bfbe0d": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "dbeb7183": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "089eb730": {
+      "by": "judgement",
+      "who": "the closing reviewer"
+    },
+    "7b9122cc": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "df204eef": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "c484b08c": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "79cd7f84": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "33cf0589": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "0083ba11": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "7413c058": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "47c890aa": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "2f32f781": {
+      "by": "text",
+      "why": "a heading of the list below it"
+    },
+    "14a21436": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "8021dbfa": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "99d25805": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "2585e558": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "f92f927a": {
+      "by": "judgement",
+      "who": "the models reviewer"
+    },
+    "c7e51af5": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "02dac1b4": {
+      "by": "text",
+      "why": "says where the rules stand"
+    },
+    "a2fd542a": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
+    },
+    "b9cc360d": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
+    },
+    "50997f83": {
+      "by": "text",
+      "why": "describes the project, asks nothing"
+    },
+    "5e415a9c": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
+    },
+    "562499f2": {
+      "by": "judgement",
+      "who": "the pull request reviewer"
+    }
   }
 }

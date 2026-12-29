@@ -4,8 +4,6 @@ Read before you write an audit report or its scope manifest. Moved from [audit](
 
 ## Baseline and area results
 
-Moved from [audit](audit.md) in part (F-153-T01); the short statements stay there.
-
 - Baseline: state changed files, inputs, external dependencies and limits.
 - A full audit reviews all active backlog records, checking merged CI and actual acceptance.
 - Checked means the review was performed, not that all observed defects are fixed.
@@ -19,19 +17,25 @@ Correct the README, or track each error like any finding. When nothing changes, 
 
 ## When an audit is due
 
-Moved from [audit](audit.md) unchanged (F-153-T01).
-
 Also audit after serious regressions or repeated procedural conflicts. A targeted incident or narrow change can receive a scoped review; it does not reset unrelated areas or establish a completed full audit. Restart a pending audit when intervening changes invalidate its scope. Reuse earlier evidence only by naming its revision/scope and why it still applies. Age alone does not invalidate a finding or justify closing it.
 
 Across repositories the solution coordinator's gap review and cross-project audit look; report their findings by link.
 
 ## Closing an audit
 
-Moved from [audit findings](audit-findings.md) unchanged (F-153-T01).
-
 An optional `Reference` column of the finding table may cite an OpenCRE CRE ID or a version-pinned standard ID (for example `v1.01-C9.4.3`); never use an unpinned standard name or ID. A reference supplies context, not evidence of compliance.
 
 Perform authorized feasible fixes with tests and record them; substantial refactors or feature additions follow their recorded scope/authorization. Close the audit outcome when its required review/report/tracking is complete, without closing product defects or unavailable human/device checks it discovered. End with remaining risks and next actions. No audit promises that all bugs, dead code or opportunities have been found.
+
+## Outcomes
+
+Each finding of the newest audit, and of every audit reviewed from 2026-12-30, has an outcome; `check:audits` refuses one without (F-173-T24). The one who audits gives it, never the owner: only money, taste or a risk to accept goes to the owner, as a step. The date of the audit, the outcome and its date are the finding's history.
+
+- `{ "by": "fixed", "ref": "#12", "date": "2026-12-30" }`: the pull request, commit or step that repaired it.
+- `{ "by": "step", "ref": "F-001-T02", "date": "…" }`: planned, in this backlog or another (`repo:F-001-T02`).
+- `{ "by": "declined", "why": "…", "confirmed": "…", "date": "…" }` and `{ "by": "nothing", … }`: a reader on another model confirms both, and `confirmed` names that reader.
+
+In a new audit it stands in the finding (`"outcome"`). A published manifest is not rewritten: its outcomes go in `docs/audits/outcomes.json`, by manifest and finding: `{ "2026-12-29-full.audit.json": { "A1": { … } } }`.
 
 ## Dated outputs
 
