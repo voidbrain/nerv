@@ -80,6 +80,9 @@ describe('F-090-T06 coding agent adapters', () => {
       '--strict-mcp-config',
       '--disallowedTools',
       'EnterWorktree',
+      // F-258-T05: a job whose step is unknown keeps the search helper and the web.
+      '--tools',
+      'Read,Edit,Write,Glob,Grep,Bash,Agent',
       '--max-budget-usd',
       '2',
       '--model',

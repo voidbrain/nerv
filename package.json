@@ -87,6 +87,7 @@
     "reconcile:preview": "node tools/reconcile-preview.mjs",
     "friction": "node tools/friction.mjs",
     "job:tokens": "node tools/job-tokens.mjs",
+    "job:friction": "node tools/job-friction.mjs",
     "impact-map": "node tools/impact-map.mjs",
     "rule-load": "node tools/rule-load.mjs",
     "check:rule-load": "node tools/rule-load.mjs --check",
