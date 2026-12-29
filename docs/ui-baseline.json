@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1287,
+  "total": 1286,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -245,9 +245,6 @@
       "form": 2,
       "look": 1,
       "tokens": 1
-    },
-    "web/src/linked-text.ts": {
-      "look": 1
     },
     "web/src/live-index-card.ts": {
       "button": 7,
