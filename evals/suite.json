@@ -533,6 +533,7 @@
         "test/workshop-river-owner-kind.browser.mjs",
         "test/workshop-step-tier.browser.mjs",
         "test/workshop-river-four-queues.browser.mjs",
+        "test/workshop-river-dock.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",
         "test/workshop-chat-theme.browser.mjs",
@@ -544,7 +545,7 @@
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 11
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-v",
