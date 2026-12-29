@@ -221,6 +221,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await escape();
         await until(`!${panel('batch')}`, 5000);
         await same('both closed');
+        // What opened it is half scrolled out of view: closing gives it the focus and still scrolls nothing (on Linux's
+        // fonts the train is, by 18 px, as the River opens).
+        for (const [id, opener] of /** @type {const} */ ([
+          ['train', train],
+          ['batch', band],
+          ['step', card],
+        ])) {
+          await evaluate(`(() => {
+            const area = ${RIVER}.querySelector('.bx-rv-scroll'), e = ${opener}.getBoundingClientRect();
+            area.scrollTop += e.top + e.height / 2 - area.getBoundingClientRect().top;
+          })()`);
+          await new Promise((done) => setTimeout(done, 300));
+          const cut = await evaluate(PLACES);
+          await press(opener);
+          await until(`!!${panel(id)}`, 10000);
+          await press(shut(id));
+          await until(`!${panel(id)}`, 5000);
+          await new Promise((done) => setTimeout(done, 500));
+          assert.deepEqual(await evaluate(PLACES), cut, `${id}, half out of view: opened and closed`);
+        }
         // Another batch takes the open one's panel (the page stopped answering here while this was built).
         await press(band);
         await until(`${panel('batch')}?.innerText.includes('Q-01·1')`, 5000);
