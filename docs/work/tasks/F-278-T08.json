@@ -43,5 +43,11 @@
       "pr": 3068,
       "note": "planned"
     }
+  ],
+  "resources": [
+    "docs/**",
+    "src/**",
+    "test/**",
+    "tools/**"
   ]
 }

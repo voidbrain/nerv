@@ -43,5 +43,11 @@
       "pr": 3068,
       "note": "planned"
     }
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    ".harness.json"
   ]
 }
