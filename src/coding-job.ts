@@ -6,7 +6,7 @@ import { branchStep, inOtherPr, refuseStepInOtherPr } from './other-pr.ts';
 import { prCreateRefused } from './pr-limit.ts';
 import { makeJobGit, type HiddenGit } from './agy-job-git.ts';
 import { killChild } from './kill-child.ts';
-import { keepJobTools } from './job-tools.ts';
+import { readyJob } from './job-finish.ts';
 import { committedFile, stepTask, withStepProcedures } from './step-procedures.ts';
 import { inTurn, joinSharedConfig, replaceAdminFile, type SharedConfigJob } from './shared-git-config.ts';
 import {
@@ -548,9 +548,7 @@ export function detachJobHead(worktreePath: string): void {
   openJobRun(worktreePath, tip);
 }
 
-/**
- * B-436-T05: `detachJobHead` for the nervous process, its git calls child processes the event loop does not wait for.
- */
+/** B-436-T05: `detachJobHead` for the nervous process: its git calls are child processes the event loop does not wait for. */
 export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const tip = (
@@ -1880,18 +1878,20 @@ export async function runCodingJobInWorktree(
       );
     let out: CodingJobAgentOutput;
     let prompt: string;
-    let task: unknown;
+    let jobOver: Awaited<ReturnType<typeof readyJob>>;
+    let checks = '';
     try {
       // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
       if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
-      task = await stepTask(repoPath, start, request.stepId);
+      const task = await stepTask(repoPath, start, request.stepId);
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, task);
+      const job = { repoPath, worktree: worktreePath, start, task, signal: controller.signal };
+      jobOver = await readyJob(job, options);
     } catch (e) {
       const note = closedJobRun(worktreePath); // no agent ran: nothing to adopt
       throw note ? new Error(`${e instanceof Error ? e.message : String(e)} ${note}`) : e;
     }
     startAgentsMd.set(resolve(worktreePath), agentsMd);
-    const toolsDone = keepJobTools(worktreePath, task);
     try {
       out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
@@ -1901,7 +1901,7 @@ export async function runCodingJobInWorktree(
       throw why ? withMessage(first, `${first instanceof Error ? first.message : String(first)}${why}`) : first;
     } finally {
       startAgentsMd.delete(resolve(worktreePath));
-      toolsDone();
+      checks = jobOver(() => (commitsRefused = true));
     }
     spend = {
       tokens: out.tokens,
@@ -1923,7 +1923,7 @@ export async function runCodingJobInWorktree(
         spend,
       };
     // On a line of its own: the agent's last line may be one NERV reads (`NERV-PACKAGE-REQUEST`).
-    const note = await adopt().then((n) => n && `\n${n}`);
+    const note = await adopt().then((n) => checks + (n && `\n${n}`));
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',

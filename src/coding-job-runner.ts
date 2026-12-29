@@ -1103,7 +1103,7 @@ export class CodingJobs {
         basePrompt,
         prompt:
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +
-          'this branch changes package.json and package-lock.json. Run npm ci --offline --ignore-scripts, then continue the step.',
+          'this branch changes package.json and package-lock.json. If node_modules lacks it, run npm ci --offline --ignore-scripts; then continue the step.',
         runId: restartId,
         goesOnInPlace,
         // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.

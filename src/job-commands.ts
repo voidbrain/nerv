@@ -1,5 +1,16 @@
 import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { END_MS } from './job-finish.ts';
+import { BY_HAND, byNerv, handsOf } from './job-hands.ts';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -16,9 +27,9 @@ export const JOB_RULES =
   'ranges you need (offset and limit); Grep with files-only output first, then narrow. Search with the Grep and Glob ' +
   'tools only: grep, git grep, rg, find and node -e are refused. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Never push and never open a pull request: NERV pushes the ' +
-  'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
-  '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
-  'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
+  'branch and opens the PR after the owner approves. ' +
+  BY_HAND +
+  ' Bash runs one simple command at a time, no &&, ;, |, ' +
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
@@ -26,6 +37,12 @@ export const JOB_RULES =
   'package the repository does not have, or a newer version of one it has, do not edit package.json or the lockfile: stop and end your final reply ' +
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
+
+/** F-258-T07: the rules for the job in `worktree`: what NERV does itself it is told not to do. */
+export function jobRules(worktree: string, atEnd = true): string {
+  const hands = handsOf(worktree);
+  return hands ? JOB_RULES.replace(BY_HAND, byNerv(hands, atEnd)) : JOB_RULES;
+}
 
 /** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
 export const READ_AGENTS_FIRST =
@@ -42,12 +59,13 @@ export const AGENTS_MD_MAX = 32_000;
  */
 export function jobSystemRules(worktree: string): string {
   let text = jobStartAgentsMd(worktree);
-  if (text === undefined) return JOB_RULES;
+  const rules = jobRules(worktree);
+  if (text === undefined) return rules;
   // Re-review of #2344: no start commit or no AGENTS.md there: the job reads it itself, never goes without rules.
-  if (!text) return `${JOB_RULES}\n\n${READ_AGENTS_FIRST}`;
+  if (!text) return `${rules}\n\n${READ_AGENTS_FIRST}`;
   if (text.length > AGENTS_MD_MAX)
     text = `${text.slice(0, AGENTS_MD_MAX)}\n\n[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`;
-  return `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;
+  return `${rules}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;
 }
 
 const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
@@ -158,15 +176,26 @@ function listed(words: string[]): string | undefined {
   return `${cmd ?? 'that'} is not on a job's command list`;
 }
 
+const { O_RDONLY, O_NONBLOCK, O_NOFOLLOW } = constants;
+const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
+
 /**
  * B-524: NERV makes a job's worktree with `git worktree add` and installs nothing, so a check run before the job's own
  * `npm ci` fails on the first package it imports, with that package's name. A lockfile listing no package needs no install.
  */
-function needsInstall(worktree: string): boolean {
+export function needsInstall(worktree: string): boolean {
   if (existsSync(join(worktree, 'node_modules'))) return false;
   try {
-    const lock = JSON.parse(readFileSync(join(worktree, 'package-lock.json'), 'utf8')) as { packages?: object };
-    return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+    // The job can put anything there: a link is not followed, and a read never waits (a pipe).
+    const file = openSync(join(worktree, 'package-lock.json'), O_RDONLY | (O_NONBLOCK ?? 0) | (O_NOFOLLOW ?? 0));
+    try {
+      const stat = fstatSync(file);
+      if (!stat.isFile() || stat.size > MAX_LOCKFILE_BYTES) return false;
+      const lock = JSON.parse(readFileSync(file, 'utf8')) as { packages?: object };
+      return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+    } finally {
+      closeSync(file);
+    }
   } catch {
     return false;
   }
@@ -507,6 +536,8 @@ export function jobHookOutput(command: unknown, worktree: string) {
 export function jobCliSettings(worktree: string): string {
   const hook = join(import.meta.dirname, 'job-command-hook.ts');
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const hands = handsOf(worktree);
+  const atEnd = [process.execPath, join(import.meta.dirname, 'job-end-hook.ts'), worktree, JSON.stringify(hands)];
   return JSON.stringify({
     hooks: {
       PreToolUse: [
@@ -525,6 +556,10 @@ export function jobCliSettings(worktree: string): string {
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
       ],
+      // F-258-T07: the project's format and fast checks when the agent ends; the program waits for them.
+      ...(hands?.scripts.length
+        ? { Stop: [{ hooks: [{ type: 'command', command: atEnd.map(q).join(' '), timeout: END_MS / 1000 + 60 }] }] }
+        : {}),
     },
     sandbox: jobSandbox(worktree),
   });

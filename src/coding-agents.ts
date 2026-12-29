@@ -36,8 +36,9 @@ import {
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
+import { runToEnd } from './job-finish.ts';
 import { toolsOfJob } from './job-tools.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import { jobCliSettings, jobGitEnv, jobRules, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
@@ -160,11 +161,11 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   if (kind === 'antigravity') {
     // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
     // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
-    // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
-    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    // No queue MCP server: agy has only its saved ones. If it loads AGENTS.md is unverified (B-493-T08): it is told to.
+    const told = `${jobRules(input.worktree, false)}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`;
     const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
-    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
+    const args = ['-p', told, '--output-format', 'stream-json', '--disable-slash-commands'];
+    args.push(...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
@@ -454,9 +455,7 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   };
 }
 
-/**
- * B-591-T02: what the agent itself printed as usage before it was stopped, counting each report once.
- */
+/** B-591-T02: what the agent itself printed as usage before it was stopped, counting each report once. */
 function reportedBeforeStop(
   kind: CodingAgentKind,
   stdout: string,
@@ -528,16 +527,19 @@ export function createAgentRunner(
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
   const run: CodingJobAgentRunner = async (...job) => {
-    if (kind !== 'antigravity' || platform === 'win32') return runJob(undefined, ...job);
+    const until = Date.now() + options.timeoutMs;
+    if (kind !== 'antigravity' || platform === 'win32')
+      return runToEnd(kind, (...j) => runJob(undefined, until, ...j), until, job);
     const mark = markJob();
     try {
-      return await runJob(mark, ...job);
+      return await runJob(mark, until, ...job);
     } finally {
       mark.remove();
     }
   };
   const runJob = async (
     mark: JobMark | undefined,
+    deadline: number,
     ...[worktree, prompt, signal, onOutput, onMessage]: Parameters<CodingJobAgentRunner>
   ): Promise<CodingJobAgentOutput> => {
     if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
@@ -552,8 +554,7 @@ export function createAgentRunner(
         ? agyFile(agentEnv.PATH ?? '', options.bin ?? DEFAULT_BIN[kind], options.agySandbox)
         : undefined;
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
-    // B-491-T01: so does an opencode job, which has no sandbox of its own.
-    // B-436-T05: made with child processes the nervous event loop does not wait for.
+    // B-491-T01: so does an opencode job, which has no sandbox. B-436-T05: made off the nervous event loop.
     let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
     /** B-493-T10: where each agy of this job writes down that it runs. */
     let note: string | undefined;
@@ -576,7 +577,6 @@ export function createAgentRunner(
     // settings, inside the job's time limit; the check's tokens are the job's.
     const added = lent ? [lent.folder] : [];
     const agySettings = mark && agyJobSettings(env.HOME || homedir(), worktree, added, mark);
-    const deadline = Date.now() + options.timeoutMs;
     const check: AgySelfCheckInput | undefined =
       agySettings === undefined || !mark || agy === undefined
         ? undefined
