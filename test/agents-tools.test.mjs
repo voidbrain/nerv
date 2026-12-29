@@ -45,7 +45,7 @@ test('F-125-T03: required template scripts exist and guard.mjs install runs clea
   try {
     execFileSync('git', ['init', '-q'], { cwd: fixture });
     mkdirSync(join(fixture, 'tools'), { recursive: true });
-    copyFileSync(join(ROOT, 'tools', 'guard.mjs'), join(fixture, 'tools', 'guard.mjs'));
+    for (const f of ['guard.mjs', 'shell-words.mjs']) copyFileSync(join(ROOT, 'tools', f), join(fixture, 'tools', f));
     execFileSync(process.execPath, [join(fixture, 'tools', 'guard.mjs'), 'install'], { cwd: fixture });
     assert.equal(existsSync(join(fixture, '.git', 'hooks', 'pre-push')), true);
   } finally {
