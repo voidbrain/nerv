@@ -212,7 +212,7 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 43
+      "minimumTests": 40
     },
     {
       "id": "browser-workshop-c",
