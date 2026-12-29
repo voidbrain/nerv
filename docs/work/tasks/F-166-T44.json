@@ -25,7 +25,7 @@
   "validation": [
     "The checks in AGENTS.md; CI"
   ],
-  "escalation": [],
+  "escalation": ["An area whose ID or title differs between projects is a data repair in that project, not here"],
   "acceptance": [
     "Areas with the same ID and title in several projects are one card with the projects' names and the summed counts and hours; hover, click and Shift act on all its parts",
     "An ID or a title that only looks the same stays apart",
