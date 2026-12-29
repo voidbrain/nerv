@@ -3,7 +3,13 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { redactOutput } from './coding-job-output.ts';
-import { CodingAgentError, type CodingJobAgentOutput, type CodingJobAgentRunner } from './coding-job.ts';
+import {
+  adoptJobCommits,
+  CodingAgentError,
+  detachJobHeadAsync,
+  type CodingJobAgentOutput,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { needsInstall } from './job-commands.ts';
 import { byNerv, END_SCRIPTS, handsOf, keepHands, type JobHands } from './job-hands.ts';
 import { canRunForJobs, runForJob, type JobRun } from './job-sandbox.ts';
@@ -165,7 +171,7 @@ export async function jobEnd(
     return (
       `NERV ran ${hands.scripts.map((s) => `npm run ${s}`).join(' and ')} on your work, and npm run ${failed.script} ` +
       `failed:\n\n${failed.text}\n\nRepair this, commit and end: NERV checks again. If your change is not the cause, ` +
-      'change nothing, say so and end.'
+      'change nothing, say so and end. Your last reply is the one that is kept: give the report of the whole step again.'
     );
   } catch (e) {
     leave(`NERV could not check the work: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}. CI does.`);
@@ -250,6 +256,12 @@ export async function runToEnd(kind: string, run: Run, until: number, job: Param
     const back = await jobEnd({ last_assistant_message: out.report }, worktree, hands, signal);
     if (!back) break;
     const first = out;
+    if (kind === 'opencode') {
+      // Its Git folder is lent from the job's branch: without the first run's commits there, the next would drop them.
+      // The shared Git config is as it was: its sandbox closes the repository's Git folder (B-491-T02).
+      await adoptJobCommits(worktree);
+      await detachJobHeadAsync(worktree);
+    }
     const again = `${told}\n\nAn earlier run of yours did this work in this worktree and committed it: go on from it. ${back}`;
     try {
       out = together(first, await run(worktree, again, signal, ...heard));

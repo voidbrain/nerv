@@ -235,6 +235,7 @@ describe('F-258-T07 the checks run when the agent ends', seatbelt, () => {
       assert.match(back ?? '', /npm run lint/);
       assert.match(back ?? '', /a\.txt says bad/);
       assert.doesNotMatch(back ?? '', /all-fine/);
+      assert.match(back ?? '', /report of the whole step again/, "the last reply becomes the pull request's text");
       commit(wt, { 'src/a.txt': 'good\n' });
       assert.equal(await end(wt), undefined);
       return done;
@@ -383,6 +384,17 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:5,output_t
     for (const p of prompts) assert.match(p, /^Change it\.[^]*NERV itself runs npm run check:fast/);
     assert.deepEqual([res.status, res.spend.tokens, res.spend.usage?.length], ['completed', 14, 2]);
     assert.equal(git('show', `${res.branch}:src/a.txt`), 'good');
+  });
+
+  it("opencode: the same, though its commits come from a Git folder of its own, and NERV's formatting is kept", async () => {
+    const { path, git } = repo({ format: FORMAT, ...scripts });
+    const bin = program(
+      `${WORK}const p=process.argv.at(-1);work(p.includes('says bad')?'good  \\n':'bad\\n');console.log('Done.');`,
+    );
+    const res = await job(path, createAgentRunner('opencode', { bin, model: 'invented:1b', timeoutMs: 600_000 }));
+    assert.equal(res.testResult.summary, 'Done.');
+    assert.equal(execFileSync('git', ['-C', path, 'show', `${res.branch}:src/a.txt`], { encoding: 'utf8' }), 'good\n');
+    assert.equal(git('rev-list', '--count', `main..${res.branch}`), '3');
   });
 
   it('claude-sdk: the same answer from a hook of its own', async () => {

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { jobEnd } from './job-finish.ts';
-import type { JobHands } from './job-hands.ts';
 
 /**
  * F-258-T07: the `claude` CLI's Stop hook for a job: NERV's checks run when the agent ends, and what fails goes back to it
@@ -10,5 +9,5 @@ const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.once(signal, () => stop.abort());
 const [worktree = '', hands = ''] = process.argv.slice(2);
 const input = JSON.parse(readFileSync(0, 'utf8')) as { last_assistant_message?: string };
-const back = await jobEnd(input, worktree, JSON.parse(hands) as JobHands, stop.signal);
+const back = await jobEnd(input, worktree, JSON.parse(hands) as Parameters<typeof jobEnd>[2], stop.signal);
 if (back) process.stdout.write(JSON.stringify({ decision: 'block', reason: back }));
