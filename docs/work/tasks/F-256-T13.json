@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [],
+  "id": "F-256-T13",
+  "title": "Project keeper, the repair: a finding goes to the coding queue, a decision goes to the owner through Misato",
+  "goal": "What is wrong is repaired without the owner asking, inside the limits that already exist",
+  "status": "planned",
+  "acceptance": [
+    "An agent starts only when the free look found something; a day without findings costs nothing",
+    "A repair is a coding job in a copy of the project with the usual checks and review; the keeper never merges past a check, never loosens a rule, never touches what asks the owner first",
+    "The same finding in two projects or more goes to the harness's keeper, which repairs it once for all",
+    "Misato is the chief: she reports what was repaired in one short message a day, and brings only decisions, each once",
+    "The limits of the queues hold (90% of a window, jobs at once, F-273's level), and a repair that failed twice stops and is shown"
+  ],
+  "dependsOn": [
+    "F-256-T12",
+    "F-192-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 5
+  }
+}
