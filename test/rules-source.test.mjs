@@ -64,10 +64,10 @@ test('model defaults: each known local model names the report or step its defaul
   const body = source.slice(at, source.indexOf('\n};', at));
   const models = [...body.matchAll(/^\s+'([^']+)':/gm)].map((m) => m[1]);
   assert.ok(models.length >= 2, 'the defaults were not found');
-  for (const model of models)
-    assert.match(
-      comment,
-      new RegExp(`${model.split(':')[0].replace(/[-.]/g, '\\$&')}[^.]*?(F-\\d+-T\\d+|night)`),
-      model,
-    );
+  for (const model of models) {
+    // from the model's name to the end of its sentence
+    const said = comment.slice(comment.indexOf(model.split(':')[0])).split('. ')[0];
+    assert.ok(comment.includes(model.split(':')[0]), model);
+    assert.match(said, /F-\d+-T\d+|night/, model);
+  }
 });
