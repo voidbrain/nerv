@@ -691,6 +691,11 @@ on another machine) says itself what it does. NERV never looks for one.
   never finished; nothing is written then. A beat or an end reaches only the newest record of its name (or of its step), and
   is refused when that one has ended: a late word never changes an older record.
 - **30 days** after its end or its last beat the night deletes it, as the detail of coding jobs (F-137-T03).
+- **Lanes** (F-276-T02): `GET /api/coding/lanes?from=&to=` (same sign-in as the job list; ISO times, at most 7 days, the last
+  24 hours without them) gives a lane per queue, per outside agent and per Antigravity job: pieces of work (project, step,
+  agent, model, start, end, result) and a queue's waits with the reason NERV recorded (`queue_state_changes`, one row a
+  change, kept 30 days; what happened before it existed is not reconstructed). A stretch NERV has no record for is in
+  `unknown`, never idle; a piece with no end is `open` since its start with its last sign of life. No prompt, output or secret.
 - **Its words are text from outside:** one line, at most 200 characters, hidden characters
   removed and secrets hidden before they are stored. A name over 60 characters, a step over 120, or either with a secret in
   it is refused, not cut.
