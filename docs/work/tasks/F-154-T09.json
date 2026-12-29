@@ -19,7 +19,7 @@
   "id": "F-154-T09",
   "title": "The cloud roles count Haiku's price for long prompts",
   "goal": "The month's spend is right also above 100,000 prompt tokens",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a price snapshot holds the rates above 100,000 prompt tokens, cache reads and writes count toward the 100,000, and the month uses the right rate; old snapshots still work",
     "It uses the rule the API-credit jobs already have (costOf in src/api-credit-proxy.ts), not a second one",
@@ -36,10 +36,20 @@
     "reviewed": "2026-12-29",
     "agentHours": 1.5
   },
+  "evidence": [
+    {
+      "date": "2026-12-29",
+      "text": "Branch coding/job-f-154-t09-4fc41a73. A price snapshot may hold long rates (Price.long); usageCost uses them above 100,000 prompt tokens, cache reads and writes counted, by the same isLongPrompt (src/long-prompt.ts) that costOf uses; a snapshot without them keeps its one rate. Test: test/model-usage-long.test.ts. The month's spend picks it up through readPrices. Nothing remains to do; the owner adds a long block to the Haiku snapshot in model-prices.json."
+    }
+  ],
   "prs": [
     {
       "pr": 3032,
       "note": "recorded"
+    },
+    {
+      "pr": 3041,
+      "note": "opened by NERV from coding/f-154-t09-4fc41a73"
     }
   ]
 }
