@@ -21,14 +21,14 @@ A step higher needs the reason why the one below it cannot do it.
 | Harness | the rules all projects share, and their checks | a rule of one project |
 | Project | its own rules and checks | a copy of a shared rule in other words |
 | Bricks | the parts of every interface | data or logic of a project |
-| Coordinator | tells the state across projects | changes anything |
+| Coordinator | tells the state across projects; its daily closing opens one pull request per project for steps that are done | merges, or changes a project's code |
 | Scheduler | wakes the keepers and the night work | decides |
-| Project keeper | looks at its project, gives each finding one step | repairs, or reviews its own finding |
+| Project keeper | looks at its project, gives each finding, its own and every review's, one outcome with its date: fixed, a step, declined, or nothing to do | repairs, or confirms its own answer |
 | Kaji | finds what repeats and plants it as a melon | uses one that is not ripe |
 | Coding pilots | build one step each | review their own work |
-| Reviewer | reads another pilot's work, on another model | changes it |
+| Reviewer | reads another pilot's work, on another model; confirms each finding the keeper declines or closes with nothing to do | changes it |
 | Eva machines | where work runs, closed off | hold a rule |
-| Misato | speaks with the owner, puts first things first | hides a finding |
+| Misato | speaks with the owner, puts first things first, brings the findings that are the owner's: money, taste, risk | hides a finding, or asks about one that has an outcome |
 
 ## Discovery: from a repeat to a ripe melon
 

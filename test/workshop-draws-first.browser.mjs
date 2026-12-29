@@ -182,11 +182,6 @@ for (const [language, words] of /** @type {const} */ ([
             false,
             'snapshot age gone',
           );
-          assert.equal(
-            await evaluate(`!!document.querySelector('[data-testid="ws-screen"]')`),
-            false,
-            'index link gone',
-          );
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe once coordinator is off');
           await page('Emulation.setDeviceMetricsOverride', {
             width: 320,

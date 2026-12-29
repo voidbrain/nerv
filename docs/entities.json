@@ -4134,7 +4134,7 @@
     },
     {
       "id": "web/workshop-status",
-      "what": "what the Workshop card knows about its snapshot (the age, the index screen) and its Refresh, shown on the Workshop page's header line",
+      "what": "what the Workshop card knows about its snapshot (the age) and its Refresh, shown on the Workshop page's header line",
       "truth": "Written once, in web/src/workshop-status.ts",
       "module": "web/src/workshop-status.ts",
       "repeats": [],
