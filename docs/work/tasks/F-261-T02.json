@@ -12,7 +12,8 @@
     "Failing browser tests first; en and it, axe, keyboard only; the style guide follows",
     "A real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing and every difference is fixed or named, before any PR is marked ready (docs/design/river-v2/panels-open-1440.png, river-phone.png)",
     "2026-12-29: a step, a batch, a landing and a slot open as panels of the dock. Measured at 1440 px, en and it: opening a step took the River from 1029 to 581 px and moved the page's head 56 px down; now the River (1029 px), its four queues (231.5 px) and the column stay the same to the pixel for each opened and closed. Test: test/workshop-river-dock.browser.mjs, failing first",
-    "2026-12-29: on the phone a batch opened under the River, not full screen; it is now a Bricks side sheet that fills the screen. The one-line Run summary over a batch is gone: Run's own bar stays under it"
+    "2026-12-29: on the phone a batch opened under the River, not full screen; it is now a Bricks side sheet that fills the screen. The one-line Run summary over a batch is gone: Run's own bar stays under it",
+    "2026-12-29: put side-by-side with docs/design/river-v2/panels-open-1440.png, two repositories, en and it: docs/design/river-v2/side-by-side-2026-12-29-dock-open-en-dark-1440.png and docs/design/river-v2/side-by-side-2026-12-29-dock-open-it-dark-1440.png; the phone: docs/design/river-v2/built-2026-12-29-dock-390.png. The differences left are named in docs/design/river-v2.md, \"Built: one dock of panels\""
   ],
   "dependsOn": [
     "F-261-T01"
