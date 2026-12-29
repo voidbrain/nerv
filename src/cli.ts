@@ -1,5 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
-import { FinishedFolders, finishedFolders } from './finished-folders.ts';
+import { finishedNow } from './finished-folders.ts';
 import { gitFolders } from './git-panel.ts';
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
@@ -892,11 +892,10 @@ try {
             denied: [home, installFolder(homedir())],
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
-          const finished = new FinishedFolders(() => finishedFolders(gitPlaces()));
           runtime.startKeepers(gitPlaces);
           terminals = new Terminals({
             folders,
-            finished: () => finished.now(),
+            finished: finishedNow(gitPlaces),
             find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
             ...terminalCalls(runtime),
             about: (folder) =>

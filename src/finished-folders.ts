@@ -82,3 +82,9 @@ export class FinishedFolders {
     }
   }
 }
+
+/** What was found last among `folders`, for a page that asks often. */
+export function finishedNow(folders: () => readonly GitFolder[]): () => ReadonlySet<string> {
+  const kept = new FinishedFolders(() => finishedFolders(folders()));
+  return () => kept.now();
+}
