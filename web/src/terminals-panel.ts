@@ -65,6 +65,7 @@ import { SelectionPasted, showPasted } from './selection-send.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
+import { TERMINAL_KEYS } from './terminal-keys.ts';
 import { macQuestion } from './terminal-ticket.ts';
 import { CloseSaid, TerminalClosing, terminalTrouble } from './terminal-closing.ts';
 import { TerminalUnguard } from './terminal-unguard.ts';
@@ -401,8 +402,8 @@ interface Opens {
                       (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
                       [unguarded]="unguarded(w.id)"
-                      [key]="keys()[w.id]"
-                      (confirmed)="keep(w.id, $event)"
+                      [key]="keys.all()[w.id]"
+                      (confirmed)="keys.keep(w.id, $event)"
                     >
                       <nerv-close-said [words]="ending.says()[w.id]" />
                       @if (told(w.id); as s) {
@@ -591,7 +592,7 @@ export class TerminalsPanel {
   protected readonly unguarding = signal(false);
   protected readonly asksUnguard = computed(() => this.unguarding() && this.list()?.mayUnguard === true);
   /** The owner's yes for each one without the guard, in this page alone: a reload asks again. */
-  protected readonly keys = signal<Readonly<Record<string, string>>>({});
+  protected readonly keys = inject(TERMINAL_KEYS);
   protected readonly narrow = signal(false);
   protected readonly areaTop = signal(0);
   protected readonly hiding = new WindowsHiding({
@@ -802,9 +803,6 @@ export class TerminalsPanel {
   protected unguarded(id: string): boolean {
     return this.list()?.terminals.find((x) => x.id === id)?.unguarded === true;
   }
-  protected keep(id: string, key: string): void {
-    this.keys.update((all) => ({ ...all, [id]: key }));
-  }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
@@ -963,7 +961,7 @@ export class TerminalsPanel {
               },
         ),
       })) as { id: string; waits: boolean; conversation?: string; key?: string };
-      if (key) this.keep(id, key);
+      if (key) this.keys.keep(id, key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.hiding.show(false);
