@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-559-T05",
+  "parent": "B-559",
+  "title": "A test browser whose test was killed is ended by the next browser test",
+  "goal": "No test browser stays running for days",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-29: \"browser has been left running for two days?\" A browser of a test in an agent's work folder ran from 2026-12-28 00:44, without a parent, 31 MB. Its test was killed, and the nightly clean-up keeps a folder that a program uses",
+    "Each test browser names the test that started it; at its start a browser test ends those whose test is gone, with their profile folder. A browser of a test at work is never touched. Test: test/browser-start.test.ts"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/browser.mjs",
+    "test/angular.browser.mjs",
+    "test/browser-click.browser.mjs",
+    "test/diyfpv-read.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Small repair, built when found on 2026-12-29.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
