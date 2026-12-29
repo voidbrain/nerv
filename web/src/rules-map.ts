@@ -75,7 +75,6 @@ const MINUTES_UP_TO = 120;
       position: relative;
       margin-block-start: var(--bx-space-2);
       font-size: 0.85rem;
-      --bx-data-table-padding: 4px 8px;
     }
   `,
 })

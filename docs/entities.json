@@ -4177,6 +4177,19 @@
       ]
     },
     {
+      "id": "project-rules",
+      "what": "What GET /api/live-index/rules answers: every rule of every project and what stands behind it (F-256-T14)",
+      "truth": "Each project's AGENTS.md, docs/agents/areas and rules-enforced.json on main, read by tools/check-rules.mjs",
+      "module": "src/rules-view.ts",
+      "repeats": [],
+      "file": "src/rules-view.ts",
+      "names": [
+        "Behind",
+        "ProjectRules",
+        "RulesMapView"
+      ]
+    },
+    {
       "id": "eva-instances",
       "what": "What GET /api/eva/instances answers",
       "truth": "Written once, in src/eva-instances.ts",

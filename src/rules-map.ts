@@ -1,8 +1,8 @@
 /**
  * F-256-T14: reads each project's rules and what stands behind each, at the commit of its main in the live index's
- * clones. The rules, their ids and their answers are read by the harness's own tools/check-rules.mjs, so the page and
- * the check cannot differ; whether a check holds is for the project's CI, which runs it. Nothing runs here. What cannot
- * be read says why. Plain TypeScript.
+ * clones. The rules, their ids and their answers are read by the harness's own tools/check-rules.mjs (its types are in
+ * tools/check-rules.d.mts), so the page and the check cannot differ; whether a check holds is for the project's CI,
+ * which runs it. Nothing runs here. What cannot be read says why. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
