@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 968 h agent + 33.25 h owner across 776 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 964 h agent + 33.25 h owner across 777 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1636,7 +1636,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="b-647-t01"></a>B-647-T01 — NERV takes the Bricks terminal that sends each typed letter once | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built |
 | 🟢 Small | <a id="b-647-t02"></a>B-647-T02 — Failing test first: Coding's close button puts away the place of a terminal that is in its own window | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built |
 | 🟢 Small | <a id="b-647-t03"></a>B-647-T03 — Failing tests first: kept output is drawn at the width it was written for | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built |
-| 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | |
+| 🟢 Small | <a id="b-647-t04"></a>B-647-T04 — Coding: a new window leaves the open ones as they are | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3025](https://github.com/voidbrain/nerv/pull/3025) built |
+| 🟢 Small | **Total** | — | 0 h (0 of 4 steps recorded) | 0 h | 0 of 4 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1645,7 +1646,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-647-T01: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T02: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T03: [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built. — |
+| PR / evidence | Steps: B-647-T01: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T02: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T03: [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built · B-647-T04: [PR #3025](https://github.com/voidbrain/nerv/pull/3025) built. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-29 |
@@ -9056,7 +9057,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-559-t03"></a>B-559-T03 — The browser tests leave no Chrome folders: Playwright's headless shell where it can be used, else Chrome closed properly | — | 0 h | 2.5 h | Planned | — | [B-559-T02](#b-559-t02) | ci-and-tests | — |
-| 🟡 Medium | <a id="b-559-t02"></a>B-559-T02 — The nightly clean-up also removes our own leftovers in the temporary folder, and says what it removed | — | 0 h | 3 h | Planned | `project-harness:F-151-T03`, [B-559-T03](#b-559-t03) | [B-559-T04](#b-559-t04) | updates-and-reliability | [PR #2920](https://github.com/voidbrain/nerv/pull/2920) recorded |
+| 🟡 Medium | <a id="b-559-t02"></a>B-559-T02 — The nightly clean-up also removes our own leftovers in the temporary folder, and says what it removed | — | 0 h | 3 h | Implemented; verification pending | `project-harness:F-151-T03`, [B-559-T03](#b-559-t03) | [B-559-T04](#b-559-t04) | updates-and-reliability | [PR #2920](https://github.com/voidbrain/nerv/pull/2920) recorded; [PR #3024](https://github.com/voidbrain/nerv/pull/3024) Chrome's leftovers on |
 | 🟢 Small | <a id="b-559-t04"></a>B-559-T04 — The nightly clean-up also keeps Node's and npm's caches small, for every project NERV runs jobs in | — | 0 h | 1 h | Planned | `project-harness:F-151-T04`, [B-559-T02](#b-559-t02) | — | updates-and-reliability | [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 1 of 4 completed | | | | |
 
@@ -9075,7 +9076,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-559-T01: [PR #2466](https://github.com/voidbrain/nerv/pull/2466) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-559-T02: [PR #2920](https://github.com/voidbrain/nerv/pull/2920) recorded · B-559-T04: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded. — |
+| PR / evidence | Steps: B-559-T01: [PR #2466](https://github.com/voidbrain/nerv/pull/2466) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-559-T02: [PR #2920](https://github.com/voidbrain/nerv/pull/2920) recorded; [PR #3024](https://github.com/voidbrain/nerv/pull/3024) Chrome's leftovers on · B-559-T04: [PR #2923](https://github.com/voidbrain/nerv/pull/2923) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -9667,6 +9668,57 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-276"></a>[✨ F-276](#top)
+
+**Queues, Claude agents and Antigravity as lanes on one time axis**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-276-T02 — One reading of who worked and who waited: lanes with their times and reasons (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about a terminal dashboard for one Claude session (github.com/scasella/claude-flightdeck): "ok" to planning its lanes for NERV, with queues, Claude agents and Antigravity on one time axis. The header strip says how many agents run and the River shows the queues, but nowhere can the owner see at a glance who works, who waits and for how long, and agents outside the queues are missing. |
+| **Reproduce** | 2026-12-27 on the live NERV, several Claude agents and one Antigravity job at work outside the queues: the table of outside agents (B-368-T04) holds no row, so the strip and the job list name none of them. What a queue did in the last hours is read job by job. |
+| **Check** | One view has a lane per queue and per outside agent on one time axis, with work, waits and their reasons, and now at the right edge; an agent started outside the queues has its lane without the owner doing anything. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-276-t02"></a>F-276-T02 — One reading of who worked and who waited: lanes with their times and reasons | — | 0 h | 0 h | Implemented; verification pending | — | [F-276-T03](#f-276-t03) | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #3010](https://github.com/voidbrain/nerv/pull/3010) opened by NERV from coding/f-276-t02-1fecafc8 |
+| 🟢 Small | <a id="f-276-t04"></a>F-276-T04 — Claude agents and the Antigravity wrapper say their start and end by themselves | — | 0 h | 0.5 h | Planned | — | — | coding-agents | [PR #2967](https://github.com/voidbrain/nerv/pull/2967) planned |
+| 🔴 Large | <a id="f-276-t03"></a>F-276-T03 — The lanes: queues, Claude agents and Antigravity on one time axis, with now at the right edge | — | 0 h | 6 h | Planned | [F-276-T02](#f-276-t02) | — | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 1 of 4 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-276-t01"></a>F-276-T01 — Agents outside the queues say when they start and end, and NERV keeps the times | — | 0 h | Completed | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-276.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-276-T01: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed · F-276-T02: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #3010](https://github.com/voidbrain/nerv/pull/3010) opened by NERV from coding/f-276-t02-1fecafc8 · F-276-T03: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded · F-276-T04: [PR #2967](https://github.com/voidbrain/nerv/pull/2967) planned. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
 ### <a id="f-192"></a>[✨ F-192](#top)
 
 **A coordinator window in NERV: the session that lands, records and answers, and takes what Misato cannot do**
@@ -10036,57 +10088,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-23 |
 | Verification | Pending |
 | Reviewed | 2026-12-23 |
-
-</details>
-
----
-
-### <a id="f-276"></a>[✨ F-276](#top)
-
-**Queues, Claude agents and Antigravity as lanes on one time axis**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 10.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-276-T02 — One reading of who worked and who waited: lanes with their times and reasons (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner, 2026-12-27 in chat, about a terminal dashboard for one Claude session (github.com/scasella/claude-flightdeck): "ok" to planning its lanes for NERV, with queues, Claude agents and Antigravity on one time axis. The header strip says how many agents run and the River shows the queues, but nowhere can the owner see at a glance who works, who waits and for how long, and agents outside the queues are missing. |
-| **Reproduce** | 2026-12-27 on the live NERV, several Claude agents and one Antigravity job at work outside the queues: the table of outside agents (B-368-T04) holds no row, so the strip and the job list name none of them. What a queue did in the last hours is read job by job. |
-| **Check** | One view has a lane per queue and per outside agent on one time axis, with work, waits and their reasons, and now at the right edge; an agent started outside the queues has its lane without the owner doing anything. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-276-t02"></a>F-276-T02 — One reading of who worked and who waited: lanes with their times and reasons | — | 0 h | 4 h | Planned | — | [F-276-T03](#f-276-t03) | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded |
-| 🟢 Small | <a id="f-276-t04"></a>F-276-T04 — Claude agents and the Antigravity wrapper say their start and end by themselves | — | 0 h | 0.5 h | Planned | — | — | coding-agents | [PR #2967](https://github.com/voidbrain/nerv/pull/2967) planned |
-| 🔴 Large | <a id="f-276-t03"></a>F-276-T03 — The lanes: queues, Claude agents and Antigravity on one time axis, with now at the right edge | — | 0 h | 6 h | Planned | [F-276-T02](#f-276-t02) | — | coding-agents | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded |
-| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 10.5 h | 1 of 4 completed | | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-276-t01"></a>F-276-T01 — Agents outside the queues say when they start and end, and NERV keeps the times | — | 0 h | Completed | [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-276.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-276-T01: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded; [PR #2920](https://github.com/voidbrain/nerv/pull/2920) joined; [PR #2921](https://github.com/voidbrain/nerv/pull/2921) repair; [PR #2923](https://github.com/voidbrain/nerv/pull/2923) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed · F-276-T02: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded · F-276-T03: [PR #2911](https://github.com/voidbrain/nerv/pull/2911) recorded · F-276-T04: [PR #2967](https://github.com/voidbrain/nerv/pull/2967) planned. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-27 |
-| Verification | Pending |
-| Reviewed | 2026-12-27 |
 
 </details>
 

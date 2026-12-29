@@ -5,6 +5,7 @@ import { validatePlacesRequest } from './failure-links.ts';
 import { MAX_FAILURE_PLACES_BODY } from './failure-places.ts';
 import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
+import { laneStretch } from './work-lanes.ts';
 import type { RouteContext } from './server-route-context.ts';
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
@@ -44,6 +45,15 @@ export async function handleCodingRoutes(c: RouteContext): Promise<boolean> {
     }
     const press = readJobPress(await body(req, 16_384), sessions.has(bearer) ? 'dashboard' : 'phone');
     reply(200, await store.pressJob(press));
+  } else if (req.method === 'GET' && path === '/api/coding/lanes') {
+    // F-276-T02: a lane per queue, per outside agent and per Antigravity job over a stretch of at most seven days.
+    try {
+      const { from, to } = laneStretch(url.searchParams, new Date());
+      if (store.workLanes) reply(200, store.workLanes(from, to));
+      else reply(503, { error: 'Coding jobs unavailable.' });
+    } catch (e) {
+      reply(400, { error: (e as Error).message });
+    }
   } else if (req.method === 'GET' && path === '/api/coding/runs') {
     // F-216-T08: every run NERV keeps, a page at a time, newest first, with search and filters.
     let query: ReturnType<typeof codingRunsQuery> | undefined;

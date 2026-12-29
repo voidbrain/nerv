@@ -8,6 +8,7 @@ import {
   MIN_WINDOW_ROW_PX,
   PLACEMENT_GAP_PX,
   freeCellInBand,
+  placeNew,
   inBand,
   placementBand,
   presetRows,
@@ -137,4 +138,29 @@ test('freeCellInBand fills the band first, then free quarters inside the band', 
   // Under FULL_BAND, freeCellInBand matches freeCell.
   const existing = [{ x: 0, y: 0, width: 0.5, height: 1 }];
   assert.deepEqual(freeCellInBand(existing, FULL_BAND), freeCell(existing));
+});
+
+test('B-647-T04: a new window takes free room or opens on top; it is never where another stands', () => {
+  const at = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
+  const all = at(0, 0, 1, 1);
+  assert.deepEqual(placeNew([], FULL_BAND), all);
+  assert.deepEqual(placeNew([], FULL_BAND, { files: true }), at(0, 0, 1 / 3, 1));
+  assert.deepEqual(placeNew([at(0.5, 0, 0.5, 1)], FULL_BAND), at(0, 0, 0.5, 0.5), 'the first free quarter');
+  assert.deepEqual(
+    placeNew([at(0.5, 0, 0.5, 1)], FULL_BAND, { files: true }),
+    at(0, 0, 1 / 3, 1),
+    'the column is free',
+  );
+  const tree = at(0, 0, 0.25, 1);
+  assert.deepEqual(placeNew([tree], FULL_BAND, { tree }), at(0.25, 0, 0.75, 1), 'beside a tree that is alone');
+  const right = at(0.75, 0, 0.25, 0.5);
+  assert.deepEqual(placeNew([right], FULL_BAND, { tree: right }), at(0, 0, 0.75, 1), 'or at its left');
+  // No room: on top, each a little further, inside the area, and none exactly over another.
+  const windows = [all];
+  for (let i = 0; i < 12; i++) {
+    const place = placeNew(windows, { y: 0.1, height: 0.9 }, { files: i % 3 === 0 });
+    assert.ok(place.x >= 0 && place.y >= 0.1 && place.x + place.width <= 1.0001 && place.y + place.height <= 1.0001);
+    assert.ok(!windows.some((w) => w.x === place.x && w.y === place.y), `window ${i} hides no title`);
+    windows.push(place);
+  }
 });

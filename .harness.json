@@ -1135,6 +1135,7 @@
     "categoryRequired": true
   },
   "worktreeSweep": {
+    "chromeLeftovers": true,
     "jobsDatabase": "~/.nerv/nerv.sqlite",
     "leftovers": [
       { "start": "nerv-photos-", "madeBy": "src/photos.ts", "hours": 24 },

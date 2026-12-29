@@ -332,7 +332,6 @@
         "src/",
         "shared/",
         "web/",
-        "test/terminals-rejoin.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -1021,6 +1020,7 @@
         "test/workshop-timeline.browser.mjs",
         "test/base-update.browser.mjs",
         "test/timeline-trains.browser.mjs",
+        "test/new-window-place.browser.mjs",
         "test/terminals.browser.mjs",
         "test/eva-old-look.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -1144,6 +1144,34 @@
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
         "test/panels-phone.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-af",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-af",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/terminals-rejoin.browser.mjs",
+        "test/git-window.browser.mjs",
+        "test/git-history.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
