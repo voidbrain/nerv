@@ -1492,6 +1492,8 @@ export const messages = {
     qfEndless: 'Senza fine',
     qfSteps: 'Un numero di passi',
     qfUntil: 'Fino a un’ora',
+    qfCloses:
+      'Dopo ogni gruppo controlla e chiude fino a 3 passi già costruiti che aspettano solo quello, chiunque li abbia fatti. Se non ha altro da avviare, fino a 10.',
     qfStepCount: 'Passi',
     qfSave: 'Aggiungi',
     qfAdded: 'Coda aggiunta: {runner}, {model}, {when}. È un piano: nessun agente parte ancora da qui.',
@@ -3764,6 +3766,8 @@ export const messages = {
     qfEndless: 'Without end',
     qfSteps: 'A number of steps',
     qfUntil: 'Until a time',
+    qfCloses:
+      'After each batch it checks and closes up to 3 steps that are built and only wait for that, whoever built them. With nothing else to start, up to 10.',
     qfStepCount: 'Steps',
     qfSave: 'Add',
     qfAdded: 'Queue added: {runner}, {model}, {when}. It is a plan: no agent starts from here yet.',
