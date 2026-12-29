@@ -15,7 +15,6 @@ const tool = fileURLToPath(new URL('../tools/estimate-actuals.mjs', import.meta.
 /** @param {import('node:test').TestContext} t */
 function world(t) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-actuals-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'Relay');
   const tasks = join(repo, 'docs/work/tasks');
   mkdirSync(tasks, { recursive: true });
@@ -63,6 +62,8 @@ function world(t) {
   t.after(() => {
     db.close();
     ix.close();
+    // Windows removes no folder whose files are open.
+    rmSync(root, { recursive: true, force: true });
   });
   /** @param {string[]} args */
   const run = (...args) =>
