@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T10",
+  "title": "The estimator works again: real hours come from the jobs by themselves, and open estimates follow them",
+  "goal": "An estimate in hours is held against what the work really took, without anybody writing it down",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"estimator as role ?\" and \"the h estimator we had when backlog was md and had a periodic update based on findiings\"",
+    "Measured that day: `work-items calibrate` still runs, but only 4 of about 1,240 steps closed since 2026-12-15 in nine projects record their real hours, so it had nothing new to compare and never asked for a new estimate. The last one is of 2026-12-13",
+    "Measured that day from NERV's coding runs since 2026-12-14: 127 finished steps with an estimate and a queue job. The estimates total 226 h, the jobs 18 h; the middle step was estimated at 2 h and its jobs ran 3 minutes. Waits for CI, reviews and work outside the queues are not in it, and a job that only closes a step counts too, so this is not the ratio to apply",
+    "When a step closes, plain code writes its real time from the coding runs and the pull requests: working time and time from start to merge, apart. `actualSource` says measured. Nothing known stays nothing known, never 0; work done outside the queues says so",
+    "Closing jobs, stopped jobs and jobs of several steps are told apart, so a three-minute closing job is not the time of a build",
+    "Once a week, and when enough steps closed, plain code compares by kind, size and project and proposes new hours for the open steps that resemble the samples: old hours, new hours, from how many steps. Not one ratio for all. The baseline stays",
+    "Another agent than the one that built a step checks the proposal; a rise that changes the owner's plan goes to the owner",
+    "The forecast, the hours left per project and the dates use the new hours, and show how many samples stand behind them. Too few: it says so",
+    "A project whose steps close without real hours is a finding of its keeper (F-256-T12)",
+    "Failing tests first, on invented jobs"
+  ],
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": []
+}
