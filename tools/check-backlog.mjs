@@ -106,8 +106,8 @@ if (builtViews && !mainText)
 const HEADING_RE = /^### (?:<a id="[fb]-\d+"><\/a>)?(?:\[(?:✨|🐞) )?([BF]-\d+)(?:\]\(#top\))?$/;
 const headings = [...records.matchAll(new RegExp(HEADING_RE.source, 'gm'))];
 const ids = new Set();
-// Evidence the rules ask for once a record is done (BACKLOG-RULES, Record and evidence requirements): warnings, not
-// failures, and only for a record this branch makes done (Verified or Closed here, not on the default branch), so records
+// Evidence the rules ask for once a record is done (BACKLOG-RULES, Record and evidence requirements): it
+// fails, and only for a record this branch makes done (Verified or Closed here, not on the default branch), so records
 // finished under older rules are not flagged. The evidence sits in the PR / evidence or Verification cell, with a value,
 // not a placeholder ("Test: …", "Test: <file>").
 const warnings = [];
@@ -237,14 +237,15 @@ for (let i = 0; i < headings.length; i++) {
       .filter((row) => ['PR / evidence', 'Verification'].includes(row[0]))
       .map((row) => row[1])
       .join('\n');
-    if (id.startsWith('B-') && !evidence(cited, 'No test|Test'))
-      warnings.push(
-        `${id}: a done bug names its failing-first test ("Test: …") or why none can show it ("No test: …"); BACKLOG-RULES, "A bug fix starts with a failing test"`,
-      );
-    if (level === '1' && !evidence(cited, 'No review|Review'))
-      warnings.push(
-        `${id}: a done P1 record cites its independent review ("Review: …") or why it needs none ("No review: …"); pull requests, "Independent review"`,
-      );
+    // F-173-T09: refused since 15.0.0; warnings were read by nobody.
+    assert(
+      !id.startsWith('B-') || evidence(cited, 'No test|Test'),
+      `${id}: a done bug names its failing-first test ("Test: …") or why none can show it ("No test: …"); BACKLOG-RULES, "A bug fix starts with a failing test"`,
+    );
+    assert(
+      level !== '1' || evidence(cited, 'No review|Review'),
+      `${id}: a done P1 record cites its independent review ("Review: …") or why it needs none ("No review: …"); pull requests, "Independent review"`,
+    );
   }
 }
 assert.equal((records.match(/<details>/g) ?? []).length, headings.length, 'Metadata details count');

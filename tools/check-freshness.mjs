@@ -609,7 +609,9 @@ if (existsSync(auditHelper)) {
     );
 }
 
-// 4b. periodic reviews (F-083: stamp.reviews.<name>.days; non-blocking warning)
+// 4b. periodic reviews (F-083: stamp.reviews.<name>.days). F-173-T06: also due after `changes` landed changes (300
+// unless set), and with audit.enforce an overdue one fails, as an overdue audit does.
+const REVIEW_CHANGES = 300;
 if (stamp.reviews !== undefined) {
   if (!stamp.reviews || typeof stamp.reviews !== 'object' || Array.isArray(stamp.reviews)) {
     warn('"reviews" in .harness.json must be an object mapping review names to { days, dir? }; ignored.');
@@ -662,7 +664,11 @@ if (stamp.reviews !== undefined) {
       }
       candidates.sort((a, b) => a.date.localeCompare(b.date) || a.path.localeCompare(b.path));
       const latest = candidates.at(-1);
-      if (!latest || latest.age > cfg.days) {
+      const most = limit(cfg.changes, REVIEW_CHANGES);
+      const landed = latest
+        ? Number(git('rev-list', '--count', '--first-parent', `--since=${latest.date}T23:59:59Z`, tip) ?? 0)
+        : 0;
+      if (!latest || latest.age > cfg.days || landed > most) {
         const docHint =
           cfg.doc ??
           (name === 'token'
@@ -672,10 +678,17 @@ if (stamp.reviews !== undefined) {
               : name === 'skills'
                 ? 'docs/agents/skills.md'
                 : 'docs/agents/maintenance.md');
-        const status = !latest ? 'missing' : `${latest.age} days old`;
-        warn(
-          `Review "${name}" (${latest?.path ?? 'none'}) is ${status} (limit ${cfg.days}, reviews.${name}.days in .harness.json): follow ${docHint} and write ${relDir}/${name}/<date>.md.`,
-        );
+        const status = !latest
+          ? `missing (limit ${cfg.days}, reviews.${name}.days`
+          : latest.age > cfg.days
+            ? `${latest.age} days old (limit ${cfg.days}, reviews.${name}.days`
+            : `${landed} changes old (limit ${most}, reviews.${name}.changes`;
+        const text = `Review "${name}" (${latest?.path ?? 'none'}) is ${status} in .harness.json): follow ${docHint} and write ${relDir}/${name}/<date>.md.`;
+        if (stamp.audit?.enforce) {
+          console.error(github ? `::error title=Review due::${text}` : `✗ ${text}`);
+          errors.push(text);
+          process.exitCode = 1;
+        } else warn(text);
       }
     }
   }

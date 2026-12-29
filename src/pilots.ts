@@ -1,4 +1,4 @@
-import { stricter, type Executor } from './policy.ts';
+import { stricter, type Executor, type Stage } from './policy.ts';
 import type { RouteName } from './model.ts';
 
 /**
@@ -9,7 +9,7 @@ import type { RouteName } from './model.ts';
  * F-045-T01: full pilot data (role, domain, skills, tools, model, memory scope, EVA class, trust stage, parent),
  * Kaji-style PilotRegistry, and heartbeat pilot offers.
  */
-export type Stage = 'prototype' | 'test' | 'production';
+export type { Stage };
 export type EvaClass = Executor;
 export const EVA_CLASSES: readonly EvaClass[] = ['eva-00', 'eva-01', 'eva-02', 'eva-03'];
 export interface Pilot {

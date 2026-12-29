@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-172",
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "night-run",
+  "areas": [
+    "security"
+  ],
+  "id": "F-172-T09",
+  "title": "Casper's model passes Casper's own cases, or is changed",
+  "goal": "The check before an action runs on a model that passed its own cases",
+  "status": "planned",
+  "acceptance": [
+    "With the owner's yes, one quiet run of evals/casper-v1.json on qwen3-coder:30b, gemma4:12b and inkling-2-mini, with times; the result recorded with its date",
+    "A model that misses a case is not Casper's default in src/model-setup.ts unless the owner accepts that case by name; a test ties the default to the recorded result; docs/agents/model-profiles.json then says the same",
+    "Found by the models review: docs/reviews/models/2026-12-29.md"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 3032,
+      "note": "recorded"
+    }
+  ]
+}

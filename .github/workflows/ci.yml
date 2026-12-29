@@ -276,15 +276,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - run: npm run check:conventions
+      - run: npm run check:threats
+      - name: Every test file is in a list that runs it
+        run: npm run check:test-lists
       - name: Bricks next-build pin at most 3 days old (F-178-T18)
         run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
+      - run: npm run check:source-sizes
       - name: Rule load budgets (warnings only)
         run: npm run check:rule-load
       - run: npm run check:maintenance
       - run: npm run check:audits
-      - run: git clone --branch v7.1.1 --depth 1 https://github.com/voidbrain/project-harness "$RUNNER_TEMP/project-harness"
+      - run: git clone --quiet https://github.com/voidbrain/project-harness "$RUNNER_TEMP/project-harness"
       - run: npm run check:freshness
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness

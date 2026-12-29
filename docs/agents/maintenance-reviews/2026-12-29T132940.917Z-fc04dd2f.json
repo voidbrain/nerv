@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-29T13:29:40.917Z",
+  "inputs": {
+    "AGENTS.md": "4e92e8b309f140f7e2de4e2013f51232c12ddb877f8e03e0ee7e0d6de6eed646",
+    "docs/agents/architecture-review.md": "fc87eb0c091f73913a1badb80682e3fe8ecb80bdff68ff21fe6bc725cc0fb78b",
+    "docs/agents/parallel-work-tasks.md": "9bff1adee32ccc107ec24f9a78183da6ccc3ecbf2b36832ef11fcab3522740a8",
+    "docs/agents/parallel-work.md": "781ec6f4a37417d61a086e33f9992528eaa73720fe638a405e5ede7bee750473",
+    "docs/agents/procedures.md": "ca2c1ec7bd19824ce43c34671980c84e1b6e8ab9818f269a7cea73effbfc2bd1",
+    "docs/agents/rule-review.md": "f67361fb4e810266f6328fd68a7cbb5a5dca35c35dfd40a6ec57a0b6d32b4906",
+    "tools/task-claims.mjs": "96900bca83d0975d1141232dc676103b64316d2408de46a0547cf4d88edb03de",
+    "tools/work-items.mjs": "fde8effd61f416db94ec53d5be17e91aae752d8c044a853914d3f887856f03b7"
+  },
+  "measurements": {
+    "samples": 30,
+    "latestAt": "2026-12-29T13:28:39.937Z",
+    "operations": {
+      "adoption": {
+        "samples": 0,
+        "durationMs": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "conflicts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "unnecessaryPrompts": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        },
+        "repeatedContextLoads": {
+          "observed": 0,
+          "missing": 0,
+          "median": null
+        }
+      },
+      "reconciliation": {
+        "samples": 30,
+        "durationMs": {
+          "observed": 30,
+          "missing": 0,
+          "median": 275179
+        },
+        "conflicts": {
+          "observed": 15,
+          "missing": 15,
+          "median": 0
+        },
+        "unnecessaryPrompts": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0
+        },
+        "repeatedContextLoads": {
+          "observed": 8,
+          "missing": 22,
+          "median": 0.5
+        }
+      }
+    }
+  },
+  "outcomes": [
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/rules-enforced.json",
+      "evidence": "Harness 15.0.0 (project-harness F-173): every written rule has its answer now, a check, a person or an open step; npm run check:rules passes and CI runs it"
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": ".harness.json",
+      "evidence": "Harness 15.0.0: the checks that were switched off here are on, or name the open step that switches them on; the copied files match v15.0.0 byte for byte"
+    }
+  ]
+}

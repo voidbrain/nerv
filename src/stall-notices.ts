@@ -6,6 +6,7 @@
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
  */
+import type { StallsView } from './stalls-view.ts';
 import { queueName } from './queue-runs.ts';
 import { localClock } from './brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -271,9 +272,7 @@ export function stallLine(
 }
 
 /** F-191-T16: the stalls said, each in a line, as Your turn reads them (GET /api/stalls). */
-export interface StallsView {
-  stalls: { key: string; line: string }[];
-}
+export type { StallsView };
 
 /**
  * B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared; a night queue's cover lets them

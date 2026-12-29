@@ -1,3 +1,4 @@
+import type { Lang } from './lang.ts';
 import type { AppRow, AppsAnswer, AppState, PanelLink, UpdateFailure } from './app-row.ts';
 import { formatDate } from './dates.ts';
 
@@ -5,7 +6,6 @@ import { formatDate } from './dates.ts';
  * F-265-T05: the words and the buttons of the Apps page (web/src/apps-page.ts) and of the page that waits for an app
  * (web/src/app-opening.ts), in Italian and English. Plain TypeScript, no Node or Angular imports.
  */
-type Lang = 'it' | 'en';
 export type AppTone = 'ok' | 'info' | 'warn' | 'danger' | 'neutral';
 
 const TONE: Record<AppState, AppTone> = {

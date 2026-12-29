@@ -19,16 +19,8 @@ import {
 } from './model-catalogue-types.ts';
 import { detectOllama, effectiveRoles, ollamaUrlOf } from './model-setup.ts';
 
-export {
-  classifyModelCategory,
-  parseParameterBillions,
-  strengthRank,
-  type CatalogueModel,
-  type ModelCatalogue,
-  type ModelCategory,
-  type ModelClassificationInput,
-  type ModelStrength,
-};
+export { classifyModelCategory, parseParameterBillions, strengthRank };
+export type { CatalogueModel, ModelCatalogue, ModelCategory, ModelClassificationInput, ModelStrength };
 
 interface RawLedgerEntry {
   pack?: unknown;

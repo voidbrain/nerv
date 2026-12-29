@@ -1,3 +1,4 @@
+import type { Lang } from './lang.ts';
 import { colourOfHex, knownColour } from './print-colour.ts';
 import type { PreparedPrint, PrintPartReply } from './print-job.ts';
 import type { PrinterReading } from './printer-status.ts';
@@ -11,7 +12,6 @@ export { parseSpool, spoolArg, spoolText, type Spool } from './spool-words.ts';
  * from the external spool or from the AMS spool that holds its material; the card names the spool, the approval is
  * bound to it, and the start (src/printer-lan.ts) checks the same spool again just before anything is sent.
  */
-type Language = 'it' | 'en';
 const MAX_SLOT = 16;
 /** `ams.tray_now`: the external spool's filament is in the print head, or none is. */
 const HEAD_EXTERNAL = 254;
@@ -92,7 +92,7 @@ export interface WantedSpool {
  * was not read or is an older base's: the print then goes on as before F-087-T21.
  */
 export function chooseSpool(
-  print: { material: string; colour?: string; lang?: Language; want?: WantedSpool },
+  print: { material: string; colour?: string; lang?: Lang; want?: WantedSpool },
   reading: PrinterReading | undefined,
 ): { spool?: Spool; reply?: string; ask?: true } {
   const { want = {}, lang: language = 'en' } = print;

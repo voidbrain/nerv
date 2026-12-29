@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "read": "2026-12-07 at nerv b9426b05 by grep; a first pass, not exhaustive; file and names filled 2026-12-08 (F-184-T02), held by check:conventions (harness 12.2.2); step-card (bricks:F-031) and queue-batch (F-164-T12) have no NERV module yet",
+  "read": "2026-12-07 at nerv b9426b05 by grep; a first pass, not exhaustive; file and names filled 2026-12-08 (F-184-T02), held by check:conventions (harness 12.2.2); step-card (bricks:F-031) and queue-batch (F-164-T12) have no NERV module yet; 2026-12-29: every type two or more files import, read from the imports (F-245-T01)",
   "entities": [
     {
       "id": "step",
@@ -203,6 +203,3957 @@
         "LiveIndexSearch",
         "LiveIndexSearchOutside"
       ]
+    },
+    {
+      "id": "action-failure",
+      "what": "why an approved action failed and what the owner can do, in plain words (English and Italian) for the place the owner approved it (the card, the Order tab)",
+      "truth": "Written once, in src/action-failure.ts",
+      "module": "src/action-failure.ts",
+      "repeats": [],
+      "file": "src/action-failure.ts",
+      "names": [
+        "ActionFailure"
+      ]
+    },
+    {
+      "id": "action-line",
+      "what": "another process of NERV started the action meanwhile, and records what it comes to",
+      "truth": "Written once, in src/action-line.ts",
+      "module": "src/action-line.ts",
+      "repeats": [],
+      "file": "src/action-line.ts",
+      "names": [
+        "StartedElsewhere"
+      ]
+    },
+    {
+      "id": "actor",
+      "what": "who acted (threads design, section 4)",
+      "truth": "Written once, in src/actor.ts",
+      "module": "src/actor.ts",
+      "repeats": [],
+      "file": "src/actor.ts",
+      "names": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "address-gap",
+      "what": "why a base has no https address in the Bases menu",
+      "truth": "Written once, in src/address-gap.ts",
+      "module": "src/address-gap.ts",
+      "repeats": [],
+      "file": "src/address-gap.ts",
+      "names": [
+        "AddressGap",
+        "HttpsGap"
+      ]
+    },
+    {
+      "id": "agenda",
+      "what": "the agenda of the day",
+      "truth": "Written once, in src/agenda.ts",
+      "module": "src/agenda.ts",
+      "repeats": [],
+      "file": "src/agenda.ts",
+      "names": [
+        "Agenda"
+      ]
+    },
+    {
+      "id": "agy-leftovers",
+      "what": "what an agy job left running, looked for before NERV reads its lent Git folder (docs/decisions/coding-jobs.md, Antigravity)",
+      "truth": "Written once, in src/agy-leftovers.ts",
+      "module": "src/agy-leftovers.ts",
+      "repeats": [],
+      "file": "src/agy-leftovers.ts",
+      "names": [
+        "JobMark"
+      ]
+    },
+    {
+      "id": "agy-program",
+      "what": "agy's program file, and the one way to start it that can open no browser",
+      "truth": "Written once, in src/agy-program.ts",
+      "module": "src/agy-program.ts",
+      "repeats": [],
+      "file": "src/agy-program.ts",
+      "names": [
+        "AgySandbox"
+      ]
+    },
+    {
+      "id": "apart",
+      "what": "reads of the owner's folders in a process that ends with them",
+      "truth": "Written once, in src/apart.ts",
+      "module": "src/apart.ts",
+      "repeats": [],
+      "file": "src/apart.ts",
+      "names": [
+        "NoAnswer"
+      ]
+    },
+    {
+      "id": "app-row",
+      "what": "one app as the Apps page shows it (docs/decisions/app-contract.md, \"The states and what proves them\")",
+      "truth": "Written once, in src/app-row.ts",
+      "module": "src/app-row.ts",
+      "repeats": [],
+      "file": "src/app-row.ts",
+      "names": [
+        "AppRow",
+        "AppState",
+        "AppsAnswer",
+        "PanelLink",
+        "UpdateFailure"
+      ]
+    },
+    {
+      "id": "approved-print",
+      "what": "a print the owner approves on its card",
+      "truth": "Written once, in src/approved-print.ts",
+      "module": "src/approved-print.ts",
+      "repeats": [],
+      "file": "src/approved-print.ts",
+      "names": [
+        "DecidedPrint"
+      ]
+    },
+    {
+      "id": "apps-launchd",
+      "what": "What a start or a stop answers",
+      "truth": "Written once, in src/apps-launchd.ts",
+      "module": "src/apps-launchd.ts",
+      "repeats": [],
+      "file": "src/apps-launchd.ts",
+      "names": [
+        "AppRunner"
+      ]
+    },
+    {
+      "id": "apps-state",
+      "what": "whether each registered app runs, by the proofs of docs/decisions/app-contract.md (\"The states and what proves them\"). A common word that other files use for other things, so not held here: Probes",
+      "truth": "Written once, in src/apps-state.ts",
+      "module": "src/apps-state.ts",
+      "repeats": [],
+      "file": "src/apps-state.ts",
+      "names": [
+        "AppWork",
+        "RunProgram"
+      ]
+    },
+    {
+      "id": "apps-update-record",
+      "what": "what NERV keeps on the disk about an app's update (docs/decisions/app-contract.md, \"Update\")",
+      "truth": "Written once, in src/apps-update-record.ts",
+      "module": "src/apps-update-record.ts",
+      "repeats": [],
+      "file": "src/apps-update-record.ts",
+      "names": [
+        "UpdateRecord"
+      ]
+    },
+    {
+      "id": "apps-view",
+      "what": "the words and the buttons of the Apps page (web/src/apps-page.ts) and of the page that waits for an app (web/src/app-opening.ts), in Italian and English",
+      "truth": "Written once, in src/apps-view.ts",
+      "module": "src/apps-view.ts",
+      "repeats": [],
+      "file": "src/apps-view.ts",
+      "names": [
+        "OpeningAnswer"
+      ]
+    },
+    {
+      "id": "apps",
+      "what": "the apps the owner registered, by docs/decisions/app-contract.md",
+      "truth": "Written once, in src/apps.ts",
+      "module": "src/apps.ts",
+      "repeats": [],
+      "file": "src/apps.ts",
+      "names": [
+        "AppsPlace",
+        "InstalledApp",
+        "MacApp"
+      ]
+    },
+    {
+      "id": "area-edit",
+      "what": "an area edit from the Workshop, checked before it reaches the coordinator's area-edit job (coordinator:F-035-T07: `tools/area-edit.mjs`, read-only on git, one change set per repository touched)",
+      "truth": "Written once, in src/area-edit.ts",
+      "module": "src/area-edit.ts",
+      "repeats": [],
+      "file": "src/area-edit.ts",
+      "names": [
+        "AreaEditProposal",
+        "AreaEditRequest"
+      ]
+    },
+    {
+      "id": "auth-failures",
+      "what": "A credential that flaps (refused, accepted, refused) tells the owner at most once in this window",
+      "truth": "Written once, in src/auth-failures.ts",
+      "module": "src/auth-failures.ts",
+      "repeats": [],
+      "file": "src/auth-failures.ts",
+      "names": [
+        "AuthFailures"
+      ]
+    },
+    {
+      "id": "bases-view",
+      "what": "NERV bases (the Kaji line) on the workspace",
+      "truth": "Written once, in src/bases-view.ts",
+      "module": "src/bases-view.ts",
+      "repeats": [],
+      "file": "src/bases-view.ts",
+      "names": [
+        "BasesLanguage"
+      ]
+    },
+    {
+      "id": "batch-river",
+      "what": "the batch river's plan (docs/design/batch-river.md, layout A)",
+      "truth": "Written once, in src/batch-river.ts",
+      "module": "src/batch-river.ts",
+      "repeats": [],
+      "file": "src/batch-river.ts",
+      "names": [
+        "KeptStep",
+        "PastBatchInput",
+        "RiverPlanBatch",
+        "ServedLane"
+      ]
+    },
+    {
+      "id": "batteries",
+      "what": "Legacy standalone `one-more-battery` export shape (F-008-T06)",
+      "truth": "Written once, in src/batteries.ts",
+      "module": "src/batteries.ts",
+      "repeats": [],
+      "file": "src/batteries.ts",
+      "names": [
+        "BatteryRecord",
+        "BatteryRegistry"
+      ]
+    },
+    {
+      "id": "browser-control",
+      "what": "Inside an open page dialog (`<dialog open>`, role dialog/alertdialog)",
+      "truth": "Written once, in src/browser-control.ts",
+      "module": "src/browser-control.ts",
+      "repeats": [],
+      "file": "src/browser-control.ts",
+      "names": [
+        "BrowserAdapterDriver",
+        "BrowserTabSnapshot"
+      ]
+    },
+    {
+      "id": "change-explain",
+      "what": "Explain on a coding job's change, one file or all of it, in the owner's language",
+      "truth": "Written once, in src/change-explain.ts",
+      "module": "src/change-explain.ts",
+      "repeats": [],
+      "file": "src/change-explain.ts",
+      "names": [
+        "ChangeAnswer",
+        "ExplainCost"
+      ]
+    },
+    {
+      "id": "channel-state",
+      "what": "First-hand Telegram telemetry only. A common word that other files use for other things, so not held here: ChannelState",
+      "truth": "Written once, in src/channel-state.ts",
+      "module": "src/channel-state.ts",
+      "repeats": [],
+      "file": "src/channel-state.ts",
+      "names": [
+        "HeardChannel"
+      ]
+    },
+    {
+      "id": "chat-options",
+      "what": "a chat request that can be taken back",
+      "truth": "Written once, in src/chat-options.ts",
+      "module": "src/chat-options.ts",
+      "repeats": [],
+      "file": "src/chat-options.ts",
+      "names": [
+        "ChatOptions",
+        "ChatStop",
+        "LoopOptions"
+      ]
+    },
+    {
+      "id": "claude-sdk-runner",
+      "what": "a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover the Claude Code CLI, it does cover the Agent SDK; found 2026-12-13)",
+      "truth": "Written once, in src/claude-sdk-runner.ts",
+      "module": "src/claude-sdk-runner.ts",
+      "repeats": [],
+      "file": "src/claude-sdk-runner.ts",
+      "names": [
+        "ApiCreditSpend"
+      ]
+    },
+    {
+      "id": "claude-subscription",
+      "what": "Misato's step written by the owner's own signed-in `claude` program, unmodified",
+      "truth": "Written once, in src/claude-subscription.ts",
+      "module": "src/claude-subscription.ts",
+      "repeats": [],
+      "file": "src/claude-subscription.ts",
+      "names": [
+        "ClaudeSubscription"
+      ]
+    },
+    {
+      "id": "cloud-budget",
+      "what": "the monthly euro limit NERV checks before each cloud call",
+      "truth": "Written once, in src/cloud-budget.ts",
+      "module": "src/cloud-budget.ts",
+      "repeats": [],
+      "file": "src/cloud-budget.ts",
+      "names": [
+        "CloudSpend"
+      ]
+    },
+    {
+      "id": "cloud-categories",
+      "what": "F-156-T02 / F-216-T18: cloud privacy categories, shared by backend and web UI. Plain TypeScript with no Node or framework imports",
+      "truth": "Written once, in src/cloud-categories.ts",
+      "module": "src/cloud-categories.ts",
+      "repeats": [],
+      "file": "src/cloud-categories.ts",
+      "names": [
+        "CloudCategories",
+        "CloudCategory"
+      ]
+    },
+    {
+      "id": "cloud-models",
+      "what": "the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5; F-259-T01: Opus 5.6 too)",
+      "truth": "Written once, in src/cloud-models.ts",
+      "module": "src/cloud-models.ts",
+      "repeats": [],
+      "file": "src/cloud-models.ts",
+      "names": [
+        "CloudModel"
+      ]
+    },
+    {
+      "id": "code-selected",
+      "what": "which version of a text the owner's selected lines are from, for an agent (src/terminal-selection.ts)",
+      "truth": "Written once, in src/code-selected.ts",
+      "module": "src/code-selected.ts",
+      "repeats": [],
+      "file": "src/code-selected.ts",
+      "names": [
+        "SelectedLines"
+      ]
+    },
+    {
+      "id": "coding-agents",
+      "what": "headless coding agent adapters (docs/decisions/coding-jobs.md)",
+      "truth": "Written once, in src/coding-agents.ts",
+      "module": "src/coding-agents.ts",
+      "repeats": [],
+      "file": "src/coding-agents.ts",
+      "names": [
+        "CodingJobAgent"
+      ]
+    },
+    {
+      "id": "coding-job-history",
+      "what": "what NERV keeps of its coding jobs (docs/decisions/coding-jobs.md, \"What NERV keeps of a job\")",
+      "truth": "Written once, in src/coding-job-history.ts",
+      "module": "src/coding-job-history.ts",
+      "repeats": [],
+      "file": "src/coding-job-history.ts",
+      "names": [
+        "CodingJobHistory",
+        "CodingRun",
+        "CodingRunEnd",
+        "CodingRunResult",
+        "CodingRunsPage"
+      ]
+    },
+    {
+      "id": "coding-job-notice",
+      "what": "what a coding job came to, kept as data beside its inbox line, and how Telegram shows it",
+      "truth": "Written once, in src/coding-job-notice.ts",
+      "module": "src/coding-job-notice.ts",
+      "repeats": [],
+      "file": "src/coding-job-notice.ts",
+      "names": [
+        "CodingJobLine",
+        "CodingJobNotice"
+      ]
+    },
+    {
+      "id": "coding-job-output",
+      "what": "a coding job's live output (docs/decisions/coding-jobs.md, Stage 2)",
+      "truth": "Written once, in src/coding-job-output.ts",
+      "module": "src/coding-job-output.ts",
+      "repeats": [],
+      "file": "src/coding-job-output.ts",
+      "names": [
+        "CodingJobRetry",
+        "CodingJobSummary",
+        "JobOutput",
+        "OutputRead",
+        "SplitSecrets"
+      ]
+    },
+    {
+      "id": "coding-job-runner",
+      "what": "a coding job started from NERV (docs/decisions/coding-jobs.md)",
+      "truth": "Written once, in src/coding-job-runner.ts",
+      "module": "src/coding-job-runner.ts",
+      "repeats": [],
+      "file": "src/coding-job-runner.ts",
+      "names": [
+        "CodingJobDeps",
+        "CodingJobEnd"
+      ]
+    },
+    {
+      "id": "coding-job-view",
+      "what": "read-only data for one coding job's view",
+      "truth": "Written once, in src/coding-job-view.ts",
+      "module": "src/coding-job-view.ts",
+      "repeats": [],
+      "file": "src/coding-job-view.ts",
+      "names": [
+        "CodingJobLocation",
+        "CodingJobView",
+        "GhRunner"
+      ]
+    },
+    {
+      "id": "coding-job",
+      "what": "the backlog step the job works on",
+      "truth": "Written once, in src/coding-job.ts",
+      "module": "src/coding-job.ts",
+      "repeats": [],
+      "file": "src/coding-job.ts",
+      "names": [
+        "AllowedCodingRepo",
+        "CodingAgentError",
+        "CodingJobAgentRunner",
+        "CodingJobPrOpener",
+        "CodingJobResult",
+        "CodingRoute",
+        "PrNaming"
+      ]
+    },
+    {
+      "id": "coding-run-info",
+      "what": "a run's repository, commit and pushed state for resolving failure places",
+      "truth": "Written once, in src/coding-run-info.ts",
+      "module": "src/coding-run-info.ts",
+      "repeats": [],
+      "file": "src/coding-run-info.ts",
+      "names": [
+        "CodingRunInfo"
+      ]
+    },
+    {
+      "id": "coding-usage",
+      "what": "a coding job NERV runs records its token counts in the private work-usage store (the harness ledger, project-harness:F-048) so Tokens per session has numbers for it",
+      "truth": "Written once, in src/coding-usage.ts",
+      "module": "src/coding-usage.ts",
+      "repeats": [],
+      "file": "src/coding-usage.ts",
+      "names": [
+        "AgentUsage"
+      ]
+    },
+    {
+      "id": "common-settings",
+      "what": "settings edited once on the main base reach every base over the Kaji line, signed by the main base's key",
+      "truth": "Written once, in src/common-settings.ts",
+      "module": "src/common-settings.ts",
+      "repeats": [],
+      "file": "src/common-settings.ts",
+      "names": [
+        "CommonSettingsRefused",
+        "CommonSettingsView"
+      ]
+    },
+    {
+      "id": "comms-trace",
+      "what": "the Misato and Maya trace of the workspace's Comms panel, ported from the old dashboard's live.js (loadEvents, renderLog and its All, This sortie and Chat filter) so both show the same lines",
+      "truth": "Written once, in src/comms-trace.ts",
+      "module": "src/comms-trace.ts",
+      "repeats": [],
+      "file": "src/comms-trace.ts",
+      "names": [
+        "TraceLine"
+      ]
+    },
+    {
+      "id": "comms-view",
+      "what": "the Comms chat of the workspace, ported from the old dashboard's live.js (window.chat, the slash-command menu and New conversation) so both send the same request and show the same answers",
+      "truth": "Written once, in src/comms-view.ts",
+      "module": "src/comms-view.ts",
+      "repeats": [],
+      "file": "src/comms-view.ts",
+      "names": [
+        "CommsLanguage",
+        "CommsLine",
+        "CommsWho"
+      ]
+    },
+    {
+      "id": "config",
+      "what": "telegram.chatId",
+      "truth": "Written once, in src/config.ts",
+      "module": "src/config.ts",
+      "repeats": [],
+      "file": "src/config.ts",
+      "names": [
+        "Base",
+        "Config",
+        "ScheduleSettings"
+      ]
+    },
+    {
+      "id": "coordinator-authority",
+      "what": "`LEASE_TTL_MS` (coordinator-lease.ts, which imports this module)",
+      "truth": "Written once, in src/coordinator-authority.ts",
+      "module": "src/coordinator-authority.ts",
+      "repeats": [],
+      "file": "src/coordinator-authority.ts",
+      "names": [
+        "CoordinatorAuthorityError"
+      ]
+    },
+    {
+      "id": "coordinator-lease",
+      "what": "Target renewal interval of the active coordinator's lease (decision §2)",
+      "truth": "Written once, in src/coordinator-lease.ts",
+      "module": "src/coordinator-lease.ts",
+      "repeats": [],
+      "file": "src/coordinator-lease.ts",
+      "names": [
+        "LeaseRenewRequest",
+        "LeaseRenewResult"
+      ]
+    },
+    {
+      "id": "coordinator-relocation",
+      "what": "The standby store a base keeps next to `nerv.sqlite` (decision §1)",
+      "truth": "Written once, in src/coordinator-relocation.ts",
+      "module": "src/coordinator-relocation.ts",
+      "repeats": [],
+      "file": "src/coordinator-relocation.ts",
+      "names": [
+        "RelocateCoordinatorInput",
+        "RelocationRefusedError"
+      ]
+    },
+    {
+      "id": "coordinator-replication",
+      "what": "`busy`: the standby store was locked (F-016-T20 re-check)",
+      "truth": "Written once, in src/coordinator-replication.ts",
+      "module": "src/coordinator-replication.ts",
+      "repeats": [],
+      "file": "src/coordinator-replication.ts",
+      "names": [
+        "ApplyReplicationBatchResult",
+        "ReplicationBatch"
+      ]
+    },
+    {
+      "id": "coordinator-shipping",
+      "what": "Batches kept on the main for a standby that falls behind",
+      "truth": "Written once, in src/coordinator-shipping.ts",
+      "module": "src/coordinator-shipping.ts",
+      "repeats": [],
+      "file": "src/coordinator-shipping.ts",
+      "names": [
+        "ReplicationShipper",
+        "SeedReply",
+        "ShippingLink"
+      ]
+    },
+    {
+      "id": "coordinator-snapshot",
+      "what": "Replicated coordinator tables per `docs/decisions/coordinator-relocation.md` (F-016-T03)",
+      "truth": "Written once, in src/coordinator-snapshot.ts",
+      "module": "src/coordinator-snapshot.ts",
+      "repeats": [],
+      "file": "src/coordinator-snapshot.ts",
+      "names": [
+        "PromoteStandbySwapInput"
+      ]
+    },
+    {
+      "id": "dashboard-feed",
+      "what": "the pages the feed compares when the revision moves (the doctor is never compared",
+      "truth": "Written once, in src/dashboard-feed.ts",
+      "module": "src/dashboard-feed.ts",
+      "repeats": [],
+      "file": "src/dashboard-feed.ts",
+      "names": [
+        "DashboardFeed"
+      ]
+    },
+    {
+      "id": "dashboard-theme",
+      "what": "the dashboard's theme tokens for the workspace, framework-free",
+      "truth": "Written once, in src/dashboard-theme.ts",
+      "module": "src/dashboard-theme.ts",
+      "repeats": [],
+      "file": "src/dashboard-theme.ts",
+      "names": [
+        "Accent",
+        "ThemeSetting"
+      ]
+    },
+    {
+      "id": "dashboard-view",
+      "what": "framework-free feed parsing for the workspace dashboard",
+      "truth": "Written once, in src/dashboard-view.ts",
+      "module": "src/dashboard-view.ts",
+      "repeats": [],
+      "file": "src/dashboard-view.ts",
+      "names": [
+        "ApprovalRow",
+        "FeedSortie",
+        "HealthGlance",
+        "SortieRow"
+      ]
+    },
+    {
+      "id": "database-address",
+      "what": "what NERV keeps of a database connection, and how a pasted address is split",
+      "truth": "Written once, in src/database-address.ts",
+      "module": "src/database-address.ts",
+      "repeats": [],
+      "file": "src/database-address.ts",
+      "names": [
+        "SavedConnection"
+      ]
+    },
+    {
+      "id": "database-connections",
+      "what": "the saved connections of the Database window, in this base's SQLite, and their passwords in the Keychain (src/database-keychain.ts)",
+      "truth": "Written once, in src/database-connections.ts",
+      "module": "src/database-connections.ts",
+      "repeats": [],
+      "file": "src/database-connections.ts",
+      "names": [
+        "DatabaseConnections"
+      ]
+    },
+    {
+      "id": "database-ledger",
+      "what": "the ledger's side of the Database window (docs/decisions/coding-database-panel.md, section 3)",
+      "truth": "Written once, in src/database-ledger.ts",
+      "module": "src/database-ledger.ts",
+      "repeats": [],
+      "file": "src/database-ledger.ts",
+      "names": [
+        "DatabaseUse"
+      ]
+    },
+    {
+      "id": "database-statement",
+      "what": "what reading and writing one statement of the Database window have in common",
+      "truth": "Written once, in src/database-statement.ts",
+      "module": "src/database-statement.ts",
+      "repeats": [],
+      "file": "src/database-statement.ts",
+      "names": [
+        "DatabaseRefused"
+      ]
+    },
+    {
+      "id": "database-view",
+      "what": "what the base tells the Database window (src/database.ts), and the names its editor suggests",
+      "truth": "Written once, in src/database-view.ts",
+      "module": "src/database-view.ts",
+      "repeats": [],
+      "file": "src/database-view.ts",
+      "names": [
+        "DatabaseCell",
+        "DatabasePlace",
+        "DatabaseTable",
+        "FoundAnywhere",
+        "FoundDatabases",
+        "PlaceKind",
+        "QueryResult",
+        "ReadOnlyWhy",
+        "WriteAct",
+        "WriteCard",
+        "WriteResult"
+      ]
+    },
+    {
+      "id": "dates",
+      "what": "F-166-T15 (owner 2026-12-05, \"format dates (everywhere)\")",
+      "truth": "Written once, in src/dates.ts",
+      "module": "src/dates.ts",
+      "repeats": [],
+      "file": "src/dates.ts",
+      "names": [
+        "DateLanguage",
+        "FormattedDate"
+      ]
+    },
+    {
+      "id": "delivery-state",
+      "what": "one delivery state shared by every channel",
+      "truth": "Written once, in src/delivery-state.ts",
+      "module": "src/delivery-state.ts",
+      "repeats": [],
+      "file": "src/delivery-state.ts",
+      "names": [
+        "DeliveryChannel",
+        "DeliveryChannels",
+        "DeliveryOutcome",
+        "DeliveryState",
+        "FallbackItem"
+      ]
+    },
+    {
+      "id": "desktop-control",
+      "what": "How the owner grants the permission for this driver (which app, which settings pane)",
+      "truth": "Written once, in src/desktop-control.ts",
+      "module": "src/desktop-control.ts",
+      "repeats": [],
+      "file": "src/desktop-control.ts",
+      "names": [
+        "DesktopDriver",
+        "DesktopWindowSnapshot"
+      ]
+    },
+    {
+      "id": "desktop-recording",
+      "what": "Needed only to observe the keyboard",
+      "truth": "Written once, in src/desktop-recording.ts",
+      "module": "src/desktop-recording.ts",
+      "repeats": [],
+      "file": "src/desktop-recording.ts",
+      "names": [
+        "DesktopInputEvent",
+        "DisplayBounds",
+        "FrontmostAppMetadata"
+      ]
+    },
+    {
+      "id": "desktop-service",
+      "what": "the service's desktop control",
+      "truth": "Written once, in src/desktop-service.ts",
+      "module": "src/desktop-service.ts",
+      "repeats": [],
+      "file": "src/desktop-service.ts",
+      "names": [
+        "DesktopControl"
+      ]
+    },
+    {
+      "id": "device-book",
+      "what": "A paired device lapses after 90 days without use (owner decision 2026-11-23)",
+      "truth": "Written once, in src/device-book.ts",
+      "module": "src/device-book.ts",
+      "repeats": [],
+      "file": "src/device-book.ts",
+      "names": [
+        "DeviceBook",
+        "PairingCodes"
+      ]
+    },
+    {
+      "id": "documents",
+      "what": "Saved documents with categories (F-083-T01)",
+      "truth": "Written once, in src/documents.ts",
+      "module": "src/documents.ts",
+      "repeats": [],
+      "file": "src/documents.ts",
+      "names": [
+        "DocumentStore"
+      ]
+    },
+    {
+      "id": "eva-job-user",
+      "what": "EVA jobs can run as a dedicated macOS user (docs/guides/eva-job-user.md)",
+      "truth": "Written once, in src/eva-job-user.ts",
+      "module": "src/eva-job-user.ts",
+      "repeats": [],
+      "file": "src/eva-job-user.ts",
+      "names": [
+        "EvaJobUser"
+      ]
+    },
+    {
+      "id": "eva-jobs",
+      "what": "durable receipts for EVA-03 jobs (decisions/eva-runner.md, \"Worker recovery join\")",
+      "truth": "Written once, in src/eva-jobs.ts",
+      "module": "src/eva-jobs.ts",
+      "repeats": [],
+      "file": "src/eva-jobs.ts",
+      "names": [
+        "EvaDrainingError",
+        "EvaJobs",
+        "EvaLockedError"
+      ]
+    },
+    {
+      "id": "eva-pool",
+      "what": "how much one machine runs at once",
+      "truth": "Written once, in src/eva-pool.ts",
+      "module": "src/eva-pool.ts",
+      "repeats": [],
+      "file": "src/eva-pool.ts",
+      "names": [
+        "EvaPool"
+      ]
+    },
+    {
+      "id": "eva-runner",
+      "what": "B-100 (owner decision (b))",
+      "truth": "Written once, in src/eva-runner.ts",
+      "module": "src/eva-runner.ts",
+      "repeats": [],
+      "file": "src/eva-runner.ts",
+      "names": [
+        "EvaSandboxUnavailableError"
+      ]
+    },
+    {
+      "id": "events",
+      "what": "Sortie event schema (F-024)",
+      "truth": "Written once, in src/events.ts",
+      "module": "src/events.ts",
+      "repeats": [],
+      "file": "src/events.ts",
+      "names": [
+        "EventKind",
+        "EventPayloads",
+        "SortieEvent"
+      ]
+    },
+    {
+      "id": "executors",
+      "what": "Built-in tools with an executor in the scheduler process (F-017)",
+      "truth": "Written once, in src/executors.ts",
+      "module": "src/executors.ts",
+      "repeats": [],
+      "file": "src/executors.ts",
+      "names": [
+        "AgencySnapshot"
+      ]
+    },
+    {
+      "id": "failure-links",
+      "what": "resolves untrusted failure paths against a coding job's own commit and decides where each opens",
+      "truth": "Written once, in src/failure-links.ts",
+      "module": "src/failure-links.ts",
+      "repeats": [],
+      "file": "src/failure-links.ts",
+      "names": [
+        "ResolvedFailurePlaces"
+      ]
+    },
+    {
+      "id": "failure-places",
+      "what": "pure parsing of failure places from compiler and test output lines (tsc, eslint, node --test, vitest, playwright, swift, including colour codes and Windows paths)",
+      "truth": "Written once, in src/failure-places.ts",
+      "module": "src/failure-places.ts",
+      "repeats": [],
+      "file": "src/failure-places.ts",
+      "names": [
+        "FailureLinkTarget"
+      ]
+    },
+    {
+      "id": "failure-tracker",
+      "what": "failures in a row per class (the nightly snapshot, each off-host copy, push delivery, the daily update check), kept in one file in the data home so a restart between two failures still counts two, and",
+      "truth": "Written once, in src/failure-tracker.ts",
+      "module": "src/failure-tracker.ts",
+      "repeats": [],
+      "file": "src/failure-tracker.ts",
+      "names": [
+        "FailureTracker"
+      ]
+    },
+    {
+      "id": "feature-mock",
+      "what": "a feature's approved mock, from its record's `mock` field, beside the latest side-by-side screenshot its done UI steps name in their evidence, read from a repository the owner configured in `codingRep",
+      "truth": "Written once, in src/feature-mock.ts",
+      "module": "src/feature-mock.ts",
+      "repeats": [],
+      "file": "src/feature-mock.ts",
+      "names": [
+        "FeatureMockView"
+      ]
+    },
+    {
+      "id": "file-texts",
+      "what": "One side of a file",
+      "truth": "Written once, in src/file-texts.ts",
+      "module": "src/file-texts.ts",
+      "repeats": [],
+      "file": "src/file-texts.ts",
+      "names": [
+        "ChangedFile",
+        "FileText",
+        "RunGit"
+      ]
+    },
+    {
+      "id": "files-view",
+      "what": "what the base tells the Coding page about folders and files (src/files.ts)",
+      "truth": "Written once, in src/files-view.ts",
+      "module": "src/files-view.ts",
+      "repeats": [],
+      "file": "src/files-view.ts",
+      "names": [
+        "FileInPlace",
+        "FileListing",
+        "FilePlace",
+        "FileRead",
+        "FileSave",
+        "FileUploaded"
+      ]
+    },
+    {
+      "id": "files",
+      "what": "the folders and files the Coding page shows and, in a worktree, saves (F-174-T15)",
+      "truth": "Written once, in src/files.ts",
+      "module": "src/files.ts",
+      "repeats": [],
+      "file": "src/files.ts",
+      "names": [
+        "FileRoots",
+        "FilesRefused"
+      ]
+    },
+    {
+      "id": "finding-decisions",
+      "what": "the owner's decision on each finding of a review result, in NERV's SQLite",
+      "truth": "Written once, in src/finding-decisions.ts",
+      "module": "src/finding-decisions.ts",
+      "repeats": [],
+      "file": "src/finding-decisions.ts",
+      "names": [
+        "FindingDecisionStore"
+      ]
+    },
+    {
+      "id": "fleet",
+      "what": "one installed (or damaged) part per slot",
+      "truth": "Written once, in src/fleet.ts",
+      "module": "src/fleet.ts",
+      "repeats": [],
+      "file": "src/fleet.ts",
+      "names": [
+        "FleetStore",
+        "ModelPrintedPart"
+      ]
+    },
+    {
+      "id": "forecast-baseline",
+      "what": "a baseline is a saved copy of the forecast (each open step's landing day and hours, and whether the goal holds it), taken by hand or on each committed reorder, kept in NERV's SQLite (operational state",
+      "truth": "Written once, in src/forecast-baseline.ts",
+      "module": "src/forecast-baseline.ts",
+      "repeats": [],
+      "file": "src/forecast-baseline.ts",
+      "names": [
+        "BaselineStore"
+      ]
+    },
+    {
+      "id": "forecast-settings-store",
+      "what": "the forecast settings the owner saves (queues, hours a day, the kept sessions",
+      "truth": "Written once, in src/forecast-settings-store.ts",
+      "module": "src/forecast-settings-store.ts",
+      "repeats": [],
+      "file": "src/forecast-settings-store.ts",
+      "names": [
+        "ForecastSettingsStore"
+      ]
+    },
+    {
+      "id": "forecast",
+      "what": "the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07). A common word that other files use for other things, so not held here: Forecast",
+      "truth": "Written once, in src/forecast.ts",
+      "module": "src/forecast.ts",
+      "repeats": [],
+      "file": "src/forecast.ts",
+      "names": [
+        "ForecastSettings",
+        "Speed"
+      ]
+    },
+    {
+      "id": "fpv-builds",
+      "what": "The longest name, citation and note kept",
+      "truth": "Written once, in src/fpv-builds.ts",
+      "module": "src/fpv-builds.ts",
+      "repeats": [],
+      "file": "src/fpv-builds.ts",
+      "names": [
+        "BuildComponentInput",
+        "BuildWiringInput",
+        "FpvBuildStore"
+      ]
+    },
+    {
+      "id": "gap-decisions",
+      "what": "the owner's decision on a Gap review proposal, in NERV's SQLite",
+      "truth": "Written once, in src/gap-decisions.ts",
+      "module": "src/gap-decisions.ts",
+      "repeats": [],
+      "file": "src/gap-decisions.ts",
+      "names": [
+        "GapDecisionStore"
+      ]
+    },
+    {
+      "id": "gauntlet-results",
+      "what": "the Gauntlet page's data",
+      "truth": "Written once, in src/gauntlet-results.ts",
+      "module": "src/gauntlet-results.ts",
+      "repeats": [],
+      "file": "src/gauntlet-results.ts",
+      "names": [
+        "GauntletJson"
+      ]
+    },
+    {
+      "id": "git-history",
+      "what": "the commits of a project for its Git graph",
+      "truth": "Written once, in src/git-history.ts",
+      "module": "src/git-history.ts",
+      "repeats": [],
+      "file": "src/git-history.ts",
+      "names": [
+        "GitHistory"
+      ]
+    },
+    {
+      "id": "git-ledger",
+      "what": "the ledger's side of the Git window",
+      "truth": "Written once, in src/git-ledger.ts",
+      "module": "src/git-ledger.ts",
+      "repeats": [],
+      "file": "src/git-ledger.ts",
+      "names": [
+        "GitUse",
+        "GitUseEnd",
+        "GitUseStarted"
+      ]
+    },
+    {
+      "id": "git-panel",
+      "what": "git for the Git window of the Coding page, in the projects NERV knows and their worktrees, by the rules agents have",
+      "truth": "Written once, in src/git-panel.ts",
+      "module": "src/git-panel.ts",
+      "repeats": [],
+      "file": "src/git-panel.ts",
+      "names": [
+        "GitFolder"
+      ]
+    },
+    {
+      "id": "git-settings-text",
+      "what": "the question about a repository's shared Git settings after a stop that interrupted a coding job, in the owner's words (src/shared-git-config.ts finds it, src/git-settings.ts asks it)",
+      "truth": "Written once, in src/git-settings-text.ts",
+      "module": "src/git-settings-text.ts",
+      "repeats": [],
+      "file": "src/git-settings-text.ts",
+      "names": [
+        "GitSettingsAnswer",
+        "GitSettingsQuestion"
+      ]
+    },
+    {
+      "id": "git-view",
+      "what": "what the base tells the Git window of the Coding page, and which action a state allows (src/git-panel.ts)",
+      "truth": "Written once, in src/git-view.ts",
+      "module": "src/git-view.ts",
+      "repeats": [],
+      "file": "src/git-view.ts",
+      "names": [
+        "GitAction",
+        "GitFile",
+        "GitPlace",
+        "GitStatus",
+        "GitWhy"
+      ]
+    },
+    {
+      "id": "github-actions",
+      "what": "Update from main and Rerun failed check, two approval-card actions bound to a PR's head (docs/design/F-191-T02.md, build part 2, with the 2026-12-11 design review's changes)",
+      "truth": "Written once, in src/github-actions.ts",
+      "module": "src/github-actions.ts",
+      "repeats": [],
+      "file": "src/github-actions.ts",
+      "names": [
+        "PrTarget"
+      ]
+    },
+    {
+      "id": "gmail",
+      "what": "read-only first",
+      "truth": "Written once, in src/gmail.ts",
+      "module": "src/gmail.ts",
+      "repeats": [],
+      "file": "src/gmail.ts",
+      "names": [
+        "GmailClient"
+      ]
+    },
+    {
+      "id": "headless-resume",
+      "what": "How long a stopped session has to end by itself",
+      "truth": "Written once, in src/headless-resume.ts",
+      "module": "src/headless-resume.ts",
+      "repeats": [],
+      "file": "src/headless-resume.ts",
+      "names": [
+        "HeadlessResumeOptions",
+        "HeadlessResumeTarget"
+      ]
+    },
+    {
+      "id": "health-samples",
+      "what": "Local-only bounded store for process health samples (memory, CPU, event-loop delay, poll counts)",
+      "truth": "Written once, in src/health-samples.ts",
+      "module": "src/health-samples.ts",
+      "repeats": [],
+      "file": "src/health-samples.ts",
+      "names": [
+        "HealthMetricsSnapshot",
+        "HealthSampleStore",
+        "HealthThresholds"
+      ]
+    },
+    {
+      "id": "history",
+      "what": "Keyset pages use immutable SQLite rowids",
+      "truth": "Written once, in src/history.ts",
+      "module": "src/history.ts",
+      "repeats": [],
+      "file": "src/history.ts",
+      "names": [
+        "HistoryPage"
+      ]
+    },
+    {
+      "id": "host-check",
+      "what": "The names this base serves besides loopback, read when a request names a host that is neither loopback nor an IP",
+      "truth": "Written once, in src/host-check.ts",
+      "module": "src/host-check.ts",
+      "repeats": [],
+      "file": "src/host-check.ts",
+      "names": [
+        "HostNames"
+      ]
+    },
+    {
+      "id": "inbox-surfaces",
+      "what": "an inbox item may carry one of bricks' five input surfaces",
+      "truth": "Written once, in src/inbox-surfaces.ts",
+      "module": "src/inbox-surfaces.ts",
+      "repeats": [],
+      "file": "src/inbox-surfaces.ts",
+      "names": [
+        "InboxAnswerResult"
+      ]
+    },
+    {
+      "id": "instrumentality-runs",
+      "what": "A durable claim bounds scheduled attempts across coordinator restarts",
+      "truth": "Written once, in src/instrumentality-runs.ts",
+      "module": "src/instrumentality-runs.ts",
+      "repeats": [],
+      "file": "src/instrumentality-runs.ts",
+      "names": [
+        "InstrumentalityRun",
+        "InstrumentalityRuns"
+      ]
+    },
+    {
+      "id": "instrumentality",
+      "what": "Instrumentality (F-022)",
+      "truth": "Written once, in src/instrumentality.ts",
+      "module": "src/instrumentality.ts",
+      "repeats": [],
+      "file": "src/instrumentality.ts",
+      "names": [
+        "Digest",
+        "Exchange"
+      ]
+    },
+    {
+      "id": "item-locks",
+      "what": "Per-item mutation ownership (F-048-T03)",
+      "truth": "Written once, in src/item-locks.ts",
+      "module": "src/item-locks.ts",
+      "repeats": [],
+      "file": "src/item-locks.ts",
+      "names": [
+        "ItemLockManager"
+      ]
+    },
+    {
+      "id": "job-changes",
+      "what": "how the page shows a changed file. A common word that other files use for other things, so not held here: FileView",
+      "truth": "Written once, in src/job-changes.ts",
+      "module": "src/job-changes.ts",
+      "repeats": [],
+      "file": "src/job-changes.ts",
+      "names": [
+        "ShownTexts"
+      ]
+    },
+    {
+      "id": "job-events",
+      "what": "one typed list of agent actions per coding job, parsed from a runner's own event stream",
+      "truth": "Written once, in src/job-events.ts",
+      "module": "src/job-events.ts",
+      "repeats": [],
+      "file": "src/job-events.ts",
+      "names": [
+        "JobAction",
+        "JobActionsRead",
+        "JobEvents"
+      ]
+    },
+    {
+      "id": "job-neighbours",
+      "what": "reads what the rules for a coding job beside others compare (src/job-rules.ts)",
+      "truth": "Written once, in src/job-neighbours.ts",
+      "module": "src/job-neighbours.ts",
+      "repeats": [],
+      "file": "src/job-neighbours.ts",
+      "names": [
+        "JobNeighbours"
+      ]
+    },
+    {
+      "id": "job-on-pr",
+      "what": "a coding job that Send to an agent started works for an open PR: it starts at that PR's own branch, and its commits go onto it through NERV's own card, never into a second PR. Which PR it is comes fro",
+      "truth": "Written once, in src/job-on-pr.ts",
+      "module": "src/job-on-pr.ts",
+      "repeats": [],
+      "file": "src/job-on-pr.ts",
+      "names": [
+        "JobsOnPrs"
+      ]
+    },
+    {
+      "id": "job-press",
+      "what": "the owner's own press on a coding job, on the page or on a paired phone",
+      "truth": "Written once, in src/job-press.ts",
+      "module": "src/job-press.ts",
+      "repeats": [],
+      "file": "src/job-press.ts",
+      "names": [
+        "JobAsk",
+        "JobPress",
+        "JobPressed"
+      ]
+    },
+    {
+      "id": "job-rules",
+      "what": "when a coding job may start beside the ones that run in its repository",
+      "truth": "Written once, in src/job-rules.ts",
+      "module": "src/job-rules.ts",
+      "repeats": [],
+      "file": "src/job-rules.ts",
+      "names": [
+        "JobWait"
+      ]
+    },
+    {
+      "id": "joined-record",
+      "what": "what a device does in one place of the Coding page joins one sortie, while NERV runs",
+      "truth": "Written once, in src/joined-record.ts",
+      "module": "src/joined-record.ts",
+      "repeats": [],
+      "file": "src/joined-record.ts",
+      "names": [
+        "Recorder"
+      ]
+    },
+    {
+      "id": "kaji-auth",
+      "what": "an updated base answers only with a reply bound to the request's nonce",
+      "truth": "Written once, in src/kaji-auth.ts",
+      "module": "src/kaji-auth.ts",
+      "repeats": [],
+      "file": "src/kaji-auth.ts",
+      "names": [
+        "Nonces",
+        "RootTrust"
+      ]
+    },
+    {
+      "id": "kaji-link",
+      "what": "The Kaji line's live link (F-036, phase 1b)",
+      "truth": "Written once, in src/kaji-link.ts",
+      "module": "src/kaji-link.ts",
+      "repeats": [],
+      "file": "src/kaji-link.ts",
+      "names": [
+        "EpochPushReply",
+        "KajiLink",
+        "PeerVerdict",
+        "RegistryPort",
+        "RunItem",
+        "VerdictAsk"
+      ]
+    },
+    {
+      "id": "kaji",
+      "what": "The Kaji line's trust layer (F-036, phase 1a)",
+      "truth": "Written once, in src/kaji.ts",
+      "module": "src/kaji.ts",
+      "repeats": [],
+      "file": "src/kaji.ts",
+      "names": [
+        "BaseEntry",
+        "Registry",
+        "SignedRecord"
+      ]
+    },
+    {
+      "id": "landing-zone",
+      "what": "the batch river's Landing zone",
+      "truth": "Written once, in src/landing-zone.ts",
+      "module": "src/landing-zone.ts",
+      "repeats": [],
+      "file": "src/landing-zone.ts",
+      "names": [
+        "LandingTrainView",
+        "LandingZoneView"
+      ]
+    },
+    {
+      "id": "lanes",
+      "what": "a lane (docs/decisions/lane-approval.md). A common word that other files use for other things, so not held here: Lane",
+      "truth": "Written once, in src/lanes.ts",
+      "module": "src/lanes.ts",
+      "repeats": [],
+      "file": "src/lanes.ts",
+      "names": [
+        "LaneStart",
+        "Lanes"
+      ]
+    },
+    {
+      "id": "last-lines",
+      "what": "the last thing each running agent said, for the agents panel (GET /api/queues/agents)",
+      "truth": "Written once, in src/last-lines.ts",
+      "module": "src/last-lines.ts",
+      "repeats": [],
+      "file": "src/last-lines.ts",
+      "names": [
+        "LastLines"
+      ]
+    },
+    {
+      "id": "late-action",
+      "what": "what an approved action that answers later shares with the store",
+      "truth": "Written once, in src/late-action.ts",
+      "module": "src/late-action.ts",
+      "repeats": [],
+      "file": "src/late-action.ts",
+      "names": [
+        "ActionLine",
+        "OutcomeUnknown"
+      ]
+    },
+    {
+      "id": "ledger",
+      "what": "Central Dogma (F-024). A common word that other files use for other things, so not held here: Card, Decision",
+      "truth": "Written once, in src/ledger.ts",
+      "module": "src/ledger.ts",
+      "repeats": [],
+      "file": "src/ledger.ts",
+      "names": [
+        "ActionDetail",
+        "Approval",
+        "Ledger",
+        "Proposal",
+        "SortieSummary"
+      ]
+    },
+    {
+      "id": "link-load",
+      "what": "Per-peer link load counters (F-103-T02)",
+      "truth": "Written once, in src/link-load.ts",
+      "module": "src/link-load.ts",
+      "repeats": [],
+      "file": "src/link-load.ts",
+      "names": [
+        "BaseLinkMetrics",
+        "LinkLoadTracker"
+      ]
+    },
+    {
+      "id": "lists",
+      "what": "The types that src/lists.ts shares: ListStore",
+      "truth": "Written once, in src/lists.ts",
+      "module": "src/lists.ts",
+      "repeats": [],
+      "file": "src/lists.ts",
+      "names": [
+        "ListStore"
+      ]
+    },
+    {
+      "id": "live-index-cache",
+      "what": "F-196-T01 (owner 2026-12-09: \"caching (and telling so) so if sync fails ... can still see? but not execute/change?\")",
+      "truth": "Written once, in src/live-index-cache.ts",
+      "module": "src/live-index-cache.ts",
+      "repeats": [],
+      "file": "src/live-index-cache.ts",
+      "names": [
+        "LiveIndexCache"
+      ]
+    },
+    {
+      "id": "live-index-charts",
+      "what": "The order states take in every chart, so colours and table rows stay stable between reads",
+      "truth": "Written once, in src/live-index-charts.ts",
+      "module": "src/live-index-charts.ts",
+      "repeats": [],
+      "file": "src/live-index-charts.ts",
+      "names": [
+        "MacroAreaKey"
+      ]
+    },
+    {
+      "id": "manual-update",
+      "what": "`started`: the update was handed to the updater outside the service (B-108)",
+      "truth": "Written once, in src/manual-update.ts",
+      "module": "src/manual-update.ts",
+      "repeats": [],
+      "file": "src/manual-update.ts",
+      "names": [
+        "ManualUpdateDeps",
+        "ManualUpdateResult"
+      ]
+    },
+    {
+      "id": "mcp",
+      "what": "MCP tools (F-021)",
+      "truth": "Written once, in src/mcp.ts",
+      "module": "src/mcp.ts",
+      "repeats": [],
+      "file": "src/mcp.ts",
+      "names": [
+        "McpConnection",
+        "McpServer",
+        "McpTool",
+        "ToolsConfig"
+      ]
+    },
+    {
+      "id": "memory",
+      "what": "Lilith, Terminal Dogma's semantic memory (F-022)",
+      "truth": "Written once, in src/memory.ts",
+      "module": "src/memory.ts",
+      "repeats": [],
+      "file": "src/memory.ts",
+      "names": [
+        "Episode",
+        "Fact",
+        "Memory",
+        "NewEpisode"
+      ]
+    },
+    {
+      "id": "misato-routes",
+      "what": "the ways Misato can plan one request, by the name that a panel asks for and an answer tells",
+      "truth": "Written once, in src/misato-routes.ts",
+      "module": "src/misato-routes.ts",
+      "repeats": [],
+      "file": "src/misato-routes.ts",
+      "names": [
+        "MisatoRoute"
+      ]
+    },
+    {
+      "id": "misato",
+      "what": "Misato, the planner (F-003). A common word that other files use for other things, so not held here: Recalled, Step",
+      "truth": "Written once, in src/misato.ts",
+      "module": "src/misato.ts",
+      "repeats": [],
+      "file": "src/misato.ts",
+      "names": [
+        "RemoteOffer",
+        "ToolDoc"
+      ]
+    },
+    {
+      "id": "model-budget",
+      "what": "cloud models may run several sorties in parallel (bounded by Anthropic rate limits and the F-156 budget)",
+      "truth": "Written once, in src/model-budget.ts",
+      "module": "src/model-budget.ts",
+      "repeats": [],
+      "file": "src/model-budget.ts",
+      "names": [
+        "ModelBudget",
+        "ModelBudgetCancelledError"
+      ]
+    },
+    {
+      "id": "model-catalogue-types",
+      "what": "browser-safe model catalogue types and pure classification/ranking helpers",
+      "truth": "Written once, in src/model-catalogue-types.ts",
+      "module": "src/model-catalogue-types.ts",
+      "repeats": [],
+      "file": "src/model-catalogue-types.ts",
+      "names": [
+        "CatalogueModel",
+        "ModelCatalogue",
+        "RoleParams"
+      ]
+    },
+    {
+      "id": "model-setup",
+      "what": "Model setup (F-038)",
+      "truth": "Written once, in src/model-setup.ts",
+      "module": "src/model-setup.ts",
+      "repeats": [],
+      "file": "src/model-setup.ts",
+      "names": [
+        "ModelChange",
+        "ModelSetup"
+      ]
+    },
+    {
+      "id": "model-usage",
+      "what": "Null means unavailable, including after timeout",
+      "truth": "Written once, in src/model-usage.ts",
+      "module": "src/model-usage.ts",
+      "repeats": [],
+      "file": "src/model-usage.ts",
+      "names": [
+        "Price",
+        "UsageObservation",
+        "UsageRecord"
+      ]
+    },
+    {
+      "id": "model-view",
+      "what": "what the page and the base say to each other about a dropped model",
+      "truth": "Written once, in src/model-view.ts",
+      "module": "src/model-view.ts",
+      "repeats": [],
+      "file": "src/model-view.ts",
+      "names": [
+        "DroppedModel",
+        "KeptSettings",
+        "ModelAbout",
+        "ModelCheck",
+        "ModelRefusal",
+        "PrintChoices"
+      ]
+    },
+    {
+      "id": "model-warmup",
+      "what": "load the local model with no prompt at known moments (service start, which includes the restart after an update, and shortly before the daily brief), so the next reply does not wait for Ollama to load",
+      "truth": "Written once, in src/model-warmup.ts",
+      "module": "src/model-warmup.ts",
+      "repeats": [],
+      "file": "src/model-warmup.ts",
+      "names": [
+        "WarmOutcome"
+      ]
+    },
+    {
+      "id": "model",
+      "what": "Model routes (F-003). A common word that other files use for other things, so not held here: Ask, Reply",
+      "truth": "Written once, in src/model.ts",
+      "module": "src/model.ts",
+      "repeats": [],
+      "file": "src/model.ts",
+      "names": [
+        "CloudRoute",
+        "EnrolledBaseCandidate",
+        "LocalParams",
+        "ModelError",
+        "Models",
+        "OrchestratedProvenance",
+        "OrchestrationRequest",
+        "OrchestrationSelection",
+        "Privacy",
+        "RouteName",
+        "WorkerInferReply",
+        "WorkerInferRequest"
+      ]
+    },
+    {
+      "id": "module-row",
+      "what": "one module as the service reports it and the dashboard shows it",
+      "truth": "Written once, in src/module-row.ts",
+      "module": "src/module-row.ts",
+      "repeats": [],
+      "file": "src/module-row.ts",
+      "names": [
+        "ModuleRow"
+      ]
+    },
+    {
+      "id": "modules",
+      "what": "modules, the owner's on/off switches over what NERV can reach",
+      "truth": "Written once, in src/modules.ts",
+      "module": "src/modules.ts",
+      "repeats": [],
+      "file": "src/modules.ts",
+      "names": [
+        "ServerListing"
+      ]
+    },
+    {
+      "id": "native-auth",
+      "what": "What a panel may do, chosen by the owner when the invitation is made",
+      "truth": "Written once, in src/native-auth.ts",
+      "module": "src/native-auth.ts",
+      "repeats": [],
+      "file": "src/native-auth.ts",
+      "names": [
+        "NativeAuth"
+      ]
+    },
+    {
+      "id": "needs-view",
+      "what": "Misato's apartment (the cards that need the owner) and the at-a-glance strip of the workspace, ported from the old dashboard (dashboard.js renderNeeds and renderMemoryCard, live.js renderQuestions) so",
+      "truth": "Written once, in src/needs-view.ts",
+      "module": "src/needs-view.ts",
+      "repeats": [],
+      "file": "src/needs-view.ts",
+      "names": [
+        "NeedCard"
+      ]
+    },
+    {
+      "id": "night-queue",
+      "what": "a night queue is one of NERV's numbered queues marked night (owner 2026-12-13), with its runner, a model from that runner's list and its From and To hours (23:00 to 05:00 by default",
+      "truth": "Written once, in src/night-queue.ts",
+      "module": "src/night-queue.ts",
+      "repeats": [],
+      "file": "src/night-queue.ts",
+      "names": [
+        "NightPlan"
+      ]
+    },
+    {
+      "id": "node-inspection",
+      "what": "ssh exits 255 for its own errors and passes a remote \"command not found\" (127) through",
+      "truth": "Written once, in src/node-inspection.ts",
+      "module": "src/node-inspection.ts",
+      "repeats": [],
+      "file": "src/node-inspection.ts",
+      "names": [
+        "CommandRunner",
+        "NodeInspection"
+      ]
+    },
+    {
+      "id": "node-lifecycle-execution",
+      "what": "The pid of the service's nervous process. A common word that other files use for other things, so not held here: Result",
+      "truth": "Written once, in src/node-lifecycle-execution.ts",
+      "module": "src/node-lifecycle-execution.ts",
+      "repeats": [],
+      "file": "src/node-lifecycle-execution.ts",
+      "names": [
+        "CommandTimedOut",
+        "DoctorProbeOptions",
+        "ServiceContext",
+        "ServiceHealthCheck",
+        "ServiceHost",
+        "ServiceObservation",
+        "ServicePlan",
+        "ServiceReceipt"
+      ]
+    },
+    {
+      "id": "notice-level",
+      "what": "Alone in this file",
+      "truth": "Written once, in src/notice-level.ts",
+      "module": "src/notice-level.ts",
+      "repeats": [],
+      "file": "src/notice-level.ts",
+      "names": [
+        "NoticeLevel"
+      ]
+    },
+    {
+      "id": "notice-levels",
+      "what": "`notices.telegramLevel` in config.json",
+      "truth": "Written once, in src/notice-levels.ts",
+      "module": "src/notice-levels.ts",
+      "repeats": [],
+      "file": "src/notice-levels.ts",
+      "names": [
+        "NoticeLevels",
+        "NoticeSetting"
+      ]
+    },
+    {
+      "id": "offhost",
+      "what": "encrypted off-host copies of the nightly snapshots",
+      "truth": "Written once, in src/offhost.ts",
+      "module": "src/offhost.ts",
+      "repeats": [],
+      "file": "src/offhost.ts",
+      "names": [
+        "BackupConfig"
+      ]
+    },
+    {
+      "id": "openverse",
+      "what": "the Openverse image source (docs/decisions/item-image-attach.md, \"The Openverse source\")",
+      "truth": "Written once, in src/openverse.ts",
+      "module": "src/openverse.ts",
+      "repeats": [],
+      "file": "src/openverse.ts",
+      "names": [
+        "OpenverseClient"
+      ]
+    },
+    {
+      "id": "operator-directory",
+      "what": "Validates per-base operator configuration",
+      "truth": "Written once, in src/operator-directory.ts",
+      "module": "src/operator-directory.ts",
+      "repeats": [],
+      "file": "src/operator-directory.ts",
+      "names": [
+        "OperatorDirectory",
+        "OperatorResolution",
+        "PublicOperatorInfo",
+        "SignedOperatorEntry"
+      ]
+    },
+    {
+      "id": "orchestration-owner-cards",
+      "what": "a blocked piece reaches the owner once as a card with the piece, why it stopped, its last output and the reviewer's notes",
+      "truth": "Written once, in src/orchestration-owner-cards.ts",
+      "module": "src/orchestration-owner-cards.ts",
+      "repeats": [],
+      "file": "src/orchestration-owner-cards.ts",
+      "names": [
+        "OwnerDecision"
+      ]
+    },
+    {
+      "id": "orchestration-store",
+      "what": "durable orchestration runs. A common word that other files use for other things, so not held here: Verdict",
+      "truth": "Written once, in src/orchestration-store.ts",
+      "module": "src/orchestration-store.ts",
+      "repeats": [],
+      "file": "src/orchestration-store.ts",
+      "names": [
+        "OrchestrationStore",
+        "StopReason"
+      ]
+    },
+    {
+      "id": "orchestration-turns",
+      "what": "the two turns of a plan's piece, run with no person present",
+      "truth": "Written once, in src/orchestration-turns.ts",
+      "module": "src/orchestration-turns.ts",
+      "repeats": [],
+      "file": "src/orchestration-turns.ts",
+      "names": [
+        "PieceModelAsk",
+        "PieceModelReply"
+      ]
+    },
+    {
+      "id": "order-draft",
+      "what": "the Workshop's order draft in NERV's SQLite",
+      "truth": "Written once, in src/order-draft.ts",
+      "module": "src/order-draft.ts",
+      "repeats": [],
+      "file": "src/order-draft.ts",
+      "names": [
+        "OrderDraftStore",
+        "PositionsDraftStore",
+        "WorkshopViewStore",
+        "WorkshopViews"
+      ]
+    },
+    {
+      "id": "outside-agents",
+      "what": "an agent outside NERV (a coordinator subagent, a session on another machine) registers itself with `nerv agent start`, keeps its record alive with `nerv agent beat` and ends it with `nerv agent end`. ",
+      "truth": "Written once, in src/outside-agents.ts",
+      "module": "src/outside-agents.ts",
+      "repeats": [],
+      "file": "src/outside-agents.ts",
+      "names": [
+        "OutsideAgents"
+      ]
+    },
+    {
+      "id": "owner-confirm",
+      "what": "The JXA helper next to the sources' parent, in the install folder that no guarded terminal writes to",
+      "truth": "Written once, in src/owner-confirm.ts",
+      "module": "src/owner-confirm.ts",
+      "repeats": [],
+      "file": "src/owner-confirm.ts",
+      "names": [
+        "OwnerQuestion"
+      ]
+    },
+    {
+      "id": "package-install",
+      "what": "installs an approved package for a coding job, outside the job's sandbox and never in its worktree",
+      "truth": "Written once, in src/package-install.ts",
+      "module": "src/package-install.ts",
+      "repeats": [],
+      "file": "src/package-install.ts",
+      "names": [
+        "InstallOutcome"
+      ]
+    },
+    {
+      "id": "package-request",
+      "what": "a coding job that needs an npm package stops with a structured request instead of installing it (a job has no network and no `npm install`, B-375)",
+      "truth": "Written once, in src/package-request.ts",
+      "module": "src/package-request.ts",
+      "repeats": [],
+      "file": "src/package-request.ts",
+      "names": [
+        "GateVerdict",
+        "PackageCard",
+        "PackageRequest"
+      ]
+    },
+    {
+      "id": "package-upgrade",
+      "what": "a coding job's package request that names a newer version of a dependency",
+      "truth": "Written once, in src/package-upgrade.ts",
+      "module": "src/package-upgrade.ts",
+      "repeats": [],
+      "file": "src/package-upgrade.ts",
+      "names": [
+        "Upgrade"
+      ]
+    },
+    {
+      "id": "packs",
+      "what": "Domain pack manifest, core-services interface, and pack registry (F-114-T01)",
+      "truth": "Written once, in src/packs.ts",
+      "module": "src/packs.ts",
+      "repeats": [],
+      "file": "src/packs.ts",
+      "names": [
+        "PackManifest",
+        "PackRegistry"
+      ]
+    },
+    {
+      "id": "pairing-qr",
+      "what": "A QR encoder",
+      "truth": "Written once, in src/pairing-qr.ts",
+      "module": "src/pairing-qr.ts",
+      "repeats": [],
+      "file": "src/pairing-qr.ts",
+      "names": [
+        "PhoneBase",
+        "TailnetNames"
+      ]
+    },
+    {
+      "id": "pantry",
+      "what": "Parses Italian/English purchase statements such as \"ho comprato la farina\" or \"bought flour\"",
+      "truth": "Written once, in src/pantry.ts",
+      "module": "src/pantry.ts",
+      "repeats": [],
+      "file": "src/pantry.ts",
+      "names": [
+        "PantryStore"
+      ]
+    },
+    {
+      "id": "peer-approval",
+      "what": "the owner approves a kaji.run card on the main base once, and that approval goes with the action over the Kaji line (inside the authenticated worker session, so the sender is the session's base)",
+      "truth": "Written once, in src/peer-approval.ts",
+      "module": "src/peer-approval.ts",
+      "repeats": [],
+      "file": "src/peer-approval.ts",
+      "names": [
+        "PeerApproval"
+      ]
+    },
+    {
+      "id": "persona",
+      "what": "Validates this base's presentation-only persona settings",
+      "truth": "Written once, in src/persona.ts",
+      "module": "src/persona.ts",
+      "repeats": [],
+      "file": "src/persona.ts",
+      "names": [
+        "PersonaConfig"
+      ]
+    },
+    {
+      "id": "photos",
+      "what": "Maximum accepted photo payload size (5 MiB)",
+      "truth": "Written once, in src/photos.ts",
+      "module": "src/photos.ts",
+      "repeats": [],
+      "file": "src/photos.ts",
+      "names": [
+        "PhotoOwnerKind",
+        "PhotoStore"
+      ]
+    },
+    {
+      "id": "pilot-model-choice",
+      "what": "the pure per-pilot model selector",
+      "truth": "Written once, in src/pilot-model-choice.ts",
+      "module": "src/pilot-model-choice.ts",
+      "repeats": [],
+      "file": "src/pilot-model-choice.ts",
+      "names": [
+        "ChoiceCandidate",
+        "LedgerRow"
+      ]
+    },
+    {
+      "id": "pilots-qualification",
+      "what": "Qualification evidence scopes kept distinct per docs/decisions/configuration-qualification.md (F-045-T06)",
+      "truth": "Written once, in src/pilots-qualification.ts",
+      "module": "src/pilots-qualification.ts",
+      "repeats": [],
+      "file": "src/pilots-qualification.ts",
+      "names": [
+        "CombinationEvidenceRef",
+        "PlacementAssessment",
+        "PromotionAuthorityInput",
+        "QualificationEvidence",
+        "SubdomainSortie"
+      ]
+    },
+    {
+      "id": "pilots",
+      "what": "Pilots (F-045)",
+      "truth": "Written once, in src/pilots.ts",
+      "module": "src/pilots.ts",
+      "repeats": [],
+      "file": "src/pilots.ts",
+      "names": [
+        "EvaClass",
+        "ExecutionChoice",
+        "Pilot",
+        "PilotCandidate",
+        "PilotOffer",
+        "PilotPatch",
+        "PilotRecord",
+        "PilotRegistry",
+        "RegisteredPilot"
+      ]
+    },
+    {
+      "id": "pixel-mark",
+      "what": "The pixel marks of the old page's crew and EVA units (dashboard.js ASSETS, GLYPHS and placeholder()), as SVG paths",
+      "truth": "Written once, in src/pixel-mark.ts",
+      "module": "src/pixel-mark.ts",
+      "repeats": [],
+      "file": "src/pixel-mark.ts",
+      "names": [
+        "MarkKey"
+      ]
+    },
+    {
+      "id": "policy",
+      "what": "Per-action MAGI gate (F-017). A common word that other files use for other things, so not held here: Stage, Tool, Verdict",
+      "truth": "Written once, in src/policy.ts",
+      "module": "src/policy.ts",
+      "repeats": [],
+      "file": "src/policy.ts",
+      "names": [
+        "Ballot",
+        "Effect",
+        "Executor",
+        "Pattern",
+        "Policy",
+        "Trust"
+      ]
+    },
+    {
+      "id": "pr-state",
+      "what": "a PR's state for the PR buttons (docs/design/F-191-T02.md, build part 1), read from `gh pr view --json` on a repository that is both in the solution and in the owner's coding allowlist, cached 30 s",
+      "truth": "Written once, in src/pr-state.ts",
+      "module": "src/pr-state.ts",
+      "repeats": [],
+      "file": "src/pr-state.ts",
+      "names": [
+        "PrState",
+        "PrStateView"
+      ]
+    },
+    {
+      "id": "print-job",
+      "what": "\"stampa i piedini di Smoke\" / \"print the Kite feet\". The phrase resolves a drone or a model, then one of its printed parts (F-121-T01), the print count and the part's profile",
+      "truth": "Written once, in src/print-job.ts",
+      "module": "src/print-job.ts",
+      "repeats": [],
+      "file": "src/print-job.ts",
+      "names": [
+        "NamedPart",
+        "PartContent",
+        "PendingRemotePrint",
+        "PreparedPrint",
+        "PrintPartReply",
+        "SlicedPlate"
+      ]
+    },
+    {
+      "id": "print-part-names",
+      "what": "The printed parts Blueprints lists, and what the owner calls them in a reply (blueprint-print.ts resolves a request)",
+      "truth": "Written once, in src/print-part-names.ts",
+      "module": "src/print-part-names.ts",
+      "repeats": [],
+      "file": "src/print-part-names.ts",
+      "names": [
+        "PartFile"
+      ]
+    },
+    {
+      "id": "print-plate",
+      "what": "the build plates Bambu Studio knows (curr_bed_type), each with the filament profile's key for its bed temperature",
+      "truth": "Written once, in src/print-plate.ts",
+      "module": "src/print-plate.ts",
+      "repeats": [],
+      "file": "src/print-plate.ts",
+      "names": [
+        "SlicePlate",
+        "SliceWarning"
+      ]
+    },
+    {
+      "id": "printer-control",
+      "what": "pausing and resuming the LAN printer's print",
+      "truth": "Written once, in src/printer-control.ts",
+      "module": "src/printer-control.ts",
+      "repeats": [],
+      "file": "src/printer-control.ts",
+      "names": [
+        "PrinterCommand",
+        "PrinterControl",
+        "RefusedCode"
+      ]
+    },
+    {
+      "id": "printer-lan",
+      "what": "start one sliced print on the owner's Bambu Lab A1 over the local network, after the owner's approval card (`printer.start`, Blue)",
+      "truth": "Written once, in src/printer-lan.ts",
+      "module": "src/printer-lan.ts",
+      "repeats": [],
+      "file": "src/printer-lan.ts",
+      "names": [
+        "PrinterConnect"
+      ]
+    },
+    {
+      "id": "printer-spools",
+      "what": "the spools the printer reports, which one a print takes, and its name on the owner's card",
+      "truth": "Written once, in src/printer-spools.ts",
+      "module": "src/printer-spools.ts",
+      "repeats": [],
+      "file": "src/printer-spools.ts",
+      "names": [
+        "WantedSpool"
+      ]
+    },
+    {
+      "id": "printer-status",
+      "what": "what NERV knows of the LAN printer now, and the words it answers with",
+      "truth": "Written once, in src/printer-status.ts",
+      "module": "src/printer-status.ts",
+      "repeats": [],
+      "file": "src/printer-status.ts",
+      "names": [
+        "PausedPrint",
+        "PrinterReading"
+      ]
+    },
+    {
+      "id": "process-client",
+      "what": "Node flags for every NERV process",
+      "truth": "Written once, in src/process-client.ts",
+      "module": "src/process-client.ts",
+      "repeats": [],
+      "file": "src/process-client.ts",
+      "names": [
+        "ProcessClient"
+      ]
+    },
+    {
+      "id": "process-tree",
+      "what": "One process as `ps` lists it",
+      "truth": "Written once, in src/process-tree.ts",
+      "module": "src/process-tree.ts",
+      "repeats": [],
+      "file": "src/process-tree.ts",
+      "names": [
+        "DescendantTracker",
+        "KnownProcess"
+      ]
+    },
+    {
+      "id": "prompt-samples",
+      "what": "Estimates total prompt tokens and tool-schema share for a single Misato planning call",
+      "truth": "Written once, in src/prompt-samples.ts",
+      "module": "src/prompt-samples.ts",
+      "repeats": [],
+      "file": "src/prompt-samples.ts",
+      "names": [
+        "PromptMetrics",
+        "PromptSampleStore"
+      ]
+    },
+    {
+      "id": "provider-allowance",
+      "what": "each provider's weekly allowance in agent hours, and the cap it puts on the forecast (owner 2026-12-08, \"2 ok\"; 2026-12-14, \"T25 ok\")",
+      "truth": "Written once, in src/provider-allowance.ts",
+      "module": "src/provider-allowance.ts",
+      "repeats": [],
+      "file": "src/provider-allowance.ts",
+      "names": [
+        "AllowanceBook",
+        "PlanUpgrade"
+      ]
+    },
+    {
+      "id": "push",
+      "what": "Apple rejects a VAPID `sub` that is not a real https URL or mailto (B-134: `mailto:nerv@agency.local` gave 403 BadJwtToken)",
+      "truth": "Written once, in src/push.ts",
+      "module": "src/push.ts",
+      "repeats": [],
+      "file": "src/push.ts",
+      "names": [
+        "PushSubscriptionRecord"
+      ]
+    },
+    {
+      "id": "queue-grants",
+      "what": "the owner's consent to run a queue's batch and the coding jobs started under it, in NERV's SQLite beside the batches (operational state). A common word that other files use for other things, so not held here: QueueJob",
+      "truth": "Written once, in src/queue-grants.ts",
+      "module": "src/queue-grants.ts",
+      "repeats": [],
+      "file": "src/queue-grants.ts",
+      "names": [
+        "JobEnd",
+        "QueueGrants",
+        "StandingGrant"
+      ]
+    },
+    {
+      "id": "queue-health",
+      "what": "a queue's state (Running, Waiting, Paused, Stuck or Idle) and why its agent cannot run, in plain words (English and Italian), with what the queue does next",
+      "truth": "Written once, in src/queue-health.ts",
+      "module": "src/queue-health.ts",
+      "repeats": [],
+      "file": "src/queue-health.ts",
+      "names": [
+        "QueueState"
+      ]
+    },
+    {
+      "id": "queue-idle",
+      "what": "a queue that should work and starts nothing",
+      "truth": "Written once, in src/queue-idle.ts",
+      "module": "src/queue-idle.ts",
+      "repeats": [],
+      "file": "src/queue-idle.ts",
+      "names": [
+        "QueueCause",
+        "QueueHealth"
+      ]
+    },
+    {
+      "id": "queue-land",
+      "what": "a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner",
+      "truth": "Written once, in src/queue-land.ts",
+      "module": "src/queue-land.ts",
+      "repeats": [],
+      "file": "src/queue-land.ts",
+      "names": [
+        "LandGreenResult"
+      ]
+    },
+    {
+      "id": "queue-runs",
+      "what": "a queue the owner adds with its runner, model, start time and length (the river's + Queue form)",
+      "truth": "Written once, in src/queue-runs.ts",
+      "module": "src/queue-runs.ts",
+      "repeats": [],
+      "file": "src/queue-runs.ts",
+      "names": [
+        "QueueControlAction",
+        "QueueControlState",
+        "QueueRun",
+        "RunSettings",
+        "RunUntil",
+        "Runner",
+        "RunnerChoice"
+      ]
+    },
+    {
+      "id": "queue-setting",
+      "what": "the owner's saved queue setting is the queue's approval",
+      "truth": "Written once, in src/queue-setting.ts",
+      "module": "src/queue-setting.ts",
+      "repeats": [],
+      "file": "src/queue-setting.ts",
+      "names": [
+        "PressedSave",
+        "QueueSetAction",
+        "QueueSetting",
+        "ToldTier"
+      ]
+    },
+    {
+      "id": "queue-start",
+      "what": "the queue.start_batch card and what the nervous process does with it",
+      "truth": "Written once, in src/queue-start.ts",
+      "module": "src/queue-start.ts",
+      "repeats": [],
+      "file": "src/queue-start.ts",
+      "names": [
+        "StartStepParams",
+        "StartStepReply"
+      ]
+    },
+    {
+      "id": "queue-store",
+      "what": "each queue's closed batch, kept in NERV's SQLite (operational state, not git), so agents read their batch and write their progress back instead of editing a queue file",
+      "truth": "Written once, in src/queue-store.ts",
+      "module": "src/queue-store.ts",
+      "repeats": [],
+      "file": "src/queue-store.ts",
+      "names": [
+        "PastQueueBatch",
+        "QueueAgent",
+        "QueueBatch",
+        "QueueNext",
+        "QueueStore",
+        "ServedQueueBatch"
+      ]
+    },
+    {
+      "id": "queue-sweep",
+      "what": "the closing sweep's proposal from evidence",
+      "truth": "Written once, in src/queue-sweep.ts",
+      "module": "src/queue-sweep.ts",
+      "repeats": [],
+      "file": "src/queue-sweep.ts",
+      "names": [
+        "StepEvidence",
+        "SweepItem"
+      ]
+    },
+    {
+      "id": "queue-undoable",
+      "what": "a step a queue job cannot finish, read from its task file before a freeze",
+      "truth": "Written once, in src/queue-undoable.ts",
+      "module": "src/queue-undoable.ts",
+      "repeats": [],
+      "file": "src/queue-undoable.ts",
+      "names": [
+        "UndoableNeed"
+      ]
+    },
+    {
+      "id": "quick-command-run",
+      "what": "a quick command runs as an owner action through the gate, reads only (docs/reviews/F-131-design-review.md, option B)",
+      "truth": "Written once, in src/quick-command-run.ts",
+      "module": "src/quick-command-run.ts",
+      "repeats": [],
+      "file": "src/quick-command-run.ts",
+      "names": [
+        "UnknownQuickCommand"
+      ]
+    },
+    {
+      "id": "quick-commands",
+      "what": "the owner's quick commands, `quickCommands` in config.json",
+      "truth": "Written once, in src/quick-commands.ts",
+      "module": "src/quick-commands.ts",
+      "repeats": [],
+      "file": "src/quick-commands.ts",
+      "names": [
+        "QuickCommand"
+      ]
+    },
+    {
+      "id": "released-prerequisites",
+      "what": "a prerequisite in another repository that publishes releases (a library",
+      "truth": "Written once, in src/released-prerequisites.ts",
+      "module": "src/released-prerequisites.ts",
+      "repeats": [],
+      "file": "src/released-prerequisites.ts",
+      "names": [
+        "GhRun"
+      ]
+    },
+    {
+      "id": "reminder-time",
+      "what": "The types that src/reminder-time.ts shares: ReminderKind",
+      "truth": "Written once, in src/reminder-time.ts",
+      "module": "src/reminder-time.ts",
+      "repeats": [],
+      "file": "src/reminder-time.ts",
+      "names": [
+        "ReminderKind"
+      ]
+    },
+    {
+      "id": "remote-files",
+      "what": "the folders and files of a saved SSH host, read-only, over the system's own `sftp` in batch mode, one connection for each look, ended with it",
+      "truth": "Written once, in src/remote-files.ts",
+      "module": "src/remote-files.ts",
+      "repeats": [],
+      "file": "src/remote-files.ts",
+      "names": [
+        "RemoteFiles"
+      ]
+    },
+    {
+      "id": "request-queue",
+      "what": "A conversation a chat request over HTTP may name",
+      "truth": "Written once, in src/request-queue.ts",
+      "module": "src/request-queue.ts",
+      "repeats": [],
+      "file": "src/request-queue.ts",
+      "names": [
+        "QueueCancelledError",
+        "QueueFullError",
+        "QueueSnapshot",
+        "RequestQueue"
+      ]
+    },
+    {
+      "id": "resume-intent",
+      "what": "`coding-job`: only the coding jobs themselves go on with one (`CodingJobs.resumeLimited`)",
+      "truth": "Written once, in src/resume-intent.ts",
+      "module": "src/resume-intent.ts",
+      "repeats": [],
+      "file": "src/resume-intent.ts",
+      "names": [
+        "ResumeAttemptOutcome",
+        "ResumeAvailabilityCheck",
+        "ResumeEngineDeps",
+        "ResumeIntent",
+        "ResumeIntentStore",
+        "ResumeJobIdentity"
+      ]
+    },
+    {
+      "id": "review-class",
+      "what": "the review class of a PR, from its changed files",
+      "truth": "Written once, in src/review-class.ts",
+      "module": "src/review-class.ts",
+      "repeats": [],
+      "file": "src/review-class.ts",
+      "names": [
+        "ReviewClass"
+      ]
+    },
+    {
+      "id": "review-marks",
+      "what": "the owner's mark on a review result with an optional note, in NERV's SQLite",
+      "truth": "Written once, in src/review-marks.ts",
+      "module": "src/review-marks.ts",
+      "repeats": [],
+      "file": "src/review-marks.ts",
+      "names": [
+        "Measure",
+        "ReviewJobTokens",
+        "ReviewMark",
+        "ReviewMarkStore"
+      ]
+    },
+    {
+      "id": "route-health",
+      "what": "Dummy Plug (F-030)",
+      "truth": "Written once, in src/route-health.ts",
+      "module": "src/route-health.ts",
+      "repeats": [],
+      "file": "src/route-health.ts",
+      "names": [
+        "RouteHealth"
+      ]
+    },
+    {
+      "id": "rpc",
+      "what": "a `tools.call` reply carries the tool's whole structured answer beside its cut text",
+      "truth": "Written once, in src/rpc.ts",
+      "module": "src/rpc.ts",
+      "repeats": [],
+      "file": "src/rpc.ts",
+      "names": [
+        "ActionStillRunning",
+        "ModelCall",
+        "RpcFault"
+      ]
+    },
+    {
+      "id": "run-trace",
+      "what": "one run's steps as spans, read from what a Misato turn and its coding jobs already log (the sortie's events and its EVA job receipts)",
+      "truth": "Written once, in src/run-trace.ts",
+      "module": "src/run-trace.ts",
+      "repeats": [],
+      "file": "src/run-trace.ts",
+      "names": [
+        "StepTokens"
+      ]
+    },
+    {
+      "id": "runner-models",
+      "what": "the models a runner's provider lists, read once a day (src/model-discovery.ts) and offered in place of the list written in the code",
+      "truth": "Written once, in src/runner-models.ts",
+      "module": "src/runner-models.ts",
+      "repeats": [],
+      "file": "src/runner-models.ts",
+      "names": [
+        "ListedModel",
+        "ModelLists"
+      ]
+    },
+    {
+      "id": "runtime-api",
+      "what": "Granted MCP tools as Misato sees them, and those suspended (F-021)",
+      "truth": "Written once, in src/runtime-api.ts",
+      "module": "src/runtime-api.ts",
+      "repeats": [],
+      "file": "src/runtime-api.ts",
+      "names": [
+        "ActReply",
+        "ChatReply",
+        "ExternalTools",
+        "ExtraSeatSpec",
+        "OwnerAction",
+        "StoreApi"
+      ]
+    },
+    {
+      "id": "runtime-approvals",
+      "what": "the main base's name when it is another one",
+      "truth": "Written once, in src/runtime-approvals.ts",
+      "module": "src/runtime-approvals.ts",
+      "repeats": [],
+      "file": "src/runtime-approvals.ts",
+      "names": [
+        "ActionOutcomeUnknown",
+        "RemoteConsultant"
+      ]
+    },
+    {
+      "id": "runtime-chat",
+      "what": "the request ended before anything ran",
+      "truth": "Written once, in src/runtime-chat.ts",
+      "module": "src/runtime-chat.ts",
+      "repeats": [],
+      "file": "src/runtime-chat.ts",
+      "names": [
+        "ChatNoteKind"
+      ]
+    },
+    {
+      "id": "runtime-instrumentality",
+      "what": "how long before the brief the local model is warmed (the brief ticks every minute)",
+      "truth": "Written once, in src/runtime-instrumentality.ts",
+      "module": "src/runtime-instrumentality.ts",
+      "repeats": [],
+      "file": "src/runtime-instrumentality.ts",
+      "names": [
+        "RuntimeInstrumentality"
+      ]
+    },
+    {
+      "id": "runtime",
+      "what": "The types that src/runtime.ts shares: Runtime",
+      "truth": "Written once, in src/runtime.ts",
+      "module": "src/runtime.ts",
+      "repeats": [],
+      "file": "src/runtime.ts",
+      "names": [
+        "Runtime"
+      ]
+    },
+    {
+      "id": "seat-pool",
+      "what": "One free/external API seat in the pool (F-025-T02)",
+      "truth": "Written once, in src/seat-pool.ts",
+      "module": "src/seat-pool.ts",
+      "repeats": [],
+      "file": "src/seat-pool.ts",
+      "names": [
+        "SeatPool"
+      ]
+    },
+    {
+      "id": "server-route-context",
+      "what": "What `makeServer` is given",
+      "truth": "Written once, in src/server-route-context.ts",
+      "module": "src/server-route-context.ts",
+      "repeats": [],
+      "file": "src/server-route-context.ts",
+      "names": [
+        "RouteContext"
+      ]
+    },
+    {
+      "id": "server-update",
+      "what": "starts the updater as its own OS job",
+      "truth": "Written once, in src/server-update.ts",
+      "module": "src/server-update.ts",
+      "repeats": [],
+      "file": "src/server-update.ts",
+      "names": [
+        "UpdateControl"
+      ]
+    },
+    {
+      "id": "session-book",
+      "what": "Writes `value` to a private (0600) file through a temp file, best-effort",
+      "truth": "Written once, in src/session-book.ts",
+      "module": "src/session-book.ts",
+      "repeats": [],
+      "file": "src/session-book.ts",
+      "names": [
+        "SessionBook"
+      ]
+    },
+    {
+      "id": "session-limit-resume",
+      "what": "coding sessions that stopped at their usage limit, recorded with their reset time, so `serve` resumes each once after the reset through the headless adapter (F-090-T02)",
+      "truth": "Written once, in src/session-limit-resume.ts",
+      "module": "src/session-limit-resume.ts",
+      "repeats": [],
+      "file": "src/session-limit-resume.ts",
+      "names": [
+        "SessionLimitResumes"
+      ]
+    },
+    {
+      "id": "session-pauses",
+      "what": "Awake minutes after the reset in which nobody took the pause, before the owner is told",
+      "truth": "Written once, in src/session-pauses.ts",
+      "module": "src/session-pauses.ts",
+      "repeats": [],
+      "file": "src/session-pauses.ts",
+      "names": [
+        "SessionPauses"
+      ]
+    },
+    {
+      "id": "shared-git-config",
+      "what": "the config in a repository's shared Git folder while coding jobs run there",
+      "truth": "Written once, in src/shared-git-config.ts",
+      "module": "src/shared-git-config.ts",
+      "repeats": [],
+      "file": "src/shared-git-config.ts",
+      "names": [
+        "GitSettingsUndecided"
+      ]
+    },
+    {
+      "id": "shipped-work",
+      "what": "the merged work of a repository, read before a freeze so a step a merged PR already names is frozen as a short verify-and-close check (B-445-T02, `shippedSteps`)",
+      "truth": "Written once, in src/shipped-work.ts",
+      "module": "src/shipped-work.ts",
+      "repeats": [],
+      "file": "src/shipped-work.ts",
+      "names": [
+        "ShippedReader"
+      ]
+    },
+    {
+      "id": "skills",
+      "what": "Skill package format, isolated storage and immutable versions (F-007-T06)",
+      "truth": "Written once, in src/skills.ts",
+      "module": "src/skills.ts",
+      "repeats": [],
+      "file": "src/skills.ts",
+      "names": [
+        "AppliedSkill",
+        "SkillOverview"
+      ]
+    },
+    {
+      "id": "sliced-file",
+      "what": "a file in the misc folder that is already sliced (.gcode.3mf) prints as it is",
+      "truth": "Written once, in src/sliced-file.ts",
+      "module": "src/sliced-file.ts",
+      "repeats": [],
+      "file": "src/sliced-file.ts",
+      "names": [
+        "SlicedFile"
+      ]
+    },
+    {
+      "id": "slicer",
+      "what": "the process preset",
+      "truth": "Written once, in src/slicer.ts",
+      "module": "src/slicer.ts",
+      "repeats": [],
+      "file": "src/slicer.ts",
+      "names": [
+        "BambuConnectLauncher",
+        "SliceEstimate",
+        "SliceResult",
+        "SlicerExecAsyncFn",
+        "SlicerExecFn",
+        "SlicerProfile"
+      ]
+    },
+    {
+      "id": "solution-order",
+      "what": "the coordinator's solution order on the live index card, reordered by drag and drop and sent as a reviewed PR (coordinator:F-025 decision b)",
+      "truth": "Written once, in src/solution-order.ts",
+      "module": "src/solution-order.ts",
+      "repeats": [],
+      "file": "src/solution-order.ts",
+      "names": [
+        "OrderProposal",
+        "SolutionOrderView"
+      ]
+    },
+    {
+      "id": "sortie-flow",
+      "what": "the Sephirot, a sortie's way through the stages, for the workspace. A common word that other files use for other things, so not held here: Stage",
+      "truth": "Written once, in src/sortie-flow.ts",
+      "module": "src/sortie-flow.ts",
+      "repeats": [],
+      "file": "src/sortie-flow.ts",
+      "names": [
+        "FlowRoute",
+        "StageCard"
+      ]
+    },
+    {
+      "id": "sortie-story",
+      "what": "what the plan of one sortie tells beside its actions, from its events and the requests it left for another base",
+      "truth": "Written once, in src/sortie-story.ts",
+      "module": "src/sortie-story.ts",
+      "repeats": [],
+      "file": "src/sortie-story.ts",
+      "names": [
+        "SortieStory"
+      ]
+    },
+    {
+      "id": "sorties-view",
+      "what": "the sorties list and Misato's plan of the workspace, ported from the old dashboard (dashboard.js renderSorties, sortiesEmpty, matchesSearch and renderDetail",
+      "truth": "Written once, in src/sorties-view.ts",
+      "module": "src/sorties-view.ts",
+      "repeats": [],
+      "file": "src/sorties-view.ts",
+      "names": [
+        "FeedSortieDetail"
+      ]
+    },
+    {
+      "id": "speared",
+      "what": "What stopping a sortie did (POST /api/sorties/:id/spear)",
+      "truth": "Written once, in src/speared.ts",
+      "module": "src/speared.ts",
+      "repeats": [],
+      "file": "src/speared.ts",
+      "names": [
+        "Speared"
+      ]
+    },
+    {
+      "id": "spool-words",
+      "what": "a spool as an argument of printer.start and in words",
+      "truth": "Written once, in src/spool-words.ts",
+      "module": "src/spool-words.ts",
+      "repeats": [],
+      "file": "src/spool-words.ts",
+      "names": [
+        "Spool"
+      ]
+    },
+    {
+      "id": "ssh-hosts-limits",
+      "what": "what the page and the service share about the saved SSH hosts",
+      "truth": "Written once, in src/ssh-hosts-limits.ts",
+      "module": "src/ssh-hosts-limits.ts",
+      "repeats": [],
+      "file": "src/ssh-hosts-limits.ts",
+      "names": [
+        "SshHost"
+      ]
+    },
+    {
+      "id": "ssh-hosts",
+      "what": "the SSH hosts the owner saved, a label and the `Host` name of `~/.ssh/config` each, in this base's SQLite and nowhere else",
+      "truth": "Written once, in src/ssh-hosts.ts",
+      "module": "src/ssh-hosts.ts",
+      "repeats": [],
+      "file": "src/ssh-hosts.ts",
+      "names": [
+        "SshHostStore"
+      ]
+    },
+    {
+      "id": "step-groups",
+      "what": "one group of steps for the one group panel (🧱 Bricks bx-group-panel)",
+      "truth": "Written once, in src/step-groups.ts",
+      "module": "src/step-groups.ts",
+      "repeats": [],
+      "file": "src/step-groups.ts",
+      "names": [
+        "StepGroup"
+      ]
+    },
+    {
+      "id": "step-landing",
+      "what": "where each done queue step's work stands on GitHub, for the River's batch cards and ticks (owner 2026-12-17: \"the finished are finished but waiting to merge? what is their situation? how many checks d",
+      "truth": "Written once, in src/step-landing.ts",
+      "module": "src/step-landing.ts",
+      "repeats": [],
+      "file": "src/step-landing.ts",
+      "names": [
+        "PrLanding"
+      ]
+    },
+    {
+      "id": "step-notes",
+      "what": "the owner's notes on steps, in NERV's SQLite",
+      "truth": "Written once, in src/step-notes.ts",
+      "module": "src/step-notes.ts",
+      "repeats": [],
+      "file": "src/step-notes.ts",
+      "names": [
+        "StepNoteStore"
+      ]
+    },
+    {
+      "id": "step-tier",
+      "what": "a step's model tier (small, middle, strong), written with the step, and the model each queue agent has for it",
+      "truth": "Written once, in src/step-tier.ts",
+      "module": "src/step-tier.ts",
+      "repeats": [],
+      "file": "src/step-tier.ts",
+      "names": [
+        "StepTier"
+      ]
+    },
+    {
+      "id": "store-reminders",
+      "what": "queues a new reminder delivery for the phone first when a device is subscribed (same transaction)",
+      "truth": "Written once, in src/store-reminders.ts",
+      "module": "src/store-reminders.ts",
+      "repeats": [],
+      "file": "src/store-reminders.ts",
+      "names": [
+        "StoreReminders"
+      ]
+    },
+    {
+      "id": "store-sorties",
+      "what": "outside content carrying an instruction for the agent raises an owner alert",
+      "truth": "Written once, in src/store-sorties.ts",
+      "module": "src/store-sorties.ts",
+      "repeats": [],
+      "file": "src/store-sorties.ts",
+      "names": [
+        "PauseAsk",
+        "PausedPrinter",
+        "ResumeAsked",
+        "RetriedSortie"
+      ]
+    },
+    {
+      "id": "store",
+      "what": "The types that src/store.ts shares: Store, Reminder, ReminderInput, ActResult, InboxEntry, InboxPage",
+      "truth": "Written once, in src/store.ts",
+      "module": "src/store.ts",
+      "repeats": [],
+      "file": "src/store.ts",
+      "names": [
+        "ActResult",
+        "InboxEntry",
+        "InboxPage",
+        "Reminder",
+        "ReminderInput",
+        "Store"
+      ]
+    },
+    {
+      "id": "sweep-pr",
+      "what": "the nervous side of the closing sweep's records-only PR. It closes the steps `SweepPrs` holds for a repository, each only as the remote's main has it at that moment, in one commit built with no worktr",
+      "truth": "Written once, in src/sweep-pr.ts",
+      "module": "src/sweep-pr.ts",
+      "repeats": [],
+      "file": "src/sweep-pr.ts",
+      "names": [
+        "SweepPrResult"
+      ]
+    },
+    {
+      "id": "telegram",
+      "what": "Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023)",
+      "truth": "Written once, in src/telegram.ts",
+      "module": "src/telegram.ts",
+      "repeats": [],
+      "file": "src/telegram.ts",
+      "names": [
+        "TelegramApi"
+      ]
+    },
+    {
+      "id": "terminal-agents",
+      "what": "the agents a terminal can start with, each on the subscription or account it is signed in with",
+      "truth": "Written once, in src/terminal-agents.ts",
+      "module": "src/terminal-agents.ts",
+      "repeats": [],
+      "file": "src/terminal-agents.ts",
+      "names": [
+        "TerminalAgent"
+      ]
+    },
+    {
+      "id": "terminal-channel",
+      "what": "authenticated framed Unix socket channel (docs/decisions/terminal-host-job.md)",
+      "truth": "Written once, in src/terminal-channel.ts",
+      "module": "src/terminal-channel.ts",
+      "repeats": [],
+      "file": "src/terminal-channel.ts",
+      "names": [
+        "FrameChannel"
+      ]
+    },
+    {
+      "id": "terminal-end",
+      "what": "ends every terminal when the owner stops NERV for good (docs/decisions/terminal-host-job.md)",
+      "truth": "Written once, in src/terminal-end.ts",
+      "module": "src/terminal-end.ts",
+      "repeats": [],
+      "file": "src/terminal-end.ts",
+      "names": [
+        "TerminalEnds"
+      ]
+    },
+    {
+      "id": "terminal-folders",
+      "what": "the folders a terminal of the Coding page may open in",
+      "truth": "Written once, in src/terminal-folders.ts",
+      "module": "src/terminal-folders.ts",
+      "repeats": [],
+      "file": "src/terminal-folders.ts",
+      "names": [
+        "TerminalFolder"
+      ]
+    },
+    {
+      "id": "terminal-layout",
+      "what": "where each device last had its terminal windows",
+      "truth": "Written once, in src/terminal-layout.ts",
+      "module": "src/terminal-layout.ts",
+      "repeats": [],
+      "file": "src/terminal-layout.ts",
+      "names": [
+        "LayoutOf",
+        "OpenTerminalRecord"
+      ]
+    },
+    {
+      "id": "terminal-ledger",
+      "what": "the ledger's side of a terminal (docs/decisions/web-terminals.md, section 3)",
+      "truth": "Written once, in src/terminal-ledger.ts",
+      "module": "src/terminal-ledger.ts",
+      "repeats": [],
+      "file": "src/terminal-ledger.ts",
+      "names": [
+        "SelectionRecord",
+        "TalkRecord",
+        "TerminalEnd",
+        "TerminalOpening"
+      ]
+    },
+    {
+      "id": "terminal-paste",
+      "what": "pasted text as a terminal emulator sends it",
+      "truth": "Written once, in src/terminal-paste.ts",
+      "module": "src/terminal-paste.ts",
+      "repeats": [],
+      "file": "src/terminal-paste.ts",
+      "names": [
+        "PasteMode"
+      ]
+    },
+    {
+      "id": "terminal-pty",
+      "what": "Shared PTY ownership for both the pipe terminal host (src/terminal-host.ts) and the standalone socket host (src/terminal-host-server.ts)",
+      "truth": "Written once, in src/terminal-pty.ts",
+      "module": "src/terminal-pty.ts",
+      "repeats": [],
+      "file": "src/terminal-pty.ts",
+      "names": [
+        "PtyPool"
+      ]
+    },
+    {
+      "id": "terminal-refused",
+      "what": "Why a terminal was refused, with the HTTP status the page gets",
+      "truth": "Written once, in src/terminal-refused.ts",
+      "module": "src/terminal-refused.ts",
+      "repeats": [],
+      "file": "src/terminal-refused.ts",
+      "names": [
+        "TerminalRefused"
+      ]
+    },
+    {
+      "id": "terminal-status",
+      "what": "what an agent's terminal says about itself, from its output alone, in memory only",
+      "truth": "Written once, in src/terminal-status.ts",
+      "module": "src/terminal-status.ts",
+      "repeats": [],
+      "file": "src/terminal-status.ts",
+      "names": [
+        "AgentStatus"
+      ]
+    },
+    {
+      "id": "terminal-view",
+      "what": "what `GET /api/terminals` tells the page, with no server code behind it so the web build can read it",
+      "truth": "Written once, in src/terminal-view.ts",
+      "module": "src/terminal-view.ts",
+      "repeats": [],
+      "file": "src/terminal-view.ts",
+      "names": [
+        "AgentSays",
+        "CodeVersion",
+        "DropAnswer",
+        "HostKeyTrouble",
+        "SavedWindow",
+        "SelectedCode",
+        "TalkView",
+        "TerminalList",
+        "TerminalView"
+      ]
+    },
+    {
+      "id": "terminal-working",
+      "what": "before an update or a stop of NERV ends the terminals, the owner hears in which an agent still works, and it goes on only after his yes",
+      "truth": "Written once, in src/terminal-working.ts",
+      "module": "src/terminal-working.ts",
+      "repeats": [],
+      "file": "src/terminal-working.ts",
+      "names": [
+        "TerminalAsk"
+      ]
+    },
+    {
+      "id": "terminals",
+      "what": "terminals on the Coding page, on the owner's base only (docs/decisions/web-terminals.md)",
+      "truth": "Written once, in src/terminals.ts",
+      "module": "src/terminals.ts",
+      "repeats": [],
+      "file": "src/terminals.ts",
+      "names": [
+        "HostEvent",
+        "HostLink",
+        "HostRequest",
+        "Terminals"
+      ]
+    },
+    {
+      "id": "thinking",
+      "what": "A model call ends well before this (MODEL_TIMEOUT_MS is 180 s)",
+      "truth": "Written once, in src/thinking.ts",
+      "module": "src/thinking.ts",
+      "repeats": [],
+      "file": "src/thinking.ts",
+      "names": [
+        "ThinkingEntry",
+        "ThinkingRegistry",
+        "ThinkingStart"
+      ]
+    },
+    {
+      "id": "timing",
+      "what": "Per-call timing helpers (F-052)",
+      "truth": "Written once, in src/timing.ts",
+      "module": "src/timing.ts",
+      "repeats": [],
+      "file": "src/timing.ts",
+      "names": [
+        "ModelRound",
+        "RoleTimingStats",
+        "SortieTiming"
+      ]
+    },
+    {
+      "id": "tool-index",
+      "what": "Compact tool index for the planner (F-113-T02)",
+      "truth": "Written once, in src/tool-index.ts",
+      "module": "src/tool-index.ts",
+      "repeats": [],
+      "file": "src/tool-index.ts",
+      "names": [
+        "SubjectIndexEntry"
+      ]
+    },
+    {
+      "id": "update-availability",
+      "what": "@') .replace(/[\\x00-\\x1f\\x7f]+/g, ' ') .trim() .slice(0, 200)",
+      "truth": "Written once, in src/update-availability.ts",
+      "module": "src/update-availability.ts",
+      "repeats": [],
+      "file": "src/update-availability.ts",
+      "names": [
+        "UpdateAvailability",
+        "UpdateChannel",
+        "UpdateGitRunner"
+      ]
+    },
+    {
+      "id": "update-drain",
+      "what": "the updater drains NERV instead of refusing while coding jobs run (owner 2026-12-14)",
+      "truth": "Written once, in src/update-drain.ts",
+      "module": "src/update-drain.ts",
+      "repeats": [],
+      "file": "src/update-drain.ts",
+      "names": [
+        "DrainOptions",
+        "Drained"
+      ]
+    },
+    {
+      "id": "update-notes",
+      "what": "what entered with an update",
+      "truth": "Written once, in src/update-notes.ts",
+      "module": "src/update-notes.ts",
+      "repeats": [],
+      "file": "src/update-notes.ts",
+      "names": [
+        "UpdateEntered"
+      ]
+    },
+    {
+      "id": "update-policy",
+      "what": "when the scheduled update checks and applies",
+      "truth": "Written once, in src/update-policy.ts",
+      "module": "src/update-policy.ts",
+      "repeats": [],
+      "file": "src/update-policy.ts",
+      "names": [
+        "AutoUpdateEvaluation",
+        "AutoUpdatePolicy",
+        "AutoUpdateSchemaCheck",
+        "UpdateSchedule"
+      ]
+    },
+    {
+      "id": "update-progress",
+      "what": "what `nerv update` prints while it works",
+      "truth": "Written once, in src/update-progress.ts",
+      "module": "src/update-progress.ts",
+      "repeats": [],
+      "file": "src/update-progress.ts",
+      "names": [
+        "UpdateProgress"
+      ]
+    },
+    {
+      "id": "usage-allowance",
+      "what": "each agent provider's remaining allowance for the header's ring meters",
+      "truth": "Written once, in src/usage-allowance.ts",
+      "module": "src/usage-allowance.ts",
+      "repeats": [],
+      "file": "src/usage-allowance.ts",
+      "names": [
+        "AllowanceSnapshot",
+        "ApiCreditGrant",
+        "CodexLimitHit",
+        "UsageProvider",
+        "UsageView"
+      ]
+    },
+    {
+      "id": "version-compare",
+      "what": "what differs between two versions of a project, each a branch, a commit or a worktree with its changes not committed yet",
+      "truth": "Written once, in src/version-compare.ts",
+      "module": "src/version-compare.ts",
+      "repeats": [],
+      "file": "src/version-compare.ts",
+      "names": [
+        "CompareError",
+        "CompareSides",
+        "CompareWay",
+        "ComparedFile",
+        "FileComparison",
+        "VersionComparison"
+      ]
+    },
+    {
+      "id": "voice",
+      "what": "Parses a push-to-talk transcript in Italian or English into a bounded intent (F-007-T02)",
+      "truth": "Written once, in src/voice.ts",
+      "module": "src/voice.ts",
+      "repeats": [],
+      "file": "src/voice.ts",
+      "names": [
+        "VoiceLanguage"
+      ]
+    },
+    {
+      "id": "watch",
+      "what": "A schedule's run. A common word that other files use for other things, so not held here: Watch",
+      "truth": "Written once, in src/watch.ts",
+      "module": "src/watch.ts",
+      "repeats": [],
+      "file": "src/watch.ts",
+      "names": [
+        "WatchWork"
+      ]
+    },
+    {
+      "id": "weather",
+      "what": "weather.forecast, one day's forecast for one spot from Open-Meteo (docs/decisions/weather-source.md)",
+      "truth": "Written once, in src/weather.ts",
+      "module": "src/weather.ts",
+      "repeats": [],
+      "file": "src/weather.ts",
+      "names": [
+        "WeatherForecast"
+      ]
+    },
+    {
+      "id": "why",
+      "what": "One sentence of \"why\" per sortie (F-019)",
+      "truth": "Written once, in src/why.ts",
+      "module": "src/why.ts",
+      "repeats": [],
+      "file": "src/why.ts",
+      "names": [
+        "WhyRecord"
+      ]
+    },
+    {
+      "id": "window-hold",
+      "what": "at 90% of a subscription's five-hour window nothing new starts on it, until the window renews or the owner says Go on anyway for a queue",
+      "truth": "Written once, in src/window-hold.ts",
+      "module": "src/window-hold.ts",
+      "repeats": [],
+      "file": "src/window-hold.ts",
+      "names": [
+        "GoesOn",
+        "SessionLimit",
+        "Subscription",
+        "WindowHold"
+      ]
+    },
+    {
+      "id": "worker-jobs",
+      "what": "the owner's approval of the kaji.run that sent it",
+      "truth": "Written once, in src/worker-jobs.ts",
+      "module": "src/worker-jobs.ts",
+      "repeats": [],
+      "file": "src/worker-jobs.ts",
+      "names": [
+        "WorkerContext",
+        "WorkerItem",
+        "WorkerJobs",
+        "WorkerLease"
+      ]
+    },
+    {
+      "id": "worker-link",
+      "what": "How long stop() waits for a connection attempt and session cleanups still in flight (B-118)",
+      "truth": "Written once, in src/worker-link.ts",
+      "module": "src/worker-link.ts",
+      "repeats": [],
+      "file": "src/worker-link.ts",
+      "names": [
+        "WorkerLink"
+      ]
+    },
+    {
+      "id": "working-marker",
+      "what": "The evidence that a step is being worked on, strongest first",
+      "truth": "Written once, in src/working-marker.ts",
+      "module": "src/working-marker.ts",
+      "repeats": [],
+      "file": "src/working-marker.ts",
+      "names": [
+        "WorkingMarker"
+      ]
+    },
+    {
+      "id": "workshop-cards",
+      "what": "how a Workshop card names its repository",
+      "truth": "Written once, in src/workshop-cards.ts",
+      "module": "src/workshop-cards.ts",
+      "repeats": [],
+      "file": "src/workshop-cards.ts",
+      "names": [
+        "DepStatus",
+        "ProjectChartTone",
+        "RepoName"
+      ]
+    },
+    {
+      "id": "workshop-doc",
+      "what": "a step's Markdown (its record) rendered inside NERV with the coding job view's sanitising renderer",
+      "truth": "Written once, in src/workshop-doc.ts",
+      "module": "src/workshop-doc.ts",
+      "repeats": [],
+      "file": "src/workshop-doc.ts",
+      "names": [
+        "WorkshopDoc"
+      ]
+    },
+    {
+      "id": "workshop-gaps",
+      "what": "The repository the proposal names first",
+      "truth": "Written once, in src/workshop-gaps.ts",
+      "module": "src/workshop-gaps.ts",
+      "repeats": [],
+      "file": "src/workshop-gaps.ts",
+      "names": [
+        "LiveIndexGapsView"
+      ]
+    },
+    {
+      "id": "workshop-health",
+      "what": "the review's result document in its repository, when the index names one",
+      "truth": "Written once, in src/workshop-health.ts",
+      "module": "src/workshop-health.ts",
+      "repeats": [],
+      "file": "src/workshop-health.ts",
+      "names": [
+        "LiveIndexHealthView",
+        "ProjectHealth"
+      ]
+    },
+    {
+      "id": "workshop-merged",
+      "what": "The Mondays with a merge in any project, oldest first",
+      "truth": "Written once, in src/workshop-merged.ts",
+      "module": "src/workshop-merged.ts",
+      "repeats": [],
+      "file": "src/workshop-merged.ts",
+      "names": [
+        "LiveIndexMergedView"
+      ]
+    },
+    {
+      "id": "workshop-order",
+      "what": "the queue order every Workshop view shows, and the order edits that keep it valid",
+      "truth": "Written once, in src/workshop-order.ts",
+      "module": "src/workshop-order.ts",
+      "repeats": [],
+      "file": "src/workshop-order.ts",
+      "names": [
+        "OrderDraft"
+      ]
+    },
+    {
+      "id": "workshop-positions",
+      "what": "the Workshop's drag to reorder, pure parts shared by the service and the card",
+      "truth": "Written once, in src/workshop-positions.ts",
+      "module": "src/workshop-positions.ts",
+      "repeats": [],
+      "file": "src/workshop-positions.ts",
+      "names": [
+        "Positions",
+        "PositionsProposal",
+        "PositionsRequest",
+        "PositionsView"
+      ]
+    },
+    {
+      "id": "workshop-runway",
+      "what": "the Workshop's runway panel, pure parts. A common word that other files use for other things, so not held here: StepBlock",
+      "truth": "Written once, in src/workshop-runway.ts",
+      "module": "src/workshop-runway.ts",
+      "repeats": [],
+      "file": "src/workshop-runway.ts",
+      "names": [
+        "LiveIndexRunwayView"
+      ]
+    },
+    {
+      "id": "web/agent-says",
+      "what": "the last line of an agent in a terminal's window, and its provider's use as the header read it",
+      "truth": "Written once, in web/src/agent-says.ts",
+      "module": "web/src/agent-says.ts",
+      "repeats": [],
+      "file": "web/src/agent-says.ts",
+      "names": [
+        "AgentSaysLine",
+        "AgentState"
+      ]
+    },
+    {
+      "id": "web/agents-talk",
+      "what": "in an agent's window",
+      "truth": "Written once, in web/src/agents-talk.ts",
+      "module": "web/src/agents-talk.ts",
+      "repeats": [],
+      "file": "web/src/agents-talk.ts",
+      "names": [
+        "AgentsTalk"
+      ]
+    },
+    {
+      "id": "web/approvals",
+      "what": "The longest the buttons wait for the refreshed list after a decision",
+      "truth": "Written once, in web/src/approvals.ts",
+      "module": "web/src/approvals.ts",
+      "repeats": [],
+      "file": "web/src/approvals.ts",
+      "names": [
+        "Approvals"
+      ]
+    },
+    {
+      "id": "web/away-window",
+      "what": "what stands in a window's place on the Coding page while it is open in its own browser window",
+      "truth": "Written once, in web/src/away-window.ts",
+      "module": "web/src/away-window.ts",
+      "repeats": [],
+      "file": "web/src/away-window.ts",
+      "names": [
+        "AwayWindow"
+      ]
+    },
+    {
+      "id": "web/base-switch",
+      "what": "the phone's base switcher",
+      "truth": "Written once, in web/src/base-switch.ts",
+      "module": "web/src/base-switch.ts",
+      "repeats": [],
+      "file": "web/src/base-switch.ts",
+      "names": [
+        "BaseSwitch",
+        "ListedBase"
+      ]
+    },
+    {
+      "id": "web/base-switcher",
+      "what": "the base switcher in the page header",
+      "truth": "Written once, in web/src/base-switcher.ts",
+      "module": "web/src/base-switcher.ts",
+      "repeats": [],
+      "file": "web/src/base-switcher.ts",
+      "names": [
+        "BaseSwitcher"
+      ]
+    },
+    {
+      "id": "web/change-explains",
+      "what": "`lost`: the service does not answer, so what the model does is unknown",
+      "truth": "Written once, in web/src/change-explains.ts",
+      "module": "web/src/change-explains.ts",
+      "repeats": [],
+      "file": "web/src/change-explains.ts",
+      "names": [
+        "ChangeExplains"
+      ]
+    },
+    {
+      "id": "web/changed-file",
+      "what": "a changed file in a row of its list, of a coding job or of two versions",
+      "truth": "Written once, in web/src/changed-file.ts",
+      "module": "web/src/changed-file.ts",
+      "repeats": [],
+      "file": "web/src/changed-file.ts",
+      "names": [
+        "ChangedFileLine"
+      ]
+    },
+    {
+      "id": "web/compare-opener",
+      "what": "What scrolls on the Coding page",
+      "truth": "Written once, in web/src/compare-opener.ts",
+      "module": "web/src/compare-opener.ts",
+      "repeats": [],
+      "file": "web/src/compare-opener.ts",
+      "names": [
+        "CompareOpener"
+      ]
+    },
+    {
+      "id": "web/compare-view",
+      "what": "From this width, in px, a file is shown beside the list",
+      "truth": "Written once, in web/src/compare-view.ts",
+      "module": "web/src/compare-view.ts",
+      "repeats": [],
+      "file": "web/src/compare-view.ts",
+      "names": [
+        "CompareView"
+      ]
+    },
+    {
+      "id": "web/database-window",
+      "what": "The window's folder while the owner has not picked where to look",
+      "truth": "Written once, in web/src/database-window.ts",
+      "module": "web/src/database-window.ts",
+      "repeats": [],
+      "file": "web/src/database-window.ts",
+      "names": [
+        "DatabaseWindow"
+      ]
+    },
+    {
+      "id": "web/display-controls",
+      "what": "the language, theme, mode and colour pickers of a page's header, for Home and the Dashboard's shell",
+      "truth": "Written once, in web/src/display-controls.ts",
+      "module": "web/src/display-controls.ts",
+      "repeats": [],
+      "file": "web/src/display-controls.ts",
+      "names": [
+        "DisplayControls"
+      ]
+    },
+    {
+      "id": "web/file-window",
+      "what": "Why a file is not edited here, or was not saved, by the base's word for it",
+      "truth": "Written once, in web/src/file-window.ts",
+      "module": "web/src/file-window.ts",
+      "repeats": [],
+      "file": "web/src/file-window.ts",
+      "names": [
+        "FileWindow"
+      ]
+    },
+    {
+      "id": "web/files-window",
+      "what": "A file or folder as the base finds it. A common word that other files use for other things, so not held here: FileAt",
+      "truth": "Written once, in web/src/files-window.ts",
+      "module": "web/src/files-window.ts",
+      "repeats": [],
+      "file": "web/src/files-window.ts",
+      "names": [
+        "FilesWindow"
+      ]
+    },
+    {
+      "id": "web/forecast-store",
+      "what": "Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed",
+      "truth": "Written once, in web/src/forecast-store.ts",
+      "module": "web/src/forecast-store.ts",
+      "repeats": [],
+      "file": "web/src/forecast-store.ts",
+      "names": [
+        "ForecastStore"
+      ]
+    },
+    {
+      "id": "web/git-window",
+      "what": "Several Git windows can be open",
+      "truth": "Written once, in web/src/git-window.ts",
+      "module": "web/src/git-window.ts",
+      "repeats": [],
+      "file": "web/src/git-window.ts",
+      "names": [
+        "GitWindow"
+      ]
+    },
+    {
+      "id": "web/group-panel",
+      "what": "the one group panel, drawn by 🧱 Bricks bx-group-panel",
+      "truth": "Written once, in web/src/group-panel.ts",
+      "module": "web/src/group-panel.ts",
+      "repeats": [],
+      "file": "web/src/group-panel.ts",
+      "names": [
+        "GroupPanel"
+      ]
+    },
+    {
+      "id": "web/held-key",
+      "what": "a key held down is one press, on every page",
+      "truth": "Written once, in web/src/held-key.ts",
+      "module": "web/src/held-key.ts",
+      "repeats": [],
+      "file": "web/src/held-key.ts",
+      "names": [
+        "HeldKey"
+      ]
+    },
+    {
+      "id": "web/home-chat",
+      "what": "A tick, told to the other tabs that show the same list (F-082)",
+      "truth": "Written once, in web/src/home-chat.ts",
+      "module": "web/src/home-chat.ts",
+      "repeats": [],
+      "file": "web/src/home-chat.ts",
+      "names": [
+        "HomeChat"
+      ]
+    },
+    {
+      "id": "web/home-needs",
+      "what": "Needs you on Home",
+      "truth": "Written once, in web/src/home-needs.ts",
+      "module": "web/src/home-needs.ts",
+      "repeats": [],
+      "file": "web/src/home-needs.ts",
+      "names": [
+        "HomeNeeds"
+      ]
+    },
+    {
+      "id": "web/job-panel",
+      "what": "the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11)",
+      "truth": "Written once, in web/src/job-panel.ts",
+      "module": "web/src/job-panel.ts",
+      "repeats": [],
+      "file": "web/src/job-panel.ts",
+      "names": [
+        "JobPanel"
+      ]
+    },
+    {
+      "id": "web/job-press",
+      "what": "the owner's press that starts a coding job, without a card",
+      "truth": "Written once, in web/src/job-press.ts",
+      "module": "web/src/job-press.ts",
+      "repeats": [],
+      "file": "web/src/job-press.ts",
+      "names": [
+        "JobPresser"
+      ]
+    },
+    {
+      "id": "web/language-control",
+      "what": "NERV's saved language (config.json",
+      "truth": "Written once, in web/src/language-control.ts",
+      "module": "web/src/language-control.ts",
+      "repeats": [],
+      "file": "web/src/language-control.ts",
+      "names": [
+        "LanguageControl"
+      ]
+    },
+    {
+      "id": "web/language",
+      "what": "the workspace language, shared by Home and the full dashboard (English default, Italian selectable",
+      "truth": "Written once, in web/src/language.ts",
+      "module": "web/src/language.ts",
+      "repeats": [],
+      "file": "web/src/language.ts",
+      "names": [
+        "Language"
+      ]
+    },
+    {
+      "id": "web/linked-text",
+      "what": "renders output text with keyboard-reachable links for resolved failure places",
+      "truth": "Written once, in web/src/linked-text.ts",
+      "module": "web/src/linked-text.ts",
+      "repeats": [],
+      "file": "web/src/linked-text.ts",
+      "names": [
+        "FailurePlaceOpen",
+        "LinkedText"
+      ]
+    },
+    {
+      "id": "web/live-feed",
+      "what": "A coming reminder, with its kind of time (F-043)",
+      "truth": "Written once, in web/src/live-feed.ts",
+      "module": "web/src/live-feed.ts",
+      "repeats": [],
+      "file": "web/src/live-feed.ts",
+      "names": [
+        "LiveFeed"
+      ]
+    },
+    {
+      "id": "web/misato-chat",
+      "what": "the conversation is kept for this tab, under the same key as the old dashboard, so a reload stays in it",
+      "truth": "Written once, in web/src/misato-chat.ts",
+      "module": "web/src/misato-chat.ts",
+      "repeats": [],
+      "file": "web/src/misato-chat.ts",
+      "names": [
+        "MisatoChat",
+        "Said"
+      ]
+    },
+    {
+      "id": "web/modules-panel",
+      "what": "the owner's modules (MCP servers and built-in packs), shared by the Settings panel and the cards each one owns",
+      "truth": "Written once, in web/src/modules-panel.ts",
+      "module": "web/src/modules-panel.ts",
+      "repeats": [],
+      "file": "web/src/modules-panel.ts",
+      "names": [
+        "Modules"
+      ]
+    },
+    {
+      "id": "web/more-rows",
+      "what": "at the end of a list that draws a part of its rows",
+      "truth": "Written once, in web/src/more-rows.ts",
+      "module": "web/src/more-rows.ts",
+      "repeats": [],
+      "file": "web/src/more-rows.ts",
+      "names": [
+        "MoreRows"
+      ]
+    },
+    {
+      "id": "web/own-window-host",
+      "what": "How long Bring back waits for the own window's gone notice before restoring the place by itself",
+      "truth": "Written once, in web/src/own-window-host.ts",
+      "module": "web/src/own-window-host.ts",
+      "repeats": [],
+      "file": "web/src/own-window-host.ts",
+      "names": [
+        "OwnWindowHost"
+      ]
+    },
+    {
+      "id": "web/owner-questions",
+      "what": "what NERV asks the owner (a stopped part of a plan, say), in the chat with Misato",
+      "truth": "Written once, in web/src/owner-questions.ts",
+      "module": "web/src/owner-questions.ts",
+      "repeats": [],
+      "file": "web/src/owner-questions.ts",
+      "names": [
+        "OwnerQuestions",
+        "QuestionLinks"
+      ]
+    },
+    {
+      "id": "web/positions-draft",
+      "what": "As the order draft (workshop-v2.md, \"Where state lives\")",
+      "truth": "Written once, in web/src/positions-draft.ts",
+      "module": "web/src/positions-draft.ts",
+      "repeats": [],
+      "file": "web/src/positions-draft.ts",
+      "names": [
+        "PositionsDraft"
+      ]
+    },
+    {
+      "id": "web/pr-buttons",
+      "what": "an open PR's buttons, in the task panel and the coding job view",
+      "truth": "Written once, in web/src/pr-buttons.ts",
+      "module": "web/src/pr-buttons.ts",
+      "repeats": [],
+      "file": "web/src/pr-buttons.ts",
+      "names": [
+        "PrButtons"
+      ]
+    },
+    {
+      "id": "web/push-switch",
+      "what": "this device's notifications, on or off, for Home and the Dashboard's Notifications alike",
+      "truth": "Written once, in web/src/push-switch.ts",
+      "module": "web/src/push-switch.ts",
+      "repeats": [],
+      "file": "web/src/push-switch.ts",
+      "names": [
+        "PushSwitch"
+      ]
+    },
+    {
+      "id": "web/queue-form",
+      "what": "+ Queue, a 🧱 Bricks bx-dialog form that adds a queue with its runner, model (a pick list",
+      "truth": "Written once, in web/src/queue-form.ts",
+      "module": "web/src/queue-form.ts",
+      "repeats": [],
+      "file": "web/src/queue-form.ts",
+      "names": [
+        "QueueForm"
+      ]
+    },
+    {
+      "id": "web/queue-health",
+      "what": "The pass that obeys a control ends a little after its answer",
+      "truth": "Written once, in web/src/queue-health.ts",
+      "module": "web/src/queue-health.ts",
+      "repeats": [],
+      "file": "web/src/queue-health.ts",
+      "names": [
+        "QueueHealthReading"
+      ]
+    },
+    {
+      "id": "web/queue-length",
+      "what": "A local day and time as epoch milliseconds",
+      "truth": "Written once, in web/src/queue-length.ts",
+      "module": "web/src/queue-length.ts",
+      "repeats": [],
+      "file": "web/src/queue-length.ts",
+      "names": [
+        "QueueLength"
+      ]
+    },
+    {
+      "id": "web/queue-rows",
+      "what": "What a row's buttons do",
+      "truth": "Written once, in web/src/queue-rows.ts",
+      "module": "web/src/queue-rows.ts",
+      "repeats": [],
+      "file": "web/src/queue-rows.ts",
+      "names": [
+        "QueueButton",
+        "QueueRows"
+      ]
+    },
+    {
+      "id": "web/queue-stop",
+      "what": "The queue to stop, and what then takes the focus when the button pressed is gone",
+      "truth": "Written once, in web/src/queue-stop.ts",
+      "module": "web/src/queue-stop.ts",
+      "repeats": [],
+      "file": "web/src/queue-stop.ts",
+      "names": [
+        "QueueStop"
+      ]
+    },
+    {
+      "id": "web/reminders-panel",
+      "what": "A datetime-local value (browser time) for an ISO time",
+      "truth": "Written once, in web/src/reminders-panel.ts",
+      "module": "web/src/reminders-panel.ts",
+      "repeats": [],
+      "file": "web/src/reminders-panel.ts",
+      "names": [
+        "RemindersPanel"
+      ]
+    },
+    {
+      "id": "web/river-tools",
+      "what": "the River's toolbar, which the Workshop page draws in its panel head while the River shows (after the view tabs since B-381; then Find a step, Zoom, Stack all, Now, + Queue)",
+      "truth": "Written once, in web/src/river-tools.ts",
+      "module": "web/src/river-tools.ts",
+      "repeats": [],
+      "file": "web/src/river-tools.ts",
+      "names": [
+        "RiverTools"
+      ]
+    },
+    {
+      "id": "web/selection-send",
+      "what": "Agents that only work with their maker's cloud",
+      "truth": "Written once, in web/src/selection-send.ts",
+      "module": "web/src/selection-send.ts",
+      "repeats": [],
+      "file": "web/src/selection-send.ts",
+      "names": [
+        "SelectionSend"
+      ]
+    },
+    {
+      "id": "web/session",
+      "what": "one sign-in for both workspace layouts, Home and the full dashboard, with the rules Nodo already had (frontend area notes). A common word that other files use for other things, so not held here: Session",
+      "truth": "Written once, in web/src/session.ts",
+      "module": "web/src/session.ts",
+      "repeats": [],
+      "file": "web/src/session.ts",
+      "names": [
+        "RequestError"
+      ]
+    },
+    {
+      "id": "web/sign-in",
+      "what": "the dashboard's sign-in box over the shared Session (same rules as live.js)",
+      "truth": "Written once, in web/src/sign-in.ts",
+      "module": "web/src/sign-in.ts",
+      "repeats": [],
+      "file": "web/src/sign-in.ts",
+      "names": [
+        "SignIn"
+      ]
+    },
+    {
+      "id": "web/steady-cards",
+      "what": "How long cards that have just moved take no press, counted from the moment they were drawn",
+      "truth": "Written once, in web/src/steady-cards.ts",
+      "module": "web/src/steady-cards.ts",
+      "repeats": [],
+      "file": "web/src/steady-cards.ts",
+      "names": [
+        "SteadyCards"
+      ]
+    },
+    {
+      "id": "web/terminal-opener",
+      "what": "between the coding jobs and the terminals on the same page, which loads the terminals on its own",
+      "truth": "Written once, in web/src/terminal-opener.ts",
+      "module": "web/src/terminal-opener.ts",
+      "repeats": [],
+      "file": "web/src/terminal-opener.ts",
+      "names": [
+        "TerminalOpener"
+      ]
+    },
+    {
+      "id": "web/terminal-use",
+      "what": "what an agent's window says of its provider's use, from the header's reading",
+      "truth": "Written once, in web/src/terminal-use.ts",
+      "module": "web/src/terminal-use.ts",
+      "repeats": [],
+      "file": "web/src/terminal-use.ts",
+      "names": [
+        "AgentUse"
+      ]
+    },
+    {
+      "id": "web/terminal-window",
+      "what": "the pauses before each further try to join again",
+      "truth": "Written once, in web/src/terminal-window.ts",
+      "module": "web/src/terminal-window.ts",
+      "repeats": [],
+      "file": "web/src/terminal-window.ts",
+      "names": [
+        "TerminalWindow"
+      ]
+    },
+    {
+      "id": "web/theme",
+      "what": "the workspace theme, Theme · Mode · Accent from the dashboard (F-047), plain by default and EVA optional",
+      "truth": "Written once, in web/src/theme.ts",
+      "module": "web/src/theme.ts",
+      "repeats": [],
+      "file": "web/src/theme.ts",
+      "names": [
+        "ThemeService"
+      ]
+    },
+    {
+      "id": "web/update-prompt",
+      "what": "a new build never reloads the page by itself",
+      "truth": "Written once, in web/src/update-prompt.ts",
+      "module": "web/src/update-prompt.ts",
+      "repeats": [],
+      "file": "web/src/update-prompt.ts",
+      "names": [
+        "UpdatePrompt"
+      ]
+    },
+    {
+      "id": "web/update-watch",
+      "what": "The running update this browser last read, so that a page opened while NERV is off still knows why",
+      "truth": "Written once, in web/src/update-watch.ts",
+      "module": "web/src/update-watch.ts",
+      "repeats": [],
+      "file": "web/src/update-watch.ts",
+      "names": [
+        "UpdateWatch"
+      ]
+    },
+    {
+      "id": "web/usage-reading",
+      "what": "The providers' use as the header read it last (usage-rings.ts), for the other parts of the page",
+      "truth": "Written once, in web/src/usage-reading.ts",
+      "module": "web/src/usage-reading.ts",
+      "repeats": [],
+      "file": "web/src/usage-reading.ts",
+      "names": [
+        "UsageReading"
+      ]
+    },
+    {
+      "id": "web/windows-placement",
+      "what": "placing new windows and presets in the part of the fixed window area below the panel's controls, with a minimum height per row of windows and a lower-60% fallback when the space below the controls is ",
+      "truth": "Written once, in web/src/windows-placement.ts",
+      "module": "web/src/windows-placement.ts",
+      "repeats": [],
+      "file": "web/src/windows-placement.ts",
+      "names": [
+        "PlacementBand"
+      ]
+    },
+    {
+      "id": "web/work-graph-layout",
+      "what": "1..n, the node's place in the queue order",
+      "truth": "Written once, in web/src/work-graph-layout.ts",
+      "module": "web/src/work-graph-layout.ts",
+      "repeats": [],
+      "file": "web/src/work-graph-layout.ts",
+      "names": [
+        "PlacedNode",
+        "Seen"
+      ]
+    },
+    {
+      "id": "web/work-graph-tree",
+      "what": "The step's record ID; none on a record with no steps, which stands under its own ID",
+      "truth": "Written once, in web/src/work-graph-tree.ts",
+      "module": "web/src/work-graph-tree.ts",
+      "repeats": [],
+      "file": "web/src/work-graph-tree.ts",
+      "names": [
+        "TreeRow"
+      ]
+    },
+    {
+      "id": "web/workshop-status",
+      "what": "what the Workshop card knows about its snapshot (the age, the index screen) and its Refresh, shown on the Workshop page's header line",
+      "truth": "Written once, in web/src/workshop-status.ts",
+      "module": "web/src/workshop-status.ts",
+      "repeats": [],
+      "file": "web/src/workshop-status.ts",
+      "names": [
+        "WorkshopStatus"
+      ]
+    },
+    {
+      "id": "web/workshop-views",
+      "what": "the Workshop's view settings (Show done, the folded tail), saved on the service and shared by every view that reads them, so Show done switched in one view is switched in all",
+      "truth": "Written once, in web/src/workshop-views.ts",
+      "module": "web/src/workshop-views.ts",
+      "repeats": [],
+      "file": "web/src/workshop-views.ts",
+      "names": [
+        "WorkshopViewsStore"
+      ]
+    },
+    {
+      "id": "lang",
+      "what": "The two languages of everything the owner reads",
+      "truth": "Written once, in src/lang.ts",
+      "module": "src/lang.ts",
+      "repeats": [],
+      "file": "src/lang.ts",
+      "names": [
+        "Lang"
+      ]
+    },
+    {
+      "id": "stalls-view",
+      "what": "What GET /api/stalls answers",
+      "truth": "Written once, in src/stalls-view.ts",
+      "module": "src/stalls-view.ts",
+      "repeats": [],
+      "file": "src/stalls-view.ts",
+      "names": [
+        "StallsView"
+      ]
+    },
+    {
+      "id": "eva-instances",
+      "what": "What GET /api/eva/instances answers",
+      "truth": "Written once, in src/eva-instances.ts",
+      "module": "src/eva-instances.ts",
+      "repeats": [],
+      "file": "src/eva-instances.ts",
+      "names": [
+        "EvaInstanceInfo",
+        "EvaInstancesSnapshot",
+        "EvaMachineInstances"
+      ]
     }
   ],
   "overlaps": [
@@ -265,6 +4216,38 @@
       ],
       "kind": "duplicate",
       "proposal": "The Prioritise checkbox overlay repeats the bricks card's own selection; F-164-T48 moves it there."
+    }
+  ],
+  "allow": [
+    {
+      "name": "Turn",
+      "file": "src/chat-summary.ts",
+      "reason": "A common word that other files use for other things; here: An earlier exchange in the same conversation (Telegram chat, CLI…), so a short follow-up like \"yes\" has its question"
+    },
+    {
+      "name": "Waiting",
+      "file": "src/github-busy.ts",
+      "reason": "A common word that other files use for other things; here: how many check jobs wait for a runner on GitHub, across the coding repositories, which share the account's runners"
+    },
+    {
+      "module": "stall-notices",
+      "file": "src/stall-notices.ts",
+      "reason": "Its shared type lives in src/stalls-view.ts"
+    },
+    {
+      "name": "TraceEvent",
+      "file": "src/trace-event.ts",
+      "reason": "A common word that other files use for other things; here: a sortie event as the live feed loads it for the Comms trace, and how many trace lines are kept"
+    },
+    {
+      "name": "FileView",
+      "file": "web/src/file-view.ts",
+      "reason": "A common word that other files use for other things; here: The owner's chosen view, the same for every file on this device"
+    },
+    {
+      "name": "PixelMark",
+      "file": "web/src/pixel-mark.ts",
+      "reason": "A common word that other files use for other things; here: A crew member's or EVA unit's picture under Eva"
     }
   ]
 }
