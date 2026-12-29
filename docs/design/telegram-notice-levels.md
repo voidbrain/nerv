@@ -150,9 +150,16 @@ F-249-T02 (47 to 50) and B-536-T02 (52) gave these the level of the closest noti
 | 51 | A landing the owner asked for himself was refused, failed or waits for something he must do (B-538-T02) | the texts of 43 and 44 | `lander.ts` | **important** | it needs the owner; since 2026-12-23 it waits in quiet hours. One that landed stays 45, info |
 | 52 | An approved action did not run because NERV stopped (B-536-T02); once per action | "You approved “Water the plants”, but NERV stopped and has no record that it ran…" | `unrun-approval.ts` (called in `store.ts`) | **important** | the owner thinks it is done; only a new request runs it; it waits in quiet hours |
 | 53 | The worktree sweep needs a look (B-559-T02): it failed, could not remove a leftover, did not look at one of its entries, or for three nights in a row did not reach one or could not judge a worktree; a failure also says when the copy of the tool that ran is not the one on the repository's main branch; once while it lasts | "The clean-up of old work folders and leftovers needs a look…" | `queue-sweeps.ts` (called in `queue-supervisor.ts`) | info | the next sweep tries again; 27 follows if the disk stays low. It waits in quiet hours |
+| 54 | A new Claude model is in the line of one in use (F-259-T01) | "Claude has a new model…" | `model-discovery.ts` (called in `runtime.ts`) | **important** | the owner decides whether to change; it had no level, which counts as important |
+| 55 | A print ended or stopped (F-121) | "The print … is finished" | `printer-end.ts` | **important** | the plate can be freed, or something went wrong |
+| 56 | What happened on a job's PR | the PR's news | `pr-poller-start.ts` | info | an outcome |
+| 57 | A repository's own Git settings need an answer before its jobs start | the question | `git-settings.ts` | **important** | its jobs wait |
+| 58 | A session paused at its limit was not taken up after the reset | "The session … did not go on" | `session-pauses.ts` | **important** | it waits for the owner |
+| 59 | A finished job's Open PR card could not be proposed | "Its Open PR card could not be proposed…" | `job-pr.ts` | as 38 | a kind of 38 |
+| 60 | The nightly copy or clean-up failed, or works again | the texts of 15 and 17 | `nightly-store.ts` | as 15 and 17 | the sender of 15 and 17 since the nightly work moved there |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
-38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53. Debug: 21, 22, 32, 33, 41, 42, 46.
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50, 51, 52, 54, 55, 57, 58. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h), 53, 56. Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes
 

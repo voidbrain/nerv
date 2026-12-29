@@ -17,7 +17,7 @@ import { UpdateWatch } from './update-watch.ts';
     @if (banner(); as b) {
       <!-- The spinner's label is a polite status: with it the alert stays quiet, so a step is announced once. -->
       <bx-alert [tone]="b.tone" [announce]="b.busy ? 'none' : 'polite'" data-testid="update-banner">
-        <p class="head">
+        <p class="head bx-cluster bx-gap-2">
           @if (b.busy) {
             <bx-spinner [label]="b.text" />
           } @else {
@@ -47,12 +47,6 @@ import { UpdateWatch } from './update-watch.ts';
     }
     p {
       margin: var(--bx-space-1) 0;
-    }
-    .head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--bx-space-2);
     }
     .time {
       font-variant-numeric: tabular-nums;

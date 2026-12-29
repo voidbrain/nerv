@@ -3,7 +3,7 @@ import { brainArgs } from './brain-args.ts';
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
-import type { NoticeLevel } from './notice-levels.ts';
+import type { NoticeWay } from './notice-level.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
 import type { LayoutOf, OpenTerminalRecord } from './terminal-layout.ts';
@@ -1110,7 +1110,7 @@ export class Runtime implements StoreApi {
           now: new Date(),
           language: readConfig(home).language,
           notice: (message) =>
-            this.notice(message).catch((e: unknown) =>
+            this.notice(message, { level: 'important' }).catch((e: unknown) =>
               console.error(
                 `Claude model list saved, but its notice of a new model failed (nerv models shows it): ${e instanceof Error ? e.message : 'unknown'}`,
               ),
@@ -1621,10 +1621,7 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(
-    message: string,
-    options: { beforeStop?: boolean; inboxOnly?: boolean; level?: NoticeLevel } = {},
-  ): Promise<void> {
+  async notice(message: string, options: { beforeStop?: boolean } & NoticeWay): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
     // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
     await this.nervous.call('inbox.brief', {

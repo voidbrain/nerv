@@ -11,8 +11,9 @@ it('an Angular import in src/ is refused, and one in web/src/ is not', (t) => {
   const stamp = JSON.parse(readFileSync('.harness.json', 'utf8'));
   const dir = mkdtempSync(join(tmpdir(), 'nerv-pure-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const f of ['src', 'web/src', 'tools']) mkdirSync(join(dir, f), { recursive: true });
-  for (const f of ['check-conventions.mjs', 'convention-imports.mjs']) cpSync(join('tools', f), join(dir, 'tools', f));
+  for (const f of ['src', 'web/src']) mkdirSync(join(dir, f), { recursive: true });
+  // the whole folder: a template update may give the check a new helper
+  cpSync('tools', join(dir, 'tools'), { recursive: true });
   symlinkSync(resolve('node_modules'), join(dir, 'node_modules'), 'junction');
   const { pureDirs, sourceDirs } = stamp.conventions;
   writeFileSync(join(dir, '.harness.json'), JSON.stringify({ conventions: { pureDirs, sourceDirs } }));

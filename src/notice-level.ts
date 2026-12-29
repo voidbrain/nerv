@@ -10,3 +10,6 @@
  * once by day, and waits at night: a missing level never hides a notice and never wakes the owner.
  */
 export type NoticeLevel = 'urgent' | 'important' | 'info' | 'debug';
+
+/** What a sender says with its notice: a level, or inbox only. Never neither: its type is the check. */
+export type NoticeWay = { level: NoticeLevel; inboxOnly?: boolean } | { inboxOnly: true; level?: NoticeLevel };

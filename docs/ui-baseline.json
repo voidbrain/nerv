@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1291,
+  "total": 1288,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -41,7 +41,7 @@
       "tokens": 1
     },
     "web/src/assign-menu.ts": {
-      "copy": 2,
+      "copy": 1,
       "form": 1
     },
     "web/src/away-window.ts": {
@@ -373,7 +373,7 @@
     },
     "web/src/run-block.ts": {
       "button": 1,
-      "copy": 2,
+      "copy": 1,
       "look": 2
     },
     "web/src/running-agents.ts": {
@@ -489,9 +489,6 @@
     "web/src/tools-panel.ts": {
       "copy": 4,
       "look": 1
-    },
-    "web/src/update-banner.ts": {
-      "copy": 1
     },
     "web/src/update-prompt.ts": {
       "look": 3,

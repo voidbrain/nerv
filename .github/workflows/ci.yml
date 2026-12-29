@@ -283,6 +283,8 @@ jobs:
         run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
+      - run: npm run check:private
+      - run: npm run check:unused
       - run: npm run check:source-sizes
       - name: Rule load budgets (warnings only)
         run: npm run check:rule-load
