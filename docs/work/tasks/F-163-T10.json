@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-163-T10",
+  "parent": "F-163",
+  "title": "The Bases menu keeps the page, and one sign-in serves every page of a tab",
+  "goal": "Switching bases from the menu goes on where the owner was, and he signs in once in a tab",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-28 about 23:23 in chat, after opening another base from the menu and meeting its sign-in: \"but i should be able to switch bases from menu\"",
+    "A switch opens the page the owner is on at the other base, by a name from a fixed list; no job, query or credential goes along",
+    "A sign-in on /dashboard/ holds for the new pages of the same tab and the other way round; a refusal ends it for both, a service that does not answer ends neither",
+    "docs/decisions/base-addresses.md says why no base signs the owner in on another one. How he signs in less often on each base is his to choose and is not built here",
+    "Committed failing tests first; browser test in English and Italian"
+  ],
+  "dependsOn": [
+    "F-163-T01"
+  ],
+  "resources": [
+    "web/src/base-switch.ts",
+    "web/public/dashboard/live.js",
+    "test/**",
+    "docs/decisions/base-addresses.md",
+    "docs/work/records/F-163.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-28 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 3002,
+      "note": "lands it"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
