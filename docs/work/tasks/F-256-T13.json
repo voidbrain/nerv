@@ -12,9 +12,14 @@
     "A visible change in how a section looks or behaves goes to the owner"
   ],
   "areas": [
-    "assistant-skills"
+    "rules-enforced"
   ],
-  "prs": [{ "pr": 3027, "note": "step planned" }],
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T13",
   "title": "Project keeper, the repair: a finding goes to the coding queue, a decision goes to the owner through Misato",
   "goal": "What is wrong is repaired without the owner asking, inside the limits that already exist",
@@ -24,7 +29,8 @@
     "A repair is a coding job in a copy of the project with the usual checks and review; the keeper never merges past a check, never loosens a rule, never touches what asks the owner first",
     "The same finding in two projects or more goes to the harness's keeper, which repairs it once for all",
     "Misato is the chief: she reports what was repaired in one short message a day, and brings only decisions, each once",
-    "The limits of the queues hold (90% of a window, jobs at once, F-273's level), and a repair that failed twice stops and is shown"
+    "The limits of the queues hold (90% of a window, jobs at once, F-273's level), and a repair that failed twice stops and is shown",
+    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data"
   ],
   "dependsOn": [
     "F-256-T12",

@@ -12,7 +12,7 @@
     "bounded-edit"
   ],
   "areas": [
-    "coding-agents"
+    "rules-enforced"
   ],
   "id": "F-193-T16",
   "title": "Pick a coding pilot in + Queue, a queue's menu, a step's Start and the command line",

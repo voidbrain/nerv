@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T09",
+  "title": "What jobs repeat becomes a melon: Kaji proposes a script or a skill, and it ripens by use",
+  "goal": "What jobs repeat becomes a melon: Kaji proposes a script or a skill, and it ripens by use",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"dry, scripts and skills before, with discovery (kaji melons?)\". Plan: docs/design/F-256-who-does-what.md",
+    "A finding of job:friction (a command most jobs run, or the same reason of refusal) becomes one proposal, with how often, in which projects and what it cost; the same finding is not proposed twice, and an existing script or skill that fits is named instead",
+    "A script is proposed before a skill, a skill before an agent; the reason is written when the cheaper one cannot do it",
+    "It enters the skills' trust stages as a seed and moves up only by its own tests and its use; one nobody uses for a month is proposed for removal",
+    "It installs nothing and changes no rule by itself: the build is an ordinary step with a review",
+    "Failing tests first, on invented jobs"
+  ],
+  "dependsOn": [
+    "F-258-T06",
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": []
+}

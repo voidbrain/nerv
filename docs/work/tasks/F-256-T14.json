@@ -12,9 +12,14 @@
     "A visible change in how a section looks or behaves goes to the owner"
   ],
   "areas": [
-    "assistant-skills"
+    "rules-enforced"
   ],
-  "prs": [{ "pr": 3027, "note": "step planned" }],
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T14",
   "title": "Project keepers in NERV: one line per project, all green or what is wrong and since when, with the live map of every rule",
   "goal": "The owner sees at a glance that every rule of every project holds, from live readings and not from a page written by hand",

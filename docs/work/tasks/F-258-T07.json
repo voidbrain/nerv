@@ -12,7 +12,7 @@
     "bounded-edit"
   ],
   "areas": [
-    "coding-agents"
+    "rules-enforced"
   ],
   "id": "F-258-T07",
   "title": "NERV installs the packages before a job and runs format and the fast checks after it",

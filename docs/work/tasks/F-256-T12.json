@@ -12,7 +12,7 @@
     "A visible change in how a section looks or behaves goes to the owner"
   ],
   "areas": [
-    "assistant-skills"
+    "rules-enforced"
   ],
   "prs": [
     {
@@ -31,7 +31,8 @@
     "The state comes from Coordinator and GitHub's events; the scheduler of F-256-T03 wakes it after each merge and every hour. Heavy work (full tests, reviews, big clean-ups) waits for the night",
     "Each finding has its project, since when, and what clears it; a state that could not be read says so and is never shown as green",
     "Failing tests first, with invented projects: each kind of finding is seen, cleared, and not reported twice",
-    "Each night the keeper of NERV runs npm run job:friction -- --check: a reason or a hand-run command over its limit is a finding with a step of its own (owner 2026-12-29, F-258-T06)"
+    "Each night the keeper of NERV runs npm run job:friction -- --check: a reason or a hand-run command over its limit is a finding with a step of its own (owner 2026-12-29, F-258-T06)",
+    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data"
   ],
   "dependsOn": [
     "F-256-T03"

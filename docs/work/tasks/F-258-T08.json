@@ -12,7 +12,7 @@
     "bounded-edit"
   ],
   "areas": [
-    "coding-agents"
+    "rules-enforced"
   ],
   "id": "F-258-T08",
   "title": "A baseline for tokens and time per step, a limit per job, and the trend watched each week",
