@@ -307,6 +307,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/terminals-rejoin.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -332,7 +333,6 @@
         "src/",
         "shared/",
         "web/",
-        "test/terminals-rejoin.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/fixtures/browser.mjs"

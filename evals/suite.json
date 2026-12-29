@@ -212,11 +212,12 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 40
+      "minimumTests": 43
     },
     {
       "id": "browser-workshop-c",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/workshop-timeline-scope.browser.mjs",
         "test/timeline-rows.browser.mjs",
         "test/timeline-order.browser.mjs",
@@ -245,12 +246,11 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 42
+      "minimumTests": 45
     },
     {
       "id": "browser-workshop-d",
       "files": [
-        "test/terminals-rejoin.browser.mjs",
         "test/workshop-treemap-category.browser.mjs",
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-turn-lines.browser.mjs",
