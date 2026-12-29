@@ -245,7 +245,7 @@
         "workshop-treemap",
         "accessibility"
       ],
-      "minimumTests": 42
+      "minimumTests": 43
     },
     {
       "id": "browser-workshop-d",
@@ -565,6 +565,7 @@
     {
       "id": "browser-workshop-w",
       "files": [
+        "test/new-window-place.browser.mjs",
         "test/workshop-river-carried.browser.mjs",
         "test/workshop-river-unbatched.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
@@ -763,7 +764,6 @@
         "test/queue-buttons.browser.mjs",
         "test/queue-buttons-steps.browser.mjs",
         "test/sortie-flow.browser.mjs",
-        "test/terminals-rejoin.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs"
       ],
       "families": [
@@ -782,8 +782,6 @@
         "test/work-graph.browser.mjs",
         "test/workshop-done-area.browser.mjs",
         "test/workshop-search.browser.mjs",
-        "test/git-history.browser.mjs",
-        "test/git-window.browser.mjs",
         "test/look-flaws.browser.mjs",
         "test/home-page.browser.mjs"
       ],
@@ -794,7 +792,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 26
+      "minimumTests": 22
     },
     {
       "id": "browser-workshop-ad",
@@ -824,6 +822,7 @@
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
+    "test/workshop-late-step.browser.mjs",
         "test/panels-phone.browser.mjs"
       ],
       "families": [
@@ -832,6 +831,16 @@
         "workshop-graph"
       ],
       "minimumTests": 11
+    },
+    {
+      "id": "browser-workshop-af",
+      "files": [
+        "test/terminals-rejoin.browser.mjs",
+        "test/git-window.browser.mjs",
+        "test/git-history.browser.mjs"
+      ],
+      "families": ["dashboard-operator", "accessibility"],
+      "minimumTests": 6
     },
     {
       "id": "script-plans",

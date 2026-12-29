@@ -70,16 +70,10 @@ html [data-bx-theme][data-bx-mode] {
   --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
 }
 
-/* On purpose not as the map says. On the header line, whose background is the theme's: its text; a tip and the agents panel stand over the page. */
-.ws-display {
-  --bx-control-bg: transparent;
-  --bx-control-fg: var(--hdr-fg);
-  --bx-control-border: currentColor;
-}
+/* On purpose not as the map says. On the header line all text is as strong; a tip and the agents panel stand over the page. */
 nerv-pause-all,
 nerv-running-agents .agents {
-  --bx-text: var(--bar-fg, var(--text));
-  --bx-text-muted: var(--bar-fg, var(--text));
+  --bx-text-muted: var(--text);
 }
 nerv-pause-all .bx-icon-button-tip,
 nerv-agents-panel {
@@ -218,6 +212,12 @@ nerv-job-page bx-stat {
 }
 nerv-work-graph .wg-sheet {
   --bx-dialog-bg: var(--panel2);
+}
+/* F-275-T02: a card of the picked step's chain says its new date in words; the text colour keeps its contrast. */
+nerv-work-graph .wg-late {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
 }
 /* No box of their own: a list in a panel, a log in a panel, the Workshop's quiet filters. */
 nerv-away-panel {

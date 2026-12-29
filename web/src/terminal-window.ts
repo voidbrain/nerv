@@ -15,7 +15,7 @@ import {
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
-import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
+import type { AgentSays, DropAnswer, HostKeyTrouble, TerminalSocketMessage } from '../../src/terminal-view.ts';
 import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -255,6 +255,8 @@ export class TerminalWindow {
   private cells: TerminalSize | undefined;
   /** F-174-T44: another view types; this one shows the terminal in that view's size. */
   protected readonly watching = signal<TerminalSize | undefined>(undefined);
+  /** Kept output's size while it is replayed (`true` once queued), or `undefined` when live. */
+  private drawn: TerminalSize | true | undefined;
   /** The emulator is being set to that size, which it reports as if the window had changed. */
   private following = false;
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
@@ -307,6 +309,7 @@ export class TerminalWindow {
     this.tickets.cancel();
     const socket = this.socket;
     this.socket = undefined;
+    this.drawn = undefined;
     this.live.set(false);
     this.pasting = new PasteMode();
     clearTimeout(this.again);
@@ -330,15 +333,7 @@ export class TerminalWindow {
     this.inputLost.set(false);
     this.watching.set(undefined);
     const turn = ++this.turn;
-    const path = `terminals/${this.terminal()}/ticket`;
-    const asked = await this.tickets.ask(async (signal) => {
-      const { ticket } = (await this.session.request(
-        path,
-        { method: 'POST', signal, ...(this.unguarded() && { body: JSON.stringify({ key }) }) },
-        true,
-      )) as { ticket: string };
-      return ticket;
-    });
+    const asked = await this.tickets.ticket(this.session, this.terminal(), this.unguarded() ? key : undefined);
     if (this.gone || turn !== this.turn || asked.kind === 'cancelled') return;
     if (asked.kind === 'timeout') {
       this.joining.set('');
@@ -382,18 +377,7 @@ export class TerminalWindow {
         void write(output);
         return;
       }
-      const said = JSON.parse(data) as
-        | { live: true }
-        | { watch: TerminalSize }
-        | { typing: true }
-        | { rejoining: boolean }
-        | { inputLost: true }
-        | { says: AgentSays }
-        | { typed: false; line?: string }
-        | { connected: true }
-        | { gone: true }
-        | { talk: true }
-        | { exit: number | null };
+      const said = JSON.parse(data) as TerminalSocketMessage;
       if ('says' in said) return this.says.emit(said.says);
       if ('connected' in said || 'gone' in said || 'talk' in said) {
         this.dropped.emit();
@@ -403,6 +387,12 @@ export class TerminalWindow {
         if (this.socket !== socket) return;
         this.joining.set(said.rejoining ? 'host' : '');
         this.dropped.emit();
+        return;
+      }
+      if ('drawn' in said) {
+        if (this.socket !== socket) return;
+        if (said.drawn) this.drawn ??= true;
+        before = before.then(() => (this.socket === socket ? this.drawSize(said.drawn) : undefined));
         return;
       }
       if ('watch' in said) {
@@ -415,7 +405,7 @@ export class TerminalWindow {
       if ('typing' in said) {
         if (this.socket !== socket) return;
         this.watching.set(undefined);
-        before = before.then(() => this.ownSize());
+        before = before.then(() => this.ownSize(true));
         return;
       }
       if ('inputLost' in said) {
@@ -447,6 +437,7 @@ export class TerminalWindow {
     socket.onclose = ({ code }) => {
       if (this.socket !== socket) return;
       this.socket = undefined;
+      this.drawn = undefined;
       this.live.set(false);
       this.joining.set('');
       if (!this.ended()) {
@@ -555,35 +546,35 @@ export class TerminalWindow {
   protected take(): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ take: true }));
   }
-  private async follow(): Promise<void> {
-    const size = this.watching();
+  private drawSize(size: TerminalSize | null): Promise<void> {
+    this.drawn = size ?? undefined;
+    return size || this.watching() ? this.follow() : this.ownSize();
+  }
+  private async follow(size = typeof this.drawn === 'object' ? this.drawn : this.watching()): Promise<void> {
     if (!size) return;
     this.following = true;
     await this.screen()?.resize(size.cols, size.rows);
     this.following = false;
   }
   /** This view types again: in the size it has room for, which the base has not heard yet. */
-  private async ownSize(): Promise<void> {
-    const { cells } = this;
-    if (cells) {
-      await this.screen()?.resize(cells.cols, cells.rows);
-      this.fit(cells);
+  private async ownSize(focus = false): Promise<void> {
+    if (this.cells) {
+      await this.follow(this.cells);
+      this.fit(this.cells);
     }
-    this.screen()?.focus();
+    if (focus) this.screen()?.focus();
   }
   protected fit(size: TerminalSize): void {
-    const shown = this.watching();
-    if (shown && this.following && size.cols === shown.cols && size.rows === shown.rows) {
-      this.cells ??= size;
+    const shown = typeof this.drawn === 'object' ? this.drawn : this.watching();
+    const target = shown ?? (this.following ? this.cells : undefined);
+    if (target && this.following && size.cols === target.cols && size.rows === target.rows) {
+      this.cells ??= typeof this.drawn === 'object' ? { cols: 80, rows: 24 } : size;
       return;
     }
     this.cells = size;
     this.size.emit(size);
-    if (shown) {
-      void this.follow();
-      return;
-    }
-    if (this.socket?.readyState === WebSocket.OPEN)
+    if (shown) return void this.follow(shown);
+    if (!this.drawn && this.socket?.readyState === WebSocket.OPEN)
       this.socket.send(JSON.stringify({ cols: size.cols, rows: size.rows }));
   }
   private leave(event: KeyboardEvent): void {

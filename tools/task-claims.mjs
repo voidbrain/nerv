@@ -204,14 +204,36 @@ export function claimOperation(root, operation, request, { remote = 'origin', be
   throw Error('Claim registry remained busy; no ownership acquired');
 }
 // A step an agent may claim: ready, every prerequisite verified or closed, and its notBefore date (F-126-T01), if any,
-// today or earlier (UTC).
-export function readyToClaim(task, tasks, now = Date.now()) {
+// today or earlier (UTC). A planned or implemented step is claimable too while one of its PRs is open (B-230-T02): the
+// agent that fixes a PR sent back holds a claim others can see.
+export function readyToClaim(task, tasks, now = Date.now(), prState = 'none') {
   const date = notBeforeOf(task);
   return (
-    task.status === 'ready' &&
+    (task.status === 'ready' || (['planned', 'implemented'].includes(task.status) && prState === 'open')) &&
     waitsOn(task).every((d) => ['verified', 'closed'].includes(tasks.find((t) => t.id === d)?.status)) &&
     !(date && date > new Date(now).toISOString().slice(0, 10))
   );
+}
+function ghPrState(number) {
+  const p = spawnSync('gh', ['pr', 'view', String(number), '--json', 'state', '-q', '.state'], {
+    encoding: 'utf8',
+    timeout: 20000,
+    maxBuffer: 1024 * 1024,
+  });
+  if (p.error || p.status !== 0) throw Error('gh could not read PR ' + number);
+  return p.stdout.trim();
+}
+// 'open' when one of the PRs is open, 'none' when every one was read and none is, else 'unknown' (never guessed).
+export function openPrState(prs, gh = ghPrState) {
+  let unknown = false;
+  for (const { pr } of prs ?? []) {
+    try {
+      if (gh(pr) === 'OPEN') return 'open';
+    } catch {
+      unknown = true;
+    }
+  }
+  return unknown ? 'unknown' : 'none';
 }
 export function parseClaimArgs(args) {
   const [operation, ...rest] = args;
@@ -265,7 +287,13 @@ if (isMain()) {
     if (operation === 'acquire') {
       const catalog = taskCatalog(root, config),
         task = catalog.tasks.find((t) => t.id === request.task);
-      if (!task || !readyToClaim(task, catalog.tasks))
+      const started = ['planned', 'implemented'].includes(task?.status) && task.prs?.length;
+      const prState = started ? openPrState(task.prs) : 'none';
+      if (prState === 'unknown' && readyToClaim(task, catalog.tasks, Date.now(), 'open'))
+        throw Error(
+          "The state of the step's PR cannot be read (gh), so the step is not claimed; retry when gh answers",
+        );
+      if (!task || !readyToClaim(task, catalog.tasks, Date.now(), prState))
         throw Error('Task is not ready, prerequisites remain, or its notBefore date has not come');
       // F-125-T03: a record kept as JSON is read in its rendered Markdown form, its hold and verification included.
       const parent = recordText(root, config, task.parent + '.md', catalog.tasks);

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-647-T03",
+  "parent": "B-647",
+  "title": "Failing tests first: kept output is drawn at the width it was written for",
+  "goal": "A window that joins at another width shows each line once",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first: pieces of one size form a run, trimming keeps the newest bytes with their size, and a new view hears each run's size before it",
+    "While kept output is drawn the page sends none of those sizes to the base",
+    "A page or a base of before keeps working",
+    "2026-12-29, implemented (src/terminal-kept.ts). The page says when it asks for its ticket that it knows the sizes, so a page of before gets plain bytes. In Chrome a line redrawn three times showed 4 times before and once after (test/terminals-rejoin.browser.mjs). Limit: after a restart of NERV, what the terminal host kept has only the size of now. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminals.ts",
+    "src/terminal-kept.ts",
+    "web/src/terminal-window.ts",
+    "src/terminal-routes.ts",
+    "web/src/terminal-ticket.ts",
+    "test/terminal-kept.test.ts",
+    "test/terminals-rejoin.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3015,
+      "note": "built"
+    }
+  ]
+}

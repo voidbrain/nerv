@@ -1,5 +1,5 @@
 // @ts-check
-// F-245-T06: every NERV page has the same header: the links to the other pages, the queues, the rings and one Display
+// F-245-T08: every NERV page has the same header: the links to the other pages, the queues, the rings and one Display
 // menu with the language, theme, mode and colour. Before, Home and Print had headers of their own (Print's had neither
 // links nor menu), and the Dashboard, Coding, Apps and the Gauntlet showed the pickers in a row. The real service and
 // the production build (run `npm run build` first). Neutral invented data.
@@ -15,7 +15,7 @@ import { browser } from './fixtures/browser.mjs';
 
 const PAGES = ['/', '/full', '/workshop', '/coding', '/print', '/apps', '/gauntlet'];
 
-test('F-245-T06 every page has one header with one Display menu', { timeout: 120000 }, async () => {
+test('F-245-T08 every page has one header with one Display menu', { timeout: 120000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-header-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-header-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });

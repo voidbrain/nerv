@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "F-154",
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "category": "code",
+  "areas": [
+    "models-and-pilots"
+  ],
+  "id": "F-154-T09",
+  "title": "The cloud roles count Haiku's price for long prompts",
+  "goal": "The month's spend is right also above 100,000 prompt tokens",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: a price snapshot holds the rates above 100,000 prompt tokens, cache reads and writes count toward the 100,000, and the month uses the right rate; old snapshots still work",
+    "It uses the rule the API-credit jobs already have (costOf in src/api-credit-proxy.ts), not a second one",
+    "Found by the models review: docs/reviews/models/2026-12-29.md"
+  ],
+  "resources": [
+    "src/model-usage.ts",
+    "src/api-credit-proxy.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 3032,
+      "note": "recorded"
+    }
+  ]
+}

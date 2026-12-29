@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-647",
+  "kind": "bug",
+  "title": "A terminal repeats what is typed, and Coding's close button ends one that goes on in its own window",
+  "priority": "P1",
+  "opened": "2026-12-29",
+  "reviewed": "2026-12-29"
+}

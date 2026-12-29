@@ -1,0 +1,526 @@
+{
+  "version": 2,
+  "kinds": [
+    "combobox",
+    "dialog",
+    "disclosure",
+    "listbox",
+    "menu",
+    "switch",
+    "tablist",
+    "toolbar"
+  ],
+  "total": 1286,
+  "files": {
+    "src/new-record.ts": {
+      "disclosure": 2
+    },
+    "web/src/agenda-card.ts": {
+      "look": 3
+    },
+    "web/src/agent-says.ts": {
+      "look": 1
+    },
+    "web/src/agents-panel.ts": {
+      "copy": 1
+    },
+    "web/src/agents-talk.ts": {
+      "look": 3
+    },
+    "web/src/app-opening.ts": {
+      "copy": 1,
+      "look": 2
+    },
+    "web/src/apps-page.ts": {
+      "copy": 2
+    },
+    "web/src/areas-panel.ts": {
+      "button": 3,
+      "copy": 8,
+      "look": 16,
+      "tokens": 1
+    },
+    "web/src/assign-menu.ts": {
+      "copy": 2,
+      "form": 1
+    },
+    "web/src/away-window.ts": {
+      "copy": 1,
+      "look": 3
+    },
+    "web/src/backlog-view.ts": {
+      "tokens": 1
+    },
+    "web/src/base-offer.ts": {
+      "look": 2
+    },
+    "web/src/base-switcher.ts": {
+      "button": 1,
+      "look": 2
+    },
+    "web/src/bases-panel.ts": {
+      "copy": 4,
+      "look": 2
+    },
+    "web/src/battery-cards.ts": {
+      "article": 1,
+      "button": 1,
+      "copy": 6,
+      "form": 1,
+      "img": 1,
+      "input": 6,
+      "option": 4,
+      "select": 2
+    },
+    "web/src/changed-file.ts": {
+      "button": 1,
+      "look": 2
+    },
+    "web/src/cloud-route.ts": {
+      "copy": 2,
+      "look": 1
+    },
+    "web/src/coming-up-panel.ts": {
+      "copy": 1
+    },
+    "web/src/comms-panel.ts": {
+      "button": 5,
+      "copy": 2,
+      "look": 7,
+      "tokens": 3
+    },
+    "web/src/compare-panel.ts": {
+      "copy": 2,
+      "header": 1,
+      "look": 4
+    },
+    "web/src/compare-view.ts": {
+      "copy": 4,
+      "form": 1,
+      "header": 1,
+      "look": 9
+    },
+    "web/src/crt-overlay.ts": {
+      "canvas": 1,
+      "look": 6
+    },
+    "web/src/dashboard/page-header.ts": {
+      "header": 1
+    },
+    "web/src/dashboard/shell.ts": {
+      "look": 2,
+      "tokens": 3
+    },
+    "web/src/database-connections.ts": {
+      "copy": 1,
+      "form": 1
+    },
+    "web/src/database-diagram.ts": {
+      "copy": 1
+    },
+    "web/src/database-window.ts": {
+      "[role=tabpanel]": 1,
+      "copy": 3,
+      "look": 3,
+      "tokens": 1
+    },
+    "web/src/database-write-card.ts": {
+      "look": 2
+    },
+    "web/src/display-controls.ts": {
+      "button": 1,
+      "copy": 8,
+      "look": 7,
+      "option": 6,
+      "select": 3
+    },
+    "web/src/eva-cages-panel.ts": {
+      "look": 3
+    },
+    "web/src/eva-comms.css": {
+      "look": 4,
+      "rule for a plain element": 4,
+      "tokens": 3
+    },
+    "web/src/eva-dashboard.css": {
+      "copy": 2,
+      "look": 45,
+      "rule for a plain element": 7,
+      "tokens": 28
+    },
+    "web/src/fastest-order-panel.ts": {
+      "button": 3,
+      "copy": 5,
+      "input": 1,
+      "look": 7,
+      "option": 3,
+      "select": 1,
+      "tokens": 1
+    },
+    "web/src/file-view.ts": {
+      "[role=tabpanel]": 1,
+      "look": 1,
+      "tokens": 2
+    },
+    "web/src/file-window.ts": {
+      "copy": 1,
+      "look": 2
+    },
+    "web/src/files-window.ts": {
+      "copy": 1,
+      "look": 4
+    },
+    "web/src/gauntlet-panel.ts": {
+      "copy": 1
+    },
+    "web/src/git-settings-line.ts": {
+      "copy": 1
+    },
+    "web/src/git-window.ts": {
+      "copy": 5,
+      "form": 2,
+      "look": 1,
+      "tokens": 1
+    },
+    "web/src/health-panel.ts": {
+      "copy": 1,
+      "look": 7
+    },
+    "web/src/held-terminals.ts": {
+      "copy": 1
+    },
+    "web/src/holds-up.ts": {
+      "copy": 1,
+      "tokens": 1
+    },
+    "web/src/home-chat.ts": {
+      "copy": 1,
+      "look": 4,
+      "tokens": 3
+    },
+    "web/src/home-needs.ts": {
+      "article": 1,
+      "copy": 3,
+      "look": 4
+    },
+    "web/src/home-page.ts": {
+      "copy": 2,
+      "look": 5
+    },
+    "web/src/inbox-panel.ts": {
+      "copy": 3
+    },
+    "web/src/job-changes.ts": {
+      "copy": 3,
+      "look": 6
+    },
+    "web/src/job-form.ts": {
+      "copy": 1,
+      "form": 1,
+      "look": 3,
+      "textarea": 1,
+      "tokens": 1
+    },
+    "web/src/job-page.ts": {
+      "look": 6,
+      "tokens": 2
+    },
+    "web/src/job-panel.ts": {
+      "copy": 2,
+      "look": 9,
+      "textarea": 1,
+      "tokens": 3
+    },
+    "web/src/jobs-list.ts": {
+      "tokens": 2
+    },
+    "web/src/language-control.ts": {
+      "copy": 1,
+      "look": 3,
+      "option": 2,
+      "select": 1
+    },
+    "web/src/lilith-panel.ts": {
+      "copy": 4,
+      "form": 2,
+      "look": 1,
+      "tokens": 1
+    },
+    "web/src/linked-text.ts": {
+      "look": 1
+    },
+    "web/src/live-index-card.ts": {
+      "button": 7,
+      "copy": 3,
+      "look": 14,
+      "tokens": 2
+    },
+    "web/src/live-index-search.ts": {
+      "button": 5,
+      "copy": 2,
+      "look": 11,
+      "tokens": 2
+    },
+    "web/src/mock-compare.ts": {
+      "figcaption": 2,
+      "figure": 2,
+      "img": 2,
+      "look": 3
+    },
+    "web/src/models-panel.ts": {
+      "copy": 1
+    },
+    "web/src/modules-panel.ts": {
+      "copy": 2,
+      "look": 1
+    },
+    "web/src/needs-panel.ts": {
+      "article": 1,
+      "copy": 3,
+      "look": 10
+    },
+    "web/src/own-window-page.ts": {
+      "copy": 3,
+      "header": 2,
+      "look": 6
+    },
+    "web/src/owner-questions.ts": {
+      "article": 1,
+      "copy": 2,
+      "look": 8
+    },
+    "web/src/pair-code.ts": {
+      "look": 4
+    },
+    "web/src/pause-all.ts": {
+      "copy": 1
+    },
+    "web/src/pilot-names.ts": {
+      "copy": 1,
+      "form": 1,
+      "input": 2,
+      "look": 1
+    },
+    "web/src/pilots-panel.ts": {
+      "copy": 5,
+      "look": 3
+    },
+    "web/src/pixel-mark.ts": {
+      "img": 1,
+      "look": 2,
+      "path": 2,
+      "svg": 1
+    },
+    "web/src/plan-column.ts": {
+      "look": 2,
+      "tokens": 2
+    },
+    "web/src/positions-arranger.ts": {
+      "button": 8,
+      "copy": 4,
+      "input": 3,
+      "look": 9,
+      "option": 5,
+      "select": 3,
+      "tokens": 2
+    },
+    "web/src/pr-buttons.ts": {
+      "copy": 1
+    },
+    "web/src/print-page.ts": {
+      "copy": 1,
+      "form": 1,
+      "look": 2
+    },
+    "web/src/push-panel.ts": {
+      "button": 1,
+      "copy": 1,
+      "look": 4
+    },
+    "web/src/queue-form.ts": {
+      "copy": 2,
+      "form": 1
+    },
+    "web/src/queue-length.ts": {
+      "copy": 1
+    },
+    "web/src/queue-menu.ts": {
+      "form": 3
+    },
+    "web/src/queue-rows.ts": {
+      "copy": 1
+    },
+    "web/src/queues-panel.ts": {
+      "button": 1,
+      "copy": 1,
+      "look": 4,
+      "tokens": 1
+    },
+    "web/src/reminders-panel.ts": {
+      "copy": 4,
+      "form": 2,
+      "input": 4,
+      "look": 6
+    },
+    "web/src/river-view.ts": {
+      "button": 6,
+      "copy": 2,
+      "form": 1,
+      "input": 1,
+      "look": 10,
+      "tokens": 7
+    },
+    "web/src/run-block.ts": {
+      "button": 1,
+      "copy": 2,
+      "look": 2
+    },
+    "web/src/running-agents.ts": {
+      "look": 2
+    },
+    "web/src/runway-panel.ts": {
+      "button": 1,
+      "copy": 7,
+      "look": 7,
+      "tokens": 1
+    },
+    "web/src/selection-send.ts": {
+      "look": 2
+    },
+    "web/src/sephirot-tree.ts": {
+      "defs": 1,
+      "look": 19,
+      "marker": 1,
+      "path": 2,
+      "polygon": 1,
+      "svg": 2
+    },
+    "web/src/settings-panel.ts": {
+      "button": 8,
+      "copy": 4,
+      "form": 1,
+      "input": 7,
+      "look": 8,
+      "option": 2,
+      "path": 1,
+      "rect": 1,
+      "select": 1,
+      "svg": 1
+    },
+    "web/src/sign-in.ts": {
+      "copy": 1,
+      "form": 1,
+      "input": 1,
+      "look": 6,
+      "tokens": 6
+    },
+    "web/src/skills-panel.ts": {
+      "copy": 4,
+      "look": 1
+    },
+    "web/src/sortie-detail.ts": {
+      "look": 3,
+      "tokens": 1
+    },
+    "web/src/sortie-flow.ts": {
+      "copy": 1
+    },
+    "web/src/sorties-panel.ts": {
+      "button": 4,
+      "copy": 2,
+      "input": 1,
+      "look": 16
+    },
+    "web/src/ssh-hosts-panel.ts": {
+      "form": 1
+    },
+    "web/src/step-note.ts": {
+      "copy": 1,
+      "tokens": 8
+    },
+    "web/src/styles.css": {
+      "copy": 1,
+      "look": 25,
+      "rule for a plain element": 25,
+      "tokens": 117
+    },
+    "web/src/subscription-route.ts": {
+      "copy": 1,
+      "look": 1
+    },
+    "web/src/summary-panel.ts": {
+      "article": 2,
+      "button": 24,
+      "copy": 10,
+      "look": 24,
+      "nav": 1,
+      "tokens": 3
+    },
+    "web/src/terminal-closing.ts": {
+      "copy": 1
+    },
+    "web/src/terminal-unguard.ts": {
+      "copy": 1
+    },
+    "web/src/terminal-unguarded.ts": {
+      "look": 1
+    },
+    "web/src/terminal-window.ts": {
+      "copy": 1
+    },
+    "web/src/terminals-panel.ts": {
+      "copy": 3
+    },
+    "web/src/timeline-rows-pick.ts": {
+      "copy": 1
+    },
+    "web/src/timeline-view.ts": {
+      "button": 6,
+      "copy": 5,
+      "fieldset": 2,
+      "input": 8,
+      "legend": 2,
+      "look": 9,
+      "option": 9,
+      "select": 8,
+      "tokens": 3
+    },
+    "web/src/tools-panel.ts": {
+      "copy": 4,
+      "look": 1
+    },
+    "web/src/update-banner.ts": {
+      "copy": 1
+    },
+    "web/src/update-prompt.ts": {
+      "look": 3,
+      "tokens": 8
+    },
+    "web/src/usage-panel.ts": {
+      "nav": 1
+    },
+    "web/src/usage-rings.ts": {
+      "button": 1,
+      "copy": 1
+    },
+    "web/src/work-graph.ts": {
+      "button": 32,
+      "canvas": 1,
+      "copy": 10,
+      "input": 2,
+      "line": 1,
+      "look": 107,
+      "nav": 1,
+      "option": 17,
+      "path": 2,
+      "polygon": 2,
+      "rect": 2,
+      "select": 6,
+      "svg": 1,
+      "tokens": 3
+    },
+    "web/src/workshop-chat.ts": {
+      "copy": 1
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import type { Lang } from './lang.ts';
 import type { AsyncLocalStorage } from 'node:async_hooks';
 import { join } from 'node:path';
 import {
@@ -18,7 +19,6 @@ import { sessionLimits, windowUse } from './window-hold.ts';
  * F-154-T08: one step of Misato by the owner's own Claude subscription: when it may be asked, and what the owner reads when it
  * may not or did not answer. It never answers by another route instead. The data categories are checked by the caller.
  */
-type Lang = 'it' | 'en';
 type Why = SubscriptionTrouble | 'off' | 'peer' | 'windows';
 
 const WORDS: Record<Why, Record<Lang, string>> = {

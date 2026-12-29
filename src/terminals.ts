@@ -21,6 +21,7 @@ import { answerDropped, dropRoots, quotePath, readDropped, readRemotePath } from
 import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
+import { KEEP_BYTES, KeptOutput } from './terminal-kept.ts';
 import { listed } from './terminal-listed.ts';
 import { encodeNote, parseNote, readLayoutChange } from './terminal-layout.ts';
 import type { LayoutOf, LayoutStore, OpenTerminalRecord } from './terminal-layout.ts';
@@ -42,11 +43,9 @@ import type {
   TerminalView,
 } from './terminal-view.ts';
 
-export { terminalEnv, terminalFolders, TerminalRefused };
+export { KEEP_BYTES, terminalEnv, terminalFolders, TerminalRefused };
 export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
-/** What a reload sees again, in memory only. */
-export const KEEP_BYTES = 256 * 1024;
 /** Four pages that reload at once, one ticket per terminal each. */
 const MAX_TICKETS = 4 * MAX_TERMINALS;
 const MAX_VIEWERS = 8;
@@ -147,8 +146,7 @@ interface Entry extends TerminalView {
   /** Whether a page has shown it yet. */
   joined: boolean;
   opened: { done: () => void; fail: (e: Error) => void };
-  kept: Buffer[];
-  keptBytes: number;
+  kept: KeptOutput;
   bytesIn: number;
   bytesOut: number;
   viewers: Set<WebSocket>;
@@ -209,7 +207,7 @@ const digest = (value: string) => createHash('sha256').update(value).digest();
 
 export class Terminals {
   private readonly entries = new Map<string, Entry>();
-  private tickets: { hash: Buffer; id: string; session: string; expires: number }[] = [];
+  private tickets: { hash: Buffer; id: string; session: string; expires: number; drawn: boolean }[] = [];
   private host: HostLink | undefined;
   private hostInstance: string | undefined;
   private rejoining = false;
@@ -492,8 +490,7 @@ export class Terminals {
       open: false,
       joined: false,
       opened,
-      kept: [],
-      keptBytes: 0,
+      kept: new KeptOutput(),
       bytesIn: 0,
       bytesOut: 0,
       viewers: new Set(),
@@ -517,7 +514,7 @@ export class Terminals {
       // Part of what is shown, never sent to the shell; without an answer the terminal opens as ever.
       const about =
         agent || saved || 'within' in place ? undefined : await this.deps.about?.(place.id).catch(() => undefined);
-      if (about) this.appendKept(entry, Buffer.from(`${about}\r\n`));
+      if (about) entry.kept.add(Buffer.from(`${about}\r\n`), entry.size);
       entry.sortieId = await this.deps.record.open({
         folder: place.path,
         label,
@@ -639,7 +636,13 @@ export class Terminals {
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked; one without the guard takes its key. */
-  ticket(id: string, session: string, here = false, key?: unknown): { ticket: string; expiresInMs: number } {
+  ticket(
+    id: string,
+    session: string,
+    here = false,
+    key?: unknown,
+    drawn = false,
+  ): { ticket: string; expiresInMs: number } {
     const entry = this.entries.get(id);
     // At a start whose host has not answered yet, a terminal the database has as open is not gone.
     if (!entry && this.rejoining && this.knownOpen.has(id) && !this.knownOpen.get(id)!.ended)
@@ -656,7 +659,7 @@ export class Terminals {
     this.dropTickets();
     if (this.tickets.length >= MAX_TICKETS) this.tickets.shift();
     const ticket = randomBytes(32).toString('base64url');
-    this.tickets.push({ hash: digest(ticket), id, session, expires: this.now() + TICKET_MS });
+    this.tickets.push({ hash: digest(ticket), id, session, expires: this.now() + TICKET_MS, drawn });
     return { ticket, expiresInMs: TICKET_MS };
   }
 
@@ -665,18 +668,20 @@ export class Terminals {
   }
 
   /** Uses a ticket up: the terminal and session it was made for, or undefined. */
-  take(ticket: string, here = false): { id: string; session: string } | undefined {
+  take(ticket: string, here = false): { id: string; session: string; drawn: boolean } | undefined {
     this.dropTickets();
     const hash = digest(ticket);
     const found = this.tickets.find((t) => timingSafeEqual(t.hash, hash));
     if (!found) return undefined;
     this.tickets = this.tickets.filter((t) => t !== found);
     const entry = this.entries.get(found.id);
-    return entry?.open && (here || !entry.unguarded) ? { id: found.id, session: found.session } : undefined;
+    return entry?.open && (here || !entry.unguarded)
+      ? { id: found.id, session: found.session, drawn: found.drawn }
+      : undefined;
   }
 
   /** Joins a page to a terminal: what is kept first, then live. `valid` says whether its session still stands. */
-  attach(id: string, client: WebSocket, valid: () => boolean): void {
+  attach(id: string, client: WebSocket, valid: () => boolean, drawn = false): void {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol || entry.viewers.size >= MAX_VIEWERS) {
       client.close(1013, 'Not available.');
@@ -742,7 +747,7 @@ export class Terminals {
     // at its start; a later one after the kept output, whose questions nobody asks any more.
     const live = () => client.send(JSON.stringify({ live: true }));
     if (!entry.joined) live();
-    if (entry.keptBytes) client.send(Buffer.concat(entry.kept));
+    entry.kept.send((frame) => client.send(frame), drawn);
     if (entry.joined) live();
     if (this.rejoining) client.send(JSON.stringify({ rejoining: true }));
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
@@ -971,7 +976,7 @@ export class Terminals {
     } else if (event.type === 'kept') {
       // Only an entry made at this join lacks it.
       if (entry.unknown || entry.keeps) return;
-      this.appendKept(entry, event.data);
+      entry.kept.add(event.data, entry.size);
       entry.status?.now.see(event.data, entry.wroteAt ?? this.now());
     } else if (event.type === 'front') {
       if (entry.unknown) return;
@@ -1092,8 +1097,7 @@ export class Terminals {
       // As if shown: the page's emulator must not answer the old questions in the kept output.
       joined: true,
       opened: { done: () => {}, fail: () => {} },
-      kept: [],
-      keptBytes: 0,
+      kept: new KeptOutput(),
       wroteAt: t.wroteAt,
       bytesIn: t.bytesIn,
       bytesOut: t.bytesOut,
@@ -1143,18 +1147,6 @@ export class Terminals {
     }
   }
 
-  private appendKept(entry: Entry, data: Buffer): void {
-    entry.kept.push(data);
-    entry.keptBytes += data.length;
-    while (entry.keptBytes > KEEP_BYTES) {
-      const first = entry.kept[0]!;
-      const over = entry.keptBytes - KEEP_BYTES;
-      if (first.length <= over) entry.kept.shift();
-      else entry.kept[0] = first.subarray(over);
-      entry.keptBytes -= Math.min(first.length, over);
-    }
-  }
-
   /** Tells the pages when an agent's state or line changed; looks again once it may have become quiet. */
   private says(entry: Entry): void {
     const { status, viewers } = entry;
@@ -1195,7 +1187,7 @@ export class Terminals {
     this.seeking(entry, data);
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
-    this.appendKept(entry, data);
+    entry.kept.add(data, entry.size);
     // The shell writes on only as fast as the slowest page reads.
     const waits: Promise<void>[] = [];
     for (const client of entry.viewers) {

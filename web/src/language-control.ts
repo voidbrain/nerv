@@ -28,14 +28,14 @@ import { Session } from './session.ts';
     :host {
       display: contents;
     }
-    /* The header's picker look (the shell's labels and selects), on the header's colours. */
+    /* The header's picker look (the shell's labels and selects). */
     label {
       margin: 0;
       font-size: 12px;
       display: flex;
       gap: 4px;
       align-items: center;
-      color: var(--hdr-fg);
+      color: var(--text);
     }
     select {
       background: var(--panel);

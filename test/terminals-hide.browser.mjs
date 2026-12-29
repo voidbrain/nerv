@@ -293,6 +293,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`document.getElementById('tm-windows').inert`), true);
 
         // At 390 px the windows are always shown and there is no button, whatever is remembered.
+        // B-647-T04: a new window opens on top of the others; side by side, axe reads each one whole.
+        await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
         await phone(true);
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 2`, 10000);
         await until(`document.getElementById('tm-windows').inert === false`, 5000);

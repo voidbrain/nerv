@@ -19,7 +19,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --strict-mcp-config --disallowedTools EnterWorktree --max-budget-usd <limit> [--model M]` (B-375, B-385, B-614) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --strict-mcp-config --disallowedTools EnterWorktree --tools <the step's tools> --max-budget-usd <limit> [--model M]` (B-375, B-385, B-614, F-258-T05) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (started under the system's sandbox, which denies writes to the repository's `.git`: B-491-T02; OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
 | Antigravity (F-232-T01; not started by any job before B-493-T07) | `agy -p <job rules + prompt> --output-format stream-json --disable-slash-commands --no-server --sandbox --mode accept-edits --settings <file tools in the workspace, the deny list, no allowed command> [--model M]`, after a sandbox self-check (B-493-T06, below); the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
@@ -691,6 +691,11 @@ on another machine) says itself what it does. NERV never looks for one.
   never finished; nothing is written then. A beat or an end reaches only the newest record of its name (or of its step), and
   is refused when that one has ended: a late word never changes an older record.
 - **30 days** after its end or its last beat the night deletes it, as the detail of coding jobs (F-137-T03).
+- **Lanes** (F-276-T02): `GET /api/coding/lanes?from=&to=` (same sign-in as the job list; ISO times, at most 7 days, the last
+  24 hours without them) gives a lane per queue, per outside agent and per Antigravity job: pieces of work (project, step,
+  agent, model, start, end, result) and a queue's waits with the reason NERV recorded (`queue_state_changes`, one row a
+  change, kept 30 days; what happened before it existed is not reconstructed). A stretch NERV has no record for is in
+  `unknown`, never idle; a piece with no end is `open` since its start with its last sign of life. No prompt, output or secret.
 - **Its words are text from outside:** one line, at most 200 characters, hidden characters
   removed and secrets hidden before they are stored. A name over 60 characters, a step over 120, or either with a secret in
   it is refused, not cut.

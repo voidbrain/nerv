@@ -36,6 +36,7 @@ import {
 import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts';
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
+import { toolsOfJob } from './job-tools.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
@@ -132,9 +133,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // starts without asking and outside the sandbox (https://code.claude.com/docs/en/mcp#project-scope).
     args.push('--strict-mcp-config');
     if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
-    // B-614: a session that entered another worktree works there, and returns to it when it is resumed
-    // (https://code.claude.com/docs/en/worktrees#resume-without---worktree); its commits would miss the job's branch.
-    args.push('--disallowedTools', 'EnterWorktree');
+    // B-614: a session keeps the worktree it entered, also when resumed; its commits would miss the job's branch.
+    args.push('--disallowedTools', 'EnterWorktree', '--tools', toolsOfJob(input.worktree).join(','));
     // B-614: the job's own session after its usage limit, with everything above as in its first run.
     if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));

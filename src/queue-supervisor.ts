@@ -14,11 +14,11 @@ import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 import type { QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
+import { recordQueueState } from './work-lanes.ts';
 import {
   afterRunFailure,
   classifyRunFailure,
   describeFailure,
-  queueState,
   allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
@@ -815,14 +815,13 @@ export class QueueSupervisor {
     this.trackHolds(out, now);
     this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
-      st.state = queueState({
+      st.state = recordQueueState(this.deps.db, st, now, this.deps.log, {
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
         openSteps: 0,
-      }).state;
-      if (st.heldStuck && st.control === null) st.state = 'stuck';
+      });
     }
     this.statuses = out;
     // F-268: at the first pass after a restart a queue stands since it last moved, not since the restart.

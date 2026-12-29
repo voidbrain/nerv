@@ -19,7 +19,7 @@ import { WorkshopStatus } from '../workshop-status.ts';
 import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
 
 /**
- * F-245-T06: the header of every NERV page: the name, the connection, the rings, the queues' buttons and agents, the
+ * F-245-T08: the header of every NERV page: the name, the connection, the rings, the queues' buttons and agents, the
  * links to the other pages, the Display menu, the clock and the build. Only the Workshop's has more (its snapshot) and
  * less (one line). Under Eva the Dashboard's is the old page's (eva-dashboard.css).
  */
@@ -108,7 +108,7 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
         <div bxAppHeaderStatus class="bx-cluster bx-gap-2"><ng-container [ngTemplateOutlet]="agents" /></div>
         <nerv-base-switcher />
         <!-- Owner 2026-12-15, "fold into one Display menu"; on every page since 2026-12-29. -->
-        <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
+        <bx-toolbar-overflow data-testid="ws-display" [label]="t().displayLabel">
           <nerv-display-controls />
         </bx-toolbar-overflow>
         <ng-container [ngTemplateOutlet]="time" />
@@ -146,16 +146,6 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
     :host(.eva) {
       display: contents;
     }
-    bx-app-header {
-      --bx-app-header-bg: var(--hdr-bg);
-      --bx-app-header-fg: var(--hdr-fg);
-      --bx-app-header-link: var(--hdr-fg);
-      --bx-app-header-brand-size: 1rem;
-      --bx-app-header-padding: 8px 12px;
-      --bx-control-bg: transparent;
-      --bx-control-fg: var(--hdr-fg);
-      --bar-fg: var(--hdr-fg);
-    }
     p {
       margin: 0;
       color: inherit;
@@ -166,10 +156,6 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
     }
     .clock b {
       font-variant-numeric: tabular-nums;
-    }
-    /* The Display menu's popover stands over the page, in the panel's colours. */
-    .ws-display {
-      --nerv-display-fg: var(--text);
     }
     .dash-head,
     .eva-live,

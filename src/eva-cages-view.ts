@@ -3,25 +3,9 @@
  * drawHeartbeats) for GET /api/eva/instances. Plain TypeScript, no framework; Italian and English.
  */
 
-/** GET /api/eva/instances, as src/eva-pool.ts answers it: named here, so the page does not compile the pool. */
-export interface EvaInstanceInfo {
-  jobId: string;
-  evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
-  pilot: string | null;
-  state: 'running' | 'waiting' | 'uncertain';
-  sortieId?: string | null;
-}
-export interface EvaInstancesSnapshot {
-  machines: readonly {
-    machineId: string;
-    machineName: string;
-    self: boolean;
-    online: boolean;
-    reported: boolean;
-    limits?: { instances: number };
-    instances: readonly EvaInstanceInfo[];
-  }[];
-}
+import type { EvaInstanceInfo, EvaInstancesSnapshot } from './eva-instances.ts';
+export type { EvaInstanceInfo, EvaInstancesSnapshot };
+
 export type CagesLanguage = 'en' | 'it';
 export type CageTone = 'ok' | 'warn' | 'danger' | 'neutral';
 

@@ -1,3 +1,4 @@
+import type { Lang } from './lang.ts';
 import { colourName, colourOfHex } from './print-colour.ts';
 
 /**
@@ -16,8 +17,6 @@ export interface Spool {
   /** The printer says another spool's filament is in the print head. A warning only: its word was wrong once (2026-12-28). */
   head?: 'external' | number;
 }
-
-type Language = 'it' | 'en';
 
 // --- The argument of printer.start ------------------------------------------------------------------------------------
 
@@ -45,26 +44,26 @@ export function parseSpool(value: unknown): Spool | undefined {
 
 // --- Words --------------------------------------------------------------------------------------------------------------
 
-export const placeText = (slot: Spool['slot'], language: Language) =>
+export const placeText = (slot: Spool['slot'], language: Lang) =>
   slot === 'external'
     ? language === 'it'
       ? 'bobina esterna'
       : 'external spool'
     : `${language === 'it' ? 'bobina AMS' : 'AMS spool'} ${slot}`;
-export function filamentText({ material, colour }: Spool, language: Language): string {
+export function filamentText({ material, colour }: Spool, language: Lang): string {
   const name = colour && colourOfHex(colour);
   if (!name) return material;
   return language === 'it' ? `${material} ${colourName(name, 'it')}` : `${name} ${material}`;
 }
 /** "AMS spool 1, green PLA" / "bobina AMS 1, PLA verde": only beside words that say it is the printer's list. */
-export const listedText = (spool: Spool, language: Language): string =>
+export const listedText = (spool: Spool, language: Lang): string =>
   `${placeText(spool.slot, language)}, ${filamentText(spool, language)}`;
 /** The printer knows of a spool only what it was told: one listed as green printed gold (2026-12-28). */
-export const spoolText = (spool: Spool, language: Language): string =>
+export const spoolText = (spool: Spool, language: Lang): string =>
   `${placeText(spool.slot, language)}, ${language === 'it' ? 'la stampante segna' : 'the printer lists'} ${filamentText(spool, language)}`;
 
 /** The lines of a printer.start card that name its spool. */
-export function spoolLines(arg: unknown, language: Language): string[] {
+export function spoolLines(arg: unknown, language: Lang): string[] {
   const spool = parseSpool(arg);
   if (!spool) return [];
   const it = language === 'it';
@@ -83,7 +82,7 @@ export function spoolLines(arg: unknown, language: Language): string[] {
   ];
 }
 
-const headWarning = ({ slot }: Spool, head: Spool['slot'], language: Language): string =>
+const headWarning = ({ slot }: Spool, head: Spool['slot'], language: Lang): string =>
   language === 'it'
     ? `La stampante dice che nella testina c'è il filamento della ${placeText(head, 'it')}. Vai avanti se la testina ha già quello della ${placeText(slot, 'it')}; se no, prima scaricalo dallo schermo della stampante (Filamento, Scarica)`
     : `The printer says the ${placeText(head, 'en')}'s filament is in the print head. Go on if the head already has the filament of ${slot === 'external' ? 'the ' : ''}${placeText(slot, 'en')}; if not, unload it first on the printer's screen (Filament, Unload)`;

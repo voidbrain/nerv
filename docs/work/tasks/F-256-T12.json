@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ],
+  "id": "F-256-T12",
+  "title": "Project keeper, the free look: plain code reads every project after each merge and every hour",
+  "goal": "A red main, a late review or a check switched off is seen within the hour, and nobody has to remember to look",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"what about an agent or a skill or role or dunno that is personally responsable of a project each?\", then \"proj keeper\", \"only at nite?\" and \"(Misato as chief, the scheduler, Coordinator and the coding queues)\"",
+    "One keeper per project, the harness included. The look is code, no model and no cost: main's CI, the harness version, checks that are off, changed copied files, rules still open (docs/rules-enforced.json), late reviews and audits, coverage, steps done and not closed, pull requests nobody moves, security alerts not looked at, folders left on disk",
+    "One table of duties, as data: each duty names who does it (plain code, a local model, Gemini or Codex, Claude, another agent as reviewer, a project's checks, the owner) and what it may cost; the keeper reads it and a check refuses a duty without an owner, and a repair reviewed by the one who made it. Owner 2026-12-29: \"are they skills? models? claude? local? do we have a schema of responsab?\"",
+    "The state comes from Coordinator and GitHub's events; the scheduler of F-256-T03 wakes it after each merge and every hour. Heavy work (full tests, reviews, big clean-ups) waits for the night",
+    "Each finding has its project, since when, and what clears it; a state that could not be read says so and is never shown as green",
+    "Failing tests first, with invented projects: each kind of finding is seen, cleared, and not reported twice",
+    "Each night the keeper of NERV runs npm run job:friction -- --check: a reason or a hand-run command over its limit is a finding with a step of its own (owner 2026-12-29, F-258-T06)",
+    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data"
+  ],
+  "dependsOn": [
+    "F-256-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 5
+  }
+}

@@ -171,3 +171,18 @@ export interface TerminalList {
   /** F-174-T72: a host of another protocol number still holds terminals; new openings are refused until it ends. */
   protocolMismatch?: true;
 }
+
+/** Text frames the base sends over `/terminal` besides raw output bytes. */
+export type TerminalSocketMessage =
+  | { live: true }
+  | { drawn: { readonly cols: number; readonly rows: number } | null }
+  | { watch: { readonly cols: number; readonly rows: number } }
+  | { typing: true }
+  | { rejoining: boolean }
+  | { inputLost: true }
+  | { says: AgentSays }
+  | { typed: false; line?: string }
+  | { connected: true }
+  | { gone: true }
+  | { talk: true }
+  | { exit: number | null };

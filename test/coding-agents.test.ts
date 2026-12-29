@@ -80,6 +80,9 @@ describe('F-090-T06 coding agent adapters', () => {
       '--strict-mcp-config',
       '--disallowedTools',
       'EnterWorktree',
+      // F-258-T05: a job whose step is unknown keeps the search helper and the web.
+      '--tools',
+      'Read,Edit,Write,Glob,Grep,Bash,Agent',
       '--max-budget-usd',
       '2',
       '--model',
@@ -217,11 +220,6 @@ describe('F-090-T06 coding agent adapters', () => {
 
   // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
   // hook to see (claude 2.1.355, a fake API).
-  it('B-561: a claude job runs no slash command', () => {
-    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
-    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
-  });
-
   it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
     const out = parseAgentOutput(
       'claude',

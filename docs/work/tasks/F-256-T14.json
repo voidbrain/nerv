@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ],
+  "id": "F-256-T14",
+  "title": "Project keepers in NERV: one line per project, all green or what is wrong and since when, with the live map of every rule",
+  "goal": "The owner sees at a glance that every rule of every project holds, from live readings and not from a page written by hand",
+  "status": "planned",
+  "acceptance": [
+    "Built from Bricks' parts only; the catalogue is opened first",
+    "A line per project opens its rules: the check behind each, the person who judges, or the open step; the page is all green only when nothing is open. Owner 2026-12-29: \"must be all green in the end\"",
+    "Replaces the snapshot previews/nerv/rules-map; no number on the page is typed by hand",
+    "Browser test in both languages and on a phone's width"
+  ],
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "web/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  }
+}
