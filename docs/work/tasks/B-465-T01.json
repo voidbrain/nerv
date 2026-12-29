@@ -6,7 +6,10 @@
   "goal": "Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first)",
   "status": "planned",
   "acceptance": [
-    "Confirm the cause from the sweep's output; a long-lived worktree keeps its install (it is locked with git worktree lock, which the sweep never touches, or the sweep skips it by rule); failing test first if the sweep changes."
+    "Confirm the cause from the sweep's output; a long-lived worktree keeps its install (it is locked with git worktree lock, which the sweep never touches, or the sweep skips it by rule); failing test first if the sweep changes.",
+    "2026-12-28, cause reproduced on branch coding/b-465-t01-641812c1, in a throwaway repository with invented worktrees (sweep() of tools/worktree-sweep.mjs, apply, an empty process list): clean, pushed worktrees, one detached and one on a branch without commits, keep node_modules 10 minutes after their last use and are 'freed' at 31 minutes; the same worktree with git worktree lock says 'locked: kept' and keeps it. The sweep on the real ops worktree was not seen: the job's sandbox hides the other worktrees.",
+    "2026-12-28, way chosen: the lock. The sweep already keeps a locked worktree, so the tool (a Harness copy) does not change and no failing test is due.",
+    "2026-12-28, still to do, outside a coding job (its sandbox cannot write another worktree's Git folder): find the ops worktree with git worktree list, run git worktree lock --reason 'long-lived, keeps its install' <its path>, run npm run deps:install in it if its node_modules is gone, then npm run worktree:sweep (a dry run) must say 'locked: kept' for it."
   ],
   "dependsOn": [],
   "resources": [
@@ -16,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 2982,
+      "train": 3005,
+      "commit": "3f6fec8eaaa68e0d756676abc11fd3faad330e3c"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,6 +46,10 @@
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2982,
+      "note": "opened by NERV from coding/b-465-t01-641812c1"
     }
   ],
   "areas": [
