@@ -3,6 +3,7 @@
  * again just before it writes and changes only what is its own. No Angular imports, so unit tests run it in Node.
  */
 import type { SavedWindow } from '../../src/terminal-view.ts';
+import { screenSet } from './screen-set.ts';
 import type { Session } from './session.ts';
 
 type Asks = Pick<Session, 'request'>;
@@ -15,33 +16,55 @@ const inTurn = <T>(work: () => Promise<T>): Promise<T> =>
 /** A call inside the lock ends after this time, so a page without an answer holds up no other window. */
 const LIMIT_MS = 15_000;
 
-const read = async (session: Asks, init?: RequestInit): Promise<SavedWindow[]> =>
-  ((await session.request('terminals/layout', init)) as { windows: SavedWindow[] }).windows;
+/** F-174-T46: the layout of a set of screens (`exact`: no other instead), or the newest one with a window. */
+type Of = { screens: string; exact?: true } | { window: string };
 
-const write = (session: Asks, windows: readonly SavedWindow[]): Promise<unknown> =>
+const read = async (session: Asks, of: Of, init?: RequestInit): Promise<SavedWindow[]> => {
+  const named = Object.entries(of).filter(([, value]) => value);
+  const query = named.length ? `?${new URLSearchParams(named.map(([key, value]) => [key, String(value)]))}` : '';
+  return ((await session.request(`terminals/layout${query}`, init)) as { windows: SavedWindow[] }).windows;
+};
+
+const put = (session: Asks, body: object): Promise<unknown> =>
   session.request('terminals/layout', {
     method: 'PUT',
-    body: JSON.stringify({ windows }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(LIMIT_MS),
   });
+const write = (session: Asks, windows: readonly SavedWindow[], screens: string): Promise<unknown> =>
+  put(session, { windows, ...(screens && { screens }) });
 
 /** The list once what is being written has arrived. It reads outside the lock: a hidden page waits until it is shown. */
-export const readLayout = async (session: Asks): Promise<SavedWindow[]> => {
+export const readLayout = async (session: Asks, of: Of = { screens: screenSet() }): Promise<SavedWindow[]> => {
   await inTurn(async () => {});
-  return read(session);
+  return read(session, of);
 };
 
 /** Its read names a method, so a busy NERV refuses it at once instead of keeping the lock. */
-export const changeLayout = (session: Asks, change: (stored: SavedWindow[]) => SavedWindow[]): Promise<unknown> =>
-  inTurn(async () =>
-    write(session, change(await read(session, { method: 'GET', signal: AbortSignal.timeout(LIMIT_MS) }))),
-  );
+export const changeLayout = (
+  session: Asks,
+  change: (stored: SavedWindow[]) => SavedWindow[],
+  screens = screenSet(),
+): Promise<unknown> =>
+  inTurn(async () => {
+    const stored = await read(session, { screens }, { method: 'GET', signal: AbortSignal.timeout(LIMIT_MS) });
+    return write(session, change(stored), screens);
+  });
+
+/** What the window `id` shows is now `as`, or it is closed: in every set of screens, at its place in each. */
+export const changeWindow = (session: Asks, id: string, as: SavedWindow | null): Promise<unknown> =>
+  inTurn(() => put(session, { window: id, as }));
 
 /** Coding writes its own list; of the windows `theirs` it keeps what is stored. */
-export const saveCoding = (session: Asks, mine: SavedWindow[], theirs: readonly string[]): Promise<unknown> =>
+export const saveCoding = (
+  session: Asks,
+  mine: SavedWindow[],
+  theirs: readonly string[],
+  screens: string,
+): Promise<unknown> =>
   theirs.length
-    ? changeLayout(session, (stored) => withStored(mine, stored, theirs))
-    : inTurn(() => write(session, mine));
+    ? changeLayout(session, (stored) => withStored(mine, stored, theirs), screens)
+    : inTurn(() => write(session, mine, screens));
 
 /** `windows` where the terminal of the window `id` is now `to`, which may have been given a window already. */
 export function withId(windows: readonly SavedWindow[], id: string, to: string, conversation?: string): SavedWindow[] {
@@ -63,7 +86,7 @@ export const withStored = (
   mine.map((w) => {
     const kept = ids.includes(w.id) && stored.find((x) => x.id === w.id);
     if (!kept) return w;
-    const { state: _theirs, ...rest } = kept;
-    const { x, y, width, height, state } = w;
-    return { ...rest, x, y, width, height, ...(state && { state }) };
+    const { state: _theirs, own: _mark, ...rest } = kept;
+    const { x, y, width, height, state, own } = w;
+    return { ...rest, x, y, width, height, ...(own && { own }), ...(state && { state }) };
   });

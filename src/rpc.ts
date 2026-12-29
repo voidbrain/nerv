@@ -201,6 +201,7 @@ export const communicationGraph = [
       'terminal.openForget',
       'terminal.layout',
       'terminal.saveLayout',
+      'terminal.changeWindow',
       'terminal.forgetUnpaired',
       'terminal.usedCommands',
       'terminal.useCommand',

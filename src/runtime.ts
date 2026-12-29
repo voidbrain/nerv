@@ -6,7 +6,7 @@ import { provideModelLists, type ListedModel, type ModelLists } from './runner-m
 import type { NoticeLevel } from './notice-levels.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import { gitSettingsOver, type GitSettingsApi } from './git-settings.ts';
-import type { OpenTerminalRecord } from './terminal-layout.ts';
+import type { LayoutOf, OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
@@ -909,11 +909,11 @@ export class Runtime implements StoreApi {
     await this.nervous.call('terminal.openForget', { id });
   }
   /** F-174-T03: where a device last had its terminal windows. */
-  terminalLayout(device: string): Promise<SavedWindow[]> {
-    return this.nervous.call('terminal.layout', { device }) as Promise<SavedWindow[]>;
+  terminalLayout(device: string, of: LayoutOf = {}): Promise<SavedWindow[]> {
+    return this.nervous.call('terminal.layout', { device, ...of }) as Promise<SavedWindow[]>;
   }
-  async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
-    await this.nervous.call('terminal.saveLayout', { device, windows });
+  async saveTerminalLayout(device: string, windows: SavedWindow[], screens?: string): Promise<void> {
+    await this.nervous.call('terminal.saveLayout', { device, windows, ...(screens && { screens }) });
   }
   /** F-174-T68: deletes the layouts of devices that are no longer paired. */
   async forgetUnpairedLayouts(paired: string[]): Promise<void> {
