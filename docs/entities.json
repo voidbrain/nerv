@@ -4188,6 +4188,31 @@
         "EvaInstancesSnapshot",
         "EvaMachineInstances"
       ]
+    },
+    {
+      "id": "project-finding",
+      "what": "What a project keeper read of each duty of a project: its findings, or why it could not be read",
+      "truth": "NERV SQLite keeper_readings and keeper_findings (F-256-T12)",
+      "module": "src/keeper.ts (ProjectReadings, KeeperStore)",
+      "repeats": [],
+      "proposal": "Keep: the one reader. The page of F-256-T14 takes it from here.",
+      "file": "src/keeper.ts",
+      "names": [
+        "ProjectReadings",
+        "KeeperStore"
+      ]
+    },
+    {
+      "id": "schedule",
+      "what": "A schedule and its runs: the owner's, and NERV's own look of the project keepers",
+      "truth": "NERV SQLite schedules and schedule_runs (F-256-T03)",
+      "module": "src/schedules.ts (Schedules)",
+      "repeats": [],
+      "proposal": "Keep: the one store.",
+      "file": "src/schedules.ts",
+      "names": [
+        "Schedules"
+      ]
     }
   ],
   "overlaps": [

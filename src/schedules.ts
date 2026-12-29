@@ -6,7 +6,10 @@ import { transaction } from './sqlite-transaction.ts';
 
 /** F-256-T03: the owner's general schedule: its store, its time rules and the decision to start a run. */
 export type ScheduleWhen =
-  { once: { day: string; time: string } } | { daily: { time: string } } | { weekly: { days: number[]; time: string } };
+  | { once: { day: string; time: string } }
+  | { daily: { time: string } }
+  | { weekly: { days: number[]; time: string } }
+  | { hourly: { minute: number } };
 export type ScheduleJob =
   | { kind: 'request'; request: string }
   | { kind: 'check'; check: string }
@@ -52,8 +55,10 @@ export interface ScheduleDecision {
   job: ScheduleJob;
 }
 
+/** F-256-T12: the look of the project keepers (src/keeper-watch.ts), done by plain code: no model run is made for it. */
+export const KEEPER_CHECK = 'project-keepers';
 /** The fixed list of checks NERV's own code offers (F-256-T07 adds its first). */
-export const SCHEDULE_CHECKS = ['river-and-prs'] as const;
+export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK] as const;
 export const MAX_SCHEDULES = 20;
 const SHARE_LIMIT = 0.9;
 const LATE_AFTER_MS = 2 * 60_000;
@@ -106,8 +111,8 @@ export function validateSchedule(value: unknown): ScheduleInput {
       instruction: text(j.instruction, 'instruction', 2000),
     };
   } else throw Error('Unknown schedule job kind.');
-  const w = record(input.when, 'when', ['once', 'daily', 'weekly']);
-  if (Object.keys(w).length !== 1) throw Error('Choose one schedule rule: once, daily or weekly.');
+  const w = record(input.when, 'when', ['once', 'daily', 'weekly', 'hourly']);
+  if (Object.keys(w).length !== 1) throw Error('Choose one schedule rule: once, hourly, daily or weekly.');
   let when: ScheduleWhen;
   if (w.once !== undefined) {
     const o = record(w.once, 'when', ['day', 'time']);
@@ -115,6 +120,11 @@ export function validateSchedule(value: unknown): ScheduleInput {
     if (typeof day !== 'string' || !DAY.test(day) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day)
       throw Error('A one-time schedule needs a real day, YYYY-MM-DD.');
     when = { once: { day, time: time(o.time) } };
+  } else if (w.hourly !== undefined) {
+    const { minute } = record(w.hourly, 'when', ['minute']);
+    if (!Number.isInteger(minute) || (minute as number) < 0 || (minute as number) > 59)
+      throw Error('An hourly schedule needs a minute, 0 to 59.');
+    when = { hourly: { minute: minute as number } };
   } else if (w.daily !== undefined) {
     when = { daily: { time: time(record(w.daily, 'when', ['time']).time) } };
   } else {
@@ -145,7 +155,7 @@ function fire(day: string, at: string, timeZone: string): Date {
   }
   return guess;
 }
-const timeOf = (when: ScheduleWhen): string =>
+const timeOf = (when: Exclude<ScheduleWhen, { hourly: unknown }>): string =>
   'once' in when ? when.once.time : 'daily' in when ? when.daily.time : when.weekly.time;
 
 /** The first run strictly after `after`; null when a one-time schedule's time has passed. */
@@ -153,6 +163,11 @@ export function nextRun(when: ScheduleWhen, after: Date, timeZone: string): Date
   if ('once' in when) {
     const t = fire(when.once.day, when.once.time, timeZone);
     return t > after ? t : null;
+  }
+  if ('hourly' in when) {
+    const minute = Math.floor(after.getTime() / 60_000);
+    const wait = (when.hourly.minute - (localClock(after, timeZone).minutes % 60) + 60) % 60;
+    return new Date((minute + (wait || 60)) * 60_000);
   }
   const start = localClock(after, timeZone).date;
   for (let i = 0; i < 9; i++) {
@@ -165,12 +180,12 @@ export function nextRun(when: ScheduleWhen, after: Date, timeZone: string): Date
 }
 
 /**
- * How long a missed run can still run: a one-time one until it has run or is deleted (null), a weekly one until its
- * next time, a daily one until local midnight, as watches do.
+ * How long a missed run can still run: a one-time one until it has run or is deleted (null), an hourly or weekly one
+ * until its next time, a daily one until local midnight, as watches do.
  */
 export function lateUntil(when: ScheduleWhen, planned: Date, timeZone: string): Date | null {
   if ('once' in when) return null;
-  if ('weekly' in when) return nextRun(when, planned, timeZone);
+  if ('weekly' in when || 'hourly' in when) return nextRun(when, planned, timeZone);
   return localInstant(addDays(localClock(planned, timeZone).date, 1), 0, timeZone);
 }
 
@@ -218,27 +233,46 @@ export class Schedules {
 
   add(value: unknown, now = new Date()): ScheduleRow {
     const input = validateSchedule(value);
+    if ('hourly' in input.when) throw Error('The shortest interval of a schedule is a day.');
+    if (input.job.kind === 'check' && input.job.check === KEEPER_CHECK) throw Error('NERV has that schedule already.');
     return transaction(this.db, () => {
-      const live = this.db.prepare("SELECT count(*) AS n FROM schedules WHERE state IN ('on','paused')").get() as {
-        n: number;
-      };
+      const live = this.db
+        .prepare("SELECT count(*) AS n FROM schedules WHERE state IN ('on','paused') AND id LIKE 'sched:%'")
+        .get() as { n: number };
       if (live.n >= MAX_SCHEDULES) throw Error(`There can be at most ${MAX_SCHEDULES} schedules.`);
       const next = nextRun(input.when, now, input.timeZone);
       if (!next) throw Error('That time has already passed.');
       const id = `sched:${randomUUID()}`;
-      this.db
-        .prepare("INSERT INTO schedules VALUES(?,?,?,?,?,'on',?,?)")
-        .run(
-          id,
-          input.name,
-          JSON.stringify(input.job),
-          JSON.stringify(input.when),
-          input.timeZone,
-          next.toISOString(),
-          now.toISOString(),
-        );
+      this.insert(id, input, next, now);
       return this.get(id)!;
     });
+  }
+
+  /**
+   * F-256-T12: a schedule of NERV itself, made once under its own ID beside the owner's: paused it stays paused, and
+   * deleted it is not made again (undefined).
+   */
+  keepOwn(id: `nerv:${string}`, value: ScheduleInput, now = new Date()): ScheduleRow | undefined {
+    const input = validateSchedule(value);
+    return transaction(this.db, () => {
+      const next = nextRun(input.when, now, input.timeZone);
+      if (next && !this.db.prepare('SELECT 1 FROM schedules WHERE id=?').get(id)) this.insert(id, input, next, now);
+      return this.get(id);
+    });
+  }
+
+  private insert(id: string, input: ScheduleInput, next: Date, now: Date): void {
+    this.db
+      .prepare("INSERT INTO schedules VALUES(?,?,?,?,?,'on',?,?)")
+      .run(
+        id,
+        input.name,
+        JSON.stringify(input.job),
+        JSON.stringify(input.when),
+        input.timeZone,
+        next.toISOString(),
+        now.toISOString(),
+      );
   }
 
   private get(id: string): ScheduleRow | undefined {

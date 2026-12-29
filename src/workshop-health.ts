@@ -107,6 +107,8 @@ export interface ProjectHealth {
   harnessVersion: string | null;
   lastAudit: string | null;
   reviews: Review[];
+  /** F-256-T12: when the index last read the project (null: it does not say); absent from an index that sends none. */
+  readAt?: string | null;
   /** F-166-T07: absent from a cache built before the index served them. */
   activities?: Activity[];
   /** F-166-T11: the `@voidbrain/bricks` version the project depends on (null: no Bricks), and the newest release. */
@@ -216,12 +218,17 @@ export function readHealthAnswer(value: unknown): {
     throw new Error('not a project_health answer');
   // F-166-T25: the newest Bricks release comes once beside the projects (coordinator:F-033-T31); each project gets it.
   const latestBricks = 'latestBricks' in a ? { latestBricks: versionOrNull(a.latestBricks) } : {};
+  const updated = Array.isArray(a.updated) ? (a.updated as ({ repo?: unknown; at?: unknown } | null)[]) : null;
   const projects = a.projects.map((p: unknown): ProjectHealth => {
     const x = p as Record<string, unknown> | null;
     if (!x || typeof x.repo !== 'string' || !REPO.test(x.repo) || !Array.isArray(x.reviews))
       throw new Error('the index sent a malformed project');
     if (x.harnessVersion !== null && typeof x.harnessVersion !== 'string')
       throw new Error('the index sent a malformed harness version');
+    const read = updated?.find((u) => u?.repo === x.repo);
+    const readAt = read?.at ?? null;
+    if (readAt !== null && (typeof readAt !== 'string' || Number.isNaN(Date.parse(readAt))))
+      throw new Error('the index sent a malformed time');
     return {
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
@@ -229,6 +236,7 @@ export function readHealthAnswer(value: unknown): {
       ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
       ...('latestRelease' in x ? { latestHarness: versionOrNull(x.latestRelease) } : {}),
       ...('harnessOptIns' in x ? { harnessOptIns: readOptIns(x.harnessOptIns) } : {}),
+      ...(read ? { readAt } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
