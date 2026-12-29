@@ -1,7 +1,7 @@
 /**
  * F-256-T14: reads each project's rules and what stands behind each, at the commit of its main in the live index's
  * clones. The rules, their ids and their answers are read by the harness's own tools/check-rules.mjs (its types are in
- * tools/check-rules.d.mts), so the page and the check cannot differ; whether a check holds is for the project's CI,
+ * tools/check-rules.d.mts and tools/procedures.d.mts), so the page and the check cannot differ; whether a check holds is for the project's CI,
  * which runs it. Nothing runs here. What cannot be read says why. Plain TypeScript.
  */
 import { execFile } from 'node:child_process';
@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { enforced, type RuleAnswer } from '../tools/check-rules.mjs';
+import { procedureAnswers } from '../tools/procedures.mjs';
 import { gitCommandEnv } from './coding-job.ts';
 import {
   BEHIND,
@@ -24,6 +25,8 @@ import type { LiveIndexHealthView, ProjectHealth } from './workshop-health.ts';
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const OWN = 'docs/rules-enforced.json';
 const SHARED = 'tools/rules-enforced.json';
+/** The procedure pages the harness's check reads when a project names none. */
+const PAGES = ['docs/BACKLOG-RULES.md', 'docs/backlog/*.md', 'docs/agents/*.md'];
 
 type Read = Pick<Extract<ProjectRules, { commit: string }>, 'commit' | 'counts' | 'rules' | 'procedures'>;
 
@@ -49,19 +52,37 @@ async function readProject(git: (...args: string[]) => Promise<string>, commit: 
   const [shared, own] = [await json(SHARED), await json(OWN)];
   const paths = (await git('ls-tree', '-r', '-z', '--name-only', commit)).split('\0');
   const stamp = paths.includes('.harness.json') ? await json('.harness.json') : {};
-  const agents = (stamp['rules'] as { agents?: string } | undefined)?.agents ?? 'AGENTS.md';
+  const cfg = stamp['rules'] as { agents?: string; procedures?: string[] } | undefined;
+  const agents = cfg?.agents ?? 'AGENTS.md';
+  const shapes = (cfg?.procedures ?? PAGES).map((p) => p.split('*'));
+  const pages = paths.filter((p) =>
+    shapes.some(([start = '', end]) =>
+      end === undefined
+        ? p === start
+        : p.startsWith(start) && p.endsWith(end) && !p.slice(start.length, -end.length).includes('/'),
+    ),
+  );
   if (!paths.includes(agents)) throw new Error(`${agents} is not on main.`);
   // The pages the harness's tool reads, in a folder of their own: a bare clone has no files.
   const root = await mkdtemp(join(tmpdir(), 'nerv-rules-'));
   let list: ReturnType<typeof enforced>['list'];
+  let procedures: BehindCounts | null = null;
   try {
     for (const path of paths.filter(
-      (p) => p === agents || p.startsWith('docs/agents/areas') || p === OWN || p === SHARED,
+      (p) => pages.includes(p) || p === agents || p.startsWith('docs/agents/areas') || p === OWN || p === SHARED,
     )) {
       await mkdir(dirname(join(root, path)), { recursive: true });
       await writeFile(join(root, path), await show(path));
     }
     ({ list } = enforced(root, stamp, agents));
+    const rulePages = new Set(list.map((r) => r.file));
+    if (shared['procedures'])
+      procedures = count(
+        procedureAnswers(
+          root,
+          pages.filter((p) => !rulePages.has(p)),
+        ).list.map((l) => behindOf(l.entry)),
+      );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -70,14 +91,11 @@ async function readProject(git: (...args: string[]) => Promise<string>, commit: 
   const rules = [...new Map([...list].reverse().map((r) => [r.id, r])).values()]
     .reverse()
     .map(({ id, file, rule, entry }): RuleLine => ({ id, file, rule, ...behindOf(entry) }));
-  const pages = [shared['procedures'], own['procedures']].filter((p) => p !== undefined);
   return {
     commit,
     counts: count(rules),
     rules,
-    procedures: pages.length
-      ? count(Object.values(Object.assign({}, ...pages) as Record<string, RuleAnswer>).map(behindOf))
-      : null,
+    procedures,
   };
 }
 
