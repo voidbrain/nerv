@@ -218,13 +218,10 @@ for (const [language, words] of /** @type {const} */ ([
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        const size = (/** @type {number} */ width, /** @type {number} */ height, mobile = false) =>
+          page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
         // The whole Summary in the window: axe gives no answer for a cell that the window's edge cuts.
-        await page('Emulation.setDeviceMetricsOverride', {
-          width: 1440,
-          height: 1600,
-          deviceScaleFactor: 1,
-          mobile: false,
-        });
+        await size(1440, 1600);
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
         // the language arrives from the service just after the first render
@@ -629,12 +626,7 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'focus back on the mark',
         );
-        await page('Emulation.setDeviceMetricsOverride', {
-          width: 390,
-          height: 844,
-          deviceScaleFactor: 2,
-          mobile: true,
-        });
+        await size(390, 844, true);
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
         await svgStill(evaluate, 'nerv-live-index-card');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
