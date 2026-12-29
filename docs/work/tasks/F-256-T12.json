@@ -2,6 +2,15 @@
   "version": 1,
   "parent": "F-256",
   "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 3054,
+      "train": 3065,
+      "commit": "9931430e419eaed56be7a4c374f7fd5b3932560c"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
