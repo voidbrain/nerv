@@ -97,7 +97,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // The Coordinator goes away; Refresh reads again.
           up = false;
-          await evaluate(`${q('ws-refresh')}.click()`);
+          await evaluate(`${q('ws-refresh')}.querySelector('button').click()`);
           await until(`!!${q('li-stale')}`, 10000);
           assert.match(await evaluate(`${q('li-stale')}.textContent.trim()`), words.line);
           assert.ok(await evaluate(`!!${card}`), 'the views keep the last good index');
@@ -156,7 +156,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // The index is back: the line goes and the PR actions work again.
           up = true;
-          await evaluate(`${q('ws-refresh')}.click()`);
+          await evaluate(`${q('ws-refresh')}.querySelector('button').click()`);
           await until(`!${q('li-stale')}`, 10000);
           await until(`${q('li-order-commit-note')}?.textContent.trim() !== ${JSON.stringify(words.waits)}`, 10000);
           assert.deepEqual(errors, [], 'no page errors');

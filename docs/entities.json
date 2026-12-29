@@ -192,6 +192,18 @@
       ]
     },
     {
+      "id": "page-header",
+      "what": "The header of every NERV page: its name, the connection, the rings, the queues' buttons, the links to the other pages and the Display menu",
+      "truth": "NERV",
+      "module": "web/src/dashboard/page-header.ts",
+      "repeats": [],
+      "proposal": "Keep: the one header, on 🧱 Bricks' bx-app-header; its links are web/src/dashboard/page-links.ts. test/one-header.browser.mjs refuses a page without it.",
+      "file": "web/src/dashboard/page-header.ts",
+      "names": [
+        "PageHeader"
+      ]
+    },
+    {
       "id": "search",
       "what": "Finding records, steps, areas and ideas",
       "truth": "🚦 Coordinator search",
@@ -3833,6 +3845,17 @@
       ]
     },
     {
+      "id": "web/page-links",
+      "what": "the pages with NERV's header, their names and the links between them",
+      "truth": "Written once, in web/src/dashboard/page-links.ts",
+      "module": "web/src/dashboard/page-links.ts",
+      "repeats": [],
+      "file": "web/src/dashboard/page-links.ts",
+      "names": [
+        "NervPage"
+      ]
+    },
+    {
       "id": "web/positions-draft",
       "what": "As the order draft (workshop-v2.md, \"Where state lives\")",
       "truth": "Written once, in web/src/positions-draft.ts",
@@ -3941,6 +3964,17 @@
       "file": "web/src/river-tools.ts",
       "names": [
         "RiverTools"
+      ]
+    },
+    {
+      "id": "web/running-agents",
+      "what": "the agents that work now, on the header and in the Dashboard's panel",
+      "truth": "Written once, in web/src/running-agents.ts",
+      "module": "web/src/running-agents.ts",
+      "repeats": [],
+      "file": "web/src/running-agents.ts",
+      "names": [
+        "RunningAgents"
       ]
     },
     {

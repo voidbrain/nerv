@@ -138,7 +138,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!document.querySelector('[data-testid="tm-screen"] .xterm-rows')`, 30000);
         await until(`document.querySelector('bx-window-layout')?.classList.contains('bx-wl-over-page')`, 5000);
         const geometry = await evaluate(`(() => {
-          const head = document.querySelector('header.dash-head').getBoundingClientRect();
+          const head = document.querySelector('nerv-page-header').getBoundingClientRect();
           const area = document.getElementById('tm-windows');
           const rect = area.getBoundingClientRect();
           const slot = document.querySelector('.area-slot').getBoundingClientRect();
@@ -178,7 +178,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Drag the first window upward above the section into the header: it rises above the bar and stops at the header.
         const drag = await evaluate(`(() => {
           const title = ${windows}[0].querySelector('.bx-wl-title').getBoundingClientRect();
-          const head = document.querySelector('header.dash-head').getBoundingClientRect();
+          const head = document.querySelector('nerv-page-header').getBoundingClientRect();
           const hide = document.querySelector('[data-testid="tm-hide"]').getBoundingClientRect();
           return {
             x: title.left + 80,
@@ -195,7 +195,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 200));
         const afterDrag = await evaluate(`(() => {
           const r = ${windows}[0].getBoundingClientRect();
-          const head = document.querySelector('header.dash-head').getBoundingClientRect();
+          const head = document.querySelector('nerv-page-header').getBoundingClientRect();
           return { top: r.top, headBottom: head.bottom };
         })()`);
         assert.ok(
@@ -220,7 +220,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         const afterReload = await evaluate(`(() => {
           const r = ${windows}[0].getBoundingClientRect();
-          const head = document.querySelector('header.dash-head').getBoundingClientRect();
+          const head = document.querySelector('nerv-page-header').getBoundingClientRect();
           const hide = document.querySelector('[data-testid="tm-hide"]').getBoundingClientRect();
           return { top: r.top, headBottom: head.bottom, hideBottom: hide.bottom };
         })()`);
@@ -229,7 +229,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // B-626: a header that grows takes the windows along in the same frame. This observer comes after the page's own,
         // so it runs in the frame in which the header grew, before that frame is painted.
         const grown = await evaluate(`new Promise((done) => {
-          const head = document.querySelector('header.dash-head');
+          const head = document.querySelector('nerv-page-header');
           const before = head.getBoundingClientRect().bottom;
           const seen = new ResizeObserver(() => {
             const headBottom = head.getBoundingClientRect().bottom;
@@ -316,7 +316,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await setSize(820, 900);
         await until(
           `(() => {
-            const head = document.querySelector('header.dash-head').getBoundingClientRect();
+            const head = document.querySelector('nerv-page-header').getBoundingClientRect();
             const area = document.getElementById('tm-windows').getBoundingClientRect();
             return head.bottom > ${geometry.headBottom} + 4 && area.top >= head.bottom - 1;
           })()`,

@@ -61,7 +61,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       const text = (e) => `(${e}?.textContent ?? '').replace(/\\s+/g, ' ')`;
       const press = (q, what) => `${row(q)}.querySelector('[data-queue-button="${what}"] button')`;
       const name = (button) => `${button}?.getAttribute('aria-label')`;
-      const all = `document.querySelector('.dash-head [data-testid="pause-all"] button')`;
+      const all = `document.querySelector('nerv-page-header [data-testid="pause-all"] button')`;
       const night = `document.querySelector('nerv-timeline [data-cal-night-action="hold"] button')`;
       const dialog = `document.querySelector('nerv-timeline [data-testid="queue-stop"] dialog')`;
       try {
@@ -169,7 +169,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           );
           assert.equal(await evaluate(`!!${night}`), false, "no buttons on the removed queue's night");
           const inPanel = (q) => `document.querySelector('[data-testid="agents-panel"] [data-queue-row="${q}"]')`;
-          await evaluate(`document.querySelector('.dash-head [data-testid="running-agents"] button').click()`);
+          await evaluate(`document.querySelector('nerv-page-header [data-testid="running-agents"] button').click()`);
           await until(`!!${inPanel(1)}`);
           assert.equal(await evaluate(`!!${inPanel(2)} || !!${inPanel(8)}`), false);
           await evaluate(`document.querySelector('[data-testid="agents-panel"] .head button').click()`);

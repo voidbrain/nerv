@@ -53,7 +53,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               'River is pressed',
             );
             assert.ok(await evaluate(shown('[data-testid="rv-tools"]')), 'the River toolbar shows');
-            assert.ok(await evaluate(shown('.dash-head nav a')), 'the page links show');
+            assert.ok(await evaluate(shown('nerv-page-header nav a')), 'the page links show');
             assert.equal(await evaluate(`!!document.querySelector('[data-testid="rv-back"]')`), false, 'no crumb');
             assert.equal(
               await evaluate(`document.documentElement.scrollWidth <= ${width + 1}`),

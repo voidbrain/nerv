@@ -11,12 +11,12 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
     await browser(async ({ page, evaluate, until, errors }) => {
       const PAGES = /** @type {const} */ ({
         '/': 'nerv-home',
-        '/full#health': '[data-testid="nav-workshop"]',
-        '/workshop': '[data-testid="nav-coding"]',
+        '/full#health': 'nerv-page-header a[href="/workshop"]',
+        '/workshop': 'nerv-page-header a[href="/coding"]',
         '/coding': '[data-testid="cj-all"]',
         '/coding/jobs?q=week': 'nerv-jobs-list',
-        '/apps': '[data-testid="nav-workshop"]',
-        '/gauntlet': '[data-testid="nav-workshop"]',
+        '/apps': 'nerv-page-header a[href="/workshop"]',
+        '/gauntlet': 'nerv-page-header a[href="/workshop"]',
       });
       const here = 'location.pathname + location.search + location.hash';
       const on = (/** @type {keyof typeof PAGES} */ url) =>
@@ -29,9 +29,9 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
       await on('/');
       await link('nerv-home a[href="/full#health"]');
       await on('/full#health');
-      await link('[data-testid="nav-workshop"]');
+      await link('nerv-page-header a[href="/workshop"]');
       await on('/workshop');
-      await link('[data-testid="nav-coding"]');
+      await link('nerv-page-header a[href="/coding"]');
       await on('/coding');
       await link('[data-testid="cj-all"]');
       await until(`location.pathname === '/coding/jobs' && !!document.querySelector('nerv-jobs-list')`, 20000);
@@ -43,7 +43,7 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
       );
       await on('/coding/jobs?q=week');
       assert.equal(await evaluate('history.length'), before);
-      await link('[data-testid="nav-apps"]');
+      await link('nerv-page-header a[href="/apps"]');
       await on('/apps');
 
       // Back over each of them, one by one, then forward again.
@@ -69,7 +69,7 @@ test('Back and Forward go through the pages as they were visited', { timeout: 12
       // So does a page loaded afresh, and an address NERV does not know, which opens Home.
       await page('Page.navigate', { url: origin + '/gauntlet' });
       await on('/gauntlet');
-      await link('[data-testid="nav-coding"]');
+      await link('nerv-page-header a[href="/coding"]');
       await on('/coding');
       await page('Page.navigate', { url: origin + '/nowhere' });
       await on('/');

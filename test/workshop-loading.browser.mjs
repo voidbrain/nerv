@@ -148,12 +148,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // Refresh: the data stays, a spinner beside the snapshot time, and every tab is read again.
           gate = new Promise((done) => (open = () => done(undefined)));
-          await evaluate(`${q('ws-refresh')}.click()`);
+          await evaluate(`${q('ws-refresh')}.querySelector('button').click()`);
           await until(`!!${spinner}`, 5000);
           assert.equal(await evaluate(`!!${skeleton}`), false, 'no skeleton on a refresh');
           assert.ok(await evaluate(`!!${q('wg-timeline')}`), 'the view keeps its data');
           // The header line with its spinner (the Timeline's own axe pass is test/workshop-timeline.browser.mjs).
-          const busy = await evaluate(axeRun('header.dash-head'));
+          const busy = await evaluate(axeRun('nerv-page-header'));
           assert.deepEqual(busy, NO_FINDINGS, `axe with the spinner: ${JSON.stringify(busy)}`);
           open();
           await until(`!${spinner}`, 10000);

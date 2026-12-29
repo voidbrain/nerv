@@ -199,6 +199,10 @@ interface Tick {
       gap: 6px 12px;
       align-items: center;
     }
+    /* Wholly in view after the scroll, also when its place falls between two pixels. */
+    .heard .acts {
+      scroll-margin-block: 4px;
+    }
     .heard {
       display: grid;
       gap: 6px;

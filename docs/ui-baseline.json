@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1319,
+  "total": 1288,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -104,12 +104,12 @@
       "canvas": 1,
       "look": 6
     },
-    "web/src/dashboard/shell.ts": {
-      "button": 2,
-      "copy": 5,
+    "web/src/dashboard/page-header.ts": {
       "header": 1,
-      "look": 12,
-      "nav": 1,
+      "tokens": 3
+    },
+    "web/src/dashboard/shell.ts": {
+      "look": 2,
       "tokens": 3
     },
     "web/src/database-connections.ts": {
@@ -205,10 +205,8 @@
       "look": 4
     },
     "web/src/home-page.ts": {
-      "copy": 3,
-      "header": 1,
-      "look": 7,
-      "nav": 1
+      "copy": 2,
+      "look": 5
     },
     "web/src/inbox-panel.ts": {
       "copy": 3
@@ -238,7 +236,7 @@
       "tokens": 2
     },
     "web/src/language-control.ts": {
-      "copy": 1,
+      "copy": 2,
       "look": 3,
       "option": 2,
       "select": 1
@@ -333,8 +331,7 @@
     "web/src/print-page.ts": {
       "copy": 1,
       "form": 1,
-      "header": 1,
-      "look": 4
+      "look": 2
     },
     "web/src/push-panel.ts": {
       "button": 1,
@@ -445,8 +442,8 @@
     "web/src/styles.css": {
       "copy": 1,
       "look": 25,
-      "rule for a plain element": 30,
-      "tokens": 121
+      "rule for a plain element": 25,
+      "tokens": 117
     },
     "web/src/subscription-route.ts": {
       "copy": 1,
