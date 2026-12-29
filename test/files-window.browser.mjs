@@ -256,6 +256,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
           '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
         };
+        // B-647-T04: a new window opens on top of the others; side by side, axe reads each one whole.
+        await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
+        await new Promise((done) => setTimeout(done, 300));
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), { violations: [], undecided: [] });
         assert.deepEqual(
           await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, bx-file-tree, .path, .note)')),
@@ -322,6 +325,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const last = /** @type {string} */ (order.at(-1));
         const screen = `document.querySelector('.bx-wl-window[data-window-id="${last}"] [data-testid="tm-screen"]')`;
         assert.equal(await evaluate(`${named('Desktop')}.hasAttribute('draggable')`), false);
+        await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
+        await new Promise((done) => setTimeout(done, 300));
         await dragWithMouse({ page, on, evaluate }, named('plan.stl'), screen);
         await pasted(last, path);
 
