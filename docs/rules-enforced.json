@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "open": 0,
-  "note": "F-278-T03, 2026-12-29: the 19 open rules were answered. Nine have a check with a test that shows the refusal (test/rules-source.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs). Ten are for the reviewer or the owner's permission block: the Swift rules (native/ tests run on the Mac, not in CI), the two actions.args and executors boundaries (no import check can tell a call from a tool listing), UI ownership (the Harness's ui-own check is not in this repository), literal user text outside i18n and notice levels (a source read cannot decide them).",
+  "open": 1,
+  "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05).",
   "rules": {
     "65266802": {
       "rule": "`npm test` covers restart, duplicates, cancellation, and HTTP authentication.",
@@ -28,8 +28,9 @@
     },
     "dcd88ae9": {
       "rule": "NERV install folder: the live launchd service `io.nerv.agent` runs from `~/.nerv",
-      "by": "judgement",
-      "who": "the owner's permission block on writes and git in ~/.nerv-app, and the guard.mjs hook in each settings.json"
+      "by": "open",
+      "step": "F-278-T05",
+      "note": "the guard has an adapter for Claude Code, but no hook in the settings runs it: the owner's yes is needed"
     },
     "4d37d934": {
       "rule": "SQLite delivery means local durable inbox delivery, not a phone notification.",
@@ -169,8 +170,9 @@
     },
     "70d86a0e": {
       "rule": "**Bricks first, and each thing in its domain** (owner 2026-12-04, F-178): 🧱 Bri",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, against the style guide (the Harness's ui-own check is not in this repository yet)"
+      "by": "check",
+      "check": "check:conventions",
+      "proof": "test/bricks-first.test.ts"
     },
     "dfdafcde": {
       "rule": "**A Bricks next build, for at most 3 days** (F-178-T18): a Bricks-first change m",
@@ -204,8 +206,9 @@
     },
     "61a27d5d": {
       "rule": "English is the default UI language with Italian switching; CLI commands and raw ",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, reading the templates and the Italian catalogue"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "0ebe11df": {
       "rule": "The NERV dashboard lives in `web/public/dashboard/` (`dashboard.js` simulation, ",
@@ -243,8 +246,9 @@
     },
     "66d11413": {
       "rule": "Read `native/README.md` and the current pairing decision. Never ship root/provid",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, and the pairing decision in native/README.md"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "26ae86ca": {
       "rule": "Native TLS is opt-in and pinned before sending a ticket/client token; no blanket",
@@ -270,18 +274,21 @@
     },
     "4df7193a": {
       "rule": "Enable establishes a current-head baseline; checkpoints contain sequence plus de",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "bcc96529": {
       "rule": "Validate a whole page's order and positions before posting, but never refuse it ",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "5a32a276": {
       "rule": "Service commands are fixed user `launchctl` actions with timeouts and a separate",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "1706754d": {
       "rule": "Native background polling uses `/api/status`, never a recurring full doctor/SQLi",
@@ -308,8 +315,9 @@
     },
     "24dd5a38": {
       "rule": "Notice levels (F-249-T02, `src/notice-levels.ts`): every sender of a proactive n",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, against docs/design/telegram-notice-levels.md"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "54c5dfe3": {
       "rule": "Push first, Telegram as fallback (F-004-T09, F-124; briefs since F-133): the tic",
@@ -324,8 +332,9 @@
     },
     "de09aee8": {
       "rule": "Every agent action goes through `Ledger.propose` and every executor call through",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request (twenty files import src/executors.ts for tool lists, so no import rule can tell a call from a listing)"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "766cf8c5": {
       "rule": "The Scrolls come from `scrolls.json` in the data home (`readScrolls` in `src/con",
@@ -401,8 +410,9 @@
     },
     "13a42f3c": {
       "rule": "An action's arguments, card and error are kept with secrets hidden (B-598, `reda",
-      "by": "judgement",
-      "who": "the independent reviewer of the pull request, who reads every new use of actions.args"
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
     },
     "d006b8e5": {
       "rule": "Card arguments are capped at 8 KB and pages at 5 cards. `src/events.ts` owns the",
