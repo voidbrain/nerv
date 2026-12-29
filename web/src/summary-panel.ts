@@ -101,7 +101,9 @@ import { ownerLegend, ownerMarks } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { procedureColumn } from './procedure-icon.ts';
-import { sectionOpen, setSectionOpen } from './side-sections.ts';
+import { RulesMap } from './rules-map.ts';
+import { rulesTitle } from './rules-words.ts';
+import { setSectionOpen, SUMMARY_SECTIONS, summaryFolds, type SummarySection } from './side-sections.ts';
 import { SummaryToCheck } from './summary-to-check.ts';
 
 /**
@@ -118,9 +120,6 @@ const STATE_TONE: Record<WorkGraphNodeState, ChartTone> = {
   locked: 'info',
   done: 'ok',
 };
-
-type SummarySection = 'charts' | 'projects' | 'areas';
-const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
 
 export const underDialog = (html: string): string =>
   html.replace(/<(\/?)h([1-6])\b/g, (_, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + 2)}`);
@@ -141,6 +140,7 @@ export const underDialog = (html: string): string =>
     BxStackedBarChart,
     BxSunburstChart,
     BxToggle,
+    RulesMap,
     SummaryToCheck,
   ],
   template: `
@@ -404,6 +404,8 @@ export const underDialog = (html: string): string =>
           }
         }
       </bx-disclosure>
+      <nerv-rules-map id="sm-sec-rules" class="sm-sec" data-testid="sm-sec-rules" [view]="view()" [repos]="repos()"
+        [open]="folds().rules" (openChange)="fold('rules', $event)" />
       @if (areaRows().length) {
         <bx-disclosure
           id="sm-sec-areas"
@@ -1557,20 +1559,17 @@ export class SummaryPanel {
   protected readonly shownSections = computed((): SummarySection[] => [
     ...(this.activeCharts() ? (['charts'] as const) : []),
     'projects',
+    'rules',
     ...(this.areaRows().length ? (['areas'] as const) : []),
   ]);
-  protected readonly folds = signal<Record<SummarySection, boolean>>({
-    charts: sectionOpen('summaryCharts'),
-    projects: sectionOpen('summaryProjects'),
-    areas: sectionOpen('summaryAreas'),
-  });
+  protected readonly folds = signal(summaryFolds());
   protected sectionName(s: SummarySection): string {
     const t = this.t();
-    return { charts: t.smCharts, projects: t.smProjects, areas: t.smAreas }[s];
+    return { charts: t.smCharts, projects: t.smProjects, rules: rulesTitle(this.language.lang()), areas: t.smAreas }[s];
   }
   protected fold(s: SummarySection, open: boolean): void {
     this.folds.update((f) => ({ ...f, [s]: open }));
-    setSectionOpen(SECTION_KEYS[s], open);
+    setSectionOpen(SUMMARY_SECTIONS[s], open);
   }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected jump(s: SummarySection): void {

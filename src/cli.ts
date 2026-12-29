@@ -930,8 +930,8 @@ try {
             sessionFile: join(home, 'sessions.json'),
             // F-118: paired devices (hashed, 90 days unused, bound to the admin token).
             deviceFile: join(home, 'devices.json'),
-            // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
-            sshConfig: join(homedir(), '.ssh', 'config'),
+            sshConfig: join(homedir(), '.ssh', 'config'), // F-174-T24: only read, when the owner adds a host
+            indexClones: join(homedir(), '.coordinator-index', 'clones'), // F-256-T14: only read
             files: fileRoots,
             fileSaves: { record: records.file },
             // F-174-T18: NERV's own databases too, those read-only (owner 2026-12-19); F-174-T82 writes to the others.
