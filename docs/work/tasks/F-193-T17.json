@@ -22,7 +22,9 @@
     "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
     "The proposal follows the step's size, files and capabilities, and what each pilot finished before (runs, repeats, tokens, minutes)",
     "A local model is proposed only for kinds it passed (F-126-T13, F-126-T14); a failed job never moves to a paid model by itself",
-    "The review goes to another pilot on another model"
+    "The review goes to another pilot on another model",
+    "Owner 2026-12-29: \"so this is a 2 models jobs? is it the only case? how do we design that? is enforced?\" A step keeps who built it and who read it: both pilots, both models and the exact commit that was read. The landing is refused when the reading is missing where it is due, when both models are the same, or when the code changed after it",
+    "It is due only where a mistake is costly: code with a P1 record, security, harness files, and findings declined or closed with nothing to do. What a script can prove needs no second model"
   ],
   "dependsOn": [
     "F-193-T15"
