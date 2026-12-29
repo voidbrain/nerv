@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-166-T44",
+  "parent": "F-166",
+  "title": "An area several projects share is one card in the Workshop's areas panel",
+  "goal": "The owner sees each area once, with its totals, and picks it whole",
+  "status": "implemented",
+  "dependsOn": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "category": "code",
+  "resources": [
+    "src/workshop-areas.ts",
+    "web/src/areas-panel.ts",
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "test/workshop-areas.test.ts",
+    "test/workshop-area-pick.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": ["An area whose ID or title differs between projects is a data repair in that project, not here"],
+  "acceptance": [
+    "Areas with the same ID and title in several projects are one card with the projects' names and the summed counts and hours; hover, click and Shift act on all its parts",
+    "An ID or a title that only looks the same stays apart",
+    "Owner 2026-12-29, with a picture: the first area stood there twice, once for the harness and once for NERV",
+    "Test: test/workshop-areas.test.ts; in a browser test/workshop-area-pick.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29 at agent speed.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3047,
+      "note": "built"
+    }
+  ]
+}

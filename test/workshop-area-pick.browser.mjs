@@ -66,7 +66,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       liveIndexAreas: () => ({
         state: 'ready',
         problems: [],
-        areas: [area('alpha:api', 'Invented API'), area('alpha:ui', 'Invented UI'), area('beta:docs', 'Invented docs')],
+        areas: [
+          area('alpha:api', 'Invented API'),
+          area('alpha:ui', 'Invented UI'),
+          area('beta:docs', 'Invented docs'),
+          area('alpha:both', 'Invented rules'),
+          area('beta:both', 'Invented rules'),
+        ],
       }),
       liveIndexOrder: () => ({ state: 'ready', order: steps.map(([id]) => id) }),
     });
@@ -120,6 +126,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${shown} === '["alpha:F-002-T01"]'`, 5000);
         assert.equal(await evaluate(`${button('beta:docs')}.getAttribute('aria-pressed')`), 'false');
         await evaluate(click('alpha:ui'));
+        await until(`${shown} === ${JSON.stringify(all)}`, 5000);
+
+        // An area two projects share is one card with both names and the total; a click picks both parts.
+        assert.equal(await evaluate(`${button('beta:both')} === null`), true, 'no second card');
+        const shared = await evaluate(`${button('alpha:both')}.textContent.replace(/\\s+/g, ' ')`);
+        assert.match(shared, /Alpha · Beta.* 2 · 2 h/i);
+        await evaluate(click('alpha:both'));
+        await until(`${button('alpha:both')}.getAttribute('aria-pressed') === 'true' && ${shown} === '[]'`, 5000);
+        await evaluate(click('alpha:both'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
 
         // B-239: the phone. The page fits 390 px; the Now strip scrolls inside itself; axe clean.

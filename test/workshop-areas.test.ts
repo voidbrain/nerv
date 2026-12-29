@@ -6,6 +6,7 @@ import {
   areaHereCounts,
   areaPositions,
   nowLane,
+  joinSameAreas,
   pickAreas,
   readSolutionAreasAnswer,
   splitFinishedAreas,
@@ -170,6 +171,54 @@ describe('F-164-T39 picking areas', () => {
     assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', true), ['alpha:api', 'beta:ui']);
     assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', true), ['beta:ui']);
     assert.deepEqual(pickAreas([], 'beta:ui', true), ['beta:ui']);
+  });
+});
+
+describe('one area, several projects', () => {
+  const part = (rank: number, repo: string, id: string, title: string, n: number) => ({
+    rank,
+    ref: `${repo}:${id}`,
+    repo,
+    id,
+    title,
+    known: true,
+    done: n,
+    implemented: n,
+    open: n,
+    hoursLeft: n + 0.5,
+  });
+
+  it('is one card with the totals, at the place of its first part', () => {
+    const cards = joinSameAreas([
+      part(1, 'alpha', 'rules', 'Rules enforced', 1),
+      part(2, 'beta', 'speed', 'Speed', 5),
+      part(3, 'beta', 'rules', 'Rules enforced', 2),
+    ]);
+    assert.deepEqual(
+      cards.map((c) => [c.title, c.refs, c.repos, c.done, c.implemented, c.open, c.hoursLeft]),
+      [
+        ['Rules enforced', ['alpha:rules', 'beta:rules'], ['alpha', 'beta'], 3, 3, 3, 4],
+        ['Speed', ['beta:speed'], ['beta'], 5, 5, 5, 5.5],
+      ],
+    );
+  });
+
+  it('stays two cards when only the ID or only the title is the same', () => {
+    const cards = joinSameAreas([
+      part(1, 'alpha', 'upkeep', 'Audits and tests', 1),
+      part(2, 'beta', 'upkeep', 'Licences', 1),
+      part(3, 'beta', 'checks', 'Audits and tests', 1),
+    ]);
+    assert.equal(cards.length, 3);
+  });
+
+  it('is picked and left whole', () => {
+    const refs = ['alpha:rules', 'beta:rules'];
+    assert.deepEqual(pickAreas([], refs, false), refs);
+    assert.deepEqual(pickAreas(refs, refs, false), []);
+    assert.deepEqual(pickAreas(['beta:speed'], refs, true), ['beta:speed', ...refs]);
+    assert.deepEqual(pickAreas(['alpha:rules'], refs, true), refs);
+    assert.deepEqual(pickAreas(['beta:speed', ...refs], refs, true), ['beta:speed']);
   });
 });
 
