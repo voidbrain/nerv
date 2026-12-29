@@ -1,0 +1,24 @@
+# From the project harness (F-106-T03): pinned workflow actions never move on their own; one pull request a week moves
+# them together. Owner 2026-12-29: packages too. One pull request a week for small updates, one for each major one; a
+# version is taken a week after its release. Security updates do not wait for this. Bricks comes from its own builds.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: '@voidbrain/bricks'
+    groups:
+      small-updates:
+        update-types: [minor, patch]
