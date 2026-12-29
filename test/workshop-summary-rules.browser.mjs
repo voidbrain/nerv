@@ -55,6 +55,14 @@ for (const [language, words] of /** @type {const} */ ([
         step: 'Open the step',
         never: 'Never:',
         reach: { lander: 'Each project', dispatcher: 'Each machine', kaji: 'All projects', reviewer: 'Each change' },
+        when: { scheduler: 'All the time', kaji: 'Every week', owner: 'At an event' },
+        held: {
+          dispatcher: 'Refused without it',
+          coordinator: 'Late is a finding',
+          misato: 'Not yet',
+          kaji: 'Not built',
+        },
+        count: 'Open: 9 · Part open: 4 · Late: 1 · Not known: 2 · Filled: 5',
         outside: 'With what belongs to no project:',
       },
     },
@@ -90,6 +98,14 @@ for (const [language, words] of /** @type {const} */ ([
           kaji: 'Tutti i progetti',
           reviewer: 'Ogni modifica',
         },
+        when: { scheduler: 'Sempre', kaji: 'Ogni settimana', owner: 'A un evento' },
+        held: {
+          dispatcher: 'Senza non si va avanti',
+          coordinator: 'Il ritardo è un rilievo',
+          misato: 'Non ancora',
+          kaji: 'Da costruire',
+        },
+        count: 'Aperto: 9 · Aperto in parte: 4 · In ritardo: 1 · Non noto: 2 · Coperto: 5',
         outside: 'Con quello che non è di nessun progetto:',
       },
     },
@@ -174,7 +190,7 @@ for (const [language, words] of /** @type {const} */ ([
       roles: {
         ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
         harness: ago(5, 2),
-        scheduler: ago(600),
+        bricks: ago(600),
         owner: { at: null, unread: 0 },
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
@@ -285,10 +301,10 @@ for (const [language, words] of /** @type {const} */ ([
           assert.ok(!line.includes(said.filled), line);
         }
         for (const [id, ...parts] of [
-          ['bricks', said.filled, words.age],
+          ['project', said.filled, words.age],
           ['dispatcher', said.filled, said.test],
           ['harness', said.unknown, said.notRead],
-          ['scheduler', said.late],
+          ['bricks', said.late],
           ['owner', said.unknown],
           ['misato', said.part, said.step],
         ])
@@ -296,8 +312,10 @@ for (const [language, words] of /** @type {const} */ ([
             const line = await text(role(/** @type {string} */ (id)));
             assert.ok(line.includes(/** @type {string} */ (part)), `${part} in "${line}"`);
           }
-        for (const [id, reach] of Object.entries(said.reach)) assert.ok((await text(role(id))).includes(reach), id);
-        assert.ok((await text(at('ro-all'))).includes(`${ROLES.length}`));
+        for (const of of [said.reach, said.when, said.held])
+          for (const [id, word] of Object.entries(of))
+            assert.ok((await text(role(id))).includes(word), `${id}: ${word}`);
+        assert.equal(await text(at('ro-all')), said.count);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
         await shot('desktop-light', 'roles');
@@ -341,7 +359,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await until(`!!${at('ro-failed')}`, 5000);
         assert.ok((await text(at('ro-failed'))).includes(said.failed));
-        assert.ok((await text(role('bricks'))).includes(said.unknown));
+        assert.ok((await text(role('project'))).includes(said.unknown));
         // Its step opens in the Workshop.
         await evaluate(`${role('kaji')}.querySelector('td:last-child button').click()`);
         await until(`document.getElementById('wg-panel-title')?.textContent.includes('Plant what repeats')`, 5000);

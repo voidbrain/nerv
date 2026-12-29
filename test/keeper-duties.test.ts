@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { DUTIES, dutyProblems, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
+import { dutyProblems } from '../src/duty-problems.ts';
+import { DUTIES, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
+import { enforcement } from '../src/duty-types.ts';
 import { roleState } from '../src/role-times.ts';
 
 const without = (id: string) => DUTIES.filter((d) => d.id !== id);
@@ -66,7 +68,8 @@ test('F-256-T15: every role has who does it and how that is seen, or an open ste
   assert.ok(judges.length > 20, 'the answers were read');
   assert.equal(said(ROLES), '');
   for (const r of ROLES)
-    if (r.seen && 'check' in r.seen.evidence) assert.ok(existsSync(r.seen.evidence.check), r.seen.evidence.check);
+    for (const path of [r.seen && 'check' in r.seen.evidence ? r.seen.evidence.check : null, r.held?.test])
+      if (path) assert.ok(existsSync(path), path);
 });
 
 test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
@@ -80,8 +83,14 @@ test('F-256-T15: the roles of the page and the eight new ones are in the table, 
 });
 
 test('F-256-T15: a role that nothing carries out and no step will fill is refused', () => {
-  assert.match(said(role('scheduler', { by: undefined, seen: undefined })), /scheduler: nothing carries it out/);
-  assert.match(said(role('scheduler', { by: [], seen: undefined })), /scheduler: nothing carries it out/);
+  assert.match(
+    said(role('scheduler', { by: undefined, seen: undefined, step: undefined })),
+    /scheduler: nothing carries it out/,
+  );
+  assert.match(
+    said(role('scheduler', { by: [], seen: undefined, step: undefined })),
+    /scheduler: nothing carries it out/,
+  );
   assert.match(said(role('estimator', { step: undefined })), /estimator: nothing carries it out/);
   assert.match(said(role('scheduler', { by: ['somebody'] })), /scheduler: nobody known carries it out/);
 });
@@ -129,4 +138,24 @@ test('F-256-T15: a role says how far it reaches, and what it does with what belo
   assert.deepEqual(reach('project'), ['project', 'project-keeper', 'lander']);
   assert.deepEqual(reach('machine'), ['dispatcher', 'eva-machines', 'updater', 'machine-keeper']);
   assert.deepEqual(reach('change'), ['coding-pilots', 'reviewer', 'security-reviewer', 'interface-reviewer']);
+});
+
+test('F-256-T15: a role says what starts it, and how often', () => {
+  for (const when of [undefined, { rhythm: 'sometimes', say: { en: 'a', it: 'b' } }])
+    assert.match(said(role('kaji', { when })), /kaji: it does not say when it acts/);
+  assert.match(said(role('kaji', { when: { rhythm: 'weekly', say: { en: 'a', it: '' } } })), /it does not say when/);
+});
+
+test('F-256-T15: every role is enforced: one nothing holds needs an open step that will', () => {
+  const of = (id: string) => enforcement(ROLES.find((r) => r.id === id)!);
+  for (const id of ['harness', 'project', 'bricks', 'dispatcher', 'eva-machines', 'owner'])
+    assert.equal(of(id), 'refused');
+  for (const id of ['coordinator', 'reviewer', 'coding-pilots']) assert.equal(of(id), 'late');
+  // Honest exceptions, each with its open step: nobody is told when one of them stops.
+  const none = ROLES.filter((r) => enforcement(r) === 'no').map((r) => r.id);
+  assert.deepEqual(none, ['scheduler', 'project-keeper', 'misato']);
+  for (const id of none) assert.match(said(role(id, { step: undefined })), new RegExp(`${id}: nothing enforces it`));
+  assert.match(said(role('dispatcher', { held: undefined })), /dispatcher: nothing enforces it/);
+  assert.equal(of('kaji'), 'open', 'not built is not enforced');
+  assert.match(said(role('kaji', { held: ROLES[0]!.held })), /kaji: held, and nobody carries it out/);
 });
