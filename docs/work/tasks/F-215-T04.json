@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-215",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "category": "code",
+  "id": "F-215-T04",
+  "title": "The line of heavy runs is on the computer panel: which test run or build has the Mac, and who waits",
+  "goal": "The owner sees why the Mac is busy, and the queues wait in the same line as the agents",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"a tests queue handler / dispatcher?\"",
+    "The dispatcher is the harness's tools/heavy.mjs (project-harness F-173-T25): plain code, one line for all projects and agents. The panel of F-215-T03 reads its --list --json: the run that has the Mac with its project and since when, and those that wait, in order",
+    "A coding job in its sandbox reaches the same line, or its heavy commands run through NERV, which stands in it: no job runs a suite beside another",
+    "A run older than the time limit is a finding of the project keeper; failing tests first"
+  ],
+  "dependsOn": [
+    "F-215-T03"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": []
+}
