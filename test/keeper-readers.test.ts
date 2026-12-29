@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { serviceReading } from '../src/keeper-service.ts';
+import { outcomeReading } from '../src/keeper-outcomes.ts';
 import { cloneReadings, folderReading, keeperReaders, mainOf } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
@@ -152,9 +154,12 @@ test('F-256-T12: the join: index, clones, GitHub and folders give every hourly d
   const asked: string[][] = [];
   const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: now.toISOString() };
   let answers = true;
+  const silence = { state: 'failed' as const, reason: 'invented silence' };
   const readers = keeperReaders({
-    health: async () =>
-      answers ? { state: 'ready', projects: [alpha] } : { state: 'failed', reason: 'invented silence' },
+    index: {
+      liveIndexHealth: async () => (answers ? { state: 'ready', projects: [alpha] } : silence),
+      liveIndexGaps: async () => (answers ? { state: 'ready', gaps: [], notServed: [] } : silence),
+    },
     folders: () => [],
     known: () => ['alpha'],
     clones: c.root,
@@ -182,4 +187,87 @@ test('F-256-T12: the join: index, clones, GitHub and folders give every hourly d
   for (const d of looksAt('alpha')) assert.ok(unread(silent[d.id]), d.id);
   assert.match(unread(silent['main-ci']), /invented silence/);
   assert.match(unread(silent['idle-prs']), /invented refusal/);
+});
+
+test('F-256-T12: a service that runs older code than main is a finding since that code came, until it starts again', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const work = join(c.root, 'work', 'alpha');
+  const head = () => run(work, 'rev-parse', 'HEAD');
+  const at = (seconds: number) => new Date(Date.now() + seconds * 1000);
+  c.write('alpha', { 'src/a.mjs': '1', 'docs/a.md': '1' });
+  const old = head();
+  const started = at(5);
+  const read = (when: Date) => serviceReading(c.root, 'alpha', async () => ({ folder: work, started: when }));
+  assert.deepEqual(found(await read(started)), []);
+  c.write('alpha', { 'docs/a.md': '2' });
+  assert.deepEqual(found(await read(started)), [], 'the documents do not run');
+  // What the folder's own history says it held when the service started, whatever it holds now.
+  await new Promise((done) => setTimeout(done, Math.max(0, started.getTime() - Date.now()) + 1100));
+  c.write('alpha', { 'src/a.mjs': '2' });
+  const [f] = found(await read(started));
+  assert.match(f!.what, new RegExp(`main has newer code`));
+  assert.ok(f!.since);
+  assert.notEqual(head(), old);
+  assert.deepEqual(found(await read(at(5))), []);
+});
+
+test('F-256-T12: a service that does not say what it runs is unread', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  c.write('alpha', { 'src/a.mjs': '1' });
+  const work = join(c.root, 'work', 'alpha');
+  const read = (folder: string, started: Date) => serviceReading(c.root, 'alpha', async () => ({ folder, started }));
+  assert.ok(unread(await read(work, new Date('2001-01-01T00:00:00Z'))), 'started before the history begins');
+  assert.ok(unread(await read(join(c.root, 'nowhere'), new Date())));
+  assert.match(
+    unread(
+      await serviceReading(c.root, 'alpha', async () => {
+        throw new Error('invented: it does not run');
+      }),
+    ),
+    /does not run/,
+  );
+  writeFileSync(join(work, 'src/a.mjs'), 'mine');
+  run(work, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '-qam', 'not on main');
+  assert.ok(unread(await read(work, new Date(Date.now() + 5000))), 'what it runs is not on main');
+});
+
+test('F-256-T12: a review finding without an outcome is a finding, by the harness’s own check', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const manifest = (outcome: unknown) =>
+    JSON.stringify({ reviewed: '2030-01-05T10:00:00Z', findings: [{ id: 'A1', text: 'Invented', outcome }] });
+  const tool = join(c.root, 'check-audits.mjs');
+  // As the harness's own does: it reads a project's folder and names each finding nobody answered.
+  writeFileSync(
+    tool,
+    `import { existsSync, readdirSync, readFileSync } from 'node:fs';
+    export function findingOutcomes(root) {
+      const problems = [];
+      for (const name of readdirSync(root + '/docs/audits')) {
+        for (const f of JSON.parse(readFileSync(root + '/docs/audits/' + name, 'utf8')).findings)
+          if (!f.outcome) problems.push('docs/audits/' + name + ': ' + f.id + ': no outcome');
+          else if (!existsSync(root + '/docs/work/tasks/' + f.outcome.ref + '.json')) problems.push('docs/audits/' + name + ': ' + f.id + ': ref does not exist');
+      }
+      return { problems };
+    }`,
+  );
+  const audit = 'docs/audits/2030-01-05-full.audit.json';
+  c.write('alpha', { [audit]: manifest(undefined), 'tools/check-audits.mjs': 'export function auditStatus() {}' });
+  assert.match(unread(await outcomeReading(c.root, 'alpha', tool)), /not readable yet/);
+  c.write('alpha', { 'tools/check-audits.mjs': 'export function findingOutcomes() {}' });
+  const [f, ...more] = found(await outcomeReading(c.root, 'alpha', tool));
+  assert.equal(more.length, 0);
+  assert.match(f!.what, /2030-01-05-full.*A1.*no outcome/);
+  assert.equal(f!.since, '2030-01-05T00:00:00.000Z');
+  c.write('alpha', { [audit]: manifest({ by: 'step', ref: 'B-001-T01' }) });
+  assert.match(found(await outcomeReading(c.root, 'alpha', tool))[0]!.what, /does not exist/);
+  c.write('alpha', { 'docs/work/tasks/B-001-T01.json': '{}' });
+  assert.deepEqual(found(await outcomeReading(c.root, 'alpha', tool)), []);
+  writeFileSync(join(c.root, 'old.mjs'), 'export const other = 1;');
+  assert.match(unread(await outcomeReading(c.root, 'alpha', join(c.root, 'old.mjs'))), /not readable yet/);
+  c.write('alpha', { [audit]: 'not json' });
+  assert.ok(unread(await outcomeReading(c.root, 'alpha', tool)));
+  assert.ok(unread(await outcomeReading(c.root, 'beta', tool)));
 });

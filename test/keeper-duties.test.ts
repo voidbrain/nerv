@@ -31,6 +31,14 @@ test('F-256-T12: a kind of finding that no duty looks for is refused, and so is 
   assert.match(dutyProblems([...DUTIES, DUTIES[0]!]).join('\n'), /named twice/);
 });
 
+test('F-256-T12: the keeper gives a review finding its outcome, and another reads it', () => {
+  assert.equal(DUTIES.find((d) => d.id === 'finding-outcome')?.reviewedBy, 'reviewer');
+  assert.match(
+    dutyProblems(changed('finding-outcome', { reviewedBy: 'claude' })).join('\n'),
+    /finding-outcome: reviewed by the one/,
+  );
+});
+
 test('F-256-T12: a look is plain code: no finding comes from a model', () => {
   assert.match(dutyProblems(changed('coverage', { by: 'claude', cost: 'subscription' })).join('\n'), /only plain code/);
 });

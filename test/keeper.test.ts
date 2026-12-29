@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   frictionReading,
+  gapReading,
   healthReadings,
   idlePrReading,
   KeeperStore,
@@ -140,6 +141,32 @@ test('F-256-T12: the friction count: a line over its limit is a finding, the sam
   assert.match(unread(frictionReading({ code: 2, stdout: '', stderr: 'Only 3 job(s) in the window' })), /Only 3/);
   assert.ok(unread(frictionReading({ code: 1, stdout: '', stderr: '' })), 'a failure without a finding is no answer');
   assert.ok(unread(frictionReading({ code: null, stdout: '', stderr: '' })));
+});
+
+test('F-256-T12: a step that waits for something done is a finding, as the gap review says it', () => {
+  const gap = (kind: string, where: string) => ({
+    kind,
+    where,
+    evidence: 'invented',
+    proposal: 'alpha: record it',
+    owner: 'alpha',
+    key: '0123456789abcdef',
+  });
+  const gaps = [
+    gap('Met prerequisite not recorded', 'alpha:F-001-T02'),
+    gap('Waits on work that is done', 'alpha:F-001-T03'),
+    gap('Waits on work that is done', 'beta:F-009-T01'),
+    gap('Step without an estimate', 'alpha:F-001-T04'),
+  ];
+  const ready = { state: 'ready' as const, gaps, notServed: ['gamma: no local clone, so the kinds skip it'] };
+  assert.deepEqual(
+    found(gapReading(ready, 'alpha')).map((f) => f.subject),
+    ['alpha:F-001-T02', 'alpha:F-001-T03'],
+  );
+  assert.deepEqual(found(gapReading({ ...ready, gaps: [] }, 'alpha')), []);
+  assert.match(unread(gapReading(ready, 'gamma')), /no local clone/);
+  assert.match(unread(gapReading({ state: 'failed', reason: 'invented silence' }, 'alpha')), /invented silence/);
+  assert.ok(unread(gapReading({ state: 'not-set-up', commands: [] }, 'alpha')));
 });
 
 const store = () => new KeeperStore(new DatabaseSync(':memory:'));
