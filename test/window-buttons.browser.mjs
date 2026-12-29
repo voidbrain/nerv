@@ -164,6 +164,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const last = asked.filter((m) => m.type === 'resize' && m.id === id).at(-1);
           return last?.type === 'resize' ? [last.cols, last.rows] : undefined;
         };
+        // F-174-T100: a new window opens on top of the others; the owner puts them side by side.
+        await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
+        await new Promise((done) => setTimeout(done, 800));
         const [was, sizeWas] = [await place(shell), sizeOf(shell)];
         assert.ok(sizeWas);
         await evaluate(`${button(shell, words.minimize)}.click()`);

@@ -290,6 +290,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${at('fv-database')}.textContent.trim()`), words.open);
           await picture('open-database-files');
           await evaluate(AXE_SOURCE);
+          // F-174-T100: a new window opens on top of the others; side by side, axe reads each one whole.
+          await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
+          await new Promise((done) => setTimeout(done, 300));
           await clean('from the Files window');
           await press('fv-database');
           await until(`${tables} === 'part'`, 10000);
@@ -307,6 +310,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               if (width === 1440) await page('Page.reload');
               // The narrow page draws its windows anew.
               await until(`!!document.querySelector('.area-slot.narrow') === ${width === 390}`, 30000);
+              // F-174-T100: a new window opens on top of the others; alone, axe reads it whole.
+              if (width === 1440) {
+                await until(`!!document.querySelector('[data-preset="one"] button')`, 10000);
+                await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
+              }
               await until(`!!${field} && ${tables} === 'part'`, 30000);
               await type('part');
               await offered(3);
