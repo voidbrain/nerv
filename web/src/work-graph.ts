@@ -3562,8 +3562,8 @@ export class WorkGraphView {
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
   readonly areaList = input<readonly WorkshopArea[]>([]);
-  /** F-164-T39: the area under the pointer or focus in the areas panel, or '': the other areas' cards dim. */
-  readonly hoverArea = input('');
+  /** F-164-T39: the area under the pointer or focus in the areas panel, or none: the other areas' cards dim. */
+  readonly hoverArea = input<readonly string[]>([]);
   /** F-169-T05: the refs the search box found (steps, records, areas), or null: only their cards show. */
   readonly found = input<readonly string[] | null>(null);
   /** F-169-T05: the search's words, marked on the cards' titles. */
@@ -4106,7 +4106,7 @@ export class WorkGraphView {
   }
   /** F-164-T39: outside the area under the pointer or focus, a card recedes. */
   protected outside(n: WorkGraphNode): boolean {
-    return !!this.hoverArea() && `${n.repo}:${n.area}` !== this.hoverArea();
+    return this.hoverArea().length > 0 && !this.hoverArea().includes(`${n.repo}:${n.area}`);
   }
   /** F-169-T05: the refs the search found, or null when nothing is searched. */
   private readonly foundSet = computed(() => {

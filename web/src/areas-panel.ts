@@ -3,7 +3,9 @@ import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { BxDisclosure } from '@voidbrain/bricks/components';
 import {
+  joinSameAreas,
   splitFinishedAreas,
+  type AreaCard,
   type LiveIndexAreasView,
   type NowNode,
   type WorkshopArea,
@@ -110,13 +112,13 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
               type="button"
               class="area"
               [attr.data-area]="a.ref"
-              [attr.aria-pressed]="selected().includes(a.ref)"
+              [attr.aria-pressed]="isPicked(a)"
               [class.unknown]="!a.known"
-              (click)="pick.emit({ ref: a.ref, add: $event.shiftKey })"
-              (mouseenter)="hover.emit(a.ref)"
-              (mouseleave)="hover.emit('')"
-              (focus)="hover.emit(a.ref)"
-              (blur)="hover.emit('')"
+              (click)="pick.emit({ refs: a.refs, add: $event.shiftKey })"
+              (mouseenter)="hover.emit(a.refs)"
+              (mouseleave)="hover.emit([])"
+              (focus)="hover.emit(a.refs)"
+              (blur)="hover.emit([])"
             >
               <span class="title">
                 @if (colours().get(a.id); as c) {
@@ -124,9 +126,9 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
                 }
                 {{ a.title }}</span
               >
-              <span class="repo">{{ projectName(a.repo) }}</span>
+              <span class="repo">{{ projectNames(a) }}</span>
               <span class="progress">
-                {{ t().wgAreaDone }} {{ a.done }}@if (a.implemented) { · {{ t().wgCountVerify.replace('{n}', '' + a.implemented) }}} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ h.get(a.ref) ?? 0 }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
+                {{ t().wgAreaDone }} {{ a.done }}@if (a.implemented) { · {{ t().wgCountVerify.replace('{n}', '' + a.implemented) }}} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ hereOf(a, h) }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
               </span>
             </button>
           </li>
@@ -352,9 +354,9 @@ export class AreasPanel {
   readonly running = input<ReadonlyMap<string, { short: string; full: string }>>(new Map());
   /** The picked areas ("repo:area"). */
   readonly selected = input<readonly string[]>([]);
-  readonly pick = output<{ ref: string; add: boolean }>();
-  /** F-164-T39: the area under the pointer or focus, '' when none: the card dims the others' steps. */
-  readonly hover = output<string>();
+  readonly pick = output<{ refs: readonly string[]; add: boolean }>();
+  /** F-164-T39: the area under the pointer or focus, none when empty: the card dims the others' steps. */
+  readonly hover = output<readonly string[]>();
   /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
   readonly colours = input<ReadonlyMap<string, string>>(new Map());
   /** F-164-T66: the steps finished in the last 7 days, newest first, each with its project's mark. */
@@ -372,8 +374,18 @@ export class AreasPanel {
     this.opened.update((o) => ({ ...o, [section]: open }));
     setSectionOpen(section, open);
   }
-  protected splitAreas(areas: readonly WorkshopArea[]): { active: WorkshopArea[]; finished: WorkshopArea[] } {
-    return splitFinishedAreas(areas);
+  /** An area several projects share is one card, finished when all its parts are. */
+  protected splitAreas(areas: readonly WorkshopArea[]): { active: AreaCard[]; finished: AreaCard[] } {
+    return splitFinishedAreas(joinSameAreas(areas));
+  }
+  protected projectNames(a: AreaCard): string {
+    return a.repos.map((id) => this.projectName(id)).join(' · ');
+  }
+  protected isPicked(a: AreaCard): boolean {
+    return a.refs.every((ref) => this.selected().includes(ref));
+  }
+  protected hereOf(a: AreaCard, here: ReadonlyMap<string, number>): number {
+    return a.refs.reduce((sum, ref) => sum + (here.get(ref) ?? 0), 0);
   }
 
   private readonly language = inject(Language);
