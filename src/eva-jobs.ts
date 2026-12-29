@@ -98,6 +98,9 @@ export class EvaDrainingError extends RpcFault {
   }
 }
 
+/** B-564-T04: the finished jobs whose Open PR card is not proposed yet (src/coding-card-due.ts). */
+export const CARDS_DUE_SCHEMA =
+  'CREATE TABLE IF NOT EXISTS coding_cards_due(run_id TEXT PRIMARY KEY, due TEXT NOT NULL)';
 const DRAIN_SCHEMA =
   'CREATE TABLE IF NOT EXISTS eva_drain(id INTEGER PRIMARY KEY CHECK(id=1),reason TEXT NOT NULL,started TEXT NOT NULL,' +
   "owner INTEGER NOT NULL,owner_started TEXT NOT NULL,phase TEXT NOT NULL DEFAULT 'waiting')";
@@ -241,6 +244,7 @@ export class EvaJobs {
       runner_started TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS eva_jobs_lock ON eva_jobs(lock_key,state);`);
     db.exec(DRAIN_SCHEMA);
+    db.exec(CARDS_DUE_SCHEMA);
   }
 
   receipt(id: string): EvaReceipt | undefined {
@@ -313,9 +317,14 @@ export class EvaJobs {
     // At the service's start, before any job: a job that begins inside its caller's transaction finds it known.
     ownStarted();
     return transaction(this.db, () => {
-      const rows = (this.db.prepare("SELECT * FROM eva_jobs WHERE state='running'").all() as unknown as Row[]).filter(
-        (r) => !runnerRunning(r.runner, r.runner_started),
-      );
+      // B-564-T04: a job known to have finished, owed its Open PR card, stays held until the card is taken care of.
+      const rows = (
+        this.db
+          .prepare(
+            "SELECT * FROM eva_jobs WHERE state='running' AND id NOT IN (SELECT 'coding-' || run_id FROM coding_cards_due)",
+          )
+          .all() as unknown as Row[]
+      ).filter((r) => !runnerRunning(r.runner, r.runner_started));
       const note =
         'Interrupted: its runner stopped, so what the job did is unknown and its processes may still be running; ' +
         'its lock stays until the owner reconciles it.';

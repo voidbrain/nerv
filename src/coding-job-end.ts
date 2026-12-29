@@ -6,6 +6,9 @@ import { classifyRunFailure } from './queue-health.ts';
 import { NEEDS_ATTENTION } from './session-limit-resume.ts';
 import { GitSettingsUndecided } from './shared-git-config.ts';
 
+/** B-564-T03: the job holds its repository meanwhile, so a git that hangs ends at this time. */
+export const AFTER_JOB_MS = 120_000;
+
 /** B-564-T03: what git said, or that it was stopped at the time limit. */
 export const gitFailure = (e: unknown, signal: AbortSignal): string =>
   signal.aborted ? 'git did not answer in time' : e instanceof Error ? e.message : String(e);

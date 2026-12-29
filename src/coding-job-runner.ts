@@ -19,7 +19,7 @@ import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-jo
 import { CodingJobSteps, codingJobStepsSchema, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { neighboursOf, type JobNeighbours, type NeighbourDeps } from './job-neighbours.ts';
-import { gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
+import { AFTER_JOB_MS, gitFailure, jobCameTo, jobEnd, NotResumedError, thrownEnd } from './coding-job-end.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, type GhRunner } from './coding-job-view.ts';
 import type { ActionLine } from './executors.ts';
@@ -53,7 +53,8 @@ import { installApprovedPackage, type InstallInput, type InstallOutcome } from '
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
-import { proposeJobPr, type CodingPrProposal } from './job-pr.ts';
+import { endedLine, proposeJobPr, type CodingPrProposal } from './job-pr.ts';
+import { CardsDue } from './coding-card-due.ts';
 import { JobsOnPrs, onPrOnly } from './job-on-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
@@ -206,9 +207,6 @@ export function codingJobsSchema(db: DatabaseSync): void {
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
-/** B-564-T03: the job holds its repository meanwhile, so a git that hangs ends at this time. */
-const AFTER_JOB_MS = 120_000;
-
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
 /** `POST /api/actions` takes 8 KB, and what it takes to start a job again goes through it. */
@@ -224,6 +222,8 @@ export class CodingJobs {
   private readonly plans: CodingJobSteps;
   private readonly history: CodingJobHistory;
   readonly onPrs: JobsOnPrs;
+  /** B-564-T04: the finished jobs whose Open PR card is not yet proposed. */
+  private readonly owed: CardsDue;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -257,6 +257,7 @@ export class CodingJobs {
     this.plans = new CodingJobSteps(deps.db);
     this.history = new CodingJobHistory(deps.db);
     this.onPrs = new JobsOnPrs(deps.db, deps);
+    this.owed = new CardsDue(deps.db);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -528,11 +529,15 @@ export class CodingJobs {
     return { jobId, runId, state: 'running' };
   }
 
+  /** B-564-T04: at the service's start (`tellCutOff`), a finished job owed its Open PR card gets it, and its repository goes. */
+  proposeMissingCards = () => this.owed.propose(this.deps, this.repo, this.onPrs, this.jobs, this.history);
+
   /** B-598-T03: once, at the service's start: nothing resumes a job in steps by itself, so the owner is told. */
   tellCutOff(): void {
     transaction(this.deps.db, () => {
       for (const line of this.plans.takeCutOff()) this.deps.notify(line);
     });
+    void this.proposeMissingCards();
   }
 
   /**
@@ -852,6 +857,12 @@ export class CodingJobs {
           const state = res.limit ? 'failed' : res.status;
           const missing = packageMissing(asked, installed);
           const came = jobCameTo(res, skippedNote ?? detail, sentBack, work, before);
+          const line = endedLine(runId, repo, input, res, this.afterLimit(input, res), wentOn(runId));
+          const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
+          const job = { repo, jobId, stepId, res, actedBy, judged, signal };
+          // B-564-T04: written down before the row ends, so a crash before the card leaves it owed at the next start.
+          const cardDue = completed && !sentBack && !skipped;
+          if (cardDue) this.kept(() => this.owed.owe(runId, job, jobLine));
           this.jobEnded(
             queueRow,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
@@ -869,27 +880,15 @@ export class CodingJobs {
             end({ result: res });
             return res;
           }
-          // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
-          // B-564-T02, B-564-T03: both while the job still holds the repository, because a queue's start can come in between.
-          const upTo = wentOn(runId) ? 'up to ' : '';
-          const tokensText =
-            res.reachedLimit && !res.spend.tokens
-              ? 'tokens not measured'
-              : res.spend.tokensUnknown && !res.spend.tokens
-                ? 'tokens unknown'
-                : `${upTo}${res.spend.tokens} tokens`;
-          const line =
-            `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
-            `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-            `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
           let proposed = false;
           try {
-            if (completed && !sentBack && !skipped) {
+            if (cardDue) {
+              // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
+              // B-564-T02, B-564-T03: both while the job still holds the repository, because a queue's start can come in between.
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
-              const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-              const job = { repo, jobId, stepId, res, actedBy, judged, signal };
               proposed = await proposeJobPr(job, jobLine, { ...this.deps, onPrs: this.onPrs });
+              this.kept(() => this.owed.paid(runId));
             }
           } finally {
             ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state);

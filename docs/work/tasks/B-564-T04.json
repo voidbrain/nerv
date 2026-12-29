@@ -4,13 +4,14 @@
   "parent": "B-564",
   "title": "Failing test first: a finished coding job whose Open PR card was lost in a crash gets its card at the next start",
   "goal": "No finished job stays without its Open PR card and its line when NERV stops in the middle of its end",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found in the review of B-564-T03 (#2884, 2026-12-27), with a probe: the job runner writes the end of the queue's row (`jobEnded` in src/coding-job-runner.ts) before it asks git for the card. When NERV is killed or crashes between the two, the row says `ended`, there is no card and no line in the inbox, and the job's EVA receipt stays `running`; by the code, the next start makes it uncertain and it holds the repository until `nerv eva reconcile`. The commits stay on the job's branch. An update and a service stop wait for the job, so only a crash or a kill does this.",
     "Failing test first: a job that completed with commits, its row ended, NERV gone before the card. At the next start NERV proposes the missing card once and tells the owner in one line. A second start proposes nothing more.",
     "No card for a job that gets none today: failed, stopped, sent back, skipped, no commits, or a newest commit that is NERV's own WIP commit; and none when the branch has a card or a pull request already.",
     "The repository of a job known to have finished is let go at that start; one whose work is unknown stays held until the owner reconciles it, as today.",
-    "The queue starts nothing on that repository before the card exists (the guard of B-516-T07 stays)."
+    "The queue starts nothing on that repository before the card exists (the guard of B-516-T07 stays).",
+    "2026-12-29, implemented on branch coding/b-564-t04-fb7c51d9, 0.5 h remain: test/coding-job-card-crash.test.ts committed first. A finished job's card is written down (src/coding-card-due.ts, table coding_cards_due) before its queue row ends and struck out once the card is proposed. At the next start `recoverQueues` leaves the receipt of such a job running (EvaJobs.recover, `finished`), so the repository stays held, and `CodingJobs.proposeMissingCards` (src/nervous-process.ts, right after `recoverQueues`) proposes the card through proposeJobPr (no card for no commits, a WIP tip, a card or PR already), tells the owner in one line, ends the receipt and the run `completed` and strikes the note: a second start proposes nothing. The owner-check step of a design document is not run again at that start. Not run in the job's sandbox (git init is refused there): the new test and test/coding-job-held.test.ts are for CI to run; typecheck and lint passed."
   ],
   "dependsOn": [
     "B-564-T03"
@@ -18,6 +19,9 @@
   "resources": [
     "src/coding-job-runner.ts",
     "src/store.ts",
+    "src/coding-card-due.ts",
+    "src/nervous-process.ts",
+    "test/coding-job-card-crash.test.ts",
     "src/eva-jobs.ts",
     "test/coding-job-held.test.ts",
     "docs/work/tasks/B-564-T04.json"
@@ -34,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
+    "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-27",
-    "agentHours": 1.5
+    "reviewed": "2026-12-29",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

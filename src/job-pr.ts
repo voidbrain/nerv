@@ -261,6 +261,29 @@ export async function stepFit(
   return { ...title, misfits };
 }
 
+/** The inbox line of a job that ended: how, on which branch, and what it cost; `tail`: what follows the summary. */
+export function endedLine(
+  runId: string,
+  repo: { id: string },
+  input: { agent: string; model?: string; laneId?: string },
+  res: CodingJobResult,
+  tail: string,
+  wentOn: boolean,
+): string {
+  const upTo = wentOn ? 'up to ' : '';
+  const tokensText =
+    res.reachedLimit && !res.spend.tokens
+      ? 'tokens not measured'
+      : res.spend.tokensUnknown && !res.spend.tokens
+        ? 'tokens unknown'
+        : `${upTo}${res.spend.tokens} tokens`;
+  return (
+    `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
+    `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+    `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${tail}`
+  );
+}
+
 /**
  * F-224: a job that completed, whose agent reports success, with commits of its own proposes its Open PR card. A failed,
  * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
