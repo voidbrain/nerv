@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { mainOf } from '../src/keeper-clones.ts';
 import { serviceReading } from '../src/keeper-service.ts';
 import { outcomeReading } from '../src/keeper-outcomes.ts';
-import { cloneReadings, folderReading, keeperReaders, mainOf } from '../src/keeper-readers.ts';
+import { cloneReadings, folderReading, keeperReaders } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
 import { looksAt } from '../src/keeper-duties.ts';
 import type { Reading } from '../src/keeper.ts';
@@ -270,4 +271,23 @@ test('F-256-T12: a review finding without an outcome is a finding, by the harnes
   c.write('alpha', { [audit]: 'not json' });
   assert.ok(unread(await outcomeReading(c.root, 'alpha', tool)));
   assert.ok(unread(await outcomeReading(c.root, 'beta', tool)));
+});
+
+test('F-256-T12: a project the live index leaves out is still named, and unread', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  const readers = keeperReaders({
+    index: {
+      liveIndexHealth: async () => ({ state: 'ready', projects: [] }),
+      liveIndexGaps: async () => ({ state: 'ready', gaps: [], notServed: [] }),
+    },
+    folders: () => [],
+    known: () => ['alpha'],
+    clones: c.root,
+    gh: async () => '[]',
+  });
+  assert.deepEqual(await readers.projects(), { projects: ['alpha'], complete: true });
+  const read = await readers.look('alpha', { night: false });
+  for (const kind of ['main-ci', 'copied-files', 'waits-on-done', 'finding-outcomes'] as const)
+    assert.match(unread(read[kind]), /does not know this project/);
 });

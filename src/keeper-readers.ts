@@ -7,12 +7,11 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { gitCommandEnv } from './coding-job.ts';
 import { finishedFolders } from './finished-folders.ts';
 import type { GitFolder } from './git-panel.ts';
 import {
   frictionReading,
+  gapReading,
   healthReadings,
   idlePrReading,
   indexOld,
@@ -20,47 +19,19 @@ import {
   type ProjectReadings,
   type Reading,
 } from './keeper.ts';
+import { filesOf, inClone, mainOf, REPOSITORY } from './keeper-clones.ts';
+import { outcomeReading } from './keeper-outcomes.ts';
+import { serviceReading } from './keeper-service.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
+import { looksAt } from './keeper-duties.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
+import type { LiveIndexGapsView } from './workshop-gaps.ts';
 
 const CLONES = join(homedir(), '.coordinator-index', 'clones');
 const FRICTION = fileURLToPath(new URL('../tools/job-friction.mjs', import.meta.url));
-const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200);
-
-async function inClone(clones: string, repo: string, ...args: string[]): Promise<string> {
-  if (!NAME.test(repo)) throw new Error('The name of a repository is not valid.');
-  const { stdout } = await promisify(execFile)('git', ['-C', join(clones, `${repo}.git`), ...args], {
-    encoding: 'utf8',
-    env: gitCommandEnv(),
-    timeout: 20_000,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return stdout;
-}
-
-/** The commit of a project's main in the live index's clone; null when it cannot be read. */
-export const mainOf = (clones: string, project: string): Promise<string | null> =>
-  inClone(clones, project, 'rev-parse', '--verify', 'refs/heads/main^{commit}').then(
-    (out) => out.trim(),
-    () => null,
-  );
-
-/** Each file of a commit with the check sum of its content. */
-async function files(clones: string, repo: string, commit: string): Promise<Map<string, string>> {
-  const out = await inClone(clones, repo, 'ls-tree', '-r', '-z', commit);
-  return new Map(
-    out
-      .split('\0')
-      .filter(Boolean)
-      .map((line) => {
-        const tab = line.indexOf('\t');
-        return [line.slice(tab + 1), line.slice(0, tab).split(' ')[2]!];
-      }),
-  );
-}
 
 /** What a project's .harness.json says: its harness's version, the template it comes from and the files copied. */
 async function harnessOf(clones: string, project: string, main: string) {
@@ -71,7 +42,7 @@ async function harnessOf(clones: string, project: string, main: string) {
   };
   const template = basename(String(stamp.template?.repo ?? ''));
   const version = String(stamp.version);
-  if (!VERSION.test(version) || !NAME.test(template))
+  if (!VERSION.test(version) || !REPOSITORY.test(template))
     throw new Error('.harness.json does not name its version and its template.');
   return { version, template, copied: Object.entries(stamp.copied ?? {}) };
 }
@@ -89,10 +60,10 @@ async function harnessVersion(clones: string, project: string, main: string): Pr
 async function copiedFiles(clones: string, project: string, main: string): Promise<Reading> {
   const { version, template, copied } = await harnessOf(clones, project, main);
   if (!copied.length) return { unread: '.harness.json names no copied file.' };
-  const own = await files(clones, project, main);
+  const own = await filesOf(clones, project, main);
   let source: Map<string, string>;
   try {
-    source = await files(clones, template, `refs/tags/v${version}`);
+    source = await filesOf(clones, template, `refs/tags/v${version}`);
   } catch {
     return { unread: `The template ${template} has no readable version ${version} here.` };
   }
@@ -124,6 +95,7 @@ async function openRules(clones: string, project: string, main: string): Promise
 }
 
 const cloneUnread = (unread: string): ProjectReadings => ({
+  'finding-outcomes': { unread },
   'harness-version': { unread },
   'copied-files': { unread },
   'rules-open': { unread },
@@ -136,6 +108,7 @@ export async function cloneReadings(clones: string, project: string): Promise<Pr
   const read = (of: Promise<Reading>) => of.catch((e: unknown): Reading => ({ unread: `Not read: ${reason(e)}` }));
   return {
     'harness-version': await read(harnessVersion(clones, project, main)),
+    'finding-outcomes': await outcomeReading(clones, project),
     'copied-files': await read(copiedFiles(clones, project, main)),
     'rules-open': await read(openRules(clones, project, main)),
   };
@@ -172,9 +145,9 @@ const friction = () =>
   );
 
 export interface KeeperSources {
-  health: () => Promise<LiveIndexHealthView>;
+  index: { liveIndexHealth(): Promise<LiveIndexHealthView>; liveIndexGaps(): Promise<LiveIndexGapsView> };
   folders: () => readonly GitFolder[];
-  /** The projects known when the live index does not answer. */
+  /** The projects NERV works on, whatever the live index names. */
   known: () => string[];
   clones?: string;
   gh?: GhRun;
@@ -183,15 +156,17 @@ export interface KeeperSources {
 
 export function keeperReaders(sources: KeeperSources): KeeperReaders {
   const { clones = CLONES, gh = ghLater, now = () => new Date() } = sources;
-  let health: LiveIndexHealthView = { state: 'failed', reason: 'It was not asked yet.' };
+  const failed = (why: string) => ({ state: 'failed' as const, reason: why });
+  let health: LiveIndexHealthView = failed('It was not asked yet.');
+  let gaps: LiveIndexGapsView = health;
   return {
     async projects() {
-      health = await sources
-        .health()
-        .catch((e: unknown): LiveIndexHealthView => ({ state: 'failed', reason: reason(e) }));
-      return health.state === 'ready'
-        ? { projects: health.projects.map((p) => p.repo), complete: true }
-        : { projects: sources.known(), complete: false };
+      health = await sources.index.liveIndexHealth().catch((e: unknown) => failed(reason(e)));
+      gaps = await sources.index.liveIndexGaps().catch((e: unknown) => failed(reason(e)));
+      const known = sources.known();
+      if (health.state !== 'ready') return { projects: known, complete: false };
+      // One that NERV works on and the index leaves out is looked at too, and says that it is not read.
+      return { projects: [...new Set([...health.projects.map((p) => p.repo), ...known])], complete: true };
     },
     main: (project) => mainOf(clones, project),
     async look(project, { night }) {
@@ -207,6 +182,10 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       return {
         ...(p ? healthReadings(p, now()) : indexUnread(silent)),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
+        'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
+        ...(looksAt(project).some((d) => d.id === 'service-behind')
+          ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }
+          : {}),
         'idle-prs': await gh([
           'api',
           `repos/voidbrain/${project}/pulls?state=open&sort=updated&direction=asc&per_page=100`,

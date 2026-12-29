@@ -32,6 +32,9 @@ export const FINDING_KINDS = [
   'idle-prs',
   'security-alerts',
   'folders-left',
+  'service-behind',
+  'waits-on-done',
+  'finding-outcomes',
   'job-friction',
 ] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
@@ -43,8 +46,8 @@ export interface Duty {
   cost: Cost;
   /** A look: after a merge and every hour, or once a night. Another duty starts from a finding or an event. */
   look?: 'hourly' | 'nightly';
-  /** The one project it is about; every project when absent. */
-  only?: string;
+  /** The projects it is about; every project when absent. */
+  only?: readonly string[];
   /** It changes something, so another agent reads the change. */
   repair?: true;
   reviewedBy?: Doer;
@@ -64,7 +67,10 @@ export const DUTIES: readonly Duty[] = [
   look('idle-prs', 'no pull request stands still'),
   look('security-alerts', 'security alerts are looked at'),
   look('folders-left', 'no finished folder stays on disk'),
-  { ...look('job-friction', 'coding jobs have what they need'), look: 'nightly', only: 'nerv' },
+  look('waits-on-done', 'no step waits for something already done'),
+  look('finding-outcomes', 'every review finding has its outcome'),
+  { ...look('service-behind', 'the service on this Mac runs the code of main'), only: ['coordinator', 'nerv'] },
+  { ...look('job-friction', 'coding jobs have what they need'), look: 'nightly', only: ['nerv'] },
   { id: 'keep-rules', what: 'refuses a change that breaks a rule', by: 'project-checks', cost: 'nothing' },
   { id: 'sort-text', what: 'reads and sorts short texts it has passed for', by: 'local-model', cost: 'local' },
   { id: 'repair', what: 'repairs a finding', by: 'claude', cost: 'subscription', repair: true, reviewedBy: 'reviewer' },
@@ -77,13 +83,21 @@ export const DUTIES: readonly Duty[] = [
     reviewedBy: 'claude',
   },
   { id: 'second-pilot', what: 'does a job', by: 'gemini', cost: 'subscription', repair: true, reviewedBy: 'claude' },
+  {
+    id: 'finding-outcome',
+    what: 'gives a review finding its outcome: fixed, a step, declined or nothing; money, taste and risk go to the owner',
+    by: 'claude',
+    cost: 'subscription',
+    repair: true,
+    reviewedBy: 'reviewer',
+  },
   { id: 'review', what: "reads another agent's change, on another model", by: 'reviewer', cost: 'subscription' },
   { id: 'decide', what: 'decides, pays, looks, tries on a real device', by: 'owner', cost: 'owner' },
 ];
 
 /** What a keeper looks at in a project. */
 export const looksAt = (project: string): (Duty & { id: FindingKind; look: 'hourly' | 'nightly' })[] =>
-  DUTIES.filter((d) => d.look && (!d.only || d.only === project)) as ReturnType<typeof looksAt>;
+  DUTIES.filter((d) => d.look && (!d.only || d.only.includes(project))) as ReturnType<typeof looksAt>;
 
 /** What is wrong with a table of duties; empty when it holds. */
 export function dutyProblems(duties: readonly Duty[]): string[] {

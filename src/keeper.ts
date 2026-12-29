@@ -7,6 +7,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { looksAt, type FindingKind } from './keeper-duties.ts';
 import { transaction } from './sqlite-transaction.ts';
+import type { LiveIndexGapsView } from './workshop-gaps.ts';
 import type { ProjectHealth } from './workshop-health.ts';
 
 export interface Found {
@@ -120,6 +121,21 @@ export function healthReadings(p: ProjectHealth, now: Date): ProjectReadings {
         : alerts === 'fine'
           ? ok
           : one('alerts', 'Security alerts are open.', 'Each is repaired, or dismissed by the owner.'),
+  };
+}
+
+const DONE_GAPS = ['Met prerequisite not recorded', 'Waits on work that is done'];
+
+/** The steps that wait for something already done, as Coordinator's gap review names them. */
+export function gapReading(view: LiveIndexGapsView, project: string): Reading {
+  if (view.state === 'not-set-up') return { unread: 'The gap review is not set up.' };
+  if (view.state === 'failed') return { unread: `The gap review was not read: ${view.reason}` };
+  const skipped = view.notServed.find((n) => n.startsWith(`${project}:`));
+  if (skipped) return { unread: `The gap review did not read it: ${skipped}` };
+  return {
+    found: view.gaps
+      .filter((g) => DONE_GAPS.includes(g.kind) && g.where.startsWith(`${project}:`))
+      .map((g) => ({ subject: g.where, what: `${g.kind}: ${g.evidence}.`, clears: g.proposal })),
   };
 }
 
