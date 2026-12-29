@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anyTypes, frameworkImports } from './convention-imports.mjs';
+import { literalColours } from './literal-colours.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Framework-free folders (relative to the repo root) and the @angular/core names each may import, from .harness.json
@@ -103,13 +104,13 @@ const ignored = (path) => {
   const rel = relative(root, path).split(sep).join('/');
   return ignoredPaths.some((p) => (p.endsWith('/') ? `${rel}/`.startsWith(p) : rel === p));
 };
-const walk = (dir, out = []) => {
+const walk = (dir, out = [], kind = /\.(ts|html|mjs)$/) => {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (ignored(path)) continue;
-    if (statSync(path).isDirectory()) walk(path, out);
-    else if (/\.(ts|html|mjs)$/.test(name)) out.push(path);
+    if (statSync(path).isDirectory()) walk(path, out, kind);
+    else if (kind.test(name)) out.push(path);
   }
   return out;
 };
@@ -196,6 +197,17 @@ for (const file of app) {
     for (const m of text[file].matchAll(/constructor\((private|public|protected|readonly)\s/g))
       report(file, m.index, 'use inject() instead of constructor injection');
 }
+
+// F-173-T16: styles use tokens only (literal-colours.mjs).
+const inSources = (kind) =>
+  SOURCE_DIRS.flatMap((dir) => walk(join(root, dir), [], kind)).filter(
+    (f) => !f.endsWith('.spec.ts') && !/\/(testing|node_modules)\//.test(fromRoot(f)),
+  );
+const coloured = inSources(/\.(s?css|ts|html)$/).map((f) => [
+  fromRoot(f).slice(1),
+  text[f] ?? readFileSync(f, 'utf8'),
+]);
+problems.push(...literalColours(coloured, conventions));
 
 // B-182: a package's API is used outside the repository. What its declared entries export (the files package.json's
 // exports and types name in a package that is not private, a .js path read as its .ts source, and
@@ -542,18 +554,7 @@ function handBuilt(mapped) {
       .join('\n');
   const found = new Map();
   const pieces = new Map();
-  const styles = SOURCE_DIRS.flatMap((dir) =>
-    existsSync(join(root, dir))
-      ? readdirSync(join(root, dir), { recursive: true })
-          .map((f) => join(root, dir, String(f)))
-          .filter(
-            (f) =>
-              /\.(css|scss)$/.test(f) &&
-              !/\/(testing|node_modules)\//.test(fromRoot(f)) &&
-              !ignored(f),
-          )
-      : [],
-  );
+  const styles = inSources(/\.s?css$/);
   for (const file of new Set([...app.filter((f) => /\.(ts|html)$/.test(f)), ...styles])) {
     const code = text[file] ?? readFileSync(file, 'utf8');
     const sheet = /\.(css|scss)$/.test(file);
@@ -808,21 +809,7 @@ if (ui.roles !== undefined) {
     if ((raw !== undefined && !entries.length) || !entries.every(tokenSource))
       problems.push('conventions.uiTokenMap must name a file or folder inside the repository');
     const tokenMap = entries.filter((entry) => typeof entry === 'string');
-    const styled = SOURCE_DIRS.flatMap((dir) =>
-      existsSync(join(root, dir))
-        ? readdirSync(join(root, dir), { recursive: true })
-            .map((f) => join(root, dir, String(f)))
-            .filter(
-              (f) =>
-                /\.(css|scss|ts|html)$/.test(f) &&
-                !f.endsWith('.spec.ts') &&
-                !/\/(testing|node_modules)\//.test(fromRoot(f)) &&
-                !ignored(f) &&
-                statSync(f).isFile(),
-            )
-        : [],
-    );
-    for (const file of styled) {
+    for (const file of inSources(/\.(s?css|ts|html)$/)) {
       const rel = relative(root, file).split(sep).join('/');
       if (tokenMap.some((entry) => (entry.endsWith('/') ? rel.startsWith(entry) : rel === entry)))
         continue;

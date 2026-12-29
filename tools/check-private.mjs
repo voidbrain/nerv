@@ -30,7 +30,12 @@ const PERSONAL = {
   'e-mail address': /\b[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi,
   'private network address': /(?<![\d.])(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])/g,
   'tailnet name': /\b[\w-]+\.tail[\w]+\.ts\.net\b/gi,
+  // a serial has no shape of its own: a value with four digits or more behind its label or adb -s; an iPhone's has one
+  'device serial':
+    /(?:(?:\bserial(?:[ _-]?(?:number|no|nr))?|\bs\/n)\b["']?\s*[:=]\s*["'`]?|\badb\s+-s\s+)(?=(?:[A-Z-]*\d){4})[A-Z0-9][A-Z0-9-]{7,31}\b|\b0000[0-9A-F]{4}-[0-9A-F]{16}\b/gi,
 };
+// a placeholder: one character repeated, or the digits or letters in order
+const PLACEHOLDER = /(.)\1{5}|1234567|abcdefg|emulator-/i;
 // addresses nobody receives mail at, and the forms Git and package tools use
 const INVENTED =
   /@(?:[\w-]+\.)*(?:example(?:\.(?:com|org|net))?|test|invalid|localhost|local|noreply\.github\.com|anthropic\.com)$|^(?:git|noreply|no-reply)@/i;
@@ -62,7 +67,9 @@ export function hits(text) {
   const add = (kind, at) => out.push({ line: text.slice(0, at).split('\n').length, kind });
   for (const [kind, re] of Object.entries({ ...SECRETS, ...PERSONAL }))
     for (const m of text.matchAll(re)) {
-      const fine = Object.hasOwn(SECRETS, kind) ? invented(m[0]) : kind === 'e-mail address' && INVENTED.test(m[0]);
+      const fine = Object.hasOwn(SECRETS, kind)
+        ? invented(m[0])
+        : (kind === 'e-mail address' && INVENTED.test(m[0])) || (kind === 'device serial' && PLACEHOLDER.test(m[0]));
       if (!fine) add(kind, m.index);
     }
   for (const m of text.matchAll(PLACE)) if (!near(Number(m[1]), Number(m[2]))) add('real place', m.index);
