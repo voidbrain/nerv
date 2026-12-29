@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The Coding page layout saved per screen",
   "goal": "The Coding page layout saved per screen",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
     "F-174-T03 saves one layout per device. Kept per device and per set of screen sizes instead, so the desk with two screens and the laptop alone each get their own back",

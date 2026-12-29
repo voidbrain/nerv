@@ -3,7 +3,7 @@
 Status: **approved** (2026-12-23). The owner approved the idea of the first three on
 2026-12-23 ("ok all three, show me the pictures") and then every picture ("seven Coding pictures ok"): the selection, the
 selection in a comparison, talking agents, the second screen, Open, the drop, and the active window (F-174-T03).
-The five questions are answered, at the end. Built so far: F-174-T44, "Send to…" of
+The five questions are answered, at the end. Built so far: F-174-T44 to T46, "Send to…" of
 section 1 and the first part of section 2. It adds to
 [web terminals](web-terminals.md) and [coding remote hosts](coding-remote-hosts.md), whose rules stay.
 
@@ -109,6 +109,23 @@ the live output. Missing: today every viewer may type, and the last resize wins.
 - A blocked popup changes nothing and says how to allow it.
 - The layout is kept per set of screens. A browser opens no windows by itself after a reload, so that takes one press.
   The owner drags the window to the other screen; placing it there for him needs a Chrome-only permission and is left out.
+
+### The layout per set of screens, as built (F-174-T46)
+
+- A set is what a page may read without asking: the size of the screen it is on, and whether there are others
+  (`screen.isExtended`). The sizes of the others need a permission, so they are not asked for. The desk's two screens
+  are therefore two sets, one for a page on each, and two pages do not replace each other's layout. Two screens of
+  one size count as one.
+- `isExtended` is Chrome's, and only on https or on this Mac's own address. Elsewhere the size alone tells: the laptop's
+  own screen then has one layout, with or without a second screen.
+- The browser window's size is not part of it, and in Chrome neither is its zoom.
+- A set without a layout starts from the last one saved on that device, also from one kept before there were sets. The
+  places are shares of the page, so it fits. A device keeps 8 sets, those saved last (`src/terminal-layout.ts`).
+- When the page comes to another set while it is open, its windows take the places kept there. None opens or closes.
+- A terminal closed on one set leaves the others. Windows of files, Git and databases stay where they are kept.
+- A window that was in its own browser window when everything closed has "Open it on the second screen" in its header.
+  With one screen it has the usual button. Bringing it back, or closing its browser window, ends that. The compare
+  window is no part of the layout and is not offered again.
 
 ## 4. Open… and projects without a backlog (F-174-T47 to T49)
 
