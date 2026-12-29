@@ -14,7 +14,7 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [{ "pr": 3027, "note": "step planned" }],
   "id": "F-256-T13",
   "title": "Project keeper, the repair: a finding goes to the coding queue, a decision goes to the owner through Misato",
   "goal": "What is wrong is repaired without the owner asking, inside the limits that already exist",

@@ -14,7 +14,7 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [{ "pr": 3027, "note": "step planned" }],
   "id": "F-256-T12",
   "title": "Project keeper, the free look: plain code reads every project after each merge and every hour",
   "goal": "A red main, a late review or a check switched off is seen within the hour, and nobody has to remember to look",
