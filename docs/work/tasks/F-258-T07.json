@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-258-T07",
+  "title": "NERV installs the packages before a job and runs format and the fast checks after it",
+  "goal": "NERV installs the packages before a job and runs format and the fast checks after it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"what can be done by a script / skill instead of manually was already a rule. now you enforced?\" The request of 2026-12-21 (\"other thing done by hand that already have or deserve a script?\") gave two scripts and nothing that keeps looking",
+    "npm ci was run by hand in 320 of 436 jobs, format in 256, check:fast in 232, and 368 calls were refused because the packages were missing",
+    "Before the agent starts NERV installs the packages in the job's own sandbox (offline, no install scripts); a step that changes only texts skips it",
+    "When the agent says it is done NERV runs the project's format and check:fast; only a failure goes back to the agent, with the failing part and not the whole output",
+    "Failing tests first; a project without such a script is unchanged; job:friction shows both gone"
+  ],
+  "dependsOn": [
+    "F-258-T06"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": []
+}

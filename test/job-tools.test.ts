@@ -20,17 +20,16 @@ describe('F-258-T05 the tools of a coding job', () => {
     assert.deepEqual(jobTools(task), ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash']);
   });
 
-  it('a wide step also gets the search helper, and one that reads the web gets the web', () => {
+  it('a wide step also gets the search helper, and none is given the web', () => {
     assert.deepEqual(jobTools({ effort: { size: 'large' } }), [...JOB_TOOLS, 'Agent']);
     assert.deepEqual(jobTools({ capabilities: ['architecture-review'] }), [...JOB_TOOLS, 'Agent']);
-    const web = [...JOB_TOOLS, 'WebSearch', 'WebFetch'];
-    assert.deepEqual(jobTools({ acceptance: ['As https://example.com/docs says.'] }), web);
-    assert.deepEqual(jobTools({ resources: ['https://example.com/api'] }), web);
-    assert.deepEqual(jobTools({ capabilities: ['evidence-review'] }), [...JOB_TOOLS, 'Agent', 'WebSearch', 'WebFetch']);
+    // The web is never named: a job has no leave to use it, so the names would only cost tokens.
+    assert.deepEqual(jobTools({ acceptance: ['As https://example.com/docs says.'] }), [...JOB_TOOLS]);
+    assert.deepEqual(jobTools({ capabilities: ['evidence-review'] }), [...JOB_TOOLS, 'Agent']);
   });
 
-  it('a job whose step nobody can read keeps the helper and the web: NERV cannot tell what it needs', () => {
-    const all = [...JOB_TOOLS, 'Agent', 'WebSearch', 'WebFetch'];
+  it('a job whose step nobody can read keeps the helper: NERV cannot tell what it needs', () => {
+    const all = [...JOB_TOOLS, 'Agent'];
     for (const task of [undefined, null, 'x', []]) assert.deepEqual(jobTools(task), all);
     assert.deepEqual(toolsOf('/no-step'), all);
   });

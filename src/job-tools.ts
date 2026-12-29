@@ -9,28 +9,24 @@ export const JOB_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'] as co
 
 /** The search helper (Explore, the only one a job may start), about 2,100 tokens. */
 const HELPER = ['Agent'];
-/** About 800 tokens. */
-const WEB = ['WebSearch', 'WebFetch'];
 
 const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 
 /**
- * A step's own tools, from its task file: the search helper when it reads widely, the web when it names a page or
- * weighs evidence. Without a task file nobody can tell, so the job keeps both.
+ * A step's own tools, from its task file: the search helper when it reads widely, or when no task file says. Never the
+ * web: a job has no leave to use it (61 of 61 searches refused in the week to 2026-12-29), so naming it only costs.
  */
 export function jobTools(task: unknown): string[] {
-  if (!task || typeof task !== 'object' || Array.isArray(task)) return [...JOB_TOOLS, ...HELPER, ...WEB];
+  if (!task || typeof task !== 'object' || Array.isArray(task)) return [...JOB_TOOLS, ...HELPER];
   const step = task as Record<string, unknown>;
   const can = texts(step.capabilities);
-  const evidence = can.includes('evidence-review');
   const wide =
-    evidence ||
+    can.includes('evidence-review') ||
     can.includes('architecture-review') ||
     can.includes('security-review') ||
     (step.effort as { size?: unknown } | undefined)?.size === 'large';
-  const web = evidence || [...texts(step.acceptance), ...texts(step.resources)].some((s) => /https?:\/\//.test(s));
-  return [...JOB_TOOLS, ...(wide ? HELPER : []), ...(web ? WEB : [])];
+  return [...JOB_TOOLS, ...(wide ? HELPER : [])];
 }
 
 /** The tools of each running job, by worktree: from its step as committed, never from what the job writes there. */

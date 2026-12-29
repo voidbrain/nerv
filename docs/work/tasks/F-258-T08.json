@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-258-T08",
+  "title": "A baseline for tokens and time per step, a limit per job, and the trend watched each week",
+  "goal": "A baseline for tokens and time per step, a limit per job, and the trend watched each week",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"establish a time / token baseline. time of line should stay flat or go lower i think. we should monitor steps that overpass that and if the tendence is positive and negative. this will be visible by the chart i hope but will also be monitored i hope. a project keeper? a general keeper? token keeper? misato keeper?\"",
+    "Baseline, measured 2026-12-29 from NERV's own records, 393 Claude jobs of queues since 2026-12-22. All: median 1.31 M tokens and 2.4 minutes. Small steps (117): 1.25 M and 1.9 min, one in ten over 3.1 M or 6.2 min. Medium steps (54): 1.75 M and 2.5 min, one in ten over 3.4 M or 6.8 min. Per step with its repeats: 1.45 M, one in ten over 4.5 M; these tenth hold 35 % of all tokens. 222 jobs have no size known: it is read from the step at the job's start from now on",
+    "The baseline is data in the repository, per size and per project, with the date and the number of jobs behind it. It may be set lower after four weeks under it; setting it higher needs a written reason and the owner's yes",
+    "A job over the nine-in-ten limit of its size is named with its step and the likely cause (refused calls, checks repeated, files read again, a step too large). It is not stopped: the caps per job do that",
+    "The week's median is held against the baseline: more than 15 % over it for two weeks, with ten jobs or more on each side, is a finding with its own step; under it is shown as better. Fewer jobs: it says so and judges nothing",
+    "Four more figures, for tokens and minutes alone can look good while the work gets worse: steps finished with one job; calls refused (F-258-T06); time from a step's start to its merge; repairs in the two weeks after a step closed. Each with its baseline once a month of it exists",
+    "No keeper of its own: each project's keeper reads its project, the keeper of NERV reads all of them together, helpers and terminal sessions included, and Misato tells the owner only what is over a limit or has turned (F-256-T12, F-256-T13). It is plain code and uses no model",
+    "The charts of F-199-T02 draw the baseline as a line and the jobs over the limit as points with their step; axe; a browser test and the unit tests fail first, on invented jobs"
+  ],
+  "dependsOn": [
+    "F-199-T02",
+    "F-256-T12"
+  ],
+  "resources": [
+    "src/**",
+    "tools/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": []
+}

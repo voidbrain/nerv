@@ -10,7 +10,7 @@
     "NERV reads the token usage of each Claude Code session on this Mac (input, output, cache, model, day, and the project from the session's folder), counts only: no message text is read into NERV, stored or sent anywhere; the counts go to the work-usage store beside NERV's own jobs (F-166-T27), marked as their source",
     "Back-fills the whole history once, then reads new sessions; a test committed failing first on an invented log; the Summary's token figures (F-199-T02) say which source each number comes from",
     "Relates to F-166-T22 (tokens per session for review jobs): the same store answers it for sessions this import reads",
-    "Comes first of F-199: the logs do not stay. On 2026-12-29 the oldest job log on this Mac was of 2026-12-14; what is not read in time is lost"
+    "Comes first of F-199: older logs are thinner: on 2026-12-29 the session and helper logs went back to 2026-10-22 with gaps, the harness usage store to November 2026 and Claude's own daily totals to 2026-10-23; all of them are read, and what cannot be compared says so"
   ],
   "dependsOn": [
     "F-199-T01"
