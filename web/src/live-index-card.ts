@@ -169,9 +169,8 @@ function readSideHidden(): boolean {
         </div>
       } @else {
         <span bx-card-meta class="meta">
-          @if (ready(); as r) {
+          @if (ready()) {
             {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
-            <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
           }
           <button type="button" (click)="refresh()">{{ t().refresh }}</button>
           <span role="status">{{ again() ? t().wsRefreshAgain : '' }}</span>
@@ -1328,13 +1327,13 @@ export class LiveIndexCard implements OnInit {
     });
     effect(() => {
       const age = this.age();
-      const screen = this.ready()?.screen ?? null;
+      const answered = !!this.ready();
       const busy = this.busy();
       const again = this.again();
       const shown = !!this.graphView();
       if (!this.page()) return;
       this.status.age.set(age);
-      this.status.screen.set(screen);
+      this.status.answered.set(answered);
       // F-196-T03: the spinner beside the snapshot time is for a refresh; the first load has its skeleton.
       this.status.refreshing.set(busy && shown);
       this.status.again.set(again);
@@ -1352,7 +1351,7 @@ export class LiveIndexCard implements OnInit {
       this.status.stale.set(null);
       if (this.page()) {
         this.status.age.set(null);
-        this.status.screen.set(null);
+        this.status.answered.set(false);
         this.status.refreshing.set(false);
         this.status.again.set(false);
         this.status.refresh = () => undefined;
