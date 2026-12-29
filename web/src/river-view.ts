@@ -1010,7 +1010,8 @@ export class RiverView {
     effect(() => {
       if (this.selected() === null) return;
       this.openedTrain.set(null);
-      untracked(() => this.column())?.show('batch');
+      // All of it untracked: the dock reads and writes its own folds, which would run this again without end.
+      untracked(() => this.column()?.show('batch'));
     });
     void this.viewsStore.read();
     // F-191-T13: the agenda's train line: once a train in flight is drawn, the landing board scrolls into view.

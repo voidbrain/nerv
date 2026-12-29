@@ -336,8 +336,26 @@ Done since 2026-12-21: cards of two lines, band heads whole, the owner's face on
 | First screen | The pool's head is below the fold at 1440 × 1036 when a queue has several waiting batches; at 390 × 667 the first band starts 16 px under the fold | F-181-T56, after the owner's decision (F-181-T61) |
 | Cards | A card's hours are not on its second line, as the later matrix-1440.png, which keeps only the finish; an opened waiting band has "10 steps · 10 h" on a second line | F-181-T58 (owner) |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
-| Right column | One dock of panels, as panels-default-1440.png | F-261-T01 |
 | Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
+
+### Built: one dock of panels (F-261, 2026-12-29)
+
+The mock suite's fixture with two repositories, dark theme: built on the left, the approved drawing on the right.
+
+![1440 px, English, as the River opens](river-v2/side-by-side-2026-12-29-dock-en-dark-1440.png)
+
+![1440 px, English, a batch and one of its steps open](river-v2/side-by-side-2026-12-29-dock-open-en-dark-1440.png)
+
+![1440 px, Italian, a batch and one of its steps open](river-v2/side-by-side-2026-12-29-dock-open-it-dark-1440.png)
+
+![390 px: the plan, a batch and a step, English and Italian](river-v2/built-2026-12-29-dock-390.png)
+
+Differences left, drawing → built:
+
+- The step's panel holds the whole step details, not the drawing's five lines; the batch's lists its steps, not Done, Now, Next and Lands via.
+- A batch's and a landing's panel has a second frame, title and Close inside the dock's: 🧱 Bricks' `bx-group-panel` and `bx-train-panel` cannot leave them out yet.
+- The calendar's Week | Month, Nights and Me stay a row inside its panel; Bricks' calendar has no such control for the dock's bar.
+- The end of a panel's scroll can scroll what is around it: Bricks' dock does not contain it yet.
 
 <a id="first-screen-decision"></a>
 

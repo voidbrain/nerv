@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1287,
+  "total": 1286,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -313,7 +313,7 @@
     },
     "web/src/plan-column.ts": {
       "look": 2,
-      "tokens": 2
+      "tokens": 1
     },
     "web/src/positions-arranger.ts": {
       "button": 8,
@@ -363,7 +363,7 @@
       "look": 6
     },
     "web/src/river-view.ts": {
-      "button": 6,
+      "button": 5,
       "copy": 2,
       "form": 1,
       "input": 1,
@@ -442,7 +442,7 @@
       "copy": 1,
       "look": 25,
       "rule for a plain element": 25,
-      "tokens": 117
+      "tokens": 118
     },
     "web/src/subscription-route.ts": {
       "copy": 1,

@@ -116,7 +116,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const backs = await evaluate(
               `[...${panel}.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.innerText.includes(${JSON.stringify(w.back)})).map((b) => b.innerText.trim())`,
             );
-            assert.deepEqual(backs, ['← ' + w.back], `${at}: one visible Back button`);
+            // F-261-T02 (deliberate change): in the dock the plan stays under the slot's panel, so Back is the phone's.
+            const phone = size.width < 900;
+            assert.deepEqual(backs, phone ? ['← ' + w.back] : [], `${at}: Back on the phone only`);
             const x = `${panel}.querySelector('.bx-gp-head bx-icon-button button')`;
             assert.equal(await evaluate(`${x}.getAttribute('aria-label')`), w.close, `${at}: the X is Close`);
             // Hovered or focused, no tooltip in the panel reads Back.
@@ -195,9 +197,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const axe = await evaluate(axeRun('[data-testid="rv-plan"]'));
             await evaluate(`document.getElementById('plan-alone')?.remove()`);
             assert.deepEqual(axe, { violations: [], undecided: [] }, `${at}: axe ${JSON.stringify(axe)}`);
-            // Back returns to the plan.
+            // Back, or in the dock the panel's Close, returns to the plan.
             await evaluate(
-              `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`,
+              phone
+                ? `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`
+                : `${x}.click()`,
             );
             await until(`!!${plan}.querySelector('bx-calendar') && !${panel}`, 5000);
             if (size.width < 900) await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);

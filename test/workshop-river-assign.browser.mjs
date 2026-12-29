@@ -117,7 +117,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.documentElement.lang === '${language}'`, 10000);
 
           // The Unplanned zone: the two owner steps, by name, each on one line with its whole text as the title.
-          assert.equal(await evaluate(`${plan}.querySelector('#rp-unplanned').textContent.trim()`), w.unplanned);
+          assert.equal(
+            await evaluate(`${plan}.querySelector('[data-panel="unplanned"] .bx-dock-heading').textContent.trim()`),
+            w.unplanned,
+          );
           await until(`${unplanned}.length === 2`, 10000);
           const cards = await evaluate(
             `${unplanned}.map((c) => [c.querySelector('.bx-sc-id').textContent.trim().split(' ')[0], c.querySelector('button').title, c.getAttribute('draggable') ?? c.querySelector('[draggable]')?.getAttribute('draggable'), [...c.querySelectorAll('button > span')].every((s) => s.getClientRects().length <= 1 && s.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(s).fontSize) + 4)])`,
@@ -243,6 +246,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await fixture.open(b);
         await until(`!!${plan} && !!${card(70)} && !!${card(71)}`, 15000);
         assert.match(await evaluate(`${card(70)}.textContent.replace(/\\s+/g, ' ')`), w.meta);
+        // The panel scrolls (F-261-T01): the hint under its steps is read whole, not cut at the panel's edge.
+        await evaluate(`${plan}.querySelector('[data-panel="unplanned"] .bx-dock-body').scrollTop = 1e4`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
         await evaluate(

@@ -221,6 +221,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await escape();
         await until(`!${panel('batch')}`, 5000);
         await same('both closed');
+        // Another batch takes the open one's panel (the page stopped answering here while this was built).
+        await press(band);
+        await until(`${panel('batch')}?.innerText.includes('Q-01·1')`, 5000);
+        await press(`${RIVER}.querySelector('[data-batch-id="q2-b1"] button.bx-bb')`);
+        await until(`${panel('batch')}?.innerText.includes('Q-02·1')`, 5000);
+        assert.deepEqual(await evaluate(ORDER), ['batch', ...PLAN], 'one batch at a time');
+        await same('another batch opened');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
@@ -228,42 +235,48 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 
-  test(`on a phone the plan, a batch and a step are full screen, with no dock (${language})`, { timeout: 180000 }, async () => {
-    const fixture = await mock(language);
-    try {
-      await browser(async (b) => {
-        const { evaluate, until, page, errors } = b;
-        await page('Emulation.setDeviceMetricsOverride', {
-          width: 390,
-          height: 844,
-          deviceScaleFactor: 1,
-          mobile: true,
-        });
-        await fixture.open(b);
-        const full = async (/** @type {string} */ at) => {
-          await until(`!!${at}`, 10000);
-          assert.deepEqual(
-            await evaluate(
-              `(() => { const r = ${at}.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })()`,
-            ),
-            [0, 0, 390, 844],
+  test(
+    `on a phone the plan, a batch and a step are full screen, with no dock (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const fixture = await mock(language);
+      try {
+        await browser(async (b) => {
+          const { evaluate, until, page, errors } = b;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await fixture.open(b);
+          const full = async (/** @type {string} */ at) => {
+            await until(`!!${at}`, 10000);
+            assert.deepEqual(
+              await evaluate(
+                `(() => { const r = ${at}.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })()`,
+              ),
+              [0, 0, 390, 844],
+            );
+            assert.equal(await evaluate(`document.querySelectorAll('bx-dock').length`), 0);
+          };
+          await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
+          await full(`document.querySelector('[data-testid="rv-plan"]')`);
+          await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
+          await stackAll(b);
+          await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] button.bx-bb').click()`);
+          await full(`document.querySelector('[data-testid="rv-panel"]')?.closest('dialog')`);
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
           );
-          assert.equal(await evaluate(`document.querySelectorAll('bx-dock').length`), 0);
-        };
-        await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
-        await full(`document.querySelector('[data-testid="rv-plan"]')`);
-        await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
-        await stackAll(b);
-        await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] button.bx-bb').click()`);
-        await full(`document.querySelector('[data-testid="rv-panel"]')?.closest('dialog')`);
-        await evaluate(`document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`);
-        await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-        await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] bx-step-card button').click()`);
-        await full(`document.querySelector('[data-testid="wg-detail"]')?.closest('dialog')`);
-        assert.deepEqual(errors, [], 'no page errors');
-      });
-    } finally {
-      fixture.close();
-    }
-  });
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] bx-step-card button').click()`);
+          await full(`document.querySelector('[data-testid="wg-detail"]')?.closest('dialog')`);
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
 }

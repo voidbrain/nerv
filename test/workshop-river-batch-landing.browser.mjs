@@ -221,8 +221,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`${open}.click()`);
           await until(`!!${train} && !${panel}`, 5000);
+          // F-261-T02: beside the River the landing is a panel of the dock, which gives its own bar the focus.
+          const place = `(${train}.closest('[data-panel="train"]') ?? ${train})`;
           assert.match(await evaluate(`${train}.textContent`), /#78[^]*#76/, 'the train and its PRs');
-          await until(`${train}.contains(document.activeElement)`, 5000);
+          await until(`${place}.contains(document.activeElement)`, 5000);
           await evaluate(
             `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
           );

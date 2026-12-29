@@ -266,9 +266,8 @@ export interface OpenedPanel {
     bx-card {
       flex: none;
     }
-    /* The River's own row is its height. Bricks' room for the width handle is 2 px more than four queues leave at 1440 px. */
+    /* Bricks' room for the width handle is 2 px more than four queues leave at 1440 px. */
     .rp-dock {
-      --bx-dock-height: 100%;
       margin-inline-start: -2px;
     }
     .rp-list {
@@ -294,7 +293,6 @@ export interface OpenedPanel {
       align-items: center;
       gap: var(--bx-space-1);
       --bx-font-size-md: var(--bx-font-size-xs);
-      --bx-space-2: var(--bx-space-1);
     }
     .rp-scroll {
       display: flex;
