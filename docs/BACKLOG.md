@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 9 | 5 |
+| **This week** | 0 | 1 | 10 | 5 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 152 |
+| **Open** | 136 | 153 |
 | **Require Human 🧑** | 28 | 7 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 974 h agent + 33.25 h owner across 773 open steps of 136 features and 150 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 974 h agent + 33.25 h owner across 776 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1608,6 +1608,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-28 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+### <a id="b-647"></a>[🐞 B-647](#top)
+
+**A terminal repeats what is typed, and Coding's close button ends one that goes on in its own window**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-647-T01 — NERV takes the Bricks terminal that sends each typed letter once (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-29, working in NERV's terminal: letters came twice and whole lines were typed again, also into the program. Old lines also showed several times. And Coding's close button on a terminal that is in its own window ends that terminal, though its place says "It goes on there." |
+| **Reproduce** | - Typing: 𖣂 bricks:B-144. - Old lines: a program redraws its last line at 120 columns; a page that joins at 70 shows a copy for each redraw, because the kept output is drawn at the page's width. - Close: open a terminal in its own window, then press close on its place in Coding. |
+| **Check** | What is typed goes out once. Kept output is drawn at the width it was written for. Close on a place whose terminal goes on elsewhere puts only the place away. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-647-t01"></a>B-647-T01 — NERV takes the Bricks terminal that sends each typed letter once | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built |
+| 🟢 Small | <a id="b-647-t02"></a>B-647-T02 — Failing test first: Coding's close button puts away the place of a terminal that is in its own window | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built |
+| 🟢 Small | <a id="b-647-t03"></a>B-647-T03 — Failing tests first: kept output is drawn at the width it was written for | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built |
+| 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-647.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-647-T01: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T02: [PR #3014](https://github.com/voidbrain/nerv/pull/3014) built · B-647-T03: [PR #3015](https://github.com/voidbrain/nerv/pull/3015) built. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-29 |
+| Verification | Pending |
+| Reviewed | 2026-12-29 |
 
 </details>
 

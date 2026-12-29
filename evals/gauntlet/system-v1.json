@@ -332,6 +332,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/terminals-rejoin.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -1049,7 +1050,6 @@
         "web/",
         "test/terminal-status.browser.mjs",
         "test/sortie-flow.browser.mjs",
-        "test/terminals-rejoin.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
