@@ -119,6 +119,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`${at('tm-state')}.textContent.match(/\\d{4}/)[0]`), dialogs[2]?.code);
         dialogs[2]?.answer(true);
         await until(`!${at('tm-confirm')} && !!document.querySelector('[data-testid="tm-screen"]')`, 10000);
+
+        // B-646: another page of NERV in the same tab and back again is still the page that asked.
+        await evaluate('window.sameTab = true');
+        await press('nav-workshop');
+        await until(`location.pathname === '/workshop' && !document.querySelector('nerv-terminals-panel')`, 30000);
+        await evaluate('history.back()');
+        await until(`${says('tm-unguarded-say', words.say)}`, 30000);
+        await until(`!!${at('tm-confirm')} || !!document.querySelector('[data-testid="tm-screen"]')`, 10000);
+        await delay(500);
+        assert.equal(await evaluate('window.sameTab'), true, 'the page was not loaded again');
+        assert.equal(await evaluate(`!!${at('tm-confirm')}`), false, 'the yes given in this tab still counts');
+        assert.equal(dialogs.length, 3);
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,

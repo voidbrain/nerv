@@ -36,11 +36,8 @@ import {
   MAX_FILES,
   NO_FOLDER,
   NO_PROJECT,
-  TREE_PLACE,
-  besideTree,
   fileWindowOf,
   onScreen,
-  placeBesideTree,
   placed,
   withAway,
 } from '../../src/terminal-windows.ts';
@@ -65,6 +62,7 @@ import { SelectionPasted, showPasted } from './selection-send.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
+import { TERMINAL_KEYS } from './terminal-keys.ts';
 import { macQuestion } from './terminal-ticket.ts';
 import { CloseSaid, TerminalClosing, terminalTrouble } from './terminal-closing.ts';
 import { TerminalUnguard } from './terminal-unguard.ts';
@@ -83,14 +81,7 @@ import {
 import { WindowStart } from './window-start.ts';
 import { HIDE_WINDOWS_KEY, NARROW_WINDOWS_PX, hideWindowsLabel } from './windows-hidden.ts';
 import { WindowsHiding } from './windows-hiding.ts';
-import {
-  FULL_BAND,
-  freeCellInBand,
-  inBand,
-  placementBand,
-  presetRows,
-  type PlacementBand,
-} from './windows-placement.ts';
+import { FULL_BAND, placeNew, placementBand, presetRows, type PlacementBand } from './windows-placement.ts';
 import { WindowsText } from './windows-text.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
@@ -401,8 +392,8 @@ interface Opens {
                       (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
                       [unguarded]="unguarded(w.id)"
-                      [key]="keys()[w.id]"
-                      (confirmed)="keep(w.id, $event)"
+                      [key]="keys.all()[w.id]"
+                      (confirmed)="keys.keep(w.id, $event)"
                     >
                       <nerv-close-said [words]="ending.says()[w.id]" />
                       @if (told(w.id); as s) {
@@ -591,7 +582,7 @@ export class TerminalsPanel {
   protected readonly unguarding = signal(false);
   protected readonly asksUnguard = computed(() => this.unguarding() && this.list()?.mayUnguard === true);
   /** The owner's yes for each one without the guard, in this page alone: a reload asks again. */
-  protected readonly keys = signal<Readonly<Record<string, string>>>({});
+  protected readonly keys = inject(TERMINAL_KEYS);
   protected readonly narrow = signal(false);
   protected readonly areaTop = signal(0);
   protected readonly hiding = new WindowsHiding({
@@ -802,9 +793,6 @@ export class TerminalsPanel {
   protected unguarded(id: string): boolean {
     return this.list()?.terminals.find((x) => x.id === id)?.unguarded === true;
   }
-  protected keep(id: string, key: string): void {
-    this.keys.update((all) => ({ ...all, [id]: key }));
-  }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
@@ -963,7 +951,7 @@ export class TerminalsPanel {
               },
         ),
       })) as { id: string; waits: boolean; conversation?: string; key?: string };
-      if (key) this.keep(id, key);
+      if (key) this.keys.keep(id, key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.hiding.show(false);
@@ -1066,6 +1054,8 @@ export class TerminalsPanel {
   private readonly editors = viewChildren(FileWindow);
   protected readonly text = new WindowsText(this.editors);
   protected closes(id: string): void {
+    // B-647: it goes on in its own window, so only its place here is put away.
+    if (this.own.isAway(id) && this.runs(id)) return this.minimize([...this.minimized(), id]);
     this.text.leaves(id, () => void this.close(id));
   }
 
@@ -1115,23 +1105,12 @@ export class TerminalsPanel {
       all = all.filter((x) => x !== closed);
     }
     const windows = onScreen(all);
-    const band = this.band(1);
     const trees = windows.filter((x) => x.show === 'files');
-    if (w.show === 'files' && !trees.length) {
-      this.change(withAway(all, [...besideTree(windows), { ...w, ...inBand(TREE_PLACE, band) }]));
-      return;
-    }
-    const tree = (trees.find((x) => x.id === from) ?? trees[0])?.id;
-    const cell = tree && windows.length === 1 ? undefined : freeCellInBand(windows, band);
-    const beside = tree && !cell ? placeBesideTree(windows, tree) : undefined;
-    const place = beside ? (windows.length === 1 ? inBand(beside.place, band) : beside.place) : cell;
-    const kept = beside
-      ? windows.length === 1 && beside.windows[0] !== windows[0]
-        ? beside.windows.map((x) => inBand(x, band))
-        : beside.windows
-      : windows;
-    const next = [...kept, { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
-    this.change(withAway(all, place ? next : tiled(next, 'grid', this.band(presetRows('grid', next.length)))));
+    const place = placeNew(windows, this.band(1), {
+      files: w.show === 'files' && !trees.length,
+      tree: trees.find((x) => x.id === from) ?? trees[0],
+    });
+    this.change(withAway(all, [...windows, { ...w, ...place }]));
   }
   protected arrange(preset: WindowPreset): void {
     this.maximize(null);

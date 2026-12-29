@@ -273,6 +273,75 @@ test('typed bytes reach the shell, output reaches the page, and a reload sees th
   assert.ok(!two.out().includes('caff'), 'older output is gone');
 });
 
+test('a joining viewer that knows drawn gets each kept run with its size, then drawn null, then live output', async (t) => {
+  const b = await base(t);
+  const watchFrames = async (id: string, drawn: boolean) => {
+    const { ticket } = (
+      await b.call('POST', `/api/terminals/${id}/ticket`, b.session, drawn ? { drawn: true } : undefined)
+    ).body;
+    const frames: string[] = [];
+    const client = new WebSocket(`ws://${b.at}/terminal?ticket=${ticket}`, {
+      headers: { origin: `http://${b.at}` },
+    });
+    t.after(() => client.terminate());
+    client.on('message', (d, binary) => frames.push(binary ? `bin:${String(d)}` : String(d)));
+    await until(() => frames.includes('{"live":true}'));
+    return { client, frames };
+  };
+
+  // Nothing kept: no drawn message.
+  const emptyId = await b.open();
+  const empty = await watchFrames(emptyId, true);
+  assert.deepEqual(empty.frames, ['{"live":true}']);
+
+  // Printed at 120 columns, resized to 70, printed again.
+  const id = await b.open();
+  const first = await joined(b, id);
+  first.client.send(JSON.stringify({ cols: 120, rows: 30 }));
+  await until(() => b.host.asked.some((m) => m.type === 'resize' && m.cols === 120 && m.rows === 30));
+  b.host.say({ type: 'data', id, data: Buffer.from('wide ') });
+  b.host.say({ type: 'data', id, data: Buffer.from('line\r\n') });
+  await until(() => first.out() === 'wide line\r\n');
+  first.client.send(JSON.stringify({ cols: 70, rows: 24 }));
+  await until(() => b.host.asked.some((m) => m.type === 'resize' && m.cols === 70 && m.rows === 24));
+  b.host.say({ type: 'data', id, data: Buffer.from('narrow line\r\n') });
+  await until(() => first.out() === 'wide line\r\nnarrow line\r\n');
+  first.client.close();
+  await once(first.client, 'close');
+
+  const viewer = await watchFrames(id, true);
+  assert.deepEqual(viewer.frames, [
+    '{"drawn":{"cols":120,"rows":30}}',
+    'bin:wide line\r\n',
+    '{"drawn":{"cols":70,"rows":24}}',
+    'bin:narrow line\r\n',
+    '{"drawn":null}',
+    '{"live":true}',
+  ]);
+  b.host.say({ type: 'data', id, data: Buffer.from('after\r\n') });
+  await until(() => viewer.frames.includes('bin:after\r\n'));
+  assert.equal(viewer.frames.at(-1), 'bin:after\r\n');
+  viewer.client.close();
+  await once(viewer.client, 'close');
+
+  // An older page that does not ask for drawn never receives drawn messages.
+  const oldViewer = await watchFrames(id, false);
+  assert.deepEqual(oldViewer.frames, ['bin:wide line\r\nnarrow line\r\nafter\r\n', '{"live":true}']);
+
+  // Output kept by the terminal host has no size of its own and takes the terminal's current size.
+  const hostId = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', cols: 96, rows: 28 })).body.id;
+  b.host.say({ type: 'kept', id: hostId, data: Buffer.from('from host\r\n') });
+  await new Promise((done) => setTimeout(done, 20));
+  const hostViewer = await watchFrames(hostId, true);
+  await until(() => hostViewer.frames.includes('{"drawn":null}'));
+  assert.deepEqual(hostViewer.frames, [
+    '{"live":true}',
+    '{"drawn":{"cols":96,"rows":28}}',
+    'bin:from host\r\n',
+    '{"drawn":null}',
+  ]);
+});
+
 test('F-174-T89: a terminal in a job folder starts with one line on the job, shown and never typed', async (t) => {
   let asks: string[] = [];
   let line: string | undefined | Error = 'Relay F-900-T02. The agent has finished.';
