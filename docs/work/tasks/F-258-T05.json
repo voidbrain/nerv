@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-258-T05",
+  "title": "A coding job starts with only what it needs: 33,500 tokens before the first word, 20,000 with the earlier runner",
+  "goal": "Every turn of a job reads its start again, so a smaller start makes each job cheaper without taking a rule away",
+  "status": "planned",
+  "dependsOn": [],
+  "category": "code",
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "acceptance": [
+    "Measured 2026-12-29 over 970 job sessions of 14 to 29 December: the median start was 20,000 tokens with claude-sdk (until 21 December) and 33,500 with the claude program (from 22 December); turns per session stayed at about 20; NERV's AGENTS.md stayed at 12.1 to 12.3 KB, so the rules are not the cause",
+    "Owner 2026-12-29: \"token saving / tasks duration ...\" and \"can we find out why too?\"",
+    "First what the start holds, by part (the program's own text, tool definitions, skills list, agents list, MCP servers, sandbox text, rules), in numbers only; then each part a job never uses is left out by the program's own documented switches, nothing of the rules, the sandbox or the permissions",
+    "Before and after on the same steps: tokens per session and per finished step, and whether the job still finishes as often; the smaller start stays only if it does"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ]
+}
