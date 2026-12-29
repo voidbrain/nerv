@@ -13,7 +13,8 @@ export const JOB_RULES =
   'NERV job rules: work only in this worktree, the working directory. These rules replace what AGENTS.md and the ' +
   'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. Read the ' +
   'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
-  'ranges you need (offset and limit); Grep with files-only output first, then narrow. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
+  'ranges you need (offset and limit); Grep with files-only output first, then narrow. Search with the Grep and Glob ' +
+  'tools only: grep, git grep, rg, find and node -e are refused. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass. A line about AUTO_MERGE.lock after a commit is harmless: the commit landed; check with git log -1. git commit --only <file> and git commit <file> are refused (the sandbox stops their next-index lock file): git add only those files, git restore --staged any other, then git commit -m "…" with no file. Never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
   '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +

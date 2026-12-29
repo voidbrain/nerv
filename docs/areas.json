@@ -1,6 +1,10 @@
 {
   "areas": [
     {
+      "id": "rules-enforced",
+      "title": "Rules, roles and tokens: all enforced, all measured"
+    },
+    {
       "id": "one-version",
       "title": "One version: no repeated code, rules or plans"
     },

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-193",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-193-T18",
+  "title": "The Eva cages show the coding pilots at work",
+  "goal": "The Eva cages show the coding pilots at work",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"eva machine should show them working ?\"",
+    "A cage for each running coding job: pilot, step, project, model, time and tokens so far; waiting, stopped and finished differ in words and form, not only in colour",
+    "It reads the same source as the lanes (F-276-T02); a poll that changes nothing moves nothing (B-144)",
+    "Pictures for the owner before it is built; every theme, 390 px, axe, a browser test that fails first"
+  ],
+  "dependsOn": [
+    "F-193-T15"
+  ],
+  "resources": [
+    "src/**",
+    "web/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3028,
+      "note": "step planned"
+    }
+  ]
+}

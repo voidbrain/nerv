@@ -4,6 +4,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
 import { CodingAgentError, NO_CODING_ON_WINDOWS, type CodingJobAgentRunner } from './coding-job.ts';
+import { JOB_TOOLS } from './job-tools.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
@@ -30,8 +31,6 @@ import { addDaysToDayKey, localDayTimeToUtc } from './reminder-time.ts';
  */
 
 export { SDK_MODELS } from './cloud-models.ts';
-/** The Claude runner's boundary: read, edit and run commands in the worktree; no web, no subagents. */
-export const SDK_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'];
 
 export type SdkQuery = (params: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>;
 
@@ -481,9 +480,10 @@ export function createClaudeSdkRunner(
             CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(answerLimit(model, budget)),
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           },
-          tools: SDK_TOOLS,
+          // The boundary: read, edit and run commands in the worktree; no web, no subagents.
+          tools: [...JOB_TOOLS],
           ...(options.queueMcp ? { mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } } } : {}),
-          // B-614: as `claude -p`: no other server is started, whoever names it. SDK_TOOLS has no EnterWorktree.
+          // B-614: as `claude -p`: no other server is started, whoever names it. JOB_TOOLS has no EnterWorktree.
           strictMcpConfig: true,
           permissionMode: 'default',
           // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
