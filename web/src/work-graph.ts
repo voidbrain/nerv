@@ -4848,7 +4848,7 @@ export class WorkGraphView {
     }
     this.selectedId.set('');
     this.history.set(EMPTY_HISTORY);
-    this.opener?.focus();
+    this.opener?.focus({ preventScroll: this.mode() === 'river' });
     this.opener = null;
   }
 

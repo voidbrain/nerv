@@ -14,7 +14,7 @@ import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeAlone, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { back: 'Back', close: 'Close', session: 'Owner session' },
@@ -184,18 +184,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               return [...out];
             })()`);
             assert.deepEqual(covered, [], `${at}: a line is covered`);
-            // On a phone the plan is fixed over the page, so no box around it cuts it and nothing behind it shows. axe
-            // still cuts its text at each such box with a hidden overflow, and counts what lies behind: it skipped the
-            // lines outside and called one on the edge overlapped. So it measures the plan alone, as it is drawn.
-            if (size.width < 900)
-              await evaluate(`(() => {
-                const alone = document.createElement('style');
-                alone.id = 'plan-alone';
-                alone.textContent = ':has([data-testid="rv-plan"]) { overflow: visible !important } body :not(:has([data-testid="rv-plan"]), [data-testid="rv-plan"], [data-testid="rv-plan"] *) { visibility: hidden !important }';
-                document.head.append(alone);
-              })()`);
-            const axe = await evaluate(axeRun('[data-testid="rv-plan"]'));
-            await evaluate(`document.getElementById('plan-alone')?.remove()`);
+            const plain = '[data-testid="rv-plan"]';
+            const axe = await evaluate(phone ? axeAlone(plain) : axeRun(plain));
             assert.deepEqual(axe, { violations: [], undecided: [] }, `${at}: axe ${JSON.stringify(axe)}`);
             // Back, or in the dock the panel's Close, returns to the plan.
             await evaluate(

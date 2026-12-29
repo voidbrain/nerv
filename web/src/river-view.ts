@@ -336,7 +336,7 @@ interface ServedBatch extends ServedLane {
         (pressed)="dependencyLines.set(!dependencyLines())"
       />
     </ng-template>
-    <!-- F-261-T02: what a click opens, a panel of the dock beside the River. -->
+    <!-- What a click opens, a panel of the dock beside the River. -->
     <ng-template #trainBody>
       @if (trainPanel(); as tp) {
         <bx-train-panel
@@ -1478,7 +1478,6 @@ export class RiverView {
   private readonly river = viewChild(BxRiver);
   /** One queue at a time, so no line across the queues: none is missing there. */
   protected readonly onPhone = computed(() => !!this.river()?.narrow());
-  private readonly landers = viewChild(BxLandingBoard);
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
     const id = this.openedTrain();
@@ -1543,9 +1542,8 @@ export class RiverView {
   }
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
-   * B-356-T01: a train's head opens its panel (the batch panel makes way) and takes the focus. Review of
-   * #1925: on its heading (tabindex -1), not its close button, whose tooltip then covered the facts below it, until
-   * 🧱 Bricks shows that tooltip only on hover or :focus-visible.
+   * B-356-T01: a train's head opens its panel (the batch panel makes way) and takes the focus: on its heading
+   * (tabindex -1), not its close button, whose tooltip covered the facts below it (review of #1925).
    */
   protected openTrain(train: RiverTrain, from: string | null = null): void {
     this.trainFrom = from;
@@ -1569,15 +1567,10 @@ export class RiverView {
     if (id === null) return;
     this.openedTrain.set(null);
     if (this.trainFrom !== null) return this.focusBatch(this.trainFrom);
-    const landed = this.trains().find((x) => x.id === id)?.landed;
-    (landed ? this.river() : this.landers())?.focusTrain(id);
+    const place = this.trains().find((x) => x.id === id)?.landed ? 'bx-river' : 'bx-landing-board';
+    this.focusStill(`${place} [data-train-id="${CSS.escape(id)}"] button`);
   }
   protected readonly selected = signal<string | null>(null);
-  /**
-   * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
-   * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
-   * batch that opened it.
-   */
   /** F-181-T32: the runs and the queues in parallel in one line, for the folded Run panel. */
   protected readonly runSummary = computed(() => {
     const t = this.t();
@@ -1602,6 +1595,10 @@ export class RiverView {
       ),
     );
   });
+  /**
+   * F-181-T25: Escape and a click outside (not on a batch, which switches it, nor at the end of a pan, nor while the
+   * task panel or the chat has the page) close the batch panel; the focus goes back to its batch.
+   */
   protected closePanel(): void {
     const id = this.selected();
     if (id === null) return;
@@ -1609,7 +1606,10 @@ export class RiverView {
     this.focusBatch(id);
   }
   private focusBatch(id: string): void {
-    this.host.nativeElement.querySelector<HTMLElement>(`[data-batch-id="${CSS.escape(id)}"] button`)?.focus();
+    this.focusStill(`[data-batch-id="${CSS.escape(id)}"] button`);
+  }
+  private focusStill(at: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(at)?.focus({ preventScroll: true }); // half out of view too: the River stays
   }
   private press: { x: number; y: number } | null = null;
   /** A press the browser cancels (it took the gesture) leaves no position behind. */

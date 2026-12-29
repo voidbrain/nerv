@@ -135,3 +135,14 @@ export async function svgStill(evaluate, context) {
     await new Promise((r) => setTimeout(r, 300));
   }
 }
+
+/**
+ * `axeRun` on a panel fixed over the page (a phone's plan, a side sheet), measured alone, as it is drawn. axe cuts such
+ * a panel's text at each box behind it with a hidden overflow, and counts what lies behind: which lines it then cannot
+ * decide changes with the page's height, so with the fonts.
+ * @param {string} panel
+ */
+export function axeAlone(panel) {
+  const css = `:has(${panel}) { overflow: visible !important } body :not(:has(${panel}), ${panel}, ${panel} *) { visibility: hidden !important }`;
+  return `(() => { const alone = document.createElement('style'); alone.textContent = ${JSON.stringify(css)}; document.head.append(alone); return ${axeRun(panel)}.finally(() => alone.remove()); })()`;
+}

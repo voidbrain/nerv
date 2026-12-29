@@ -221,6 +221,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await escape();
         await until(`!${panel('batch')}`, 5000);
         await same('both closed');
+        // Another batch takes the open one's panel (the page stopped answering here while this was built).
+        await press(band);
+        await until(`${panel('batch')}?.innerText.includes('Q-01·1')`, 5000);
+        await press(`${RIVER}.querySelector('[data-batch-id="q2-b1"] button.bx-bb')`);
+        await until(`${panel('batch')}?.innerText.includes('Q-02·1')`, 5000);
+        assert.deepEqual(await evaluate(ORDER), ['batch', ...PLAN], 'one batch at a time');
+        await same('another batch opened');
+        await press(shut('batch'));
+        await until(`!${panel('batch')}`, 5000);
         // What opened it is half scrolled out of view: closing gives it the focus and still scrolls nothing (on Linux's
         // fonts the train is, by 18 px, as the River opens).
         for (const [id, opener] of /** @type {const} */ ([
@@ -241,13 +250,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await new Promise((done) => setTimeout(done, 500));
           assert.deepEqual(await evaluate(PLACES), cut, `${id}, half out of view: opened and closed`);
         }
-        // Another batch takes the open one's panel (the page stopped answering here while this was built).
-        await press(band);
-        await until(`${panel('batch')}?.innerText.includes('Q-01·1')`, 5000);
-        await press(`${RIVER}.querySelector('[data-batch-id="q2-b1"] button.bx-bb')`);
-        await until(`${panel('batch')}?.innerText.includes('Q-02·1')`, 5000);
-        assert.deepEqual(await evaluate(ORDER), ['batch', ...PLAN], 'one batch at a time');
-        await same('another batch opened');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

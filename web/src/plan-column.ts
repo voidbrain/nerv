@@ -184,7 +184,7 @@ export interface OpenedPanel {
       <p class="rp-none rp-hint">{{ t().rpUnplannedHint }}</p>
     </ng-template>
     @if (docked()) {
-      <!-- F-261-T01 (panels-default-1440.png): one column of panels, 320 px, as tall as the River whatever it holds. -->
+      <!-- As panels-default-1440.png: one column of panels, 320 px, as tall as the River whatever it holds. -->
       <bx-dock class="rp-dock" storageKey="nerv.river.dock" [label]="words().column" [labels]="words().labels">
         @for (p of opened(); track p.id) {
           <ng-template [bxDockPanel]="p.id" [heading]="p.heading" [summary]="p.summary" closable (closed)="p.close()">
