@@ -5,6 +5,7 @@ import { cancelledLine, filterTrace, queuedLine, traceEmpty, traceLines, traceSp
 import { TRACE_KEEP, type TraceEvent } from '../src/trace-event.ts';
 import { awayDebrief, lastReplies, seenIds } from '../src/away-view.ts';
 import type { SortieRow } from '../src/dashboard-view.ts';
+import { toRecipeSurface, type SavedDocument } from '../src/documents.ts';
 import { toChecklistSurface } from '../src/lists.ts';
 import { validateSurfaceResult } from '@voidbrain/bricks/contract';
 
@@ -79,6 +80,22 @@ test("F-130-T26: a reply carries the checklist its sortie's granted step produce
     'en',
   );
   assert.equal(refused[0]!.surface, undefined, 'a refused step shows no card');
+});
+
+test('B-468: a reply carries the recipe card that docs.show produced, and still no other surface', () => {
+  const reply = (surface: unknown) =>
+    traceLines(
+      [
+        ev(A, 1, 'misato.step', { step: { outcome: 'grant', result: { surface } } }),
+        ev(A, 2, 'misato.reply', { text: 'Here it is' }),
+      ],
+      'en',
+    )[0]!.surface;
+  const doc = { title: 'Oat cake', category: 'recipes', body: '200 g oats' } as SavedDocument;
+  const recipe = toRecipeSurface(doc, undefined, [{ id: 'p1', url: '/api/photos/p1', caption: 'Plated' }]);
+  assert.deepEqual(reply(recipe), recipe);
+  assert.equal(validateSurfaceResult(reply(recipe)).ok, true, 'the surface contract accepts it whole');
+  assert.equal(reply({ version: 1, component: 'nerv-choice-card', props: {} }), undefined);
 });
 
 test('F-130-T26 review: the checklist the list tools produce reaches the reply whole, so bx-surface accepts it', () => {

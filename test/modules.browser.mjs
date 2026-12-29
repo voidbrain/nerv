@@ -73,6 +73,8 @@ async function choose(evaluate, index, value) {
 const row = (id) =>
   `document.querySelector('nerv-modules-panel [data-key="${id}"]')?.innerText.replace(/\\s+/g, ' ').trim()`;
 const flip = (id) => `document.querySelector('nerv-modules-panel [data-key="${id}"] [role="switch"]').click()`;
+/** What the service answered; the switch itself flips at once. */
+const saved = (id) => `document.querySelector('nerv-modules-panel [data-key="${id}"] .state')?.dataset.on`;
 const checked = (id) =>
   `JSON.parse(document.querySelector('nerv-modules-panel [data-key="${id}"] [role="switch"]')?.getAttribute('aria-checked') ?? 'null')`;
 
@@ -189,6 +191,7 @@ test(
         await evaluate(flip('grover'));
         await evaluate(flip('coordinator'));
         await until(`!!document.querySelector('nerv-live-index-card')`, 10000);
+        await until(`${saved('grover')} === 'true'`, 10000);
         assert.equal(await evaluate(checked('grover')), true);
         assert.deepEqual(await offered(), [
           'coordinator.blocked_by',
@@ -203,7 +206,8 @@ test(
 
         // FPVBuddy off: the battery cards on the Dashboard hide; on brings them back.
         await evaluate(flip('fpvbuddy'));
-        await until(`${checked('fpvbuddy')} === false`, 10000);
+        await until(`${saved('fpvbuddy')} === 'false'`, 10000);
+        assert.equal(await evaluate(checked('fpvbuddy')), false);
         assert.deepEqual(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).packs, { fpv: false });
         await until(`!document.querySelector('nerv-battery-cards')`, 10000);
         await evaluate(flip('fpvbuddy'));

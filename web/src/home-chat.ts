@@ -23,6 +23,7 @@ import { MisatoChat, type Said } from './misato-chat.ts';
 import { showOlder } from './older-scroll.ts';
 import { OwnerQuestions } from './owner-questions.ts';
 import { Session } from './session.ts';
+import { surfacePhotos } from './surface-photos.ts';
 import { Voice } from './voice.ts';
 
 /** A tick, told to the other tabs that show the same list (F-082). */
@@ -34,7 +35,8 @@ interface Tick {
 
 /**
  * F-130-T33, F-130-T34: the chat with Misato on Home: the tab's one conversation (misato-chat.ts), the slash commands,
- * an answer's checklist (from its sortie's trace), and speaking (voice.ts): the heard words wait here for a yes.
+ * an answer's checklist or recipe (from its sortie's trace), and speaking (voice.ts): the heard words wait here for a
+ * yes.
  */
 @Component({
   selector: 'nerv-home-chat',
@@ -54,7 +56,7 @@ interface Tick {
             <bx-message [who]="name(m)" [own]="m.who === 'you'" [tone]="tone(m)" [time]="time(m)" [datetime]="iso(m)" [context]="from(m)" [attr.data-who]="m.who"
               >{{ m.text }}
               @if (surfaces().get(m.key); as surface) {
-                <bx-surface [surface]="surface" (checklistToggle)="tick($event)" />
+                <bx-surface [surface]="surface" [photoSources]="photos()" (checklistToggle)="tick($event)" />
               }
             </bx-message>
           } @empty {
@@ -243,14 +245,14 @@ export class HomeChat {
   private readonly ticked = signal<ReadonlyMap<string, boolean>>(new Map());
   private readonly tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('nerv-lists');
 
-  /** Each answer's checklist, by the line it belongs to, with the ticks since. */
+  /** Each answer's card, by the line it belongs to; a checklist with the ticks since. */
   protected readonly surfaces = computed(() => {
-    const lists = new Map<string, TraceSurface>();
-    for (const l of traceLines(this.feed.trace(), this.language.lang())) if (l.surface) lists.set(l.sortie, l.surface);
+    const cards = new Map<string, TraceSurface>();
+    for (const l of traceLines(this.feed.trace(), this.language.lang())) if (l.surface) cards.set(l.sortie, l.surface);
     const ticked = this.ticked();
     const out = new Map<string, unknown>();
     for (const line of this.chat.lines()) {
-      const surface = line.answers && lists.get(shortId(line.answers));
+      const surface = line.answers && cards.get(shortId(line.answers));
       if (!surface) continue;
       const props = (surface as { props?: { items?: { id: string; done: boolean }[] } }).props;
       const items = props?.items?.map((i) => ({ ...i, done: ticked.get(i.id) ?? i.done }));
@@ -258,6 +260,8 @@ export class HomeChat {
     }
     return out;
   });
+
+  protected readonly photos = surfacePhotos(() => [...this.surfaces().values()]);
 
   protected readonly memory = computed(() => this.chat.memory(this.chat.lines()));
 

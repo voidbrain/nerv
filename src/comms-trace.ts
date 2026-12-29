@@ -3,15 +3,17 @@
  * (loadEvents, renderLog and its All, This sortie and Chat filter) so both show the same lines. A sortie's events
  * (GET /api/sorties/<id>/events) become trace lines: requests, questions and replies, MAGI ballots, approval cards,
  * EVA actions, the Kaji line of a forwarded request, pilot advice, skills and the debrief. A reply carries the
- * checklist surface its plan produced. Plain TypeScript, no framework: the component only draws these lines.
+ * card its plan produced, a checklist or a recipe. Plain TypeScript, no framework: the component only draws these
+ * lines.
  */
-import type { ChecklistSurface } from '@voidbrain/bricks/contract';
+import type { ChecklistSurface, RecipeSurface } from '@voidbrain/bricks/contract';
 import type { CommsLanguage, CommsTone } from './comms-view.ts';
 import { shortId } from './dashboard-view.ts';
 import { TRACE_KEEP, type TraceEvent } from './trace-event.ts';
 
-/** A checklist card a plan step produced (the surface the reply shows under it), as the list tools made it. */
-export type TraceSurface = ChecklistSurface;
+/** The card a plan step produced (the reply shows it): a checklist of the list tools, a recipe of docs.show (B-468). */
+export type TraceSurface = ChecklistSurface | RecipeSurface;
+const CARDS: readonly unknown[] = ['nerv-checklist-card', 'nerv-recipe-card'] satisfies TraceSurface['component'][];
 
 export interface TraceLine {
   key: string;
@@ -109,11 +111,11 @@ function evaOf(p: Payload): string {
   return str(p.executor || instance || 'eva-02').toUpperCase();
 }
 
-/** The checklist a granted plan step produced, if any, passed on whole: bx-surface checks its version too. */
-function checklistOf(p: Payload): TraceSurface | undefined {
+/** The card a granted plan step produced, if any, passed on whole: bx-surface checks its version too. */
+function cardOf(p: Payload): TraceSurface | undefined {
   const step = p.step as { outcome?: unknown; result?: { surface?: { component?: unknown } } } | null;
   const surface = step?.outcome === 'grant' ? step.result?.surface : undefined;
-  return surface?.component === 'nerv-checklist-card' ? (surface as TraceSurface) : undefined;
+  return CARDS.includes(surface?.component) ? (surface as TraceSurface) : undefined;
 }
 
 /** One event as a trace line (who, text, tone), or null for the events the trace leaves out. */
@@ -175,23 +177,23 @@ function lineOf(kind: string, p: Payload, language: CommsLanguage): [string, str
 }
 
 /**
- * The trace lines of the loaded events, oldest first, at most TRACE_KEEP. A reply shows the checklist that an earlier
+ * The trace lines of the loaded events, oldest first, at most TRACE_KEEP. A reply shows the card that an earlier
  * granted step of its sortie produced, as live.js.
  */
 export function traceLines(events: readonly TraceEvent[], language: CommsLanguage): TraceLine[] {
   // The ledger's event sequence is one count for every sortie: lines at the same moment keep the order they happened.
   const ordered = [...events].sort((a, b) => a.sequence - b.sequence);
-  const checklists = new Map<string, TraceSurface>();
+  const cards = new Map<string, TraceSurface>();
   const lines: TraceLine[] = [];
   for (const e of ordered) {
     const p = (e.payload ?? {}) as Payload;
     if (e.kind === 'misato.step') {
-      const surface = checklistOf(p);
-      if (surface) checklists.set(e.sortieId, surface);
+      const surface = cardOf(p);
+      if (surface) cards.set(e.sortieId, surface);
     }
     const line = lineOf(e.kind, p, language);
     if (!line) continue;
-    const surface = e.kind === 'misato.reply' ? checklists.get(e.sortieId) : undefined;
+    const surface = e.kind === 'misato.reply' ? cards.get(e.sortieId) : undefined;
     lines.push({
       key: `${e.sortieId}:${e.sequence}`,
       at: Date.parse(e.created),

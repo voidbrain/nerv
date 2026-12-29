@@ -365,6 +365,14 @@ export class Session {
     return data;
   }
 
+  /** B-468: a photo's bytes, for an `<img>`, which cannot send the sign-in itself. `path` is a whole /api/photos/<id>. */
+  async photo(path: string, signal: AbortSignal): Promise<Blob> {
+    const headers = { Authorization: 'Bearer ' + this.token(), ...SW_BYPASS };
+    const response = await this.deps.fetch(path, { headers, signal });
+    if (!response.ok) throw new RequestError(response.status, 'Request failed');
+    return response.blob();
+  }
+
   private unanswered(e: unknown): RequestError {
     // A time limit that passed is a slow answer, and one the page ended itself is none: NERV did not go away.
     if (!['TimeoutError', 'AbortError'].includes((e as Error).name)) this.gone();
