@@ -145,7 +145,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     digits, so a question that is not of the owner's page is seen as such. The service makes them, new for each question,
     and the question counts once, for the sign-in that asked. After one without a yes the next waits ten seconds. A page
     that signed out or left before the yes gets nothing. A base that is no Mac opens none.
-  - The yes counts for the page that asked, in its memory only: a reload, another tab or a restart of NERV asks again
+  - The yes counts for the tab that asked, in its memory only: it stays while the owner goes from page to page there
+    (B-646) and ends with the sign-in. A reload, the old dashboard, another tab or a restart of NERV asks again
     before the terminal is shown, and only when the owner presses for it. "Open a terminal here", the saved SSH hosts and
     the launch buttons stay guarded: one without the guard opens in a listed folder only.
   - It reaches NERV's program and data, keys and ledger included; the page says so before it opens.
