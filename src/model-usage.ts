@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isLongPrompt } from './long-prompt.ts';
 import type { RouteName } from './model.ts';
 import { parseRouteDecision, type RouteDecision } from './route-decision.ts';
 /** Null means unavailable, including after timeout. `estimated: true` marks a sent cloud call whose usage was not reported. */
@@ -132,7 +133,11 @@ export interface Price {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** The rates above 100,000 prompt tokens (isLongPrompt); a snapshot without them keeps its one set of rates. */
+  long?: PriceRates;
 }
+type PriceRates = Pick<Price, 'input' | 'output' | 'cacheRead' | 'cacheWrite'>;
+const RATE_KEYS = ['input', 'output', 'cacheRead', 'cacheWrite'] as const;
 export interface UsageRecord {
   id: string;
   operation: string;
@@ -158,13 +163,20 @@ export function usageCost(o: UsageObservation | null, prices: readonly Price[]):
   const model = o.returnedModel ?? (o.estimated ? o.requestedModel : null);
   const p = prices.find((p) => p.route === o.route && p.model === model);
   if (!p) return { status: 'unavailable' };
+  const rate: PriceRates = p.long && isLongPrompt(o.inputTokens!, o.cacheReadTokens!, o.cacheWriteTokens!) ? p.long : p;
   const amount =
-    ((o.inputTokens! - (o.route === 'local' ? o.cacheReadTokens! : 0)) * p.input +
-      o.outputTokens! * p.output +
-      o.cacheReadTokens! * p.cacheRead +
-      o.cacheWriteTokens! * p.cacheWrite) /
+    ((o.inputTokens! - (o.route === 'local' ? o.cacheReadTokens! : 0)) * rate.input +
+      o.outputTokens! * rate.output +
+      o.cacheReadTokens! * rate.cacheRead +
+      o.cacheWriteTokens! * rate.cacheWrite) /
     1_000_000;
   return Number.isFinite(amount) ? { status: 'estimated', amount, price: p } : { status: 'unavailable' };
+}
+/** The four rates are present, finite and not negative. */
+function validRates(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const r = v as Record<string, unknown>;
+  return RATE_KEYS.every((k) => typeof r[k] === 'number' && Number.isFinite(r[k]) && (r[k] as number) >= 0);
 }
 /** Explicit rate snapshots; never guess a price from a model family or the requested fallback model. */
 export function parsePrices(value: unknown): Price[] {
@@ -174,7 +186,11 @@ export function parsePrices(value: unknown): Price[] {
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Invalid model price snapshot.');
     const p = v as Record<string, unknown>;
     if (
-      Object.keys(p).sort().join(',') !== 'asOf,cacheRead,cacheWrite,currency,input,model,output,route,source' ||
+      Object.keys(p)
+        .filter((k) => k !== 'long')
+        .sort()
+        .join(',') !== 'asOf,cacheRead,cacheWrite,currency,input,model,output,route,source' ||
+      (p.long !== undefined && !(validRates(p.long) && Object.keys(p.long as object).length === RATE_KEYS.length)) ||
       !['local', 'cloud'].includes(String(p.route)) ||
       typeof p.model !== 'string' ||
       !p.model ||
@@ -186,9 +202,7 @@ export function parsePrices(value: unknown): Price[] {
       !/^https:\/\/[^\s]+$/.test(p.source) ||
       typeof p.asOf !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(p.asOf) ||
-      ['input', 'output', 'cacheRead', 'cacheWrite'].some(
-        (k) => typeof p[k] !== 'number' || !Number.isFinite(p[k]) || p[k] < 0,
-      )
+      !validRates(p)
     )
       throw new Error('Invalid model price snapshot.');
     const date = new Date(p.asOf as string);

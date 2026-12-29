@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
+import { isLongPrompt } from './long-prompt.ts';
 
 /**
  * F-213-T02 (review of #1587): the owner's Console API key stays in NERV's process. Each claude-sdk job gets a random
@@ -46,7 +47,6 @@ export interface Usage {
 const isWhole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isCount = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
-
 /** One response's tokens and cost; a model without a price here is never forwarded. */
 export function costOf(model: string, u: Usage): { tokens: number; costUsd: number } {
   const p = PRICES[model]!;
@@ -55,7 +55,7 @@ export function costOf(model: string, u: Usage): { tokens: number; costUsd: numb
   const read = n(u.cache_read_input_tokens);
   const written = n(u.cache_creation_input_tokens);
   const written1h = Math.min(written, n(u.cache_creation?.ephemeral_1h_input_tokens));
-  const long = p.longInput !== undefined && input + read + written > 100_000;
+  const long = p.longInput !== undefined && isLongPrompt(input, read, written);
   const inRate = long ? p.longInput! : p.input;
   const outRate = long ? p.longOutput! : p.output;
   const geo = (u.inference_geo ?? 'global') === 'global' ? 1 : US_ONLY;
