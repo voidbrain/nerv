@@ -26,6 +26,10 @@
     {
       "pr": 3066,
       "note": "built"
+    },
+    {
+      "pr": 3078,
+      "note": "repaired: green only when all is counted"
     }
   ],
   "id": "F-256-T14",
