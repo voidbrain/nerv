@@ -12,6 +12,13 @@ import { Session } from './session.ts';
 
 /** Older than this, a reading is said by its day and time. */
 const MINUTES_UP_TO = 120;
+/** The rule is the table's one column that wraps: a longer answer is cut here, whole in its tip. */
+const BEHIND_UP_TO = 48;
+
+const behindCell = (behind: string): TableCell =>
+  behind.length > BEHIND_UP_TO
+    ? { kind: 'text', label: behind.slice(0, BEHIND_UP_TO - 1).trimEnd() + '…', hint: behind, tip: true }
+    : behind || '–';
 
 /**
  * F-256-T14: the Summary's Rules section: a line per project with what stands behind its rules, the CI of its main and
@@ -243,7 +250,7 @@ export class RulesMap {
   protected ruleRows(p: Extract<ProjectRules, { commit: string }>): TableRow[] {
     return BEHIND.flatMap((by) => p.rules.filter((r) => r.by === by)).map((r) => ({
       id: r.id,
-      cells: { rule: plainRule(r.rule), kind: this.w().kinds[r.by], behind: r.behind || '–', page: r.file },
+      cells: { rule: plainRule(r.rule), kind: this.w().kinds[r.by], behind: behindCell(r.behind), page: r.file },
     }));
   }
 }

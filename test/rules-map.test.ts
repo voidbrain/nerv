@@ -151,7 +151,8 @@ describe('the rules map', () => {
 
   it('is served to the dashboard, and to nobody without a sign-in', async () => {
     fixture.commit('alpha', files(answers, shared));
-    const store = Object.assign(new Store(':memory:'), { liveIndexHealth: async () => health('alpha') });
+    let asked = 0;
+    const store = Object.assign(new Store(':memory:'), { liveIndexHealth: async () => (asked++, health('alpha')) });
     const token = 'r'.repeat(32);
     const api = makeServer(store, token, { indexClones: fixture.clones });
     await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
@@ -167,6 +168,11 @@ describe('the rules map', () => {
         [['alpha', 2]],
       );
       assert.equal((await fetch(url + '?x=1', { headers })).status, 400);
+      // The page reads the health first: the map then uses that answer and asks the index nothing more.
+      await fetch(url.replace('rules', 'health'), { headers });
+      asked = 0;
+      await fetch(url, { headers });
+      assert.equal(asked, 0);
     } finally {
       await new Promise<void>((done) => {
         api.close(() => done());

@@ -19,6 +19,9 @@ import { rulesClones } from './fixtures/rules-clones.ts';
 const AXE = axeRun('[data-testid="sm-sec-rules"]', {});
 const CHECKED = 'Every lamp has a **switch**, and `npm test` presses it.';
 const JUDGED = 'A lamp suits its room.';
+// A long answer is cut in its cell and whole in its tip, so the rule keeps the width.
+const REVIEWER = 'the independent reviewer of the pull request, who reads the plan of the hall';
+const CUT = 'the independent reviewer of the pull request, w…';
 const LATER = 'A cable is never longer than the hall it crosses, whatever the plan of the hall says about it.';
 
 for (const [language, words] of /** @type {const} */ ([
@@ -67,7 +70,7 @@ for (const [language, words] of /** @type {const} */ ([
       }),
       'docs/rules-enforced.json': JSON.stringify({
         open,
-        rules: { [ruleId(JUDGED)]: { by: 'judgement', who: 'the independent reviewer' }, [ruleId(LATER)]: later },
+        rules: { [ruleId(JUDGED)]: { by: 'judgement', who: REVIEWER }, [ruleId(LATER)]: later },
       }),
     });
     const checked = { by: 'check', check: 'test/cable.test.ts', proof: 'test/cable.test.ts' };
@@ -154,14 +157,14 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${row('Beta')}.querySelector('button').click()`);
         await until(`${at('rm-rules')}?.querySelectorAll(':scope tbody tr').length === 3`, 5000);
         const rules = await evaluate(
-          `[...${at('rm-rules')}.querySelectorAll(':scope tbody tr')].map((r) => [...r.children].map((c) => c.textContent.replace(/\\s+/g, ' ').trim()))`,
+          `[...${at('rm-rules')}.querySelectorAll(':scope tbody tr')].map((r) => [...r.children].map((c) => { const seen = c.cloneNode(true); seen.querySelectorAll('.bx-data-table-sr-only').forEach((x) => x.remove()); return seen.textContent.replace(/\\s+/g, ' ').trim(); }))`,
         );
         assert.deepEqual(
           rules.map((/** @type {string[]} */ r) => r.slice(0, 3)),
           [
             [LATER, words.kinds[0], 'F-001-T01'],
             ['Every lamp has a switch, and npm test presses it.', words.kinds[1], 'check:lamps'],
-            [JUDGED, words.kinds[2], 'the independent reviewer'],
+            [JUDGED, words.kinds[2], CUT],
           ],
         );
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, open');

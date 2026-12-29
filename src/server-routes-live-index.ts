@@ -9,6 +9,10 @@ import { servedTiers } from './step-tier.ts';
 import { readRulesMap } from './rules-map.ts';
 import { stepLandings } from './step-landing.ts';
 import type { RouteContext } from './server-route-context.ts';
+import type { LiveIndexHealthView } from './workshop-health.ts';
+
+/** F-256-T14: the health last answered: the page reads it first, so the rules map does not ask the index again. */
+const lastHealth = new WeakMap<object, LiveIndexHealthView>();
 
 /** One area's routes, in the order server.ts tried them: true when this module answered. */
 export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
@@ -77,6 +81,7 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
       return true;
     }
     const view = await fromIndex('health', '', () => store.liveIndexHealth!());
+    lastHealth.set(store, view);
     // F-166-T18: each finding with its key and the owner's decision on it.
     reply(200, store.findingDecisions ? applyFindingDecisions(view, store.findingDecisions().list()) : view);
   } else if (req.method === 'GET' && path === '/api/live-index/rules') {
@@ -86,7 +91,7 @@ export async function handleLiveIndexRoutes(c: RouteContext): Promise<boolean> {
       reply(404, { error: 'Rules map unavailable.' });
       return true;
     }
-    const health = await fromIndex('health', '', () => store.liveIndexHealth!());
+    const health = lastHealth.get(store) ?? (await fromIndex('health', '', () => store.liveIndexHealth!()));
     const home = (store as { home?: string }).home;
     const known = (home ? (readConfig(home).codingRepos ?? []) : []).map((r) => r.id);
     reply(200, await readRulesMap({ health, known, clones: options.indexClones }));
