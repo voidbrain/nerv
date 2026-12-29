@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "dependsOn": [
+    "F-256-T12"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "A finding of the private scan that is real is told to the owner, not described in Git"
+  ],
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-278-T09",
+  "title": "All work copies in one place: jobs, with one folder per project",
+  "goal": "The projects folder shows projects, and one folder holds all the work under way",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29, with a picture of docs/design: \"order please. what about a jobs folder (and a folder for each proj) with all this folders you need?\"",
+    "Counted that day beside the projects: 14 folders ending in .worktrees with 339 work copies, 144 of them finished, 199 loose log and note files, 12 old copies directly beside the projects, 50 GB in the folder of NERV alone",
+    "Work copies stand in jobs/<project>/<name>, set once in the harness (project-harness:F-173-T28); NERV's coding jobs, its Files window, the guard, the clean-up, the lander and the sandbox read that one setting, on macOS, Windows and Linux",
+    "Nothing at work is moved: new copies start in the new place, the old folders empty as their work lands, and one empty is removed. Both places are read until then",
+    "Logs and notes of a job go into the job's own folder and go with it; a check names a loose file in jobs or beside the projects",
+    "The clean-up says for each copy it keeps why, and a finished one that stays longer than a day is a finding of the keeper",
+    "Spotlight then needs one excluded folder and not fourteen: the page for the owner says which"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 6
+  },
+  "prs": [
+    {
+      "pr": 3068,
+      "note": "planned"
+    }
+  ]
+}
