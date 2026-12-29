@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { buildAgentCommand } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { JOB_TOOLS, jobTools, keepJobTools } from '../src/job-tools.ts';
+import { JOB_TOOLS, jobTools, keepJobTools, toolsOfJob } from '../src/job-tools.ts';
 
 // F-258-T05 (owner 2026-12-29: "per-job tool selection now"): every turn of a job reads its tools again.
 const toolsOf = (worktree: string): string[] => {
@@ -67,6 +67,6 @@ describe('F-258-T05 the tools of a coding job', () => {
       },
     );
     assert.deepEqual(seen, [...JOB_TOOLS]);
-    assert.ok(toolsOf(worktree).includes('Agent'), 'nothing is kept after the job');
+    assert.ok(toolsOfJob(worktree).includes('Agent'), 'nothing is kept after the job');
   });
 });
