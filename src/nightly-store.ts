@@ -1,6 +1,6 @@
 import type { readConfig } from './config.ts';
 import type { KajiLink } from './kaji-link.ts';
-import type { NoticeLevel } from './notice-levels.ts';
+import type { NoticeWay } from './notice-level.ts';
 import { nightlyPrune } from './retention.ts';
 import { startSnapshots } from './snapshots.ts';
 
@@ -10,7 +10,7 @@ export function startNightlyStore(o: {
   path: () => string;
   settings: () => Pick<ReturnType<typeof readConfig>, 'timeZone' | 'backup'>;
   kaji: () => Pick<KajiLink, 'sendBackup'> | undefined;
-  notice: (message: string, options: { level?: NoticeLevel; inboxOnly?: boolean }) => Promise<void>;
+  notice: (message: string, options: NoticeWay) => Promise<void>;
 }): () => Promise<void> {
   return startSnapshots(
     o.home,

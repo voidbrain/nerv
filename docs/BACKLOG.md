@@ -14,7 +14,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | Status | Features | Bugs |
 |---|---:|---:|
 | **Open** | 136 | 153 |
-| **Require Human 🧑** | 28 | 7 |
+| **Require Human 🧑** | 29 | 7 |
 
 ### Require Human 🧑
 
@@ -22,25 +22,25 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 |---|---|---|---|
 | **Procedures 🧑‍🔧** | **Decisions 🤔** | **Procedures 🧑‍🔧** | **Decisions 🤔** |
 | [F-004](#f-004) | [F-241](#f-241) | [B-543](#b-543) | [B-516](#b-516) |
-| [F-006](#f-006) | [F-249](#f-249) | [B-172](#b-172) | [B-493](#b-493) |
-| [F-238](#f-238) | [F-272](#f-272) | [B-190](#b-190) | [B-583](#b-583) |
-| [F-062](#f-062) | [F-178](#f-178) | [B-099](#b-099) |  |
-| [F-121](#f-121) | [F-090](#f-090) |  |  |
-| [F-265](#f-265) | [F-120](#f-120) |  |  |
-| [F-090](#f-090) | [F-191](#f-191) |  |  |
-| [F-159](#f-159) | [F-140](#f-140) |  |  |
-| [F-172](#f-172) | [F-049](#f-049) |  |  |
-| [F-259](#f-259) | [F-156](#f-156) |  |  |
-| [F-086](#f-086) | [F-174](#f-174) |  |  |
-| [F-088](#f-088) | [F-110](#f-110) |  |  |
-| [F-092](#f-092) | [F-177](#f-177) |  |  |
-| [F-174](#f-174) | [F-218](#f-218) |  |  |
-| [F-163](#f-163) |  |  |  |
+| [F-006](#f-006) | [F-278](#f-278) | [B-172](#b-172) | [B-493](#b-493) |
+| [F-238](#f-238) | [F-249](#f-249) | [B-190](#b-190) | [B-583](#b-583) |
+| [F-062](#f-062) | [F-272](#f-272) | [B-099](#b-099) |  |
+| [F-121](#f-121) | [F-178](#f-178) |  |  |
+| [F-265](#f-265) | [F-090](#f-090) |  |  |
+| [F-090](#f-090) | [F-120](#f-120) |  |  |
+| [F-159](#f-159) | [F-191](#f-191) |  |  |
+| [F-172](#f-172) | [F-140](#f-140) |  |  |
+| [F-259](#f-259) | [F-049](#f-049) |  |  |
+| [F-086](#f-086) | [F-156](#f-156) |  |  |
+| [F-088](#f-088) | [F-174](#f-174) |  |  |
+| [F-092](#f-092) | [F-110](#f-110) |  |  |
+| [F-174](#f-174) | [F-177](#f-177) |  |  |
+| [F-163](#f-163) | [F-218](#f-218) |  |  |
 | [F-007](#f-007) |  |  |  |
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1026.5 h agent + 33.25 h owner across 794 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1019.5 h agent + 33.5 h owner across 796 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2085,6 +2085,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-278"></a>[✨ F-278](#top)
+
+**Harness 14.16.0 in NERV: the sweep keeps an install that another worktree links to**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0.5 h agent + 0.25 h owner | — | — | 🤖 | — | 🤔 |
+
+💻 **→** Next: F-278-T01 — Copy the changed files from v14.16.0 and move the stamp (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Many worktrees of this repository share one install through a link. The sweep of 14.15.0 can free that install, and then stops with an error (project-harness:B-235). 14.16.0 repairs it. It also brings an optional list of leftovers in the Mac's temporary folder, off here until B-559-T02 turns it on. |
+| **Reproduce** | The .harness.json stamp names 14.15.0. |
+| **Check** | check-harness matches v14.16.0; a dry run of the sweep frees no install that another worktree links to. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
+|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-278-t01"></a>F-278-T01 — Copy the changed files from v14.16.0 and move the stamp | — | 0 h | 0.5 h | Implemented; verification pending | coding-agents | 🤖 | [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built |
+| 🟢 Small | <a id="f-278-t02"></a>F-278-T02 — Harness 14.16.0 to 15.0.0: every rule has something behind it, and every check is on | — | 0 h | 0 h | Implemented; verification pending | coding-agents | 🤖 | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built |
+| 🟢 Small | <a id="f-278-t03"></a>F-278-T03 — The rules still open in docs/rules-enforced.json get their check, one by one | — | 0 h | 0 h | Implemented; verification pending | coding-agents | 🤖 | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8 |
+| 🟢 Small | <a id="f-278-t04"></a>F-278-T04 — Harness 16.0.1: dead code, literal colours and private data stop the pull request | — | 0 h | 0 h | Implemented; verification pending | coding-agents | 🤖 | [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built |
+| 🟢 Small | <a id="f-278-t05"></a>F-278-T05 — Say yes or no to the guard's hook in Claude Code's settings on this Mac | — | 0 h | 0 h agent + 0.25 h owner | Ready | — | [🤔](rules-enforced.json) | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 5 steps recorded) | 0.5 h agent + 0.25 h owner | 0 of 5 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-278.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded; [PR #3040](https://github.com/voidbrain/nerv/pull/3040) opened by NERV from coding/f-278-t03-419cdcc8 · F-278-T04: [PR #3048](https://github.com/voidbrain/nerv/pull/3048) built. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
 ### <a id="b-361"></a>[🐞 B-361](#top)
 
 **At 390 px the River collapses to a thin strip: past, run block and flow are not visible**
@@ -3236,49 +3281,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-18 |
 | Verification | Pending |
 | Reviewed | 2026-12-18 |
-
-</details>
-
----
-
-### <a id="f-278"></a>[✨ F-278](#top)
-
-**Harness 14.16.0 in NERV: the sweep keeps an install that another worktree links to**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-278-T01 — Copy the changed files from v14.16.0 and move the stamp (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Many worktrees of this repository share one install through a link. The sweep of 14.15.0 can free that install, and then stops with an error (project-harness:B-235). 14.16.0 repairs it. It also brings an optional list of leftovers in the Mac's temporary folder, off here until B-559-T02 turns it on. |
-| **Reproduce** | The .harness.json stamp names 14.15.0. |
-| **Check** | check-harness matches v14.16.0; a dry run of the sweep frees no install that another worktree links to. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-278-t01"></a>F-278-T01 — Copy the changed files from v14.16.0 and move the stamp | — | 0 h | 0.5 h | Implemented; verification pending | coding-agents | [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built |
-| 🟢 Small | <a id="f-278-t02"></a>F-278-T02 — Harness 14.16.0 to 15.0.0: every rule has something behind it, and every check is on | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built |
-| 🔴 Large | <a id="f-278-t03"></a>F-278-T03 — The rules still open in docs/rules-enforced.json get their check, one by one | — | 0 h | 7 h | Ready | coding-agents | [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 7.5 h | 0 of 3 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-278.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-278-T01: [PR #2918](https://github.com/voidbrain/nerv/pull/2918) built · F-278-T02: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) built · F-278-T03: [PR #3032](https://github.com/voidbrain/nerv/pull/3032) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-27 |
-| Verification | Pending |
-| Reviewed | 2026-12-27 |
 
 </details>
 

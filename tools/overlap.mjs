@@ -6,9 +6,13 @@
 // that `supersedes` one still open. Measured on a real backlog, a duplicate written in other words ranked 1st to 3rd
 // among its step's neighbours while scoring below the look-alikes a fixed threshold would flag. new.mjs shows the same
 // neighbours when it writes a step (F-129-T02).
-// Across repositories the solution coordinator's cross-project audit looks (docs/backlog/review.md, "Overlapping plans").
+// Across repositories (F-173-T19): in a solution, the open steps of the other repositories are read, by title, from the
+// coordinator's live index (overlap.index in .harness.json: a backlog-index sqlite file, also from `~/`), and the check says when it is
+// not there. The coordinator's cross-project audit also looks (docs/backlog/review.md, "Overlapping plans").
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const NEIGHBOURS = 3;
@@ -45,7 +49,65 @@ export function load(root) {
       } catch {
         skipped.push(f); // check:work reports it
       }
-  return { tasksDir, steps, skipped, threshold: typeof given === 'number' && given > 0 && given <= 1 ? given : 0.6 };
+  return {
+    tasksDir,
+    steps,
+    skipped,
+    threshold: typeof given === 'number' && given > 0 && given <= 1 ? given : 0.6,
+    own: harness.solution?.id ?? null,
+    index: typeof harness.overlap?.index === 'string' ? harness.overlap.index : null,
+  };
+}
+
+/** This repository's name in the index: the one its origin ends with; null when the index has none. */
+function ownName(root, repos) {
+  try {
+    const url = execFileSync('git', ['remote', 'get-url', 'origin'], {
+      cwd: fileURLToPath(root),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 1024 * 1024,
+    });
+    const name = url
+      .trim()
+      .replace(/\.git$/, '')
+      .split(/[/:]/)
+      .at(-1)
+      .toLowerCase();
+    return repos.has(name) ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * F-173-T19: the open steps of the solution's other repositories, from the coordinator's live index (a backlog-index
+ * sqlite file named by overlap.index). The index holds titles only. A project outside a solution reads nothing and says
+ * nothing; inside one, a missing index is said, never a failure.
+ */
+async function otherRepositories(root, named, index) {
+  if (!named && !index) return { steps: [] };
+  if (!index) return { steps: [], note: 'overlap.index in .harness.json is not set' };
+  const file = index.startsWith('~/') ? join(homedir(), index.slice(2)) : fileURLToPath(new URL(index, root));
+  if (!existsSync(file)) return { steps: [], note: `the coordinator's index is not at ${index}` };
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    const d = new DatabaseSync(file, { readOnly: true });
+    try {
+      const rows = d.prepare('SELECT repo, id, parent, title, status FROM steps').all();
+      const own = named ?? ownName(root, new Set(rows.map((r) => r.repo)));
+      if (!own)
+        return { steps: [], note: 'the index does not name this repository (set solution.id in .harness.json)' };
+      const steps = rows
+        .filter((r) => r.repo !== own && !CLOSED.includes(r.status))
+        .map((r) => ({ id: `${r.repo}:${r.id}`, parent: `${r.repo}:${r.parent}`, title: r.title, status: r.status }));
+      return { steps };
+    } finally {
+      d.close();
+    }
+  } catch (e) {
+    return { steps: [], note: `the coordinator's index at ${index} cannot be read (${e.message})` };
+  }
 }
 
 /**
@@ -134,13 +196,17 @@ function changedSince(root, base, tasksDir, byId) {
   );
 }
 
-export function check(root, { all = false, base = 'origin/main' } = {}) {
-  const { tasksDir, steps, skipped, threshold } = load(root);
-  const byId = new Map(steps.map((s) => [s.id, s]));
-  const open = steps.filter((s) => !CLOSED.includes(s.status));
+export async function check(root, { all = false, base = 'origin/main' } = {}) {
+  const loaded = load(root);
+  const { tasksDir, skipped, threshold } = loaded;
+  const other = await otherRepositories(root, loaded.own, loaded.index);
+  const byId = new Map(loaded.steps.map((s) => [s.id, s]));
+  const steps = loaded.steps;
+  const open = loaded.steps.filter((s) => !CLOSED.includes(s.status));
   const lines = [],
     findings = [];
   for (const f of skipped) lines.push(`check:overlap: ${f} is not valid JSON; skipped (check:work reports it).`);
+  if (other.note) lines.push(`check:overlap: other repositories' backlogs are not read: ${other.note}.`);
   let changed = null;
   if (!all) {
     changed = changedSince(root, base, tasksDir, byId);
@@ -156,7 +222,19 @@ export function check(root, { all = false, base = 'origin/main' } = {}) {
   }
   const NOTE = '({ "step": "...", "kind": "overlaps" | "supersedes" | "contradicts" | "distinct", "why": "..." })';
   const subjects = open.filter((s) => !changed || changed.has(s.id));
-  const near = neighbours(steps, subjects);
+  const near = neighbours(loaded.steps, subjects);
+  // The index holds titles only: those steps are compared with the subject's title alone, never its goal and acceptance.
+  if (other.steps.length) {
+    const titled = (s) => ({ ...s, goal: '', acceptance: [] });
+    const far = neighbours([...other.steps, ...open.map(titled)], subjects.map(titled));
+    for (const a of subjects)
+      near.set(
+        a.id,
+        [...near.get(a.id), ...far.get(a.id).filter(({ step }) => step.id.includes(':'))].sort(
+          (x, y) => y.score - x.score || x.step.id.localeCompare(y.step.id),
+        ),
+      );
+  }
   const reported = new Set();
   for (const a of subjects) {
     const list = near.get(a.id);
@@ -197,7 +275,7 @@ const isMain = () => {
 if (isMain()) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--base');
-  const r = check(new URL('../', import.meta.url), {
+  const r = await check(new URL('../', import.meta.url), {
     all: args.includes('--all'),
     base: at >= 0 ? args[at + 1] : 'origin/main',
   });
