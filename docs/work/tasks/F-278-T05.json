@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "id": "F-278-T05",
+  "title": "Say yes or no to the guard's hook in Claude Code's settings on this Mac",
+  "goal": "An agent's command that would switch, edit or pull NERV's install folder is refused before it runs, not only forbidden in words",
+  "status": "ready",
+  "acceptance": [
+    "The owner says yes or no to one hook line in Claude Code's settings that runs the guard before each command (the harness's guard has the adapter; nothing is switched on yet)",
+    "With a yes: a command that writes in the install folder is refused in a trial, and rule dcd88ae9 in docs/rules-enforced.json names the check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/rules-enforced.json"
+  ],
+  "validation": [
+    "check:rules"
+  ],
+  "escalation": [
+    "Only the owner changes the settings of Claude Code; no agent writes them"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "One answer, then one line in the settings. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "ownerLink": "docs/rules-enforced.json",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented."
+}

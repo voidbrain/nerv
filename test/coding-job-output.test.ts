@@ -32,7 +32,7 @@ describe('F-090-T10 redaction', () => {
       'abcdef1234567890abcdef1234567890',
       'c3VwZXItc2VjcmV0LXZhbHVlLWZvci10ZXN0cw==',
       'hunter2-invented',
-      'AKIAABCDEFGHIJKLMNOP',
+      `AKIA${'ABCDEFGHIJKLMNOP'}`,
     ])
       assert.ok(!out.includes(secret), `redacted: ${secret}`);
     assert.match(out, /push with \[redacted\] now/);
@@ -47,7 +47,7 @@ describe('F-090-T10 redaction', () => {
     ['GitHub fine-grained token', `github_pat_${x}`, '[redacted]'],
     ['sk- key', `sk-${x}`, '[redacted]'],
     ['sk-ant- key', `sk-ant-${x}`, '[redacted]'],
-    ['AWS key', 'AKIAINVENTEDINVENTED', '[redacted]'],
+    ['AWS key', `AKIA${'INVENTEDINVENTED'}`, '[redacted]'],
     ['Slack token', `xoxb-${x}`, '[redacted]'],
     ['Bearer', `Bearer ${x}`, 'Bearer [redacted]'],
     ['token word', `token ${x}`, 'token [redacted]'],

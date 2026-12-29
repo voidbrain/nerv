@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "A finding of the private scan that is real is told to the owner, not described in Git"
+  ],
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-278-T04",
+  "title": "Harness 16.0.1: dead code, literal colours and private data stop the pull request",
+  "goal": "An export nothing uses, a colour outside the token files and a real address or place in Git are refused here",
+  "status": "implemented",
+  "acceptance": [
+    "check:unused, check:private and check:conventions pass and run in CI; each allowance has its count and reason",
+    "Owner 2026-12-29: \"update harness, roll all projects\""
+  ],
+  "resources": [
+    ".harness.json",
+    "package.json",
+    "docs/rules-enforced.json",
+    "tools/check-unused.mjs",
+    "tools/check-private.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29 at agent speed.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3048,
+      "note": "built"
+    }
+  ]
+}

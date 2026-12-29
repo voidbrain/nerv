@@ -1,6 +1,6 @@
 {
-  "version": "15.0.0",
-  "open": 8,
+  "version": "16.0.1",
+  "open": 5,
   "safety": [
     "ee0e8b53",
     "66f0308a",
@@ -69,8 +69,9 @@
     },
     "bc65caaa": {
       "rule": "Before proposing a new record or step, search the backlogs of the repositories c",
-      "by": "open",
-      "step": "F-173-T19"
+      "by": "check",
+      "check": "check:overlap",
+      "proof": "harness"
     },
     "31e3ebe1": {
       "rule": "**A UI component or view** (a project with UI): first search the solution's shar",
@@ -131,12 +132,12 @@
     "9c04697a": {
       "rule": "Before it ends a session or removes a worktree, it stops every process it starte",
       "by": "open",
-      "step": "F-173-T11"
+      "step": "F-166-T01"
     },
     "ef991f41": {
       "rule": "Never commit secrets, tokens or personal data. Test data is neutral and invented",
       "by": "open",
-      "step": "F-173-T12"
+      "step": "F-173-T10"
     },
     "ee0e8b53": {
       "rule": "On its own: branch from `main` in a separate `git worktree` (every task, single ",
@@ -155,8 +156,9 @@
     },
     "1f8b7c03": {
       "rule": "Replacing a feature removes its state, helpers and tests too: no dead code.",
-      "by": "open",
-      "step": "F-173-T14"
+      "by": "check",
+      "check": "check:unused",
+      "proof": "harness"
     },
     "5ebb0938": {
       "rule": "This backlog owns only this repository's work: reject foreign next actions and c",
@@ -166,8 +168,9 @@
     },
     "c63a033c": {
       "rule": "Before any UI change (templates, styles, user-facing text) read the style guide ",
-      "by": "open",
-      "step": "F-173-T16"
+      "by": "check",
+      "check": "check:conventions",
+      "proof": "harness"
     }
   }
 }
