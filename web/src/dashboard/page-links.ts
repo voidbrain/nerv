@@ -40,7 +40,7 @@ export function pageLinks(lang: Language): readonly (AppHeaderLink & { readonly 
 /** The same links in the old page's line, for the Dashboard under Eva (eva-dashboard.css). */
 @Component({
   selector: 'nerv-eva-links',
-  host: { role: 'navigation', '[attr.aria-label]': 't().dashViews' },
+  host: { class: 'bx-cluster bx-gap-3', role: 'navigation', '[attr.aria-label]': 't().dashViews' },
   imports: [RouterLink],
   template: `
     @for (link of links(); track link.id) {

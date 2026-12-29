@@ -12,20 +12,21 @@
   ],
   "id": "F-245-T05",
   "parent": "F-245",
-  "title": "Empty tools/ui-own.json: every hand-built part, look and copy replaced by Bricks",
+  "title": "Empty docs/ui-baseline.json: every hand-built part, look and copy replaced by Bricks",
   "goal": "NERV builds no interface by hand.",
   "status": "planned",
   "acceptance": [
     "Owner, 2026-12-29: \"dont duplicate things, use bricks, dont repeat\".",
-    "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/ui-own.mjs --write) and shows before and after in a picture where a page looks different.",
-    "tools/ui-own.json is empty, or what stays is named with the owner's yes. The interim list of F-178 goes with it."
+    "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/check-conventions.mjs --baseline) and shows before and after in a picture where a page looks different.",
+    "docs/ui-baseline.json counts nothing, or what stays is named with the owner's yes. The interim list of F-178 goes with it.",
+    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 32 away."
   ],
   "dependsOn": [
     "F-245-T04"
   ],
   "resources": [
     "web/src/**",
-    "tools/ui-own.json"
+    "docs/ui-baseline.json"
   ],
   "effort": {
     "size": "large",

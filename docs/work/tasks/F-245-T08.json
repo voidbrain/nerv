@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T08",
+  "parent": "F-245",
+  "title": "One header on every page, from Bricks",
+  "goal": "Every NERV page has the same header: Bricks' bx-app-header with all page links and the Display menu.",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-29: each page had a header built by hand, and they differed; every page takes the one from Bricks.",
+    "web/src/dashboard/page-header.ts is the only header of Home, the Dashboard, the Workshop, Coding, Print, Apps and the Gauntlet: the same links in the same order with the page itself marked, and the language, theme, mode and colour in one Display menu. test/one-header.browser.mjs opens each page and refuses a difference.",
+    "On the Dashboard under Eva the header keeps the old page's look (F-130, B-405), with the same links.",
+    "The Workshop's header stays on one line at 1440 px, in Italian too (test/workshop-top.browser.mjs).",
+    "2026-12-29, implemented. Bricks' own colours replace the theme's header colours outside Eva's Dashboard. Left: CI, and a review by someone who did not build it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/dashboard/page-header.ts",
+    "web/src/dashboard/page-links.ts",
+    "test/one-header.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ]
+}

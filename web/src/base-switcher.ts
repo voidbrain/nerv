@@ -35,7 +35,7 @@ import { ThemeService } from './theme.ts';
       font-size: 13px;
       letter-spacing: normal;
     }
-    /* Looks as the header's other small buttons (the shell's chrome-btn). */
+    /* Looks as the header's other small buttons. */
     .switch {
       min-height: 24px;
       padding: var(--bx-space-1) var(--bx-space-2);
