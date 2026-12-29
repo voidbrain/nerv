@@ -49,7 +49,8 @@ async function readProject(git: (...args: string[]) => Promise<string>, commit: 
     }
     throw new Error(`${path} on main is missing or is not JSON.`);
   };
-  const [shared, own] = [await json(SHARED), await json(OWN)];
+  const shared = await json(SHARED);
+  await json(OWN); // missing or broken: said, not counted as no answers
   const paths = (await git('ls-tree', '-r', '-z', '--name-only', commit)).split('\0');
   const stamp = paths.includes('.harness.json') ? await json('.harness.json') : {};
   const cfg = stamp['rules'] as { agents?: string; procedures?: string[] } | undefined;
