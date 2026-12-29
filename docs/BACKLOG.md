@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 979.75 h agent + 33.25 h owner across 772 open steps of 136 features and 149 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 979.5 h agent + 33.25 h owner across 772 open steps of 136 features and 149 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5653,7 +5653,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-465-t01"></a>B-465-T01 — Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first) | — | 0 h | 1 h | Planned | maintenance | [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded |
+| 🟢 Small | <a id="b-465-t01"></a>B-465-T01 — Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first) | — | 0 h | 1 h | Planned | maintenance | [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2982](https://github.com/voidbrain/nerv/pull/2982) opened by NERV from coding/b-465-t01-641812c1 |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5663,7 +5663,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-465-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded. — |
+| PR / evidence | Steps: B-465-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2982](https://github.com/voidbrain/nerv/pull/2982) opened by NERV from coding/b-465-t01-641812c1. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -11706,9 +11706,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row (Planned).
+💻 **→** Next: B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -11720,8 +11720,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-507-t01"></a>B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row | — | 0 h | 0.5 h | Planned | maintenance | [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+| 🟢 Small | <a id="b-507-t01"></a>B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row | — | 0 h | 0.25 h | Implemented; verification pending | maintenance | [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded; [PR #2988](https://github.com/voidbrain/nerv/pull/2988) opened by NERV from coding/b-507-t01-262bf414 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -11730,7 +11730,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-507-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded. — |
+| PR / evidence | Steps: B-507-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded; [PR #2988](https://github.com/voidbrain/nerv/pull/2988) opened by NERV from coding/b-507-t01-262bf414. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |

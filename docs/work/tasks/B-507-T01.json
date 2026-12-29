@@ -4,10 +4,11 @@
   "parent": "B-507",
   "title": "Correct the periodic procedures table's paths and the Improvements review row",
   "goal": "Correct the periodic procedures table's paths and the Improvements review row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Every path in docs/periodic-procedures.md resolves (token review: rule-review.md, docs/reviews/token/; audit: docs/audits/)",
-    "The Improvements from outside row names its real state, citing the owning Harness record when one exists, or is removed with the reason in this record"
+    "The Improvements from outside row names its real state, citing the owning Harness record when one exists, or is removed with the reason in this record",
+    "2026-12-28, implemented (job branch coding/b-507-t01-262bf414): the token review names rule-review.md and docs/reviews/token/, the audit docs/audits/, and the Improvements row says approved 2026-12-07, not built, no page yet. Left: look in the Harness backlog for the record that owns the Improvements review and cite it in the row if there is one (NERV's records name none; the job could not read the Harness), and confirm docs/agents/solution-gaps.md exists in the Coordinator"
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 2988,
+      "train": 3005,
+      "commit": "16c16aa02628e21beb0491a248c5cfd098b26661"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,15 +36,19 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed: one table. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 0.5
+    "basis": "Estimated 2026-12-21 at agent speed: one table; 0.25 h left for the look in the Harness and the Coordinator. Not a measurement.",
+    "reviewed": "2026-12-28",
+    "agentHours": 0.25
   },
   "category": "docs",
   "prs": [
     {
       "pr": 2281,
       "note": "step recorded"
+    },
+    {
+      "pr": 2988,
+      "note": "opened by NERV from coding/b-507-t01-262bf414"
     }
   ],
   "areas": [
