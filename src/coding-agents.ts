@@ -133,8 +133,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // starts without asking and outside the sandbox (https://code.claude.com/docs/en/mcp#project-scope).
     args.push('--strict-mcp-config');
     if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
-    // B-614: a session that entered another worktree works there, and returns to it when it is resumed
-    // (https://code.claude.com/docs/en/worktrees#resume-without---worktree); its commits would miss the job's branch.
+    // B-614: a session keeps the worktree it entered, also when resumed; its commits would miss the job's branch.
     args.push('--disallowedTools', 'EnterWorktree', '--tools', toolsOfJob(input.worktree).join(','));
     // B-614: the job's own session after its usage limit, with everything above as in its first run.
     if (input.resume) args.push('--resume', input.resume);

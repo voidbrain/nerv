@@ -15,6 +15,11 @@ const toolsOf = (worktree: string): string[] => {
 };
 
 describe('F-258-T05 the tools of a coding job', () => {
+  it('B-561: a claude job runs no slash command', () => {
+    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
+    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
+  });
+
   it('an ordinary step gets the six tools a job works with, and nothing it is refused anyway', () => {
     const task = { capabilities: ['bounded-edit', 'typescript'], effort: { size: 'medium' }, acceptance: ['A test.'] };
     assert.deepEqual(jobTools(task), ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash']);
