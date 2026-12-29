@@ -26,5 +26,6 @@ it('an Angular import in src/ is refused, and one in web/src/ is not', (t) => {
   writeFileSync(join(dir, 'src/plain.ts'), 'console.log(1);\n');
   assert.doesNotMatch(run(), /stays plain TypeScript/);
   writeFileSync(join(dir, 'src/plain.ts'), code);
-  assert.match(run(), /src\/plain\.ts:1: src\/ stays plain TypeScript/);
+  // the check names the file as the system writes it: src\plain.ts on Windows
+  assert.match(run(), /src[\\/]plain\.ts:1: src\/ stays plain TypeScript/);
 });
