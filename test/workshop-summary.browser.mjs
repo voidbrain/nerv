@@ -26,6 +26,8 @@ const AXE = axeRun('nerv-live-index-card', {
     'measured by textContrast in test/workshop-summary.browser.mjs',
   '[data-testid="li-summary-solution"] .bx-data-table-mark-btn':
     'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-procedures"] .bx-data-table-mark':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
 
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
@@ -232,9 +234,21 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         const table = `document.querySelector('[data-testid="li-summary-projects"]')`;
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
-        // The visible label of each header (its hint is read on hover, focus and by screen readers).
+        // Each header's name: its visible label, or the name read for a review's icon (F-166-T26, owner 2026-12-08:
+        // "can also use icons for table headers"; its name and what it checks show on hover and focus).
         const heads = await evaluate(
-          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .bx-data-table-hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
+          `[...${table}.querySelectorAll('th')].map((h) => { const b = h.querySelector('button, .bx-data-table-hint-head') ?? h; return (b.querySelector('.bx-data-table-sr-only') ?? b).textContent.trim(); })`,
+        );
+        const icons = await evaluate(
+          `[...${table}.querySelectorAll('th')].filter((h) => h.querySelector('.bx-data-table-head-icon')).map((h) => h.querySelector('.bx-data-table-head-tip strong')?.textContent.trim())`,
+        );
+        assert.ok(icons.includes(words.audit), `a review heads with its icon, named on hover: ${icons}`);
+        assert.equal(
+          await evaluate(
+            `[...${table}.querySelectorAll('.bx-data-table-head-icon')].filter((i) => i.textContent.trim().endsWith('*')).length`,
+          ),
+          heads.filter((h) => h.endsWith('*')).length,
+          'a review only some projects run keeps its * on the icon',
         );
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
         // F-170-T19: the work in open PRs, not yet on main, said in hours.
@@ -271,7 +285,9 @@ for (const [language, words] of /** @type {const} */ ([
           `marks: ${marks}`,
         );
         assert.equal(
-          await evaluate(`[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          await evaluate(
+            `[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title], .bx-data-table-head-tip')).length`,
+          ),
           0,
           'every header has a hint',
         );

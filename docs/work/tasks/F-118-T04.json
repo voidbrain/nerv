@@ -45,7 +45,8 @@
     "agentHours": 0,
     "ownerHours": 0.25,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerKind": "procedure"
   },
   "category": "code",
   "areas": [
@@ -64,5 +65,6 @@
       "pr": 3011,
       "note": "opened by NERV from coding/f-118-t04-bb1c94f4"
     }
-  ]
+  ],
+  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md"
 }

@@ -47,6 +47,7 @@ export interface Usage {
 const isWhole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isCount = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
 /** One response's tokens and cost; a model without a price here is never forwarded. */
 export function costOf(model: string, u: Usage): { tokens: number; costUsd: number } {
   const p = PRICES[model]!;

@@ -40,4 +40,5 @@ test('a price snapshot holds long-prompt rates; cache tokens count toward the 10
   assert.ok(Math.abs(amount(obs(60_000, 30_000, 10_001), old!) - 0.507550125) < 1e-9);
   assert.throws(() => parsePrices([{ ...base, long: { ...long, input: -1 } }]));
   assert.throws(() => parsePrices([{ ...base, long: { input: 1 } }]));
+  assert.throws(() => parsePrices([{ ...base, long: { ...long, other: 1 } }]));
 });

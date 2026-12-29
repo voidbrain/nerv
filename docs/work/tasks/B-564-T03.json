@@ -4,7 +4,7 @@
   "parent": "B-564",
   "title": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
   "goal": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first through CodingJobs with the recorder of test/coding-job-event-loop.test.ts: after a job ends, jobBranchCommits (proposePr in src/coding-job-runner.ts and leaveOwnerCheck in src/design-doc-check.ts) and the list of changed files in leaveOwnerCheck still run git synchronously, found by reading on 2026-12-23. They become child processes the event loop does not wait for; the Open PR card and the owner's check stay the same.",
     "The start guard of B-516-T07 relies on these calls blocking the nervous process between the job's end and its Open PR card. Before they stop blocking, the job keeps the repository until its card exists (or B-516-T08's hold does it); test/queue-start-two-processes.test.ts covers both.",

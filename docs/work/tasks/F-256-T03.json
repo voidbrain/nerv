@@ -48,7 +48,7 @@
   "id": "F-256-T03",
   "title": "Schedule store and runner with a fake clock, inside the job limits",
   "goal": "Schedule store and runner with a fake clock, inside the job limits",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test committed first with a fake clock: a daily and a weekly schedule start their job at the set Europe/Rome time across a DST change; a run past the 90 % share or the 5-dollar day does not start and says why; a missed run follows the approved rule; deleting or pausing a schedule stops its next run",
     "Schedules live in SQLite through a validated interface, with tests for invalid input (bad time, unknown job kind, empty name)",

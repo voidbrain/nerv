@@ -4,7 +4,7 @@
   "parent": "F-239",
   "title": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
   "goal": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes.",
     "2026-12-27, evidence: test/jobs-per-repo.test.ts (supervisor, store, queue.startStep and job runner over a real Git repository: three run and a fourth waits with the count, a limit of 1 as before, starts at the same moment, same record, same area, expected files, changed files, add-only files, unread files, an interrupted job, an update, two fetches at once, a planted config), test/job-neighbours.test.ts (the rules and their texts), test/lanes.test.ts (a lane's second job and its cap), test/queue-idle.test.ts (the health action of each cause).",

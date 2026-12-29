@@ -172,7 +172,7 @@ export function usageCost(o: UsageObservation | null, prices: readonly Price[]):
     1_000_000;
   return Number.isFinite(amount) ? { status: 'estimated', amount, price: p } : { status: 'unavailable' };
 }
-/** The four rates are present, finite and not negative; a long set has exactly these four. */
+/** The four rates are present, finite and not negative. */
 function validRates(v: unknown): boolean {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const r = v as Record<string, unknown>;
@@ -190,7 +190,7 @@ export function parsePrices(value: unknown): Price[] {
         .filter((k) => k !== 'long')
         .sort()
         .join(',') !== 'asOf,cacheRead,cacheWrite,currency,input,model,output,route,source' ||
-      (p.long !== undefined && !validRates(p.long)) ||
+      (p.long !== undefined && !(validRates(p.long) && Object.keys(p.long as object).length === RATE_KEYS.length)) ||
       !['local', 'cloud'].includes(String(p.route)) ||
       typeof p.model !== 'string' ||
       !p.model ||

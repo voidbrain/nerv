@@ -4,7 +4,7 @@
   "parent": "F-254",
   "title": "Design: what the PWA keeps and queues offline, and how a base re-checks an offline approval (docs/decisions/pwa-offline.md)",
   "goal": "The installed PWA keeps working with no base reachable and syncs later",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner scope 2026-12-21: everything works offline, approvals too",
     "docs/decisions/pwa-offline.md answers: what is cached and where (IndexedDB, the service worker shell), data at rest on the phone and its protection, the outbox format, replay order and idempotency (a client id per item so a replay never doubles a message, note or approval), the approval re-check contract with the base (card version, expiry, signature; stale gives a refusal with its reason, told to the phone), which base a queued item goes to while F-163 fallback is in play (the base that owns the card or conversation), session or token expiry while offline",
