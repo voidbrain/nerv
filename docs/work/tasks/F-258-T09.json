@@ -43,5 +43,10 @@
     "reviewed": "2026-12-29",
     "agentHours": 4
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3030,
+      "note": "step planned"
+    }
+  ]
 }
