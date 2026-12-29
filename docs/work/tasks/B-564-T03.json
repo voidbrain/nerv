@@ -11,7 +11,8 @@
     "2026-12-27 (Q-03, batch 55), implemented on branch coding/b-564-t03-11b214bb, 0 h remain; tests committed first, failing with 17 blocking git calls and a repository freed before its card: jobBranchCommits, the changed files of leaveOwnerCheck and also testFirstRefusal (the check of a \"Failing test first\" step, which used the same calls) are child processes the event loop does not wait for. The job lets the repository go only after its Open PR card is written, whatever happens on the way (src/coding-job-runner.ts).",
     "Changed requirement in test/queue-start-two-processes.test.ts: a pass between a job's end and its card now finds the repository held and starts nothing; before, it asked and was answered held. The guard of B-516-T07 stays for a pass that read the cards too early, and the test asks it directly.",
     "Seen, not changed: under a queue's standing grant the push check (standingPushRefusal, called by proposeCodingPr in src/store.ts) and the count of a lane job's commits (onEnded in src/store.ts) still run git synchronously after a job.",
-    "2026-12-27, from the group's failed run: a job read as ended while git after it still held its repository, so a new start was refused. It now reads as running until the repository is free, all of it changing in one go (src/coding-job-runner.ts, `ended`), also when its end throws; a stop in that time says that the job is not running. Git after a job (its test-first look, the owner's check, the card) has one time limit of 2 minutes: then the job ends, the repository is free and the owner's line says that no card came. test/coding-job-held.test.ts was committed first, failing. The test-first rules are in src/test-first.ts and how a run ended in src/coding-job-end.ts, for the source-size ceilings."
+    "2026-12-27, from the group's failed run: a job read as ended while git after it still held its repository, so a new start was refused. It now reads as running until the repository is free, all of it changing in one go (src/coding-job-runner.ts, `ended`), also when its end throws; a stop in that time says that the job is not running. Git after a job (its test-first look, the owner's check, the card) has one time limit of 2 minutes: then the job ends, the repository is free and the owner's line says that no card came. test/coding-job-held.test.ts was committed first, failing. The test-first rules are in src/test-first.ts and how a run ended in src/coding-job-end.ts, for the source-size ceilings.",
+    "2026-12-29, verified on main for PRs #2884 and #2905 (branch coding/b-564-t03-f278ecdc), 0 h remain: jobBranchCommits is async (src/coding-job.ts:2147) and used with await in src/design-doc-check.ts:91 and src/test-first.ts:39; the after-job limit is AFTER_JOB_MS = 120_000 (src/coding-job-runner.ts:210); test/coding-job-event-loop.test.ts, test/coding-job-held.test.ts and test/queue-start-two-processes.test.ts exist. The standingPushRefusal and lane-commit count stay synchronous, as recorded, and belong to B-436-T13. Nothing is left to check."
   ],
   "dependsOn": [
     "B-564-T02"
@@ -54,6 +55,10 @@
     {
       "pr": 2905,
       "note": "joined"
+    },
+    {
+      "pr": 3036,
+      "note": "opened by NERV from coding/b-564-t03-f278ecdc"
     }
   ],
   "areas": [
