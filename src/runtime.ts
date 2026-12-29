@@ -207,7 +207,8 @@ import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
 import { readRoleTimes } from './role-times.ts';
-import { rounds, watchesHere } from './watch-rounds.ts';
+import { researcherOf } from './research-runner.ts';
+import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
@@ -2447,13 +2448,12 @@ export class Runtime implements StoreApi {
   private stallTimer?: NodeJS.Timeout;
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
-  private keeperTimer?: NodeJS.Timeout;
-  /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
+  private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
   startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
     const known = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
-    const readers = keeperReaders({ index: this, folders, known });
-    const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
-    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
+    const [db, readers] = [this.laneDb(), keeperReaders({ index: this, folders, known })];
+    const both = [new KeeperWatch(db, readers, () => this.scheduleSettings().timeZone), researcherOf(db, this)];
+    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(both), everyMs);
   }
   private watchesHere = () => watchesHere(this.stallAuthority, () => this.mainBase());
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { DUTIES, dutyProblems, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
+import { dutyProblems } from '../src/duty-problems.ts';
+import { DUTIES, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
 import { roleState } from '../src/role-times.ts';
 
 const without = (id: string) => DUTIES.filter((d) => d.id !== id);

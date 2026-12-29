@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, model, output, signal } fro
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { DUTIES, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
+import { formatDate } from '../../src/dates.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
@@ -10,7 +11,7 @@ import { ROLES_WORDS } from './roles-words.ts';
 import { Session } from './session.ts';
 
 /** What waits for something comes first. */
-const ORDER: readonly RoleState[] = ['open', 'part', 'late', 'unknown', 'filled'];
+const ORDER: readonly RoleState[] = ['failed', 'late', 'open', 'off', 'part', 'unknown', 'filled'];
 
 /**
  * F-256-T15: the Summary's Roles section, drawn from the table of roles and duties (src/keeper-duties.ts): what each
@@ -149,7 +150,8 @@ export class RolesMap {
           role: r.name[lang],
           state: {
             kind: 'text',
-            label: w.states[state],
+            label: this.stateLabel(state, last),
+            hint: last?.trouble?.why,
             icon: state === 'filled' ? 'check' : 'warning',
             tone: state === 'filled' ? 'ok' : 'warn',
           },
@@ -162,6 +164,15 @@ export class RolesMap {
       };
     });
   });
+
+  /** What does not work says since when. */
+  private stateLabel(state: RoleState, last: LastDone | undefined): string {
+    const w = this.w();
+    const since = last?.trouble?.since;
+    if (!since) return w.states[state];
+    const when = formatDate(since, this.language.lang()).short;
+    return w.since.replace('{state}', w.states[state]).replace('{when}', when);
+  }
 
   private who(by: readonly Doer[]): string {
     return by.map((b) => this.w().doers[b]).join(' · ');

@@ -6,11 +6,14 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { DUTIES, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
+import { researchState, type RoleTrouble } from './research-state.ts';
 
 /** When something was last seen done; null when nothing says so. `unread`: the projects that could not be read. */
 export interface LastDone {
   at: string | null;
   unread: number;
+  /** F-256-T16: it is switched off, late or failed, and since when. */
+  trouble?: RoleTrouble;
 }
 /** What GET /api/live-index/roles answers: by the id of each role that is seen, and of each duty that is a look. */
 export interface RoleTimes {
@@ -18,11 +21,13 @@ export interface RoleTimes {
   duties: Record<string, LastDone>;
 }
 
-export type RoleState = 'open' | 'part' | 'unknown' | 'late' | 'filled';
+export type RoleState = 'open' | 'failed' | 'off' | 'part' | 'unknown' | 'late' | 'filled';
 
 /** Filled only when somebody has it, nothing of it is missing, and it was seen done in its time. */
 export function roleState(r: ProjectRole, last: LastDone | null | undefined, now = new Date()): RoleState {
   if (!r.by?.length || !r.seen) return 'open';
+  // Before what is still to build: what is there does not work now.
+  if (last?.trouble) return last.trouble.kind;
   if (r.step) return 'part';
   if ('check' in r.seen.evidence) return 'filled';
   if (!last?.at || last.unread) return 'unknown';
@@ -30,7 +35,7 @@ export function roleState(r: ProjectRole, last: LastDone | null | undefined, now
   return within && now.getTime() - Date.parse(last.at) > within * 3_600_000 ? 'late' : 'filled';
 }
 
-type Records = Extract<Evidence, { record: string }>['record'];
+type Records = Exclude<Extract<Evidence, { record: string }>['record'], 'research'>;
 
 const NEWEST: Record<Records, [table: string, sql: string]> = {
   looks: ['keeper_readings', 'SELECT max(at) AS at FROM keeper_readings'],
@@ -49,7 +54,7 @@ const LOOK =
   'SELECT min(CASE WHEN unread IS NULL THEN at END) AS at, count(unread) AS unread FROM keeper_readings ' +
   'WHERE kind = ?1 AND (?2 IS NULL OR project = ?2)';
 
-export function readRoleTimes(db: DatabaseSync): RoleTimes {
+export function readRoleTimes(db: DatabaseSync, now = new Date()): RoleTimes {
   // The tables of a base that never did the work do not exist.
   const has = (table: string) =>
     db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
@@ -60,6 +65,10 @@ export function readRoleTimes(db: DatabaseSync): RoleTimes {
   const last = (evidence: Evidence): LastDone => {
     if ('duty' in evidence) return look(evidence.duty, evidence.project ?? null);
     if ('check' in evidence) return { at: null, unread: 0 };
+    if (evidence.record === 'research') {
+      const { at, trouble } = researchState(db, now);
+      return { at, unread: 0, ...(trouble ? { trouble } : {}) };
+    }
     const [table, sql] = NEWEST[evidence.record];
     return { at: has(table) ? (db.prepare(sql).get() as { at: string | null }).at : null, unread: 0 };
   };

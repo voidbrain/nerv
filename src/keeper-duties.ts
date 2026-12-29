@@ -1,10 +1,12 @@
 /**
  * F-256-T12, F-256-T15: who does what for a project, as data: the roles, and the duties of each. The keepers look only at
- * what this table gives to plain code, the Workshop's Summary draws it, and `dutyProblems` refuses a duty nobody does,
- * one that does not say its cost, a repair reviewed by the one who made it, a kind of finding no duty looks for, and a
+ * what this table gives to plain code, the Workshop's Summary draws it, and `dutyProblems` (src/duty-problems.ts)
+ * refuses a duty nobody does, one that does not say its cost, a repair reviewed by the one who made it, a kind of finding no duty looks for, and a
  * role that nothing carries out and no open step will (test/keeper-duties.test.ts, in CI).
  * docs/design/F-256-who-does-what.md says why. Plain TypeScript.
  */
+import { RESEARCH_WITHIN_HOURS } from './research-state.ts';
+
 export const DOERS = [
   'code',
   'local-model',
@@ -37,6 +39,7 @@ export const FINDING_KINDS = [
   'waits-on-done',
   'finding-outcomes',
   'job-friction',
+  'approvals-open',
 ] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
@@ -108,6 +111,34 @@ export const DUTIES: readonly Duty[] = [
     ...look('job-friction', 'coding jobs have what they need', 'i lavori di codice hanno quello che serve'),
     look: 'nightly',
     only: ['nerv'],
+  },
+  {
+    ...look(
+      'approvals-open',
+      'every yes of the owner has a step that carries it out',
+      'ogni sì del proprietario ha un passo che lo realizza',
+    ),
+    role: 'researcher',
+  },
+  {
+    id: 'look-outside',
+    role: 'researcher',
+    what: {
+      en: 'asks GitHub for similar projects and new versions, with words written beforehand, and leaves out what a backlog knows',
+      it: 'chiede a GitHub progetti simili e nuove versioni, con parole scritte prima, e toglie quello che un backlog conosce già',
+    },
+    by: 'code',
+    cost: 'nothing',
+  },
+  {
+    id: 'judge-outside',
+    role: 'researcher',
+    what: {
+      en: 'says of each find: worth a step, watch, or no',
+      it: 'dice di ogni cosa trovata: vale un passo, da tenere d’occhio, o no',
+    },
+    by: 'claude',
+    cost: 'subscription',
   },
   {
     id: 'keep-rules',
@@ -190,7 +221,7 @@ export const DUTIES: readonly Duty[] = [
 /** What shows that a role is done: a keeper's look (at one project or all), NERV's own records, or a test in CI. */
 export type Evidence =
   | { duty: FindingKind; project?: string }
-  | { record: 'looks' | 'schedules' | 'coding-runs' | 'eva-jobs' | 'messages' | 'answers' }
+  | { record: 'research' | 'looks' | 'schedules' | 'coding-runs' | 'eva-jobs' | 'messages' | 'answers' }
   | { check: string };
 
 export interface ProjectRole {
@@ -448,7 +479,16 @@ export const ROLES: readonly ProjectRole[] = [
       en: 'Puts something private in a search, installs anything, or obeys a page',
       it: 'Mette qualcosa di privato in una ricerca, installa, o ubbidisce a una pagina',
     },
-    step: 'F-256-T16',
+    by: ['code', 'claude'],
+    seen: {
+      evidence: { record: 'research' },
+      how: {
+        en: 'It is woken once a day and each round leaves a dated note; bringing the finds into their project is still to build',
+        it: 'Si sveglia una volta al giorno e ogni giro lascia una nota con la data; portare le novità nel loro progetto è ancora da costruire',
+      },
+      within: RESEARCH_WITHIN_HOURS,
+    },
+    step: 'F-256-T21',
   },
   {
     id: 'lander',
@@ -515,63 +555,3 @@ export const ROLES: readonly ProjectRole[] = [
 /** What a keeper looks at in a project. */
 export const looksAt = (project: string): (Duty & { id: FindingKind; look: 'hourly' | 'nightly' })[] =>
   DUTIES.filter((d) => d.look && (!d.only || d.only.includes(project))) as ReturnType<typeof looksAt>;
-
-const CLOSED = ['implemented', 'verified', 'closed'];
-
-/** What the backlog and the answers of the rules say, to hold the roles against. */
-export interface RoleFacts {
-  /** The status of each step. */
-  steps: ReadonlyMap<string, string>;
-  /** Who judges, as docs/rules-enforced.json and tools/rules-enforced.json name them. */
-  judges: readonly string[];
-}
-
-function roleProblems(roles: readonly ProjectRole[], facts: RoleFacts | undefined): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const r of roles) {
-    const say = (what: string) => out.push(`${r.id}: ${what}`);
-    if (seen.has(r.id)) say('named twice');
-    seen.add(r.id);
-    if ([r.name, r.does, r.never, ...(r.seen ? [r.seen.how] : [])].some((w) => !w.en || !w.it))
-      say('its words are missing in a language');
-    if (!r.by?.length && !r.step) say('nothing carries it out and no step will');
-    if (r.by?.some((b) => !DOERS.includes(b))) say('nobody known carries it out');
-    if (r.by?.length && !r.seen) say('nothing sees that it is done');
-    if (!r.by?.length && r.seen) say('seen done, and nobody carries it out');
-    const evidence = r.seen?.evidence;
-    if (evidence && 'duty' in evidence && !FINDING_KINDS.includes(evidence.duty))
-      say(`no duty looks for ${String(evidence.duty)}`);
-    const status = r.step && facts ? (facts.steps.get(r.step) ?? null) : undefined;
-    if (status === null) say(`its step ${r.step} is not in the backlog`);
-    else if (status && CLOSED.includes(status))
-      say(`its step ${r.step} is closed: say what carries it out, or name the step that will`);
-  }
-  for (const who of new Set(facts?.judges))
-    if (!roles.some((r) => r.judges?.includes(who))) out.push(`${who}: judges a rule, and no role has that name`);
-  return out;
-}
-
-/** What is wrong with a table of duties and roles; empty when it holds. */
-export function dutyProblems(
-  duties: readonly Duty[],
-  roles: readonly ProjectRole[] = ROLES,
-  facts?: RoleFacts,
-): string[] {
-  const out = roleProblems(roles, facts);
-  const seen = new Set<string>();
-  for (const d of duties) {
-    if (seen.has(d.id)) out.push(`${d.id}: named twice`);
-    seen.add(d.id);
-    if (!roles.some((r) => r.id === d.role)) out.push(`${d.id}: no role has it`);
-    if (!DOERS.includes(d.by)) out.push(`${d.id}: nobody does it`);
-    if (!COSTS.includes(d.cost)) out.push(`${d.id}: it does not say what it may cost`);
-    if (d.by === 'code' && d.cost !== 'nothing') out.push(`${d.id}: plain code costs nothing`);
-    if (d.look && d.by !== 'code') out.push(`${d.id}: only plain code looks`);
-    if (d.repair && !DOERS.includes(d.reviewedBy as Doer)) out.push(`${d.id}: nobody reviews the repair`);
-    if (d.repair && d.reviewedBy === d.by) out.push(`${d.id}: reviewed by the one who made it`);
-  }
-  for (const kind of FINDING_KINDS)
-    if (!duties.some((d) => d.id === kind && d.look)) out.push(`${kind}: no duty looks for it`);
-  return out;
-}

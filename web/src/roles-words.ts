@@ -15,6 +15,7 @@ export interface RolesWords {
   state: string;
   stateHint: string;
   states: Record<RoleState, string>;
+  since: string;
   last: string;
   lastHint: string;
   minutes: string;
@@ -47,7 +48,16 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     nobody: 'Nobody yet',
     state: 'State',
     stateHint: 'Filled only when somebody does it, nothing of it is missing, and it was seen done in its time',
-    states: { open: 'Open', part: 'Part open', unknown: 'Not known', late: 'Late', filled: 'Filled' },
+    states: {
+      open: 'Open',
+      failed: 'Failed',
+      off: 'Switched off',
+      part: 'Part open',
+      unknown: 'Not known',
+      late: 'Late',
+      filled: 'Filled',
+    },
+    since: '{state} since {when}',
     last: 'Last done',
     lastHint: 'When NERV last saw it done',
     minutes: '{n} min ago',
@@ -87,7 +97,16 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     nobody: 'Ancora nessuno',
     state: 'Stato',
     stateHint: 'Coperto solo se qualcuno lo fa, non ne manca una parte ed è stato visto svolto in tempo',
-    states: { open: 'Aperto', part: 'Aperto in parte', unknown: 'Non noto', late: 'In ritardo', filled: 'Coperto' },
+    states: {
+      open: 'Aperto',
+      failed: 'Non riuscito',
+      off: 'Spento',
+      part: 'Aperto in parte',
+      unknown: 'Non noto',
+      late: 'In ritardo',
+      filled: 'Coperto',
+    },
+    since: '{state} dal giorno {when}',
     last: 'Ultima volta',
     lastHint: 'Quando NERV l’ha visto svolto l’ultima volta',
     minutes: '{n} min fa',

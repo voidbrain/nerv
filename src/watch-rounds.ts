@@ -14,6 +14,12 @@ export function rounds(name: string, round: () => Promise<unknown>, everyMs: num
   }, everyMs);
 }
 
+/** One tick of each, over only when all are: one that fails neither stops the others nor lets them start twice. */
+export async function ticks(watches: readonly { tick(): Promise<void> }[]): Promise<void> {
+  const failed = (await Promise.allSettled(watches.map((w) => w.tick()))).find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
 /** Whether this base watches: it is the active main (F-191-T17), or nobody said which base is (no `authority`). */
 export async function watchesHere(
   authority: (() => boolean) | undefined,

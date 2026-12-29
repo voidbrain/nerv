@@ -4241,8 +4241,33 @@
       ]
     },
     {
+      "id": "research-note",
+      "what": "What one round of the researcher found outside for a project, or why it failed",
+      "truth": "NERV SQLite research_rounds (F-256-T16)",
+      "module": "src/researcher.ts (ResearchStore)",
+      "repeats": [],
+      "file": "src/research-round.ts",
+      "names": [
+        "Find",
+        "Note",
+        "Outside"
+      ]
+    },
+    {
+      "id": "project-plan",
+      "what": "The steps and pages of a project's main, as the keepers and the researcher read them",
+      "truth": "Each project's docs/, in the live index's clones",
+      "module": "src/plan-reader.ts",
+      "repeats": [],
+      "file": "src/unbuilt-approvals.ts",
+      "names": [
+        "PlanPage",
+        "PlanStep"
+      ]
+    },
+    {
       "id": "schedule",
-      "what": "A schedule and its runs: the owner's, and NERV's own look of the project keepers",
+      "what": "A schedule and its runs: the owner's, and NERV's own for the project keepers and the researcher",
       "truth": "NERV SQLite schedules and schedule_runs (F-256-T03)",
       "module": "src/schedules.ts (Schedules)",
       "repeats": [],
