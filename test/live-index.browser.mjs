@@ -147,28 +147,23 @@ test(
         await until(`${rows} === 2`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
-        // Plain voice: the snapshot's age, the index screen, the unreadable project, the owner's steps in the List.
+        // Plain voice: the snapshot's age, the unreadable project, the owner's steps in the List.
         assert.equal(await evaluate(text('h2')), 'Work across projects');
         // F-169-T10 (deliberate): on the Workshop page the snapshot line and Refresh sit in the page header.
         // B-610: its data is an answer of its own; the steps can be drawn before it.
-        await until(
-          `['ws-age', 'ws-screen'].every((id) => document.querySelector('[data-testid="' + id + '"]'))`,
-          30000,
-        );
+        await until(`!!document.querySelector('[data-testid="ws-age"]')`, 30000);
         assert.match(
           await evaluate(
             `[...document.querySelector('.ws-status').childNodes].filter((n) => !n.matches?.('bx-icon-button')).map((n) => n.textContent).join(' ').replace(/\\s+/g, ' ').trim()`,
           ),
-          /^Snapshot: 1[23] min · Index screen$/,
+          /^Snapshot: 1[23] min$/,
         );
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').getAttribute('aria-label')`),
           'Refresh',
         );
-        assert.equal(
-          await evaluate(`document.querySelector('[data-testid="ws-screen"]').href`),
-          url.replace(/mcp$/, ''),
-        );
+        // The index's own screen answers only with its key, so a link to it opened an empty page: none is offered.
+        assert.equal(await evaluate(`document.querySelectorAll('a[href^="${url.replace(/mcp$/, '')}"]').length`), 0);
         assert.match(
           await evaluate(text('[data-testid="wg-unknown"]')),
           /^Projects not readable: their work is unknown, not none: gamma \(no BACKLOG\.md\)$/,

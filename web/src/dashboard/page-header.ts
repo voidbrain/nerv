@@ -80,19 +80,15 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
       >
         <p bxAppHeaderStatus class="feed" role="status">{{ page.label() }}</p>
         @if (at() === 'workshop' && session.token()) {
-            <!-- The Workshop's snapshot age, index screen and Refresh. -->
+            <!-- The Workshop's snapshot age and Refresh. -->
             <div bxAppHeaderStatus class="ws-status bx-cluster bx-gap-2">
-              @if (status.screen(); as screen) {
+              @if (status.answered()) {
                 <span data-testid="ws-age">{{
                   status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
                 }}</span>
                 @if (status.refreshing()) {
                   <bx-spinner class="ws-spinner" [label]="t().wsRefreshing" />
                 }
-                ·
-                <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
-                  t().wsScreen
-                }}</a>
               }
               <bx-icon-button
                 icon="refresh"

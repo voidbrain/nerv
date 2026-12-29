@@ -6,6 +6,9 @@
   "goal": "Audits over time: findings per audit and repository, by class, and each audit that went due unplanned",
   "status": "planned",
   "acceptance": [
+    "Owner 2026-12-29: \"shouldnt health checks and other finding be dated? have an history?\" Every finding of every review shows when it was found, its outcome (fixed, a step, declined with its reason, nothing to do) with its date, and when its step closed; older runs open under the newest",
+    "Accept and Decline stand only beside a finding without an outcome; one that has a step, a repair or a decision shows that instead (on 2026-12-29 the buttons stood beside 103 findings, at least 76 of them already settled in their own text)",
+    "The outcomes come from the audits' own files (project-harness F-173-T24), never typed again in NERV",
     "From coordinator:F-043-T03: a stacked bar chart per repository and audit date of findings by class, the areas checked under each, and a marker where an enforced audit went due before a report landed (Bricks, 2026-12-09)",
     "Italian and English; axe; a browser test committed failing first"
   ],
@@ -28,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 1
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 3
   },
   "category": "code",
   "prs": [
