@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [{ "pr": 3027, "note": "step planned" }],
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T12",
   "title": "Project keeper, the free look: plain code reads every project after each merge and every hour",
   "goal": "A red main, a late review or a check switched off is seen within the hour, and nobody has to remember to look",
@@ -22,6 +27,7 @@
   "acceptance": [
     "Owner 2026-12-29: \"what about an agent or a skill or role or dunno that is personally responsable of a project each?\", then \"proj keeper\", \"only at nite?\" and \"(Misato as chief, the scheduler, Coordinator and the coding queues)\"",
     "One keeper per project, the harness included. The look is code, no model and no cost: main's CI, the harness version, checks that are off, changed copied files, rules still open (docs/rules-enforced.json), late reviews and audits, coverage, steps done and not closed, pull requests nobody moves, security alerts not looked at, folders left on disk",
+    "One table of duties, as data: each duty names who does it (plain code, a local model, Gemini or Codex, Claude, another agent as reviewer, a project's checks, the owner) and what it may cost; the keeper reads it and a check refuses a duty without an owner, and a repair reviewed by the one who made it. Owner 2026-12-29: \"are they skills? models? claude? local? do we have a schema of responsab?\"",
     "The state comes from Coordinator and GitHub's events; the scheduler of F-256-T03 wakes it after each merge and every hour. Heavy work (full tests, reviews, big clean-ups) waits for the night",
     "Each finding has its project, since when, and what clears it; a state that could not be read says so and is never shown as green",
     "Failing tests first, with invented projects: each kind of finding is seen, cleared, and not reported twice"
@@ -42,9 +48,9 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "5 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 4
+    "agentHours": 5
   }
 }
