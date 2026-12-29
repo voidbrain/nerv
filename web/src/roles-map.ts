@@ -7,6 +7,7 @@ import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
 import { ROLES_WORDS } from './roles-words.ts';
+import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
 /** What waits for something comes first. */
@@ -40,8 +41,9 @@ const ORDER: readonly RoleState[] = ['open', 'part', 'late', 'unknown', 'filled'
       }
       <ng-template #panel let-row>
         @if (byId.get(row.id); as r) {
-          <p data-testid="ro-never">{{ w().never }} {{ r.never[language.lang()] }}</p>
-          <p>
+          <p data-testid="ro-never">
+            {{ w().never }} {{ r.never[language.lang()] }}
+            <br />
             @if (r.seen; as s) {
               {{ w().seen }} {{ s.how[language.lang()] }}
             } @else {
@@ -64,23 +66,7 @@ const ORDER: readonly RoleState[] = ['open', 'part', 'late', 'unknown', 'filled'
       </ng-template>
     </bx-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    p {
-      margin: var(--bx-space-2) 0;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    bx-data-table {
-      display: block;
-      position: relative;
-      margin-block-start: var(--bx-space-2);
-      font-size: 0.85rem;
-    }
-  `,
+  styles: SECTION_STYLES,
 })
 export class RolesMap {
   /** The live index's project health: each new answer of it is a refresh, and the times are read again. */

@@ -8,6 +8,7 @@ import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
 import { Language } from './language.ts';
 import { RULES_WORDS } from './rules-words.ts';
+import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
 /** The rule is the table's one column that wraps: a longer answer is cut here, whole in its tip. */
@@ -65,23 +66,7 @@ const behindCell = (behind: string): TableCell =>
       </ng-template>
     </bx-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    p {
-      margin: var(--bx-space-2) 0;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    bx-data-table {
-      display: block;
-      position: relative;
-      margin-block-start: var(--bx-space-2);
-      font-size: 0.85rem;
-    }
-  `,
+  styles: SECTION_STYLES,
 })
 export class RulesMap {
   /** The live index's project health: each new answer of it is a refresh, and the rules are read again. */

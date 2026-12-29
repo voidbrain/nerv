@@ -36,7 +36,9 @@ test('F-256-T15: every page in docs/design is named by a record', () => {
     .filter((f) => /\.(md|json)$/.test(f))
     .map((f) => readFileSync(join(root, 'work', f), 'utf8'))
     .join('\n');
-  const pages = readdirSync(join(root, 'design')).filter((p) => !p.startsWith('.'));
+  const pages = readdirSync(join(root, 'design'))
+    .filter((p) => !p.startsWith('.'))
+    .sort(); // Windows lists them in another order
   assert.deepEqual(
     unnamed(pages, records),
     BEFORE,
