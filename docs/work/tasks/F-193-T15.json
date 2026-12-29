@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parent": "F-193",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-193-T15",
+  "title": "One list of coding pilots: program, model, effort and rights, enforced before each call",
+  "goal": "One list of coding pilots: program, model, effort and rights, enforced before each call",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"more coding pilots with different rights (and models? local / claude) so they are picked in coding page and everywhere for coding?\" Plan: docs/design/F-193-coding-pilots.md",
+    "Six pilots to start with (Scout, Fixer, Builder, Interface, Architect, Reviewer), each to be changed in the settings; one bad entry is refused with its reason and the others stay",
+    "A pilot only narrows a job: a test for each right that a pilot without it is refused, also when its settings ask for more than a job may do",
+    "A program that cannot keep a right is not offered for that pilot",
+    "The queues that run today keep their program and model as an unnamed choice until the owner picks a pilot"
+  ],
+  "dependsOn": [
+    "F-258-T05"
+  ],
+  "resources": [
+    "src/**",
+    "web/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 5
+  },
+  "prs": [
+    {
+      "pr": 3028,
+      "note": "step planned"
+    }
+  ]
+}

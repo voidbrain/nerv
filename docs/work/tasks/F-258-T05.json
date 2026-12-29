@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "parent": "F-258",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-258-T05",
+  "title": "A coding job starts with only what it needs: 33,500 tokens before the first word, 20,000 with the earlier runner",
+  "goal": "Every turn of a job reads its start again, so a smaller start makes each job cheaper without taking a rule away",
+  "status": "implemented",
+  "dependsOn": [],
+  "category": "code",
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "acceptance": [
+    "Measured 2026-12-29 over 970 job sessions of 14 to 29 December: the median start was 20,000 tokens with claude-sdk (until 21 December) and 33,500 with the claude program (from 22 December); turns per session stayed at about 20; NERV's AGENTS.md stayed at 12.1 to 12.3 KB, so the rules are not the cause",
+    "Owner 2026-12-29: \"token saving / tasks duration ...\" and \"can we find out why too?\"",
+    "First what the start holds, by part (the program's own text, tool definitions, skills list, agents list, MCP servers, sandbox text, rules), in numbers only; then each part a job never uses is left out by the program's own documented switches, nothing of the rules, the sandbox or the permissions",
+    "Before and after on the same steps: tokens per session and per finished step, and whether the job still finishes as often; the smaller start stays only if it does",
+    "Owner 2026-12-29: \"per-job tool selection now. im sure was already planned / running\". Searched the backlog and the open pull requests: only the measuring was there (B-523, F-258-T01..T04). NERV's own pilots hold only the tools granted to them; the Coder pilot is a prototype on a local model and no queue runs through it, so a queue's job never had such a choice",
+    "2026-12-29, implemented, test first (test/job-tools.test.ts): src/job-tools.ts gives a claude job six tools (Read, Edit, Write, Glob, Grep, Bash) and the queue's own; the search helper (Agent, Explore only) when the step is large or an architecture, evidence or security review; the helper too when no task file can be read. The web is not named (F-258-T06). It comes from the step as committed at the job's start, never from what the job writes. Rules, sandbox and command list are as before",
+    "Measured with Claude Code and claude-sonnet-5-5 on an empty folder: 22,614 tokens with every tool, 8,418 with the six; the helper adds 2,111, the web 775. Part of the growth of 22 December is wanted and stays: AGENTS.md in each job's start (B-523-T01, about 12 KB)",
+    "Left: tokens per session and per finished step, and how many jobs finish, compared after a week of queue jobs with it (first look 2026-12-31)"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 3027,
+      "note": "step planned"
+    },
+    {
+      "pr": 3028,
+      "note": "built"
+    }
+  ]
+}
