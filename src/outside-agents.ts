@@ -11,6 +11,7 @@ import type { CodingJobSummary } from './coding-job-output.ts';
 import { formatDate } from './dates.ts';
 import { stepName } from './running-agents.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { QueueStateLog, queueStateTable, workLanes, type WorkLanes } from './work-lanes.ts';
 
 /** An agent with no beat for this long is not heard from any more. */
 export const OUTSIDE_AGENT_STALE_MS = 30 * 60_000;
@@ -75,6 +76,7 @@ export class OutsideAgents {
 
   constructor(db: DatabaseSync) {
     this.db = db;
+    queueStateTable(db); // F-276-T02: the tables of the lanes are made together, as the Store opens
     const has = (table: string) =>
       db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;
     if (has('outside_agent_runs')) return;
@@ -131,6 +133,35 @@ export class OutsideAgents {
       .prepare(`SELECT ${COLUMNS} FROM outside_agent_runs WHERE COALESCE(ended, beat) >= ? ORDER BY since, id`)
       .all(from.toISOString()) as unknown as (Omit<OutsideAgentRun, 'how'> & { how: OutsideAgentRun['how'] | null })[];
     return rows.map((r) => ({ ...r, how: r.how ?? (alive(r, now) ? 'running' : 'lost') }));
+  }
+
+  /** F-276-T02: who worked and who waited between `from` and `to`, one lane each, from this database. */
+  lanes(from: Date, to: Date, now = new Date()): WorkLanes {
+    const runs = this.db
+      .prepare(
+        'SELECT run_id, repo_id, step_id, agent, model, queue, started, ended, result FROM coding_runs ' +
+          'WHERE started < ? AND (ended IS NULL OR ended > ?) ORDER BY started',
+      )
+      .all(to.toISOString(), from.toISOString()) as Record<string, string | number | null>[];
+    const agents = this.history(from, now).filter((r) => r.since < to.toISOString());
+    return workLanes({
+      from,
+      to,
+      now,
+      runs: runs.map((r) => ({
+        runId: r.run_id as string,
+        project: r.repo_id as string,
+        step: r.step_id as string | null,
+        agent: r.agent as string,
+        model: r.model as string | null,
+        queue: r.queue as number | null,
+        started: r.started as string,
+        ended: r.ended as string | null,
+        result: r.result as string,
+      })),
+      agents,
+      changes: new QueueStateLog(this.db).between(from, to),
+    });
   }
 
   /** The agents still alive at `now`, oldest first, as read-only running jobs of the coding jobs list. */

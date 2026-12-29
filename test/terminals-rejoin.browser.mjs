@@ -175,6 +175,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         pty(0).emit('line one\r\n');
         await until(`${screen}.includes('line one')`, 10000);
 
+        // B-647-T04: a new window opens on top of the others; side by side, axe reads each one whole.
+        await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
+        await new Promise((done) => setTimeout(done, 300));
         // NERV restarts: the window says so, and shows what was written meanwhile without a click or a reload.
         await evaluate(`window.sameLoad = true`);
         await service.stop();

@@ -445,6 +445,19 @@
       ],
       "allowModels": false
     },
+    "browser-workshop-af": {
+      "command": "node",
+      "args": [
+        "tools/gauntlet-adapter.mjs",
+        "--group=browser-workshop-af",
+        "--out={report}"
+      ],
+      "cwd": "../..",
+      "layers": [
+        "system"
+      ],
+      "allowModels": false
+    },
     "browser-workshop-q": {
       "command": "node",
       "args": [
