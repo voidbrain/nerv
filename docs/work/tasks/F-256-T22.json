@@ -41,5 +41,11 @@
     "basis": "Estimated 2026-12-30: the round and its outcome about 2 h, the row in the Coordinator and the live index about 2 h. Not a measurement.",
     "reviewed": "2026-12-30",
     "agentHours": 4
-  }
+  },
+  "prs": [
+    {
+      "pr": 3079,
+      "note": "planned"
+    }
+  ]
 }
