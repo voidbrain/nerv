@@ -18,14 +18,18 @@ export interface RoleTimes {
   duties: Record<string, LastDone>;
 }
 
-export type RoleState = 'open' | 'part' | 'unknown' | 'late' | 'filled';
+export type RoleState = 'open' | 'part' | 'unproven' | 'unknown' | 'late' | 'filled';
 
-/** Filled only when somebody has it, nothing of it is missing, and it was seen done in its time. */
+/** What the one that ran wrote itself, a start or an end: it says nothing of what was done. */
+const OWN_WORD: readonly string[] = ['schedules', 'coding-runs', 'eva-jobs', 'messages'];
+
+/** Filled only when somebody has it, nothing of it is missing, and what it did was seen in its time. */
 export function roleState(r: ProjectRole, last: LastDone | null | undefined, now = new Date()): RoleState {
   if (!r.by?.length || !r.seen) return 'open';
   if (r.step) return 'part';
   if ('check' in r.seen.evidence) return 'filled';
   if (!last?.at || last.unread) return 'unknown';
+  if ('record' in r.seen.evidence && OWN_WORD.includes(r.seen.evidence.record)) return 'unproven';
   const { within } = r.seen;
   return within && now.getTime() - Date.parse(last.at) > within * 3_600_000 ? 'late' : 'filled';
 }

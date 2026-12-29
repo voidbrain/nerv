@@ -11,7 +11,7 @@ import { SECTION_STYLES } from './section-styles.ts';
 import { Session } from './session.ts';
 
 /** What waits for something comes first. */
-const ORDER: readonly RoleState[] = ['open', 'part', 'late', 'unknown', 'filled'];
+const ORDER: readonly RoleState[] = ['open', 'part', 'unproven', 'late', 'unknown', 'filled'];
 
 /**
  * F-256-T15: the Summary's Roles section, drawn from the table of roles and duties (src/keeper-duties.ts): what each

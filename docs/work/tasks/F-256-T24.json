@@ -14,7 +14,7 @@
   "areas": [
     "rules-enforced"
   ],
-  "id": "F-256-T23",
+  "id": "F-256-T24",
   "title": "The keepers also look at what belongs to no project: repositories out of the list, and settings of the solution",
   "goal": "A repository or a setting that is in no list is seen by somebody",
   "status": "planned",
