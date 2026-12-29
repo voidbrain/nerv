@@ -58,7 +58,9 @@ import { folderOptions } from './folder-options.ts';
 import { Language } from './language.ts';
 import { COMPARE_WINDOW_ID } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
-import { readLayout, saveCoding, withId, withStored } from './own-window-layout.ts';
+import { withId } from './own-window-layout.ts';
+import type { ScreenLike } from './screen-set.ts';
+import { KeptLayout } from './kept-layout.ts';
 import { SelectionPasted, showPasted } from './selection-send.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -93,7 +95,6 @@ import { WindowsText } from './windows-text.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
-const SAVE_AFTER_MS = 1000;
 const CLOCK_EVERY_MS = 10_000;
 /** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
 const REJOINING_EVERY_MS = 2000;
@@ -326,7 +327,15 @@ interface Opens {
                   }
                 </ng-template>
                 <ng-template #actions>
-                  @if (!narrow() && !own.isAway(w.id)) {
+                  @if (offersSecond(w)) {
+                    <bx-button
+                      size="sm"
+                      data-testid="tm-second-screen"
+                      [ariaLabel]="t().owSecond + ' · ' + title(w)"
+                      (pressed)="popOut(w)"
+                      >{{ t().owSecond }}</bx-button
+                    >
+                  } @else if (!narrow() && !own.isAway(w.id)) {
                     <bx-icon-button
                       icon="arrow"
                       size="sm"
@@ -638,9 +647,12 @@ export class TerminalsPanel {
   private readonly controls = viewChild<ElementRef<HTMLElement>>('controls');
   /** Closed by the owner and still ending on the base: no window comes back for them. */
   private readonly closing = new Set<string>();
-  /** Whether the kept layout arrived: before, saving would replace it with less. */
-  private known = false;
-  private saving: ReturnType<typeof setTimeout> | undefined;
+  private readonly kept = new KeptLayout({
+    session: this.session,
+    own: this.own,
+    windows: this.windows,
+    failed: (e) => this.failed(e),
+  });
 
   constructor() {
     let observedHead: HTMLElement | null = null;
@@ -701,10 +713,10 @@ export class TerminalsPanel {
       },
       became: (id, to) => {
         if (this.windows().some((w) => w.id === id)) this.change(withId(this.windows(), id, to));
-        void this.takes(to);
+        void this.kept.takes(to);
         void this.refresh();
       },
-      changed: (id) => void this.takes(id),
+      changed: (id) => void this.kept.takes(id),
     });
     effect(() => {
       const n = this.own.notice();
@@ -755,7 +767,6 @@ export class TerminalsPanel {
       detach();
       opener.mounted.set(false);
       opener.folders.set(new Set());
-      if (this.saving) void this.save();
     });
   }
 
@@ -768,8 +779,13 @@ export class TerminalsPanel {
   protected isThere = isRemoteWindow;
   protected folderOf = windowFolder;
   protected popOut(w: SavedWindow): void {
-    if (this.saving) void this.save();
+    this.kept.flush();
     if (this.own.popOut(w.id, this.text.holds(w.id))) this.note.set('');
+  }
+  /** F-174-T46: it was in its own browser window, which no page may open by itself after a reload. */
+  protected offersSecond(w: SavedWindow): boolean {
+    const alone = (screen as ScreenLike).isExtended === false;
+    return w.own === true && !alone && !this.narrow() && !this.own.isAway(w.id);
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
@@ -811,16 +827,12 @@ export class TerminalsPanel {
   }
 
   private async load(): Promise<void> {
-    if (!this.known) {
-      try {
-        const windows = await readLayout(this.session);
-        if (!this.known) this.windows.set(windows);
-        this.known = true;
-      } catch (e) {
-        // A base without terminals knows no such route: no panel.
-        if (!(e instanceof RequestError && e.status === 404)) this.failed(e);
-        return;
-      }
+    try {
+      await this.kept.load();
+    } catch (e) {
+      // A base without terminals knows no such route: no panel.
+      if (!(e instanceof RequestError && e.status === 404)) this.failed(e);
+      return;
     }
     await this.refresh();
   }
@@ -841,7 +853,7 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
-      if (swap) this.change(withId(this.windows(), swap.from, swap.to, swap.conversation));
+      if (swap) this.kept.became(swap.from, swap.to, swap.conversation);
       // One that cannot be shown has no window, also not the one it had before an update.
       const windowless = new Set(terminals.filter(held).map((x) => x.id));
       if (this.windows().some((w) => windowless.has(w.id)))
@@ -1143,33 +1155,6 @@ export class TerminalsPanel {
   }
 
   private change(windows: SavedWindow[]): void {
-    this.windows.set(windows);
-    clearTimeout(this.saving);
-    this.saving = setTimeout(() => void this.save(), SAVE_AFTER_MS);
-  }
-  private async save(): Promise<void> {
-    clearTimeout(this.saving);
-    this.saving = undefined;
-    // Each at its own place, trimmed: a layout kept from before F-174-T65 may end a hair outside the area.
-    const mine = placed(this.windows(), this.windows());
-    const theirs = mine.map((w) => w.id).filter((id) => this.own.isAway(id) || this.taking.has(id));
-    try {
-      await saveCoding(this.session, mine, theirs);
-    } catch (e) {
-      this.failed(e);
-    }
-  }
-  /** Own windows that changed what is stored of them, until it is read here. */
-  private readonly taking = new Set<string>();
-  private async takes(id: string): Promise<void> {
-    this.taking.add(id);
-    try {
-      const stored = await readLayout(this.session);
-      this.windows.update((mine) => withStored(mine, stored, [id]));
-    } catch (e) {
-      this.failed(e);
-    } finally {
-      this.taking.delete(id);
-    }
+    this.kept.change(windows);
   }
 }

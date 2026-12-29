@@ -4,6 +4,7 @@ export const OWN_WINDOW_WORDS = {
     owOpen: 'Finestra a parte',
     owHere: '{name} è in una finestra a parte',
     owGoesOn: 'Continua lì.',
+    owSecond: 'Aprila sul secondo schermo',
     owShow: 'Mostrala',
     owBack: 'Riportala qui',
     owPopupBlocked:
@@ -17,6 +18,7 @@ export const OWN_WINDOW_WORDS = {
     owOpen: 'Own window',
     owHere: '{name} is in its own window',
     owGoesOn: 'It goes on there.',
+    owSecond: 'Open it on the second screen',
     owShow: 'Show it',
     owBack: 'Bring back',
     owPopupBlocked:

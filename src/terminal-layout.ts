@@ -1,6 +1,7 @@
 /**
  * F-174-T03: where each device last had its terminal windows. Only places, folder names and, for the windows of
  * files (F-174-T13), the path of the file or folder: nothing typed or shown.
+ * F-174-T46: the same for each set of screens of the device. `terminal_layouts` holds the last one of any set.
  * F-174-T12: which of the launch buttons' fixed commands the owner has run once with their own Enter.
  * F-174-T72: ids of open terminals kept until their end reaches the ledger, and opaque
  * notes sent to the standalone terminal host at opening.
@@ -30,6 +31,13 @@ CREATE TABLE IF NOT EXISTS terminal_layouts (
   windows TEXT NOT NULL,
   saved TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS terminal_screen_layouts (
+  device TEXT NOT NULL,
+  screens TEXT NOT NULL,
+  windows TEXT NOT NULL,
+  saved TEXT NOT NULL,
+  PRIMARY KEY (device, screens)
+);
 CREATE TABLE IF NOT EXISTS terminal_commands (
   line TEXT PRIMARY KEY,
   first_run TEXT NOT NULL
@@ -48,13 +56,17 @@ CREATE TABLE IF NOT EXISTS terminal_open (
 
 /** More than can be open at once: a window whose terminal ended keeps its place until the owner closes it. */
 export const MAX_WINDOWS = 48;
+/** F-174-T46: how many sets of screens a device keeps, those saved last. */
+export const MAX_SCREEN_SETS = 8;
+/** As the page names a set (web/src/screen-set.ts). */
+const SCREENS = /^\d{1,5}x\d{1,5}(-extended)?$/;
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 
 const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, conversation, host, show, path, within, state, ...rest } = w as Record<string, unknown>;
+  const { agent, conversation, host, show, path, within, state, own, ...rest } = w as Record<string, unknown>;
   // F-174-T25: the label of a saved SSH host, shown in the header of a window whose terminal has ended.
   if ('host' in w && !(typeof host === 'string' && host.length > 0 && host.length <= 100 && !/\p{Cc}/u.test(host)))
     return false;
@@ -65,6 +77,7 @@ const isWindow = (w: unknown): w is SavedWindow => {
   if (show === 'file' && !('path' in w)) return false;
   if (show === 'files' && rest.folder === NO_FOLDER && 'path' in w) return false;
   if ('state' in w && state !== 'minimized' && state !== 'maximized') return false;
+  if ('own' in w && own !== true) return false;
   if ('within' in w && ('show' in w || 'host' in w || 'agent' in w)) return false;
   if ('within' in w && !(typeof within === 'string' && within.length > 0 && within.length <= 4096)) return false;
   if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
@@ -96,26 +109,144 @@ export function readWindows(input: unknown): SavedWindow[] | undefined {
   return new Set(input.map((w) => w.id)).size === input.length ? input : undefined;
 }
 
-export function readTerminalLayout(db: DatabaseSync, device: string): SavedWindow[] {
-  const row = db.prepare('SELECT windows FROM terminal_layouts WHERE device = ?').get(device);
-  return row ? (JSON.parse(String(row.windows)) as SavedWindow[]) : [];
+/** What a page saves: all windows of its set of screens, or what one window shows now, null once it is closed. */
+export type LayoutChange = { windows: SavedWindow[]; screens?: string } | { window: string; as: SavedWindow | null };
+
+/** The change a page sent, or undefined when anything in it is not as it should be. */
+export function readLayoutChange(input: Record<string, unknown>): LayoutChange | undefined {
+  const { screens, window: id, as } = input;
+  const keys = Object.keys(input).sort().join();
+  if (keys === 'as,window')
+    return typeof id === 'string' && UUID.test(id) && (as === null || isWindow(as)) ? { window: id, as } : undefined;
+  if (keys !== 'windows' && !(keys === 'screens,windows' && typeof screens === 'string' && SCREENS.test(screens)))
+    return undefined;
+  const windows = readWindows(input.windows);
+  return windows && { windows, ...(typeof screens === 'string' && { screens }) };
 }
 
-/** Replaces the device's layout; an empty one is forgotten. */
-export function saveTerminalLayout(db: DatabaseSync, device: string, windows: readonly SavedWindow[]): void {
-  if (!windows.length) db.prepare('DELETE FROM terminal_layouts WHERE device = ?').run(device);
-  else
+/** Which layout of a device: that of a set of screens (`exact`: no other), or the newest one with a window. */
+export interface LayoutOf {
+  screens?: string;
+  exact?: boolean;
+  window?: string;
+}
+
+/** Where the layouts are kept, for `Terminals`. */
+export interface LayoutStore {
+  read(device: string, of?: LayoutOf): Promise<SavedWindow[]>;
+  save(device: string, windows: SavedWindow[], screens?: string): Promise<void>;
+  change?(device: string, id: string, as: SavedWindow | null): Promise<void>;
+}
+
+const windowsOf = (row: Record<string, unknown> | undefined): SavedWindow[] =>
+  row ? (JSON.parse(String(row.windows)) as SavedWindow[]) : [];
+
+/** Without one of its own, a set of screens gets the last one of the device. */
+export function readTerminalLayout(db: DatabaseSync, device: string, of: LayoutOf = {}): SavedWindow[] {
+  const sets = db
+    .prepare('SELECT screens, windows FROM terminal_screen_layouts WHERE device = ? ORDER BY saved DESC, rowid DESC')
+    .all(device);
+  const found = sets.find((s) =>
+    of.window ? windowsOf(s).some((w) => w.id === of.window) : of.screens && s.screens === of.screens,
+  );
+  if (found || of.exact) return windowsOf(found);
+  return windowsOf(db.prepare('SELECT windows FROM terminal_layouts WHERE device = ?').get(device));
+}
+
+/** Changes the kept layouts of a device, but not those of the set `except`. */
+function changeKept(
+  db: DatabaseSync,
+  device: string,
+  change: (windows: SavedWindow[]) => SavedWindow[],
+  except?: string,
+): void {
+  for (const table of ['terminal_layouts', 'terminal_screen_layouts'])
+    for (const row of db.prepare(`SELECT rowid, * FROM ${table} WHERE device = ?`).all(device)) {
+      if (except !== undefined && row.screens === except) continue;
+      const windows = JSON.stringify(change(windowsOf(row)));
+      if (windows === '[]') db.prepare(`DELETE FROM ${table} WHERE rowid = ?`).run(row.rowid!);
+      else if (windows !== row.windows)
+        db.prepare(`UPDATE ${table} SET windows = ? WHERE rowid = ?`).run(windows, row.rowid!);
+    }
+}
+
+/**
+ * Replaces the device's last layout and, with `screens`, the one of that set; an empty one is forgotten, and without
+ * `screens` all of them. A terminal closed in this set leaves the others too: there it would come back as an ended one.
+ */
+export function saveTerminalLayout(
+  db: DatabaseSync,
+  device: string,
+  windows: readonly SavedWindow[],
+  screens?: string,
+): void {
+  const text = JSON.stringify(windows);
+  const saved = new Date().toISOString();
+  transaction(db, () => {
+    if (screens) {
+      const closed = readTerminalLayout(db, device, { screens })
+        .filter((w) => !w.show && !windows.some((x) => x.id === w.id))
+        .map((w) => w.id);
+      if (closed.length) changeKept(db, device, (all) => all.filter((w) => !closed.includes(w.id)), screens);
+    }
+    if (!windows.length) {
+      db.prepare('DELETE FROM terminal_layouts WHERE device = ?').run(device);
+      db.prepare('DELETE FROM terminal_screen_layouts WHERE device = ? AND screens = ifnull(?, screens)').run(
+        device,
+        screens ?? null,
+      );
+      return;
+    }
     db.prepare(
       `INSERT INTO terminal_layouts (device, windows, saved) VALUES (?, ?, ?)
        ON CONFLICT (device) DO UPDATE SET windows = excluded.windows, saved = excluded.saved`,
-    ).run(device, JSON.stringify(windows), new Date().toISOString());
+    ).run(device, text, saved);
+    if (!screens) return;
+    db.prepare(
+      `INSERT INTO terminal_screen_layouts (device, screens, windows, saved) VALUES (?, ?, ?, ?)
+       ON CONFLICT (device, screens) DO UPDATE SET windows = excluded.windows, saved = excluded.saved`,
+    ).run(device, screens, text, saved);
+    db.prepare(
+      `DELETE FROM terminal_screen_layouts WHERE device = ? AND rowid NOT IN
+       (SELECT rowid FROM terminal_screen_layouts WHERE device = ? ORDER BY saved DESC, rowid DESC LIMIT ?)`,
+    ).run(device, device, MAX_SCREEN_SETS);
+  });
+}
+
+/** What the window `id` shows is now `as`, in every set and at its place there; null takes it out. */
+export function changeSavedWindow(db: DatabaseSync, device: string, id: string, as: SavedWindow | null): void {
+  transaction(db, () =>
+    changeKept(db, device, (all) => {
+      if (!all.some((w) => w.id === id)) return all;
+      return all.flatMap((w) => {
+        if (w.id !== id) return w.id === as?.id ? [] : [w];
+        if (!as) return [];
+        const { state: _state, own: _own, ...shows } = as;
+        const { x, y, width, height, state, own } = w;
+        return [{ ...shows, x, y, width, height, ...(own && { own }), ...(state && { state }) }];
+      });
+    }),
+  );
 }
 
 /** F-174-T68: deletes the layouts of devices that are no longer paired; the dashboard's stays. */
 export function forgetUnpairedLayouts(db: DatabaseSync, paired: readonly string[]): void {
-  db.prepare(
-    `DELETE FROM terminal_layouts WHERE device <> 'dashboard' AND device NOT IN (SELECT value FROM json_each(?))`,
-  ).run(JSON.stringify(paired));
+  for (const table of ['terminal_layouts', 'terminal_screen_layouts'])
+    db.prepare(
+      `DELETE FROM ${table} WHERE device <> 'dashboard' AND device NOT IN (SELECT value FROM json_each(?))`,
+    ).run(JSON.stringify(paired));
+}
+
+/** The nervous process's calls about layouts (src/rpc-schemas-terminals.ts). */
+export function layoutCall(db: DatabaseSync, method: string, params: Record<string, unknown>): unknown {
+  const device = params.device as string;
+  if (method === 'terminal.layout') return readTerminalLayout(db, device, params);
+  if (method === 'terminal.saveLayout')
+    saveTerminalLayout(db, device, params.windows as SavedWindow[], params.screens as string | undefined);
+  else if (method === 'terminal.changeWindow')
+    changeSavedWindow(db, device, params.id as string, params.as as SavedWindow | null);
+  else forgetUnpairedLayouts(db, params.paired as string[]);
+  return {};
 }
 
 export const usedCommands = (db: DatabaseSync): string[] =>

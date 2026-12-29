@@ -17,16 +17,13 @@ import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import { decideCard } from './decide-card.ts';
 import {
   forgetOpenTerminal,
-  forgetUnpairedLayouts,
+  layoutCall,
   listOpenTerminals,
-  readTerminalLayout,
   saveOpenTerminal,
-  saveTerminalLayout,
   usedCommands,
   useCommand,
   type OpenTerminalRecord,
 } from './terminal-layout.ts';
-import type { SavedWindow } from './terminal-view.ts';
 import { recordTerminalClosed, recordTerminalNote, recordTerminalOpen, type TerminalEnd } from './terminal-ledger.ts';
 import { recordOwnerUse } from './owner-records.ts';
 import { gitCall } from './git-calls.ts';
@@ -777,13 +774,10 @@ process.on('message', (value: unknown) => {
         forgetOpenTerminal(store.db, params.id as string);
         return {};
       case 'terminal.layout':
-        return readTerminalLayout(store.db, params.device as string);
       case 'terminal.saveLayout':
-        saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
-        return {};
+      case 'terminal.changeWindow':
       case 'terminal.forgetUnpaired':
-        forgetUnpairedLayouts(store.db, params.paired as string[]);
-        return {};
+        return layoutCall(store.db, method, params);
       case 'terminal.usedCommands':
         return usedCommands(store.db);
       case 'terminal.useCommand':
