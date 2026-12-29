@@ -106,6 +106,7 @@ the live output. Missing: today every viewer may type, and the last resize wins.
   the others.
 - "Own window" opens the same session in a browser window. Its place in the page says so, with "Bring back".
 - Closing the browser window brings it back. Only the window's close button ends the terminal. A reload finds it again.
+- Coding's close button on the place of a terminal that is in its own window only puts the place away (B-647).
 - A blocked popup changes nothing and says how to allow it.
 - The layout is kept per set of screens. A browser opens no windows by itself after a reload, so that takes one press.
   The owner drags the window to the other screen; placing it there for him needs a Chrome-only permission and is left out.

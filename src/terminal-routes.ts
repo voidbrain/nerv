@@ -83,9 +83,10 @@ export async function handleTerminalRoute(
       await terminals.select(one[1]!, await input(MAX_SELECTION), who.device, here);
       reply(200, { ok: true });
     } else if (one?.[2] === '/ticket' && req.method === 'POST') {
-      // Only the window of one without the guard sends a body.
-      const { key } = Number(req.headers['content-length'] ?? 0) ? await input() : {};
-      reply(200, terminals.ticket(one[1]!, who.bearer, here, key));
+      const hasBody = Number(req.headers['content-length'] ?? 0) > 0 || Boolean(req.headers['transfer-encoding']);
+      const { key, drawn } = hasBody ? await input() : {};
+      if (drawn !== undefined && typeof drawn !== 'boolean') throw new TerminalRefused(400, 'drawn must be a boolean.');
+      reply(200, terminals.ticket(one[1]!, who.bearer, here, key, drawn === true));
     } else if (one && !one[2] && req.method === 'DELETE') {
       terminals.close(one[1]!);
       reply(200, { ok: true });
@@ -127,7 +128,7 @@ export function attachTerminalSocket(
         return;
       }
       ws.handleUpgrade(req, socket, head, (client) =>
-        terminals.attach(taken.id, client, () => options.signedIn(taken.session)),
+        terminals.attach(taken.id, client, () => options.signedIn(taken.session), taken.drawn),
       );
     })().catch(refuse);
   });

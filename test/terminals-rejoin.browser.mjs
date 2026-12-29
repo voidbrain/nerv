@@ -237,6 +237,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${screen}.includes('line four')`, 10000);
         assert.deepEqual([await times('line one'), await times('line four')], [1, 1]);
 
+        // B-647: a program draws its last line anew, in a wide window. A narrower page that joins shows it once, and
+        // tells the base only its own size.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 2600,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await new Promise((done) => setTimeout(done, 500));
+        const line = `redrawn ${'x'.repeat(82)}`;
+        pty(0).emit(line);
+        for (let i = 0; i < 3; i++) pty(0).emit(`\r\x1b[2K${line}`);
+        await until(`${screen}.includes('redrawn')`, 10000);
+        assert.equal(await times('redrawn'), 1);
+        const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `window.sizes = []; const send = WebSocket.prototype.send;
+            WebSocket.prototype.send = function (x) { if (typeof x === 'string' && x.includes('cols')) sizes.push(JSON.parse(x).cols); return send.call(this, x); };`,
+        });
+        await phone(true);
+        await signIn();
+        await until(`${screen}.includes('redrawn')`, 30000);
+        await new Promise((done) => setTimeout(done, 500));
+        assert.equal(await times('redrawn'), 1, 'one copy, as in the window it was drawn for');
+        const sizes = /** @type {number[]} */ (await evaluate(`sizes`));
+        assert.ok(sizes.length > 0 && sizes.every((cols) => cols < 80), `only the size of this page: ${sizes}`);
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+        await phone(false);
+        pty(0).emit('\r\n');
+
         // An update brought another protocol number; and one terminal is not in the database.
         await service.stop();
         await host.close();

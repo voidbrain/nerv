@@ -539,6 +539,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.equal(await evaluate(`!!document.querySelector('${frame(termId)}')`), false, 'one place, not two');
           const newTarget = await waitForOwn(newId);
+          // B-647: Coding's close button puts only this place away; the terminal goes on in its own window.
+          const before = closeCount();
+          await evaluate(`document.querySelector('${frame(newId)} [data-testid="tm-close"] button').click()`);
+          await storedAs('its place is put away', () => stored().find((w) => w.id === newId)?.state === 'minimized');
+          await quiet();
+          assert.equal(closeCount(), before, 'the terminal is not ended');
+          assert.equal(
+            (await tabs()).some((i) => i.targetId === newTarget.targetId),
+            true,
+            'its own window stays open',
+          );
           await own5.evaluate(`${button('tm-close')}.click()`);
           await waitClosed(newTarget.targetId);
           await until(`!document.querySelector('${frame(newId)}')`, 10000);

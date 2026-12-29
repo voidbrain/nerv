@@ -1064,6 +1064,8 @@ export class TerminalsPanel {
   private readonly editors = viewChildren(FileWindow);
   protected readonly text = new WindowsText(this.editors);
   protected closes(id: string): void {
+    // B-647: it goes on in its own window, so only its place here is put away.
+    if (this.own.isAway(id) && this.runs(id)) return this.minimize([...this.minimized(), id]);
     this.text.leaves(id, () => void this.close(id));
   }
 
