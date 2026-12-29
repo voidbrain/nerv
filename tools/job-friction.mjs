@@ -3,7 +3,7 @@
 // A refused call costs a whole turn; a command that most jobs run is one NERV can run itself. Read-only. Privacy: tool,
 // program and script names only, never arguments, paths or text (as job-tokens.mjs).
 // Usage: npm run job:friction -- [--days N] [--check]   (--check fails on a finding; default: the last 7 days)
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,4 +128,4 @@ function main(args) {
   if (args.includes('--check') && found.length) process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
