@@ -82,10 +82,7 @@ for (const [language, words] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node-box') && !!${q('[data-testid="wg-filter-goal"]')}`, 30000);
         // B-610: the header's data and the language are answers of their own; the steps can be drawn before them.
-        await until(
-          `!!${q('[data-testid="ws-age"]')} && !!${q('[data-testid="ws-screen"]')} && document.documentElement.lang === '${language}'`,
-          30000,
-        );
+        await until(`!!${q('[data-testid="ws-age"]')} && document.documentElement.lang === '${language}'`, 30000);
 
         // The header: one line with the snapshot age, the index screen, Refresh (named) and Back to the dashboard.
         const head = await evaluate(`(() => {
@@ -98,7 +95,7 @@ for (const [language, words] of /** @type {const} */ ([
           return {
             back: !!h.querySelector('a[href="/full"]'),
             age: !!h.querySelector('[data-testid="ws-age"]'),
-            screen: !!h.querySelector('[data-testid="ws-screen"]'),
+            indexLinks: h.querySelectorAll('a[href*=":7380"], [data-testid="ws-screen"]').length,
             refresh: refresh?.getAttribute('aria-label') ?? null,
             oneLine: Math.max(...tops) - Math.min(...tops) < 12,
             bar: !!document.querySelector('.ws-bar'),
@@ -107,7 +104,7 @@ for (const [language, words] of /** @type {const} */ ([
         assert.deepEqual(head, {
           back: true,
           age: true,
-          screen: true,
+          indexLinks: 0,
           refresh: words.refresh,
           oneLine: true,
           bar: false,
