@@ -33,15 +33,13 @@ import {
   type GitStatus,
   type GitWhy,
 } from '../../src/git-view.ts';
+import { NO_PROJECT } from '../../src/terminal-windows.ts';
 import { folderOptions } from './folder-options.ts';
 import { GitHistoryView } from './git-history.ts';
 import { GIT_HISTORY_WORDS } from './git-history-words.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
-
-/** The window's folder while the owner has not picked a project. */
-export const NO_PROJECT = 'git';
 
 /** Several Git windows can be open. */
 let windows = 0;

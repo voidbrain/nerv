@@ -13,6 +13,9 @@ import { pairingBase } from '../../src/pairing-address.ts';
 export const BASES_KEY = 'nerv.bases';
 export const CHOICE_KEY = 'nerv.base.choice';
 const ALIVE_MS = 3000;
+/** F-163-T10: the pages a switch keeps, by name only: what stands behind one belongs to the base it is on. */
+const PAGES = ['/coding/jobs', '/coding', '/full', '/workshop', '/gauntlet', '/apps', '/print'];
+const samePage = (path: string): string => PAGES.find((p) => path === p || path.startsWith(p + '/')) ?? '/';
 const BASE_ID = /^[A-Za-z0-9-]{2,16}$/;
 
 type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -49,6 +52,8 @@ export interface BaseSwitchDeps {
   storage(): KeptStorage | undefined;
   /** Opens another base's origin (location.assign). */
   navigate(url: string): void;
+  /** The path of this page; without it a switch opens Home. */
+  page?(): string;
   /** The protocol of this page: an http base is offered only from an http page (an https page cannot fetch it). */
   protocol: string;
 }
@@ -178,13 +183,13 @@ export class BaseSwitch {
     return up.length ? { off: home.baseId, offAccent: home.accent, up } : null;
   }
 
-  /** The owner's tap: remember the base id and open that base's own origin (its own pairing; nothing is carried over). */
+  /** The owner's tap: remember the base id and open the same page at that base's own origin (its own sign-in; no credential goes along). */
   go(target: { baseId: string; origin: string }): void {
     try {
       this.deps.storage()?.setItem(CHOICE_KEY, target.baseId);
     } catch {
       /* the choice is not remembered; the switch still happens */
     }
-    this.deps.navigate(target.origin + '/');
+    this.deps.navigate(target.origin + samePage(this.deps.page?.() ?? '/'));
   }
 }

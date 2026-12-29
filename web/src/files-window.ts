@@ -24,6 +24,7 @@ import {
 import { formatDate } from '../../src/dates.ts';
 import { DATABASE_NAME } from '../../src/database-view.ts';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
+import { hostOf } from '../../src/terminal-windows.ts';
 import { droppedUploadFiles, isExternalFileDrag, runFileUploads, type UploadTarget } from './files-upload.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -42,8 +43,6 @@ const PROJECTS = 'projects';
 const HOSTS = 'hosts';
 const top = (p: FilePlace): string => (p.group ? `${p.group}/${p.label}` : p.label);
 
-/** F-174-T26: the label of the saved SSH host a place is on; undefined on this Mac. */
-export const hostOf = (place: string): string | undefined => (place.startsWith('ssh:') ? place.slice(4) : undefined);
 /** F-174-T85: the kind of data a dragged file carries: what the base is asked for its path (`Terminals.dropped`). */
 export const TREE_FILE = 'application/x-nerv-file';
 /** A name as the tree cuts it, with what stands after it. */

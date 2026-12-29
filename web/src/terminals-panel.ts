@@ -35,6 +35,7 @@ import {
   FILES_IDS,
   MAX_FILES,
   NO_FOLDER,
+  NO_PROJECT,
   TREE_PLACE,
   besideTree,
   fileWindowOf,
@@ -49,7 +50,7 @@ import { AwayWindow } from './away-window.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
-import { GitWindow, NO_PROJECT } from './git-window.ts';
+import { GitWindow } from './git-window.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -58,6 +59,7 @@ import { Language } from './language.ts';
 import { COMPARE_WINDOW_ID } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
 import { readLayout, saveCoding, withId, withStored } from './own-window-layout.ts';
+import { SelectionPasted, showPasted } from './selection-send.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
@@ -136,6 +138,7 @@ interface Opens {
     GitWindow,
     HeldTerminals,
     NgTemplateOutlet,
+    SelectionPasted,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()', '(document:keydown)': 'hiding.onKey($event)' },
@@ -180,6 +183,9 @@ interface Opens {
                 >
                 @if (whyOff(a); as why) {
                   <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
+                }
+                @if (a.gone; as gone) {
+                  <span class="meta" role="status" [attr.data-gone]="a.id">{{ t().tmNamesGone }} {{ gone.join(', ') }}</span>
                 }
               }
               <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !starts.folder()" (click)="launch()">{{
@@ -370,6 +376,7 @@ interface Opens {
                   } @else {
                     <nerv-terminal-window
                       [terminal]="w.id"
+                      [attr.data-terminal]="w.id"
                       [label]="title(w)"
                       [running]="runs(w.id)"
                       [(fresh)]="fresh"
@@ -393,6 +400,7 @@ interface Opens {
                         <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
                       }
                       <nerv-agents-talk [terminal]="w.id" [list]="list()" [windows]="windows()" (changed)="refresh()" />
+                      <nerv-selection-pasted under [says]="told(w.id)" />
                     </nerv-terminal-window>
                   }
                 </ng-template>
@@ -729,6 +737,7 @@ export class TerminalsPanel {
       opener.file.set(null);
       untracked(() => this.file(ask, FILES_IDS[0]!));
     });
+    showPasted(this.host, this.fresh, (id) => this.bring(id));
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
     );

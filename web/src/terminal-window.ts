@@ -125,6 +125,7 @@ const REFUSED = [4401, 1013, 1003];
         (resized)="fit($event)"
       />
     }
+    <ng-content select="[under]" />
   `,
   styles: `
     :host {

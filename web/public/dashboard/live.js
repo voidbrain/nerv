@@ -1621,14 +1621,15 @@
   // app (Home Screen): it is kept in the origin's localStorage so later launches sign in by themselves until it is
   // revoked, lapses after 90 days unused or the admin token rotates. A browser tab refuses the code before any request
   // (review of #707): it would hold a 90-day device it cannot sign out of.
-  const SESSION_KEY = "nerv.dashboard.session"; const DEVICE_KEY = "nerv.device";
+  // F-163-T10: the same entry as the new pages keep (web/src/session.ts), so one sign-in serves every page of a tab.
+  const SESSION_KEY = "nerv.session"; const DEVICE_KEY = "nerv.device";
   const SESSION_ENDED = "Your dashboard session ended (after 12 h, a service restart or sessions revoke).";
   const DEVICE_ENDED = "This device's pairing ended (revoked, 90 days unused or a changed token).";
   const INSTALLED = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } })();
   let paired = false;
   const store = kind => { try { return kind === "device" ? localStorage : sessionStorage; } catch { return null; } };
-  function keepSession(t) { try { store("session").setItem(SESSION_KEY, t); } catch { /* storage blocked: memory only */ } }
-  function keptSession() { try { return store("session").getItem(SESSION_KEY) || ""; } catch { return ""; } }
+  function keepSession(token, ms) { try { store("session").setItem(SESSION_KEY, JSON.stringify({ token, expires:Date.now() + ms })); } catch { /* storage blocked: memory only */ } }
+  function keptSession() { try { const kept = JSON.parse(store("session").getItem(SESSION_KEY)); return kept && kept.expires > Date.now() && typeof kept.token === "string" ? kept.token : ""; } catch { return ""; } }
   function keptDevice() { try { return INSTALLED ? store("device").getItem(DEVICE_KEY) || "" : ""; } catch { return ""; } }
   function forgetSession() { try { store("session").removeItem(SESSION_KEY); } catch { /* nothing kept */ } if (paired) try { store("device").removeItem(DEVICE_KEY); } catch { /* nothing kept */ } }
   const ended = () => paired ? DEVICE_ENDED : SESSION_ENDED;
@@ -1681,13 +1682,13 @@
   else if (code) {
     setBanner("<b>LIVE · SIGNING IN</b> <span class='muted'>— exchanging the one-use login code…</span>");
     fetch("/api/session/exchange", { method:"POST", headers:{ "Content-Type":"application/json", "ngsw-bypass":"1" }, body:JSON.stringify({ code }) })
-      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; keepSession(token); begin(); }))
+      .then(r => r.json().then(d => { if (!r.ok || !d.token) throw new Error(d.error || "Login failed"); token = d.token; keepSession(token, d.expiresInMs); begin(); }))
       .catch(e => signIn(e.message + "."));
   } else if (keptDevice()) resumeDevice();
   else if (keptSession()) {
     // A reload in the same tab: the session kept for this tab signs in again, until it ends.
     token = keptSession(); setBanner("<b>LIVE · SIGNING IN</b> <span class='muted'>— resuming this tab's session…</span>");
-    api("status").then(begin).catch(() => { token = ""; forgetSession(); signIn(SESSION_ENDED); });
+    api("status").then(begin).catch(e => { token = ""; if (e.status === 401) { forgetSession(); signIn(SESSION_ENDED); } else signIn("The service did not answer (" + e.message + "): load the page again."); });
   } else signIn("This page was opened without a login code.");
   // A click on a sortie loads its trace at once instead of waiting for the next poll.
   document.addEventListener("click", e => { const t = e.target.closest("[data-s]"); if (t) setTimeout(poll, 0); });

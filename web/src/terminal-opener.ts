@@ -17,6 +17,8 @@ export class TerminalOpener {
   readonly asked = signal('');
   /** F-216-T15: whether the terminals panel is mounted on this page to host a read-only file window. */
   readonly mounted = signal(false);
+  /** F-174-T39: the terminal that was pasted into, until its window is shown. */
+  readonly show = signal('');
   /** F-216-T15: a file asked to open in the read-only viewer (F-174-T13), until the terminals take it. */
   readonly file = signal<{ place: string; path: string } | null>(null);
 }

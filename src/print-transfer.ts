@@ -22,6 +22,7 @@ import {
 import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
 import { flat } from './outside-text.ts';
 import { parsePlate, parseWarnings } from './print-plate.ts';
+import { keepSlicedFile } from './sliced-file.ts';
 import { validateLanPrinterConfig, type LanPrinterConfig } from './printer-lan.ts';
 
 /**
@@ -279,6 +280,15 @@ export async function receivePartTransfer(
           value: { error: `Part file prints/${files[i]} does not match its SHA-256; nothing was written.` },
         };
       }
+    }
+  }
+  // F-121-T11: a file that was sliced already is kept as it is, with no slicer and no profile.
+  if (files[0]!.toLowerCase().endsWith('.gcode.3mf')) {
+    if (request.others) return { status: 400, value: { error: 'invalid part transfer' } };
+    try {
+      return { status: 200, value: { sliced: keepSlicedFile(home, contents[0]!, Boolean(options.lanPrinter)) } };
+    } catch (error) {
+      return { status: 422, value: { error: (error as Error).message.slice(0, 500) } };
     }
   }
   const sliceIt = request.others ? contents : contents[0]!;

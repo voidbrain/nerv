@@ -228,9 +228,10 @@ export function makeServer(store: StoreApi, token: string | (() => string), opti
         // F-163-T01: the page may ask the known bases' /api/alive, nothing else. Each address came from another base, so
         // it is checked again here, where it becomes part of a header.
         const others = (store.dashboards?.().origins ?? []).filter((o) => plainHttpsOrigin(o));
+        // B-468: blob: for images only, for a recipe's photo, which the page reads with the sign-in.
         res.setHeader(
           'Content-Security-Policy',
-          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
         // B-633: the page's first words are in NERV's language. In a header: the service worker checks the page's bytes.
         const language =

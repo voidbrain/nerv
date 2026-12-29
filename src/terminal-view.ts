@@ -10,7 +10,34 @@ export interface AgentSays {
   /** Quiet since when, in milliseconds since 1970. */
   since?: number;
   line?: string;
+  /** F-174-T38: selected code stands at its prompt, pasted by the owner's press and not sent yet. */
+  pasted?: true;
 }
+
+/** F-174-T38: what a version of a text is called; `disk`: as it is on disk now; `unsaved`: as in the editor. */
+export interface CodeVersion {
+  name?: string;
+  commit?: string;
+  state?: 'disk' | 'unsaved';
+}
+/** F-174-T38: selected lines, whole, on their way to an agent window. */
+export interface SelectedCode {
+  file: string;
+  firstLine: number;
+  lastLine: number;
+  /** Missing when it is more than an agent gets (`selectionFits`). */
+  text?: string;
+  version: CodeVersion;
+  /** In a comparison: which side they are on, and the other one. */
+  compare?: { side: 'left' | 'right'; against: CodeVersion };
+  /** Where they were selected. */
+  from: 'file' | 'changes' | 'compare';
+}
+export const SELECTION_LINES = 400;
+export const SELECTION_KB = 32;
+/** Whether selected lines go with their text. */
+export const selectionFits = (text: string): boolean =>
+  text.split('\n').length <= SELECTION_LINES && new TextEncoder().encode(text).length <= SELECTION_KB * 1024;
 
 /** F-174-T43: what an agent window is connected with, by the owner's press; empty while it is not. */
 export interface TalkView {
@@ -37,6 +64,8 @@ export interface TerminalView {
   /** F-174-T25: `ssh` runs, and the other side has not answered yet. */
   connecting?: true;
   says?: AgentSays;
+  /** F-174-T38: why selected code cannot be pasted there: it is not running, or it asks its owner a question. */
+  shut?: 'starting' | 'asks';
   /** F-174-T41: an agent window that can be connected with another one. */
   talk?: TalkView;
   /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
@@ -123,6 +152,8 @@ export interface TerminalList {
     install: string | null;
     worktreeOnly?: true;
     continues?: 'says' | 'silent';
+    /** F-174-T64: names the guard knows that the installed program no longer holds; the other terminals go on. */
+    gone?: string[];
   }[];
   /** F-174-T25: the labels of the saved SSH hosts a terminal can open on, besides this Mac. */
   hosts: string[];

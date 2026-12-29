@@ -10,7 +10,8 @@
     "Off hides the live index card (its polling stops) and the FPV battery cards; on brings them back",
     "Plain and Eva voices, Italian and English, no backlog IDs; var(--…) tokens only; axe clean; readable at phone width; a browser join test across config, the tools process, offered tools and the dashboard",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #885 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/modules.browser.mjs, test/modules.test.ts"
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #885 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/modules.browser.mjs, test/modules.test.ts",
+    "2026-12-28, test only: the browser test read the saved file as soon as the switch had flipped, before the service had answered; proven with an answer 0.7 s later. It waits for the module's line now"
   ],
   "dependsOn": [
     "F-159-T02"
@@ -30,6 +31,15 @@
     "testing"
   ],
   "privacy": "Neutral invented data only; no keys, tokens, personal data or real Grover readings in Git.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 2997,
+      "train": 3007,
+      "commit": "1ea4b340a9c5f9dead1c7e327f3bb609334c7a57"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -58,6 +68,10 @@
     {
       "pr": 885,
       "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 2997,
+      "note": "test only"
     }
   ]
 }
