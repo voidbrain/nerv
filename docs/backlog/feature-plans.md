@@ -14,8 +14,6 @@ Refine routine implementation detail autonomously within the accepted scope. Pro
 
 Record scope and task steps must match: whenever either the record's scope/remaining text or its task steps change (including when the last open step closes), reconcile the other in the same PR — removing stale remaining-scope notes and verifying/closing the parent record when no scope remains (`work-items check` flags non-closed records whose steps are all closed).
 
-With development usage enabled, label attributable jobs with the feature and stable step ID. Link verification, review and work evidence to the same step; feature reports roll up distinct step jobs. Shared or unattributable work remains explicitly unassigned/unallocated, never duplicated. Operational logs retain their owning system and privacy rules; link only relevant acceptance evidence. Unknown counters remain unknown. These instructions do not install a telemetry exporter, reveal hidden tokens or prove instruction compliance.
-
 ## Approved mocks
 
 An approved visual mock lives with its feature: picture and editable source under `docs/design/<feature>/`, named on the record.

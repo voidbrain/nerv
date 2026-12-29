@@ -30,7 +30,8 @@
     "The same finding in two projects or more goes to the harness's keeper, which repairs it once for all",
     "Misato is the chief: she reports what was repaired in one short message a day, and brings only decisions, each once",
     "The limits of the queues hold (90% of a window, jobs at once, F-273's level), and a repair that failed twice stops and is shown",
-    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data"
+    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data",
+    "The keeper gives each review finding its outcome with a date: fixed, a step, declined or nothing (found by F-256-T12). It never approves its own answer: \"declined\" and \"nothing\" are confirmed by the reviewer on another model, and only money, taste or risk goes to the owner through Misato (2026-12-29; duty finding-outcome in src/keeper-duties.ts)"
   ],
   "dependsOn": [
     "F-256-T12",

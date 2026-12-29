@@ -25,7 +25,6 @@ export interface FailurePlaceOpen {
       color: var(--accent);
       text-decoration: underline;
       text-underline-offset: 2px;
-      border-radius: 2px;
     }
     .place:focus-visible {
       outline: 3px solid var(--accent);

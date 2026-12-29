@@ -10,12 +10,16 @@ const VALUED = {
   timeout: /^(-s|--signal)$/,
   xargs: /^-[IJEda]$/,
 };
+export const QUEUE = /(^|\/)tools\/heavy\.mjs$/;
 export const startOf = (w) => {
   let i = 0;
   while (/^\w+=/.test(w[i]) || WRAPPERS.has(w[i]) || RUNS_NEXT.test(w[i])) {
     const valued = VALUED[w[i]];
     for (i++; /^(-|\d)/.test(w[i] ?? ''); i++) if (valued?.test(w[i])) i++;
   }
+  // F-173-T25: `node tools/heavy.mjs -- <command>` runs the next one too
+  if (/(^|\/)node$/.test(w[i]) && QUEUE.test(w[i + 1] ?? ''))
+    return i + 2 + startOf(w.slice(i + 2).filter((x, k) => k || x !== '--')) + (w[i + 2] === '--');
   return i;
 };
 

@@ -1,16 +1,12 @@
 # Development job usage
 
-Optional metadata accounting, enabled by `workUsage.enabled` in `.harness.json`. The shared rule is "In short" below; AGENTS routes here. It applies to any agent that has actually loaded repository instructions and can run local tools. It does not configure a client, expose hidden counters or replace execution permissions. API/model identity, task owner and client name are separate fields; owner assignment before launch is optional unless task suitability requires it.
+Optional metadata accounting, enabled by `workUsage.enabled` in `.harness.json`. AGENTS routes here. It applies to any agent that has actually loaded repository instructions and can run local tools. It does not configure a client, expose hidden counters or replace execution permissions. API/model identity, task owner and client name are separate fields; owner assignment before launch is optional unless task suitability requires it.
 
 Moved to [usage sources](work-usage-sources.md): "Subscription allowance snapshots", "Save a private report", "Selected native metadata adapters", "Import actual counters".
 
 Moved to [client launch](work-usage-launch.md): "Client instruction entry points", "Explicit prelaunch registration". Read it before you set up a client bridge or launch an agent through `work:launch`.
 
 Moved to [effectiveness observations](work-usage-effectiveness.md): "Effectiveness observations (optional)".
-
-## In short
-
-When `.harness.json` enables `workUsage.enabled`, follow this guide at each job start, phase change and completion. Record actual client/model and backlog/task identity, import authorized metadata counters when exposed, and retain unknown coverage otherwise. Keep token metadata private and separate from prompts, credentials and conversation text. A model/client assignment need not be declared by the owner before launch unless task suitability requires it; instruction loading and measured usage availability still require verification.
 
 ## Start, label and finish
 

@@ -16,6 +16,17 @@ Read before you measure friction or consolidate rules; the agent-behaviour check
 - **A copied file changed in a project** fails; change it in the harness, or name it in `forked` with `why`.
 - **A repair** closes the way back: its test is named by the step, and when the same mistake is possible elsewhere, the check that refuses it everywhere is part of the repair.
 
+## What stands behind an instruction
+
+`check:rules` fails too when a paragraph, list item or table row of a procedure page (`docs/BACKLOG-RULES.md`, `docs/backlog/`, `docs/agents/`) has no answer (F-173-T23). The harness answers its own pages in `tools/rules-enforced.json`; a project answers what it adds or rewords under `"procedures"` in `docs/rules-enforced.json`; `--write` adds the entries to fill in.
+
+- `{ "by": "check", "check": "tools/check-names.mjs" }`: the tool that refuses a breach. A project never turns a harness check into something weaker.
+- `{ "by": "judgement", "who": "the reviewer of the pull request" }`: a named role decides.
+- `{ "by": "text", "why": "it explains a word" }`: not an instruction.
+- An instruction that nobody checks and nobody judges is removed. `{ "by": "open", "why": "…" }` is counted by `openProcedures`, which only goes down.
+
+Generated pages and the upgrade notes of a release are not read.
+
 ## Measure actual friction
 
 Measurement is local, not background telemetry. Adoption/reconciliation starts with `node tools/friction.mjs start --operation=reconciliation` and ends with `node tools/friction.mjs finish` plus any observed counters. Elapsed wall-clock time is calculated automatically, including waits; retain that boundary when comparing samples. Start refuses to overwrite a running session; finish refuses a supplied duration. Counters require actual observation and remain unknown if not supplied. Record/finish summaries carry latest observation time. With `maintenance.requireMeasurement` (off by default since F-112-T01) a review requires a recent measurement. Legacy `record` remains for explicitly observed historical durations, never guessed ones. Time an adoption or reconciliation from reading its applicable rules through validation, with pauses/excluded work stated in the owning record. Record only observed duration and counters:
@@ -34,12 +45,6 @@ The numbers above are examples, not a baseline. Omitted counters are unknown, ne
 At an audit and after a repeated procedural conflict or significant workflow change, review the affected rule set for duplicates, contradictions, obsolete assumptions and unnecessary repeated reading. The authoritative owner remains AGENTS, BACKLOG-RULES, APPLY or the appropriate area/style guide.
 
 For each proposed consolidation record old locations, the requirement they enforce, new owner/location, preserved exceptions, why the text is redundant/obsolete, and the check establishing no requirement was lost. Replace duplicate normative text with a short pointer where useful. Explicitly preserve applicable rules from session start. Update every affected summary, template/adapted copy and test in the same change; generic changes release upstream before projects adopt them. If deletion changes behavior, treat it as a policy change with its own acceptance, not editorial cleanup.
-
-Age, rare use and no recent incident do not justify deleting ownership, evidence, privacy or safety safeguards. Do not automatically expire rules or create an empty review artifact on every edit. Track actual unresolved findings/outcomes; completed scoped reviews can record no changes with inspected scope and reasons. Session checks, PR CI and the daily read-only workflow enforce freshness. The agent closes the loop on findings: inspect evidence, produce justified rule/tool/skill improvements, test in the owning repository and submit a normal PR, or record an owned backlog/no-change outcome. Candidate suggestions from conflict/prompt/reload medians are diagnostics, not semantic conclusions or authority to rewrite policy unattended.
-
-## Agent-behaviour checks
-
-Moved to [behaviour checks](behaviour-checks.md) unchanged, with two rules added (F-102: an edited held-out scenario leaves the set; a one-run drop is rerun first): read it before you run them or measure a rule change.
 
 ## Periodic token review
 
