@@ -91,9 +91,12 @@ for (const [language, words] of /** @type {const} */ ([
         const head = await evaluate(`(() => {
           const h = document.querySelector('nerv-page-header');
           const refresh = h.querySelector('[data-testid="ws-refresh"] button');
-          const tops = [...h.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2));
+          const tops = [...h.querySelector('header').children]
+            .map((c) => c.getBoundingClientRect())
+            .filter((r) => r.height > 0)
+            .map((r) => Math.round(r.top + r.height / 2));
           return {
-            back: !!h.querySelector('nerv-page-header a[href="/full"]'),
+            back: !!h.querySelector('a[href="/full"]'),
             age: !!h.querySelector('[data-testid="ws-age"]'),
             screen: !!h.querySelector('[data-testid="ws-screen"]'),
             refresh: refresh?.getAttribute('aria-label') ?? null,

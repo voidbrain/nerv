@@ -40,6 +40,19 @@ const rules = (css) =>
       .filter(Boolean),
   );
 
+/** What a global style file's text starts with, once `components` wrapped it as a source. */
+const GLOBAL = '/*global*/';
+
+/**
+ * The rules of a global style file for a plain element, such as `nav{margin-top:65px}`: they bend every Bricks part that
+ * has one inside, on every page. Inside a component they reach only its own elements.
+ * @param {string} css
+ */
+const bare = (css) =>
+  [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap(([, sel = '']) =>
+    sel.split(',').filter((one) => /^[a-z][a-z0-9]*(?::[a-z-]+)*$/.test(one.trim()) && one.trim() !== 'body'),
+  ).length;
+
 /** @param {string} text @returns {Own} */
 export function own(text) {
   const { css, html } = split(text);
@@ -50,7 +63,8 @@ export function own(text) {
       const [name = '', value = ''] = line.split(/:\s*/, 2);
       return LOOK.test(name) && !NONE.test(value);
     });
-  return { parts: tags.filter((t) => !PLAIN.has(t) && !t.includes('-')).length, looks: looks.length };
+  const parts = tags.filter((t) => !PLAIN.has(t) && !t.includes('-')).length;
+  return { parts: parts + (text.startsWith(GLOBAL) ? bare(css) : 0), looks: looks.length };
 }
 
 /**
@@ -82,9 +96,12 @@ export function copies(files) {
 export function components(root = 'web/src') {
   return new Map(
     readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((f) => f.endsWith('.ts'))
+      .filter((f) => f.endsWith('.ts') || f.endsWith('.css'))
       .sort()
-      .map((f) => [f.replaceAll('\\', '/'), readFileSync(join(root, f), 'utf8')]),
+      .map((f) => {
+        const text = readFileSync(join(root, f), 'utf8');
+        return [f.replaceAll('\\', '/'), f.endsWith('.css') ? `${GLOBAL}styles: \`${text.replace(/[`\\]/g, ' ')}\`` : text];
+      }),
   );
 }
 

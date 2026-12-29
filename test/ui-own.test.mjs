@@ -70,3 +70,11 @@ test('the build and the quick check refuse it too, not only the tests', () => {
   assert.match(scripts['check:fast'], /npm run check:ui-own\b/);
   assert.equal(scripts['check:ui-own'], 'node tools/ui-own.mjs');
 });
+
+test('a global rule for a plain element counts too: it bends every Bricks part with one inside', () => {
+  assert.deepEqual(own('/*global*/styles: `nav{margin-top:65px}header,p{gap:1px}.x nav{gap:1px}body{margin:0}`'), {
+    parts: 3,
+    looks: 0,
+  });
+  assert.equal(own('styles: `nav{margin-top:65px}`').parts, 0, 'inside a component it stays there');
+});

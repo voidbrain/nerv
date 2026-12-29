@@ -68,9 +68,13 @@
       "parts": 1,
       "looks": 6
     },
+    "dashboard/page-header.ts": {
+      "parts": 1,
+      "looks": 0
+    },
     "dashboard/shell.ts": {
-      "parts": 4,
-      "looks": 12
+      "parts": 0,
+      "looks": 2
     },
     "database-connections.ts": {
       "parts": 1,
@@ -91,6 +95,14 @@
     "eva-cages-panel.ts": {
       "parts": 0,
       "looks": 3
+    },
+    "eva-comms.css": {
+      "parts": 4,
+      "looks": 4
+    },
+    "eva-dashboard.css": {
+      "parts": 7,
+      "looks": 45
     },
     "fastest-order-panel.ts": {
       "parts": 8,
@@ -125,8 +137,8 @@
       "looks": 4
     },
     "home-page.ts": {
-      "parts": 2,
-      "looks": 7
+      "parts": 0,
+      "looks": 5
     },
     "job-changes.ts": {
       "parts": 0,
@@ -209,8 +221,8 @@
       "looks": 9
     },
     "print-page.ts": {
-      "parts": 2,
-      "looks": 4
+      "parts": 1,
+      "looks": 2
     },
     "push-panel.ts": {
       "parts": 1,
@@ -280,6 +292,10 @@
       "parts": 1,
       "looks": 0
     },
+    "styles.css": {
+      "parts": 25,
+      "looks": 25
+    },
     "subscription-route.ts": {
       "parts": 0,
       "looks": 1
@@ -346,7 +362,6 @@
     "style align-items: center; display: flex; gap: 8px; justify-content: space-between": 2,
     "style align-items: center; display: inline-flex; gap: 4px": 3,
     "style background: none; color: inherit; font-weight: 700; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-decoration: underline": 2,
-    "style background: transparent; border-radius: 4px; border: 1px solid currentColor; color: inherit; cursor: pointer; font-size: 12px; font: inherit; min-height: 24px; padding: 2px 8px": 2,
     "style background: var(--accent); border-color: var(--accent); color: var(--brand-fg)": 3,
     "style background: var(--accent); border-color: var(--accent); color: var(--brand-fg); font-weight: 600": 2,
     "style background: var(--panel); border-radius: 4px; border: 1px solid var(--border); color: var(--text); padding: 4px": 2,
@@ -358,7 +373,6 @@
     "style clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px": 2,
     "style clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px": 2,
     "style color: inherit; font-size: 14px; line-height: 1.5; margin: 0": 6,
-    "style color: inherit; font-weight: 700; letter-spacing: 0.1em; text-decoration: none": 2,
     "style color: var(--muted); display: grid; gap: var(--bx-space-1)": 2,
     "style color: var(--muted); flex-basis: 100%; margin: 0": 2,
     "style color: var(--muted); font-size: 0.85rem; margin: 0 0 4px": 3,
@@ -375,12 +389,13 @@
     "style color: var(--text); font-size: 13px; margin: 0": 2,
     "style color: var(--text); font-size: 18px; letter-spacing: normal; margin: 0": 2,
     "style color: var(--warn); font-size: 13px; margin: 0": 3,
+    "style display: flex; flex-direction: column; flex: 1; min-height: 0": 2,
     "style display: flex; flex-direction: column; gap: 16px; min-width: 0": 2,
     "style display: flex; flex-wrap: wrap; font-size: 14px; gap: 8px; justify-content: space-between": 2,
     "style display: flex; flex-wrap: wrap; gap: 2px 8px": 2,
     "style display: flex; flex-wrap: wrap; gap: 4px": 2,
     "style display: flex; flex-wrap: wrap; gap: 6px": 2,
-    "style display: flex; flex-wrap: wrap; gap: 8px": 3,
+    "style display: flex; flex-wrap: wrap; gap: 8px": 2,
     "style display: flex; flex-wrap: wrap; gap: var(--bx-space-2)": 6,
     "style display: grid; gap: 4px; list-style: none; margin: 0; padding: 0": 3,
     "style display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr)": 2,

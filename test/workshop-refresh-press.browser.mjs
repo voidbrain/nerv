@@ -87,7 +87,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const stale = `!!document.querySelector('[data-testid="li-stale"]')`;
       const button = `document.querySelector('[data-testid="ws-refresh"] button')`;
-      const taken = `${button}.hasAttribute('data-again') && document.querySelector('[data-testid="ws-again"]').textContent.trim() === ${JSON.stringify(TAKEN[language])}`;
+      const taken = `document.querySelector('[data-testid="ws-refresh"]').hasAttribute('data-again') && document.querySelector('[data-testid="ws-again"]').textContent.trim() === ${JSON.stringify(TAKEN[language])}`;
       const reading = `!!document.querySelector('.ws-status bx-spinner')`;
       /** Waits until the service was asked `n` times: the page can show what it waits for before it has asked for all. */
       const arrived = async (/** @type {'graph' | 'merged'} */ read, /** @type {number} */ n) => {
@@ -148,7 +148,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await press();
           await press();
           await until(taken, 5000);
-          assert.equal(await evaluate(`${button}.title`), TAKEN[language]);
+          assert.equal(await evaluate(`${button}.getAttribute('aria-label')`), TAKEN[language]);
           await evaluate(AXE_SOURCE);
           const axe = await evaluate(axeRun('nerv-page-header'));
           assert.deepEqual(axe, { violations: [], undecided: [] }, `axe: ${JSON.stringify(axe)}`);

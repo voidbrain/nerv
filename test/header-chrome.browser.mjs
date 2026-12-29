@@ -37,7 +37,7 @@ test(
         await until(`!!document.querySelector('[data-testid="dash-build"] button')`, 30000);
         assert.match(await evaluate(`${clock}.querySelector('b').textContent.trim()`), /^\d\d:\d\d:\d\d$/);
         assert.match(
-          await evaluate(`${clock}.querySelector('span').textContent.trim()`),
+          await evaluate(`${clock}.querySelector(':scope > span').textContent.trim()`),
           / · [A-Za-z_]+\/[A-Za-z_]+$|· UTC$/,
         );
         const button = `document.querySelector('[data-testid="dash-build"] button')`;
