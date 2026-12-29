@@ -119,3 +119,14 @@ test('F-256-T15: a role is filled only when it was seen done in its time', () =>
   assert.equal(roleState(keeper, { ...at(1), unread: 2 }, now), 'unknown');
   assert.equal(roleState({ ...keeper, step: 'F-258-T10' }, at(1), now), 'part');
 });
+
+test('F-256-T15: a role says how far it reaches, and what it does with what belongs to no project', () => {
+  for (const reach of [undefined, 'everywhere'])
+    assert.match(said(role('kaji', { reach })), /kaji: it does not say how far it reaches/);
+  for (const outside of [undefined, { en: 'An idea', it: '' }])
+    assert.match(said(role('kaji', { outside })), /kaji: it does not say what it does with what belongs to no project/);
+  const reach = (of: string) => ROLES.filter((r) => r.reach === of).map((r) => r.id);
+  assert.deepEqual(reach('project'), ['project', 'project-keeper', 'lander']);
+  assert.deepEqual(reach('machine'), ['dispatcher', 'eva-machines', 'updater', 'machine-keeper']);
+  assert.deepEqual(reach('change'), ['coding-pilots', 'reviewer', 'security-reviewer', 'interface-reviewer']);
+});

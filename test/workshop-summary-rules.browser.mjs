@@ -54,6 +54,8 @@ for (const [language, words] of /** @type {const} */ ([
         failed: 'When each role was last done could not be read.',
         step: 'Open the step',
         never: 'Never:',
+        reach: { lander: 'Each project', dispatcher: 'Each machine', kaji: 'All projects', reviewer: 'Each change' },
+        outside: 'With what belongs to no project:',
       },
     },
   ],
@@ -82,6 +84,13 @@ for (const [language, words] of /** @type {const} */ ([
         failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
         step: 'Apri il passo',
         never: 'Mai:',
+        reach: {
+          lander: 'Ogni progetto',
+          dispatcher: 'Ogni macchina',
+          kaji: 'Tutti i progetti',
+          reviewer: 'Ogni modifica',
+        },
+        outside: 'Con quello che non è di nessun progetto:',
       },
     },
   ],
@@ -287,6 +296,7 @@ for (const [language, words] of /** @type {const} */ ([
             const line = await text(role(/** @type {string} */ (id)));
             assert.ok(line.includes(/** @type {string} */ (part)), `${part} in "${line}"`);
           }
+        for (const [id, reach] of Object.entries(said.reach)) assert.ok((await text(role(id))).includes(reach), id);
         assert.ok((await text(at('ro-all'))).includes(`${ROLES.length}`));
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
@@ -300,6 +310,7 @@ for (const [language, words] of /** @type {const} */ ([
         const duties = DUTIES.filter((d) => d.role === 'project-keeper').length;
         await until(`${at('ro-duties')}?.querySelectorAll(':scope tbody tr').length === ${duties}`, 5000);
         assert.ok((await text(at('ro-never'))).startsWith(said.never));
+        assert.ok((await text(at('ro-never'))).includes(said.outside));
         assert.ok((await text(at('ro-duties'))).includes(words.age));
         assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, duties');
         await evaluate(`${at('ro-never')}.scrollIntoView({ block: 'center' })`);
