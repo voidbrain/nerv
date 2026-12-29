@@ -42,5 +42,10 @@
     "reviewed": "2026-12-29",
     "agentHours": 2
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3029,
+      "note": "built"
+    }
+  ]
 }
