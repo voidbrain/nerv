@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 8 | 5 |
+| **This week** | 0 | 1 | 9 | 5 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 151 |
+| **Open** | 136 | 152 |
 | **Require Human 🧑** | 28 | 7 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 974 h agent + 33.25 h owner across 773 open steps of 136 features and 149 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 974 h agent + 33.25 h owner across 774 open steps of 136 features and 150 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6596,6 +6596,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-28 |
 | Verification | Pending |
 | Reviewed | 2026-12-28 |
+
+</details>
+
+---
+
+### <a id="b-646"></a>[🐞 B-646](#top)
+
+**A terminal without the guard asks for the owner's yes again after a visit to another page**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-646-T01 — Failing test first: the owner's yes at the Mac stays in the tab's memory from page to page (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-29, on the first day of working in a terminal without the guard: going to another page of NERV and back asks for the confirmation at the Mac again. It should ask once. The yes was meant to count in the page's memory (F-174-T73), but the Coding page's own component held it, and that ends when another page of the same tab is shown. |
+| **Reproduce** | On the Coding page, open a terminal without the guard and say yes at the Mac. Open Workshop in the same tab, then go back: the window says "Confirm at the Mac". |
+| **Check** | The yes stays while the owner goes from page to page in one tab. A reload, another tab, a sign-out and a restart of NERV still ask again. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-646-t01"></a>B-646-T01 — Failing test first: the owner's yes at the Mac stays in the tab's memory from page to page | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #3012](https://github.com/voidbrain/nerv/pull/3012) built |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-646.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-646-T01: [PR #3012](https://github.com/voidbrain/nerv/pull/3012) built. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-29 |
+| Verification | Pending |
+| Reviewed | 2026-12-29 |
 
 </details>
 

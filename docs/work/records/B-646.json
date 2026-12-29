@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-646",
+  "kind": "bug",
+  "title": "A terminal without the guard asks for the owner's yes again after a visit to another page",
+  "priority": "P2",
+  "opened": "2026-12-29",
+  "reviewed": "2026-12-29"
+}

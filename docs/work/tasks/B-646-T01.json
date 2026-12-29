@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-646-T01",
+  "parent": "B-646",
+  "title": "Failing test first: the owner's yes at the Mac stays in the tab's memory from page to page",
+  "goal": "The owner confirms once per tab, and the protection stays as it is",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first in test/terminal-unguarded.browser.mjs: Workshop and back in one tab asks nothing. A reload still asks (same test).",
+    "The key stays in memory only and goes at a sign-out (test/terminal-keys.test.ts). The service's checks do not change.",
+    "2026-12-29, implemented. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/terminal-keys.ts",
+    "web/src/terminals-panel.ts",
+    "test/terminal-unguarded.browser.mjs",
+    "test/terminal-keys.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 3012,
+      "train": 3013,
+      "commit": "e3c48706bbfa43b6f1342fe48538c2da34155ec9"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 3012,
+      "note": "built"
+    }
+  ]
+}
