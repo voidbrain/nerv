@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -11,7 +11,7 @@ const read = (path) => readFileSync(join(root, path), 'utf8');
 const inside = (dir) =>
   readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && /\.ts$/.test(e.name))
-    .map((e) => join(e.parentPath, e.name).slice(root.length));
+    .map((e) => join(e.parentPath, e.name).slice(root.length).split(sep).join('/'));
 
 test('route health: only the local route has a probe, the cloud route is never probed', () => {
   const source = read('src/brain-process.ts');
