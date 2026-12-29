@@ -2,6 +2,7 @@
  * F-174-T76: remembering whether the Coding page's windows are hidden, the button's words with counts, and when Alt+0
  * toggles them. Plain TypeScript so unit tests run it without Angular.
  */
+import type { Lang } from '../../src/lang.ts';
 import { messages } from './i18n.ts';
 
 export const WINDOWS_HIDDEN_KEY = 'nerv.coding.windowsHidden';
@@ -10,8 +11,6 @@ export const HIDE_WINDOWS_KEY = 'Alt+0';
 export const NARROW_WINDOWS_PX = 720;
 
 export type FlagStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-type Lang = keyof typeof messages;
 
 interface KeyTarget {
   closest?(selector: string): { getAttribute(name: string): string | null } | null;

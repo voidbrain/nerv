@@ -1,12 +1,8 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { BxAlert } from '@voidbrain/bricks/components';
+import type { StallsView } from '../../src/stalls-view.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
-
-/** GET /api/stalls (src/stall-notices.ts, StallsView); copied, as importing that module pulls Node-only code into the web build. */
-interface StallsView {
-  stalls: { key: string; line: string }[];
-}
 
 /** Reread this often, so a stall that clears leaves the list while Your turn stays open. */
 const EVERY_MS = 60_000;

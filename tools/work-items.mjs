@@ -129,6 +129,17 @@ export function settings(root = process.cwd()) {
   const harness = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8'));
   const config = harness.workItems;
   if (!config?.enabled) return null;
+  // F-173-T15: the repositories that derive from this one ("*": all of them), which it never waits on
+  const derived = config.derivedRepositories;
+  if (
+    derived !== undefined &&
+    derived !== '*' &&
+    (!Array.isArray(derived) ||
+      !derived.length ||
+      new Set(derived).size !== derived.length ||
+      derived.some((id) => typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id)))
+  )
+    throw Error('Invalid workItems.derivedRepositories (a list of manifest ids, or "*")');
   if (config.order !== undefined && !['id', 'queue'].includes(config.order)) throw Error('Invalid workItems.order');
   if (config.estimation !== undefined) estimationSettings(config.estimation);
   if (config.categoryRequired !== undefined && typeof config.categoryRequired !== 'boolean')
@@ -1726,6 +1737,12 @@ function readCatalog(root, config, edits, at) {
         t.externalMet.some((d) => typeof d !== 'string' || !EXTERNAL_STEP.test(d) || !t.dependsOn.includes(d)))
     )
       throw Error('Invalid externalMet (external prerequisites of this step in dependsOn): ' + file);
+    const foreign = !['implemented', 'verified', 'closed'].includes(t.status) && waitsOn(t);
+    for (const [, id, at] of (foreign || []).map((d) => EXTERNAL_STEP.exec(d)).filter(Boolean))
+      if (config.derivedRepositories === '*' || config.derivedRepositories?.includes(id))
+        throw Error(
+          `${t.id} waits on ${id}:${at}, and ${id} derives from this repository: a master never waits on it; own the work here or let that repository wait: ${file}`,
+        );
     if (t.effort !== undefined) validateEffort(t.effort, t.status);
     // F-113: who runs the step (owner, agent, night, codex, gemini or another short label), a data field read by the
     // solution coordinator's lanes; absent means unknown.

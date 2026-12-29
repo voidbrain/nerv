@@ -1,3 +1,4 @@
+import type { Lang } from './lang.ts';
 import { ownerDeclined, type Step } from './misato.ts';
 import { flat } from './outside-text.ts';
 import type { PrintPartReply } from './print-job.ts';
@@ -17,11 +18,10 @@ export interface ReadyPlate {
   /** What is on the plate, in fleet.print's own words, or its file name. */
   what: string;
   /** B-497-T10: the lines of the owner's card for this start: estimate, plate, the slicer's warnings, colour. */
-  card: Record<Language, string>;
+  card: Record<Lang, string>;
   /** Other plates of this request that are ready too. */
   others: string[];
 }
-type Language = 'it' | 'en';
 type Why = 'refused' | 'no-answer' | 'offline';
 
 const isStart = (step: Step) =>
@@ -87,7 +87,7 @@ export function readyPlate(steps: Step[], maybeRan: (step: Step) => boolean): Re
   const start = base
     ? { tool: 'kaji.run' as const, args: { base, tool: 'printer.start', args: { ...plate.lanPrint } }, base }
     : { tool: 'printer.start' as const, args: { ...plate.lanPrint } };
-  const card = (language: Language) => startPrintText(start.tool, start.args, language) ?? '';
+  const card = (language: Lang) => startPrintText(start.tool, start.args, language) ?? '';
   return {
     ...start,
     what: named(plate),
@@ -133,12 +133,12 @@ const WORDS = {
   },
 } as const;
 
-const newsLines = (language: Language, news?: StartNews): string[] => [
+const newsLines = (language: Lang, news?: StartNews): string[] => [
   ...(news?.running ? [WORDS[language].running] : []),
   ...(news?.why ? [WORDS[language].notSent(news.why)] : []),
 ];
 
-export function startQuestion(language: Language, plate: ReadyPlate, why: Why, news?: StartNews): string {
+export function startQuestion(language: Lang, plate: ReadyPlate, why: Why, news?: StartNews): string {
   const words = WORDS[language];
   return [
     ...newsLines(language, news),
@@ -164,12 +164,12 @@ export function startChoice(message: string): 'yes' | 'no' | undefined {
   if (/^(?:stampala|avviala|avvia la stampa|print it|start it|start the print)$/u.test(said)) return 'yes';
   return /^(?:no|nope)(?: (?:grazie|thanks))?$/u.test(said) ? 'no' : undefined;
 }
-export function startReply(language: Language, plate: ReadyPlate, how: 'no' | 'again' | 'closed', news?: StartNews) {
+export function startReply(language: Lang, plate: ReadyPlate, how: 'no' | 'again' | 'closed', news?: StartNews) {
   const words = WORDS[language];
   const said =
     how === 'no' ? words.no : how === 'again' ? words.again(plate.what, plate.base) : words.closed(plate.what);
   return [...newsLines(language, news), said].join(' ');
 }
 /** The reply of a turn that failed after a start: may be running, or NERV's own reason why it did not start. */
-export const startedReply = (language: Language, news: StartNews): string =>
+export const startedReply = (language: Lang, news: StartNews): string =>
   [...newsLines(language, news), news.running ? WORDS[language].unfinished : WORDS[language].later].join(' ');

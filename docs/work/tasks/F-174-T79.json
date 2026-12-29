@@ -37,7 +37,7 @@
     "src/server.ts",
     "test/database-connections.test.ts",
     "test/open-database.browser.mjs",
-    "tools/source-size-ceilings.json",
+    "docs/source-sizes.json",
     "web/src/database-connections.ts",
     "web/src/database-window.ts",
     "web/src/i18n.ts"

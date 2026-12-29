@@ -1034,6 +1034,12 @@ export function release(root, args, date = today(), time = utcTime()) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
+  // the lists projects compare themselves with carry the version too (F-173)
+  const lists = join(root, 'tools/harness-files.mjs');
+  if (existsSync(lists)) {
+    const r = spawnSync(process.execPath, [lists], { cwd: root, encoding: 'utf8' });
+    if (r.status !== 0) throw Error(`tools/harness-files.mjs failed: ${r.stderr}`);
+  }
 }
 
 // A night run script (F-119-T10): wait for the start, keep the machine awake until the deadline, stop what an earlier

@@ -3,6 +3,7 @@
  * goes on only after his yes. A terminal has no time limit, so nothing waits for one. Asked by the command, outside the
  * service (docs/decisions/web-terminals.md, "Before a working agent ends").
  */
+import type { Lang } from './lang.ts';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { databasePath, readConfig, readToken } from './config.ts';
@@ -12,7 +13,6 @@ import { hostSocketPath, usesHostJob } from './terminal-launchd.ts';
 import { listOpenTerminals } from './terminal-layout.ts';
 import { runningHostProtocol } from './terminal-update.ts';
 
-type Lang = 'en' | 'it';
 /** Asks the owner; once `signal` ends, or he leaves with Ctrl-C or Ctrl-D, the answer is empty: a no. */
 export type TerminalAsk = (question: string, signal?: AbortSignal) => Promise<string>;
 export interface WorkingAgent {
