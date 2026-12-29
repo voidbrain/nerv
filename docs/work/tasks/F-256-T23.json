@@ -42,5 +42,10 @@
     "agentHours": 4,
     "ownerHours": 0
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 3080,
+      "note": "the decisions and their test"
+    }
+  ]
 }
