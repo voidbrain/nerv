@@ -492,6 +492,9 @@ const QUEUE_NEXT_DEADLINE_MS = 10_000;
 /** B-441-T09: the freeze running for each queue of a store, which a second `next` joins instead of starting another. */
 const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
 
+/** F-240-T03: the built steps a queue closes, at most, after each batch of its own work. */
+const CLOSE_AFTER_BATCH = 3;
+
 /**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused
  * with the reason, nothing frozen, when the work graph cannot be read. B-441-T09: one freeze per queue at a time
@@ -531,69 +534,82 @@ export async function readQueueNext(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
       const nodes = view.graph.nodes;
-      // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
-      const ready = nodes
-        .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
-        .map((n) => n.id);
-      const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
-      const reader = options.shipped ?? shippedWork;
-      // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
-      // B-467: and the ready steps' task files, from each configured repository's checkout.
-      const tasks =
-        options.tasks ??
-        ((steps: readonly string[]) =>
-          readTaskTexts(options.home ? (readConfig(options.home).codingRepos ?? []) : [], steps));
-      const [{ sources, unread }, open, texts] = await Promise.all([
-        reader.read(repos),
-        reader.readOpen(repos),
-        tasks(ready),
-      ]);
-      const openPrs = new Map(
-        [...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]),
-      );
-      // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named
-      // first.
-      const r = queues.next(
-        queue,
-        nodes,
-        new Date(),
-        await releases.unreleased(nodes),
-        named,
-        verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
-        openPrs,
-        // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
-        undoableSteps(ready, texts, (repo, id) =>
-          nodes.some(
-            (n) =>
-              n.repo === repo &&
-              n.kind === 'step' &&
-              (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
-              n.state !== 'done' &&
-              n.status !== 'implemented',
+      const take = async (verify: boolean, most = Infinity): Promise<QueueNext> => {
+        // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
+        const ready = nodes
+          .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
+          .map((n) => n.id);
+        const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
+        const reader = options.shipped ?? shippedWork;
+        // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
+        // B-467: and the ready steps' task files, from each configured repository's checkout.
+        const tasks =
+          options.tasks ??
+          ((steps: readonly string[]) =>
+            readTaskTexts(options.home ? (readConfig(options.home).codingRepos ?? []) : [], steps));
+        const [{ sources, unread }, open, texts] = await Promise.all([
+          reader.read(repos),
+          reader.readOpen(repos),
+          tasks(ready),
+        ]);
+        const openPrs = new Map(
+          [...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]),
+        );
+        // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named
+        // first.
+        const r = queues.next(
+          queue,
+          nodes,
+          new Date(),
+          await releases.unreleased(nodes),
+          named,
+          verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
+          openPrs,
+          // B-467-T07: a record or step a line opens "only through" is open while one of its steps is neither done nor merged.
+          undoableSteps(ready, texts, (repo, id) =>
+            nodes.some(
+              (n) =>
+                n.repo === repo &&
+                n.kind === 'step' &&
+                (n.stepId === id || n.stepId.startsWith(`${id}-T`)) &&
+                n.state !== 'done' &&
+                n.status !== 'implemented',
+            ),
           ),
-        ),
-        verify,
-        limit(),
-        lanes(),
-      );
-      const cutFiles = new Set(
-        ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
-      );
-      const said = [
-        ...[...cutFiles].map(
-          (pr) =>
-            ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
-        ),
-        ...unread.map(
-          (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-        ),
-        ...open.unread.map((u) =>
-          u.cut
-            ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
-            : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
-        ),
-      ];
-      return said.length ? { ...r, note: r.note + said.join('') } : r;
+          verify,
+          most === Infinity ? limit() : Math.min(limit() ?? most, most),
+          lanes(),
+        );
+        const cutFiles = new Set(
+          ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
+        );
+        const said = [
+          ...[...cutFiles].map(
+            (pr) =>
+              ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+          ),
+          ...unread.map(
+            (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
+          ),
+          ...open.unread.map((u) =>
+            u.cut
+              ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
+              : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+          ),
+        ];
+        return said.length ? { ...r, note: r.note + said.join('') } : r;
+      };
+      if (verify) return take(true);
+      // F-240-T03: after a batch of its own work a queue closes a few built steps, unless the owner named what goes first.
+      if (!named.length && queues.didOwnWork(queue)) {
+        const closing = await take(true, CLOSE_AFTER_BATCH);
+        if (closing.frozen) return closing;
+      }
+      const work = await take(false);
+      if (work.frozen) return work;
+      // Nothing of its own can start: it closes built steps instead of standing idle.
+      const closing = await take(true);
+      return closing.frozen ? closing : work;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);
   }

@@ -892,10 +892,10 @@ export class QueueStore {
   }
 
   /**
-   * F-252-T01: a verify queue's next steps: implemented steps whose work merged (`shipped`), in Workshop order, up to a
-   * batch; none a queue holds open, none a verify queue froze before (its records-only PR may still be open, or its job
-   * left it for the owner), none an open PR names, no night draft, and none only the owner can check (an owner step or a
-   * night run).
+   * F-252-T01: the next steps to verify and close: implemented steps whose work merged (`shipped`), those other work
+   * waits on first (F-240-T03), then in Workshop order, up to a batch; none a queue holds open, none frozen to verify
+   * before (its records-only PR may still be open, or its job left it for the owner), none an open PR names, no night
+   * draft, and none only the owner can check (an owner step or a night run).
    */
   private verifyPlan(
     nodes: readonly WorkGraphNode[],
@@ -912,6 +912,10 @@ export class QueueStore {
           .all(`${VERIFY_BRIEF}%`) as { step: string }[]
       ).map((r) => r.step),
     );
+    // F-240-T03: how many open steps wait on each.
+    const waiting = new Map<string, number>();
+    for (const n of nodes)
+      if (n.state !== 'done') for (const d of n.dependsOn ?? []) waiting.set(d, (waiting.get(d) ?? 0) + 1);
     return nodes
       .filter(
         (n) =>
@@ -924,9 +928,20 @@ export class QueueStore {
           !isOwnersStep(n) &&
           n.category !== 'night-run',
       )
-      .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
+      .sort(
+        (a, b) =>
+          (waiting.get(b.id) ?? 0) - (waiting.get(a.id) ?? 0) ||
+          (a.placement ?? Infinity) - (b.placement ?? Infinity) ||
+          a.id.localeCompare(b.id),
+      )
       .slice(0, BATCH_SIZE)
       .map((n) => n.id);
+  }
+
+  /** F-240-T03: whether the queue's last batch was work of its own, not a closing one. */
+  didOwnWork(queue: number): boolean {
+    const last = this.current(queue);
+    return !!last && !last.steps.some((s) => s.brief?.startsWith(VERIFY_BRIEF));
   }
 
   /**
