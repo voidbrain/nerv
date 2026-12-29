@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { branchStep, jobChangedFiles, repositoryGitEnvAsync, type AllowedCodingRepo } from './coding-job.ts';
-import { lockHolders } from './eva-jobs.ts';
+import { codingJobCount, lockHolders } from './eva-jobs.ts';
 import { ADD_ONLY_FILES, jobWait, jobWaitText, recordOf, type JobWait } from './job-rules.ts';
 import { stepFile } from './step-file.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
@@ -137,6 +137,7 @@ export class JobNeighbours {
     return jobWait(repo, { ...me, areas: ready?.areas ?? areas(me.step), ...(files ? { files } : {}) }, running, {
       limit: this.deps.limit(),
       addOnlyFiles: this.deps.addOnlyFiles(),
+      all: codingJobCount(this.deps.db),
     });
   }
 

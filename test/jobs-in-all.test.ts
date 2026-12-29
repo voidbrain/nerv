@@ -42,7 +42,11 @@ describe('F-239-T06: five coding jobs at once over all repositories', () => {
     const { jobs } = five();
     assert.throws(
       () =>
-        jobs.begin({ id: 'coding-f-100-t01-0a1b2c3d', sortieId: 's', key: 'coding:r6', hash: 'x' }, new Date(), () => 'x'),
+        jobs.begin(
+          { id: 'coding-f-100-t01-0a1b2c3d', sortieId: 's', key: 'coding:r6', hash: 'x' },
+          new Date(),
+          () => 'x',
+        ),
       EvaLockedError,
     );
   });
