@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "parent": "F-174",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "F-174-T100",
+  "title": "Coding: a new window leaves the open ones as they are",
+  "goal": "Opening a window never moves or resizes another",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-29 in chat: \"in code page, adding new panel resizes already opened\". Until then a window without a free quarter put all of them into a grid, and the first Files window squeezed the others: both are gone",
+    "A new window takes free room; without any it opens on top, each a little further. The owner arranges them with the presets, as before",
+    "Failing tests first: test/windows-placement.test.ts, and test/new-window-place.browser.mjs, which opens four windows in Chrome, in English and Italian, and measures the others after each",
+    "2026-12-29, implemented. Left: CI, a review by someone who did not build it, and the owner's own try"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-windows.ts",
+    "web/src/windows-placement.ts",
+    "web/src/terminals-panel.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  }
+}
