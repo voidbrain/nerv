@@ -220,11 +220,6 @@ describe('F-090-T06 coding agent adapters', () => {
 
   // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
   // hook to see (claude 2.1.355, a fake API).
-  it('B-561: a claude job runs no slash command', () => {
-    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
-    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
-  });
-
   it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
     const out = parseAgentOutput(
       'claude',

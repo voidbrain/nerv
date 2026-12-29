@@ -1151,7 +1151,8 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
-export { GITHUB_LIMITS, OutcomeUnknown, type ActionLine };
+export { GITHUB_LIMITS, OutcomeUnknown };
+export type { ActionLine };
 const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;

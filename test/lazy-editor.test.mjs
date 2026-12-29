@@ -74,5 +74,9 @@ test("the editor's icon font is a file of NERV's own, so the page's rules allow 
 
 test('the build runs it', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  assert.match(scripts.build, /^ng build --stats-json && node tools\/lazy-editor\.mjs dist\/web && /);
+  assert.match(scripts.build, /&& ng build --stats-json && .*&& node tools\/lazy-editor\.mjs dist\/web && /);
+  // F-216-T14: the editor's inner copy of its library is replaced before the build, and the build is read after it.
+  const inner = 'node node_modules/@voidbrain/bricks/tools/editor-library.mjs';
+  for (const name of ['build', 'dev']) assert.ok(scripts[name].startsWith(`${inner} && ng `), name);
+  assert.ok(scripts.build.includes(`&& ${inner} --check dist/web && `));
 });

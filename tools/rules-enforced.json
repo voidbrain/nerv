@@ -1,0 +1,173 @@
+{
+  "version": "15.0.0",
+  "open": 8,
+  "safety": [
+    "ee0e8b53",
+    "66f0308a",
+    "9c04697a",
+    "49523a31",
+    "1d71ba1b",
+    "5910a320"
+  ],
+  "expected": [
+    "c63a033c",
+    "31e3ebe1",
+    "ee0e8b53",
+    "66f0308a",
+    "9c04697a",
+    "49523a31",
+    "1d71ba1b",
+    "5910a320",
+    "ae693b13",
+    "bfe8560e",
+    "4206dd05",
+    "1f8b7c03",
+    "71910be4",
+    "dac7693a",
+    "e3dc7262",
+    "92dafcf6",
+    "831ddae0",
+    "274936ab",
+    "4a631bfd",
+    "ef991f41",
+    "5ebb0938",
+    "6d9940fb",
+    "bc65caaa",
+    "b2f31896",
+    "8edd63a7"
+  ],
+  "rules": {
+    "5910a320": {
+      "rule": "Never remove a safeguard (an ownership, evidence, privacy or safety rule) becaus",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "ae693b13": {
+      "rule": "Format and lint in CI too (`check:tooling`; a project with no source code record",
+      "by": "check",
+      "check": "check:tooling",
+      "proof": "harness"
+    },
+    "4206dd05": {
+      "rule": "A bug fix starts with a committed test that fails without the fix; the fix never",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "92dafcf6": {
+      "rule": "**This project only**: content or a setting stays here; a project line in a temp",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "831ddae0": {
+      "rule": "**Every project**: the template first, then reconcile the harness here (APPLY.md",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "bc65caaa": {
+      "rule": "Before proposing a new record or step, search the backlogs of the repositories c",
+      "by": "open",
+      "step": "F-173-T19"
+    },
+    "31e3ebe1": {
+      "rule": "**A UI component or view** (a project with UI): first search the solution's shar",
+      "by": "check",
+      "check": "check:conventions",
+      "proof": "harness"
+    },
+    "66f0308a": {
+      "rule": "Asks first: material changes to an adopted upfront feature plan (BACKLOG-RULES, ",
+      "by": "judgement",
+      "who": "the owner"
+    },
+    "8edd63a7": {
+      "rule": "When a request reads two ways that change the result, name both and ask before w",
+      "by": "judgement",
+      "who": "the owner"
+    },
+    "274936ab": {
+      "rule": "**Unsure**: ask the user before editing. Never decide silently. (`check:freshnes",
+      "by": "judgement",
+      "who": "the owner"
+    },
+    "b2f31896": {
+      "rule": "A plan or promise given to the user (steps, a table to build, a later fix) becom",
+      "by": "judgement",
+      "who": "the owner"
+    },
+    "bfe8560e": {
+      "rule": "A failing test is evidence until shown otherwise: change its expectation only wh",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "71910be4": {
+      "rule": "Change what the task needs: no reformatting, refactoring or \"improvements\" of co",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "dac7693a": {
+      "rule": "Write the least code the agreed outcome needs: no unrequested features, options ",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "e3dc7262": {
+      "rule": "A refactor keeps behaviour: the same tests, unchanged, pass before and after. Ne",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "4a631bfd": {
+      "rule": "A change that touches how two parts meet gets a test across both, not one per si",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "6d9940fb": {
+      "rule": "Keep a confirmed bug, a candidate fix, an unimplemented feature and a completed ",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "9c04697a": {
+      "rule": "Before it ends a session or removes a worktree, it stops every process it starte",
+      "by": "open",
+      "step": "F-173-T11"
+    },
+    "ef991f41": {
+      "rule": "Never commit secrets, tokens or personal data. Test data is neutral and invented",
+      "by": "open",
+      "step": "F-173-T12"
+    },
+    "ee0e8b53": {
+      "rule": "On its own: branch from `main` in a separate `git worktree` (every task, single ",
+      "by": "open",
+      "step": "F-166-T01"
+    },
+    "1d71ba1b": {
+      "rule": "Optional push guard: `node tools/guard.mjs install` makes git refuse a push to `",
+      "by": "open",
+      "step": "F-166-T01"
+    },
+    "49523a31": {
+      "rule": "Never: merge with a failing or pending check, or bypass the branch protection. A",
+      "by": "open",
+      "step": "F-173-T13"
+    },
+    "1f8b7c03": {
+      "rule": "Replacing a feature removes its state, helpers and tests too: no dead code.",
+      "by": "open",
+      "step": "F-173-T14"
+    },
+    "5ebb0938": {
+      "rule": "This backlog owns only this repository's work: reject foreign next actions and c",
+      "by": "check",
+      "check": "check:work",
+      "proof": "harness"
+    },
+    "c63a033c": {
+      "rule": "Before any UI change (templates, styles, user-facing text) read the style guide ",
+      "by": "open",
+      "step": "F-173-T16"
+    }
+  }
+}

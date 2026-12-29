@@ -1,7 +1,8 @@
+import type { Lang } from '../../src/lang.ts';
 import { computed, Service, signal } from '@angular/core';
 import { messages } from './i18n.ts';
 
-export type Lang = 'it' | 'en';
+export type { Lang };
 
 const KEY = 'nerv.language';
 

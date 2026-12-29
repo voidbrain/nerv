@@ -1,9 +1,9 @@
+import type { Lang } from '../../src/lang.ts';
 import { formatDate } from '../../src/dates.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
 import type { Language } from './language.ts';
 
 type Texts = ReturnType<Language['t']>;
-type Lang = ReturnType<Language['lang']>;
 
 /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
 export function workingShort(w: WorkingMarker, t: Texts, lang: Lang): string {

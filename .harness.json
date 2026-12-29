@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.16.0",
+  "version": "15.0.0",
   "stacks": [
     "core",
     "angular"
@@ -82,18 +82,20 @@
     "docs/agents/parallel-work-landing.md": "core/docs/agents/parallel-work-landing.md",
     "docs/agents/parallel-work-queues.md": "core/docs/agents/parallel-work-queues.md",
     "docs/agents/parallel-work-tasks.md": "core/docs/agents/parallel-work-tasks.md",
-    "docs/agents/audit-outputs.md": "core/docs/agents/audit-outputs.md"
+    "docs/agents/audit-outputs.md": "core/docs/agents/audit-outputs.md",
+    "tools/ci-commands.mjs": "core/tools/ci-commands.mjs",
+    "tools/check-private.mjs": "core/tools/check-private.mjs",
+    "tools/rules-enforced.json": "core/tools/rules-enforced.json",
+    "tools/harness-files.json": "core/tools/harness-files.json",
+    "tools/convention-imports.mjs": "angular/tools/convention-imports.mjs",
+    "tools/check-conventions.mjs": "angular/tools/check-conventions.mjs",
+    "tools/check-source-sizes.mjs": "core/tools/check-source-sizes.mjs"
   },
   "forked": {
     "tools/check-pr-record.mjs": {
       "from": "core/tools/check-pr-record.mjs",
-      "base": "14.6.1",
+      "base": "15.0.0",
       "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path."
-    },
-    "tools/check-source-sizes.mjs": {
-      "from": "core/tools/check-source-sizes.mjs",
-      "base": "14.5.3",
-      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test. Base 14.5.3 (F-237-T01): the template change since 14.0.0 (B-188, a 256 MiB maxBuffer on git ls-files) does not apply, because this fork walks the folders itself and runs no git. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path."
     },
     "tools/install-deps.mjs": {
       "from": "core/tools/install-deps.mjs",
@@ -105,14 +107,9 @@
       "base": "14.0.0",
       "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests. B-411-T01: its CLI's main-module guard compares real paths in a try (the form Harness 14.5.2 tools use; the template copy is a plain script with no guard), so it runs through a symlinked path."
     },
-    "tools/check-conventions.mjs": {
-      "from": "angular/tools/check-conventions.mjs",
-      "base": "14.8.1",
-      "why": "Held at the v14.8.1 copy in the 14.9.0 reconcile (#2208): the 14.9.0 copy (Harness F-157-T01, registry completeness; it also carries 14.8.2's B-198-T01 uiTokenMap list) names 284 shared imports missing from docs/entities.json and fails CI's check:conventions. F-245-T01 completes the registry, merges the template change (check-harness --merge) and moves the file back to copied."
-    },
     "docs/agents/angular.md": {
       "from": "angular/docs/agents/angular.md",
-      "base": "14.8.1",
+      "base": "15.0.0",
       "why": "Held at its 14.8.1 content in the 14.9.0 reconcile (#2208), with tools/check-conventions.mjs: the 14.9.0 text (F-157-T01 registry allow list, B-198-T01 token sources) describes the check NERV has not adopted yet. F-245-T01 carries it and moves the file back to adapted."
     }
   },
@@ -779,6 +776,10 @@
     "logNotes": []
   },
   "mainWorkflows": [
+    "backlog-views.yml",
+    "ci.yml",
+    "codeql.yml",
+    "maintenance.yml",
     "native.yml"
   ],
   "maintenance": {
@@ -834,14 +835,24 @@
   },
   "audit": {
     "days": 7,
-    "enforce": true
+    "enforce": true,
+    "dependencies": "enforce"
   },
   "conventions": {
     "sourceDirs": [
       "web/src",
       "src"
     ],
-    "pureDirs": []
+    "pureDirs": [
+      [
+        "src/",
+        []
+      ]
+    ],
+    "uiReconciled": {
+      "version": "15.0.0",
+      "total": 1322
+    }
   },
   "coverage": {
     "summary": "coverage/coverage-summary.json",
@@ -852,6 +863,9 @@
     "enforce": true
   },
   "rules": {
+    "tests": {
+      "test/": "test:shard"
+    },
     "agents": "AGENTS.md",
     "procedures": [
       "docs/BACKLOG-RULES.md",
@@ -1138,11 +1152,31 @@
     "chromeLeftovers": true,
     "jobsDatabase": "~/.nerv/nerv.sqlite",
     "leftovers": [
-      { "start": "nerv-photos-", "madeBy": "src/photos.ts", "hours": 24 },
-      { "start": "nerv-no-locks-", "madeBy": "test/stall-watch.test.ts", "hours": 24 },
-      { "start": "nerv-config-", "madeBy": "test/runtime.test.ts", "hours": 24 },
-      { "start": "nerv-queue-grant-", "madeBy": "test/queue-standing-grant.test.ts", "hours": 24 },
-      { "start": "nerv-schema-", "madeBy": "test/gauntlet.test.mjs", "hours": 24 }
+      {
+        "start": "nerv-photos-",
+        "madeBy": "src/photos.ts",
+        "hours": 24
+      },
+      {
+        "start": "nerv-no-locks-",
+        "madeBy": "test/stall-watch.test.ts",
+        "hours": 24
+      },
+      {
+        "start": "nerv-config-",
+        "madeBy": "test/runtime.test.ts",
+        "hours": 24
+      },
+      {
+        "start": "nerv-queue-grant-",
+        "madeBy": "test/queue-standing-grant.test.ts",
+        "hours": 24
+      },
+      {
+        "start": "nerv-schema-",
+        "madeBy": "test/gauntlet.test.mjs",
+        "hours": 24
+      }
     ]
   },
   "workUsage": {
@@ -1167,5 +1201,9 @@
   "behaviour": {
     "times": 3,
     "runner": "claude -p --permission-mode acceptEdits --allowedTools \"Bash(git:*)\" \"Bash(npm:*)\" \"Bash(node:*)\" -- \"$(cat \"$HARNESS_TASK_FILE\")\""
+  },
+  "sourceSize": {
+    "maxLines": 600,
+    "exclude": []
   }
 }

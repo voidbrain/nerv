@@ -1,3 +1,4 @@
+import type { EvaInstanceInfo, EvaInstancesSnapshot, EvaInstanceState, EvaMachineInstances } from './eva-instances.ts';
 import { availableParallelism, totalmem } from 'node:os';
 import { EVA_CLASS_SPECS } from './eva-classes.ts';
 import type { EvaClass } from './pilots.ts';
@@ -53,30 +54,7 @@ export interface EvaSlotRequest {
   readonly signal?: AbortSignal;
 }
 
-export type EvaInstanceState = 'running' | 'waiting' | 'uncertain';
-
-export interface EvaInstanceInfo {
-  readonly jobId: string;
-  readonly evaClass: EvaClass;
-  readonly pilot: string | null;
-  readonly state: EvaInstanceState;
-  readonly sortieId?: string | null;
-  readonly started?: string;
-}
-
-export interface EvaMachineInstances {
-  readonly machineId: string;
-  readonly machineName: string;
-  readonly self: boolean;
-  readonly online: boolean;
-  readonly reported: boolean;
-  readonly limits?: EvaLimits;
-  readonly instances: readonly EvaInstanceInfo[];
-}
-
-export interface EvaInstancesSnapshot {
-  readonly machines: readonly EvaMachineInstances[];
-}
+export type { EvaInstanceInfo, EvaInstancesSnapshot, EvaInstanceState, EvaMachineInstances };
 
 /** A job that can never fit these limits, whatever finishes: refused with its reason, never left waiting. */
 export class EvaLimitError extends Error {
