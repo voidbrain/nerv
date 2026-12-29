@@ -221,6 +221,12 @@ nerv-job-page bx-stat {
 nerv-work-graph .wg-sheet {
   --bx-dialog-bg: var(--panel2);
 }
+/* F-275-T02: a card of the picked step's chain says its new date in words; the text colour keeps its contrast. */
+nerv-work-graph .wg-late {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
 /* No box of their own: a list in a panel, a log in a panel, the Workshop's quiet filters. */
 nerv-away-panel {
   --bx-list-row-bg: transparent;
