@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DUTIES, dutyProblems, FINDING_KINDS, type Duty } from '../src/keeper-duties.ts';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { DUTIES, dutyProblems, FINDING_KINDS, ROLES, roleState, type Duty, type Role } from '../src/keeper-duties.ts';
 
 const without = (id: string) => DUTIES.filter((d) => d.id !== id);
 const changed = (id: string, change: Record<string, unknown>) =>
@@ -41,4 +42,79 @@ test('F-256-T12: the keeper gives a review finding its outcome, and another read
 
 test('F-256-T12: a look is plain code: no finding comes from a model', () => {
   assert.match(dutyProblems(changed('coverage', { by: 'claude', cost: 'subscription' })).join('\n'), /only plain code/);
+});
+
+const json = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+const TASKS = 'docs/work/tasks/';
+const steps = new Map(
+  readdirSync(TASKS)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => [f.slice(0, -5), String(json(TASKS + f)['status'])]),
+);
+/** Who judges a rule or a procedure, as the answers of this project and of the harness say it. */
+const judges = ['docs/rules-enforced.json', 'tools/rules-enforced.json'].flatMap((path) =>
+  ['rules', 'procedures']
+    .flatMap((part) => Object.values((json(path)[part] ?? {}) as Record<string, { by?: string; who?: string }>))
+    .flatMap((a) => (a.by === 'judgement' ? [a.who ?? ''] : [])),
+);
+const role = (id: string, change: Record<string, unknown>) =>
+  ROLES.map((r) => (r.id === id ? { ...r, ...change } : r)) as Role[];
+const said = (roles: readonly Role[], repo = { steps, judges }) => dutyProblems(DUTIES, roles, repo).join('\n');
+
+test('F-256-T15: every role has who does it and how that is seen, or an open step that will', () => {
+  assert.ok(judges.length > 20, 'the answers were read');
+  assert.equal(said(ROLES), '');
+  for (const r of ROLES)
+    if (r.seen && 'check' in r.seen.evidence) assert.ok(existsSync(r.seen.evidence.check), r.seen.evidence.check);
+});
+
+test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
+  const open = ['estimator', 'researcher', 'lander', 'planner', 'updater', 'machine-keeper'];
+  const reviewers = ['security-reviewer', 'interface-reviewer'];
+  const page = ['harness', 'project', 'bricks', 'coordinator', 'scheduler', 'dispatcher', 'project-keeper', 'kaji'];
+  const ids = ROLES.map((r) => r.id);
+  for (const id of [...open, ...reviewers, ...page, 'coding-pilots', 'reviewer', 'eva-machines', 'misato', 'owner'])
+    assert.ok(ids.includes(id), id);
+  for (const r of ROLES.filter((x) => [...open, ...reviewers].includes(x.id))) assert.equal(roleState(r, null), 'open');
+});
+
+test('F-256-T15: a role that nothing carries out and no step will fill is refused', () => {
+  assert.match(said(role('scheduler', { by: undefined, seen: undefined })), /scheduler: nothing carries it out/);
+  assert.match(said(role('scheduler', { by: [], seen: undefined })), /scheduler: nothing carries it out/);
+  assert.match(said(role('estimator', { step: undefined })), /estimator: nothing carries it out/);
+  assert.match(said(role('scheduler', { by: ['somebody'] })), /scheduler: nobody known carries it out/);
+});
+
+test('F-256-T15: a role somebody has and nothing sees done is refused, and so is the other way round', () => {
+  assert.match(said(role('scheduler', { seen: undefined })), /scheduler: nothing sees that it is done/);
+  assert.match(said(role('estimator', { seen: ROLES[0]!.seen })), /estimator: seen done, and nobody carries it out/);
+  const unknown = { evidence: { duty: 'wind' }, how: { en: 'a', it: 'b' } };
+  assert.match(said(role('scheduler', { seen: unknown })), /scheduler: no duty looks for wind/);
+});
+
+test('F-256-T15: a role whose step is closed, or is not in the backlog, is refused', () => {
+  for (const status of ['implemented', 'verified', 'closed']) {
+    const closed = { steps: new Map(steps).set('F-258-T10', status), judges };
+    assert.match(said(ROLES, closed), /estimator: its step F-258-T10 is closed/);
+  }
+  assert.match(said(role('estimator', { step: 'F-999-T99' })), /estimator: its step F-999-T99 is not in the backlog/);
+});
+
+test('F-256-T15: a judge no role knows is refused, and so is a duty of no role', () => {
+  assert.match(said(ROLES, { steps, judges: ['the lamp lighter'] }), /the lamp lighter: judges a rule/);
+  assert.match(dutyProblems(changed('main-ci', { role: 'nobody' })).join('\n'), /main-ci: no role has it/);
+  assert.match(said([...ROLES, ROLES[0]!]), /named twice/);
+  assert.match(said(role('kaji', { never: { en: 'x', it: '' } })), /kaji: its words are missing/);
+});
+
+test('F-256-T15: a role is filled only when it was seen done in its time', () => {
+  const now = new Date('2026-12-29T12:00:00.000Z');
+  const keeper: Role = { ...ROLES.find((r) => r.id === 'scheduler')!, step: undefined };
+  const at = (hours: number) => ({ at: new Date(now.getTime() - hours * 3_600_000).toISOString(), unread: 0 });
+  assert.equal(roleState(keeper, at(1), now), 'filled');
+  assert.equal(roleState(keeper, at(9), now), 'late');
+  assert.equal(roleState(keeper, null, now), 'unknown');
+  assert.equal(roleState(keeper, { at: null, unread: 0 }, now), 'unknown');
+  assert.equal(roleState(keeper, { ...at(1), unread: 2 }, now), 'unknown');
+  assert.equal(roleState({ ...keeper, step: 'F-258-T10' }, at(1), now), 'part');
 });
