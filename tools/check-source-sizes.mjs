@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|css|scss|html|py|go|rs|java|kt|swift|cs|rb|php)$/;
+const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|svelte|css|scss|html|py|go|rs|java|kt|swift|cs|rb|php)$/;
 export const DEFAULT_MAX_LINES = 600;
 export const SIZES = 'docs/source-sizes.json';
 

@@ -1,3 +1,4 @@
+import { BxButton } from '@voidbrain/bricks/components';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { formatDate as formatDay, type FormattedDate } from '../../src/dates.ts';
 
@@ -51,6 +52,7 @@ export interface BatteryCardsLabels {
 
 @Component({
   selector: 'nerv-battery-cards',
+  imports: [BxButton],
   template: `
     <section class="panel batteries" [attr.aria-label]="t().batteriesTitle">
       <div class="batteries-head">
@@ -108,7 +110,7 @@ export interface BatteryCardsLabels {
           {{ t().batteriesBrand ?? 'Brand' }}
           <input type="text" required [value]="newBrand()" (input)="newBrand.set($any($event.target).value)" placeholder="Tattu" />
         </label>
-        <button type="submit">{{ t().batteriesAdd ?? 'Add battery' }}</button>
+        <bx-button type="submit">{{ t().batteriesAdd ?? 'Add battery' }}</bx-button>
       </form>
 
       @if (cards().length === 0) {

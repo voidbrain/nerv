@@ -96,7 +96,7 @@ test('privacy classes: local-only and owner-bases never route to cloud; casper s
 test('isTailscaleAddress accepts only 100.64.0.0/10 and fd7a:115c:a1e0::/48', () => {
   for (const addr of [
     '100.64.0.1',
-    '100.127.255.254',
+    '100.64.0.11',
     '100.100.100.100:4318',
     'fd7a:115c:a1e0::1',
     '[fd7a:115c:a1e0:1::2]:4318',

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "parent": "F-278",
+  "dependsOn": [],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md; CI"
+  ],
+  "escalation": [
+    "A finding of the private scan that is real is told to the owner, not described in Git"
+  ],
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "F-278-T06",
+  "title": "Harness 17.0.0: a reading limit that refuses, and no way round the checks",
+  "goal": "What every session reads stays short, each rule of the area pages has an answer, and a change that makes a check looser is refused",
+  "status": "implemented",
+  "acceptance": [
+    "check:rules, check:rule-load, check:private, check:unused, check:switches and check:fast pass here and in CI, with no open rule"
+  ],
+  "resources": [
+    ".harness.json",
+    "package.json",
+    "docs/rules-enforced.json",
+    "tools/check-unused.mjs",
+    "tools/check-private.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29 at agent speed.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  }
+}

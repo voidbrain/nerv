@@ -1,6 +1,6 @@
 {
-  "version": "16.0.1",
-  "open": 5,
+  "version": "17.0.0",
+  "open": 0,
   "safety": [
     "ee0e8b53",
     "66f0308a",
@@ -18,16 +18,16 @@
     "49523a31",
     "1d71ba1b",
     "5910a320",
-    "ae693b13",
     "bfe8560e",
     "4206dd05",
     "1f8b7c03",
     "71910be4",
+    "9a2a87e1",
     "dac7693a",
     "e3dc7262",
-    "92dafcf6",
+    "55489c37",
     "831ddae0",
-    "274936ab",
+    "bc557422",
     "4a631bfd",
     "ef991f41",
     "5ebb0938",
@@ -43,20 +43,8 @@
       "check": "check:rules",
       "proof": "harness"
     },
-    "ae693b13": {
-      "rule": "Format and lint in CI too (`check:tooling`; a project with no source code record",
-      "by": "check",
-      "check": "check:tooling",
-      "proof": "harness"
-    },
     "4206dd05": {
       "rule": "A bug fix starts with a committed test that fails without the fix; the fix never",
-      "by": "check",
-      "check": "check:rules",
-      "proof": "harness"
-    },
-    "92dafcf6": {
-      "rule": "**This project only**: content or a setting stays here; a project line in a temp",
       "by": "check",
       "check": "check:rules",
       "proof": "harness"
@@ -86,11 +74,6 @@
     },
     "8edd63a7": {
       "rule": "When a request reads two ways that change the result, name both and ask before w",
-      "by": "judgement",
-      "who": "the owner"
-    },
-    "274936ab": {
-      "rule": "**Unsure**: ask the user before editing. Never decide silently. (`check:freshnes",
       "by": "judgement",
       "who": "the owner"
     },
@@ -131,28 +114,33 @@
     },
     "9c04697a": {
       "rule": "Before it ends a session or removes a worktree, it stops every process it starte",
-      "by": "open",
-      "step": "F-166-T01"
+      "by": "check",
+      "check": "check:switches",
+      "proof": "harness"
     },
     "ef991f41": {
       "rule": "Never commit secrets, tokens or personal data. Test data is neutral and invented",
-      "by": "open",
-      "step": "F-173-T10"
+      "by": "check",
+      "check": "check:private",
+      "proof": "harness"
     },
     "ee0e8b53": {
       "rule": "On its own: branch from `main` in a separate `git worktree` (every task, single ",
-      "by": "open",
-      "step": "F-166-T01"
+      "by": "check",
+      "check": "check:switches",
+      "proof": "harness"
     },
     "1d71ba1b": {
       "rule": "Optional push guard: `node tools/guard.mjs install` makes git refuse a push to `",
-      "by": "open",
-      "step": "F-166-T01"
+      "by": "check",
+      "check": "check:switches",
+      "proof": "harness"
     },
     "49523a31": {
       "rule": "Never: merge with a failing or pending check, or bypass the branch protection. A",
-      "by": "open",
-      "step": "F-173-T13"
+      "by": "check",
+      "check": "check:switches",
+      "proof": "harness"
     },
     "1f8b7c03": {
       "rule": "Replacing a feature removes its state, helpers and tests too: no dead code.",
@@ -171,6 +159,26 @@
       "by": "check",
       "check": "check:conventions",
       "proof": "harness"
+    },
+    "9a2a87e1": {
+      "rule": "Script first: what repeats and needs no judgement is a script or a check; a skil",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "55489c37": {
+      "rule": "**This project only**: content or a setting; a project line in a template sectio",
+      "by": "check",
+      "check": "check:rules",
+      "proof": "harness"
+    },
+    "bc557422": {
+      "rule": "**Unsure**: ask the user before editing. Never decide silently.",
+      "by": "judgement",
+      "who": "the owner"
     }
-  }
+  },
+  "prose": [
+    "**What the agent does on its own, and what it asks first.** These rules load with this file in every session; the procedures below are read when they apply, never in place of these rules."
+  ]
 }

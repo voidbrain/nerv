@@ -20,15 +20,19 @@
 //       too) in a primary checkout that has other worktrees,
 //       also where the command gets there only when a cd or the clone before it fails. It sees agents' commands only:
 //       a person's own shell runs no adapter.
+//       F-166-T01: in such a checkout it also refuses an edit of a file git does not ignore, a commit,
+//       a merge and a change of branch (not back to the default one).
 // A refusal is an "ask first" rule, not a ban: once the owner has said yes to that one operation, run it with
 // HARNESS_GUARD_ALLOW naming the rule (default-branch, force-push, archive, agent-brief, pr-update, manual-merge,
-// primary-install), e.g. HARNESS_GUARD_ALLOW=force-push; the adapter also reads it as an assignment before the command.
-// Settings: .harness.json "defaultBranch" when the remote's default cannot be read.
+// primary-install, primary-edit, fixed-folder), e.g. HARNESS_GUARD_ALLOW=force-push; the adapter also reads it as an assignment before the command.
+// Settings: .harness.json "defaultBranch" when the remote's default cannot be read; "guard.fixedFolders", folders such as
+// a live install ("~/.app") where no agent edits a file, switches the branch or pulls.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { approval, handedOver, parts, startOf, words, wordsOf } from './shell-words.mjs';
 
 const RULES = {
   'default-branch':
@@ -45,6 +49,10 @@ const RULES = {
     'only the lander merges: `node tools/merge-when-green.mjs <PR>…` (AGENTS, "What the agent does on its own, and what it asks first"; parallel work, "One lander")',
   'primary-install':
     'the primary checkout is shared, so an agent installs and builds in a worktree of its own (AGENTS, "What the agent does on its own, and what it asks first"; parallel work, "Each worktree installs its own dependencies")',
+  'primary-edit':
+    'the primary checkout stays on the default branch with no edits: work in a git worktree of your own (AGENTS, "What the agent does on its own, and what it asks first")',
+  'fixed-folder':
+    'the project keeps this folder as it is and moves it only by its own update (AGENTS; .harness.json "guard.fixedFolders")',
 };
 const ZERO = /^0+$/;
 const MARK = 'harness guard: node tools/guard.mjs pre-push';
@@ -197,123 +205,6 @@ export function checkPush(root, lines, env = process.env, remote = 'origin') {
 
 // --------------------------------------------------------------------------------------------- Claude Code adapter
 
-// Shell words of each simple command, split on separators; a quoted word that holds a command (bash -c "…", eval '…')
-// is split again. Enough to see a git push and its arguments, not a shell parser: the pre-push hook is the full check.
-// The simple commands of a command line: split on ; | & && || ( ) $( ` and newlines outside quotes; a heredoc's body
-// is text, not commands (B-179 review: a commit message or PR body naming `gh pr merge` is not a merge).
-// parts() keeps the empty ones, what ended each (`end`), so a reader can follow && chains and subshells, and the
-// commands substituted inside its double quotes (`subs`).
-const HEREDOC = /^<<-?\s*(['"]?)([\w.-]+)\1/;
-/** Where the closing line of the heredoc opened at `from` ends; -1 when it has none. */
-function bodyEnd(line, from, end) {
-  for (let at = line.indexOf('\n', from); at >= 0;) {
-    const next = line.indexOf('\n', at + 1),
-      stop = next < 0 ? line.length : next;
-    if (line.slice(at + 1, stop).trim() === end) return stop;
-    at = next;
-  }
-  return -1;
-}
-/** Where a `$(…)` whose text starts at `from` ends, past its quotes, escapes, comments and heredoc bodies; -1 when no
- * end is found. */
-function closing(line, from) {
-  let quoted = false;
-  for (let i = from; i < line.length; i++) {
-    const c = line[i];
-    const end = !quoted && c === '<' && line[i - 1] !== '<' && line.slice(i).match(HEREDOC)?.[2];
-    const body = end ? bodyEnd(line, i, end) : -1;
-    if (body >= 0) i = body - 1;
-    else if (c === '\\') i++;
-    else if (c === '"') quoted = !quoted;
-    else if (c === '$' && line[i + 1] === '{') i = Math.max(i, line.indexOf('}', i));
-    else if (c === '(' && (!quoted || line[i - 1] === '$')) {
-      i = closing(line, i + 1);
-      if (i < 0) return -1;
-    } else if (quoted) continue;
-    else if (c === ')') return i;
-    else if (c === "'" || (c === '#' && /[\s;(]/.test(line[i - 1]))) {
-      i = line.indexOf(c === '#' ? '\n' : c, i + 1);
-      if (i < 0) return -1;
-    }
-  }
-  return -1;
-}
-// With `plain` a quoted string is only text: how a line is read when a substitution in it never ends, so that nothing
-// after it is hidden.
-function parts(line, plain = false) {
-  const out = [];
-  let cur = '',
-    quote = null,
-    subs = [],
-    heredocs = [];
-  const cut = (end) => {
-    out.push({ text: cur.trim(), end, subs });
-    cur = '';
-    subs = [];
-  };
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote) {
-      if (c === '\\' && quote === '"') cur += c + (line[++i] ?? '');
-      else if (!plain && quote === '"' && (c === '`' || line.startsWith('$(', i))) {
-        const to = c === '`' ? line.indexOf('`', i + 1) : closing(line, i + 2);
-        if (to < 0) return parts(line, true);
-        subs.push(line.slice(i + (c === '`' ? 1 : 2), to));
-        cur += line.slice(i, to + 1);
-        i = to;
-      } else {
-        cur += c;
-        if (c === quote) quote = null;
-      }
-    } else if (c === '\\') cur += c + (line[++i] ?? '');
-    else if (c === '"' || c === "'") cur += quote = c;
-    else if (line.startsWith('<<', i) && line[i + 2] !== '<') {
-      const m = line.slice(i).match(HEREDOC);
-      if (m) {
-        heredocs.push(m[2]);
-        i += m[0].length - 1;
-      } else cur += c;
-    } else if (c === '\n' && heredocs.length) {
-      cut(c);
-      // skip each body up to its closing line
-      let at = i + 1;
-      for (const end of heredocs) {
-        const lines = line.slice(at).split('\n');
-        const n = lines.findIndex((l) => l.trim() === end);
-        at = n < 0 ? line.length : at + lines.slice(0, n + 1).join('\n').length + 1;
-      }
-      heredocs = [];
-      i = at - 1;
-    } else if (line.startsWith('&&', i) || line.startsWith('||', i) || line.startsWith('$(', i)) {
-      cut(line.slice(i, i + 2));
-      i++;
-    } else if (c === '&' && (line[i - 1] === '>' || line[i + 1] === '>')) cur += c;
-    else if (';|&\n()`'.includes(c)) cut(c);
-    else cur += c;
-  }
-  cut('');
-  return out;
-}
-const wordsOf = (part) => part.match(/"[^"]*"|'[^']*'|\S+/g)?.map((x) => x.replace(/^["']|["']$/g, '')) ?? [];
-// the commands w hands over as one text: after -c (also -lc) of a shell or a program that starts one, or after eval
-const SHELL = /(^|\/)((ba|z|da|k|c|tc|fi)?sh|su|npx|script|flock)$|^\$\{?SHELL\}?$/;
-const handedOver = (w) =>
-  w.filter(
-    (x, i) =>
-      /\s/.test(x) &&
-      (w[i - 1] === 'eval' || (/^-\w*c$/.test(w[i - 1]) && w.slice(0, i - 1).some((n) => SHELL.test(n)))),
-  );
-// an approval written before the command w; a shell passes it on to the command it is handed
-const approval = (w) => w.slice(0, startOf(w)).filter((x) => x.startsWith('HARNESS_GUARD_ALLOW='));
-const words = (command, depth = 0) =>
-  parts(command).flatMap(({ text, subs }) => {
-    if (!text) return [];
-    const w = wordsOf(text);
-    if (depth >= 2) return [w];
-    const handed = handedOver(w).flatMap((x) => words(x, depth + 1).map((v) => [...approval(w), ...v]));
-    return [w, ...handed, ...subs.flatMap((x) => words(x, depth + 1))];
-  });
-
 // a path relative to the repository, compared through real paths (a symlinked checkout, /var and /private/var on macOS)
 const real = (path) => {
   let p = path,
@@ -364,24 +255,6 @@ function ghRule(w) {
   return path ? (path === 'update-branch' ? 'pr-update' : 'manual-merge') : null;
 }
 
-// where a command starts: past variable assignments, and the words that run the next one with their options
-const WRAPPERS = new Set(['env', 'sudo', 'command', 'exec', 'nohup', 'time', 'npx', 'do', 'then', 'else', '!', '{']);
-const RUNS_NEXT = /^(nice|timeout|caffeinate|xargs|corepack|if|elif|while|until)$/;
-// their options that take a value which is no number (B-212-T02)
-const VALUED = {
-  env: /^(-u|--unset)$/,
-  sudo: /^(-[ug]|--user|--group)$/,
-  timeout: /^(-s|--signal)$/,
-  xargs: /^-[IJEda]$/,
-};
-const startOf = (w) => {
-  let i = 0;
-  while (/^\w+=/.test(w[i]) || WRAPPERS.has(w[i]) || RUNS_NEXT.test(w[i])) {
-    const valued = VALUED[w[i]];
-    for (i++; /^(-|\d)/.test(w[i] ?? ''); i++) if (valued?.test(w[i])) i++;
-  }
-  return i;
-};
 const INSTALLS =
   /^(ci|clean-install|ic|cit|install|i|it|install-test|add|update|up|upgrade|uninstall|un|remove|rm|prune|rebuild|rb|dedupe)$/;
 /** The package manager command w runs, when it installs or builds in a folder: { prefix } names another folder. */
@@ -477,6 +350,72 @@ function sharedCheckout(dir) {
   return top && others.length && real(top) === real(primary) ? top : '';
 }
 
+/** That folder when the checkout follows the harness and is no trial in the temp folder, or ''. */
+const harnessCheckout = (dir) => {
+  const top = sharedCheckout(dir);
+  return top && !real(top).startsWith(`${real(tmpdir())}/`) && existsSync(resolve(top, '.harness.json')) ? top : '';
+};
+/** The folder of guard.fixedFolders that holds `path`, or ''. */
+const fixedFolder = (root, path) => {
+  const at = resolve(root, '.harness.json');
+  const folders = path && existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')).guard?.fixedFolders ?? []) : [];
+  const full = folders.map((f) => resolve(root, f.replace(/^~(?=\/|$)/, homedir())));
+  return full.find((f) => `${real(path)}/`.startsWith(`${real(f)}/`)) ?? '';
+};
+/** The folder whose branch or files a git or gh command line changes, or null when it changes neither. Going back to the
+ * default branch, a fast-forward and the way out of a stopped merge are the repair, not the breach. */
+function gitChanges(w, cwd, isFixed) {
+  let at = startOf(w),
+    dir = cwd;
+  if (/(^|\/)gh$/.test(w[at] ?? '')) return /^pr checkout\b/.test(w.slice(at + 1).join(' ')) ? { w, dir } : null;
+  if (!/(^|\/)git$/.test(w[at] ?? '')) return null;
+  for (at++; w[at]?.startsWith('-'); at++)
+    if (w[at] === '-C') dir = folder(dir, w[++at]);
+    else if (/^(-c|--git-dir|--work-tree|--namespace)$/.test(w[at])) at++;
+  const verb = w[at],
+    rest = w.slice(at + 1),
+    first = rest.find((x) => !x.startsWith('-'));
+  if (
+    isFixed(dir ?? cwd) &&
+    /^(pull|commit|merge|rebase|am|apply|cherry-pick|revert|reset|restore|clean|stash|switch|checkout)$/.test(verb)
+  )
+    return { w, dir: dir ?? cwd };
+  if (rest.some((x) => /^(-h|--help|--dry-run|--ff-only|--abort|--quit)$/.test(x))) return null;
+  const here = dir ?? cwd;
+  const isCommit = (x) => x && gitIn(here)('rev-parse', '-q', '--verify', `${x}^{commit}`) !== null;
+  const leaves = () =>
+    rest.some((x) => /^-[bBcCt]|^--(orphan|track|create|force-create|detach)/.test(x)) ||
+    (first !== defaultBranch(here) && (verb === 'switch' || (!rest.includes('--') && isCommit(first))));
+  const changes =
+    /^(commit|merge|cherry-pick|revert|rebase|am)$/.test(verb) ||
+    (/^(switch|checkout)$/.test(verb) && leaves()) ||
+    (verb === 'reset' && rest.includes('--hard'));
+  return changes ? { w, dir } : null;
+}
+/** The commits and changes of branch of a command line, each with the folder a cd before it leads to. */
+function commits(line, cwd, isFixed, depth = 0) {
+  const found = [],
+    outer = [];
+  let here = cwd;
+  for (const { text, end, subs } of parts(line)) {
+    const w = text ? wordsOf(text) : [],
+      at = startOf(w);
+    if (w[at] === 'cd' || w[at] === 'pushd')
+      here = folder(
+        here,
+        w.slice(at + 1).find((x) => !/^-\w|^--$/.test(x)),
+      );
+    const change = gitChanges(w, here, isFixed);
+    if (change) found.push(change);
+    if (depth < 2)
+      for (const x of [...subs, ...handedOver(w)])
+        found.push(...commits(x, here, isFixed, depth + 1).map((c) => ({ ...c, w: [...approval(w), ...c.w] })));
+    if (end === '(' || end === '$(') outer.push(here);
+    else if (end === ')' && outer.length) here = outer.pop();
+  }
+  return found;
+}
+
 /** The refusals for one Claude Code tool call (PreToolUse input: { tool_name, tool_input, cwd }); checkBrief is
  * new.mjs's, needed for an Agent call. */
 export function checkToolCall(root, call, env = process.env, checkBrief = null) {
@@ -516,6 +455,14 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
           ),
         );
     }
+    for (const { w, dir } of commits(input.command, cwd, (path) => fixedFolder(root, path))) {
+      const fixed = fixedFolder(root, dir);
+      if (fixed && !approves(w)('fixed-folder'))
+        found.push(refusal('fixed-folder', `\`${w.join(' ')}\` would change ${fixed}`));
+      if (fixed) continue;
+      const at = approves(w)('primary-edit') ? '' : harnessCheckout(dir);
+      if (at) found.push(refusal('primary-edit', `\`${w.join(' ')}\` would change ${at}, the primary checkout`));
+    }
     for (const w of words(input.command)) {
       const ok = approves(w);
       const gh = ghRule(w);
@@ -547,6 +494,18 @@ export function checkToolCall(root, call, env = process.env, checkBrief = null) 
       );
       if (target.includes(branch) && !ok('default-branch')) found.push(refusal('default-branch', `\`${w.join(' ')}\``));
     }
+  }
+  if (/^(Edit|MultiEdit|Write)$/.test(call.tool_name) && typeof input.file_path === 'string') {
+    const file = resolve(call.cwd ?? root, input.file_path);
+    const fixed = fixedFolder(root, file);
+    if (fixed && !allowed('fixed-folder', env))
+      found.push(refusal('fixed-folder', `this edit of ${file} would change ${fixed}`));
+    let dir = dirname(file);
+    while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+    const at = harnessCheckout(dir);
+    // check-ignore answers null when git does not ignore the file
+    if (at && !fixed && !allowed('primary-edit', env) && gitIn(dir)('check-ignore', '-q', file) === null)
+      found.push(refusal('primary-edit', `this edit of ${file} would change ${at}, the primary checkout`));
   }
   const path = typeof input.file_path === 'string' ? inside(root, resolve(call.cwd ?? root, input.file_path)) : '';
   if (isArchive(path) && !allowed('archive', env)) {
