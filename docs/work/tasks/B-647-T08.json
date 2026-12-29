@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "parent": "B-647",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "B-647-T08",
+  "title": "A page that joins late still knows that a program fills the screen",
+  "goal": "After a reload the wheel scrolls Claude Code in its full-screen mode, however long it has run",
+  "status": "planned",
+  "acceptance": [
+    "Found with B-647-T05, read in the code: src/terminal-kept.ts drops the oldest output, and with it the codes a program sent once at its start (own screen 1049, mouse 1000 to 1006, paste marks 2004). A page that joins after that takes the program for a plain one: the wheel does nothing and the arrows between questions are on",
+    "The modes in what is dropped are remembered, no text, and sent before the kept output; a test that fails first, with a program that set them before the kept part",
+    "What the terminal host keeps for a restart of NERV grows from 256 KB to what the service keeps, when that is measured to be safe for the join of 24 terminals"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/terminal-kept.ts",
+    "src/terminal-host-server.ts",
+    "test/terminal-kept.test.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1
+  },
+  "prs": []
+}
