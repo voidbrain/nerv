@@ -28,7 +28,9 @@
     "Another agent than the one that built a step checks the proposal; a rise that changes the owner's plan goes to the owner",
     "The forecast, the hours left per project and the dates use the new hours, and show how many samples stand behind them. Too few: it says so",
     "A project whose steps close without real hours is a finding of its keeper (F-256-T12)",
-    "Failing tests first, on invented jobs"
+    "Failing tests first, on invented jobs",
+    "2026-12-29, built in part, test first: npm run estimate:actuals -- --repo FOLDER prints, and with --write fills, the real hours of closed steps from NERV's coding runs and the merges of the live index (src/step-actuals.ts, tools/estimate-actuals.mjs); the first estimate comes back from the Git history when closing lost it; a step without real hours says why. Closing, stopped and idle jobs and jobs of several steps are told apart. The keeper names a project where most steps closed in 14 days have no real hours and do not say why (real-hours). Printed that day, not written: NERV 160 steps get real hours, 553 stay unknown; Bricks 14 and 132",
+    "Left, with the hours below: the weekly proposal of new hours for open steps, its check by another agent, and the new hours in the forecast. The forecast has no sample today: the live index gives every closed step 0 estimated hours, so src/forecast.ts leaves each out; Coordinator must send the first estimate too. Decide before that which figure the queue budget uses: start to merge is mostly waiting (the middle small bug takes about 5 times its estimate), the jobs' own working time is a few minutes"
   ],
   "dependsOn": [
     "F-256-T12"
@@ -41,10 +43,11 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-29. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-29. Not a measurement. 2026-12-29: the real hours, the command and the finding of the keeper are built; the weekly proposal and the forecast are left.",
     "reviewed": "2026-12-29",
-    "agentHours": 4
+    "agentHours": 2.5,
+    "baselineAgentHours": 4
   },
   "prs": [
     {
