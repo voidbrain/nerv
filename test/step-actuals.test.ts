@@ -27,6 +27,7 @@ const evidence = (merged: [number, number][], more: Partial<Evidence> = {}): Evi
   merged: new Map(merged),
   shared: new Set(),
   quiet: [],
+  since: at('00:00', 1),
   ...more,
 });
 
@@ -70,6 +71,8 @@ test('F-258-T10: a job of several steps is not the time of one', () => {
 test('F-258-T10: no job, no merge and a stop nobody recorded are not known, never 0', () => {
   const build = run('10:00', '10:30', { pr: 7 });
   assert.deepEqual(stepActual(step([{ pr: 7 }]), [], evidence([[7, at('13:00')]])), { known: false, why: 'outside' });
+  const before = evidence([[7, at('13:00')]], { since: at('00:00', 11) });
+  assert.deepEqual(stepActual(step([{ pr: 7 }]), [], before), { known: false, why: 'older' });
   assert.deepEqual(stepActual(step(), [build], evidence([])), { known: false, why: 'not-merged' });
   const quiet = evidence([[7, at('23:00')]], { quiet: [[at('12:00'), at('17:00')]] });
   assert.deepEqual(stepActual(step(), [build], quiet), { known: false, why: 'pause' });
