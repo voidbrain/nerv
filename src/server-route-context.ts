@@ -73,6 +73,8 @@ export type ServerOptions = {
   onAttack?: (detail: string) => void;
   /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
   sshConfig?: string;
+  /** F-256-T14: the live index's clones of the projects, read for the rules map; none by default, so no test reads them. */
+  indexClones?: string;
   /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
   files?: () => FileRoots;
   /** F-174-T15: the ledger of what is saved there; without it nothing is. */

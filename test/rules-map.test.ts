@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
-// @ts-expect-error a plain ES module tool without types
 import { ruleId } from '../tools/check-rules.mjs';
 import { readRulesMap } from '../src/rules-map.ts';
 import { notGreen, type ProjectRules } from '../src/rules-view.ts';
@@ -18,7 +17,7 @@ const CHECKED = 'Every lamp has a **switch**.';
 const JUDGED = 'A lamp suits its room.';
 const FACT = 'The lamps are in the hall.';
 const AREA = 'A cable is never longer than the hall.';
-const id = (rule: string): string => ruleId(rule);
+const id = ruleId;
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/1';
 
 const fixture = rulesClones();

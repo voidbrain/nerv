@@ -26,10 +26,10 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       tab: 'Summary',
-      bad: 'Not all green: 2 of 3 projects have something open.',
+      bad: 'Projects not green: 2 of 3.',
       good: 'All green: every rule of every project has a check or a person who decides.',
       green: 'Green',
-      open: '1 open',
+      open: 'Open: 1',
       unread: 'Not read',
       procedures: 'Not counted yet',
       ci: 'Green, ',
@@ -41,10 +41,10 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       tab: 'Riepilogo',
-      bad: 'Non tutto verde: 2 progetti su 3 hanno qualcosa di aperto.',
+      bad: 'Progetti non verdi: 2 su 3.',
       good: 'Tutto verde: ogni regola di ogni progetto ha un controllo o una persona che decide.',
       green: 'Verde',
-      open: '1 aperta',
+      open: 'Aperte: 1',
       unread: 'Non letto',
       procedures: 'Non ancora contate',
       ci: 'Verde, ',
@@ -152,9 +152,9 @@ for (const [language, words] of /** @type {const} */ ([
 
         // A line opens its rules, what is open first, each as plain words with what stands behind it.
         await evaluate(`${row('Beta')}.querySelector('button').click()`);
-        await until(`${at('rm-rules')}?.querySelectorAll('tbody tr').length === 3`, 5000);
+        await until(`${at('rm-rules')}?.querySelectorAll(':scope tbody tr').length === 3`, 5000);
         const rules = await evaluate(
-          `[...${at('rm-rules')}.querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent.replace(/\\s+/g, ' ').trim()))`,
+          `[...${at('rm-rules')}.querySelectorAll(':scope tbody tr')].map((r) => [...r.children].map((c) => c.textContent.replace(/\\s+/g, ' ').trim()))`,
         );
         assert.deepEqual(
           rules.map((/** @type {string[]} */ r) => r.slice(0, 3)),
@@ -188,7 +188,7 @@ for (const [language, words] of /** @type {const} */ ([
         await size(1440, 1000);
         fixture.commit('beta', files(checked));
         fixture.commit('gamma', files(checked));
-        await evaluate(`${at('li-refresh')}.click()`);
+        await evaluate(`${at('ws-refresh')}.querySelector('button').click()`);
         await until(
           `${at('rm-all')}?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(words.good)}`,
           15000,
