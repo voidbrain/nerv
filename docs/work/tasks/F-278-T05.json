@@ -33,5 +33,11 @@
   "capabilities": [
     "bounded-edit"
   ],
-  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented."
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "prs": [
+    {
+      "pr": 3051,
+      "note": "built"
+    }
+  ]
 }
