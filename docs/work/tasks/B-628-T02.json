@@ -4,11 +4,12 @@
   "parent": "B-628",
   "title": "The worktree sweep goes on past a worktree whose files go away",
   "goal": "The worktree sweep goes on past a worktree whose files go away",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A worktree that goes away, or whose install is a link into one that the same sweep just freed, is kept with the reason; the sweep goes on with the others and ends with 0. Failing test first. tools/worktree-sweep.mjs is copied from the Harness template, so the change is made there first and NERV takes it with a reconcile (AGENTS.md, Changing a harness file).",
     "Decided there: whether an install that a linked worktree uses is freed at all.",
-    "2026-12-27, implemented: comes with Harness 14.16.0 (F-278-T01; project-harness:B-235-T01, failing tests first there). Decided there: an install or build output that another worktree links to is not freed; the report names that worktree"
+    "2026-12-27, implemented: comes with Harness 14.16.0 (F-278-T01; project-harness:B-235-T01, failing tests first there). Decided there: an install or build output that another worktree links to is not freed; the report names that worktree",
+    "2026-12-29, closed (derived closing, F-034-T02): #2905 merged 2026-12-27 and #2918 merged 2026-12-27, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
     "reviewed": "2026-12-27",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

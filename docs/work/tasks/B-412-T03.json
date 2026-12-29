@@ -4,9 +4,10 @@
   "parent": "B-412",
   "title": "Only the size error reads as a too-large part file",
   "goal": "Only the size error reads as a too-large part file",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "src/blueprint-print.ts's bytesOf catch reports 'too large to read through Blueprints' only for the size error (the IPC bound, or a reply whose structured answer was dropped for its size), not for a small malformed reply, which keeps its own reason; tests for both, failing first"
+    "src/blueprint-print.ts's bytesOf catch reports 'too large to read through Blueprints' only for the size error (the IPC bound, or a reply whose structured answer was dropped for its size), not for a small malformed reply, which keeps its own reason; tests for both, failing first",
+    "2026-12-29, closed (derived closing, F-034-T02): #1736 merged 2026-12-15, #2941 merged 2026-12-28, and #2953 merged 2026-12-28, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
