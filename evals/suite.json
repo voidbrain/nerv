@@ -250,6 +250,7 @@
     {
       "id": "browser-workshop-d",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/workshop-treemap-category.browser.mjs",
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-turn-lines.browser.mjs",
@@ -763,7 +764,6 @@
         "test/queue-buttons.browser.mjs",
         "test/queue-buttons-steps.browser.mjs",
         "test/sortie-flow.browser.mjs",
-        "test/terminals-rejoin.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs"
       ],
       "families": [
