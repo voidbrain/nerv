@@ -690,6 +690,7 @@
     {
       "id": "browser-workshop-s",
       "files": [
+        "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs",
         "test/older-messages.browser.mjs"
@@ -699,7 +700,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 14
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-t",
@@ -821,7 +822,6 @@
         "test/file-upload.browser.mjs",
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
-        "test/coding-screens.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
         "test/panels-phone.browser.mjs"
       ],
@@ -830,7 +830,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 13
+      "minimumTests": 11
     },
     {
       "id": "script-plans",
