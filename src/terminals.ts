@@ -16,7 +16,7 @@ import { RemoteFiles } from './remote-files.ts';
 import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { agentCommand, continues, conversationOf, isConversation, lookForGone } from './terminal-conversation.ts';
-import { dropRoots, quotePath, readDropped, readRemotePath, saidSilent, searchDropped } from './terminal-drop.ts';
+import { answerDropped, dropRoots, quotePath, readDropped, readRemotePath } from './terminal-drop.ts';
 import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
@@ -24,12 +24,13 @@ import { listed } from './terminal-listed.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { TerminalRefused } from './terminal-refused.ts';
+import { agentPrompt, noted, selectionPaste } from './terminal-selection.ts';
 import { isSize, readSize } from './terminal-size.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import { TerminalTalk } from './terminal-talk.ts';
 import { asksUnguarded, mayShow, newKey, onlyHere, OwnerAtMac, type AskingPage } from './terminal-unguarded.ts';
 import type { WorkingAgent } from './terminal-working.ts';
-import type { TalkRecord, TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { SelectionRecord, TalkRecord, TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type {
   DropAnswer,
   HostKeyTrouble,
@@ -262,6 +263,8 @@ export class Terminals {
     about?: (folder: string) => Promise<string | undefined>;
     /** F-174-T41: the ledger's side of two connected agent windows; without it none is connected. */
     talk?: (x: TalkRecord) => Promise<unknown>;
+    /** F-174-T38: the ledger's side of selected code; without it none is pasted. */
+    selection?: (x: SelectionRecord) => Promise<unknown>;
     /** Whether an agent's program is on this base. */
     hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
@@ -826,27 +829,24 @@ export class Terminals {
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
     const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;
-    const { paths, partial, unread, silent, home } = await searchDropped(file, dropRoots(folders, entry), own).catch(
-      () => {
-        throw new TerminalRefused(503, 'NERV could not look for the file. Drop it again.');
-      },
-    );
-    const short = (path: string) => {
-      // A folder that did not answer keeps the name it was asked by.
-      const base = [home, own].find((h) => inside(path, h));
-      return base === undefined ? path : `~${path.slice(base.length)}`;
+    return answerDropped(file, dropRoots(folders, entry), own, shell);
+  }
+
+  /** F-174-T38: selected code at the prompt of an agent, by the owner's press; nothing here presses Enter. */
+  async select(id: string, input: Record<string, unknown>, device: string, here = false): Promise<void> {
+    const agent = () => {
+      const entry = this.entries.get(id);
+      if (entry?.unguarded) onlyHere(here);
+      return agentPrompt(entry, this.rejoining);
     };
-    const found = paths.flatMap((path) => {
-      const quoted = quotePath(path, shell);
-      return quoted === undefined ? [] : [{ label: short(path), text: `${quoted} ` }];
-    });
-    return {
-      found,
-      partial,
-      unread: unread.slice(0, 3).map(short),
-      ...saidSilent(silent.map(short)),
-      unsafe: found.length < paths.length,
-    };
+    const selection = await noted(input, { window: id, device }, agent, this.deps.selection);
+    // It may have asked something while the ledger wrote.
+    const { entry, status } = agent();
+    const data = Buffer.from(selectionPaste(selection, status.pastes));
+    status.pasted(this.now());
+    entry.bytesIn += data.length;
+    this.host?.send({ type: 'input', id, data });
+    this.says(entry);
   }
 
   close(id: string): void {

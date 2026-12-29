@@ -172,7 +172,7 @@ const commit = (folder) => {
  * Runs `check` on the open page at 1440 and at 390 px, with what it needs to press, read and measure.
  * @param {'en' | 'it'} language
  * @param {(page: any) => Promise<void>} check
- * @param {{ cloudAllowed?: boolean }} [options]
+ * @param {{ cloudAllowed?: boolean, terminals?: import('../../src/terminals.ts').Terminals }} [options]
  */
 export async function onJobChanges(language, check, options = {}) {
   const W = WORDS[language];
@@ -297,7 +297,12 @@ export async function onJobChanges(language, check, options = {}) {
     },
   });
   const token = 'q'.repeat(32);
-  const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+  const server = makeServer(store, token, {
+    webRoot: web,
+    language,
+    timeZone: 'Europe/Rome',
+    terminals: options.terminals,
+  });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   try {
@@ -385,6 +390,8 @@ export async function onJobChanges(language, check, options = {}) {
           fits,
           evaluate,
           until,
+          page,
+          token,
           network,
           calls,
           kept,

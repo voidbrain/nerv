@@ -2,7 +2,7 @@ import type { FileSaved } from './files-view.ts';
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
 import type { StepTokens } from './run-trace.ts';
-import type { TalkRecord } from './terminal-ledger.ts';
+import type { SelectionRecord, TalkRecord } from './terminal-ledger.ts';
 /**
  * Sortie event schema (F-024): the one shape the ledger writes and every reader (CLI, REST, RPC, the F-019 dashboard,
  * a later OpenTelemetry export) consumes. Each stored event records the schema version it was written under.
@@ -167,6 +167,8 @@ export interface EventPayloads {
   'terminal.unknown': { id: string; seenAt: string };
   /** F-174-T41: the owner connected two agent windows, allowed more messages, or the connection ended; never a text. */
   'terminal.talk': Omit<TalkRecord, 'sortieId'>;
+  /** F-174-T38: the owner pasted selected code at an agent's prompt: file, lines and window; never the text. */
+  'terminal.selection': Omit<SelectionRecord, 'sortieId'>;
   /** F-174-T18: a database was opened, or asked for rows, in the Database window; never the statement or a row. */
   'db.connect': DatabaseLook;
   'db.query': DatabaseLook;
@@ -185,7 +187,8 @@ export interface EventPayloads {
 }
 export type EventKind = keyof EventPayloads;
 /** What the owner does by hand on the Coding page, noted with no action of its own. */
-export type OwnerUseKind = 'db.connect' | 'db.query' | 'db.write' | 'file.save' | 'terminal.talk';
+export type OwnerUseKind =
+  'db.connect' | 'db.query' | 'db.write' | 'file.save' | 'terminal.talk' | 'terminal.selection';
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
@@ -233,6 +236,7 @@ export const EVENT_KINDS = [
   'terminal.closed',
   'terminal.unknown',
   'terminal.talk',
+  'terminal.selection',
   'db.connect',
   'db.query',
   'db.write',
