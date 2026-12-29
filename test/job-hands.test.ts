@@ -10,6 +10,8 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -153,6 +155,26 @@ describe('F-258-T07 the packages are there before the agent starts', seatbelt, (
     assert.deepEqual(seen, { installed: true, ran: false, scripts: [] });
     assert.equal(existsSync(join(path, 'node_modules')), false, "the owner's checkout is not touched");
     assert.equal(handsOf(res.worktreePath), undefined, 'nothing is kept of a job that has ended');
+  });
+
+  it('installs again when the lockfile is newer, as after a package that NERV added, and not otherwise', async () => {
+    const { path } = repo({});
+    const installedAt = (wt: string) => statSync(join(wt, 'node_modules/.package-lock.json')).mtimeMs;
+    const at: number[] = [];
+    const again = (then: (wt: string) => void) =>
+      runCodingJobInWorktree(
+        { repoId: 'alpha', jobId: 'again', prompt: 'x', stepId: STEP },
+        [{ id: 'alpha', localPath: path, defaultBranch: 'main' }],
+        async (wt) => (at.push(installedAt(wt)), then(wt), done),
+      );
+    await again(() => {});
+    await again((wt) => {
+      const later = new Date(Date.now() + 1000);
+      utimesSync(join(wt, 'package-lock.json'), later, later);
+    });
+    await again(() => {});
+    assert.equal(at[1], at[0]);
+    assert.ok(at[2]! > at[1]!);
   });
 
   it('a step that changes only texts skips it, and its agent is told how to install', async () => {

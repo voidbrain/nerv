@@ -207,7 +207,7 @@ has the tool to enter another worktree (B-614).
      | Command | Allowed form |
      |---|---|
      | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
-     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox). The worktree starts without `node_modules`, so while the lockfile lists packages and `node_modules` is missing, `npm test` and `npm run` are refused with that install command (B-524) |
+     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox). NERV runs it before the agent starts where it can ("What NERV runs itself"); else the worktree starts without `node_modules`, so while the lockfile lists packages and `node_modules` is missing, `npm test` and `npm run` are refused with that install command (B-524) |
      | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
      | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
 
@@ -477,6 +477,32 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). What B-493-T07 must settle about them is in
   that step.
 - **`npm ci --offline` cannot work in an agy job**: `~/.npm` is denied, reads included (B-493-T07 settles it).
+
+## What NERV runs itself (F-258-T07)
+
+Owner, 2026-12-29: what a script can do is not done by hand. In the week before, `npm ci` was run by the agent in 320 of
+436 jobs, `format` in 256 and `check:fast` in 232. On macOS NERV now runs all three (`src/job-finish.ts`); on Linux a job
+does them by hand, as before, because the sandbox below is macOS's.
+
+- **Before the agent starts**: `npm ci --offline --ignore-scripts` in the job's worktree, when its lockfile lists packages
+  and `node_modules` is missing or older than the lockfile (a package NERV just added), at most 3 minutes. A step whose
+  resources are only texts (`docs/`, `.md`, `.txt`) skips it. An install that fails leaves no `node_modules`, and the job
+  is told to install by hand.
+- **When the agent ends**: `npm run format`, then `npm run check:fast`, each only when the project's `package.json` has it
+  as committed at the job's start. NERV commits what the format changed in the job's own files and puts every other file
+  back. Nothing runs for a job that changed nothing or that ends with a package request.
+- **What goes back** is the part that failed: the output after the last script name npm printed, secrets hidden, at most
+  about 4,000 characters. A `claude` or `claude-sdk` job gets it from a Stop hook, in the same session, budget and time
+  limit. `codex` and `opencode` have no such hook: a new run of theirs in the same worktree gets it, inside the first
+  run's time. At most two returns a run, and none for the same failure twice in a row, so a check that is red on `main`
+  too costs one turn. What still fails is said in the job's result; it does not hold back the pull request, which CI judges.
+- **The sandbox** is the job's own: `jobSandbox` as a Seatbelt profile (`src/job-sandbox.ts`), because the job can write
+  the scripts that run. Loopback only; writes in the worktree, the run folder's files and a temporary folder of the run's
+  own; the home folder closed but for the toolchain. NERV's git there runs in it too.
+- **Load**: one check at a time on this Mac (`lockf` on a file in the user's temporary folder, free again however its
+  holder ends), at low priority. A check waits at most 5 minutes and one end takes at most 12, always 2 minutes less than
+  the job has left; what does not finish in that time is left to CI, and the job's result says so. A stopped job stops its
+  check: its whole process tree ends with the agent's.
 
 ## A job that needs a package (F-228)
 

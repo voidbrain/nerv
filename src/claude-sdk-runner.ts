@@ -4,6 +4,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
 import { CodingAgentError, NO_CODING_ON_WINDOWS, type CodingJobAgentRunner } from './coding-job.ts';
+import { sdkEndHook } from './job-finish.ts';
 import { JOB_TOOLS } from './job-tools.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { redactOutput, SplitSecrets } from './coding-job-output.ts';
@@ -486,9 +487,8 @@ export function createClaudeSdkRunner(
           // B-614: as `claude -p`: no other server is started, whoever names it. JOB_TOOLS has no EnterWorktree.
           strictMcpConfig: true,
           permissionMode: 'default',
-          // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
-          // do not already allow is denied. B-375: a Bash call is decided by the job command list alone, in the hook
-          // below, before any allow rule; here it gets the same answer.
+          // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call no allow rule of the owner
+          // allows is denied. B-375: the job command list alone decides a Bash call, here as in the hook below.
           canUseTool: async (toolName, input) => {
             if (EDIT_TOOLS.has(toolName) && insideWorktree(worktree, input))
               return { behavior: 'allow', updatedInput: input };
@@ -502,6 +502,7 @@ export function createClaudeSdkRunner(
             return { behavior: 'deny', message: `${toolName} is not allowed in a NERV job.` };
           },
           hooks: {
+            ...sdkEndHook(worktree, abortController.signal, Date.now() + options.timeoutMs),
             PreToolUse: [
               {
                 matcher: 'Bash',
@@ -529,8 +530,7 @@ export function createClaudeSdkRunner(
           },
           // B-375: the code a command runs (tests and scripts the agent wrote) is confined as well.
           sandbox: jobSandbox(worktree, env),
-          // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
-          // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
+          // B-385: no settings file, the repository's or the owner's: a hook there failed a job. The options above are its rules.
           settingSources: [],
           systemPrompt: { type: 'preset', preset: 'claude_code', append: jobSystemRules(worktree) },
           maxBudgetUsd: budget,

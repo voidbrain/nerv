@@ -17,13 +17,18 @@
   "id": "F-258-T07",
   "title": "NERV installs the packages before a job and runs format and the fast checks after it",
   "goal": "NERV installs the packages before a job and runs format and the fast checks after it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29: \"what can be done by a script / skill instead of manually was already a rule. now you enforced?\" The request of 2026-12-21 (\"other thing done by hand that already have or deserve a script?\") gave two scripts and nothing that keeps looking",
     "npm ci was run by hand in 320 of 436 jobs, format in 256, check:fast in 232, and 368 calls were refused because the packages were missing",
     "Before the agent starts NERV installs the packages in the job's own sandbox (offline, no install scripts); a step that changes only texts skips it",
     "When the agent says it is done NERV runs the project's format and check:fast; only a failure goes back to the agent, with the failing part and not the whole output",
-    "Failing tests first; a project without such a script is unchanged; job:friction shows both gone"
+    "Failing tests first; a project without such a script is unchanged; job:friction shows both gone",
+    "2026-12-29, implemented, test first (test/job-hands.test.ts): src/job-finish.ts installs before the agent starts and answers its end, in src/job-sandbox.ts (the job's own sandbox as a Seatbelt profile). claude and claude-sdk hear a failure in the same session (Stop hook); codex and opencode in a new run inside the first one's time. At most two returns, never the same one twice in a row; one check at a time on this Mac; a stopped job stops its check. Decision: docs/decisions/coding-jobs.md, \"What NERV runs itself\"",
+    "Tried on a real job worktree of this repository, 2026-12-29: the install took 5 s and check:fast passed in 80 s, both in the sandbox",
+    "The claim was refused while the step was still planned; the owner's session asked for the build, so it went on without one",
+    "macOS only: on Linux a job does this by hand, as before",
+    "Left: job:friction after a week of queue jobs with it (2027-01-05), to show npm ci, format and check:fast gone from what jobs run by hand"
   ],
   "dependsOn": [
     "F-258-T06"
