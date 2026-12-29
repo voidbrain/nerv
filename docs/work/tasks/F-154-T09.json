@@ -35,5 +35,11 @@
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
     "agentHours": 1.5
-  }
+  },
+  "prs": [
+    {
+      "pr": 3032,
+      "note": "recorded"
+    }
+  ]
 }
