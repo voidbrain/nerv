@@ -19,6 +19,7 @@
     "Owner, 2026-12-29 in chat: \"dont duplicate things, use bricks, dont repeat\", and on a list of known parts: \"so you will fail on footer, or another panel! NO!\". The rule itself is from 2026-12-04 or before (F-178-T02), whose test knows only the parts it lists.",
     "tools/ui-own.mjs counts, in every component of web/src, the elements that are not plain text or arrangement, the declarations that give a look, and the pieces that stand in two components. More than tools/ui-own.json counts fails; a file not in it has none. The counts are never raised by the tool.",
     "test/ui-own.test.mjs: a first footer, panel, table, header or button of a new page is refused; a look and a copied piece too.",
+    "Owner, the same day: \"this must be checked when something new is built\": npm run build stops before it builds (node tools/ui-own.mjs --new), and check:fast runs it too. Tried with a footer in a new file: the build refused it by name.",
     "2026-12-29, implemented. Counted that day: 307 hand-built parts and 470 looks in 79 files, 74 copied pieces. Left: CI, and a review by someone who did not build it."
   ],
   "dependsOn": [],

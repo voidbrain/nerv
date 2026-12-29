@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T06",
+  "parent": "F-245",
+  "title": "A rule that nothing checks is refused",
+  "goal": "Every written rule of NERV names what checks it.",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-29: \"what's the point of making rules if then nothing enforces them\", \"we must check that rules are enforced and applied\" and \"we must enforce that\".",
+    "tools/rules-checked.mjs reads AGENTS.md and docs/agents/areas: a new rule must name an npm script, a test or a tool that exists. In check:fast and the tests (test/rules-checked.test.mjs).",
+    "2026-12-29, implemented. That day 95 rules named no check; they are in tools/rules-unchecked.json. A named check is not proof that it covers the whole rule: F-245-T07 reads each. Left: CI, and a review by someone who did not build it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/rules-checked.mjs",
+    "tools/rules-unchecked.json"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Built 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 3020,
+      "note": "built"
+    }
+  ],
+  "category": "code",
+  "areas": [
+    "one-version"
+  ]
+}

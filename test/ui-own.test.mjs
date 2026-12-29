@@ -63,3 +63,10 @@ test('NERV builds nothing by hand beyond what tools/ui-own.json counts, and the 
   assert.deepEqual(over, [], 'take it from Bricks, or add it to Bricks first');
   assert.deepEqual(under, [], 'fewer than counted: run node tools/ui-own.mjs --write, so that they cannot come back');
 });
+
+test('the build and the quick check refuse it too, not only the tests', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.match(scripts.build, /^node tools\/ui-own\.mjs --new && /);
+  assert.match(scripts['check:fast'], /npm run check:ui-own\b/);
+  assert.equal(scripts['check:ui-own'], 'node tools/ui-own.mjs');
+});

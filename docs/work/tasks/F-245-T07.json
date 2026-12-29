@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T07",
+  "parent": "F-245",
+  "title": "Give each rule in tools/rules-unchecked.json a check, and read whether the checks named cover their rules",
+  "goal": "The rules hold because something checks them.",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-29: \"we must check that rules are enforced and applied\".",
+    "Each rule on the list gets a check, or names the one it already had. A rule for judgement only (tone, taste) says so with its reviewer, by the owner's yes. A rule nobody needs is proposed for removal.",
+    "For each rule that already names a check, one try that breaks the rule shows that the check stops it; a gap is a failing test first.",
+    "tools/rules-unchecked.json is empty."
+  ],
+  "dependsOn": [
+    "F-245-T06"
+  ],
+  "resources": [
+    "tools/rules-unchecked.json",
+    "AGENTS.md",
+    "docs/agents/areas/**"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "16 h agent",
+    "basis": "A first guess on 2026-12-29 from 95 rules; corrected after the first ten. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 16
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ]
+}
