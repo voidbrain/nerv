@@ -41,7 +41,7 @@ const A_DAY = 'day';
       (chosen)="choose($event)"
     />
     <bx-dialog [open]="dayOpen()" [heading]="t().rpAssignTo" (closed)="dayOpen.set(false)">
-      <form class="am-day" (submit)="$event.preventDefault(); assignDay()">
+      <form class="am-day bx-cluster bx-gap-2" (submit)="$event.preventDefault(); assignDay()">
         <bx-input inputId="am-day" type="date" [ariaLabel]="t().rpDay" [min]="today()" [(value)]="day" />
         <bx-button type="submit" size="sm" data-testid="rv-assign-day">{{ t().rpAssign }}</bx-button>
       </form>
@@ -60,12 +60,6 @@ const A_DAY = 'day';
     }
     .am-note:empty {
       display: none;
-    }
-    .am-day {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--bx-space-2);
     }
   `,
 })

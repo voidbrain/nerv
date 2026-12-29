@@ -74,7 +74,7 @@ test('the tools config: reserved server ids refused, grants only for known serve
         { server: 'hub', tool: 't', effect: 'read', eva: '00', fingerprint: '0123456789abcdef', allowTainted: true },
       ],
     });
-  assert.equal(urlOptIn('https://raspberrypi.taildea7a.ts.net/mcp').grants[0]!.allowTainted, true);
+  assert.equal(urlOptIn('https://raspberrypi.tail1234.ts.net/mcp').grants[0]!.allowTainted, true);
   for (const url of [
     'https://hub.example.test/mcp',
     'https://ts.net/mcp',

@@ -58,7 +58,7 @@ import { QueueForm } from './queue-form.ts';
           <bx-button size="sm" variant="secondary" (click)="bringBack.emit(gone.queue)">{{ gone.back }}</bx-button>
         </p>
       }
-      <div class="rb-add">
+      <div class="rb-add bx-cluster bx-gap-2">
         <nerv-queue-form [today]="today()" [label]="t().rvAddRun" />
         <bx-button
           size="sm"
@@ -139,12 +139,6 @@ import { QueueForm } from './queue-form.ts';
       align-items: center;
       gap: var(--bx-space-2);
       margin: 0;
-    }
-    .rb-add {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--bx-space-2);
     }
   `,
 })
