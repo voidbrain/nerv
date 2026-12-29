@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "open": 1,
+  "open": 0,
   "note": "F-278-T03, 2026-12-29: 18 of the 19 open rules got an answer with a check and a test that shows the refusal: test/rules-source.test.mjs, test/rules-boundaries.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs and check:conventions. The last one waits for the owner (F-278-T05).",
   "rules": {
     "65266802": {
@@ -28,9 +28,10 @@
     },
     "dcd88ae9": {
       "rule": "NERV install folder: the live launchd service `io.nerv.agent` runs from `~/.nerv",
-      "by": "open",
-      "step": "F-278-T05",
-      "note": "the guard has an adapter for Claude Code, but no hook in the settings runs it: the owner's yes is needed"
+      "by": "check",
+      "check": "test/install-folder-guard.test.mjs",
+      "proof": "test/install-folder-guard.test.mjs",
+      "setting": "guard.fixedFolders"
     },
     "4d37d934": {
       "rule": "SQLite delivery means local durable inbox delivery, not a phone notification.",
@@ -473,6 +474,23 @@
       "by": "check",
       "check": "test/watch.test.ts",
       "proof": "test/watch.test.ts"
+    },
+    "9441ba24": {
+      "rule": "Never expose arbitrary SQL, shell execution, credentials, or unregistered tools ",
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request"
+    },
+    "9665438a": {
+      "rule": "Never fall back to cloud inference for local-only input, and never bypass the Sc",
+      "by": "check",
+      "check": "test/rules-boundaries.test.mjs",
+      "proof": "test/rules-boundaries.test.mjs"
+    },
+    "d11b59a3": {
+      "rule": "Keep `src/` framework-free TypeScript; read [docs/STYLE-GUIDE.md](../STYLE-GUIDE",
+      "by": "check",
+      "check": "check:conventions",
+      "proof": "test/pure-folders.test.mjs"
     }
   }
 }

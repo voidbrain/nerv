@@ -172,15 +172,15 @@ test('two bases from the CLI: key init, enrol both, export, import pinned by fin
 test('kaji enrol arguments: key and address in either order, each mistake named, all checked before the passphrase', () => {
   const key = pub(),
     me = pub();
-  assert.deepEqual(enrolmentArgs('nerv-02', 'Tabgha', key, '100.64.44.94', me), {
+  assert.deepEqual(enrolmentArgs('nerv-02', 'Tabgha', key, '100.64.0.21', me), {
     baseId: 'NERV-02',
     name: 'Tabgha',
     publicKey: key,
-    address: '100.64.44.94',
+    address: '100.64.0.21',
   });
   assert.deepEqual(
-    enrolmentArgs('NERV-02', 'Tabgha', '100.64.44.94', key, me),
-    { baseId: 'NERV-02', name: 'Tabgha', publicKey: key, address: '100.64.44.94' },
+    enrolmentArgs('NERV-02', 'Tabgha', '100.64.0.21', key, me),
+    { baseId: 'NERV-02', name: 'Tabgha', publicKey: key, address: '100.64.0.21' },
     "the owner's swapped order works",
   );
   assert.equal(enrolmentArgs('NERV-01', 'Neo Tokyo-3', 'self', '100.64.0.1', me).publicKey, me);
@@ -208,9 +208,9 @@ test('kaji enrol arguments: key and address in either order, each mistake named,
     assert.match(bad.stderr, /is a base public key/);
     assert.doesNotMatch(bad.stderr, /Wrong passphrase/, 'refused before any passphrase is read');
     assert.match(
-      cli(['kaji', 'enrol', 'NERV-02', 'Tabgha', '100.64.44.94', key, '--passphrase-stdin'], 'a long test passphrase\n')
+      cli(['kaji', 'enrol', 'NERV-02', 'Tabgha', '100.64.0.21', key, '--passphrase-stdin'], 'a long test passphrase\n')
         .stdout,
-      /Enrolled NERV-02 · Tabgha at 100\.64\.44\.94/,
+      /Enrolled NERV-02 · Tabgha at 100\.64\.0\.21/,
     );
   } finally {
     rmSync(home, { recursive: true, force: true });

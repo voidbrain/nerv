@@ -18,6 +18,10 @@ Install or register another shared skill only when needed for the actual client.
 
 The folder format is portable where Agent Skills is supported. Runtime dependencies, scripts, MCPs, permissions, credentials and client-specific extensions are separate requirements. Offline use requires local files and dependencies; harness application/reconciliation still follows APPLY.md's online-first policy.
 
+## Say what needs judgement
+
+A skill has a line `Judgement: …` or a `metadata.judgement`, an agent in `.claude/agents/` the line: what in it no script can decide (`check:rules` refuses one without). With nothing to say there, write a script or a check instead.
+
 ## Package and publish standalone skills
 
 Standalone skills under `skills/<name>/` (excluding `metadata.distribution: repo-only` skills such as `apply-harness`) are packaged into `dist/skills/<name>-<version>.zip` with `npm run skills:package`. Each archive places `SKILL.md`, `LICENSE`, and the skill's own bundled files at the zip root without external repository links or `.harness.json` dependencies. Publishing and updating external marketplace listings (such as Agensi) is a manual upload of the generated zip.

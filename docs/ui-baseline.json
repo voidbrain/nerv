@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1288,
+  "total": 1287,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -64,7 +64,6 @@
     },
     "web/src/battery-cards.ts": {
       "article": 1,
-      "button": 1,
       "copy": 6,
       "form": 1,
       "img": 1,

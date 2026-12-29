@@ -135,7 +135,6 @@ export function settings(root = process.cwd()) {
     derived !== undefined &&
     derived !== '*' &&
     (!Array.isArray(derived) ||
-      !derived.length ||
       new Set(derived).size !== derived.length ||
       derived.some((id) => typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id)))
   )

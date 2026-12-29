@@ -18,7 +18,9 @@ const CODE = /\.(?:[mc]?js|[mc]?ts)$/;
 const TEXT = /\.(?:[mc]?js|[mc]?ts|json|ya?ml|md|html|css|sh|zsh|toml)$/;
 const TEST =
   /(?:^|\/)(?:tests?|e2e|fixtures)\/|(?:\.|-|_)(?:spec|test)\.[mc]?[jt]s$|(?:^|\/)test-[^/]*$|\.config\.[mc]?[jt]s$|\.d\.ts$/;
-const EXPORT = /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var|enum)\s+([A-Za-z_$][\w$]*)/gm;
+const EXPORT =
+  /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var|enum|interface|type)\s+([A-Za-z_$][\w$]*)/gm;
+const LIST = /^export\s+(?:type\s+)?\{([^}]*)\}(?!\s*from)/gm;
 
 const strings = (value) =>
   typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
@@ -48,8 +50,12 @@ export function unused(files, { pkg = {}, skip = [], copied = [], allow = [] } =
   );
   const api = published(pkg, text);
   const counts = new Map(); // every word of the code files, counted once for all names
+  const tested = new Map(); // the same in tests: what only its own test uses is not used
   for (const [f, t] of text)
-    if (CODE.test(f)) for (const w of t.match(/[A-Za-z_$][\w$]*/g) ?? []) counts.set(w, (counts.get(w) ?? 0) + 1);
+    if (CODE.test(f)) {
+      const into = TEST.test(f) ? tested : counts;
+      for (const w of t.match(/[A-Za-z_$][\w$]*/g) ?? []) into.set(w, (into.get(w) ?? 0) + 1);
+    }
   const found = [];
   for (const file of own) {
     if (api.has(file)) continue;
@@ -57,13 +63,29 @@ export function unused(files, { pkg = {}, skip = [], copied = [], allow = [] } =
     const word = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
     if (name !== 'index' && ![...text].some(([f, t]) => f !== file && word.test(t)))
       found.push({ file, message: 'no other file names it' });
-    for (const m of text.get(file).matchAll(EXPORT))
-      if (counts.get(m[1]) <= 1)
+    const source = text.get(file);
+    const exported = [...source.matchAll(EXPORT)].map((m) => [m[1], m.index, 1]);
+    for (const m of source.matchAll(LIST))
+      for (const part of m[1].split(',')) {
+        const [local, as] = part
+          .trim()
+          .replace(/^type\s+/, '')
+          .split(/\s+as\s+/);
+        // declared here and named in the list: two words that are no use of it
+        if (local && as !== 'default') exported.push([as ?? local, m.index, as ? 1 : 2]);
+      }
+    // a file that only tests name, and not only the test that has its name, is there for them
+    const users = [...text].filter(([f, t]) => f !== file && CODE.test(f) && word.test(t)).map(([f]) => f);
+    const helper =
+      /fixture|helper|mock/i.test(name) ||
+      (users.every((f) => TEST.test(f)) && users.some((f) => !basename(f).includes(name)));
+    for (const [symbol, index, own] of exported)
+      if ((counts.get(symbol) ?? 0) <= own && !(helper && tested.has(symbol)))
         found.push({
           file,
-          name: m[1],
-          line: text.get(file).slice(0, m.index).split('\n').length,
-          message: `${m[1]} is exported but never used`,
+          name: symbol,
+          line: source.slice(0, index).split('\n').length,
+          message: tested.has(symbol) ? `${symbol} is used by its test only` : `${symbol} is exported but never used`,
         });
   }
   const excused = new Set();

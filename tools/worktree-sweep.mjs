@@ -615,11 +615,11 @@ function judge(all, { root, main, tip, db, jobs, apply, idle, now, probe }) {
   }
 }
 
-/** B-200-T01: worktreeSweep.jobsDatabase from .harness.json, a leading ~/ as the home folder, a relative path from
- * the repository; undefined when unset; throws on an invalid setting. */
+/** B-200-T01: worktreeSweep.jobsDatabase from .harness.json, a leading ~/ as the home folder, a relative path
+ * from the repository; unset: the usual place, when it is there; throws on an invalid setting. */
 function jobsDatabase(root) {
   const path = readStamp(root).worktreeSweep?.jobsDatabase;
-  if (path === undefined) return undefined;
+  if (path === undefined) return [join(homedir(), '.nerv/nerv.sqlite')].find(existsSync);
   if (typeof path !== 'string' || !path)
     throw Error(
       `worktreeSweep.jobsDatabase in .harness.json is the path of the job runner's database; found ${JSON.stringify(path)}`,
