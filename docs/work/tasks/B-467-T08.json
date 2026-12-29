@@ -58,6 +58,10 @@
     {
       "pr": 2970,
       "note": "reviewed and landed together"
+    },
+    {
+      "pr": 3033,
+      "note": "derived closing 2026-12-29"
     }
   ]
 }
