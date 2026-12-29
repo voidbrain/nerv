@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import {
   BxAlert,
   BxButton,
@@ -22,6 +21,7 @@ import {
   type ModelRefusal,
   type PrintChoices,
 } from '../../src/model-view.ts';
+import { PageHeader } from './dashboard/page-header.ts';
 import { toBase64 } from './files-upload.ts';
 import { HomeChat } from './home-chat.ts';
 import { HomeNeeds } from './home-needs.ts';
@@ -52,16 +52,13 @@ import { SignIn } from './sign-in.ts';
     BxSpinner,
     HomeChat,
     HomeNeeds,
-    RouterLink,
+    PageHeader,
     SignIn,
   ],
   template: `
-    <header>
-      <a class="brand" routerLink="/">NERV</a>
-      <h1>{{ w().title }}</h1>
-      <p role="status">{{ page.label() }}</p>
-    </header>
+    <nerv-page-header at="print" />
     <main>
+      <h1 class="bx-sr-only">{{ w().title }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else {
@@ -134,33 +131,6 @@ import { SignIn } from './sign-in.ts';
       color: var(--text);
       font-family: system-ui, sans-serif;
       font-size: 14px;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      align-items: baseline;
-      padding: 8px 12px;
-      margin: 0;
-      background: var(--hdr-bg);
-      color: var(--hdr-fg);
-      border-radius: 6px;
-    }
-    header p {
-      margin-inline-start: auto;
-      font-size: 13px;
-    }
-    .brand {
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: inherit;
-    }
-    h1 {
-      margin: 0;
-      color: inherit;
-      font-size: 14px;
-      font-weight: 400;
-      letter-spacing: normal;
     }
     p {
       margin: 0;

@@ -203,6 +203,18 @@
         "LiveIndexSearch",
         "LiveIndexSearchOutside"
       ]
+    },
+    {
+      "id": "page-header",
+      "what": "The header of every NERV page: its name, the connection, the rings, the queues' buttons, the links to the other pages and the Display menu",
+      "truth": "NERV",
+      "module": "web/src/dashboard/page-header.ts (PageHeader), its links web/src/dashboard/page-links.ts",
+      "repeats": [],
+      "proposal": "Keep: the one header. test/no-copied-parts.test.ts refuses another.",
+      "file": "web/src/dashboard/page-header.ts",
+      "names": [
+        "PageHeader"
+      ]
     }
   ],
   "overlaps": [

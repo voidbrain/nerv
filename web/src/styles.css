@@ -72,8 +72,7 @@ html [data-bx-theme][data-bx-mode] {
 }
 
 /* On purpose not as the map says. On the header line, whose background is the theme's: its text; a tip and the agents panel stand over the page. */
-.ws-display,
-nerv-home .display {
+.ws-display {
   --bx-control-bg: transparent;
   --bx-control-fg: var(--hdr-fg);
   --bx-control-border: currentColor;
