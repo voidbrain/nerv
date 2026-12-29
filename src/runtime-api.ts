@@ -544,7 +544,7 @@ export interface StoreApi extends ChatHistoryApi {
   thinking?(): Promise<ThinkingEntry[]>;
   /** F-145: the skills store, read-only (names, versions, stages and evaluation numbers). */
   skills?(): SkillOverview[];
-  /** F-090-T11: read-only view data for one coding job; undefined when no allowed repository has that job. */
+  workLanes?(from: Date, to: Date): import('./work-lanes.ts').WorkLanes;
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;

@@ -362,6 +362,7 @@ CREATE TABLE queue_runs(queue INTEGER PRIMARY KEY, after INTEGER NOT NULL);
 CREATE TABLE queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);
 CREATE TABLE queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);
 CREATE TABLE queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), reason TEXT, created TEXT NOT NULL, decided TEXT, said TEXT, base TEXT, told TEXT);
+CREATE TABLE queue_state_changes(id INTEGER PRIMARY KEY, queue INTEGER NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, reason_en TEXT, reason_it TEXT);
 CREATE TABLE queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_steps(queue INTEGER NOT NULL, batch INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step));
 CREATE TABLE queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, since TEXT NOT NULL, said TEXT);
@@ -587,6 +588,7 @@ CREATE INDEX orchestration_runs_open ON orchestration_runs(status) WHERE status 
 CREATE INDEX orchestration_runs_sortie ON orchestration_runs(sortie_id);
 CREATE UNIQUE INDEX queue_jobs_running ON queue_jobs(queue) WHERE state = 'running';
 CREATE UNIQUE INDEX queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved');
+CREATE INDEX queue_state_changes_at ON queue_state_changes(queue, at);
 CREATE INDEX reminders_due ON reminders(due);
 CREATE INDEX reminders_pending_due ON reminders(due) WHERE delivered IS NULL AND cancelled IS NULL;
 CREATE INDEX saved_documents_category_status ON saved_documents(category, status);
