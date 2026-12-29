@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T04",
+  "parent": "F-245",
+  "title": "A check that refuses every hand-built or copied piece of interface, not only those of a list",
+  "goal": "A page takes its parts and its look from Bricks; the first copy is refused, whatever the part.",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-29 in chat: \"dont duplicate things, use bricks, dont repeat\", and on a list of known parts: \"so you will fail on footer, or another panel! NO!\". The rule itself is from 2026-12-04 or before (F-178-T02), whose test knows only the parts it lists.",
+    "tools/ui-own.mjs counts, in every component of web/src, the elements that are not plain text or arrangement, the declarations that give a look, and the pieces that stand in two components. More than tools/ui-own.json counts fails; a file not in it has none. The counts are never raised by the tool.",
+    "test/ui-own.test.mjs: a first footer, panel, table, header or button of a new page is refused; a look and a copied piece too.",
+    "2026-12-29, implemented. Counted that day: 307 hand-built parts and 470 looks in 79 files, 74 copied pieces. Left: CI, and a review by someone who did not build it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/ui-own.mjs",
+    "tools/ui-own.json",
+    "test/ui-own.test.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Built 2026-12-29. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ]
+}

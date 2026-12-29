@@ -2,7 +2,9 @@
   "areas": [
     {
       "id": "one-version",
-      "title": "One version: no repeated code, rules or plans"
+      "title": "One version: no repeated code, rules or plans",
+      "scope": "Shared types and modules (docs/entities.json) and the interface (tools/ui-own.json). Its share says how many planned steps are done, not how much of NERV has no copy",
+      "acceptance": "docs/entities.json misses no shared part (F-245-T01); tools/ui-own.json is empty (F-245-T05)"
     },
     {
       "id": "backlog-integration",
