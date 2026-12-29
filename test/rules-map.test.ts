@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { ruleId } from '../tools/check-rules.mjs';
+import { instructionId } from '../tools/procedures.mjs';
 import { readRulesMap } from '../src/rules-map.ts';
 import { notGreen, plainRule, type ProjectRules } from '../src/rules-view.ts';
 import type { LiveIndexHealthView } from '../src/workshop-health.ts';
@@ -93,20 +94,31 @@ describe('the rules map', () => {
     assert.deepEqual(notGreen(p, NOW), ['open']);
   });
 
-  it('counts the procedures when the answers name them, and an open one is not green', async () => {
-    const procedures = (by: string) => ({ 'docs/agents/lamps.md': { by, who: 'the owner', step: 'F-001-T02' } });
-    fixture.commit(
-      'alpha',
-      files(
-        { ...answers, procedures: procedures('judgement') },
-        { ...shared, procedures: { 'docs/agents/hall.md': { by: 'check', check: 'check:hall' } } },
+  it('counts the instructions that stand on the procedure pages, as the check does, and an open one is not green', async () => {
+    const [WIPE, DIM, COUNT] = ['- Wipe each lamp on Monday.', '- Dim the hall at night.', '- Count the lamps first.'];
+    const pages = { 'docs/agents/lamps.md': `# Lamps\n\n${WIPE}\n${DIM}\n`, 'docs/backlog/hall.md': `${COUNT}\n` };
+    const project = (by: string) => ({
+      ...files(
+        { ...answers, procedures: { [instructionId(WIPE)]: { by, who: 'the owner', why: 'a check could see it' } } },
+        {
+          ...shared,
+          procedures: {
+            [instructionId(DIM)]: { by: 'check', check: 'check:hall' },
+            '0badc0de': { by: 'open', why: 'stands on a page this project does not have' },
+          },
+        },
       ),
-    );
+      ...pages,
+    });
+    fixture.commit('alpha', project('judgement'));
     const [p] = await read(health('alpha'));
     assert.ok(p && 'rules' in p);
-    assert.deepEqual(p.procedures, { check: 1, judgement: 1, open: 0, text: 0, none: 0 });
-    assert.deepEqual(notGreen(p, NOW), []);
-    fixture.commit('alpha', files({ ...answers, procedures: procedures('open') }, shared));
+    assert.deepEqual(p.procedures, { check: 1, judgement: 1, open: 0, text: 0, none: 1 });
+    assert.deepEqual(notGreen(p, NOW), ['open'], 'an instruction nobody answered');
+    pages['docs/backlog/hall.md'] = '';
+    fixture.commit('alpha', project('judgement'));
+    assert.deepEqual(notGreen((await read(health('alpha')))[0]!, NOW), []);
+    fixture.commit('alpha', project('open'));
     assert.deepEqual(notGreen((await read(health('alpha')))[0]!, NOW), ['open']);
   });
 
