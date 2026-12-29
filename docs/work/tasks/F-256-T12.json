@@ -23,7 +23,7 @@
   "id": "F-256-T12",
   "title": "Project keeper, the free look: plain code reads every project after each merge and every hour",
   "goal": "A red main, a late review or a check switched off is seen within the hour, and nobody has to remember to look",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-29: \"what about an agent or a skill or role or dunno that is personally responsable of a project each?\", then \"proj keeper\", \"only at nite?\" and \"(Misato as chief, the scheduler, Coordinator and the coding queues)\"",
     "One keeper per project, the harness included. The look is code, no model and no cost: main's CI, the harness version, checks that are off, changed copied files, rules still open (docs/rules-enforced.json), late reviews and audits, coverage, steps done and not closed, pull requests nobody moves, security alerts not looked at, folders left on disk",
@@ -32,7 +32,8 @@
     "Each finding has its project, since when, and what clears it; a state that could not be read says so and is never shown as green",
     "Failing tests first, with invented projects: each kind of finding is seen, cleared, and not reported twice",
     "Each night the keeper of NERV runs npm run job:friction -- --check: a reason or a hand-run command over its limit is a finding with a step of its own (owner 2026-12-29, F-258-T06)",
-    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data"
+    "Order and roles: docs/design/F-256-who-does-what.md (owner 2026-12-29); the table of duties there is the start of the data",
+    "2026-12-29, built (branch feat/keeper), taken while the step was still 'planned', so without a claim: table and its check in src/keeper-duties.ts (test/keeper-duties.test.ts); findings and never-green in src/keeper.ts (test/keeper.test.ts); readers of the index, its clones, GitHub, the folders and the nightly job count in src/keeper-readers.ts (test/keeper-readers.test.ts); the hour, the merge and the night in src/keeper-watch.ts (test/keeper-watch.test.ts, test/schedules.test.ts). Coverage is a finding when it is not measured: a drop is held by each project's own check. The step of its own for each finding, the job count's included, is F-256-T13's; nothing shows the findings until F-256-T14. Left to check: a look by the installed NERV"
   ],
   "dependsOn": [
     "F-256-T03"
@@ -53,6 +54,6 @@
     "estimate": "5 h agent",
     "basis": "Estimated 2026-12-29. Not a measurement.",
     "reviewed": "2026-12-29",
-    "agentHours": 5
+    "agentHours": 0
   }
 }

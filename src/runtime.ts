@@ -203,6 +203,9 @@ import { keychainOf } from './database-keychain.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
+import type { GitFolder } from './git-panel.ts';
+import { keeperReaders } from './keeper-readers.ts';
+import { KeeperWatch } from './keeper-watch.ts';
 import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
 import { storedReviewClass } from './pr-threads.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
@@ -2443,15 +2446,42 @@ export class Runtime implements StoreApi {
   private stallTimer?: NodeJS.Timeout;
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
+  private async watchesHere(): Promise<boolean> {
+    if (!this.stallAuthority) return true;
+    if (!this.stallAuthority()) return false;
+    // A base with no coordinator state of its own keeps quiet while another base is the main one and online, as Telegram.
+    const main = await this.mainBase();
+    return !main || main.self || !main.online;
+  }
+  private keeperWatch?: KeeperWatch;
+  private keeperTimer?: NodeJS.Timeout;
+  /** F-256-T12: the project keepers' look, one round at a time, on the base that watches for stalls (startStallWatch). */
+  startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000) {
+    this.orderDrafts();
+    const allowlist = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
+    const keepers = (this.keeperWatch ??= new KeeperWatch(
+      this.healthDb!,
+      keeperReaders({ health: () => this.liveIndexHealth(), folders, known: allowlist }),
+      () => this.scheduleSettings().timeZone,
+    ));
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        if (await this.watchesHere()) await keepers.tick();
+      } catch (e) {
+        console.error(`Project keepers failed: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        busy = false;
+      }
+    };
+    this.keeperTimer ??= setInterval(() => void tick(), everyMs);
+  }
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
-    if (this.stallAuthority && !this.stallAuthority()) return [];
-    // A base with no coordinator state of its own keeps quiet while another base is the main one and online, as Telegram.
-    if (this.stallAuthority) {
-      const main = await this.mainBase();
-      if (main && !main.self && main.online) return [];
-    }
+    if (!(await this.watchesHere())) return [];
     this.orderDrafts();
     const db = this.healthDb!;
     const timeZone = this.scheduleSettings().timeZone;
@@ -2537,6 +2567,9 @@ export class Runtime implements StoreApi {
       this.queueSupervisorValue = undefined;
       if (this.stallTimer) clearInterval(this.stallTimer);
       this.stallTimer = undefined;
+      if (this.keeperTimer) clearInterval(this.keeperTimer);
+      this.keeperTimer = undefined;
+      this.keeperWatch = undefined;
       this.stallLedger = undefined;
       this.stallAuthority?.close();
       this.stallAuthority = undefined;

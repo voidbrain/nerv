@@ -20,7 +20,6 @@ const fine = (kind: string) => ({ kind, last: '2030-03-10', next: null, state: '
 const health = (change: Partial<ProjectHealth> = {}): ProjectHealth => ({
   repo: 'alpha',
   harnessVersion: '3.1.0',
-  latestHarness: 'v3.1.0',
   lastAudit: '2030-03-08',
   readAt: '2030-03-10T11:50:00.000Z',
   reviews: [{ kind: 'audit', last: '2030-03-08', days: 7, due: '2030-03-15', overdue: false }],
@@ -44,7 +43,6 @@ const found = (r: Reading | undefined) => (r && 'found' in r ? r.found : assert.
 const unread = (r: Reading | undefined) => (r && 'unread' in r ? r.unread : assert.fail(`read: ${JSON.stringify(r)}`));
 const HEALTH_KINDS = [
   'main-ci',
-  'harness-version',
   'checks-off',
   'late-reviews',
   'coverage',
@@ -62,7 +60,6 @@ test('F-256-T12: each kind of finding of the live index is seen, with what clear
   const cases: [FindingKind, ProjectHealth, RegExp][] = [
     ['main-ci', withActivity('ci', 'overdue'), /CI on main is red/],
     ['main-ci', withActivity('ci', 'never run'), /No CI run/],
-    ['harness-version', health({ harnessVersion: '3.0.2' }), /3\.0\.2.*3\.1\.0/],
     ['checks-off', health({ harnessOptIns: { ...health().harnessOptIns!, auditEnforced: 'off' } }), /audit/],
     ['coverage', withActivity('coverage', 'never run'), /coverage/i],
     ['coverage', health({ activities: health().activities!.filter((a) => a.kind !== 'coverage') }), /not measured/],
@@ -92,9 +89,8 @@ test('F-256-T12: what the live index does not know is unread, never fine', () =>
     ['security-alerts', 'security-alerts'],
   ] as const)
     assert.ok(unread(healthReadings(withActivity(activity, 'unknown'), now)[kind]), kind);
-  const { activities: _a, harnessOptIns: _o, latestHarness: _l, ...bare } = health({ reviews: [] });
+  const { activities: _a, harnessOptIns: _o, ...bare } = health({ reviews: [] });
   for (const kind of HEALTH_KINDS) assert.ok(unread(healthReadings(bare, now)[kind]), kind);
-  assert.ok(unread(healthReadings(health({ harnessVersion: null }), now)['harness-version']));
   const optIns = { ...health().harnessOptIns!, coverageEnforced: 'absent' as const };
   assert.ok(unread(healthReadings(health({ harnessOptIns: optIns }), now)['checks-off']));
 });
@@ -116,7 +112,7 @@ test('F-256-T12: project_health says when each project was last read, and a malf
   const read = readHealthAnswer(answer([{ repo: 'alpha', at: '2030-03-10T11:50:00.000Z', error: null }])).projects;
   assert.deepEqual(
     read.map((p) => p.readAt),
-    ['2030-03-10T11:50:00.000Z', null],
+    ['2030-03-10T11:50:00.000Z', undefined],
   );
   assert.throws(() => readHealthAnswer(answer([{ repo: 'alpha', at: 'soon' }])), /malformed/);
   assert.equal('readAt' in readHealthAnswer(answer(undefined)).projects[0]!, false);

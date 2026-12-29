@@ -243,7 +243,8 @@ test('F-256-T03: resuming a schedule that is not paused loses no missed run', ()
 
 test('F-256-T12: an hourly schedule starts once an hour, and after a night off only the latest hour runs', () => {
   const s = make();
-  s.add(
+  s.keepOwn(
+    'nerv:look',
     { name: 'Look', job: { kind: 'check', check: 'project-keepers' }, when: { hourly: { minute: 20 } }, timeZone: tz },
     at('2027-06-01T12:00:00Z'),
   );
@@ -264,15 +265,17 @@ test('F-256-T12: a schedule of NERV itself is made once, stays deleted, and take
   const s = make();
   const own = {
     name: 'Look',
-    job: { kind: 'check', check: 'project-keepers' },
+    job: { kind: 'check', check: 'project-keepers' } as const,
     when: { hourly: { minute: 20 } },
     timeZone: tz,
   };
   const now = at('2027-06-01T12:00:00Z');
   assert.equal(s.keepOwn('nerv:look', own, now)?.state, 'on');
   assert.equal(s.keepOwn('nerv:look', own, now)?.nextAt, '2027-06-01T12:20:00.000Z');
-  for (let i = 0; i < 20; i++) s.add({ ...own, name: `S${i}` }, now);
+  for (let i = 0; i < 20; i++) s.add({ ...own, name: `S${i}`, job: request, when: daily('08:00') }, now);
   assert.equal(s.list().length, 21);
+  assert.throws(() => s.add({ ...own, job: request }, now), /shortest interval/);
+  assert.throws(() => s.add({ ...own, when: daily('08:00') }, now), /already/);
   s.delete('nerv:look');
   assert.equal(s.keepOwn('nerv:look', own, now), undefined);
 });

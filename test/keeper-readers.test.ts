@@ -5,8 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { cloneReadings, folderReading, mainOf } from '../src/keeper-readers.ts';
+import { cloneReadings, folderReading, keeperReaders, mainOf } from '../src/keeper-readers.ts';
 import { finishedFolders } from '../src/finished-folders.ts';
+import { looksAt } from '../src/keeper-duties.ts';
 import type { Reading } from '../src/keeper.ts';
 import { gitProject, run } from './fixtures/git-project.ts';
 
@@ -70,6 +71,20 @@ test('F-256-T12: a copied file changed or gone is a finding until it is the temp
   assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['copied-files']), []);
 });
 
+test('F-256-T12: a harness behind the newest release of its template is a finding until it is reconciled', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  c.write('template', { 'core/tools/one.mjs': 'one\n', 'core/tools/two.mjs': 'two\n' }, 'v3.1.0');
+  c.write('alpha', project);
+  assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['harness-version']), []);
+  c.write('template', { note: 'x' }, 'v3.10.0');
+  c.write('template', { note: 'y' }, 'v4.0.0-beta.1');
+  const [f] = found((await cloneReadings(c.root, 'alpha'))['harness-version']);
+  assert.match(f!.what, /3\.1\.0.*3\.10\.0/);
+  c.write('alpha', { '.harness.json': stamp('3.10.0') });
+  assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['harness-version']), []);
+});
+
 test('F-256-T12: open rules of the project and of the harness are one finding until none is open', async (t) => {
   const c = clones();
   t.after(c.remove);
@@ -84,9 +99,10 @@ test('F-256-T12: a clone, a template version or a file that cannot be read is un
   const c = clones();
   t.after(c.remove);
   const none = await cloneReadings(c.root, 'alpha');
-  assert.ok(unread(none['copied-files']) && unread(none['rules-open']));
+  assert.ok(unread(none['copied-files']) && unread(none['rules-open']) && unread(none['harness-version']));
   c.write('alpha', project);
   assert.match(unread((await cloneReadings(c.root, 'alpha'))['copied-files']), /template/);
+  assert.match(unread((await cloneReadings(c.root, 'alpha'))['harness-version']), /./);
   c.write('alpha', { 'docs/rules-enforced.json': '{"open":"none"}' });
   assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', { 'docs/rules-enforced.json': null });
@@ -125,4 +141,45 @@ test('F-256-T12: finished folders left on disk are a finding; a project git cann
   const names: string[] = [];
   await finishedFolders([{ ...gone, kind: 'worktree' }], (repo) => names.push(repo));
   assert.deepEqual(names, ['gone']);
+});
+
+test('F-256-T12: the join: index, clones, GitHub and folders give every hourly duty a reading, and a silent source says so', async (t) => {
+  const c = clones();
+  t.after(c.remove);
+  c.write('template', { 'core/tools/one.mjs': 'one\n', 'core/tools/two.mjs': 'two\n' }, 'v3.1.0');
+  c.write('alpha', project);
+  const now = new Date('2030-03-10T12:00:00Z');
+  const asked: string[][] = [];
+  const alpha = { repo: 'alpha', harnessVersion: '3.1.0', lastAudit: null, reviews: [], readAt: now.toISOString() };
+  let answers = true;
+  const readers = keeperReaders({
+    health: async () =>
+      answers ? { state: 'ready', projects: [alpha] } : { state: 'failed', reason: 'invented silence' },
+    folders: () => [],
+    known: () => ['alpha'],
+    clones: c.root,
+    gh: async (args) => {
+      asked.push(args);
+      if (!answers) throw new Error('invented refusal');
+      return '[{"number":7,"updated_at":"2030-03-01T00:00:00Z"}]';
+    },
+    now: () => now,
+  });
+  assert.deepEqual(await readers.projects(), { projects: ['alpha'], complete: true });
+  const read = await readers.look('alpha', { night: false });
+  assert.deepEqual(
+    Object.keys(read).sort(),
+    looksAt('alpha')
+      .map((d) => d.id)
+      .sort(),
+  );
+  assert.deepEqual(found(read['copied-files']), []);
+  assert.equal(found(read['idle-prs'])[0]?.subject, '#7');
+  assert.equal(asked.length, 1, 'one request a project');
+  answers = false;
+  assert.deepEqual(await readers.projects(), { projects: ['alpha'], complete: false });
+  const silent = await readers.look('alpha', { night: false });
+  for (const d of looksAt('alpha')) assert.ok(unread(silent[d.id]), d.id);
+  assert.match(unread(silent['main-ci']), /invented silence/);
+  assert.match(unread(silent['idle-prs']), /invented refusal/);
 });

@@ -893,6 +893,7 @@ try {
           });
           const gitPlaces = () => gitFolders({ home: homedir(), repos: repos(), installs });
           const finished = new FinishedFolders(() => finishedFolders(gitPlaces()));
+          runtime.startKeepers(gitPlaces);
           terminals = new Terminals({
             folders,
             finished: () => finished.now(),

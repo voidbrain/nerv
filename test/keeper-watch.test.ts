@@ -1,6 +1,10 @@
 // F-256-T12: what wakes the keepers: the schedule store each hour, and a main that moved. A fake clock and invented projects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { KeeperWatch, type KeeperReaders } from '../src/keeper-watch.ts';
 import { Schedules } from '../src/schedules.ts';
 import { Store } from '../src/store.ts';
@@ -127,3 +131,49 @@ test('F-256-T12: the heavy count is asked for once a night, and only of NERV', a
     store.close();
   }
 });
+
+test(
+  'F-256-T12: the service wakes the keepers only on the base that is the active main',
+  { timeout: 30_000 },
+  async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-keepers-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        timeZone: 'UTC',
+        base: { id: 'NERV-01', name: 'Fixture' },
+        watch: { triggers: [] },
+        models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+      }),
+    );
+    const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    await r.ready();
+    let [main, asked] = [false, 0];
+    const wait = () => new Promise((done) => setTimeout(done, 200));
+    const own = () => {
+      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+      try {
+        return new Schedules(db).list().map((s) => s.name);
+      } finally {
+        db.close();
+      }
+    };
+    r.liveIndexHealth = async () => (asked++, { state: 'ready', projects: [] });
+    try {
+      r.startStallWatch(
+        Object.assign(() => main, { close() {} }),
+        3_600_000,
+      );
+      r.startKeepers(() => [], 20);
+      await wait();
+      assert.deepEqual([own(), asked], [[], 0]);
+      main = true;
+      for (let i = 0; i < 50 && !asked; i++) await wait();
+      assert.deepEqual([own(), asked], [['Project keepers'], 1]);
+    } finally {
+      await r.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
