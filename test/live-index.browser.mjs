@@ -156,7 +156,9 @@ test(
           30000,
         );
         assert.match(
-          await evaluate(`document.querySelector('.ws-status').textContent.replace(/\\s+/g, ' ').trim()`),
+          await evaluate(
+            `[...document.querySelector('.ws-status').childNodes].filter((n) => !n.matches?.('bx-icon-button')).map((n) => n.textContent).join(' ').replace(/\\s+/g, ' ').trim()`,
+          ),
           /^Snapshot: 1[23] min · Index screen$/,
         );
         assert.equal(

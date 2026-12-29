@@ -10,7 +10,7 @@
     "tablist",
     "toolbar"
   ],
-  "total": 1286,
+  "total": 1290,
   "files": {
     "src/new-record.ts": {
       "disclosure": 2
@@ -105,7 +105,8 @@
       "look": 6
     },
     "web/src/dashboard/page-header.ts": {
-      "header": 1
+      "header": 1,
+      "tokens": 2
     },
     "web/src/dashboard/shell.ts": {
       "look": 2,
@@ -129,7 +130,7 @@
     },
     "web/src/display-controls.ts": {
       "button": 1,
-      "copy": 8,
+      "copy": 9,
       "look": 7,
       "option": 6,
       "select": 3
@@ -235,7 +236,7 @@
       "tokens": 2
     },
     "web/src/language-control.ts": {
-      "copy": 1,
+      "copy": 2,
       "look": 3,
       "option": 2,
       "select": 1

@@ -146,6 +146,11 @@ import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
     :host(.eva) {
       display: contents;
     }
+    /* The Workshop's, the longest, stays on one line at 1440 px in Italian too. */
+    bx-app-header {
+      --bx-app-header-brand-size: 1rem;
+      --bx-app-header-padding: 8px 12px;
+    }
     p {
       margin: 0;
       color: inherit;

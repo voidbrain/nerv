@@ -164,7 +164,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // The Coordinator goes away; Refresh shows the older index.
           up = false;
-          await evaluate(`${q('ws-refresh')}.click()`);
+          await evaluate(`${q('ws-refresh')}.querySelector('button').click()`);
           await until(`!!${q('li-stale')}`, 15000);
           // Gap review: Accept waits and says why; Decline stays on.
           await acceptOffered(false);
@@ -182,7 +182,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // Back: Accept returns and Send works again.
           up = true;
-          await evaluate(`${q('ws-refresh')}.click()`);
+          await evaluate(`${q('ws-refresh')}.querySelector('button').click()`);
           await until(`!${q('li-stale')}`, 15000);
           await acceptOffered(true);
           await until(`${sendDisabled} === false`, 5000);

@@ -162,7 +162,7 @@
     line-height: 1.2;
     text-align: right;
   }
-  & .clock .chrome-btn {
+  & .clock bx-button {
     margin-left: 4px;
   }
   & .clock > span {

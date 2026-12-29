@@ -99,9 +99,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // The nav entry on the Dashboard opens the Coding page, where the job list and the job view are.
-          const nav = `document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`;
+          const nav = `document.querySelector('nerv-dashboard nav a[href="/coding"]')`;
           // Owner 2026-12-14 ("Workshop link yes"): the Dashboard and the Coding page link to the Workshop.
-          const workshopLink = `document.querySelector('nerv-dashboard nav [data-testid="nav-workshop"]')?.getAttribute('href') ?? ''`;
+          const workshopLink = `document.querySelector('nerv-dashboard nav a[href="/workshop"]')?.getAttribute('href') ?? ''`;
           // F-121-T13: and to the Print window, in the owner's language.
           const printLink = `(() => { const a = document.querySelector('nerv-dashboard nav a[href="/print"]'); return a && a.textContent.trim(); })()`;
           const printName = language === 'it' ? 'Stampa' : 'Print';
@@ -126,8 +126,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'no Dashboard sections',
           );
           assert.equal(
-            await evaluate(`!!document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`),
-            false,
+            await evaluate(
+              `document.querySelector('nerv-dashboard nav a[href="/coding"]')?.getAttribute('aria-current')`,
+            ),
+            'page',
+            'the page itself is marked among the links',
           );
           assert.equal(await evaluate(workshopLink), '/workshop', 'Workshop link on the Coding page');
           assert.equal(await evaluate(printLink), printName, 'Print link on the Coding page');

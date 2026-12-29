@@ -165,7 +165,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
       /** @param {string} theme */
       const pick = (theme) =>
         evaluate(
-          `(() => { const s = document.querySelector('.dash-head select option[value=eva]').parentElement; s.value = ${JSON.stringify(theme)}; s.dispatchEvent(new Event('change')); })()`,
+          `(() => { const s = document.querySelector('nerv-page-header select option[value=eva]').parentElement; s.value = ${JSON.stringify(theme)}; s.dispatchEvent(new Event('change')); })()`,
         );
       const kept = `[window.kept.every((e) => e.isConnected), document.querySelector('nerv-comms-panel bx-composer input').value, document.querySelector('.so-search').value]`;
       await pick('simple');

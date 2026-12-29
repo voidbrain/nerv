@@ -1172,7 +1172,8 @@
         "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
         "test/git-history.browser.mjs",
-        "test/fixtures/browser.mjs"
+        "test/fixtures/browser.mjs",
+        "test/one-header.browser.mjs"
       ]
     },
     {

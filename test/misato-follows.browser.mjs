@@ -243,11 +243,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // page), one tap opens it, and the conversation is all there.
         const focused = `!!document.activeElement?.closest('nerv-workshop-chat')`;
         for (const [width, link, there] of /** @type {const} */ ([
-          [1440, 'nav-coding', 'nerv-coding-jobs-card'],
-          [390, 'ws-back', 'nerv-comms-panel'],
+          [1440, '/coding', 'nerv-coding-jobs-card'],
+          [390, '/full', 'nerv-comms-panel'],
         ])) {
           await size(width);
-          await tap(`[data-testid="${link}"]`);
+          await tap(`nerv-page-header a[href="${link}"]`);
           await until(`!!document.querySelector('${there}') && !!document.querySelector('.bx-chat-fab')`, 20000);
           await new Promise((done) => setTimeout(done, 500));
           assert.equal(await evaluate(focused), false, `no focus in the chat after a page change at ${width}`);
@@ -259,7 +259,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await size(1440);
 
         // The Coding page: the open job goes as the About line. A lone job opens by itself (F-216-T03).
-        await evaluate(`document.querySelector('[data-testid="nav-coding"]').click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/coding"]').click()`);
         await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
         await until(
           `document.querySelector('nerv-coding-jobs-card button[aria-expanded]').ariaExpanded === 'true'`,
