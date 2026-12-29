@@ -89,11 +89,11 @@ for (const [language, words] of /** @type {const} */ ([
 
         // The header: one line with the snapshot age, the index screen, Refresh (named) and Back to the dashboard.
         const head = await evaluate(`(() => {
-          const h = document.querySelector('.dash-head');
-          const refresh = h.querySelector('[data-testid="ws-refresh"]');
+          const h = document.querySelector('nerv-page-header');
+          const refresh = h.querySelector('[data-testid="ws-refresh"] button');
           const tops = [...h.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2));
           return {
-            back: !!h.querySelector('[data-testid="ws-back"][href="/full"]'),
+            back: !!h.querySelector('nerv-page-header a[href="/full"]'),
             age: !!h.querySelector('[data-testid="ws-age"]'),
             screen: !!h.querySelector('[data-testid="ws-screen"]'),
             refresh: refresh?.getAttribute('aria-label') ?? null,

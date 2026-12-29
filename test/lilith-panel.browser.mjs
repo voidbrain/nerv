@@ -113,7 +113,7 @@ test(
 
         // Eva: the Terminal Dogma title.
         await evaluate(`(() => {
-        const select = [...document.querySelectorAll('.dash-head label')].find((l) => l.textContent.includes('Theme')).querySelector('select');
+        const select = [...document.querySelectorAll('nerv-page-header label')].find((l) => l.textContent.includes('Theme')).querySelector('select');
         select.value = 'eva';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       })()`);

@@ -95,7 +95,7 @@ test(
         );
         await new Promise((done) => setTimeout(done, 200));
         release = index.holdDone();
-        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').click()`);
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-done-loading"]')`, 30000);
         assert.equal(await evaluate(LOADING), 'Lettura dei passi fatti…');
         assert.match(String(await evaluate(DONE)), new RegExp(`\\(${DONE_COUNT}\\)`), 'no flicker: done steps stay');

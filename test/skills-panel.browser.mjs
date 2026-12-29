@@ -87,7 +87,7 @@ test('F-130-T10 join: the skills section reads the service and keeps the stage t
 
       // Eva: Kaji's watermelons and the Eva stage words.
       await evaluate(`(() => {
-        const select = [...document.querySelectorAll('.dash-head label')].find((l) => l.textContent.includes('Theme')).querySelector('select');
+        const select = [...document.querySelectorAll('nerv-page-header label')].find((l) => l.textContent.includes('Theme')).querySelector('select');
         select.value = 'eva';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       })()`);

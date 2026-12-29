@@ -215,7 +215,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok(!(await evaluate(`document.querySelector('[data-testid="wc-close"]').checkVisibility()`)));
 
         // The Dashboard: the same chat, still open, and Comms shows the same messages.
-        await evaluate(`document.querySelector('[data-testid="ws-back"]').click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/full"]').click()`);
         await until(`!!document.querySelector('nerv-comms-panel') && ${about}.endsWith('Dashboard')`, 20000);
         assert.ok(
           (await evaluate(said)).some((/** @type {string} */ l) => l.includes(w.asks[0])),
@@ -333,7 +333,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
 
         // Comms on the Dashboard shows them once: its trace has them already.
-        await evaluate(`document.querySelector('[data-testid="ws-back"]').click()`);
+        await evaluate(`document.querySelector('nerv-page-header a[href="/full"]').click()`);
         await until(`${comms}.some((l) => l.includes('Answer 3.'))`, 20000);
         assert.equal((await evaluate(comms)).filter((/** @type {string} */ l) => l.includes('Answer 3.')).length, 1);
 

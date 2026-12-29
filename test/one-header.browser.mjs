@@ -1,5 +1,5 @@
 // @ts-check
-// F-245-T04: every NERV page has the same header: the links to the other pages, the queues, the rings and one Display
+// F-245-T06: every NERV page has the same header: the links to the other pages, the queues, the rings and one Display
 // menu with the language, theme, mode and colour. Before, Home and Print had headers of their own (Print's had neither
 // links nor menu), and the Dashboard, Coding, Apps and the Gauntlet showed the pickers in a row. The real service and
 // the production build (run `npm run build` first). Neutral invented data.
@@ -15,7 +15,7 @@ import { browser } from './fixtures/browser.mjs';
 
 const PAGES = ['/', '/full', '/workshop', '/coding', '/print', '/apps', '/gauntlet'];
 
-test('F-245-T04 every page has one header with one Display menu', { timeout: 120000 }, async () => {
+test('F-245-T06 every page has one header with one Display menu', { timeout: 120000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-header-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-header-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -32,7 +32,7 @@ test('F-245-T04 every page has one header with one Display menu', { timeout: 120
       const size = (/** @type {number} */ width, /** @type {boolean} */ mobile) =>
         page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile });
       await size(1440, false);
-      const head = `document.querySelector('nerv-page-header header.dash-head')`;
+      const head = `document.querySelector('nerv-page-header bx-app-header')`;
       const menu = `${head}.querySelector('[data-testid="ws-display"]')`;
       for (const [i, path] of PAGES.entries()) {
         await page('Page.navigate', { url: origin + path + (i ? '' : '#code=' + code) });
@@ -64,11 +64,15 @@ test('F-245-T04 every page has one header with one Display menu', { timeout: 120
           path,
         );
         await evaluate(`${menu}.querySelector('button.bx-tb-more').click()`);
-        // The others, each once, and never the page itself.
-        const links = await evaluate(
-          `[...${head}.querySelectorAll('nav a')].map((a) => new URL(a.href).pathname).sort()`,
+        // The same links in the same order everywhere, and the page itself marked.
+        const links = await evaluate(`[...${head}.querySelectorAll('nav a')].map((a) => new URL(a.href).pathname)`);
+        assert.deepEqual(links, [...PAGES, '/dashboard/'], path);
+        assert.deepEqual(
+          await evaluate(
+            `[...${head}.querySelectorAll('nav [aria-current=page]')].map((a) => new URL(a.href).pathname)`,
+          ),
+          [path],
         );
-        assert.deepEqual(links, [...PAGES.filter((p) => p !== path), '/dashboard/'].sort(), path);
       }
       await evaluate(AXE_SOURCE);
       for (const path of ['/', '/print', '/apps']) {
@@ -79,7 +83,7 @@ test('F-245-T04 every page has one header with one Display menu', { timeout: 120
           30000,
         );
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('header.dash-head')), { violations: [], undecided: [] }, `axe ${path}`);
+        assert.deepEqual(await evaluate(axeRun('nerv-page-header')), { violations: [], undecided: [] }, `axe ${path}`);
         await size(390, true);
         await new Promise((done) => setTimeout(done, 200));
         assert.ok(

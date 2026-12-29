@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { BxSpinner, BxToolbarOverflow } from '@voidbrain/bricks/components';
+import { Router, RouterLink } from '@angular/router';
+import { BxAppHeader, BxButton, BxIconButton, BxSpinner, BxToolbarOverflow } from '@voidbrain/bricks/components';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 import type { liveLine } from '../../../src/live-line.ts';
 import { BaseSwitcher } from '../base-switcher.ts';
@@ -16,23 +16,27 @@ import { Session } from '../session.ts';
 import { ThemeService } from '../theme.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
-import { PageLinks, pageName, type NervPage } from './page-links.ts';
+import { EvaLinks, pageLinks, pageName, type NervPage } from './page-links.ts';
 
 /**
- * F-245-T04: the header of every NERV page: the name, the connection, the rings, the queues' buttons and agents, the
+ * F-245-T06: the header of every NERV page: the name, the connection, the rings, the queues' buttons and agents, the
  * links to the other pages, the Display menu, the clock and the build. Only the Workshop's has more (its snapshot) and
  * less (one line). Under Eva the Dashboard's is the old page's (eva-dashboard.css).
  */
 @Component({
   selector: 'nerv-page-header',
+  host: { '[class.eva]': 'evaOld()' },
   imports: [
     BaseSwitcher,
+    BxAppHeader,
+    BxButton,
+    BxIconButton,
     BxSpinner,
     BxToolbarOverflow,
     DisplayControls,
     LanguageControl,
+    EvaLinks,
     NgTemplateOutlet,
-    PageLinks,
     PauseAll,
     RouterLink,
     RunningAgents,
@@ -47,12 +51,12 @@ import { PageLinks, pageName, type NervPage } from './page-links.ts';
           <!-- Not a live region: its time changes with every read. -->
           <p class="live"><b>{{ line.head }}</b>&ngsp;<span>— {{ line.text }}</span></p>
         }
-        <ng-container [ngTemplateOutlet]="links" />
+        <ng-container [ngTemplateOutlet]="agents" />
+        <nerv-base-switcher />
+        <nerv-eva-links />
         <nerv-language-control />
       </div>
-    }
-    <header class="dash-head" [class.ws]="at() === 'workshop'">
-      @if (evaOld()) {
+      <header class="dash-head">
         <a class="dash-brand" routerLink="/"
           ><span><span lang="ja" aria-hidden="true">特務機関</span>NERV</span> <span>AGENCY</span></a
         >
@@ -60,201 +64,125 @@ import { PageLinks, pageName, type NervPage } from './page-links.ts';
           <b>TACTICAL COMMAND <span lang="ja" aria-hidden="true">// 中央作戦司令部</span></b>
           <small>SEELE SCROLLS ENFORCED // CENTRAL DOGMA LEDGER · LILITH MEMORY</small>
         </p>
-      } @else {
-        <a class="dash-brand" routerLink="/"
-          >NERV <span>{{ name() }}</span></a
-        >
-        <p class="feed" role="status">{{ page.label() }}</p>
-      }
-      @if (at() === 'workshop' && session.token()) {
-        <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
-        <p class="feed ws-status">
-          @if (status.screen(); as screen) {
-            <span data-testid="ws-age">{{
-              status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
-            }}</span>
-            @if (status.refreshing()) {
-              <bx-spinner class="ws-spinner" [label]="t().wsRefreshing" />
-            }
-            ·
-            <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
-              t().wsScreen
-            }}</a>
-          }
-          <button
-            type="button"
-            class="ws-refresh"
-            data-testid="ws-refresh"
-            [attr.aria-label]="t().refresh"
-            [title]="status.again() ? t().wsRefreshAgain : t().refresh"
-            [attr.data-again]="status.again() ? '' : null"
-            (click)="status.refresh()"
-          >
-          </button>
-          <span class="bx-sr-only" role="status" data-testid="ws-again">{{ status.again() ? t().wsRefreshAgain : '' }}</span>
-        </p>
-      }
-      @if (!evaOld()) {
-        <ng-container [ngTemplateOutlet]="links" />
-      }
-      <ng-template #links>
-        @if (session.token()) {
-          <nerv-usage-rings />
-          <nerv-pause-all />
-          <nerv-running-agents />
-        }
-        @if (at() !== 'workshop') {
-          <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
-          <nerv-base-switcher />
-        }
-        <nav nervPageLinks [at]="at()"></nav>
-      </ng-template>
-      @if (evaOld()) {
-        <!-- As the old page's: its pickers stand in the header. -->
         <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
           <nerv-display-controls [language]="false" />
         </div>
-      } @else {
+        <ng-container [ngTemplateOutlet]="time" />
+      </header>
+    } @else {
+      <bx-app-header
+        data-testid="page-header"
+        [brand]="{ id: 'brand', label: 'NERV ' + name(), href: '/' }"
+        [links]="links()"
+        [current]="at()"
+        [label]="t().dashViews"
+        (linkSelect)="go($event.href)"
+      >
+        <p bxAppHeaderStatus class="feed" role="status">{{ page.label() }}</p>
+        @if (at() === 'workshop' && session.token()) {
+            <!-- The Workshop's snapshot age, index screen and Refresh. -->
+            <div bxAppHeaderStatus class="ws-status bx-cluster bx-gap-2">
+              @if (status.screen(); as screen) {
+                <span data-testid="ws-age">{{
+                  status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
+                }}</span>
+                @if (status.refreshing()) {
+                  <bx-spinner class="ws-spinner" [label]="t().wsRefreshing" />
+                }
+                ·
+                <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
+                  t().wsScreen
+                }}</a>
+              }
+              <bx-icon-button
+                icon="refresh"
+                size="sm"
+                data-testid="ws-refresh"
+                [label]="status.again() ? t().wsRefreshAgain : t().refresh"
+                [attr.data-again]="status.again() ? '' : null"
+                (pressed)="status.refresh()"
+              />
+              <span class="bx-sr-only" role="status" data-testid="ws-again">{{ status.again() ? t().wsRefreshAgain : '' }}</span>
+            </div>
+        }
+        <div bxAppHeaderStatus class="bx-cluster bx-gap-2"><ng-container [ngTemplateOutlet]="agents" /></div>
+        <nerv-base-switcher />
         <!-- Owner 2026-12-15, "fold into one Display menu"; on every page since 2026-12-29. -->
         <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
           <nerv-display-controls />
         </bx-toolbar-overflow>
+        <ng-container [ngTemplateOutlet]="time" />
+      </bx-app-header>
+    }
+    <ng-template #agents>
+      @if (session.token()) {
+        <nerv-usage-rings />
+        <nerv-pause-all />
+        <nerv-running-agents />
       }
-      <p class="clock" data-testid="dash-clock">
+    </ng-template>
+    <ng-template #time>
+      <div class="clock bx-cluster bx-gap-2" data-testid="dash-clock">
         <b>{{ clock().time }}</b>
         @if (build(); as b) {
-          <button
-            type="button"
-            class="chrome-btn"
-            data-testid="dash-build"
-            [title]="b.title"
-            [attr.aria-label]="b.label"
-            (click)="copyBuild(b.copy)"
-          >
-            {{ copied() || b.text }}
-          </button>
+          <bx-button size="sm" variant="ghost" data-testid="dash-build" [title]="b.title" [ariaLabel]="b.label" (pressed)="copyBuild(b.copy)">{{
+            copied() || b.text
+          }}</bx-button>
         }
         <span [title]="clock().full">{{ clock().day }}</span>
-      </p>
-    </header>
+      </div>
+    </ng-template>
   `,
   styles: `
     :host {
-      display: contents;
-    }
-    .dash-head {
+      display: block;
       /* Above the Coding page's fixed window area (5), below chat and side dialogs (20). */
       position: relative;
       z-index: 10;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
       margin-bottom: 16px;
-      background: var(--hdr-bg);
-      color: var(--hdr-fg);
-      border-radius: 6px;
       font-size: 13px;
-      letter-spacing: normal;
     }
-    .dash-head p,
-    .dash-head label {
-      color: var(--hdr-fg);
+    /* Under Eva its two lines are the page's own (eva-dashboard.css). */
+    :host(.eva) {
+      display: contents;
     }
-    /* The queues' buttons and the agents strip, in the bar's own colour: Eva's bar is a filled band. */
-    .dash-head :is(nerv-pause-all, nerv-running-agents) {
+    bx-app-header {
+      --bx-app-header-bg: var(--hdr-bg);
+      --bx-app-header-fg: var(--hdr-fg);
+      --bx-app-header-link: var(--hdr-fg);
+      --bx-app-header-brand-size: 1rem;
+      --bx-app-header-padding: 8px 12px;
+      --bx-control-bg: transparent;
+      --bx-control-fg: var(--hdr-fg);
       --bar-fg: var(--hdr-fg);
     }
-    .dash-brand {
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: inherit;
-      text-decoration: none;
-    }
-    .dash-brand span {
-      font-weight: 400;
-    }
-    .feed {
+    p {
       margin: 0;
-      font-size: 13px;
-    }
-    /* The Workshop's snapshot line and its Refresh icon button sit on the header line. */
-    .ws-status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      color: inherit;
+      font-size: inherit;
     }
     .ws-status a {
       color: inherit;
     }
-    .ws-refresh {
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      font-size: 14px;
-      line-height: 1.2;
-      cursor: pointer;
-    }
-    .ws-refresh[data-again] {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--brand-fg);
-    }
-    /* The glyph is drawn, not read: the button is named in words. */
-    .ws-refresh::before {
-      content: '↻' / '';
-    }
-    .dash-head.ws {
-      gap: 8px 12px;
-      margin-bottom: 8px;
-    }
-    .chrome-btn {
-      min-height: 24px;
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .clock {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin: 0;
-      font-size: 12px;
-    }
     .clock b {
       font-variant-numeric: tabular-nums;
     }
-    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's. */
+    /* The Display menu's popover stands over the page, in the panel's colours. */
     .ws-display {
       --nerv-display-fg: var(--text);
     }
+    .dash-head,
+    .eva-live,
     .theme {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 8px 16px;
+      align-items: center;
     }
-    @media (max-width: 700px) {
-      .dash-head {
-        justify-content: flex-start;
-      }
-      .dash-head nav {
-        order: 5;
-        flex-basis: 100%;
-      }
-    }
-    a:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
+    .dash-head {
+      position: relative;
+      z-index: 10;
+      justify-content: space-between;
     }
   `,
 })
@@ -272,10 +200,18 @@ export class PageHeader {
   protected readonly page = pageFeed(() => !!this.status.stale());
   protected readonly name = computed(() => pageName(this.at(), this.lang));
   protected readonly evaOld = computed(() => this.at() === 'dashboard' && this.theme.choice().theme === 'eva');
+  protected readonly links = computed(() => pageLinks(this.lang));
+  private readonly router = inject(Router);
   private readonly timeZone = localTimeZone();
   protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
+
+  /** The old dashboard is outside the app; every other page is a route. */
+  protected go(href: string): void {
+    if (href === '/dashboard/') location.assign(href);
+    else void this.router.navigateByUrl(href);
+  }
 
   protected async copyBuild(commit: string): Promise<void> {
     if (!commit) return;

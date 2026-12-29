@@ -661,7 +661,7 @@ export class TerminalsPanel {
   constructor() {
     let observedHead: HTMLElement | null = null;
     const updateHeader = () => {
-      const head = document.querySelector<HTMLElement>('header.dash-head');
+      const head = document.querySelector<HTMLElement>('nerv-page-header:not(.eva), header.dash-head');
       if (head && head !== observedHead) {
         if (observedHead) sized?.unobserve(observedHead);
         observedHead = head;
@@ -1082,7 +1082,7 @@ export class TerminalsPanel {
 
   private band(rows: number): PlacementBand {
     if (this.narrow()) return FULL_BAND;
-    const head = document.querySelector<HTMLElement>('header.dash-head');
+    const head = document.querySelector<HTMLElement>('nerv-page-header:not(.eva), header.dash-head');
     const top = head ? Math.max(0, Math.ceil(head.getBoundingClientRect().bottom + window.scrollY)) : this.areaTop();
     this.areaTop.set(top);
     // Up to the note: the line under it, that no terminal is open, goes when the first window comes.

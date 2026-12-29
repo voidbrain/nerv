@@ -75,18 +75,20 @@
   & .eva-live .live b {
     color: var(--text);
   }
-  & .eva-live nav {
+  & .eva-live nerv-eva-links {
+    display: flex;
+    gap: 12px;
     flex-wrap: wrap;
     margin: 0 0 0 auto;
   }
-  & :is(.dash-head, .eva-live) :is(label, .feed, nav a) {
+  & :is(.dash-head, .eva-live) :is(label, .feed, nerv-eva-links a) {
     font-size: 10px;
   }
   & :is(.dash-head, .eva-live) label {
     color: var(--muted);
     text-transform: uppercase;
   }
-  & .eva-live nav a {
+  & .eva-live nerv-eva-links a {
     color: var(--text);
   }
   & .dash-title {

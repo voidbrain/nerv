@@ -160,7 +160,7 @@ test(
           /^Snapshot: 1[23] min · Index screen$/,
         );
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="ws-refresh"]').getAttribute('aria-label')`),
+          await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').getAttribute('aria-label')`),
           'Refresh',
         );
         assert.equal(
@@ -209,7 +209,7 @@ test(
           index.close(done);
           index.closeAllConnections();
         });
-        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"] button').click()`);
         await until(`!!document.querySelector('[data-testid="li-stale"]')`, 30000);
         assert.match(
           await evaluate(shown('[data-testid="li-stale"]')),

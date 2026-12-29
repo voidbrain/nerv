@@ -34,13 +34,13 @@ test(
         ).json();
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
         const clock = `document.querySelector('[data-testid="dash-clock"]')`;
-        await until(`!!document.querySelector('[data-testid="dash-build"]')`, 30000);
+        await until(`!!document.querySelector('[data-testid="dash-build"] button')`, 30000);
         assert.match(await evaluate(`${clock}.querySelector('b').textContent.trim()`), /^\d\d:\d\d:\d\d$/);
         assert.match(
           await evaluate(`${clock}.querySelector('span').textContent.trim()`),
           / · [A-Za-z_]+\/[A-Za-z_]+$|· UTC$/,
         );
-        const button = `document.querySelector('[data-testid="dash-build"]')`;
+        const button = `document.querySelector('[data-testid="dash-build"] button')`;
         assert.equal(await evaluate(`${button}.textContent.trim()`), 'v' + build.version);
         assert.equal(
           await evaluate(`${button}.getAttribute('aria-label')`),
@@ -52,7 +52,7 @@ test(
         // Simple (the default) has no CRT; Eva offers it, off until pressed.
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="dash-crt"]')`), false);
         const choose = (label, value) => `(() => {
-        const select = [...document.querySelectorAll('.dash-head label')].find((l) => l.textContent.includes('${label}')).querySelector('select');
+        const select = [...document.querySelectorAll('nerv-page-header label')].find((l) => l.textContent.includes('${label}')).querySelector('select');
         select.value = '${value}';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       })()`;
@@ -76,7 +76,11 @@ test(
         assert.equal(await evaluate(`${overlay}.animationName`), 'none');
 
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('.dash-head')), { violations: [], undecided: [] }, 'axe on the header');
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-page-header')),
+          { violations: [], undecided: [] },
+          'axe on the header',
+        );
 
         // Back to Simple: the overlay goes, the choice is kept for Eva.
         await evaluate(choose('Theme', 'simple'));

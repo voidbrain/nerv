@@ -86,7 +86,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const stale = `!!document.querySelector('[data-testid="li-stale"]')`;
-      const button = `document.querySelector('[data-testid="ws-refresh"]')`;
+      const button = `document.querySelector('[data-testid="ws-refresh"] button')`;
       const taken = `${button}.hasAttribute('data-again') && document.querySelector('[data-testid="ws-again"]').textContent.trim() === ${JSON.stringify(TAKEN[language])}`;
       const reading = `!!document.querySelector('.ws-status bx-spinner')`;
       /** Waits until the service was asked `n` times: the page can show what it waits for before it has asked for all. */
@@ -125,7 +125,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           // The first load, its graph held open: the press is kept until it is answered.
           hold('graph');
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="ws-refresh"]')`, 30000);
+          await until(`!!document.querySelector('[data-testid="ws-refresh"] button')`, 30000);
           await arrived('graph', 1);
           await arrived('merged', 1);
           await press();
@@ -150,7 +150,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await until(taken, 5000);
           assert.equal(await evaluate(`${button}.title`), TAKEN[language]);
           await evaluate(AXE_SOURCE);
-          const axe = await evaluate(axeRun('header.dash-head'));
+          const axe = await evaluate(axeRun('nerv-page-header'));
           assert.deepEqual(axe, { violations: [], undecided: [] }, `axe: ${JSON.stringify(axe)}`);
           letGo();
           await until(`!${stale}`, 10000);
@@ -187,7 +187,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           });
           hold('merged');
           await page('Page.reload');
-          await until(`!!document.querySelector('[data-testid="ws-refresh"]')`, 30000);
+          await until(`!!document.querySelector('[data-testid="ws-refresh"] button')`, 30000);
           const first = reads.merged;
           for (let i = 0; i < 300 && reads.merged < first + 3; i++) await new Promise((done) => setTimeout(done, 100));
           assert.ok(reads.merged >= first + 3, `the page reads on: ${reads.merged - first} times`);
