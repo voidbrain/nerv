@@ -165,7 +165,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`(${screen}?.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
         // F-174-T85: a file of the other computer pastes its whole path there; a link does not go.
         assert.equal(await evaluate(`${starts('way')}.hasAttribute('draggable')`), false);
-        // F-174-T100: a new window opens on top of the others; side by side, both are in reach of the mouse.
+        // B-647-T04: a new window opens on top of the others; side by side, both are in reach of the mouse.
         await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
         await new Promise((done) => setTimeout(done, 300));
         await dragWithMouse({ page, on, evaluate }, starts('a plan.txt'), screen);

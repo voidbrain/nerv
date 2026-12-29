@@ -1021,6 +1021,7 @@
         "test/workshop-timeline.browser.mjs",
         "test/base-update.browser.mjs",
         "test/timeline-trains.browser.mjs",
+        "test/new-window-place.browser.mjs",
         "test/terminals.browser.mjs",
         "test/eva-old-look.browser.mjs",
         "test/fixtures/browser.mjs"

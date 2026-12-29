@@ -256,7 +256,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
           '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
         };
-        // F-174-T100: a new window opens on top of the others; side by side, axe reads each one whole.
+        // B-647-T04: a new window opens on top of the others; side by side, axe reads each one whole.
         await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
         await new Promise((done) => setTimeout(done, 300));
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), { violations: [], undecided: [] });

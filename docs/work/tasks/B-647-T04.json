@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "parent": "F-174",
+  "parent": "B-647",
   "capabilities": [
     "bounded-edit"
   ],
@@ -15,7 +15,7 @@
     "coding-agents"
   ],
   "category": "code",
-  "id": "F-174-T100",
+  "id": "B-647-T04",
   "title": "Coding: a new window leaves the open ones as they are",
   "goal": "Opening a window never moves or resizes another",
   "status": "implemented",

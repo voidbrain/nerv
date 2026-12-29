@@ -566,6 +566,7 @@
     {
       "id": "browser-workshop-w",
       "files": [
+        "test/new-window-place.browser.mjs",
         "test/workshop-river-carried.browser.mjs",
         "test/workshop-river-unbatched.browser.mjs",
         "test/workshop-river-mock.browser.mjs",

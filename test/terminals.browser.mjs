@@ -328,7 +328,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-open');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         assert.deepEqual(await titles(), words.titles);
-        // F-174-T100: a new window opens on top of the others; the owner puts them side by side.
+        // B-647-T04: a new window opens on top of the others; the owner puts them side by side.
         await evaluate(`document.querySelector('[data-preset="side"] button').click()`);
         await new Promise((done) => setTimeout(done, 300));
         // A line above them may have gone since the first one opened, so the row is where the controls end now.

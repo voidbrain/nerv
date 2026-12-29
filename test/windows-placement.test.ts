@@ -140,7 +140,7 @@ test('freeCellInBand fills the band first, then free quarters inside the band', 
   assert.deepEqual(freeCellInBand(existing, FULL_BAND), freeCell(existing));
 });
 
-test('F-174-T100: a new window takes free room or opens on top; it is never where another stands', () => {
+test('B-647-T04: a new window takes free room or opens on top; it is never where another stands', () => {
   const at = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const all = at(0, 0, 1, 1);
   assert.deepEqual(placeNew([], FULL_BAND), all);

@@ -60,7 +60,7 @@ export function freeCellInBand(windows: readonly Place[], band: PlacementBand): 
 }
 
 /**
- * F-174-T100: where a new window opens: in free room, else on top of the others, each a little further. It never moves or
+ * B-647-T04: where a new window opens: in free room, else on top of the others, each a little further. It never moves or
  * resizes one that is there. `files` opens as a column; beside a `tree` that is alone, a window takes the rest.
  */
 export function placeNew(

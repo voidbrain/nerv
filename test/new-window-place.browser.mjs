@@ -1,5 +1,5 @@
 // @ts-check
-// F-174-T100: on the Coding page a new window leaves the open ones as they are, in Chrome (run `npm run build` first).
+// B-647-T04: on the Coding page a new window leaves the open ones as they are, in Chrome (run `npm run build` first).
 // English and Italian. Invented folders only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { browser } from './fixtures/browser.mjs';
 
 const TOKEN = 'k'.repeat(32);
 for (const language of /** @type {const} */ (['en', 'it']))
-  test(`F-174-T100: a new window changes no open one (${language})`, { timeout: 90000 }, async () => {
+  test(`B-647-T04: a new window changes no open one (${language})`, { timeout: 90000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-place-web-'));
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-place-home-')));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });

@@ -1,15 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readWindows } from '../src/terminal-layout.ts';
-import {
-  DATABASE_ID,
-  FILES_IDS,
-  fileWindowOf,
-  freeCell,
-  onScreen,
-  placed,
-  withAway,
-} from '../src/terminal-windows.ts';
+import { DATABASE_ID, FILES_IDS, fileWindowOf, freeCell, onScreen, placed, withAway } from '../src/terminal-windows.ts';
 
 const at = (id: string, x: number, y: number, width: number, height: number) => ({
   id,
