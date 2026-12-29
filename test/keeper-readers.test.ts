@@ -94,6 +94,15 @@ test('F-256-T12: open rules of the project and of the harness are one finding un
   c.write('template', { 'core/tools/one.mjs': 'one\n', 'core/tools/two.mjs': 'two\n' }, 'v3.1.0');
   c.write('alpha', { ...project, 'docs/rules-enforced.json': '{"open":2}', 'tools/rules-enforced.json': '{"open":1}' });
   assert.match(found((await cloneReadings(c.root, 'alpha'))['rules-open'])[0]!.what, /3 rules/);
+  // The instructions of the procedure pages count too, from the harness that has a number for them (F-173-T23 there).
+  c.write('alpha', {
+    ...project,
+    'docs/rules-enforced.json': '{"open":0,"openProcedures":1}',
+    'tools/rules-enforced.json': '{"open":0,"openProcedures":88}',
+  });
+  assert.match(found((await cloneReadings(c.root, 'alpha'))['rules-open'])[0]!.what, /89 instructions/);
+  c.write('alpha', { 'tools/rules-enforced.json': '{"open":0,"openProcedures":"few"}' });
+  assert.ok(unread((await cloneReadings(c.root, 'alpha'))['rules-open']));
   c.write('alpha', project);
   assert.deepEqual(found((await cloneReadings(c.root, 'alpha'))['rules-open']), []);
 });
