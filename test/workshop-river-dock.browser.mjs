@@ -4,7 +4,7 @@
 // panels-open-1440.png). T01: Run, Calendar, Planned and Unplanned are its panels; they fold, move, float and come
 // back, also by keyboard, and stay as they were left. T02: a batch, a step, a landing and a slot open as a panel on top of
 // them and close again while neither the column, the River's queues nor the page moves by a pixel. On a phone there is no
-// dock: the plan and a step are full screen. Italian and English; axe. In Chrome (run `npm run build` first). Neutral
+// dock: the plan, a batch and a step are full screen. Italian and English; axe. In Chrome (run `npm run build` first). Neutral
 // invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -177,7 +177,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const press = (/** @type {string} */ at) =>
           evaluate(`(() => { const e = ${at}; e.focus({ preventScroll: true }); e.click(); })()`);
         const band = `${RIVER}.querySelector('[data-batch-id="q1-b1"] button.bx-bb')`;
-        const card = `${RIVER}.querySelector('[data-batch-id="q1-b1"] bx-step-card button')`;
+        // The first card in view: those of the done steps are folded away.
+        const card = `[...${RIVER}.querySelectorAll('[data-batch-id="q1-b1"] bx-step-card button')].find((e) => e.checkVisibility())`;
         const train = `${RIVER}.querySelector('[data-testid="rv-board"] [data-train-id="alpha#78"] button')`;
         const slot = `${RIVER}.querySelector('[data-testid="rv-plan-planned"] [data-testid="rv-slot"] button')`;
 
@@ -227,7 +228,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 
-  test(`on a phone the plan and a step are full screen, with no dock (${language})`, { timeout: 180000 }, async () => {
+  test(`on a phone the plan, a batch and a step are full screen, with no dock (${language})`, { timeout: 180000 }, async () => {
     const fixture = await mock(language);
     try {
       await browser(async (b) => {
@@ -253,6 +254,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await full(`document.querySelector('[data-testid="rv-plan"]')`);
         await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
         await stackAll(b);
+        await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] button.bx-bb').click()`);
+        await full(`document.querySelector('[data-testid="rv-panel"]')?.closest('dialog')`);
+        await evaluate(`document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`);
+        await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
         await evaluate(`${RIVER}.querySelector('[data-batch-id="q1-b1"] bx-step-card button').click()`);
         await full(`document.querySelector('[data-testid="wg-detail"]')?.closest('dialog')`);
         assert.deepEqual(errors, [], 'no page errors');

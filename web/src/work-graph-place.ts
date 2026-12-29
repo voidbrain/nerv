@@ -1,4 +1,4 @@
-import { Component, inject, input, type DestroyRef } from '@angular/core';
+import { afterNextRender, Component, inject, input, type DestroyRef, type Injector } from '@angular/core';
 import { Language } from './language.ts';
 import type { PlacedNode } from './work-graph-layout.ts';
 
@@ -110,4 +110,18 @@ export function sheetRoom(sheet: Element | null | undefined, cleanup: (then: () 
     observer.disconnect();
     style.removeProperty('--wg-sheet-room');
   });
+}
+
+/**
+ * The step's card gets the focus once it is drawn, unless something else has it: after a move to another lane, which
+ * draws it anew, and after the chip that ends the chain, which goes with it.
+ */
+export function focusDrawn(host: HTMLElement, card: string, injector: Injector): void {
+  afterNextRender(
+    () => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      host.querySelector<HTMLElement>(card)?.focus();
+    },
+    { injector },
+  );
 }

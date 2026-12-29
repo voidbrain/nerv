@@ -1,9 +1,11 @@
 import type { DockLabels } from '@voidbrain/bricks/components';
 
-/** F-261-T01: the River's column of panels in words: its name, the calendar's short title and 🧱 Bricks bx-dock's own words. */
+/** F-261-T01: the River's column of panels in words: its name, its panels' titles and 🧱 Bricks bx-dock's own words. */
 interface DockWords {
   readonly column: string;
   readonly calendar: string;
+  readonly step: string;
+  readonly landing: string;
   readonly labels: DockLabels;
 }
 
@@ -11,6 +13,8 @@ export const DOCK_WORDS: { readonly it: DockWords; readonly en: DockWords } = {
   it: {
     column: 'Pannelli del fiume',
     calendar: 'Calendario',
+    step: 'Passo',
+    landing: 'Arrivo',
     labels: {
       arrange: 'Disponi {panel}',
       up: 'Sposta su',
@@ -41,6 +45,8 @@ export const DOCK_WORDS: { readonly it: DockWords; readonly en: DockWords } = {
   en: {
     column: 'River panels',
     calendar: 'Calendar',
+    step: 'Step',
+    landing: 'Landing',
     labels: {
       arrange: 'Arrange {panel}',
       up: 'Move up',

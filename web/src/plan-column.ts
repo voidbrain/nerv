@@ -1,5 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, output, signal, type TemplateRef } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  type TemplateRef,
+  viewChild,
+} from '@angular/core';
 import {
   AREA_COLOR_TOKEN,
   BxCalendar,
@@ -36,6 +46,15 @@ import { GroupPanel } from './group-panel.ts';
 import { Language } from './language.ts';
 
 type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
+
+/** F-261-T02: a batch, a step or a landing opened on the River. */
+export interface OpenedPanel {
+  readonly id: 'step' | 'batch' | 'train';
+  readonly heading: string;
+  readonly summary: string;
+  readonly body: TemplateRef<unknown>;
+  readonly close: () => void;
+}
 
 /**
  * F-181-T13: the river's plan column: one 🧱 Bricks bx-calendar in its day-cell look (planner; Week and Month), with
@@ -167,6 +186,11 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
     @if (docked()) {
       <!-- F-261-T01 (panels-default-1440.png): one column of panels, 320 px, as tall as the River whatever it holds. -->
       <bx-dock class="rp-dock" storageKey="nerv.river.dock" [label]="words().column" [labels]="words().labels">
+        @for (p of opened(); track p.id) {
+          <ng-template [bxDockPanel]="p.id" [heading]="p.heading" [summary]="p.summary" closable (closed)="p.close()">
+            <ng-container [ngTemplateOutlet]="p.body" />
+          </ng-template>
+        }
         @if (openGroup(); as g) {
           <ng-template
             bxDockPanel="slot"
@@ -354,11 +378,19 @@ export class PlanColumn {
   /** The Run block, which the River fills, and its one line while its panel is folded. */
   readonly run = input.required<TemplateRef<unknown>>();
   readonly runSummary = input('');
+  /** F-261-T02: what the reader opened, each a panel on top of the plan's until it is closed. */
+  readonly opened = input<readonly OpenedPanel[]>([]);
   readonly stepOpen = output<string>();
   /** F-181-T15: Assign to… asked for a step, at a point in the viewport. */
   readonly assignMenu = output<{ id: string; x: number; y: number }>();
   /** F-181-T15: a step dropped on the calendar. */
   readonly assignDrop = output<CalendarStepDrop>();
+
+  private readonly dock = viewChild(BxDock);
+  /** Unfolds an open panel and brings it to the front: another step or batch was picked while it was there. */
+  show(id: OpenedPanel['id']): void {
+    this.dock()?.show(id);
+  }
 
   private readonly store = inject(ForecastStore);
   private readonly lang = inject(Language);

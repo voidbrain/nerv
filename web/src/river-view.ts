@@ -14,11 +14,13 @@ import {
   output,
   type TemplateRef,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
   BxAlert,
   BxButton,
+  BxDialog,
   BxIconButton,
   BxLandingBoard,
   BxRiver,
@@ -110,7 +112,8 @@ import { blockText } from './runway-panel.ts';
 import { RequestError, Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
-import { PlanColumn } from './plan-column.ts';
+import { DOCK_WORDS } from './dock-words.ts';
+import { PlanColumn, type OpenedPanel } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { runErrorText } from './queue-length.ts';
 import { QueueSaveLines } from './queue-save-lines.ts';
@@ -222,6 +225,7 @@ interface ServedBatch extends ServedLane {
     AssignMenu,
     BxAlert,
     BxButton,
+    BxDialog,
     BxIconButton,
     BxLandingBoard,
     BxRiver,
@@ -331,6 +335,54 @@ interface ServedBatch extends ServedLane {
         [on]="dependencyLines()"
         (pressed)="dependencyLines.set(!dependencyLines())"
       />
+    </ng-template>
+    <!-- F-261-T02: what a click opens, a panel of the dock beside the River. -->
+    <ng-template #trainBody>
+      @if (trainPanel(); as tp) {
+        <bx-train-panel
+          data-testid="rv-train-panel"
+          [train]="tp.train"
+          [project]="tp.project"
+          [batches]="tp.batches"
+          [labels]="trainLabels()"
+          (closed)="closeTrain()"
+        />
+      }
+    </ng-template>
+    <ng-template #batchBody>
+      @if (picked(); as g) {
+        <div class="rv-panel">
+          <!-- A batch whose steps are done says so apart from where its PRs stand, and opens their train's panel; a train
+               the River does not draw is a link to GitHub. -->
+          @if (pickedLanding(); as l) {
+            <div class="rv-landing" data-testid="rv-landing">
+              <p>{{ t().rvStepsFinished }}</p>
+              <p>
+                {{ l.line }}
+                @if (l.drawn; as train) {
+                  · <button type="button" class="rv-train-open" (click)="openTrain(train, selected())">{{ l.train?.label }}</button>
+                } @else if (l.train; as tr) {
+                  ·
+                  <a [href]="tr.href" target="_blank" rel="noopener"
+                    >{{ tr.label }} <span class="bx-sr-only">({{ t().rvNewTab }})</span></a
+                  >
+                }
+              </p>
+            </div>
+          }
+          <nerv-group-panel
+            data-testid="rv-panel"
+            [group]="g"
+            [repos]="repos()"
+            [nodes]="nodes()"
+            [working]="working()"
+            [active]="activeStep().get(g.id) ?? null"
+            [jobs]="stepJobs()"
+            (stepOpen)="openStep($event)"
+            (closed)="closePanel()"
+          />
+        </div>
+      }
     </ng-template>
     <ng-template #runBlock>
       <nerv-run-block
@@ -466,7 +518,7 @@ interface ServedBatch extends ServedLane {
         />
       </bx-river>
       }
-      @if (planOpen() || (wide() && !picked() && !trainPanel())) {
+      @if (planOpen() || wide()) {
         <div
           class="rv-plan"
           [class.rv-plan-full]="planOpen()"
@@ -496,64 +548,19 @@ interface ServedBatch extends ServedLane {
             [docked]="!planOpen()"
             [run]="runBlock"
             [runSummary]="runSummary()"
-            (stepOpen)="stepOpen.emit($event)"
+            [opened]="panels()"
+            (stepOpen)="openStep($event)"
             (assignMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
             (assignDrop)="assign()?.drop($event)"
           />
         </div>
-      } @else if (trainPanel(); as tp) {
-        <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
-          <bx-train-panel
-            data-testid="rv-train-panel"
-            [train]="tp.train"
-            [project]="tp.project"
-            [batches]="tp.batches"
-            [labels]="trainLabels()"
-            (closed)="closeTrain()"
-          />
-        </div>
-      } @else if (picked(); as g) {
-        <!-- Owner 2026-12-13: the Run summary stays on top of the column while a batch panel takes it. -->
-        <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
-          <button
-            type="button"
-            class="rv-btn rv-run-line"
-            data-testid="rv-run-line"
-            [attr.title]="runSummary() + ' · ' + t().rvRunLineOpen"
-            (click)="openRun()"
-          >
-            {{ t().rvRun }} · {{ runSummary() }}
-          </button>
-          <!-- A batch whose steps are done says so apart from where its PRs stand, and opens their train's panel; a train
-               the River does not draw is a link to GitHub. -->
-          @if (pickedLanding(); as l) {
-            <div class="rv-landing" data-testid="rv-landing">
-              <p>{{ t().rvStepsFinished }}</p>
-              <p>
-                {{ l.line }}
-                @if (l.drawn; as train) {
-                  · <button type="button" class="rv-train-open" (click)="openTrain(train, selected())">{{ l.train?.label }}</button>
-                } @else if (l.train; as tr) {
-                  ·
-                  <a [href]="tr.href" target="_blank" rel="noopener"
-                    >{{ tr.label }} <span class="bx-sr-only">({{ t().rvNewTab }})</span></a
-                  >
-                }
-              </p>
-            </div>
-          }
-          <nerv-group-panel
-            data-testid="rv-panel"
-            [group]="g"
-            [repos]="repos()"
-            [nodes]="nodes()"
-            [working]="working()"
-            [active]="activeStep().get(g.id) ?? null"
-            [jobs]="stepJobs()"
-            (stepOpen)="stepOpen.emit($event)"
-            (closed)="closePanel()"
-          />
-        </div>
+      } @else {
+        <!-- On a phone a batch or a landing is full screen, as a step is (🧱 Bricks' side sheet, full width under 480 px). -->
+        @for (p of panels(); track p.id) {
+          <bx-dialog side [open]="true" [label]="p.heading + ' ' + p.summary" (closed)="p.close()">
+            <ng-container [ngTemplateOutlet]="p.body" />
+          </bx-dialog>
+        }
       }
     </div>
   `,
@@ -572,10 +579,6 @@ interface ServedBatch extends ServedLane {
     @media (min-width: 900px) {
       /* 320 px, as drawn, and 2 px less between: at 1440 px the River keeps four queues with every line on. The dock
          brings its own room, and the reader can drag it wider. */
-      .rv-wrap:has(.rv-panel) {
-        grid-template-columns: minmax(0, 1fr) 320px;
-        column-gap: 0.875rem;
-      }
       .rv-wrap:has(.rv-plan:not(.rv-plan-full)) {
         grid-template-columns: minmax(0, 1fr) auto;
         column-gap: 0;
@@ -596,16 +599,12 @@ interface ServedBatch extends ServedLane {
         grid-template-rows: auto minmax(0, 1fr);
       }
       .rv-river,
-      .rv-panel,
       .rv-plan:not(.rv-plan-full) {
         grid-row: -2 / -1;
       }
       .rv-river {
         min-block-size: 0;
         overflow: clip;
-      }
-      .rv-panel {
-        max-block-size: 100%;
       }
       .rv-plan:not(.rv-plan-full),
       .rv-plan:not(.rv-plan-full) nerv-plan-column {
@@ -855,31 +854,12 @@ interface ServedBatch extends ServedLane {
         inline-size: 100%;
       }
     }
-    /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
     .rv-panel {
-      align-self: start;
-      position: sticky;
-      top: 0;
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: var(--bx-space-2);
-      min-inline-size: 0;
-    }
-    .rv-panel nerv-group-panel {
-      flex: 1 1 auto;
-      min-block-size: 0;
-    }
-    /* One line: the runs in words, cut with an ellipsis (the whole line in the title). */
-    .rv-run-line {
-      flex: none;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      text-align: start;
     }
     /* The finished steps over where their PRs stand, each line whole (it wraps), the train a link. */
     .rv-landing {
-      flex: none;
       padding: var(--bx-space-2) var(--bx-space-3);
       border: 1px solid var(--border);
       border-radius: var(--bx-radius);
@@ -932,6 +912,9 @@ export class RiverView {
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
+  /** F-261-T02: the open step, drawn in the column beside the River; null: none, or the page shows it. */
+  readonly step = input<{ name: string; body: TemplateRef<unknown> } | null>(null);
+  readonly stepClose = output<void>();
   /** F-191-T13: scroll the landing board into view once, as soon as a train in flight is drawn. */
   readonly atLanding = input(false);
 
@@ -1003,14 +986,9 @@ export class RiverView {
    * scroll area's top: that area is at most that tall, so it fills the room below the header and scrolls inside.
    */
   protected readonly room = signal<number | null>(null);
-  /**
-   * F-181-T23: the room below the river's top, for the column under it on a narrow window (the batch panel); beside the
-   * river (900 px and wider) the grid row caps the column instead.
-   */
-  protected readonly columnRoom = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
-  protected readonly wide = signal(false);
+  readonly wide = signal(false);
   /** The area that scrolls the river (the Workshop view, else none: the window). */
   private readonly scrollBox = signal<HTMLElement | null>(null);
   /** F-181-T13: the plan column open full screen (a phone's Plan button). */
@@ -1028,9 +1006,11 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
-    // B-356-T01: a batch picked takes the column from a train's panel.
+    // B-356-T01: a batch picked takes the place of a train's panel.
     effect(() => {
-      if (this.selected() !== null) this.openedTrain.set(null);
+      if (this.selected() === null) return;
+      this.openedTrain.set(null);
+      untracked(() => this.column())?.show('batch');
     });
     void this.viewsStore.read();
     // F-191-T13: the agenda's train line: once a train in flight is drawn, the landing board scrolls into view.
@@ -1096,7 +1076,6 @@ export class RiverView {
               (river && area ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom : 0) -
               16;
         this.room.set(Math.max(96, Math.floor(room)));
-        this.columnRoom.set(Math.max(160, Math.floor(height - top(river)) - 16));
       };
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
@@ -1512,9 +1491,58 @@ export class RiverView {
       batches: this.batches().filter((b) => b.train === train.id),
     };
   });
+  private readonly trainBody = viewChild.required<TemplateRef<unknown>>('trainBody');
+  private readonly batchBody = viewChild.required<TemplateRef<unknown>>('batchBody');
+  private readonly column = viewChild(PlanColumn);
+  /** F-261-T02: the step, the landing and the batch open now. */
+  protected readonly panels = computed((): OpenedPanel[] => {
+    const step = this.step();
+    const train = this.trainPanel();
+    const g = this.picked();
+    return [
+      ...(step
+        ? [
+            {
+              id: 'step' as const,
+              heading: this.words().step,
+              summary: step.name,
+              body: step.body,
+              close: () => this.stepClose.emit(),
+            },
+          ]
+        : []),
+      ...(train
+        ? [
+            {
+              id: 'train' as const,
+              heading: this.words().landing,
+              summary: train.train.label,
+              body: this.trainBody(),
+              close: () => this.closeTrain(),
+            },
+          ]
+        : []),
+      ...(g
+        ? [
+            {
+              id: 'batch' as const,
+              heading: this.t().gpBatch,
+              summary: `${queueName(g.queue)}·${g.number}`,
+              body: this.batchBody(),
+              close: () => this.closePanel(),
+            },
+          ]
+        : []),
+    ];
+  });
+  private readonly words = computed(() => DOCK_WORDS[this.lang.lang() === 'it' ? 'it' : 'en']);
+  protected openStep(id: string): void {
+    this.stepOpen.emit(id);
+    this.column()?.show('step');
+  }
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
-   * B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. Review of
+   * B-356-T01: a train's head opens its panel (the batch panel makes way) and takes the focus. Review of
    * #1925: on its heading (tabindex -1), not its close button, whose tooltip then covered the facts below it, until
    * 🧱 Bricks shows that tooltip only on hover or :focus-visible.
    */
@@ -1522,6 +1550,8 @@ export class RiverView {
     this.trainFrom = from;
     this.selected.set(null);
     this.openedTrain.set(train.id);
+    // The dock gives its panel the focus itself.
+    if (this.wide()) return this.column()?.show('train');
     afterNextRender(
       () => {
         const heading = this.host.nativeElement.querySelector<HTMLElement>('bx-train-panel .bx-tp-title');
@@ -1571,18 +1601,6 @@ export class RiverView {
       ),
     );
   });
-  /** F-181-T32: the Run summary opens the Run panel in place of the batch panel (full screen on a phone). */
-  protected openRun(): void {
-    if (!this.wide()) {
-      this.planOpen.set(true);
-      return;
-    }
-    this.selected.set(null);
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[data-testid="rv-run-row"] summary')?.focus(),
-      { injector: this.injector },
-    );
-  }
   protected closePanel(): void {
     const id = this.selected();
     if (id === null) return;
@@ -1597,6 +1615,12 @@ export class RiverView {
   protected pressAt(e: PointerEvent | null): void {
     this.press = e && { x: e.clientX, y: e.clientY };
   }
+  /** F-261-T02: a click in the column, on a batch or on a landing leaves the open step in its panel. */
+  inColumn(e: Event): boolean {
+    return e
+      .composedPath()
+      .some((el) => el instanceof Element && el.matches('.rv-plan, bx-batch-band, bx-landing-board'));
+  }
   /** The panel is open and the task panel or the chat does not hold the page: a click or Escape is the river's. */
   private ours(e: Event, inside: string): boolean {
     if (this.selected() === null || document.documentElement.classList.contains('wg-sheet-open')) return false;
@@ -1606,11 +1630,11 @@ export class RiverView {
     const p = this.press;
     this.press = null;
     if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
-    // The phone's full-screen plan and its buttons lie over the panel: they leave it open.
-    if (this.ours(e, 'bx-batch-band, nerv-group-panel, nerv-workshop-chat, .rv-plan, .rv-plan-open')) this.closePanel();
+    // The column, and the phone's full-screen panels and their buttons, leave it open.
+    if (this.ours(e, 'bx-batch-band, bx-dialog, nerv-workshop-chat, .rv-plan, .rv-plan-open')) this.closePanel();
   }
   protected escape(e: Event): void {
-    if (this.planOpen() || !this.ours(e, 'nerv-workshop-chat')) return;
+    if (e.defaultPrevented || this.planOpen() || !this.ours(e, 'nerv-workshop-chat')) return;
     e.preventDefault();
     this.closePanel();
   }
@@ -2687,7 +2711,7 @@ export class RiverView {
   });
   /** F-181-T24: bx-river's stepOpen, from a pool chip, a Parked row or a stacked band's step card (🧱 Bricks:B-041). */
   protected openPoolStep(id: string): void {
-    this.stepOpen.emit(this.stepIds().get(id) ?? id);
+    this.openStep(this.stepIds().get(id) ?? id);
   }
   protected readonly pool = computed(() => this.toPool(this.whatIfPlan()?.pool ?? this.poolPlan(), this.drawnCount()));
   /** B-435-T03: a collapsed group hides its milestones (🧱 Bricks draws them under it; see the class comment). */
