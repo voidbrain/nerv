@@ -15,7 +15,10 @@
     "Tokens read again from the cache are shown apart from new ones: they are most of the count and the least of the cost",
     "A change after a rule is shown, never called its effect: the text says how many sessions stand behind each side, and says nothing under ten",
     "Every agent counts: Claude's jobs, sessions in a terminal and their helper agents, Codex, Gemini and OpenCode; one whose use can't be read is named as missing beside the figure. Owner 2026-12-29: \"are you using data from every agent?\"",
-    "A day without jobs is an empty place, not a line across it, and a change of the program or model that runs the jobs is a mark like a rule is: on 22 December it was the reason, not the rules"
+    "A day without jobs is an empty place, not a line across it, and a change of the program or model that runs the jobs is a mark like a rule is: on 22 December it was the reason, not the rules",
+    "Owner 2026-12-29: \"they all report time and tokens\". Counted that day from the logs of this Mac, 14 to 29 December, each message once: 25,275 million tokens, of which helper agents 18,115 (72%), sessions in a terminal 5,840 (23%), coding jobs 1,320 (5%); 24,390 were read again from the cache. The Summary shows these three apart, never the coding jobs alone",
+    "A helper agent that stays on for hours is named: on 23 December the median helper ran 193 minutes and used 25 million tokens, on 28 December under a minute and 0.13 million",
+    "Gemini in a terminal: its counts are not in a form NERV reads yet; it is named as missing until they are"
   ],
   "dependsOn": [
     "F-166-T27",
