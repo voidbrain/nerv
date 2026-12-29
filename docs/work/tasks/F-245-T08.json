@@ -53,6 +53,10 @@
     {
       "pr": 3046,
       "note": "built"
+    },
+    {
+      "pr": 3056,
+      "note": "the dead index link removed"
     }
   ]
 }

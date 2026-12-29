@@ -38,5 +38,10 @@
   "areas": [
     "one-version"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 3056,
+      "note": "planned"
+    }
+  ]
 }
