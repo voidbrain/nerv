@@ -27,11 +27,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
+    "estimate": "closed",
     "basis": "Estimated 2026-12-10. Not a measurement.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
