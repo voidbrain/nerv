@@ -35,5 +35,10 @@
   "areas": [
     "one-version"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 3064,
+      "note": "built"
+    }
+  ]
 }
