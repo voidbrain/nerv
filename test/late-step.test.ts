@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forecast, type ForecastSettings, type Speed } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { lateMax, lateStep } from '../src/late-step.ts';
+import { lateCardNote, lateMax, lateStep } from '../src/late-step.ts';
 import type { WorkshopArea } from '../src/workshop-areas.ts';
+import { HOLDS_UP_WORDS } from '../web/src/holds-up-words.ts';
 
 const now = new Date(2030, 0, 7, 0, 0).getTime();
 const speed: Speed = { hoursPerDay: 8, medianRatio: 1, highRatio: 1, samples: 9 };
@@ -147,4 +148,128 @@ test('F-275-T02: one run on a graph of 1,700 steps is measured, and stays well u
 
 test('F-275-T02: the slider reaches twice the step’s hours, and a working day at least', () => {
   assert.deepEqual([lateMax(1), lateMax(null), lateMax(4), lateMax(10.2)], [8, 8, 8, 21]);
+});
+
+test('at 0 h, with a done or implemented step, or with an area without a date, no forecast runs or breaks', () => {
+  const nodes = [
+    step('D', 'garden', [], { state: 'done' }),
+    step('I', 'garden', [], { status: 'implemented' }),
+    step('A', 'door', ['D', 'I'], { agentHours: 5 }),
+  ];
+  const base = run(nodes);
+  let calls = 0;
+  const counted = (list: readonly WorkGraphNode[]) => {
+    calls++;
+    return run(list);
+  };
+  for (const [id, extra] of [
+    ['alpha:A', 0],
+    ['alpha:A', -2],
+    ['alpha:A', Number.NaN],
+    ['alpha:A', Number.POSITIVE_INFINITY],
+    ['alpha:D', 5],
+    ['alpha:I', 5],
+  ] as const) {
+    const l = lateStep(nodes, AREAS, base, counted, id, extra);
+    assert.deepEqual([l.steps.size, l.areas.length], [0, 0], `${id} +${extra}h`);
+  }
+  assert.equal(calls, 0, 'no second forecast runs at 0 h, invalid extra, or when the step has no work left');
+
+  // Garden and Weather have no open steps (null dates in areaForecast); only Door moves.
+  const moved = lateStep(nodes, AREAS, base, run, 'alpha:A', 4);
+  assert.deepEqual(
+    moved.areas.map((a) => a.ref),
+    ['alpha:door'],
+  );
+});
+
+test('an area moved only because an unrelated step there waited for its turn has waits: false, also when unlisted', () => {
+  // Garden has A (2 h) and independent F (5 h); unlisted Attic has independent U (1 h).
+  // Planned on 1 queue (8 h/day): A ends 06:00 day 1, F ends 21:00 day 1 (Garden day 1), U ends 00:00 day 2 (Attic day 2).
+  // With A +2 h (4 h): A ends 12:00 day 1 (still day 1!), F is pushed to 03:00 day 2, U stays on day 2 (06:00).
+  const nodes = [
+    step('A', 'garden', [], { placement: 1, agentHours: 2 }),
+    step('F', 'garden', [], { placement: 2, agentHours: 5 }),
+    step('U', 'attic', [], { placement: 3, agentHours: 1 }),
+  ];
+  const byTurn = late(nodes, 'A', 2);
+  assert.equal(byTurn.steps.has('alpha:A'), false, 'A itself still lands on day 1');
+  assert.deepEqual(
+    byTurn.areas.map((a) => [a.ref, a.title, a.waits]),
+    [['alpha:garden', 'Garden', false]],
+    'Garden moved only because F waited for its turn on the queue',
+  );
+
+  // With A +8 h (10 h): A itself lands on day 2 (past Garden day 1), and unlisted Attic is pushed to day 3 for its turn.
+  const byStep = late(nodes, 'A', 8);
+  assert.equal(byStep.steps.has('alpha:A'), true);
+  assert.deepEqual(
+    byStep.areas.map((a) => [a.ref, a.title, a.waits]),
+    [
+      ['alpha:garden', 'Garden', true],
+      ['alpha:attic', 'attic', false],
+    ],
+  );
+});
+
+test('an unestimated agent step with ownerHours: 0 stays on the agent queue when made longer', () => {
+  const nodes = [
+    step('A', 'garden', [], {
+      placement: 1,
+      agentHours: null,
+      remainingHours: null,
+      ownerHours: 0,
+      estimateMissing: true,
+    }),
+    step('E', 'door', [], { placement: 2, agentHours: 6 }),
+  ];
+  // Planned: A is 0 h on the agent queue, E ends at 18:00 day 1. With A +3 h on the agent queue, E moves to day 2.
+  const l = late(nodes, 'A', 3);
+  assert.deepEqual(
+    l.areas.map((a) => [a.ref, a.waits, a.atLeast]),
+    [['alpha:door', false, true]],
+  );
+});
+
+test('a step with null hours keeps atLeast in lateStep even when estimateMissing is false', () => {
+  const nodes = [
+    step('A', 'garden', [], { placement: 1, agentHours: null, remainingHours: null, estimateMissing: false }),
+    step('B', 'door', ['A'], { placement: 2, agentHours: 6 }),
+  ];
+  // Planned: A is 0 h (atLeast), B ends 18:00 day 1 (atLeast). With A +3 h, B lands at 03:00 day 2 and stays atLeast.
+  const l = late(nodes, 'A', 3);
+  assert.equal(l.steps.get('alpha:B')?.atLeast, true);
+  assert.deepEqual(
+    l.areas.map((a) => [a.ref, a.waits, a.atLeast]),
+    [['alpha:door', true, true]],
+  );
+});
+
+test('card notes and slider words format dates through src/dates.ts and handle singular/plural in en and it', () => {
+  const wordsEn = { ...HOLDS_UP_WORDS.en, wgAtLeast: 'at least' };
+  const wordsIt = { ...HOLDS_UP_WORDS.it, wgAtLeast: 'almeno' };
+  const jan8 = new Date(2030, 0, 8, 12, 0).getTime();
+  const jan10 = new Date(2030, 0, 10, 12, 0).getTime();
+  const nextYear = new Date(2031, 0, 2, 12, 0).getTime();
+
+  assert.equal(
+    lateCardNote({ end: jan8, endHigh: jan8, atLeast: false, days: 1 }, now, 'en', wordsEn),
+    'Now 8 Jan, 1 day later',
+  );
+  assert.equal(
+    lateCardNote({ end: jan8, endHigh: jan10, atLeast: false, days: 2 }, now, 'it', wordsIt),
+    'Ora 8 gen – 10 gen, 2 giorni dopo',
+  );
+  assert.equal(
+    lateCardNote({ end: nextYear, endHigh: nextYear, atLeast: true, days: 3 }, now, 'en', wordsEn),
+    'Now at least 2 Jan 2031, 3 days later',
+  );
+
+  // Standalone lines start with a capital letter, and 1 vs many dates/areas have distinct English and Italian forms.
+  assert.match(HOLDS_UP_WORDS.en.huLateReading, /^[A-Z]/);
+  assert.match(HOLDS_UP_WORDS.it.huLateReading, /^[A-Z]/);
+  assert.equal(HOLDS_UP_WORDS.en.huLateOne, 'With {h} h more work, this date moves:');
+  assert.equal(HOLDS_UP_WORDS.it.huLateOne, 'Con {h} h di lavoro in più questa data si sposta:');
+  assert.equal(HOLDS_UP_WORDS.en.huLateApartMany, 'Wait for their turn, not for this step:');
+  assert.equal(HOLDS_UP_WORDS.it.huLateApartMany, 'Aspettano il loro turno, non questo passo:');
 });

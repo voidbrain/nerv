@@ -4,7 +4,7 @@
  * TypeScript, no I/O.
  */
 import { areaForecast, isoDay, stepHours, type Forecast } from './forecast.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 
 /** The room is looked for up to this many hours; past it the answer is "at least". */
@@ -160,8 +160,12 @@ export function* lateRoom(
   return out;
 }
 
-/** The step with `more` hours of work on top of what is left. */
+/** The step with `more` hours of work on top of what is left, in its own lane. */
 export function longer(n: WorkGraphNode, more: number): WorkGraphNode {
-  const hours = (stepHours(n) ?? 0) + more;
-  return { ...n, remainingHours: hours, ...(n.ownerHours === null ? {} : { ownerHours: hours }) };
+  const base = stepHours(n);
+  const hours = (base ?? 0) + more;
+  const estimateMissing = n.estimateMissing || base === null;
+  return isOwnersStep(n)
+    ? { ...n, ownerHours: hours, remainingHours: hours, estimateMissing }
+    : { ...n, remainingHours: hours, estimateMissing };
 }
