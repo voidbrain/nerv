@@ -7,7 +7,7 @@
 // outside a worktree, such as a viewer the person still looks at, stays. After /clear or a resume the work goes on: nothing.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Processes from `lsof -d cwd -FpRcn` output: one { pid, parent, cwd, command } per process. */
@@ -26,11 +26,10 @@ export function parseLsof(text) {
 /** The processes whose folder is the worktree or inside it; never `self` nor what started it: the shell, the agent and
  * its terminal are the session, not something it left. */
 export function leftProcesses(worktree, processes, self = process.pid) {
-  const base = worktree.replace(/\/+$/, '');
   const parents = new Map(processes.map((p) => [p.pid, p.parent]));
   const session = new Set();
   for (let pid = self; pid > 0 && !session.has(pid); pid = parents.get(pid) ?? 0) session.add(pid);
-  return processes.filter((p) => !session.has(p.pid) && (p.cwd === base || p.cwd.startsWith(`${base}/`)));
+  return processes.filter((p) => !session.has(p.pid) && !/^\.\.([\\/]|$)/.test(relative(worktree, p.cwd)));
 }
 
 /** The processes `id`'s session started and left in a linked worktree; never the session itself. */

@@ -216,6 +216,11 @@ const real = (path) => {
   return resolve(realpathSync(p), ...rest);
 };
 const inside = (root, path) => relative(real(root), real(path)).split('\\').join('/');
+/** `path` is `folder` or in it, on every system (Windows writes its paths with \\). */
+const holds = (folder, path) => {
+  const at = inside(folder, path);
+  return !isAbsolute(at) && !/^\.\.(\/|$)/.test(at);
+};
 
 // agent types that only read, search or review: they do no work a brief governs
 const READ_ONLY_AGENTS = new Set([
@@ -353,14 +358,14 @@ function sharedCheckout(dir) {
 /** That folder when the checkout follows the harness and is no trial in the temp folder, or ''. */
 const harnessCheckout = (dir) => {
   const top = sharedCheckout(dir);
-  return top && !real(top).startsWith(`${real(tmpdir())}/`) && existsSync(resolve(top, '.harness.json')) ? top : '';
+  return top && !holds(tmpdir(), top) && existsSync(resolve(top, '.harness.json')) ? top : '';
 };
 /** The folder of guard.fixedFolders that holds `path`, or ''. */
 const fixedFolder = (root, path) => {
   const at = resolve(root, '.harness.json');
   const folders = path && existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')).guard?.fixedFolders ?? []) : [];
   const full = folders.map((f) => resolve(root, f.replace(/^~(?=\/|$)/, homedir())));
-  return full.find((f) => `${real(path)}/`.startsWith(`${real(f)}/`)) ?? '';
+  return full.find((f) => holds(f, path)) ?? '';
 };
 /** The folder whose branch or files a git or gh command line changes, or null when it changes neither. Going back to the
  * default branch, a fast-forward and the way out of a stopped merge are the repair, not the breach. */
