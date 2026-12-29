@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-647-T02",
+  "parent": "B-647",
+  "title": "Failing test first: Coding's close button puts away the place of a terminal that is in its own window",
+  "goal": "A press on close never ends a terminal that goes on elsewhere",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first in test/own-window.browser.mjs: the place is minimized, the terminal and its own window stay",
+    "The own window's close button still ends the terminal (same test); Files windows close as before",
+    "2026-12-29, implemented. Left: CI, and a review by someone who did not build it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/terminals-panel.ts",
+    "test/own-window.browser.mjs",
+    "docs/decisions/coding-context-and-windows.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}
