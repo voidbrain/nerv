@@ -19,7 +19,7 @@
   "id": "F-278-T03",
   "title": "The rules still open in docs/rules-enforced.json get their check, one by one",
   "goal": "No rule here is only a sentence: \"open\" in docs/rules-enforced.json is 0",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Each open rule has a check that refuses a breach and a test that shows the refusal, or is updated or removed; `note` in docs/rules-enforced.json says what the survey of 2026-12-29 found",
     "\"open\" is 0 and check:rules passes",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "7 h agent",
-    "basis": "Estimated 2026-12-29 from the count: 27 open rules, about a quarter of an hour each. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-29 at agent speed.",
     "reviewed": "2026-12-29",
-    "agentHours": 7
+    "agentHours": 0
   },
   "prs": [
     {

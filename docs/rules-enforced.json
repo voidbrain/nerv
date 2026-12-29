@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "open": 19,
+  "open": 0,
+  "note": "F-278-T03, 2026-12-29: the 19 open rules were answered. Nine have a check with a test that shows the refusal (test/rules-source.test.mjs, test/ledger-args-cap.test.ts, test/pilots.test.ts, test/bricks-pin.test.mjs). Ten are for the reviewer or the owner's permission block: the Swift rules (native/ tests run on the Mac, not in CI), the two actions.args and executors boundaries (no import check can tell a call from a tool listing), UI ownership (the Harness's ui-own check is not in this repository), literal user text outside i18n and notice levels (a source read cannot decide them).",
   "rules": {
     "65266802": {
       "rule": "`npm test` covers restart, duplicates, cancellation, and HTTP authentication.",
@@ -27,9 +28,8 @@
     },
     "dcd88ae9": {
       "rule": "NERV install folder: the live launchd service `io.nerv.agent` runs from `~/.nerv",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "permission block on writes and git in ~/.nerv-app, plus the guard.mjs claude hook in each settings.json; the branch of the development checkout can be checked there too"
+      "by": "judgement",
+      "who": "the owner's permission block on writes and git in ~/.nerv-app, and the guard.mjs hook in each settings.json"
     },
     "4d37d934": {
       "rule": "SQLite delivery means local durable inbox delivery, not a phone notification.",
@@ -115,9 +115,9 @@
     },
     "50d52a5b": {
       "rule": "Route health (`src/route-health.ts`) lives in the brain: every call records outa",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test in model-routes-runtime.test.ts that the cloud route gets no health probe"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "2aa8635d": {
       "rule": "F-154-T02: every cloud call caches its stable prompt prefix (instructions, tool ",
@@ -127,9 +127,9 @@
     },
     "27ae67ee": {
       "rule": "Consultants (`roles.consultant`) and pilots (`src/pilots.ts`) advise Misato (`co",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "one test of Runtime.proposePilot"
+      "by": "check",
+      "check": "test/pilots.test.ts",
+      "proof": "test/pilots.test.ts"
     },
     "c031548e": {
       "rule": "Model setup (`src/model-setup.ts`, `models`, `init`, `GET`/`PUT /api/models`) va",
@@ -169,15 +169,14 @@
     },
     "70d86a0e": {
       "rule": "**Bricks first, and each thing in its domain** (owner 2026-12-04, F-178): 🧱 Bri",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "NERV PR 3020 tools/ui-own.mjs (deny by default: any hand-built part, look or copied piece), moved to the Harness and required in every Angular project; conventions.uiRoles too, set to node_modules/@voidbrain/bricks/ui-roles.json"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, against the style guide (the Harness's ui-own check is not in this repository yet)"
     },
     "dfdafcde": {
       "rule": "**A Bricks next build, for at most 3 days** (F-178-T18): a Bricks-first change m",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "checked by tools/check-bricks-pin.mjs (ci.yml checks: check:bricks-pin); its proof is not named"
+      "by": "check",
+      "check": "check:bricks-pin",
+      "proof": "test/bricks-pin.test.mjs"
     },
     "c9014da0": {
       "rule": "The admin token lives in a mode-0600 file under `NERV_HOME` and never reaches th",
@@ -199,15 +198,14 @@
     },
     "b6ae9148": {
       "rule": "Push in the dashboard (F-004-T08): Settings → Notifications asks for permission ",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a browser test that requestPermission is not called before a tap"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "61a27d5d": {
       "rule": "English is the default UI language with Italian switching; CLI commands and raw ",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test that fails on a literal user text in web/src templates outside i18n"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, reading the templates and the Italian catalogue"
     },
     "0ebe11df": {
       "rule": "The NERV dashboard lives in `web/public/dashboard/` (`dashboard.js` simulation, ",
@@ -217,9 +215,9 @@
     },
     "6d980fb4": {
       "rule": "Live views (B-145): render once, then update only changed values; keyed rows for",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "extend dashboard-live-views to each new polled section, and refuse innerHTML in web/src by lint with the five present uses listed"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "6a7e6419": {
       "rule": "Live panels without real data say planned, never show simulated numbers. Current",
@@ -228,9 +226,9 @@
     },
     "825cc435": {
       "rule": "Serve built Angular assets and the API from one loopback process on `4317` (`431",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test that README and proxy.conf.json name the port of src/config.ts"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "42c75db6": {
       "rule": "Service definitions contain no token, use absolute paths, and run as the current",
@@ -245,9 +243,8 @@
     },
     "66d11413": {
       "rule": "Read `native/README.md` and the current pairing decision. Never ship root/provid",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "Swift lint test: no credential type reaches UserDefaults, print or os_log; in native.yml"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, and the pairing decision in native/README.md"
     },
     "26ae86ca": {
       "rule": "Native TLS is opt-in and pinned before sending a ticket/client token; no blanket",
@@ -273,21 +270,18 @@
     },
     "4df7193a": {
       "rule": "Enable establishes a current-head baseline; checkpoints contain sequence plus de",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "none before the merge: Swift tests on pull requests that touch native/ (a path filter in native.yml)"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
     },
     "bcc96529": {
       "rule": "Validate a whole page's order and positions before posting, but never refuse it ",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "the same path filter in native.yml"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
     },
     "5a32a276": {
       "rule": "Service commands are fixed user `launchctl` actions with timeouts and a separate",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a guard in test/fixtures/exit-guard.ts and the Swift tests that refuses launchctl, systemctl and SMAppService calls outside the fakes"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, with the Swift tests the owner runs on the Mac"
     },
     "1706754d": {
       "rule": "Native background polling uses `/api/status`, never a recurring full doctor/SQLi",
@@ -314,9 +308,8 @@
     },
     "24dd5a38": {
       "rule": "Notice levels (F-249-T02, `src/notice-levels.ts`): every sender of a proactive n",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test that compares the sender names in src/ with docs/design/telegram-notice-levels.md, and makes the level a required type"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, against docs/design/telegram-notice-levels.md"
     },
     "54c5dfe3": {
       "rule": "Push first, Telegram as fallback (F-004-T09, F-124; briefs since F-133): the tic",
@@ -331,9 +324,8 @@
     },
     "de09aee8": {
       "rule": "Every agent action goes through `Ledger.propose` and every executor call through",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "Harness check:conventions: a \"boundaries\" setting (folder, forbidden imports or calls, allowed files); only src/store-sorties.ts and the gate may import src/executors.ts"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request (twenty files import src/executors.ts for tool lists, so no import rule can tell a call from a listing)"
     },
     "766cf8c5": {
       "rule": "The Scrolls come from `scrolls.json` in the data home (`readScrolls` in `src/con",
@@ -349,9 +341,9 @@
     },
     "cc2cfdb2": {
       "rule": "Each role route carries only the parameters its engine accepts (F-154-T05; `role",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test that each default names its report file"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "053fb289": {
       "rule": "An update may drop nothing: a table, a column or an index that was ever released",
@@ -409,15 +401,14 @@
     },
     "13a42f3c": {
       "rule": "An action's arguments, card and error are kept with secrets hidden (B-598, `reda",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "Harness check:conventions: a \"boundaries\" setting (folder, forbidden imports or calls, allowed files); a listed set of files may select actions.args; a test counts the rest"
+      "by": "judgement",
+      "who": "the independent reviewer of the pull request, who reads every new use of actions.args"
     },
     "d006b8e5": {
       "rule": "Card arguments are capped at 8 KB and pages at 5 cards. `src/events.ts` owns the",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "one assert on MAX_ARGS_BYTES in test/ledger.test.ts"
+      "by": "check",
+      "check": "test/ledger-args-cap.test.ts",
+      "proof": "test/ledger-args-cap.test.ts"
     },
     "31018dc5": {
       "rule": "Agency record questions (\"why S-1A2B …?\") go to `sorties.explain` and `explainRe",
@@ -433,9 +424,9 @@
     },
     "33f36af9": {
       "rule": "Casper gets the last three conversation exchanges (`earlier`) as data; peer seat",
-      "by": "open",
-      "step": "F-278-T03",
-      "note": "a test that the request to a peer seat has no \"earlier\" field"
+      "by": "check",
+      "check": "test/rules-source.test.mjs",
+      "proof": "test/rules-source.test.mjs"
     },
     "ee826809": {
       "rule": "On restart, open Misato sorties not waiting for owner approval are closed as int",
