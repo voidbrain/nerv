@@ -20,8 +20,9 @@ export const terminalCalls = (
   talk: (note) => runtime.nervous.call('terminal.talk', { ...note }),
   selection: (note) => runtime.nervous.call('terminal.selection', { ...note }),
   layouts: {
-    read: (device) => runtime.terminalLayout(device),
-    save: (device, windows) => runtime.saveTerminalLayout(device, windows),
+    read: (device, of) => runtime.terminalLayout(device, of),
+    save: (device, windows, screens) => runtime.saveTerminalLayout(device, windows, screens),
+    change: async (device, id, as) => void (await runtime.nervous.call('terminal.changeWindow', { device, id, as })),
   },
   commands: {
     used: () => runtime.terminalCommandsUsed(),

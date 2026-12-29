@@ -202,9 +202,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **Tiling.** Three presets on the toolbar: one, two side by side, two by two. They fill the page and snap.
 - **Keyboard.** A focused window moves with Alt+arrows (16 px) and resizes with Alt+Shift+arrows; Alt+1…4 picks a
   preset. Escape returns focus from the terminal to the window frame. Every control has an accessible name.
-- **Saved layouts.** Per device (the paired device's id), in NERV's SQLite: each window's folder and rectangle as
-  fractions of the page, saved a second after the last change and restored on load. Terminals that ended are restored
-  as closed windows with a Reopen button, never reopened by themselves.
+- **Saved layouts.** Per device (the paired device's id) and set of screens (F-174-T46), in NERV's SQLite: each
+  window's folder and rectangle as fractions of the page, saved a second after the last change and restored on load.
+  Terminals that ended are restored as closed windows with a Reopen button, never reopened by themselves.
 - **Phone** (below 720 px): no free windows; one terminal at full width with a tab per terminal. The phone never
   changes the desktop's saved layout.
 - **Reduced motion:** no snap animation.

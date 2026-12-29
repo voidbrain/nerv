@@ -64,8 +64,12 @@ export async function handleTerminalRoute(
       reply(201, await terminals.open(await input(), who.device, page));
     else if (path === '/api/terminals/question' && req.method === 'POST')
       reply(200, terminals.question(await input(), page));
-    else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
-    else if (path === '/api/terminals/layout' && req.method === 'PUT') {
+    else if (path === '/api/terminals/layout' && req.method === 'GET') {
+      const asked = new URL(req.url!, 'http://base').searchParams;
+      const [screens, window] = [asked.get('screens')?.slice(0, 40), asked.get('window')?.slice(0, 40)];
+      const of = { ...(screens && { screens }), ...(window && { window }), ...(asked.has('exact') && { exact: true }) };
+      reply(200, await terminals.layout(who.deviceId, of));
+    } else if (path === '/api/terminals/layout' && req.method === 'PUT') {
       await terminals.saveLayout(who.deviceId, await input());
       reply(200, { ok: true });
     } else if (one?.[2] === '/drop' && req.method === 'POST')

@@ -24,6 +24,7 @@ const WITH: { [K in keyof Required<SavedWindow>]: SavedWindow & Required<Pick<Sa
     show: file,
     path: file,
     state: { ...shell, state: 'minimized' },
+    own: { ...shell, own: true },
     x: shell,
     y: shell,
     width: shell,

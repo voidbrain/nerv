@@ -22,7 +22,7 @@ import {
   type AuthAskMessage,
 } from './own-window.ts';
 import { OwnWindowHost } from './own-window-host.ts';
-import { changeLayout, readLayout, withId } from './own-window-layout.ts';
+import { changeWindow, readLayout, withId } from './own-window-layout.ts';
 import { RequestError, Session } from './session.ts';
 import { SignIn } from './sign-in.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
@@ -415,7 +415,7 @@ export class OwnWindowPage {
     this.loading.set(true);
     try {
       const [windows, list] = await Promise.all([
-        readLayout(this.session),
+        readLayout(this.session, { window: this.id() }),
         this.session.request('terminals') as Promise<TerminalList>,
       ]);
       this.windows.set(windows);
@@ -494,7 +494,7 @@ export class OwnWindowPage {
       if (key) this.key.set(key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.id.set(id);
-      await this.saveLayout((all) => withId(all, w.id, id, conversation));
+      await this.saveWindow(w.id, (all) => withId(all, w.id, id, conversation), id);
       this.own.post({ kind: 'became', id: w.id, to: id });
       history.replaceState(null, '', `/coding?window=${id}`);
       this.fresh.set(id);
@@ -524,14 +524,14 @@ export class OwnWindowPage {
   }
 
   private async saveEntry(id: string, change: (w: SavedWindow) => SavedWindow): Promise<void> {
-    if (await this.saveLayout((all) => all.map((w) => (w.id === id ? change(w) : w))))
+    if (await this.saveWindow(id, (all) => all.map((w) => (w.id === id ? change(w) : w))))
       this.own.post({ kind: 'changed', id });
   }
-  /** Changes the list as it is stored now: Coding may have opened and closed windows since this one read it. */
-  private async saveLayout(change: (windows: SavedWindow[]) => SavedWindow[]): Promise<boolean> {
+  /** Stores this one window, which may have become `to`; the others are Coding's. */
+  private async saveWindow(id: string, change: (all: SavedWindow[]) => SavedWindow[], to = id): Promise<boolean> {
     this.windows.update(change);
     try {
-      await changeLayout(this.session, change);
+      await changeWindow(this.session, id, this.windows().find((w) => w.id === to) ?? null);
       return true;
     } catch (e) {
       this.failed(e);
@@ -575,7 +575,7 @@ export class OwnWindowPage {
         }
       }
     }
-    await this.saveLayout((all) => all.filter((w) => w.id !== id));
+    await this.saveWindow(id, (all) => all.filter((w) => w.id !== id));
     this.announcedGone = true;
     this.leaving.set(true);
     this.own.post({ kind: 'closed', id });

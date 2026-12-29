@@ -98,6 +98,8 @@ export interface SavedWindow {
   path?: string;
   /** F-174-T31: missing for a window at its place, which it keeps in the other two. */
   state?: 'minimized' | 'maximized';
+  /** F-174-T46: it was open in its own browser window, which the page offers again. */
+  own?: true;
   x: number;
   y: number;
   width: number;
