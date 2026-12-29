@@ -55,7 +55,7 @@
     position: absolute;
   }
   /* The old LIVE line over the header: the connection, the links and the language, which the old header did not have. */
-  & > .eva-live {
+  & > nerv-page-header > .eva-live {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
@@ -75,18 +75,17 @@
   & .eva-live .live b {
     color: var(--text);
   }
-  & .eva-live nav {
-    flex-wrap: wrap;
+  & .eva-live nerv-eva-links {
     margin: 0 0 0 auto;
   }
-  & :is(.dash-head, .eva-live) :is(label, .feed, nav a) {
+  & :is(.dash-head, .eva-live) :is(label, .feed, nerv-eva-links a) {
     font-size: 10px;
   }
   & :is(.dash-head, .eva-live) label {
     color: var(--muted);
     text-transform: uppercase;
   }
-  & .eva-live nav a {
+  & .eva-live nerv-eva-links a {
     color: var(--text);
   }
   & .dash-title {
@@ -160,7 +159,7 @@
     line-height: 1.2;
     text-align: right;
   }
-  & .clock .chrome-btn {
+  & .clock bx-button {
     margin-left: 4px;
   }
   & .clock > span {
@@ -566,7 +565,7 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 
 /* B-405-T02: the old page's columns: two up to 1200 px with the middle one on top, one up to 720 px. */
 .dash.eva-old {
-  & > :is(.eva-live, .dash-head, main) {
+  & :is(.eva-live, .dash-head, main) {
     width: 100%;
     max-width: 1720px;
     margin-inline: auto;
@@ -698,7 +697,7 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 /* The CRT's brightness dips darken the page itself, not the scanlines over it (the old .wrap); none in light mode, where
    they would take small text under its contrast, and none under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .dash[data-crt='dark'] > :is(.eva-live, .dash-head, main) {
+  .dash[data-crt='dark'] :is(.eva-live, .dash-head, main) {
     animation: nerv-crt-flicker 31s steps(1, end) infinite;
   }
 }

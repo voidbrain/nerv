@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-245-T05",
+  "parent": "F-245",
+  "title": "Empty docs/ui-baseline.json: every hand-built part, look and copy replaced by Bricks",
+  "goal": "NERV builds no interface by hand.",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-29: \"dont duplicate things, use bricks, dont repeat\".",
+    "File by file, those with the most first: each part from Bricks; what Bricks lacks is added there first. Each pull request lowers the counts (node tools/check-conventions.mjs --baseline) and shows before and after in a picture where a page looks different.",
+    "docs/ui-baseline.json counts nothing, or what stays is named with the owner's yes. The interim list of F-178 goes with it.",
+    "2026-12-29: 1322 counted when the check came; the one header (F-245-T08) took 31 away."
+  ],
+  "dependsOn": [
+    "F-245-T04"
+  ],
+  "resources": [
+    "web/src/**",
+    "docs/ui-baseline.json"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "24 h agent",
+    "basis": "A first guess on 2026-12-29 from 307 parts and 470 looks in 79 files; to be split by file and corrected after the first five. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 24
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ]
+}

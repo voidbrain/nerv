@@ -175,7 +175,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           // left of the sheet's leading edge, so nothing is under it; the room follows the sheet's resize (below).
           const beside = `(() => {
           const left = ${sheet}.getBoundingClientRect().left;
-          return ['.dash-head', '[data-testid="wg-bar"]', '[data-testid="wg-counts"]', '.wg-counts > span', '.wg-view']
+          return ['nerv-page-header', '[data-testid="wg-bar"]', '[data-testid="wg-counts"]', '.wg-counts > span', '.wg-view']
             .map((q) => [q, document.querySelector(q)])
             .filter(([q, el]) => !el || el.getBoundingClientRect().right > left + 0.5)
             .map(([q, el]) => q + (el ? ' ends at ' + Math.round(el.getBoundingClientRect().right) : ' missing') + ', sheet at ' + Math.round(left));

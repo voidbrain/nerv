@@ -1,60 +1,59 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { AppHeaderLink } from '@voidbrain/bricks/components';
 import { Language } from '../language.ts';
 
-/** The links to NERV's other pages, in the header of the Dashboard, the Workshop, Coding, the Gauntlet and the apps. */
+/** The pages with NERV's header. */
+export type NervPage = 'home' | 'dashboard' | 'workshop' | 'coding' | 'print' | 'apps' | 'gauntlet';
+
+/** A page's name, as its header and the links to it say it. */
+export function pageName(page: NervPage, lang: Language): string {
+  const t = lang.t();
+  return {
+    home: t.hmBrand,
+    dashboard: t.dashBrand,
+    workshop: t.wsBrand,
+    coding: t.codingBrand,
+    print: lang.lang() === 'it' ? 'Stampa' : 'Print',
+    apps: t.appsBrand,
+    gauntlet: t.gaTitle,
+  }[page];
+}
+
+/** The links of every page's header, always in this order; the old dashboard is a page of its own, outside the app. */
+export function pageLinks(lang: Language): readonly (AppHeaderLink & { readonly id: NervPage | 'old' })[] {
+  const at = {
+    home: '/',
+    dashboard: '/full',
+    workshop: '/workshop',
+    coding: '/coding',
+    print: '/print',
+    apps: '/apps',
+    gauntlet: '/gauntlet',
+  } as const;
+  return [
+    ...(Object.keys(at) as NervPage[]).map((id) => ({ id, label: pageName(id, lang), href: at[id] })),
+    { id: 'old', label: lang.t().oldDashboard, href: '/dashboard/' },
+  ];
+}
+
+/** The same links in the old page's line, for the Dashboard under Eva (eva-dashboard.css). */
 @Component({
-  selector: 'nav[nervPageLinks]',
-  host: { '[attr.aria-label]': 't().dashViews' },
+  selector: 'nerv-eva-links',
+  host: { class: 'bx-cluster bx-gap-3', role: 'navigation', '[attr.aria-label]': 't().dashViews' },
   imports: [RouterLink],
   template: `
-    @if (workshop() || coding() || gauntlet() || apps()) {
-      <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
-    }
-    @if (!workshop()) {
-      <!-- Owner 2026-12-14: "Workshop link yes". -->
-      <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
-    }
-    @if (!coding()) {
-      <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
-    }
-    @if (!workshop()) {
-      <a routerLink="/print" data-testid="nav-print">{{ print() }}</a>
-    }
-    @if (!apps()) {
-      <a routerLink="/apps" data-testid="nav-apps">{{ t().appsBrand }}</a>
-    }
-    @if (!gauntlet()) {
-      <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
-    }
-    <a routerLink="/">{{ t().hmBrand }}</a>
-    <a href="/dashboard/">{{ t().oldDashboard }}</a>
-  `,
-  styles: `
-    /* The global nav rule puts 65 px above every nav; the header's sits on its line. */
-    :host {
-      display: flex;
-      gap: 12px;
-      margin: 0;
-    }
-    a {
-      color: inherit;
-    }
-    .ws-back::before {
-      content: '← ' / '';
-    }
-    a:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
+    @for (link of links(); track link.id) {
+      @if (link.id === 'old') {
+        <a [href]="link.href">{{ link.label }}</a>
+      } @else if (link.id !== 'dashboard') {
+        <a [routerLink]="link.href">{{ link.label }}</a>
+      }
     }
   `,
 })
-export class PageLinks {
-  readonly workshop = input(false);
-  readonly coding = input(false);
-  readonly gauntlet = input(false);
-  readonly apps = input(false);
+export class EvaLinks {
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  protected readonly print = computed(() => (this.lang.lang() === 'it' ? 'Stampa' : 'Print'));
+  protected readonly links = computed(() => pageLinks(this.lang));
 }

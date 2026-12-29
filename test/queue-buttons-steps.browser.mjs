@@ -107,7 +107,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           // The card's menu, from the keyboard: Pause and Stop name the queue; Pause acts at once.
           await open('graph');
           await until(`!!${card(1)}?.querySelector('[data-testid="wg-working"]')`, 15000);
-          await until(`!!document.querySelector('.dash-head [data-testid="pause-all"]')`, 15000);
+          await until(`!!document.querySelector('nerv-page-header [data-testid="pause-all"]')`, 15000);
           assert.deepEqual((await menu(1)).slice(0, 2), [w.pause, w.stop]);
           await evaluate(choose(w.pause));
           for (const end = Date.now() + 5000; !calls.length && Date.now() < end;)

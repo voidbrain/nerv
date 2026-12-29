@@ -45,7 +45,7 @@ const EVERY_MS = 30_000;
     }
     .said {
       font-size: 12px;
-      color: var(--bar-fg, var(--text));
+      color: var(--text);
     }
   `,
 })

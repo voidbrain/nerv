@@ -303,7 +303,7 @@ test(
         );
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         // F-169-T10 moved Refresh from the card's title line into the Workshop page header.
-        await evaluate(`document.querySelector('[data-testid="ws-refresh"]')?.click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"] button')?.click()`);
         await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button')`), null);
         await evaluate(click('[data-testid="li-order-reapply"] button'));

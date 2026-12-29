@@ -113,6 +113,8 @@ test(
         assert.equal((await save('en')).status, 200);
         await evaluate(`window.answerDoctor()`);
         await until(`document.documentElement.lang === 'en'`, 10000);
+        // The page's language changes at once, the select with the next drawing.
+        await until(`window.seen.at(-1) === 'en'`, 5000);
         assert.deepEqual(await evaluate(`window.seen`), ['it', 'en']);
         assert.equal((await save('it')).status, 200);
         // B-633: so does the first page on a device that keeps no language, signed out or in, while the status waits.

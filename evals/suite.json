@@ -822,7 +822,7 @@
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
-    "test/workshop-late-step.browser.mjs",
+        "test/workshop-late-step.browser.mjs",
         "test/panels-phone.browser.mjs"
       ],
       "families": [
@@ -837,10 +837,14 @@
       "files": [
         "test/terminals-rejoin.browser.mjs",
         "test/git-window.browser.mjs",
-        "test/git-history.browser.mjs"
+        "test/git-history.browser.mjs",
+        "test/one-header.browser.mjs"
       ],
-      "families": ["dashboard-operator", "accessibility"],
-      "minimumTests": 6
+      "families": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "minimumTests": 7
     },
     {
       "id": "script-plans",

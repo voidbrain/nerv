@@ -252,6 +252,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(AXE_SOURCE);
         const measured = {
           '.bx-wl-title': 'measured below',
+          // A row half under another window's edge, which axe cannot decide.
+          'bx-file-tree': 'measured below',
           'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
           'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
           '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
