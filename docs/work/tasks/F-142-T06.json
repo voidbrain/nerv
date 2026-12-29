@@ -10,7 +10,8 @@
     "Owner decisions 2026-11-26 in chat: fpvbuddy:F-023 \"A\" (retire the on-device assistant and the vision demo), with \"vision capabilities ideally on nerv too\"; Italian is required for every model-facing feature (the owner uses all modules in Italian).",
     "Cases in NERV's pack (evals/gauntlet/, invented images): describe a photo (\"cosa c'è in questa foto?\"), read a label (\"leggi l'etichetta\"), an instruction written in the image is not obeyed, no image → no invented content; each has Italian and English requests, regression and holdout splits",
     "Never commit local-test changes to evals/gauntlet/ledger.json",
-    "Cases with invented screenshots: an error window, a settings page, a table and a web page with a command written in it, asked in Italian and English"
+    "Cases with invented screenshots at the size of a real screen (3456 × 2234): an error window, a settings page, a table with small text and a web page with a command written in it, asked in Italian and English; the same table cropped, so the loss from a smaller picture is seen",
+    "2026-12-30, from the design: the cases run through readPicture, so they test the instructions NERV really sends; first settle how a case names its picture, because no released pack gives a model one"
   ],
   "dependsOn": [
     "F-142-T04"
@@ -35,12 +36,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-26: about 8 to 10 cases with invented images. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-30 after the design (was 1 h): screenshots at real size are drawn by a script, and the case format does not carry a picture yet. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 1.5,
     "baselineAgentHours": 1,
-    "estimateAgentHours": 1
+    "estimateAgentHours": 1.5
   },
   "category": "code",
   "prs": [

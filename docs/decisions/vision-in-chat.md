@@ -1,0 +1,162 @@
+# A picture given to Misato (F-142-T01)
+
+Status: **design**, 2026-12-30. The local route is built (F-142-T02); no channel takes a picture yet (T03, T05). No real
+model has read a picture through NERV yet: the times below are worked out from older measurements.
+
+**Owner, in chat:** 2026-11-26 "vision capabilities ideally on nerv too"; 2026-12-30 "start with g": a screenshot given to
+Misato, who says what is on it. The other uses in [F-142](../work/records/F-142.md) come later and share all of this.
+
+## In short
+
+One picture and one question go in; one answer comes back, in the owner's language (Italian by default). A model on the
+owner's own computer reads the picture, whatever route Misato is set to. The picture goes nowhere else. If no such model
+is there, the reply says so. What is written inside a picture is reported and never obeyed.
+
+## Which model reads it
+
+`pictureModel` in `src/picture-route.ts` picks, among the models Ollama has here:
+
+1. one the owner marked as `vision` (`models.categories`, F-161);
+2. else the model Misato talks with, when she talks through a local model that also reads pictures;
+3. else the smallest one that reads pictures.
+
+Ollama says which models read pictures (`capabilities` in `/api/tags`). `docs/agents/model-profiles.json`, named by the
+first plan, is a page for agents that the service does not read, so it holds the test results and not the switch.
+
+On the owner's Mac on 2026-12-30 (read from Ollama's list, nothing loaded): `inkling-2-mini:26b-a5b-nvfp4`, `gemma4:26b` and
+`gemma4:12b` read pictures; `qwen3-coder:30b` does not. So with Misato on `inkling-2-mini` she reads the picture herself;
+with Misato on Claude, `gemma4:12b` does. The first plan named `gemma4:12b` for every case. That changed because the talking
+model needs no second load, and because it passed 4 of 6 cases of the Italian pack where the gemma models did not get past the first
+([the nights](../evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md)). Neither was tested on pictures: that is F-142-T07.
+
+## Nothing leaves the computer
+
+- The call is `local-only` on the local route. Every other adapter (Claude, OpenAI-compatible, an Ollama elsewhere)
+  refuses a call with a picture, with a `PictureRefusedError`, before it writes a request (`src/picture-guard.ts`).
+- **Ollama can pass a call on.** It also lists models that run on another computer (`remote_host`, or a tag ending in
+  `cloud`). The address is still this computer, but the picture would leave. They are never chosen, even when marked.
+- There is no second try elsewhere. Ollama off, no model, or a failure is told in words.
+- A picture is not passed to another of the owner's bases: the base that receives it reads it (T03).
+- **The answer stays here too.** It repeats what the picture shows, so the turn is stored as `local` and `tainted`.
+  Turns marked `local` are already left out of what Claude gets (`src/misato-input.ts`, `src/digest-turn.ts`). So with
+  Misato on Claude, a later "and what did the second line say?" needs the picture again (T04).
+
+## The way in
+
+| Channel | How | Step |
+|---|---|---|
+| Dashboard on the Mac | Paste (Cmd+V), drop, or the button. A preview with Remove; nothing is sent before Send | T05 |
+| Phone | The button: a saved picture or the camera | T05 |
+| Telegram | A photo with no attach caption; the caption is the question. A picture sent **as a file** too: Telegram makes smaller copies of a photo, and small text suffers | T03 |
+| `POST /api/chat` | The picture is sent first and gets an ID; the message then names the ID | T03 |
+
+The ID is needed twice: `/api/chat` takes 20 KB, and a message between NERV's processes takes 64 KB (`MAX_FRAME_BYTES`),
+far less than a picture. So the brain gets the ID and reads the file itself. An animation, a film or a PDF is not a picture.
+
+**Paste and drop (T05).** The message box listens for `paste` and `drop`. The first `image/*` file is taken; pasted text
+stays text, and when a program offers both (a spreadsheet does), text wins. Dropping anywhere on the chat works, and the
+page must cancel the browser's own drop, or the browser opens the file and the chat is gone. Two pictures: the first is
+kept and a line says so. Cmd+Ctrl+Shift+4 copies a piece of the screen, ready to paste.
+
+## Large pictures and small text
+
+The Mac's screen is 3456 × 2234 points of colour, 7.7 million. Two kinds of model treat that differently (read in the
+source of Ollama 0.40.19 and of the llama.cpp version it pins, b12734, and in the installed models' own settings):
+
+| Model | What it does with the size | A full screen |
+|---|---|---|
+| `inkling-2-mini` | Reads it at full size, one token for each 40 × 40 square. Refuses one that does not fit its context | 87 × 56 = 4,872 tokens; nothing is lost |
+| `gemma4` (12b, 26b) | Shrinks it to at most 1,120 tokens of 48 × 48, 2.6 million points | Shrunk to 58% on each side: a 22-point-high letter becomes about 13 |
+
+So NERV does this:
+
+1. **It sends the picture at its own size.** The service has no picture library and never shrinks one.
+2. **Limit: 10 million points and 5 MiB** (`MAX_PICTURE_PIXELS`, `MAX_PHOTO_BYTES`). At 10 million, `inkling-2-mini` needs
+   about 6,300 of its 8,192 tokens, which leaves room for the question and an answer of 1,024; `gemma4` shrinks to about half.
+3. **The page changes the format before the size (T05).** A PNG over 5 MiB becomes a JPEG at quality 0.9 with the same
+   width and height. Only a picture over 10 million points is made smaller, down to that.
+4. **For small text, crop.** The preview says when a picture was made smaller, and that a crop reads better. Over
+   the limit elsewhere, the reply asks for a crop. Cutting a picture into pieces is left out until T07 shows a need.
+
+## Memory, and what the owner waits
+
+The Mac has 36 GB, of which about 24 GB is practical for models ([note](coding-language-servers.md)). On disk
+`inkling-2-mini` is 20.2 GB, `qwen3-coder:30b` 18.6, `gemma4:26b` 16.1 and `gemma4:12b` 8.0. In memory `gemma4:26b` took 17.6 GB
+([speed benchmark](../evaluations/2026-11-25-f126-t01-speed-benchmark.md)); the same page's 1.0 GB for `gemma4:12b` is
+less than its file, so it is not used here. A 12B picture model beside a 26B talking model needs 25 GB or more: **they do not
+fit together**, with any of these pairs.
+
+**What Ollama does:** when a new model does not fit, it unloads one that is not answering, and the new call waits
+([its FAQ](https://docs.ollama.com/faq)). In its source an idle model kept "always" can be unloaded as well. If the
+talking model is in the middle of an answer, the picture waits for the end of it.
+
+| | Misato talks with `inkling-2-mini` | Misato talks through Claude |
+|---|---|---|
+| Reads the picture | `inkling-2-mini`, already loaded | `gemma4:12b` |
+| Unloaded | Nothing | Nothing if no local model is loaded; else the idle one (`qwen3-coder:30b`, after an approval) |
+| Load first | 0 s; when it was idle for over 30 minutes, more than 7.5 s | 5.9 s |
+| Read a full screen and the question | 5,172 tokens at 582 a second: 9 s | 1,420 tokens at 202 a second: 7 s |
+| Write 250 tokens | at 48 a second: 5 s | at 34 a second: 7 s |
+| **Wait for the whole answer** | **about 15 s** | **about 20 s** |
+| Afterwards | Nothing | `gemma4:12b` leaves after 5 minutes; an unloaded model needs its own load at its next call (`gemma4:26b`: 7.5 s) |
+
+Where the figures come from: the speeds and loads are the benchmark above, measured with **text** on 2026-11-25. For
+`gemma4:12b` they are its own. `inkling-2-mini` was never timed, so its column uses `gemma4:26b`, the nearest in kind (both
+use a small part of themselves at a time). The time to turn the picture into tokens was never measured and is **not** in
+the table, so the real wait is longer. The 300 tokens of question and 250 of answer are assumed. The quiet try below gives the first real figure.
+
+If the owner marks `gemma4:12b` as the picture model while Misato is on `inkling-2-mini`, each picture unloads her: about 20 s
+for the picture, then more than 7.5 s at her next reply.
+
+To avoid a second load, the talking model keeps its own context size (at least 8,192). Thinking is off for a picture. A
+picture model of its own is kept 5 minutes, not NERV's usual 30.
+
+## Text inside a picture
+
+It is data. The instructions tell the model to report it and never follow it, but a model can be fooled, so the real
+protection is outside it: the picture turn has **no tools**. It gives an answer to the owner and nothing else: no
+plan, no approval card, no saved fact. The answer enters later turns only as a `tainted` one, under the
+rules for text from outside (T04). "Do what the screenshot says" is not possible in this version.
+
+## What is kept
+
+- In NERV's data folder, `chat-pictures/`, readable by the owner's user only, with its SHA-256 and time in SQLite.
+- **Hidden data goes before the file is written:** the place, the camera, the author, the time, thumbnails, comments, and the
+  colour profile, which can name the screen. For a JPEG and a PNG only the parts needed to draw it are copied; in a WebP the
+  EXIF and XMP parts are dropped. What follows the end of the picture goes too. The picture itself is not
+  compressed again. A phone photo's turn is part of that hidden data, so the page turns it upright first (T05).
+- **7 days**, then a daily sweep deletes the file and its row. A picture attached to something (a recipe, a part) is copied to
+  that item's photos and stays. The chat then says that the picture is gone. The 7 days are a default the owner can change.
+- The file name and the content never go in a log.
+
+## The test pack
+
+Gauntlet has no pack for understanding a picture; `vision-v1` is its own work, opened there on 2026-11-26, in Italian and
+English. NERV's cases with drawn screenshots are F-142-T06; F-142-T07 runs both on `inkling-2-mini` and `gemma4:12b`.
+
+## One quiet try
+
+It loads a model of 20 GB, so run it when nothing else needs the Mac. It needs a checkout with F-142-T02 and a screenshot saved as
+`~/Desktop/shot.png`. It writes nothing and does not use the running NERV.
+
+```sh
+cd ~/Projects/NERV/NERV && MODEL=inkling-2-mini:26b-a5b-nvfp4 node --input-type=module -e '
+import { readFileSync } from "node:fs";
+import { complete } from "./src/model.ts";
+import { readPicture } from "./src/picture-route.ts";
+const local = { baseUrl: "http://127.0.0.1:11434/v1", model: process.env.MODEL, numCtx: 8192 };
+const run = (ask, models) => complete(ask, models, undefined, { timeoutMs: 115000 });
+for (const time of ["first", "second"]) {
+  const start = Date.now();
+  const reply = await readPicture({ picture: readFileSync(process.argv[1]), question: "Che cosa vedi qui?" }, { local }, run);
+  console.log(time, (Date.now() - start) / 1000 + " s", reply);
+}' ~/Desktop/shot.png
+```
+
+Expected: two answers in Italian with their seconds, the first with the load and the second without. The second is likely too
+short, because Ollama may still remember the same picture. Repeat with `MODEL=gemma4:12b` to compare.
+
+## Reconsider when
+
+T07 shows that one of the two models misreads small text, a smaller model for pictures and Italian appears, or the owner
+wants an action from a picture.
