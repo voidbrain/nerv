@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "category": "code",
+  "id": "F-256-T15",
+  "title": "Who does what is data that NERV reads: the roles page is drawn from it, and the architecture names it",
+  "goal": "The roles are part of NERV and not a document nobody opens",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"but you still saving docs not connected to our architecture. this should be useful integrated in nerv architecture\"",
+    "The table of roles and duties becomes one validated file (role, what it does, on which model or person, who checks it, by which check or schedule); the project keeper (F-256-T12, T13) and the live rules map (T14) read it, so a duty without anything that carries it out is shown as open",
+    "NERV shows it as a page beside the rules map: a role opens its duties and when each was last done. docs/ARCHITECTURE.md names the file and its readers; docs/design/F-256-who-does-what.md keeps the reasons and no longer the table",
+    "A test refuses a role in an answer of docs/rules-enforced.json that the file does not know, and a new page in docs/design that no record names"
+  ],
+  "dependsOn": [
+    "F-256-T14"
+  ],
+  "resources": [
+    "docs/roles.json",
+    "src/keeper.ts",
+    "docs/ARCHITECTURE.md",
+    "test/**"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3057,
+      "note": "planned"
+    }
+  ]
+}
