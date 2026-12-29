@@ -48,6 +48,17 @@ export interface TalkRecord {
   why?: 'owner' | 'closed' | 'service';
 }
 
+/** F-174-T38: selected code pasted at an agent's prompt, on the sortie that opened window `window`; never its text. */
+export interface SelectionRecord {
+  sortieId: string;
+  window: string;
+  file: string;
+  firstLine: number;
+  lastLine: number;
+  from: 'file' | 'changes' | 'compare';
+  device: string;
+}
+
 /** Puts the opening through the gate and uses its grant; throws when the owner's rules refuse it. */
 export function recordTerminalOpen(ledger: Ledger, { folder, label, device, unguarded }: TerminalOpening): string {
   const sortieId = ledger.openSortie(
@@ -89,16 +100,16 @@ export function recordTerminalUnknown(ledger: Ledger, info: { id: string; seenAt
   ledger.close(sortieId, 'done');
 }
 
-/** The two records that belong to no opening or end of a terminal. */
+/** The records that belong to no opening or end of a terminal. */
 export function recordTerminalNote(
   ledger: Ledger,
-  method: 'terminal.unknown' | 'terminal.talk',
+  method: 'terminal.unknown' | 'terminal.talk' | 'terminal.selection',
   params: object,
 ): object {
   if (method === 'terminal.unknown') recordTerminalUnknown(ledger, params as { id: string; seenAt: string });
   else {
-    const { sortieId, ...talk } = params as TalkRecord;
-    ledger.note(sortieId, method, talk);
+    const { sortieId, ...note } = params as TalkRecord | SelectionRecord;
+    ledger.note(sortieId, method, note as Omit<TalkRecord, 'sortieId'> & Omit<SelectionRecord, 'sortieId'>);
   }
   return {};
 }

@@ -1,9 +1,8 @@
 /** Shared window title and place helpers for the Coding page's windows and their standalone browser windows. */
 import { presetLayout, type WindowPreset } from '@voidbrain/bricks/components';
 import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import { FILES_IDS, NO_FOLDER, placed } from '../../src/terminal-windows.ts';
-import { hostOf, type FileAt } from './files-window.ts';
-import { NO_PROJECT } from './git-window.ts';
+import { FILES_IDS, NO_FOLDER, NO_PROJECT, hostOf, placed } from '../../src/terminal-windows.ts';
+import type { FileAt } from './files-window.ts';
 import type { Language } from './language.ts';
 import { FULL_BAND, inBand, type PlacementBand } from './windows-placement.ts';
 

@@ -30,12 +30,12 @@ import type { SeatPool } from './seat-pool.ts';
 import {
   finishPrintPart,
   sliceLibraryPartAsync,
-  slicedHere,
   type NamedPart,
   type PartContent,
   type PendingRemotePrint,
   type PrintPartReply,
 } from './print-job.ts';
+import { slicedHere } from './sliced-file.ts';
 import { withSpool } from './printer-spools.ts';
 import { preparePending } from './blueprint-print.ts';
 import { readBasePrinter } from './printer-lan.ts';

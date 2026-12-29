@@ -12,6 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { BxButton, BxCombobox, BxIconButton, BxInput, BxSelect, BxSpinner } from '@voidbrain/bricks/components';
+import { ofComparison, type SelectedLines } from '../../src/code-selected.ts';
 import { commitSide, compareFailure, firstSides, sideOptions, sumNotes, textNote } from '../../src/compare-view.ts';
 import { plainName, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
 import { projectName } from '../../src/running-agents.ts';
@@ -57,7 +58,7 @@ const PROJECT_KEY = 'nerv.compare.project';
         }
       } @else if (file(); as f) {
         @if (texts(); as s) {
-          <nerv-file-view [viewId]="fixed() ? 'gh-code' : 'vc-code'" [file]="f" [texts]="s" [note]="textNote(f, s, lang())" />
+          <nerv-file-view [viewId]="fixed() ? 'gh-code' : 'vc-code'" [file]="f" [texts]="s" [note]="textNote(f, s, lang())" [sends]="sends" />
         } @else {
           <p class="say" role="status">{{ t().jcReading }}</p>
         }
@@ -314,6 +315,7 @@ export class CompareView {
   private gone = false;
 
   protected readonly file = computed(() => this.comparison()?.files[this.place() ?? -1]);
+  protected readonly sends = (lines: SelectedLines) => ofComparison(lines, this.file()!, this.comparison()!);
   protected readonly busy = computed(() => {
     const t = this.t();
     return { '': '', sides: t.vcReadSides, versions: t.vcComparing }[this.reading()];

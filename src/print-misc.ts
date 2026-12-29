@@ -4,6 +4,7 @@ import { checkModel, droppedFor, lastDropped, miscMaterial } from './model-file.
 import { printLibraryRoot } from './print-library.ts';
 import { readSlicerProfiles, type SlicerProfile } from './slicer.ts';
 import { spoolWords, type WantedSpool } from './printer-spools.ts';
+import { readSlicedFile, type SlicedFile } from './sliced-file.ts';
 import {
   NUMBER_WORDS,
   phraseLanguage,
@@ -152,16 +153,10 @@ export function prepareLoosePrint(
     );
   const picked: MiscFile = last ? { status: 'ok', file: `misc/${last.file}` } : pickMiscFile(home, misc.name, language);
   if (picked.status === 'ask') return say(picked.question, { needsAnswer: true });
-  // A sliced file is not a model: slicing it again would drop what it was sliced for (F-121-T11 prints it as it is).
-  if (/\.gcode\.3mf$/iu.test(picked.file))
-    return say(
-      it
-        ? `${picked.file} è già affettato: da qui NERV non lo stampa ancora; mettici il modello (.stl o .3mf), oppure aprilo tu in Bambu Connect.`
-        : `${picked.file} is already sliced: NERV does not print it from here yet; put the model there (.stl or .3mf), or open it in Bambu Connect yourself.`,
-      { sliced: false },
-    );
   const name = picked.file.slice('misc/'.length);
   const read = deps.read(home, picked.file);
+  // F-121-T11: a sliced file is not a model: slicing it again would drop what it was sliced for; it prints as it is.
+  if (/\.gcode\.3mf$/iu.test(picked.file)) return slicedPrint(picked.file, read, misc, copies, it, language);
   // F-121-T14: the owner's word first, then the file's own.
   const own = misc.material || read.status !== 'ok' ? undefined : miscMaterial(home, name, read.content);
   const profile = pickMiscProfile(readSlicerProfiles(home), misc.material ?? own, language, !!own);
@@ -209,6 +204,64 @@ export function prepareLoosePrint(
       label: { parts: `${name} x${copies}`, drone: 'misc' },
       named: [{ name, said: misc.name || name }],
       ...(dropped ? { dropped } : {}),
+    },
+    content: read.content,
+  };
+}
+
+/** F-121-T11: the request for a sliced file of misc: its own plate, material, time and grams; no profile, no slicer. */
+function slicedPrint(
+  file: string,
+  read: LibraryRead,
+  misc: MiscPhrase,
+  copies: number,
+  it: boolean,
+  lang: 'it' | 'en',
+): { reply: PrintPartReply } | { prepared: PreparedPrint; content: Buffer } {
+  const say = (reply: string) => ({ reply: { handled: true, sliced: false, reply } });
+  if (read.status !== 'ok') return say(`${file}: ${it ? 'Non affettato' : 'Not sliced'}: ${read.reason}`);
+  if (copies > 1)
+    return say(
+      it
+        ? `${file} è già affettato: si stampa una volta com'è; per più copie serve il modello da affettare.`
+        : `${file} is already sliced: it prints once as it is; for more copies put the model there to slice.`,
+    );
+  let sliced: SlicedFile;
+  try {
+    sliced = readSlicedFile(read.content);
+  } catch (error) {
+    const why = (error as Error).message;
+    return say(
+      it
+        ? `${file}: ${/not sliced for the A1/.test(why) ? "il file non è affettato per l'A1" : why}: non è stato inviato nulla.`
+        : `${file}: ${why}`,
+    );
+  }
+  if (misc.material && misc.material.toUpperCase() !== sliced.material)
+    return say(
+      it
+        ? `${file} è già affettato per ${sliced.material}, non per ${misc.material.toUpperCase()}: togli il materiale dalla richiesta, o metti il modello da affettare.`
+        : `${file} is already sliced for ${sliced.material}, not ${misc.material.toUpperCase()}: leave the material out, or put the model there to slice.`,
+    );
+  const name = file.slice('misc/'.length);
+  const spool = sliced.material === 'TPU';
+  return {
+    prepared: {
+      plan: it
+        ? `${file} da misc: già affettato, si stampa com'è (${sliced.material}, ${spool ? 'bobina esterna' : 'AMS'}, dal file)`
+        : `${file} from misc: already sliced, prints as it is (${sliced.material}, ${spool ? 'external spool' : 'AMS'}, from the file)`,
+      lang,
+      request: {
+        version: 1,
+        part: { file, sha256: read.sha256, bytes: read.content.length },
+        profileName: 'sliced file',
+        prints: 1,
+      },
+      material: sliced.material,
+      externalSpool: spool,
+      label: { parts: `${name} x1`, drone: 'misc' },
+      named: [{ name, said: misc.name || name }],
+      slicedFile: sliced,
     },
     content: read.content,
   };

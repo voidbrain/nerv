@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Notice when a new agent version moves its shared service",
   "goal": "The guard of the terminals keeps closing the right places after an update of an agent",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The guard of F-174-T29 names the places of the shared services that Claude Code, Codex, OpenCode and agy had when they were read on 2026-12-23. When an installed program has another version, a check looks for the known names in it and starts nothing",
     "A name that is gone is said on the Coding page beside that agent's button, in English and Italian; the other terminals go on",
@@ -26,6 +26,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 3001,
+      "train": 3007,
+      "commit": "f4ffb30605516ea855db37572053b6f6b6e5f400"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -40,7 +49,22 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "evidence": [
+    {
+      "date": "2026-12-28",
+      "text": "Implemented on the job branch: KNOWN_NAMES in src/terminal-guard.ts, a read-only check of the installed program in src/terminal-names.ts, `gone` on the agents of the list, and a note beside the agent's button in English and Italian. Tests with stand-in files in test/f174-t64-agent-names.test.ts (failing first). 0 h remain. The note's look on the page was not checked in a browser (CI only)."
+    },
+    {
+      "date": "2026-12-29",
+      "text": "Review by Claude: tried against the agents installed on the owner's Mac, the check gave a false warning for Codex, whose command is a short start script in the ChatGPT app. The script is now followed to the program it starts, and a script that does not say where that is accuses nothing (failing tests first)."
+    }
+  ],
+  "prs": [
+    {
+      "pr": 3001,
+      "note": "opened by NERV from coding/f-174-t64-bb64b70f"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

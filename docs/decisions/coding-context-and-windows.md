@@ -3,7 +3,8 @@
 Status: **approved** (2026-12-23). The owner approved the idea of the first three on
 2026-12-23 ("ok all three, show me the pictures") and then every picture ("seven Coding pictures ok"): the selection, the
 selection in a comparison, talking agents, the second screen, Open, the drop, and the active window (F-174-T03).
-The five questions are answered, at the end. Built so far: F-174-T44 and the first part of section 2. It adds to
+The five questions are answered, at the end. Built so far: F-174-T44, "Send to…" of
+section 1 and the first part of section 2. It adds to
 [web terminals](web-terminals.md) and [coding remote hosts](coding-remote-hosts.md), whose rules stay.
 
 ## 1. Selected code as context (F-174-T38 to T40)
@@ -15,6 +16,18 @@ Selecting sends nothing. A small bar beside the selected lines, in the editor, t
 - **Ask Misato** quotes the lines in the one Misato conversation (F-250-T01), above an empty message.
 
 Secrets are hidden first. The bar says where the lines go: a model on this Mac, or a cloud.
+
+### "Send to…" as built (F-174-T38, F-174-T39)
+
+- `POST /api/terminals/:id/selection`, for a signed-in page only, writes the ledger entry (file, lines, window; never
+  the text) and then pastes. `src/terminal-selection.ts` makes the text and `src/code-selected.ts` names the version.
+- It never sends Enter. A program that did not ask for paste marks, and a selection over 400 lines or 32 KB, get the
+  file and the lines without the text.
+- An agent that has not started, or shows a sign of a question (a notification, a title or a bare bell), cannot be
+  chosen, and the base refuses it too. An agent that asks without any sign is not recognised: the text may then stand in
+  its question, unsent.
+- A file's version is its folder: the Files window does not know the branch, which the picture shows.
+- Hiding finds known kinds of secrets only, and the bar says so.
 
 ## 2. Agents that talk (F-174-T41 to T43)
 

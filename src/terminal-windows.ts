@@ -19,6 +19,10 @@ export const fileWindowOf = (id: string): string => {
 };
 /** The `folder` of a Files window in which none was opened. */
 export const NO_FOLDER = 'files';
+/** The `folder` of a Git window while the owner has not picked a project. */
+export const NO_PROJECT = 'git';
+/** F-174-T26: the label of the saved SSH host a place is on; undefined on this Mac. */
+export const hostOf = (place: string): string | undefined => (place.startsWith('ssh:') ? place.slice(4) : undefined);
 
 /** F-174-T31: a minimized window keeps its place and takes no room there. */
 export const onScreen = (windows: readonly SavedWindow[]): SavedWindow[] =>

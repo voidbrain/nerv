@@ -6,7 +6,7 @@ import { BASES_KEY, BaseSwitch, CHOICE_KEY } from '../web/src/base-switch.ts';
 const HOME = 'https://nerv-01.example.ts.net';
 const OTHER = 'https://nerv-02.example.ts.net';
 
-function make(answers: Record<string, unknown>, protocol = 'https:') {
+function make(answers: Record<string, unknown>, protocol = 'https:', page = '/') {
   const data = new Map<string, string>();
   const asked: { url: string; init?: RequestInit }[] = [];
   const navigated: string[] = [];
@@ -24,6 +24,7 @@ function make(answers: Record<string, unknown>, protocol = 'https:') {
       removeItem: (k) => void data.delete(k),
     }),
     navigate: (url) => void navigated.push(url),
+    page: () => page,
     protocol,
   });
   sw.remember([
@@ -90,4 +91,26 @@ test('F-163-T01: the remembered choice is offered first; an http base is offered
     offer?.up.map((u) => u.baseId),
     ['NERV-03', 'NERV-02'],
   );
+});
+
+test('F-163-T10: a switch opens the page the owner is on, by its name only: nothing that belongs to this base goes along', () => {
+  for (const [page, opened] of [
+    ['/', '/'],
+    ['/full', '/full'],
+    ['/coding', '/coding'],
+    ['/coding/', '/coding'],
+    ['/workshop', '/workshop'],
+    ['/print', '/print'],
+    ['/coding/jobs', '/coding/jobs'],
+    // This base's job is not on the other one.
+    ['/coding/jobs/relay-1', '/coding/jobs'],
+    ['/apps/open', '/apps'],
+    ['/toString', '/'],
+    ['//elsewhere.example/coding', '/'],
+    ['/unknown', '/'],
+  ]) {
+    const { sw, navigated } = make({}, 'https:', page);
+    sw.choose('NERV-02');
+    assert.deepEqual(navigated, [OTHER + opened], page);
+  }
 });

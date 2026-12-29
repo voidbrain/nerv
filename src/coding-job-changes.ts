@@ -5,6 +5,8 @@ import { readChangedFiles, readFileTexts, repositoryGit, type ChangedFile, type 
 
 /** F-216-T04: what a job changed: the commit of its branch, and each file since it left the default branch. */
 export interface CodingJobChanges {
+  /** The commit the job's work started from. */
+  base: string;
   head: string;
   files: ChangedFile[];
 }
@@ -22,6 +24,7 @@ export async function readCodingJobChanges(job: CodingJobLocation): Promise<Codi
   const files = await readChangedFiles(job.repoPath, base, head);
   // A name can hold a secret, so the page asks for a file by its place in this list, not by its name.
   return {
+    base,
     head,
     files: files.map((f) => ({ ...f, path: redactOutput(f.path), ...(f.from ? { from: redactOutput(f.from) } : {}) })),
   };

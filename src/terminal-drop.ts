@@ -7,7 +7,10 @@ import type { Dir } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, sep } from 'node:path';
 import { answerApart, askApart, NoAnswer, within } from './apart.ts';
+import { inside } from './file-names.ts';
 import type { TerminalFolder } from './terminal-folders.ts';
+import { TerminalRefused } from './terminal-refused.ts';
+import type { DropAnswer } from './terminal-view.ts';
 
 export interface DroppedFile {
   name: string;
@@ -211,6 +214,34 @@ export function searchDropped(
   const mine = turn.then(search);
   turn = mine.catch(() => {});
   return mine;
+}
+
+/** What the page hears of a dropped file: where it lies, each place quoted for `shell`. `own` is the home folder. */
+export async function answerDropped(
+  file: DroppedFile,
+  roots: readonly DropRoot[],
+  own: string,
+  shell: string,
+): Promise<DropAnswer> {
+  const { paths, partial, unread, silent, home } = await searchDropped(file, roots, own).catch(() => {
+    throw new TerminalRefused(503, 'NERV could not look for the file. Drop it again.');
+  });
+  const short = (path: string) => {
+    // A folder that did not answer keeps the name it was asked by.
+    const base = [home, own].find((h) => inside(path, h));
+    return base === undefined ? path : `~${path.slice(base.length)}`;
+  };
+  const found = paths.flatMap((path) => {
+    const quoted = quotePath(path, shell);
+    return quoted === undefined ? [] : [{ label: short(path), text: `${quoted} ` }];
+  });
+  return {
+    found,
+    partial,
+    unread: unread.slice(0, 3).map(short),
+    ...saidSilent(silent.map(short)),
+    unsafe: found.length < paths.length,
+  };
 }
 
 /** F-174-T26: the whole path of a file on another computer, or undefined. It is only quoted: nothing is looked for. */

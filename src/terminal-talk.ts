@@ -86,14 +86,13 @@ const ALONE =
 const HELPER = fileURLToPath(new URL('./nerv-talk', import.meta.url));
 const digest = (text: string) => createHash('sha256').update(text).digest();
 
-/** Plain text only: no control or invisible character, and no known secret. Known kinds of secrets, no others. */
-const clean = (text: string): string =>
-  redactOutput(
-    text
-      .replaceAll(/\r\n?/g, '\n')
-      .replaceAll('\t', '  ')
-      .replaceAll(/(?!\n)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu, ''),
-  );
+/** Without a control or invisible character, but for line breaks and tabs. */
+export const plainText = (text: string): string =>
+  text
+    .replaceAll(/\r\n?/g, '\n')
+    .replaceAll(/(?![\n\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu, '');
+/** Plain text only, and no known secret. Known kinds of secrets, no others. */
+const clean = (text: string): string => redactOutput(plainText(text).replaceAll('\t', '  '));
 const quoted = (text: string): string => text.replaceAll(/^/gm, '> ');
 
 export class TerminalTalk {

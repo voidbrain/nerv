@@ -1,10 +1,14 @@
 import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { BxBadge, BxButton } from '@voidbrain/bricks/components';
-import { BxCodeView } from '@voidbrain/bricks/code-view';
+import { BxCodeView, type CodeSelection } from '@voidbrain/bricks/code-view';
+import { ofFile } from '../../src/code-selected.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { jobWorksIn, type FileRead } from '../../src/files-view.ts';
-import { filesProblem, hostOf, type FileAt } from './files-window.ts';
+import { hostOf } from '../../src/terminal-windows.ts';
+import { filesProblem, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
+import { SelectionSend } from './selection-send.ts';
+import { SELECTION_WORDS } from './selection-words.ts';
 import { notReached, RequestError, Session } from './session.ts';
 import { UnsavedText } from './unsaved-text.ts';
 
@@ -30,7 +34,7 @@ const WHY: Partial<Record<string, WordKey>> = {
 @Component({
   selector: 'nerv-file-window',
   host: { '(window:beforeunload)': 'stays($event)' },
-  imports: [BxBadge, BxButton, BxCodeView],
+  imports: [BxBadge, BxButton, BxCodeView, SelectionSend],
   template: `
     <div class="bar">
       @if (!editing()) {
@@ -76,11 +80,14 @@ const WHY: Partial<Record<string, WordKey>> = {
         <bx-button size="sm" data-testid="fv-database" (click)="database.emit({ place: place(), path: path() })">{{ t().fwOpenDatabase }}</bx-button>
       </div>
     }
+    <ng-template #send let-lines>
+      <nerv-selection-send [code]="selected(lines)" />
+    </ng-template>
     @if (text(); as x) {
       @if (editing()) {
-        <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" (codeChange)="draft.set($event)" />
+        <bx-code-view data-testid="fv-editor" [label]="t().feCode + ': ' + path()" [fileName]="x.name" [code]="start()" [editable]="!saving()" [selectionBar]="send" [labels]="barName()" (codeChange)="draft.set($event)" />
       } @else {
-        <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" />
+        <bx-code-view data-testid="fv-code" [label]="path()" [fileName]="x.name" [code]="x.text" [selectionBar]="send" [labels]="barName()" />
       }
     }
   `,
@@ -129,7 +136,9 @@ const WHY: Partial<Record<string, WordKey>> = {
 })
 export class FileWindow {
   private readonly session = inject(Session);
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly barName = computed(() => ({ selectedLines: SELECTION_WORDS[this.language.lang()].selected }));
   readonly place = input.required<string>();
   readonly path = input.required<string>();
   /** The window it stands in, which asks here before it takes the file away. */
@@ -191,6 +200,9 @@ export class FileWindow {
     });
   }
 
+  protected selected(lines: CodeSelection) {
+    return ofFile(lines, { ...this.at, unsaved: this.unsaved() });
+  }
   private get at() {
     return { place: this.place(), path: this.path() };
   }

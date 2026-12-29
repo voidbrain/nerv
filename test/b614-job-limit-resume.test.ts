@@ -112,8 +112,9 @@ function setup() {
   };
   const calls = () =>
     readFileSync(join(root, 'calls.jsonl'), 'utf8')
-      .trim()
       .split('\n')
+      // What stands after the last line break is still being written.
+      .slice(0, -1)
       .map((l) => JSON.parse(l) as { args: string[]; cwd: string; secret: string | null });
   /** Commands that went round the job: there must be none. */
   const bare: string[][] = [];
@@ -183,6 +184,13 @@ const laterRuns = async (store: Store, jobId: string) => {
 
 // Coding jobs run on macOS and Linux only (codingRepos takes POSIX paths).
 describe('B-614 a coding job goes on after its usage limit', { skip: process.platform === 'win32' }, () => {
+  it('a call of the stand-in counts once its line is whole', () => {
+    const s = setup();
+    const line = JSON.stringify({ args: ['-p'], cwd: s.root, secret: null });
+    writeFileSync(join(s.root, 'calls.jsonl'), `${line}\n${line.slice(0, 20)}`);
+    assert.equal(s.calls().length, 1);
+  });
+
   it('goes on after a restart of NERV, in its session and worktree, and its branch gets the rest of the work', async () => {
     const s = setup();
     const before = s.open();
