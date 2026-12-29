@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { BxAlert, BxDisclosure, BxSkeleton } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableCell, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { DUTIES, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
+import { DUTIES, enforcement, RHYTHMS, ROLES, type Doer, type ProjectRole } from '../../src/keeper-duties.ts';
 import { roleState, type LastDone, type RoleState, type RoleTimes } from '../../src/role-times.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { ageCell } from './age-cell.ts';
@@ -43,6 +43,16 @@ const ORDER: readonly RoleState[] = ['open', 'part', 'late', 'unknown', 'filled'
         @if (byId.get(row.id); as r) {
           <p data-testid="ro-never">
             {{ w().never }} {{ r.never[language.lang()] }}
+            <br />
+            {{ w().when }}: {{ r.when.say[language.lang()] }}
+            <br />
+            @if (r.held; as h) {
+              @if ('refusedBy' in h) {
+                {{ w().heldBy }} {{ h.refusedBy }}
+                <br />
+              }
+            }
+            {{ w().outside }} {{ r.outside[language.lang()] }}
             <br />
             @if (r.seen; as s) {
               {{ w().seen }} {{ s.how[language.lang()] }}
@@ -104,11 +114,14 @@ export class RolesMap {
     return roleState(r, this.times()?.roles[r.id], this.now());
   }
   protected readonly notFilled = computed(() => ROLES.filter((r) => this.state(r) !== 'filled').length);
-  protected readonly headline = computed(() =>
-    this.notFilled()
-      ? this.w().notFilled.replace('{n}', String(this.notFilled())).replace('{all}', String(ROLES.length))
-      : this.w().allFilled,
-  );
+  /** How many roles are in each state, what is open first, so nothing looks done that is not. */
+  protected readonly headline = computed(() => {
+    if (!this.notFilled()) return this.w().allFilled;
+    return ORDER.map((state) => ({ state, n: ROLES.filter((r) => this.state(r) === state).length }))
+      .filter(({ n }) => n)
+      .map(({ state, n }) => `${this.w().states[state]}: ${n}`)
+      .join(' · ');
+  });
 
   protected readonly columns = computed((): TableColumn[] => {
     const w = this.w();
@@ -116,6 +129,9 @@ export class RolesMap {
       { id: 'role', label: w.role, sortable: true },
       { id: 'state', label: w.state, hint: w.stateHint, sortable: true },
       { id: 'does', label: w.does, wrap: true },
+      { id: 'when', label: w.when, hint: w.whenHint, sortable: true },
+      { id: 'enforced', label: w.enforced, hint: w.enforcedHint, sortable: true },
+      { id: 'reach', label: w.reach, hint: w.reachHint, sortable: true },
       { id: 'who', label: w.who, sortable: true },
       { id: 'last', label: w.last, hint: w.lastHint, sortable: true },
       { id: 'step', label: w.step, hint: w.stepHint },
@@ -140,11 +156,18 @@ export class RolesMap {
             tone: state === 'filled' ? 'ok' : 'warn',
           },
           does: r.does[lang],
+          when: { kind: 'text', label: w.rhythms[r.when.rhythm], hint: r.when.say[lang], tip: true },
+          enforced: w.enforcements[enforcement(r)],
+          reach: w.reaches[r.reach],
           who: r.by ? this.who(r.by) : w.nobody,
           last: state === 'open' ? '–' : r.seen && 'check' in r.seen.evidence ? w.byTest : this.age(last),
           step: r.step ? { kind: 'actions', actions: [{ id: r.step, label: w.openStep }] } : '–',
         },
-        sort: { state: ORDER.indexOf(state), last: last?.at ? Date.parse(last.at) : 0 },
+        sort: {
+          state: ORDER.indexOf(state),
+          when: RHYTHMS.indexOf(r.when.rhythm),
+          last: last?.at ? Date.parse(last.at) : 0,
+        },
       };
     });
   });

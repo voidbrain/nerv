@@ -1,4 +1,4 @@
-import type { Doer } from '../../src/keeper-duties.ts';
+import type { Doer, Enforcement, Reach, Rhythm } from '../../src/keeper-duties.ts';
 import type { RoleState } from '../../src/role-times.ts';
 
 /** F-256-T15: the words of the Summary's Roles section (roles-map.ts); what a role does is in src/keeper-duties.ts. */
@@ -7,9 +7,20 @@ export interface RolesWords {
   loading: string;
   failed: string;
   allFilled: string;
-  notFilled: string;
   role: string;
   does: string;
+  reach: string;
+  reachHint: string;
+  reaches: Record<Reach, string>;
+  outside: string;
+  when: string;
+  whenHint: string;
+  rhythms: Record<Rhythm, string>;
+  enforced: string;
+  enforcedHint: string;
+  enforcements: Record<Enforcement, string>;
+  /** What holds it; {by} is the check. */
+  heldBy: string;
   who: string;
   nobody: string;
   state: string;
@@ -40,9 +51,27 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     loading: 'Reading when each role was last done…',
     failed: 'When each role was last done could not be read.',
     allFilled: 'Every role is filled, and was seen done in its time.',
-    notFilled: 'Roles not filled: {n} of {all}.',
     role: 'Role',
     does: 'What it does',
+    reach: 'Reach',
+    reachHint: 'One for everything, or one for each project, machine or change',
+    reaches: { solution: 'All projects', project: 'Each project', machine: 'Each machine', change: 'Each change' },
+    outside: 'With what belongs to no project:',
+    when: 'When',
+    whenHint: 'What starts it, or how often it acts',
+    rhythms: {
+      event: 'At an event',
+      continuous: 'All the time',
+      hourly: 'Every hour',
+      nightly: 'Every night',
+      daily: 'Every day',
+      weekly: 'Every week',
+      monthly: 'Every month',
+    },
+    enforced: 'Enforced',
+    enforcedHint: 'Whether work stops without it, or a miss becomes a finding with its date',
+    enforcements: { open: 'Not built', refused: 'Refused without it', late: 'Late is a finding', no: 'Not yet' },
+    heldBy: 'What refuses:',
     who: 'Who does it',
     nobody: 'Nobody yet',
     state: 'State',
@@ -80,9 +109,37 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
     loading: 'Leggo quando ogni ruolo è stato svolto l’ultima volta…',
     failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
     allFilled: 'Ogni ruolo è coperto, ed è stato visto svolto in tempo.',
-    notFilled: 'Ruoli non coperti: {n} su {all}.',
     role: 'Ruolo',
     does: 'Che cosa fa',
+    reach: 'Raggio',
+    reachHint: 'Uno per tutto, o uno per ogni progetto, macchina o modifica',
+    reaches: {
+      solution: 'Tutti i progetti',
+      project: 'Ogni progetto',
+      machine: 'Ogni macchina',
+      change: 'Ogni modifica',
+    },
+    outside: 'Con quello che non è di nessun progetto:',
+    when: 'Quando',
+    whenHint: 'Che cosa lo fa partire, o ogni quanto agisce',
+    rhythms: {
+      event: 'A un evento',
+      continuous: 'Sempre',
+      hourly: 'Ogni ora',
+      nightly: 'Ogni notte',
+      daily: 'Ogni giorno',
+      weekly: 'Ogni settimana',
+      monthly: 'Ogni mese',
+    },
+    enforced: 'Obbligato',
+    enforcedHint: 'Se senza il lavoro si ferma, o se un ritardo diventa un rilievo con la sua data',
+    enforcements: {
+      open: 'Da costruire',
+      refused: 'Senza non si va avanti',
+      late: 'Il ritardo è un rilievo',
+      no: 'Non ancora',
+    },
+    heldBy: 'Che cosa rifiuta:',
     who: 'Chi lo fa',
     nobody: 'Ancora nessuno',
     state: 'Stato',

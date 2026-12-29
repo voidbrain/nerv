@@ -4192,12 +4192,13 @@
     {
       "id": "project-roles",
       "what": "Who does what: the roles and the duties of each (F-256-T15)",
-      "truth": "Written once, in src/keeper-duties.ts",
-      "module": "src/keeper-duties.ts",
+      "truth": "Written once, in src/keeper-duties.ts and src/keeper-roles.ts",
+      "module": "src/duty-types.ts",
       "repeats": [],
-      "file": "src/keeper-duties.ts",
+      "file": "src/duty-types.ts",
       "names": [
         "Duty",
+        "Enforcement",
         "ProjectRole"
       ]
     },
