@@ -23,6 +23,7 @@ A step higher needs the reason why the one below it cannot do it.
 | Bricks | the parts of every interface | data or logic of a project |
 | Coordinator | tells the state across projects; its daily closing opens one pull request per project for steps that are done | merges, or changes a project's code |
 | Scheduler | wakes the keepers and the night work | decides |
+| Dispatcher | plain code: one line for the test runs, builds and browser runs of every project and agent on a machine, first come first served | judges, or knows what a run is for |
 | Project keeper | looks at its project, gives each finding, its own and every review's, one outcome with its date: fixed, a step, declined, or nothing to do | repairs, or confirms its own answer |
 | Kaji | finds what repeats and plants it as a melon | uses one that is not ripe |
 | Coding pilots | build one step each | review their own work |
