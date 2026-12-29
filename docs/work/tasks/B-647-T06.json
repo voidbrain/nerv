@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "B-647",
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "category": "code",
+  "id": "B-647-T06",
+  "title": "A file or web address in a terminal opens with a press, and Markdown is shown as a page",
+  "goal": "A document named in a conversation is one press away",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-29: \"links still not working here, in code page i dont have a md reader\"",
+    "A full path of a file or folder on this Mac, also one the terminal wraps over two lines, is underlined under the pointer; Cmd and a press opens it in the Files window. A web address opens in a new tab. A path NERV does not show says so in words",
+    "The file window shows Markdown as a page, with the renderer the step panel has (F-164-T10), and a switch to its text; a link in it to another file opens in the same window",
+    "The page asks src/files.ts for everything: what is closed there stays closed, whatever a program prints. An address of another kind than http and https is not opened",
+    "The link part goes into the terminal of Bricks when it is missing there (its catalogue is read first); a security review in a fresh context; a browser test committed failing first, both languages"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/terminal-window.ts",
+    "web/src/files-window.ts",
+    "test/**"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3057,
+      "note": "planned"
+    }
+  ]
+}
