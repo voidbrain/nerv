@@ -197,3 +197,21 @@ test('B-607-T03: Session aborts a held ticket cleanly and sends a new one on ret
   assert.equal(session.resent(), false);
   assert.equal(due.size, 0);
 });
+
+test('TicketWaiter.ticket tells the base that the page knows drawn replay sizes, with the unguarded key when given', async () => {
+  const bodies: string[] = [];
+  const session = new Session(
+    sessionDeps(async (_input, init) => {
+      bodies.push(String(init?.body ?? ''));
+      return Response.json({ ticket: 't-drawn' });
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const waiter = new TicketWaiter(TICKET_TIMEOUT_MS, manualTimers().timers);
+  assert.deepEqual(await waiter.ticket(session, 'term-1'), { kind: 'ok', ticket: 't-drawn' });
+  assert.deepEqual(await waiter.ticket(session, 'term-2', 'key-2'), { kind: 'ok', ticket: 't-drawn' });
+  assert.deepEqual(
+    bodies.map((b) => JSON.parse(b) as unknown),
+    [{ drawn: true }, { drawn: true, key: 'key-2' }],
+  );
+});

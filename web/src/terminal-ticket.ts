@@ -44,6 +44,17 @@ export class TicketWaiter {
     this.current?.abort();
   }
 
+  /** Asks for a one-time socket ticket and tells the base that this page knows `drawn` replay sizes. */
+  ticket(session: Session, id: string, key?: string): Promise<TicketOutcome> {
+    const body = JSON.stringify({ drawn: true, ...(key !== undefined && { key }) });
+    return this.ask(async (signal) => {
+      const { ticket } = (await session.request(`terminals/${id}/ticket`, { method: 'POST', signal, body }, true)) as {
+        ticket: string;
+      };
+      return ticket;
+    });
+  }
+
   ask(request: (signal: AbortSignal) => Promise<string>): Promise<TicketOutcome> {
     this.cancel();
     const controller = new AbortController();
