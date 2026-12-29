@@ -7,9 +7,13 @@ const lines = (text: string): string[] => text.split('\n').filter(Boolean);
 /**
  * F-174-T92: the worktrees whose work is in main at the origin and in which nothing waits to be committed. One that
  * stands on a commit of main itself has no work of its own yet and is none of them, and neither is one whose commits
- * were squashed. One after another: a project may have hundreds, and nobody waits for this.
+ * were squashed. One after another: a project may have hundreds, and nobody waits for this. `unread` hears each project
+ * of which something could not be read.
  */
-export async function finishedFolders(folders: readonly GitFolder[]): Promise<string[]> {
+export async function finishedFolders(
+  folders: readonly GitFolder[],
+  unread: (repo: string) => void = () => {},
+): Promise<string[]> {
   const found: string[] = [];
   const trees = folders.filter((f) => f.kind !== 'primary');
   for (const repo of new Map(trees.map((f) => [f.repo.id, f.repo])).values()) {
@@ -32,19 +36,21 @@ export async function finishedFolders(folders: readonly GitFolder[]): Promise<st
         ]),
       );
       for (const folder of trees.filter((f) => f.repo.id === repo.id && merged.has(heads.get(f.path) ?? '')))
-        if (await clean(folder)) found.push(folder.id);
+        if (await clean(folder, unread)) found.push(folder.id);
     } catch {
       // Not to be read now: its worktrees keep their place in the list.
+      unread(repo.id);
     }
   }
   return found;
 }
 
-async function clean(folder: GitFolder): Promise<boolean> {
+async function clean(folder: GitFolder, unread: (repo: string) => void): Promise<boolean> {
   try {
     const { here } = await openRepository(folder);
     return !(await here(['--no-optional-locks', 'status', '--porcelain', '--no-renames', '--untracked-files=normal']));
   } catch {
+    unread(folder.repo.id);
     return false;
   }
 }
@@ -75,4 +81,10 @@ export class FinishedFolders {
       this.reading = false;
     }
   }
+}
+
+/** What was found last among `folders`, for a page that asks often. */
+export function finishedNow(folders: () => readonly GitFolder[]): () => ReadonlySet<string> {
+  const kept = new FinishedFolders(() => finishedFolders(folders()));
+  return () => kept.now();
 }

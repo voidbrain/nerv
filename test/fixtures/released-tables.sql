@@ -254,6 +254,8 @@ CREATE TABLE kaji_outbox(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, base TEXT
 CREATE TABLE kaji_outbox_approvals(id TEXT PRIMARY KEY, approval TEXT NOT NULL);
 CREATE TABLE kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);
 CREATE TABLE kaji_seen(base_id TEXT PRIMARY KEY, last_seen TEXT NOT NULL);
+CREATE TABLE keeper_findings(project TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,what TEXT NOT NULL,clears TEXT NOT NULL,since TEXT NOT NULL,PRIMARY KEY(project,kind,subject));
+CREATE TABLE keeper_readings(project TEXT NOT NULL,kind TEXT NOT NULL,unread TEXT,since TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,kind));
 CREATE TABLE landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
   level TEXT NOT NULL, message TEXT);
