@@ -824,6 +824,7 @@
         "test/print-page.browser.mjs",
         "test/own-window.browser.mjs",
         "test/workshop-holds-up.browser.mjs",
+    "test/workshop-late-step.browser.mjs",
         "test/panels-phone.browser.mjs"
       ],
       "families": [
