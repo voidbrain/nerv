@@ -119,7 +119,7 @@ test('F-256-T15: a judge no role knows is refused, and so is a duty of no role',
 
 test('F-256-T15: a role is filled only when it was seen done in its time', () => {
   const now = new Date('2026-12-29T12:00:00.000Z');
-  const keeper: ProjectRole = { ...ROLES.find((r) => r.id === 'scheduler')!, step: undefined };
+  const keeper: ProjectRole = { ...ROLES.find((r) => r.id === 'project-keeper')!, step: undefined };
   const at = (hours: number) => ({ at: new Date(now.getTime() - hours * 3_600_000).toISOString(), unread: 0 });
   assert.equal(roleState(keeper, at(1), now), 'filled');
   assert.equal(roleState(keeper, at(9), now), 'late');
@@ -158,4 +158,17 @@ test('F-256-T15: every role is enforced: one nothing holds needs an open step th
   assert.match(said(role('dispatcher', { held: undefined })), /dispatcher: nothing enforces it/);
   assert.equal(of('kaji'), 'open', 'not built is not enforced');
   assert.match(said(role('kaji', { held: ROLES[0]!.held })), /kaji: held, and nobody carries it out/);
+});
+
+test('F-256-T15: a start or an end alone proves nothing: such a role is never filled', () => {
+  const now = new Date('2026-12-30T12:00:00.000Z');
+  const last = { at: '2026-12-30T11:59:00.000Z', unread: 0 };
+  // It writes that it started and that it ended, and did nothing.
+  for (const record of ['schedules', 'coding-runs', 'eva-jobs', 'messages'] as const) {
+    const fake: ProjectRole = {
+      ...ROLES.find((r) => r.id === 'eva-machines')!,
+      seen: { evidence: { record }, how: { en: 'a', it: 'b' } },
+    };
+    assert.equal(roleState(fake, last, now), 'unproven', record);
+  }
 });
