@@ -82,15 +82,25 @@ async function copiedFiles(clones: string, project: string, main: string): Promi
 }
 
 async function openRules(clones: string, project: string, main: string): Promise<Reading> {
-  let open = 0;
+  let rules = 0;
+  let instructions = 0;
   for (const file of ['docs/rules-enforced.json', 'tools/rules-enforced.json']) {
-    const n = (JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as { open?: unknown }).open;
-    if (!Number.isSafeInteger(n) || (n as number) < 0)
+    // A harness before 18.0.0 has no number for the instructions of its procedure pages.
+    const { open, openProcedures = 0 } = JSON.parse(await inClone(clones, project, 'show', `${main}:${file}`)) as {
+      open?: unknown;
+      openProcedures?: unknown;
+    };
+    if (![open, openProcedures].every((n) => Number.isSafeInteger(n) && (n as number) >= 0))
       return { unread: `${file} does not say how many rules are open.` };
-    open += n as number;
+    rules += open as number;
+    instructions += openProcedures as number;
   }
-  if (!open) return { found: [] };
-  const what = `${open} ${open === 1 ? 'rule has' : 'rules have'} no check and nobody who judges.`;
+  const counts = [
+    ...(rules ? [`${rules} ${rules === 1 ? 'rule' : 'rules'}`] : []),
+    ...(instructions ? [`${instructions} ${instructions === 1 ? 'instruction' : 'instructions'}`] : []),
+  ];
+  if (!counts.length) return { found: [] };
+  const what = `${counts.join(' and ')} with no check and nobody who judges.`;
   return { found: [{ subject: 'rules', what, clears: 'Each has a check, a person who judges, or is gone.' }] };
 }
 
