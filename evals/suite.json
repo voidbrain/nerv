@@ -691,6 +691,7 @@
     {
       "id": "browser-workshop-s",
       "files": [
+        "test/coding-screens.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
         "test/apps-page.browser.mjs",
         "test/older-messages.browser.mjs"
@@ -700,7 +701,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 14
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-t",

@@ -500,6 +500,13 @@ CREATE TABLE terminal_open (
   label TEXT NOT NULL,
   ended INTEGER NOT NULL DEFAULT 0
 , unguarded INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE terminal_screen_layouts (
+  device TEXT NOT NULL,
+  screens TEXT NOT NULL,
+  windows TEXT NOT NULL,
+  saved TEXT NOT NULL,
+  PRIMARY KEY (device, screens)
+);
 CREATE TABLE thread_messages(
   id TEXT PRIMARY KEY,
   thread_id TEXT NOT NULL REFERENCES threads(id),

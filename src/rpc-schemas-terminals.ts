@@ -1,4 +1,27 @@
 /** The parameters of the nervous process's calls about terminals (src/runtime-api.ts). Plain TypeScript. */
+/** The page's list was checked before (src/terminal-layout.ts). */
+const savedWindow = {
+  type: 'object',
+  required: ['id', 'folder', 'x', 'y', 'width', 'height'],
+  properties: {
+    id: { type: 'string', minLength: 36, maxLength: 36 },
+    folder: { type: 'string', minLength: 1, maxLength: 200 },
+    agent: { type: 'string', minLength: 1, maxLength: 20 },
+    conversation: { type: 'string', minLength: 1, maxLength: 100 },
+    host: { type: 'string', minLength: 1, maxLength: 100 },
+    show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
+    path: { type: 'string', minLength: 1, maxLength: 4096 },
+    within: { type: 'string', minLength: 1, maxLength: 4096 },
+    state: { type: 'string', enum: ['minimized', 'maximized'] },
+    own: { type: 'boolean' },
+    x: { type: 'number', minimum: 0, maximum: 1 },
+    y: { type: 'number', minimum: 0, maximum: 1 },
+    width: { type: 'number', minimum: 0, maximum: 1 },
+    height: { type: 'number', minimum: 0, maximum: 1 },
+  },
+  additionalProperties: false,
+} as const;
+
 export const terminalSchemas = {
   // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
   'terminal.opened': {
@@ -92,11 +115,16 @@ export const terminalSchemas = {
     properties: { id: { type: 'string', minLength: 36, maxLength: 36 } },
     additionalProperties: false,
   },
-  // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path; the page's list was checked before (src/terminal-layout.ts).
+  // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path.
   'terminal.layout': {
     type: 'object',
     required: ['device'],
-    properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
+    properties: {
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      screens: { type: 'string', minLength: 1, maxLength: 40 },
+      exact: { type: 'boolean' },
+      window: { type: 'string', minLength: 1, maxLength: 40 },
+    },
     additionalProperties: false,
   },
   'terminal.forgetUnpaired': {
@@ -113,27 +141,19 @@ export const terminalSchemas = {
       windows: {
         type: 'array',
         maxItems: 48,
-        items: {
-          type: 'object',
-          required: ['id', 'folder', 'x', 'y', 'width', 'height'],
-          properties: {
-            id: { type: 'string', minLength: 36, maxLength: 36 },
-            folder: { type: 'string', minLength: 1, maxLength: 200 },
-            agent: { type: 'string', minLength: 1, maxLength: 20 },
-            conversation: { type: 'string', minLength: 1, maxLength: 100 },
-            host: { type: 'string', minLength: 1, maxLength: 100 },
-            show: { type: 'string', enum: ['files', 'file', 'database', 'git'] },
-            path: { type: 'string', minLength: 1, maxLength: 4096 },
-            within: { type: 'string', minLength: 1, maxLength: 4096 },
-            state: { type: 'string', enum: ['minimized', 'maximized'] },
-            x: { type: 'number', minimum: 0, maximum: 1 },
-            y: { type: 'number', minimum: 0, maximum: 1 },
-            width: { type: 'number', minimum: 0, maximum: 1 },
-            height: { type: 'number', minimum: 0, maximum: 1 },
-          },
-          additionalProperties: false,
-        },
+        items: savedWindow,
       },
+      screens: { type: 'string', minLength: 1, maxLength: 40 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.changeWindow': {
+    type: 'object',
+    required: ['device', 'id', 'as'],
+    properties: {
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      id: { type: 'string', minLength: 36, maxLength: 36 },
+      as: { anyOf: [savedWindow, { type: 'null' }] },
     },
     additionalProperties: false,
   },

@@ -16,6 +16,7 @@ import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
 import {
   MAX_WINDOWS,
+  changeSavedWindow,
   readTerminalLayout,
   saveTerminalLayout,
   usedCommands,
@@ -94,8 +95,9 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
       close: async (x) => recordTerminalClosed(store, x),
     },
     layouts: {
-      read: async (device) => readTerminalLayout(store.db, device),
-      save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+      read: async (device, of) => readTerminalLayout(store.db, device, of),
+      save: async (device, windows, screens) => saveTerminalLayout(store.db, device, windows, screens),
+      change: async (device, id, as) => changeSavedWindow(store.db, device, id, as),
     },
     commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
     startHost: host.start,
@@ -716,6 +718,30 @@ test('F-174-T03: each device keeps its own window layout, until it is removed', 
   );
   assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [] })).status, 200);
   assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
+});
+
+test('F-174-T46: the desk and the laptop alone each keep a layout on one device, until it is removed', async (t) => {
+  const b = await base(t);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const laptop = (await b.call('POST', '/api/device/pair', '', { code, name: 'Laptop' })).body.token;
+  const of = async (query: string) => (await b.call('GET', LAYOUT + query, laptop)).body.windows;
+  const save = async (input: object) => (await b.call('PUT', LAYOUT, laptop, input)).status;
+  assert.equal(await save({ windows: [LEFT, RIGHT], screens: '1728x1117-extended' }), 200);
+  assert.equal(await save({ windows: [RIGHT], screens: '1728x1117' }), 200);
+  assert.deepEqual(await of('?screens=1728x1117-extended'), [RIGHT], 'the terminal closed on the laptop is gone');
+  assert.equal(await save({ windows: [LEFT, RIGHT], screens: '1728x1117-extended' }), 200);
+  assert.deepEqual(await of('?screens=1728x1117'), [RIGHT]);
+  assert.deepEqual(await of('?screens=1920x1080'), [LEFT, RIGHT], 'the last one');
+  assert.deepEqual(await of('?screens=1920x1080&exact=1'), []);
+  assert.deepEqual(await of(''), [LEFT, RIGHT]);
+  assert.deepEqual((await b.call('GET', `${LAYOUT}?screens=1728x1117`, b.session)).body.windows, []);
+  assert.equal(await save({ windows: [LEFT], screens: 'x'.repeat(99) }), 400);
+  assert.equal(await save({ window: LEFT.id, as: { ...LEFT, folder: 'documents' } }), 200);
+  assert.deepEqual(await of(`?window=${LEFT.id}`), [{ ...LEFT, folder: 'documents' }, RIGHT]);
+
+  const { devices } = (await b.call('GET', '/api/devices', b.session)).body;
+  assert.equal((await b.call('DELETE', `/api/devices/${devices[0]!.id}`, b.session)).status, 200);
+  assert.deepEqual(b.store.db.prepare('SELECT device FROM terminal_screen_layouts').all(), []);
 });
 
 test('F-174-T13: a layout that arrives while its device is removed is not kept', async (t) => {

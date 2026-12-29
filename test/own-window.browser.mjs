@@ -12,7 +12,7 @@ import { WebSocket } from 'ws';
 import { recordFileSave } from '../src/file-ledger.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
-import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
+import { changeSavedWindow, readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
 import { FILES_IDS } from '../src/terminal-windows.ts';
 import { Terminals } from '../src/terminals.ts';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -71,6 +71,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         layouts: {
           read: async (device) => readTerminalLayout(store.db, device),
           save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+          change: async (device, id, as) => changeSavedWindow(store.db, device, id, as),
         },
         guard: (command) => command,
         hasProgram: () => true,

@@ -22,7 +22,8 @@ import { loginShell, terminalEnv } from './terminal-env.ts';
 import { shortLabel, terminalFolders, MAX_FOLDER, type TerminalFolder } from './terminal-folders.ts';
 import type { Guard } from './terminal-guard.ts';
 import { listed } from './terminal-listed.ts';
-import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
+import { encodeNote, parseNote, readLayoutChange } from './terminal-layout.ts';
+import type { LayoutOf, LayoutStore, OpenTerminalRecord } from './terminal-layout.ts';
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { TerminalRefused } from './terminal-refused.ts';
 import { agentPrompt, noted, selectionPaste } from './terminal-selection.ts';
@@ -241,10 +242,7 @@ export class Terminals {
       forget(id: string): Promise<void>;
     };
     /** F-174-T03: where each device last had its windows; none is kept without it. */
-    layouts?: {
-      read(device: string): Promise<SavedWindow[]>;
-      save(device: string, windows: SavedWindow[]): Promise<void>;
-    };
+    layouts?: LayoutStore;
     startHost: StartHost;
     /** F-174-T72: the host is a job of its own, which may hold terminals from before this service. */
     lasting?: boolean;
@@ -390,13 +388,14 @@ export class Terminals {
   }
 
   /** F-174-T03: `device` is a paired device's id, or `dashboard`. */
-  async layout(device: string): Promise<{ windows: SavedWindow[] }> {
-    return { windows: (await this.deps.layouts?.read(device)) ?? [] };
+  async layout(device: string, of?: LayoutOf): Promise<{ windows: SavedWindow[] }> {
+    return { windows: (await this.deps.layouts?.read(device, of)) ?? [] };
   }
   async saveLayout(device: string, input: Record<string, unknown>): Promise<void> {
-    const windows = Object.keys(input).join() === 'windows' ? readWindows(input.windows) : undefined;
-    if (!windows) throw new TerminalRefused(400, 'Send each window once, with its folder and its place.');
-    await this.deps.layouts?.save(device, windows);
+    const change = readLayoutChange(input);
+    if (!change) throw new TerminalRefused(400, 'Send each window once, with its folder and its place.');
+    if ('window' in change) await this.deps.layouts?.change?.(device, change.window, change.as);
+    else await this.deps.layouts?.save(device, change.windows, change.screens);
   }
 
   /**
