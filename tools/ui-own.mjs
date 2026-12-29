@@ -4,6 +4,7 @@
 // ones): what each web component builds by hand instead of taking it from 🧱 Bricks. It refuses by default: a new file
 // has none, and an old one never more than tools/ui-own.json counts. The counts only go down.
 //   node tools/ui-own.mjs          what is over the counts, or under them (exit 1)
+//   node tools/ui-own.mjs --new    only what is over them: npm run build starts with it
 //   node tools/ui-own.mjs --write  takes lower counts over; it never raises one
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -117,7 +118,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const files = components();
   const now = read(files);
   const known = existsSync(LIST) ? /** @type {List} */ (JSON.parse(readFileSync(LIST, 'utf8'))) : now;
-  const { over, under } = compare(now, known);
+  const { over, under: less } = compare(now, known);
+  const under = process.argv.includes('--new') ? [] : less;
   if (over.length) {
     const where = copies(files);
     console.error('Built by hand: take it from Bricks, or add it to Bricks first (its catalogue: STYLE-GUIDE.md there).');
