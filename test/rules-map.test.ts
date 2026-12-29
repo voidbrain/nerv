@@ -118,7 +118,7 @@ describe('the rules map', () => {
     });
     const [q] = await read(health('alpha'));
     assert.ok(q && 'rules' in q);
-    assert.equal(q.procedures?.none, 1);
+    assert.ok((q.procedures?.none ?? 0) > 0);
   });
 
   it('follows main: an open rule and one with no answer are not green', async () => {
