@@ -17,7 +17,10 @@ const at = (hour: number) => new Date(Date.UTC(2026, 11, 29, hour));
 test('F-256-T15: a database without the tables knows of nothing done', () => {
   const times = readRoleTimes(new DatabaseSync(':memory:'));
   assert.deepEqual(Object.keys(times.roles).sort(), ROLES.flatMap((r) => (r.seen ? [r.id] : [])).sort());
-  for (const last of [...Object.values(times.roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
+  // F-256-T16: a researcher that never ran is switched off, and says so.
+  const { researcher, ...roles } = times.roles;
+  assert.deepEqual(researcher, { ...NONE, trouble: { kind: 'off', since: null } });
+  for (const last of [...Object.values(roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
 });
 
 test('F-256-T15: a duty is as old as the project read longest ago, and says how many could not be read', () => {

@@ -20,6 +20,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { rulesClones } from './fixtures/rules-clones.ts';
 
 const AXE = axeRun('[data-testid="sm-sec-rules"]', {});
+/** A year is named only when it is another one: the test says none. */
+const SINCE = `${new Date().getFullYear()}-12-28T12:00:00.000Z`;
 const AXE_ROLES = axeRun('[data-testid="sm-sec-roles"]', {});
 const CHECKED = 'Every lamp has a **switch**, and `npm test` presses it.';
 const JUDGED = 'A lamp suits its room.';
@@ -52,6 +54,7 @@ for (const [language, words] of /** @type {const} */ ([
         notRead: 'projects not read: 2',
         test: 'Tested at every change',
         failed: 'When each role was last done could not be read.',
+        trouble: 'Failed since 28 Dec',
         step: 'Open the step',
         never: 'Never:',
       },
@@ -80,6 +83,7 @@ for (const [language, words] of /** @type {const} */ ([
         notRead: 'progetti non letti: 2',
         test: 'Provato a ogni modifica',
         failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
+        trouble: 'Non riuscito dal giorno 28 dic',
         step: 'Apri il passo',
         never: 'Mai:',
       },
@@ -167,6 +171,7 @@ for (const [language, words] of /** @type {const} */ ([
         harness: ago(5, 2),
         scheduler: ago(600),
         owner: { at: null, unread: 0 },
+        researcher: { ...ago(600), trouble: { kind: 'failed', since: SINCE, why: 'GitHub did not answer' } },
       },
       duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
     };
@@ -282,6 +287,7 @@ for (const [language, words] of /** @type {const} */ ([
           ['scheduler', said.late],
           ['owner', said.unknown],
           ['misato', said.part, said.step],
+          ['researcher', said.trouble],
         ])
           for (const part of parts) {
             const line = await text(role(/** @type {string} */ (id)));

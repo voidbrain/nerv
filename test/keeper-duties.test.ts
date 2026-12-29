@@ -69,10 +69,21 @@ test('F-256-T15: every role has who does it and how that is seen, or an open ste
     if (r.seen && 'check' in r.seen.evidence) assert.ok(existsSync(r.seen.evidence.check), r.seen.evidence.check);
 });
 
-test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
-  const open = ['estimator', 'researcher', 'lander', 'planner', 'updater', 'machine-keeper'];
+// F-256-T16 filled the researcher, so seven of the eight are open.
+test('F-256-T15: the roles of the page and the eight new ones are in the table, and those nobody fills are open', () => {
+  const open = ['estimator', 'lander', 'planner', 'updater', 'machine-keeper'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
-  const page = ['harness', 'project', 'bricks', 'coordinator', 'scheduler', 'dispatcher', 'project-keeper', 'kaji'];
+  const page = [
+    'researcher',
+    'harness',
+    'project',
+    'bricks',
+    'coordinator',
+    'scheduler',
+    'dispatcher',
+    'project-keeper',
+    'kaji',
+  ];
   const ids = ROLES.map((r) => r.id);
   for (const id of [...open, ...reviewers, ...page, 'coding-pilots', 'reviewer', 'eva-machines', 'misato', 'owner'])
     assert.ok(ids.includes(id), id);
