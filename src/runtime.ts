@@ -2256,6 +2256,7 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return new OutsideAgents(this.healthDb!).running();
   }
+  workLanes = (from: Date, to: Date) => (this.orderDrafts(), new OutsideAgents(this.healthDb!).lanes(from, to)); // F-276-T02
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
     return this.queues().past();
