@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "id": "F-077-T03",
+  "parent": "F-077",
+  "title": "Dependabot opens the updates of packages and workflow actions",
+  "goal": "No package or pinned action grows old unseen",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-29: \"yes\" to Dependabot updates for NERV (audit of 2026-12-24, findings 8 and 9)",
+    ".github/dependabot.yml: weekly, small updates together, at most three open, a version is taken a week after its release; Bricks stays with its own builds",
+    "Verified when Dependabot has opened its first pull request on main"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/dependabot.yml"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-29 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-29",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "areas": [
+    "one-version"
+  ],
+  "prs": []
+}
