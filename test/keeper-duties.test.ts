@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { DUTIES, dutyProblems, FINDING_KINDS, ROLES, roleState, type Duty, type Role } from '../src/keeper-duties.ts';
+import { DUTIES, dutyProblems, FINDING_KINDS, ROLES, type Duty, type ProjectRole } from '../src/keeper-duties.ts';
+import { roleState } from '../src/role-times.ts';
 
 const without = (id: string) => DUTIES.filter((d) => d.id !== id);
 const changed = (id: string, change: Record<string, unknown>) =>
@@ -58,8 +59,8 @@ const judges = ['docs/rules-enforced.json', 'tools/rules-enforced.json'].flatMap
     .flatMap((a) => (a.by === 'judgement' ? [a.who ?? ''] : [])),
 );
 const role = (id: string, change: Record<string, unknown>) =>
-  ROLES.map((r) => (r.id === id ? { ...r, ...change } : r)) as Role[];
-const said = (roles: readonly Role[], repo = { steps, judges }) => dutyProblems(DUTIES, roles, repo).join('\n');
+  ROLES.map((r) => (r.id === id ? { ...r, ...change } : r)) as ProjectRole[];
+const said = (roles: readonly ProjectRole[], repo = { steps, judges }) => dutyProblems(DUTIES, roles, repo).join('\n');
 
 test('F-256-T15: every role has who does it and how that is seen, or an open step that will', () => {
   assert.ok(judges.length > 20, 'the answers were read');
@@ -109,7 +110,7 @@ test('F-256-T15: a judge no role knows is refused, and so is a duty of no role',
 
 test('F-256-T15: a role is filled only when it was seen done in its time', () => {
   const now = new Date('2026-12-29T12:00:00.000Z');
-  const keeper: Role = { ...ROLES.find((r) => r.id === 'scheduler')!, step: undefined };
+  const keeper: ProjectRole = { ...ROLES.find((r) => r.id === 'scheduler')!, step: undefined };
   const at = (hours: number) => ({ at: new Date(now.getTime() - hours * 3_600_000).toISOString(), unread: 0 });
   assert.equal(roleState(keeper, at(1), now), 'filled');
   assert.equal(roleState(keeper, at(9), now), 'late');

@@ -206,6 +206,7 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
 import { keeperReaders } from './keeper-readers.ts';
 import { KeeperWatch } from './keeper-watch.ts';
+import { readRoleTimes } from './role-times.ts';
 import { rounds, watchesHere } from './watch-rounds.ts';
 import { LandingZoneReader, readOwnLandings, type LandingZoneView } from './landing-zone.ts';
 import { storedReviewClass } from './pr-threads.ts';
@@ -683,6 +684,7 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return this.healthDb!;
   }
+  roleTimes = () => readRoleTimes(this.laneDb()); // F-256-T15: when each role was last seen done
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
   /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
@@ -2211,13 +2213,11 @@ export class Runtime implements StoreApi {
   }
   /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
   runnerLastStarts(): Map<string, string> {
-    this.orderDrafts();
-    return runnerLastStarts(this.healthDb!);
+    return runnerLastStarts(this.laneDb());
   }
   /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage. */
   codexLimitHit(): CodexLimitHit | null {
-    this.orderDrafts();
-    return codexLimitHit(this.healthDb!);
+    return codexLimitHit(this.laneDb());
   }
   /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
   agyUsage() {

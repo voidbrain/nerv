@@ -4190,6 +4190,31 @@
       ]
     },
     {
+      "id": "project-roles",
+      "what": "Who does what: the roles and the duties of each (F-256-T15)",
+      "truth": "Written once, in src/keeper-duties.ts",
+      "module": "src/keeper-duties.ts",
+      "repeats": [],
+      "file": "src/keeper-duties.ts",
+      "names": [
+        "Duty",
+        "ProjectRole"
+      ]
+    },
+    {
+      "id": "role-times",
+      "what": "What GET /api/live-index/roles answers: when each role and look was last seen done (F-256-T15)",
+      "truth": "NERV's own database, read by src/role-times.ts",
+      "module": "src/role-times.ts",
+      "repeats": [],
+      "file": "src/role-times.ts",
+      "names": [
+        "LastDone",
+        "RoleState",
+        "RoleTimes"
+      ]
+    },
+    {
       "id": "eva-instances",
       "what": "What GET /api/eva/instances answers",
       "truth": "Written once, in src/eva-instances.ts",

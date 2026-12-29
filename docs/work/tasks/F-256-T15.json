@@ -25,15 +25,19 @@
     "Owner 2026-12-29: \"considering all the procedures, checks, logic, code, scope, do we have all the scopes roles / pilots needed?\" Held against the table that day, these duties have no role yet and get one: estimator (F-258-T10), researcher (F-256-T16), lander (merging what is green and reviewed, F-192-T06), planner (F-256-T17), updater (F-256-T18), keeper of the machine (F-256-T19), security reviewer and interface reviewer (F-256-T20). Scheduler, dispatcher, Kaji and Misato are on the page but not in the data. No new model is needed for any of them: plain code, a reviewer that exists, or a job with the right to search",
     "Owner 2026-12-29, on the list of roles without anybody: \"approve all, implement all, enforce all\". A role counts as filled only when something carries it out and a check sees it; until then it is shown open",
     "NERV shows it as a page beside the rules map: a role opens its duties and when each was last done. docs/ARCHITECTURE.md names the file and its readers; docs/design/F-256-who-does-what.md keeps the reasons and no longer the table",
-    "A test refuses a role in an answer of docs/rules-enforced.json that the file does not know, and a new page in docs/design that no record names"
+    "A test refuses a role in an answer of docs/rules-enforced.json that the file does not know, and a new page in docs/design that no record names",
+    "2026-12-29, built (branch feat/roles-table): one file, src/keeper-duties.ts, extended with the roles, and no docs/roles.json. 21 roles: 9 filled, 3 open in part (project keeper and Misato F-256-T13, reviewer F-192-T04), 9 open (Kaji F-258-T09 and the eight new ones). dutyProblems refuses a role with nobody and no step, one nothing sees done, one whose step is closed or not in the backlog, and a judge no role knows, the harness's answers included (test/keeper-duties.test.ts). When each was last done is read by src/role-times.ts (test/role-times.test.ts) and drawn by web/src/roles-map.ts, Workshop, Summary, Roles (test/workshop-summary-rules.browser.mjs, both languages, 390 px, axe). A page in docs/design no record names is refused, 14 older ones listed (test/design-pages.test.ts). Left to check: the section on the installed NERV"
   ],
   "dependsOn": [
     "F-256-T14"
   ],
   "resources": [
-    "docs/roles.json",
-    "src/keeper.ts",
+    "src/keeper-duties.ts",
+    "src/role-times.ts",
+    "src/server-routes-live-index.ts",
+    "web/src/roles-map.ts",
     "docs/ARCHITECTURE.md",
+    "docs/design/F-256-who-does-what.md",
     "test/**"
   ],
   "effort": {

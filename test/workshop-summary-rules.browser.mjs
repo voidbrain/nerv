@@ -3,6 +3,8 @@
 // with its counts, the CI of its main and how old the reading is; a line opens its rules with what stands behind each. A
 // project that cannot be read says so, and the page is all green only when every project is. Italian and English; axe
 // clean; phone width. Neutral invented data. NERV_SHOTS names a folder that keeps the pictures.
+// F-256-T15: the Roles section after it: a line per role of src/keeper-duties.ts with what it does, who does it, and when
+// it was last seen done or that it is open; an open one is never green, and times that cannot be read are said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,12 +13,14 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { DUTIES, ROLES } from '../src/keeper-duties.ts';
 import { ruleId } from '../tools/check-rules.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { rulesClones } from './fixtures/rules-clones.ts';
 
 const AXE = axeRun('[data-testid="sm-sec-rules"]', {});
+const AXE_ROLES = axeRun('[data-testid="sm-sec-roles"]', {});
 const CHECKED = 'Every lamp has a **switch**, and `npm test` presses it.';
 const JUDGED = 'A lamp suits its room.';
 // A long answer is cut in its cell and whole in its tip, so the rule keeps the width.
@@ -38,6 +42,19 @@ for (const [language, words] of /** @type {const} */ ([
       ci: 'Green, ',
       age: '5 min ago',
       kinds: ['Open step', 'Check', 'A person decides'],
+      roles: {
+        filled: 'Filled',
+        open: 'Open',
+        part: 'Part open',
+        late: 'Late',
+        unknown: 'Not known',
+        nobody: 'Nobody yet',
+        notRead: 'projects not read: 2',
+        test: 'Tested at every change',
+        failed: 'When each role was last done could not be read.',
+        step: 'Open the step',
+        never: 'Never:',
+      },
     },
   ],
   [
@@ -53,6 +70,19 @@ for (const [language, words] of /** @type {const} */ ([
       ci: 'Verde, ',
       age: '5 min fa',
       kinds: ['Passo aperto', 'Controllo', 'Decide una persona'],
+      roles: {
+        filled: 'Coperto',
+        open: 'Aperto',
+        part: 'Aperto in parte',
+        late: 'In ritardo',
+        unknown: 'Non noto',
+        nobody: 'Ancora nessuno',
+        notRead: 'progetti non letti: 2',
+        test: 'Provato a ogni modifica',
+        failed: 'Non è stato possibile leggere quando ogni ruolo è stato svolto.',
+        step: 'Apri il passo',
+        never: 'Mai:',
+      },
     },
   ],
 ])) {
@@ -78,9 +108,31 @@ for (const [language, words] of /** @type {const} */ ([
     fixture.commit('beta', files({ by: 'open', step: 'F-001-T01' }, 1));
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [],
+      // The step that a role waits for, as the roles' table names it.
+      nodes: [
+        {
+          id: 'nerv:F-258-T09',
+          repo: 'nerv',
+          stepId: 'F-258-T09',
+          parent: 'F-258',
+          kind: 'step',
+          title: 'Plant what repeats',
+          status: 'planned',
+          state: 'available',
+          areas: [],
+          area: null,
+          placement: 1,
+          remainingHours: 2,
+          dependsOn: [],
+          source: { file: 'docs/work/tasks/F-258-T09.json', url: null },
+        },
+      ],
       edges: [],
-      repos: ['alpha', 'beta', 'gamma'].map((id) => ({ id, emoji: null, label: id[0]?.toUpperCase() + id.slice(1) })),
+      repos: ['alpha', 'beta', 'gamma', 'nerv'].map((id) => ({
+        id,
+        emoji: null,
+        label: id[0]?.toUpperCase() + id.slice(1),
+      })),
     });
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
@@ -105,6 +157,20 @@ for (const [language, words] of /** @type {const} */ ([
         })),
       }),
     });
+    const ago = (/** @type {number} */ minutes, unread = 0) => ({
+      at: new Date(Date.now() - minutes * 60_000 - 5000).toISOString(),
+      unread,
+    });
+    const roleTimes = {
+      roles: {
+        ...Object.fromEntries(ROLES.filter((r) => r.seen).map((r) => [r.id, ago(5)])),
+        harness: ago(5, 2),
+        scheduler: ago(600),
+        owner: { at: null, unread: 0 },
+      },
+      duties: Object.fromEntries(DUTIES.filter((d) => d.look).map((d) => [d.id, ago(5)])),
+    };
+    Object.assign(store, { roleTimes: () => roleTimes });
     const token = 'm'.repeat(32);
     const server = makeServer(store, token, {
       webRoot: root,
@@ -122,12 +188,18 @@ for (const [language, words] of /** @type {const} */ ([
         const text = (/** @type {string} */ of) => evaluate(`${of}?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`);
         const size = (/** @type {number} */ width, /** @type {number} */ height, mobile = false) =>
           page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
-        const shot = async (/** @type {string} */ name) => {
+        const shot = async (/** @type {string} */ name, section = 'rules') => {
           if (!process.env.NERV_SHOTS) return;
-          await evaluate(`${at('sm-sec-rules')}.scrollIntoView({ block: 'start' })`);
+          await evaluate(`${at(`sm-sec-${section}`)}.scrollIntoView({ block: 'start' })`);
+          // A picture shows the colours at rest, not on their way from light to dark.
+          await until(`document.getAnimations().every((a) => a.playState !== 'running')`, 5000);
           const { data } = await page('Page.captureScreenshot', { format: 'png' });
-          writeFileSync(join(process.env.NERV_SHOTS, `rules-map-${language}-${name}.png`), Buffer.from(data, 'base64'));
+          const file = `${section}-map-${language}-${name}.png`;
+          writeFileSync(join(process.env.NERV_SHOTS, file), Buffer.from(data, 'base64'));
         };
+        const scheme = (/** @type {'light' | 'dark'} */ value) =>
+          page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+        await scheme('light');
         await size(1440, 1000);
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
@@ -187,7 +259,67 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await shot('phone');
 
-        // All green only once nothing is open; Refresh reads main again.
+        // F-256-T15: the roles, drawn from the table: what is open first, and never green.
+        await size(1440, 1000);
+        const role = (/** @type {string} */ id) => {
+          const name = ROLES.find((r) => r.id === id)?.name[language];
+          return `[...${at('ro-roles')}.querySelectorAll('tbody tr')].find((r) => r.querySelector('button')?.textContent.trim() === ${JSON.stringify(name)})`;
+        };
+        await until(`${at('ro-roles')}?.querySelectorAll('tbody tr').length === ${ROLES.length}`, 5000);
+        const said = words.roles;
+        const drawn = await text(at('ro-roles'));
+        assert.doesNotMatch(drawn, /[A-Z]-\d{3}/, 'no record ID in the text');
+        for (const r of ROLES.filter((x) => !x.by)) {
+          const line = await text(role(r.id));
+          for (const part of [said.open, said.nobody, said.step, r.does[language]])
+            assert.ok(line.includes(part), `${part} in "${line}"`);
+          assert.ok(!line.includes(said.filled), line);
+        }
+        for (const [id, ...parts] of [
+          ['bricks', said.filled, words.age],
+          ['dispatcher', said.filled, said.test],
+          ['harness', said.unknown, said.notRead],
+          ['scheduler', said.late],
+          ['owner', said.unknown],
+          ['misato', said.part, said.step],
+        ])
+          for (const part of parts) {
+            const line = await text(role(/** @type {string} */ (id)));
+            assert.ok(line.includes(/** @type {string} */ (part)), `${part} in "${line}"`);
+          }
+        assert.ok((await text(at('ro-all'))).includes(`${ROLES.length}`));
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, roles');
+        await shot('desktop-light', 'roles');
+        await scheme('dark');
+        await shot('desktop-dark', 'roles');
+        await scheme('light');
+
+        // A role opens its duties, each with when it was last done.
+        await evaluate(`${role('project-keeper')}.querySelector('button').click()`);
+        const duties = DUTIES.filter((d) => d.role === 'project-keeper').length;
+        await until(`${at('ro-duties')}?.querySelectorAll(':scope tbody tr').length === ${duties}`, 5000);
+        assert.ok((await text(at('ro-never'))).startsWith(said.never));
+        assert.ok((await text(at('ro-duties'))).includes(words.age));
+        assert.deepEqual(await evaluate(AXE_ROLES), { violations: [], undecided: [] }, 'axe, duties');
+        await evaluate(`${at('ro-never')}.scrollIntoView({ block: 'center' })`);
+        await shot('duties', 'roles');
+        await size(390, 844, true);
+        assert.ok(
+          await evaluate(
+            `${at('sm-sec-roles')}.getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth`,
+          ),
+          'no sideways scroll at 390 px',
+        );
+        await evaluate(`${role('project-keeper')}.querySelector('button').click()`);
+        await until(`!${at('ro-duties')}`, 5000);
+        await shot('phone-light', 'roles');
+        await scheme('dark');
+        await shot('phone-dark', 'roles');
+        await scheme('light');
+
+        // All green only once nothing is open; Refresh reads main again. Times that cannot be read are said.
+        Object.assign(store, { roleTimes: undefined });
         await size(1440, 1000);
         fixture.commit('beta', files(checked));
         fixture.commit('gamma', files(checked));
@@ -196,7 +328,17 @@ for (const [language, words] of /** @type {const} */ ([
           `${at('rm-all')}?.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(words.good)}`,
           15000,
         );
-        assert.deepEqual(errors, []);
+        await until(`!!${at('ro-failed')}`, 5000);
+        assert.ok((await text(at('ro-failed'))).includes(said.failed));
+        assert.ok((await text(role('bricks'))).includes(said.unknown));
+        // Its step opens in the Workshop.
+        await evaluate(`${role('kaji')}.querySelector('td:last-child button').click()`);
+        await until(`document.getElementById('wg-panel-title')?.textContent.includes('Plant what repeats')`, 5000);
+        // The one answer the page could not get is the one taken away above.
+        assert.deepEqual(
+          errors.filter((e) => !/404/.test(JSON.stringify(e))),
+          [],
+        );
       });
     } finally {
       await new Promise((done) => {

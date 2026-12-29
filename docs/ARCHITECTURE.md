@@ -7,6 +7,7 @@ Current system boundaries and terminology are kept separately from historical ta
 | [Corrected target schema](architecture/target-schema.md) | Overall flow with implemented/partial/planned labels |
 | [Runtime and trust boundaries](architecture/runtime.md) | Implemented behavior, independent roles/models/workers, security limits and explicitly planned work |
 | [NERV vocabulary](architecture/vocabulary.md) | Current lore-to-code meanings; a name does not establish implementation |
+| [Roles and duties](../src/keeper-duties.ts) | Who does what, as data: each role with what carries it out and how that is seen, or the open step that will ([why](design/F-256-who-does-what.md)). Read by the project keepers (`src/keeper.ts`, `src/keeper-readers.ts`, `src/keeper-watch.ts`), by `src/role-times.ts` for when each was last done, by the Workshop's Summary (`web/src/roles-map.ts`) and by the check `test/keeper-duties.test.ts` |
 | [Decisions](decisions/README.md) | Retained design rationale, rejected alternatives and reconsideration conditions |
 | [Areas](areas.json) | Area scope and acceptance |
 | [Backlog](https://github.com/voidbrain/nerv/blob/backlog-views/docs/BACKLOG.md) | Current outcome status, next actions and evidence |
