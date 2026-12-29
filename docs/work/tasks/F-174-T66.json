@@ -17,7 +17,8 @@
     "Left, 2026-12-27: the security review by a reader who did not build it.",
     "2026-12-27, review for the fourth group: test/bricks-first.test.ts was right. The menu is now asked for by bx-file-tree itself (menuRequest, 🧱 Bricks F-006-T29), so a long press opens it too. The tree made draggable by hand is taken out: Bricks' tree has no drag, and a new interim needs the owner's decision; it is F-174-T85. Asking for the menu of a file selects it, so the file opens. test/files-window.browser.mjs passes in English and Italian with axe; it had failed because axe was gone after the page was loaded again",
     "2026-12-27, repairs after the security review, tests committed failing first: the check between the processes takes a window's `within` (one such window had stopped the saving of all of them); a long label is cut in the middle to 200 characters, so a deep folder opens; a path over 1000 characters is refused with 400 in true words; src/terminals.ts compares paths without capitals, as src/files.ts does. No terminal opens from a folder of another computer (F-174-T26)",
-    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/terminals.test.ts passes and the points of the security review are repaired with their tests. Left, one line: the owner's ok was to a folder that he picks once and NERV keeps as a place of its own (docs/decisions/coding-remote-hosts.md, section 1); built is a terminal in any folder the tree shows. Either that is built, or he says that this is enough."
+    "2026-12-27, read on main 360151ab8 by a reader who did not build it, kept implemented. test/terminals.test.ts passes and the points of the security review are repaired with their tests. Left, one line: the owner's ok was to a folder that he picks once and NERV keeps as a place of its own (docs/decisions/coding-remote-hosts.md, section 1); built is a terminal in any folder the tree shows. Either that is built, or he says that this is enough.",
+    "2026-12-29 (Q-01, batch 433, branch coding/f-174-t66-dbb541e4): verify and close read; PR #2631 and the later repairs are on main with their tests. Kept implemented, not closed: the one item left is the owner's, whether a terminal in any folder the tree shows is enough or a picked folder kept as a place of its own is to be built (docs/decisions/coding-remote-hosts.md, section 1)."
   ],
   "dependsOn": [
     "F-174-T04",
@@ -40,6 +41,15 @@
     "regression-design"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-29",
+      "text": "Landed in a merge train",
+      "pr": 3039,
+      "train": 3049,
+      "commit": "c5ccab05f86bc7df14f907776c1a5fb6efcfacfc"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -70,6 +80,10 @@
     {
       "pr": 2888,
       "note": "read, kept"
+    },
+    {
+      "pr": 3039,
+      "note": "opened by NERV from coding/f-174-t66-dbb541e4"
     }
   ],
   "areas": [
