@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { areaForecast, forecast, isoDay, type ForecastSettings, type Speed } from '../src/forecast.ts';
-import { holdsUp, lateRoom, ROOM_LIMIT_HOURS, type Room } from '../src/holds-up.ts';
+import { holdsUp, lateRoom, longer, ROOM_LIMIT_HOURS, type Room } from '../src/holds-up.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { WorkshopArea } from '../src/workshop-areas.ts';
 
@@ -177,6 +177,45 @@ test('F-275-T01: an owner step is made longer in the owner’s hours', () => {
   // The session starts at 19:00: 4 h 15 min end at 23:15, 5 h 15 min the next day.
   const nodes = [step('A', 'garden', [], owner)];
   assert.deepEqual(room(nodes, 'A'), { 'alpha:garden': { hours: 4, limit: false } });
+});
+
+test('longer keeps an agent step on the agent lane even when ownerHours is 0 or set beside agentHours', () => {
+  const unestimatedAgent = step('A', 'garden', [], {
+    agentHours: null,
+    remainingHours: null,
+    ownerHours: 0,
+    estimateMissing: true,
+  });
+  const grown = longer(unestimatedAgent, 3);
+  assert.equal(grown.ownerHours, 0, 'never turns ownerHours: 0 into positive owner-only hours');
+  assert.equal(grown.remainingHours, 3);
+  const f = forecast([grown], one, speed, now);
+  assert.equal(f.items[0]?.lane, 'agent');
+  assert.equal(f.sessions.length, 0);
+
+  const mixed = longer(step('B', 'garden', [], { agentHours: 4, ownerHours: 0.5 }), 2);
+  assert.equal(mixed.ownerHours, 0.5);
+  assert.equal(mixed.remainingHours, 6);
+});
+
+test('longer keeps missing-estimate status when hours are null even if estimateMissing was false', () => {
+  const nullAgent = step('A', 'garden', [], { agentHours: null, remainingHours: null, estimateMissing: false });
+  const grownAgent = longer(nullAgent, 3);
+  assert.equal(grownAgent.estimateMissing, true);
+  assert.equal(forecast([grownAgent], one, speed, now).items[0]?.atLeast, true);
+
+  const nullOwner = step('O', 'garden', [], {
+    lane: 'owner',
+    ownerHours: null,
+    remainingHours: null,
+    agentHours: null,
+    estimateMissing: false,
+  });
+  const grownOwner = longer(nullOwner, 2);
+  assert.equal(grownOwner.estimateMissing, true);
+  const f = forecast([grownOwner], one, speed, now);
+  assert.equal(f.items[0]?.lane, 'owner');
+  assert.equal(f.items[0]?.atLeast, true);
 });
 
 test('F-275-T01: with no estimate for the step itself, no room is promised, and its dates are "at least"', () => {

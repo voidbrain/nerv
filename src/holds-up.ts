@@ -4,7 +4,7 @@
  * TypeScript, no I/O.
  */
 import { areaForecast, isoDay, stepHours, type Forecast } from './forecast.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 
 /** The room is looked for up to this many hours; past it the answer is "at least". */
@@ -58,6 +58,14 @@ function waitingFor(open: readonly WorkGraphNode[], picked: WorkGraphNode): Set<
   return waiting;
 }
 
+/** F-275-T02: the picked step and every open step that waits for it, at any depth; empty when it has no work left. */
+export function chainIds(nodes: readonly WorkGraphNode[], id: string): Set<string> {
+  const open = nodes.filter(isOpen);
+  const picked = open.find((n) => n.id === id);
+  if (!picked) return new Set();
+  return new Set([id, ...[...waitingFor(open, picked)].map((n) => n.id)]);
+}
+
 /** What the step `id` holds up in the forecast `f` of these nodes; null when it has no work left or is not there. */
 export function holdsUp(
   nodes: readonly WorkGraphNode[],
@@ -87,7 +95,7 @@ export function holdsUp(
 }
 
 /** An area the areas list does not name goes by its id. */
-function unlisted(ref: string): WorkshopArea {
+export function unlisted(ref: string): WorkshopArea {
   const [repo, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
   return { rank: 0, ref, repo, id, title: id, known: false, done: 0, implemented: 0, open: 0, hoursLeft: 0 };
 }
@@ -152,8 +160,12 @@ export function* lateRoom(
   return out;
 }
 
-/** The step with `more` hours of work on top of what is left. */
-function longer(n: WorkGraphNode, more: number): WorkGraphNode {
-  const hours = (stepHours(n) ?? 0) + more;
-  return { ...n, remainingHours: hours, ...(n.ownerHours === null ? {} : { ownerHours: hours }) };
+/** The step with `more` hours of work on top of what is left, in its own lane. */
+export function longer(n: WorkGraphNode, more: number): WorkGraphNode {
+  const base = stepHours(n);
+  const hours = (base ?? 0) + more;
+  const estimateMissing = n.estimateMissing || base === null;
+  return isOwnersStep(n)
+    ? { ...n, ownerHours: hours, remainingHours: hours, estimateMissing }
+    : { ...n, remainingHours: hours, estimateMissing };
 }
