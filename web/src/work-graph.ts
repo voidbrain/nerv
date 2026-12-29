@@ -178,7 +178,7 @@ import {
   treeLine,
   treePath,
 } from './work-graph-pages.ts';
-import { GraphPicks, HoldsUpPanel } from './holds-up.ts';
+import { GraphPicks, HoldsUpPanel, LateNotes } from './holds-up.ts';
 import { WindowLine, onScrollFrame, placeNow, putBack, sheetRoom, type Place } from './work-graph-place.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
@@ -1366,6 +1366,7 @@ function readRiverLines(): boolean {
                       }
                     </span>
                   }
+                  @if (lateNotes.cards().get(p.node.id); as w) { <span class="wg-late" data-testid="wg-late">{{ w }}</span> }
                   @if (layoutChoice().kind === 'list') {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
@@ -1549,10 +1550,8 @@ function readRiverLines(): boolean {
               [nodes]="graph().nodes"
               [areas]="areaList()"
               [step]="sel.id"
-              [run]="runForecast()"
-              [now]="forecastNow"
-              [only]="chainOf() === sel.id"
-              (onlyChange)="chainOf.set($event ? sel.id : '')"
+              [run]="runForecast()" [now]="forecastNow"
+              [only]="chainOf() === sel.id" (onlyChange)="chainOf.set($event ? sel.id : '')"
             />
             <dl class="wg-detail-dl">
               <dt>{{ t().wgFilterRepo }}</dt>
@@ -4003,6 +4002,7 @@ export class WorkGraphView {
    */
   private readonly forecastStore = inject(ForecastStore);
   protected readonly forecastNow = Date.now();
+  protected readonly lateNotes = inject(LateNotes);
   protected readonly turnSessions = computed(() => {
     const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);

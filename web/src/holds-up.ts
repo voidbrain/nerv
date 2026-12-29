@@ -1,11 +1,45 @@
-import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
-import { BxButton, BxToggle } from '@voidbrain/bricks/components';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  Service,
+  signal,
+} from '@angular/core';
+import { BxButton, BxRange, BxToggle } from '@voidbrain/bricks/components';
 import { coarseWhen } from '../../src/dates.ts';
-import type { Forecast } from '../../src/forecast.ts';
+import { stepHours, type Forecast } from '../../src/forecast.ts';
 import { holdsUp, lateRoom, type Room } from '../../src/holds-up.ts';
+import { lateCardNote, lateMax, lateStep, type Late } from '../../src/late-step.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
+
+/**
+ * F-275-T02: what the picked step's longer time moves, from its panel's slider to the cards of its chain: the answer of
+ * the forecast run again, and for each card of the chain whose day moves its note, new date and days later in words.
+ */
+@Service()
+export class LateNotes {
+  readonly late = signal<Late | null>(null);
+  private readonly now = signal(0);
+  private readonly language = inject(Language);
+  readonly cards = computed(() => {
+    const [l, now, lang, t] = [this.late(), this.now(), this.language.lang(), this.language.t()];
+    return new Map([...(l?.steps ?? [])].map(([id, s]) => [id, lateCardNote(s, now, lang, t)]));
+  });
+
+  set(late: Late | null, now = 0): void {
+    if (late) this.now.set(now);
+    this.late.set(late);
+  }
+}
 
 /**
  * F-275-T01: in a picked step's panel, how many open steps wait for it, the areas whose closing it holds up with the
@@ -13,7 +47,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-holds-up',
-  imports: [BxToggle],
+  imports: [BxRange, BxToggle, NgTemplateOutlet],
   template: `
     <section [attr.aria-label]="t().huTitle">
       @if (says(); as s) {
@@ -40,6 +74,34 @@ import { Language } from './language.ts';
           }
         </ul>
       }
+      <!-- The same forecast run again with this step longer; nothing is saved. -->
+      @if (held()) {
+        <div class="hu-late" data-testid="hu-late">
+          <bx-range [label]="t().huLate" [min]="0" [max]="max()" [step]="1" unit="h" [(value)]="extra" />
+          @if (lateOn()) {
+            <p class="hu-says" data-testid="hu-late-says" aria-live="polite">{{ lateLines().says }}</p>
+            <ng-container *ngTemplateOutlet="rows; context: { $implicit: lateLines().waits }" />
+            @if (lateLines().apart.length) {
+              <p class="hu-muted">{{ lateLines().apartHead }}</p>
+              <ng-container *ngTemplateOutlet="rows; context: { $implicit: lateLines().apart }" />
+            }
+          } @else if (extra()) {
+            <p class="hu-muted">{{ t().huLateReading }}</p>
+          }
+        </div>
+      }
+      <ng-template #rows let-list>
+        @if (list.length) {
+          <ul>
+            @for (a of list; track a.ref) {
+              <li data-testid="hu-late-area" [attr.data-area]="a.ref" [attr.data-waits]="a.waits">
+                <strong>{{ a.title }}</strong
+                >, {{ a.date }}, {{ a.days }}
+              </li>
+            }
+          </ul>
+        }
+      </ng-template>
       <bx-toggle data-testid="hu-only" [(checked)]="only">{{ t().huOnly }}</bx-toggle>
       <!-- Said once for each pick, after the focus is on the panel; a later reading of the graph is not said again. -->
       <p class="bx-sr-only" role="status" data-testid="hu-spoken">{{ spoken() }}</p>
@@ -73,6 +135,12 @@ import { Language } from './language.ts';
     .hu-muted {
       color: var(--muted);
     }
+    .hu-late {
+      display: grid;
+      gap: 6px;
+      inline-size: 100%;
+      min-width: 0;
+    }
     /* The Bricks toggle's own transition: its rule for reduced motion is in a sheet NERV does not load. */
     @media (prefers-reduced-motion: reduce) {
       :host {
@@ -93,7 +161,41 @@ export class HoldsUpPanel {
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
-  protected readonly held = computed(() => holdsUp(this.nodes(), this.areas(), this.run()(this.nodes()), this.step()));
+  /** F-275-T02: what the step's longer time moves, also for the cards of its chain; cleared as the panel opens and closes. */
+  private readonly notes = inject(LateNotes);
+  private readonly base = computed(() => this.run()(this.nodes()));
+  protected readonly held = computed(() => holdsUp(this.nodes(), this.areas(), this.base(), this.step()));
+  /** Hours of work more than estimated, from 0, on time; another pick starts on time again. */
+  protected readonly extra = linkedSignal<string, number>({ source: this.step, computation: () => 0 });
+  protected readonly max = computed(() => {
+    const node = this.nodes().find((n) => n.id === this.step());
+    return lateMax(node ? stepHours(node) : null);
+  });
+  /** The answer for the hours on the slider now; while it is worked out, none. */
+  protected readonly lateOn = computed(() => {
+    const l = this.notes.late();
+    return l && this.extra() && l.step === this.step() && l.extra === this.extra() ? l : null;
+  });
+  protected readonly lateLines = computed(() => {
+    const [t, l] = [this.t(), this.lateOn()];
+    const line = (a: Late['areas'][number]) => ({
+      ref: a.ref,
+      title: a.title,
+      waits: a.waits,
+      date: (a.atLeast ? `${t.wgAtLeast} ` : '') + coarseWhen(a.end, a.endHigh, this.now(), this.language.lang()).full,
+      days: a.days === 1 ? t.huLateDay : t.huLateDays.replace('{n}', String(a.days)),
+    });
+    const count = l?.areas.length ?? 0;
+    const head = count === 0 ? t.huLateNone : count === 1 ? t.huLateOne : t.huLateSome;
+    const waits = (l?.areas ?? []).filter((a) => a.waits).map(line);
+    const apart = (l?.areas ?? []).filter((a) => !a.waits).map(line);
+    return {
+      says: l ? head.replace('{h}', String(l.extra)) : '',
+      apartHead: apart.length === 1 ? t.huLateApart : t.huLateApartMany,
+      waits,
+      apart,
+    };
+  });
   protected readonly says = computed(() => {
     const [h, t] = [this.held(), this.t()];
     if (!h) return '';
@@ -124,6 +226,26 @@ export class HoldsUpPanel {
   protected readonly spoken = signal('');
 
   constructor() {
+    this.notes.set(null);
+    inject(DestroyRef).onDestroy(() => this.notes.set(null));
+    // One forecast run on the whole graph, after the slider rests: another move of it drops the run not yet started, so an
+    // older answer never lands over a newer one, and the slider stays usable meanwhile.
+    effect((cleanup) => {
+      const [step, extra, nodes, areas, base, run, held, now] = [
+        this.step(),
+        this.extra(),
+        this.nodes(),
+        this.areas(),
+        this.base(),
+        this.run(),
+        this.held(),
+        this.now(),
+      ];
+      this.notes.set(null);
+      if (!extra || !held) return;
+      const timer = setTimeout(() => this.notes.set(lateStep(nodes, areas, base, run, step, extra), now), 120);
+      cleanup(() => clearTimeout(timer));
+    });
     let said = '';
     effect((cleanup) => {
       const [step, words] = [this.step(), this.says()];

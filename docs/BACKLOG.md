@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1016 h agent + 33.25 h owner across 789 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1013 h agent + 33.25 h owner across 789 open steps of 136 features and 151 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7782,6 +7782,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-275"></a>[✨ F-275](#top)
+
+**The Workshop says what a picked step holds up, and which closing dates move when it is late**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-275-T02 — What if this step takes longer: a slider that shows which closing dates move (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-27 in chat, about a site whose graph lights only what a change touches, then after a clickable preview of the same idea for the Workshop: "ok plan". The Workshop lights a step's chain on hover and shows each step's slack, but does not say in words what a step holds up, which areas cannot close without it, or what moves when it is late. |
+| **Reproduce** | Workshop, Graph: point at a step. Its chain lights up; the areas that wait for it and their closing dates are not named, and the light goes when the pointer leaves. |
+| **Check** | Pick a step: a sentence names how many steps wait for it and which areas, with the dates the Summary shows; make it longer: the dates that move are shown with how much, and nothing is saved. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-275-t02"></a>F-275-T02 — What if this step takes longer: a slider that shows which closing dates move | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #3009](https://github.com/voidbrain/nerv/pull/3009) opened by NERV from coding/f-275-t02-2a5aec9f |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-275-t01"></a>F-275-T01 — The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates | — | 0 h | Completed | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-275.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-275-T01: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed · F-275-T02: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #3009](https://github.com/voidbrain/nerv/pull/3009) opened by NERV from coding/f-275-t02-2a5aec9f. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-27 |
+
+</details>
+
+---
+
 ### <a id="b-147"></a>[🐞 B-147](#top)
 
 **The dashboard's flow and arrows miss short EVA actions**
@@ -9084,55 +9133,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="f-275"></a>[✨ F-275](#top)
-
-**The Workshop says what a picked step holds up, and which closing dates move when it is late**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-275-T02 — What if this step takes longer: a slider that shows which closing dates move (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner, 2026-12-27 in chat, about a site whose graph lights only what a change touches, then after a clickable preview of the same idea for the Workshop: "ok plan". The Workshop lights a step's chain on hover and shows each step's slack, but does not say in words what a step holds up, which areas cannot close without it, or what moves when it is late. |
-| **Reproduce** | Workshop, Graph: point at a step. Its chain lights up; the areas that wait for it and their closing dates are not named, and the light goes when the pointer leaves. |
-| **Check** | Pick a step: a sentence names how many steps wait for it and which areas, with the dates the Summary shows; make it longer: the dates that move are shown with how much, and nothing is saved. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-275-t02"></a>F-275-T02 — What if this step takes longer: a slider that shows which closing dates move | — | 0 h | 4 h | Planned | workshop-and-planning | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 1 of 2 completed | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-275-t01"></a>F-275-T01 — The Workshop says what the picked step holds up: how many steps, which areas, and their closing dates | — | 0 h | Completed | [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-275.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-275-T01: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded; [PR #2927](https://github.com/voidbrain/nerv/pull/2927) joined; [PR #2967](https://github.com/voidbrain/nerv/pull/2967) checked on main and closed · F-275-T02: [PR #2909](https://github.com/voidbrain/nerv/pull/2909) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-27 |
-| Verification | Pending |
-| Reviewed | 2026-12-27 |
 
 </details>
 
