@@ -271,6 +271,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${list}.includes('Invented owner check')`, 5000);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
         const heads = `[...${table}.querySelectorAll('thead th')].map((h) => h.textContent.trim())`;
+        // The window was a phone's a moment ago: the table gets its other columns back with the next drawing.
+        await until(`${heads}.length === ${UNSCHEDULED[language].heads.length}`, 5000);
         assert.deepEqual(await evaluate(heads), UNSCHEDULED[language].heads);
         const cells = await evaluate(
           `[...${table}.querySelector('tbody tr').cells].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`,

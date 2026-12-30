@@ -18,6 +18,7 @@ const ORDER: readonly RoleState[] = [
   'part',
   'stuck',
   'failed',
+  'off',
   'unproven',
   'partly',
   'late',
@@ -208,6 +209,9 @@ export class RolesMap {
     const all = (last?.read ?? 0) + (last?.unread ?? 0);
     const more = [
       ...(last?.result ? [w.results[last.result].replace('{n}', String(last.found))] : []),
+      ...(last?.since && last.since !== last.at
+        ? [w.since.replace('{when}', formatDate(last.since, this.language.lang()).short)]
+        : []),
       ...(last && all ? [w.read.replace('{n}', String(last.read)).replace('{all}', String(all))] : []),
     ]
       .map((part) => ` · ${part}`)

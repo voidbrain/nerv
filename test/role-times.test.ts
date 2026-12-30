@@ -8,6 +8,7 @@ import { KeeperStore } from '../src/keeper.ts';
 import { ROLES } from '../src/keeper-duties.ts';
 import { KeeperProofs } from '../src/keeper-proofs.ts';
 import { PrReviews, REVIEW_TRIES } from '../src/pr-reviews.ts';
+import { PlanStore } from '../src/planner.ts';
 import { readRoleTimes, roleState, type LastDone } from '../src/role-times.ts';
 import { roleStalls } from '../src/role-stalls.ts';
 import { LandingRounds } from '../src/landing-rounds.ts';
@@ -33,7 +34,7 @@ function base(sql = '') {
   const db = new DatabaseSync(':memory:');
   new Schedules(db);
   db.exec(`CREATE TABLE coding_runs(run_id TEXT, started TEXT, ended TEXT, state TEXT, result TEXT, head TEXT, files_changed INTEGER);
-    CREATE TABLE eva_jobs(id TEXT, started TEXT, ended TEXT, state TEXT);
+    CREATE TABLE eva_jobs(id TEXT, started TEXT, ended TEXT, state TEXT, lock_key TEXT);
     CREATE TABLE deliveries(created TEXT, read_at TEXT);
     CREATE TABLE approvals(decision TEXT, decided TEXT, source TEXT);
     ${sql}`);
@@ -47,7 +48,10 @@ const started = (state: string, when: Date) =>
 test('F-256-T15: a database without the tables knows of nothing done', () => {
   const times = read(new DatabaseSync(':memory:'));
   assert.deepEqual(Object.keys(times.roles).sort(), ROLES.flatMap((r) => (r.seen ? [r.id] : [])).sort());
-  for (const last of [...Object.values(times.roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
+  // F-256-T16: a researcher that never ran is switched off, and says so.
+  const { researcher, ...roles } = times.roles;
+  assert.deepEqual(researcher, { ...NONE, result: 'off' });
+  for (const last of [...Object.values(roles), ...Object.values(times.duties)]) assert.deepEqual(last, NONE);
 });
 
 test('F-256-T15: a look is as old as the project read longest ago, and one not read makes it a part', () => {
@@ -98,7 +102,7 @@ test('F-256-T15: a run with no end after its limit is stuck; one that did not st
     hourly(at(12, 30), started('pending', at(9, 30))) +
       `INSERT INTO coding_runs VALUES('hangs','${at(8).toISOString()}',NULL,'running','running',NULL,NULL),
         ('ended','${at(9).toISOString()}','${at(10).toISOString()}','completed','finished','${MAIN}',3);
-      INSERT INTO eva_jobs VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
+      INSERT INTO eva_jobs(id,started,ended,state) VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
   );
   const times = read(hung.db);
   for (const [id, since] of [
@@ -110,7 +114,8 @@ test('F-256-T15: a run with no end after its limit is stuck; one that did not st
   }
   assert.equal(roleState(role('eva-machines'), times.roles['eva-machines'], NOW), 'stuck');
   // Still inside its limit: the run before it is the last one.
-  const runs = base(`INSERT INTO eva_jobs VALUES('now','${at(11, 50).toISOString()}',NULL,'running'),
+  const runs =
+    base(`INSERT INTO eva_jobs(id,started,ended,state) VALUES('now','${at(11, 50).toISOString()}',NULL,'running'),
     ('before','${at(9).toISOString()}','${at(10).toISOString()}','completed');`);
   assert.equal(read(runs.db).roles['eva-machines']!.result, 'done');
   // The scheduler died: its next start passed long ago, and the keepers looked no more.
@@ -124,7 +129,8 @@ test('F-256-T15: a run with no end after its limit is stuck; one that did not st
 
 test('F-256-T15: late, stuck and not proven are told by the stall watch, which is neither of the two it watches', () => {
   const { db } = base(
-    hourly(at(7, 30)) + `INSERT INTO eva_jobs VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
+    hourly(at(7, 30)) +
+      `INSERT INTO eva_jobs(id,started,ended,state) VALUES('hangs','${at(9).toISOString()}',NULL,'running');`,
   );
   const said = roleStalls(read(db));
   assert.deepEqual(
@@ -145,7 +151,7 @@ test('F-256-T15: late, stuck and not proven are told by the stall watch, which i
 test('F-256-T15: jobs, machines, messages and answers of the owner are read from their own records', () => {
   const { db } = base(`
     INSERT INTO coding_runs VALUES('a','${at(4).toISOString()}','${at(5).toISOString()}','completed','finished','${MAIN}',2);
-    INSERT INTO eva_jobs VALUES('a','${at(5).toISOString()}','${at(6).toISOString()}','failed');
+    INSERT INTO eva_jobs(id,started,ended,state) VALUES('a','${at(5).toISOString()}','${at(6).toISOString()}','failed');
     INSERT INTO deliveries VALUES('${at(7).toISOString()}','${at(8).toISOString()}'),('${at(9).toISOString()}',NULL);
     INSERT INTO approvals VALUES('approve','${at(3).toISOString()}','telegram'),
       ('approve','${at(4).toISOString()}','grant:one'),('expired','${at(5).toISOString()}','ttl');`);
@@ -202,6 +208,20 @@ test('F-192-T06: the lander is done only by a commit main holds; its rounds alon
     at(9).toISOString(),
   );
   assert.deepEqual(said(), ['late', at(9).toISOString()]);
+});
+
+test('F-256-T17: the planner is done when its newest proposals name something, late after three hours without any', () => {
+  const { db } = base();
+  const last = () => read(db).roles['planner']!;
+  const store = new PlanStore(db);
+  const plan = { at: at(11).toISOString(), room: [], look: [], more: {} };
+  store.keep({ ...plan, next: [] });
+  assert.equal(last().result, 'unproven');
+  const next = [{ step: 'alpha:F-001-T01', project: 'alpha', title: 'Hang the lamp', hours: 1, why: 'bug' as const }];
+  store.keep({ ...plan, next });
+  assert.deepEqual([last().result, last().at], ['done', at(11).toISOString()]);
+  store.keep({ ...plan, next, at: at(8).toISOString() });
+  assert.deepEqual([last().result, last().since], ['late', at(11).toISOString()]);
 });
 
 test('F-256-T15: the route answers the times, and says so when it has none', async () => {

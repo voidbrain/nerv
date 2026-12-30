@@ -57,8 +57,12 @@ export interface ScheduleDecision {
 
 /** F-256-T12: the look of the project keepers (src/keeper-watch.ts), done by plain code: no model run is made for it. */
 export const KEEPER_CHECK = 'project-keepers';
+/** F-256-T16: the researcher's round (src/researcher.ts), which NERV wakes by itself too. */
+export const RESEARCHER_CHECK = 'researcher';
+/** The schedules that are NERV's own: its code does the work, and nobody can add a second one. */
+export const OWN_CHECKS: readonly string[] = [KEEPER_CHECK, RESEARCHER_CHECK];
 /** The fixed list of checks NERV's own code offers (F-256-T07 adds its first). */
-export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK] as const;
+export const SCHEDULE_CHECKS = ['river-and-prs', KEEPER_CHECK, RESEARCHER_CHECK] as const;
 export const MAX_SCHEDULES = 20;
 const SHARE_LIMIT = 0.9;
 const LATE_AFTER_MS = 2 * 60_000;
@@ -234,7 +238,8 @@ export class Schedules {
   add(value: unknown, now = new Date()): ScheduleRow {
     const input = validateSchedule(value);
     if ('hourly' in input.when) throw Error('The shortest interval of a schedule is a day.');
-    if (input.job.kind === 'check' && input.job.check === KEEPER_CHECK) throw Error('NERV has that schedule already.');
+    if (input.job.kind === 'check' && OWN_CHECKS.includes(input.job.check))
+      throw Error('NERV has that schedule already.');
     return transaction(this.db, () => {
       const live = this.db
         .prepare("SELECT count(*) AS n FROM schedules WHERE state IN ('on','paused') AND id LIKE 'sched:%'")

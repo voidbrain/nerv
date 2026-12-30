@@ -52,6 +52,8 @@ import { Session } from './session.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, queuesText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { NewCountNote } from './new-count-note.ts';
+import { ratioText } from './measured-words.ts';
 import { calendarMarks } from '../../src/availability.ts';
 import { calendarLandings, landingBars, LANDINGS } from '../../src/calendar-landings.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
@@ -97,6 +99,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
     BxDisclosure,
     FastestOrderPanel,
     GroupPanel,
+    NewCountNote,
     NgTemplateOutlet,
     QueueForm,
     QueueRows,
@@ -127,6 +130,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         /></label>
         <nerv-timeline-rows-pick [(rows)]="rowsBy" [(order)]="rowsOrder" />
       </p>
+      <nerv-new-count [nodes]="nodes()" />
       <!-- The result only (hours a day, the last landing and what sets it); the basis behind the info. -->
       <p class="tl-sum" role="status" data-testid="tl-summary">
         <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b>{{ day(current().last) }}</b>
@@ -791,13 +795,9 @@ export class TimelineView {
   protected readonly infoLines = computed(() => {
     const s = this.speed();
     const t = this.t();
-    const ratios =
-      s.samples >= 5
-        ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
-        : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
     // F-185-T17: each queue's batch budget and its basis.
     const budgets = [...this.budgets()].map(([q, b]) => batchBudgetText(b, t.rvQueue.replace('{n}', queueName(q)), t));
-    return [...basisLines(s, this.draft(), t), ratios, ...budgets];
+    return [...basisLines(s, this.draft(), t), ...(s.landingHours ? [t.tlWaitApart] : []), ratioText(s, t), ...budgets];
   });
   /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
   protected readonly reason = computed(() => {

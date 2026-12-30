@@ -30,6 +30,7 @@ export interface RolesWords {
   lastHint: string;
   /** What the last run brought; {n} is how many it found. */
   results: Record<RunResult, string>;
+  since: string;
   read: string;
   next: string;
   nextHint: string;
@@ -90,6 +91,7 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       stuck: 'Stuck',
       partly: 'Partly',
       unproven: 'Not proven',
+      off: 'Switched off',
       unknown: 'Not known',
       late: 'Late',
       filled: 'Filled',
@@ -104,7 +106,9 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       partly: 'partly',
       late: 'late',
       unproven: 'not proven',
+      off: 'switched off',
     },
+    since: 'since {when}',
     read: '{n} of {all} projects',
     next: 'Next run',
     nextHint: 'Its next start, for what has a time',
@@ -181,6 +185,7 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       stuck: 'Bloccato',
       partly: 'In parte',
       unproven: 'Non provato',
+      off: 'Spento',
       unknown: 'Non noto',
       late: 'In ritardo',
       filled: 'Coperto',
@@ -195,7 +200,9 @@ export const ROLES_WORDS: Record<'en' | 'it', RolesWords> = {
       partly: 'in parte',
       late: 'in ritardo',
       unproven: 'non provato',
+      off: 'spento',
     },
+    since: 'dal giorno {when}',
     read: 'letti {n} su {all}',
     next: 'Prossima',
     nextHint: 'Il prossimo avvio, per quello che ha un’ora',

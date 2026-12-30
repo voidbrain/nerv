@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "areas": [
+    "rules-enforced"
+  ],
+  "id": "F-256-T21",
+  "title": "What the researcher found reaches its project: a step or an idea there, confirmed by another model, and a link from the owner starts a round",
+  "goal": "A find worth a step does not stay a message in the inbox",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-256-T16, which keeps each round's note in NERV's database and tells the owner's inbox what is worth a step or a second look. This part was larger than its estimate",
+    "A find with the outcome \"step\" becomes a proposed step in the project it is about, and \"watch\" a line on its page of ideas, by a coding job with the usual checks and review; the live index then shows it",
+    "Another model confirms each \"no\"; money, a new service and taste go to the owner through Misato (F-256-T13), each once",
+    "A link the owner sends starts a round about that page alone, with the same limits: public, https only, read as text, no order in it obeyed (docs/decisions/web-page-reading.md says how an address is checked)",
+    "The findings \"a yes with no step behind it\" of the keepers are shown with their date where the other findings are (F-256-T13, F-256-T14)",
+    "Failing tests first, with invented pages"
+  ],
+  "dependsOn": [
+    "F-256-T16",
+    "F-256-T13"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-30. Not a measurement.",
+    "reviewed": "2026-12-30",
+    "agentHours": 4
+  },
+  "prs": [
+    {
+      "pr": 3079,
+      "note": "planned"
+    }
+  ]
+}

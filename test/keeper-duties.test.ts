@@ -87,10 +87,22 @@ test('F-256-T15: a role somebody has names the hours it may stay unseen, or says
   );
 });
 
-test('F-256-T15: the roles of the page and the eight new ones are in the table, and those eight are open', () => {
-  const open = ['estimator', 'researcher', 'planner'];
+// Filled since: the planner and the researcher.
+test('F-256-T15: the roles of the page and the eight new ones are in the table, and those nobody fills are open', () => {
+  const open = ['estimator'];
   const reviewers = ['security-reviewer', 'interface-reviewer'];
-  const page = ['harness', 'project', 'bricks', 'coordinator', 'scheduler', 'dispatcher', 'project-keeper', 'kaji'];
+  const page = [
+    'planner',
+    'researcher',
+    'harness',
+    'project',
+    'bricks',
+    'coordinator',
+    'scheduler',
+    'dispatcher',
+    'project-keeper',
+    'kaji',
+  ];
   const ids = ROLES.map((r) => r.id);
   for (const id of [
     'lander',

@@ -22,10 +22,11 @@ import {
 import { filesOf, inClone, INDEX_CLONES, mainOf, REPOSITORY } from './keeper-clones.ts';
 import { outcomeReading } from './keeper-outcomes.ts';
 import { serviceReading } from './keeper-service.ts';
+import { approvalReading } from './plan-reader.ts';
 import type { KeeperReaders } from './keeper-watch.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import { looksAt } from './keeper-duties.ts';
-import { HOURS_LINES, hoursReading } from './step-actuals.ts';
+import { HOURS_LINES, hoursReading, REAL_HOURS } from './step-actuals.ts';
 import { versionMark, type LiveIndexHealthView } from './workshop-health.ts';
 import { landingFindings, LandingRounds, type LandingProject } from './landing-rounds.ts';
 import type { LiveIndexGapsView } from './workshop-gaps.ts';
@@ -112,7 +113,9 @@ async function realHours(clones: string, project: string, main: string): Promise
       throw e;
     },
   );
-  return hoursReading(lines, new Date());
+  const own = await inClone(clones, project, 'ls-tree', '--name-only', main, '--', REAL_HOURS);
+  const said = own ? (JSON.parse(await inClone(clones, project, 'show', `${main}:${REAL_HOURS}`)) as object) : {};
+  return hoursReading(lines, new Date(), 'through' in said ? String(said.through) : '');
 }
 
 const cloneUnread = (unread: string): ProjectReadings => ({
@@ -220,6 +223,9 @@ export function keeperReaders(sources: KeeperSources): KeeperReaders {
       return {
         ...(p ? healthReadings(p, now()) : indexUnread(silent)),
         ...(old ? cloneUnread(old) : await cloneReadings(clones, project)),
+        'approvals-open': old
+          ? { unread: old }
+          : await approvalReading(clones, project, health.state === 'ready' ? health.projects.map((x) => x.repo) : []),
         'waits-on-done': old ? { unread: old } : gapReading(gaps, project),
         ...(looksAt(project).some((d) => d.id === 'service-behind')
           ? { 'service-behind': old ? { unread: old } : await serviceReading(clones, project) }

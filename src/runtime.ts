@@ -204,11 +204,10 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import type { GitFolder } from './git-panel.ts';
-import { keeperReaders } from './keeper-readers.ts';
-import { KeeperWatch } from './keeper-watch.ts';
+import { keeperTasks, lastPlan } from './keeper-tasks.ts';
 import { machineSources, startMachineKeeper } from './machine-sources.ts';
 import { roleTimesNow } from './role-stalls.ts';
-import { rounds, watchesHere } from './watch-rounds.ts';
+import { rounds, ticks, watchesHere } from './watch-rounds.ts';
 import type { LandingZoneReader, LandingZoneView } from './landing-zone.ts';
 import { landingReader } from './landing-reader.ts';
 import { storedReviewClass } from './pr-threads.ts';
@@ -689,6 +688,7 @@ export class Runtime implements StoreApi {
     return this.healthDb!;
   }
   private codingRepoIds = () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id);
+  plan = () => lastPlan(this.laneDb()); // F-256-T17: the planner's newest proposals
   roleTimes = () => roleTimesNow(this.laneDb(), this.codingRepoIds()); // F-256-T15
   openPrSteps = readOpenPrSteps; // F-223-T11: as the queue's freeze reads them
   private laneFreezing: Promise<unknown> = Promise.resolve();
@@ -2431,12 +2431,10 @@ export class Runtime implements StoreApi {
   private stallTimer?: NodeJS.Timeout;
   /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
   private stallAuthority?: (() => boolean) & { close(): void };
-  private keeperTimer?: NodeJS.Timeout;
-  /** F-256-T12: the project keepers' look, on the base that watches for stalls (startStallWatch). */
+  private keeperTimer?: NodeJS.Timeout; // F-256-T12, F-256-T16: keepers and researcher, on the base that watches for stalls
   startKeepers(folders: () => readonly GitFolder[], everyMs = 5 * 60_000, usage?: () => Record<string, HeardUsage>) {
-    const readers = keeperReaders({ index: this, folders, known: this.codingRepoIds, db: () => this.laneDb() });
-    const keepers = new KeeperWatch(this.laneDb(), readers, () => this.scheduleSettings().timeZone);
-    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && keepers.tick(), everyMs);
+    const all = keeperTasks(this.laneDb(), this, folders, this.codingRepoIds);
+    this.keeperTimer ??= rounds('Project keepers', async () => (await this.watchesHere()) && ticks(all), everyMs);
     if (!this.home || !usage) return;
     const sources = machineSources(
       this.home,

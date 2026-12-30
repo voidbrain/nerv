@@ -8,10 +8,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { landingFindings, LandingRounds } from './landing-rounds.ts';
 import { REVIEW_LATE_MS } from './pr-reviews.ts';
+import { researchState } from './research-state.ts';
 import { DUTIES, KEEPERS_SCHEDULE, ROLES, type Evidence, type ProjectRole } from './keeper-duties.ts';
 
-/** `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
-export type RunResult = 'done' | 'found' | 'failed' | 'partly' | 'stuck' | 'late' | 'unproven';
+/** `off`: the owner has it switched off. `partly`: it did not read all it should. `stuck`: it started and has no end. `late`: it did not start in its time. */
+export type RunResult = 'done' | 'found' | 'failed' | 'partly' | 'stuck' | 'late' | 'unproven' | 'off';
 
 export interface LastDone {
   /** When it was last seen; null when nothing says so. */
@@ -39,6 +40,7 @@ export type RoleState = 'open' | 'part' | 'unknown' | 'filled' | Exclude<RunResu
 /** Filled only when somebody has it, nothing of it is missing, and what it did was seen in its time. */
 export function roleState(r: ProjectRole, last: LastDone | null | undefined, now = new Date()): RoleState {
   if (!r.by?.length || !r.seen) return 'open';
+  if (last?.result === 'off') return 'off';
   if (r.step) return 'part';
   if (!last?.at || !last.result) return 'unknown';
   if (last.result !== 'done' && last.result !== 'found') return last.result;
@@ -289,6 +291,20 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
       const why = stuck?.why ? { why: stuck.why } : {};
       return { ...NONE, ...count, at, result, since: stuck?.since ?? at, ...why, ...failed };
     },
+    // F-256-T17: the proposals themselves; one that names nothing shows nothing.
+    plans: (within = LATE_PLAN_HOURS) => {
+      const row = has('plans')
+        ? (db
+            .prepare("SELECT at, json_array_length(plan,'$.next') + json_array_length(plan,'$.look') AS n FROM plans")
+            .get() as { at: string; n: number } | undefined)
+        : undefined;
+      if (!row) return NONE;
+      const late = old(row.at, within * HOUR);
+      const since = late ? iso(Date.parse(row.at) + within * HOUR) : row.at;
+      return { ...NONE, at: row.at, result: late ? 'late' : row.n ? 'done' : 'unproven', since };
+    },
+    // The notes it wrote, with what GitHub showed (src/research-state.ts).
+    research: () => ({ ...NONE, ...researchState(db, now) }),
     // The owner opened it.
     messages: () => {
       const row = has('deliveries')
@@ -325,6 +341,8 @@ export function readRoleTimes(db: DatabaseSync, { now, projects, commit }: RunFa
     duties: Object.fromEntries(DUTIES.flatMap((d) => (d.look ? [[d.id, look(d.id, null)]] : []))),
   };
 }
+
+const LATE_PLAN_HOURS = 3;
 
 /** The project whose CI runs the tests of NERV's own checks. */
 const OWN_PROJECT = 'nerv';

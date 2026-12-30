@@ -32,6 +32,7 @@ export const FINDING_KINDS = [
   'waits-on-done',
   'finding-outcomes',
   'job-friction',
+  'approvals-open',
 ] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
@@ -70,7 +71,9 @@ export type Evidence =
         | 'messages'
         | 'answers'
         | 'landings'
-        | 'pr-reviews';
+        | 'pr-reviews'
+        | 'research'
+        | 'plans';
     }
   | { check: string };
 
