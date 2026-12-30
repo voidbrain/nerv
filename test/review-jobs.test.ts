@@ -196,6 +196,18 @@ describe('a review job for each pull request', () => {
     assert.deepEqual([w.row(1)!.state, w.comments.length, w.prs[0]!.draft], ['approved', 1, true]);
   });
 
+  it('an approved draft is ready once its text says no more that its record does not fit', async () => {
+    const w = world([job(1, { body: "**The step's record does not fit this result**\n\n- x" })]);
+    await w.look();
+    await w.look();
+    w.prs[0]!.body = 'Invented.';
+    await w.look();
+    assert.deepEqual([w.prs[0]!.draft, w.comments.length, w.tasks.length], [false, 1, 1]);
+    w.prs[0]!.draft = true;
+    await w.look();
+    assert.equal(w.prs[0]!.draft, true, 'a person made it a draft again');
+  });
+
   it('a job that changed only records needs no review: its draft is ready, unless it waits for the owner', async () => {
     const files = ['docs/work/a.md'];
     const w = world([
@@ -205,6 +217,12 @@ describe('a review job for each pull request', () => {
     ]);
     await w.look();
     assert.deepEqual([w.tasks.length, w.prs.map((p) => p.draft)], [0, [false, true, true]]);
+  });
+
+  it('one that changed only records and that somebody made a draft again stays one', async () => {
+    const w = world([job(1, { files: ['docs/work/a.md'], held: true })]);
+    await w.look();
+    assert.equal(w.prs[0]!.draft, true);
   });
 
   it('a PR of any agent is read too, and its draft state is its author’s', async () => {
@@ -236,6 +254,13 @@ describe('the reader is never the builder', () => {
       assert.equal(w.tasks[0]!.model, model);
       assert.match(w.row(1)!.why!, /built by/);
     });
+
+  it('a commit that names no model counts as the usual model’s, beside commits that name theirs', async () => {
+    const w = world([job(1, { commits: [...by('Claude Sonnet 5.5'), { oid: sha('b') }] })]);
+    await w.look();
+    assert.equal(w.tasks[0]!.model, 'claude-opus-5-5');
+    assert.match(w.row(1)!.why!, /built by claude-opus-5-6, claude-sonnet-5-5/);
+  });
 
   it('the model of NERV’s own run counts, although no commit names it', async () => {
     const w = world([job(1, { commits: by('Claude Sonnet 5.5') })], { ranOn: () => ['claude-opus-5-6'] });

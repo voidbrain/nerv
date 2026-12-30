@@ -170,6 +170,8 @@ test('the repair of such a draft is told what does not fit; the draft somebody w
     'text' in said ? said.text : JSON.stringify(said),
     /does not fit.*\n- the step still says ready\n- no note$/,
   );
+  const sound = await read({ body: 'Invented.' });
+  assert.match('held' in sound ? sound.held : JSON.stringify(sound), /nothing/, 'no job without a defect to mend');
   const session = { headRefName: 'feat/x' };
   assert.deepEqual(await read(session), { held: 'it is a draft' });
   assert.ok('text' in (await read({ ...session, updatedAt: ago(80).toISOString() })));
