@@ -136,7 +136,12 @@ const talk = [
 const reads: OrderReader = async (m, known) =>
   m.text.startsWith('Is ')
     ? []
-    : [{ order: 'Put the lamps in a table.', step: known.includes('F-020-T01') && m.day === '2026-12-20' ? 'F-020-T01' : null }];
+    : [
+        {
+          order: 'Put the lamps in a table.',
+          step: known.includes('F-020-T01') && m.day === '2026-12-20' ? 'F-020-T01' : null,
+        },
+      ];
 
 test('an order in chat with no step is a finding with its day and its one sentence', async () => {
   const none = await orderReading('alpha', talk, plan('alpha', step('F-001-T01')), reads);
